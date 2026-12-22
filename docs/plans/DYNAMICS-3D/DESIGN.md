@@ -376,9 +376,13 @@ WP6 and WP8 build the settled names below:
   (full end-to-end height along local `+Y` with `length > 2 * radius`, matching `Collider2d::capsule`),
   `::cuboid(x, y, z)` (full side lengths, matching `Collider2d::rect`) and
   `::compound(&[ShapePart3d])`, with `.offset(x, y, z)`, `.turned(Rot3)`, `.on(Layer)` and `.sensor()`.
-  `Collider3d` is pre-registered in `thrum` like `Collider2d` so a scene without `physics3d::step`
-  never hits `T0301`. Unlike `Body2d`, a `Body3d`'s single `Collider3d` may carry `.offset(..)` and
-  `.turned(..)`, mapped to a one-part body shape.
+  Because every `thrum` `Component` is `Copy`, `Collider3d::compound` stores up to eight `ShapePart3d`
+  parts inline (matching `Collider2d::polygon`'s eight-point inline array) and refuses an empty or
+  `> 8`-part slice with `T0251`, while `thrum-dynamics3d::Body` itself keeps arbitrary part counts for
+  WP12 breakables. `Collider3d` is pre-registered in `thrum` like `Collider2d` so a scene without
+  `physics3d::step` never hits `T0301`, and [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)
+  reuses this `Collider3d` for `Space3d` and `Level3d`. Unlike `Body2d`, a `Body3d`'s single
+  `Collider3d` may carry `.offset(..)` and `.turned(..)`, mapped to a one-part body shape.
 - **`Body3d` (WP6, `.fast()` active in WP7).** `Body3d::dynamic()`, `::kinematic()` and `::fixed()`,
   configured with `.density(d)` (default `1`), `.mass(m)`, `.center_of_mass(Vec3)`, `.bounce(b)`,
   `.friction(f)`, `.damping(linear, angular)`, `.gravity_scale(s)`, `.upright()` (pitch and roll locked,
@@ -386,8 +390,10 @@ WP6 and WP8 build the settled names below:
   `.spinning(Vec3)` (turns per second around world axes, matching `Body2d::spinning`). Rules and
   inspection read `velocity()`, `spin()`, `mass_now()`, `center_of_mass_now()`, `inertia_now()` (local
   3×3 inertia rows in `kg·m²`), `friction_now()`, `asleep()`, `is_dynamic()`, `is_kinematic()` and
-  `applied_forces()` (the last tick's `(force, Option<Vec3>)` and torque inputs, kept readable after
-  `physics3d::step` consumes them until the next step starts). Mutators `set_velocity`, `set_spin`,
+  `applied_forces()` (up to eight per-tick `(force, Option<Vec3>)` and torque entries kept inline on
+  `Copy` `Body3d` — coalescing any further calls in the same tick into the eighth slot's net force and
+  centre-of-mass torque so integration drops nothing — and kept readable after `physics3d::step`
+  consumes them until the next step starts). Mutators `set_velocity`, `set_spin`,
   `set_friction`, `push`, `push_at(force, world_point)`, `torque`, `impulse`,
   `impulse_at(impulse, world_point)`, `angular_impulse`, `accelerate` and `wake` wake a sleeping island;
   a bare `&mut Body3d` borrow never wakes. Queued `push_at` and `impulse_at` evaluate their lever arm
@@ -396,27 +402,43 @@ WP6 and WP8 build the settled names below:
   `ContactKind::Ended` for active contact and sensor pairs, dropping retained manifolds, removing
   incident joints without `JointBroken` and waking supported islands — while leaving the entity and its
   `Transform3d` standing in the world.
-- **`Physics3d`, `physics3d::step` and `Contact3d` (WP6).** `scene.physics3d(Physics3d::gravity(Vec3).report_above(impulse).substeps(n))`
+- **`Physics3d`, `physics3d::step` and `Contact3d` (WP6; `Level3d` wired in `GAME-SDK` WP16).**
+  `scene.physics3d(Physics3d::gravity(Vec3).report_above(impulse).substeps(n))`
   (auto-inserted with `gravity = (0, -9.81, 0)`, `report_above = None`, `substeps = 4` clamped to
   `1..=64` when `physics3d::step` is named once; naming `physics3d::step` twice refuses startup with
   `T0250`). `Physics3d`'s settings, `substeps` and scene joint/exclusion definitions fold into rule-set
   identity so `SESSION` refuses mismatched peers. `Contact3d` reuses `ContactKind` (`Began`, `Pressed`,
   `Ended`) with `b: Option<Entity>`, `sensor: bool`, `point: Vec3`, `normal: Vec3`, `speed: Num` and
-  `impulse: Num`, documenting that `Ended` and `sensor` events carry zero geometry and impulse. The
-  rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no
+  `impulse: Num`, documenting that `Ended` and `sensor` events carry zero geometry and impulse and
+  distinguishing a `Body3d::fixed()` entity partner (`b: Some(partner)`, used for fixed floors in WP6
+  before `Level3d` exists) from `Level3d` fixed-collision piece contacts (`b: None`, translated from
+  `ContactPartner::LevelPiece` in `crates/thrum/src/physics3d.rs` and wired end to end with `Level3d`'s
+  `FixedLevel` and stable `LevelPiece` IDs in [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)).
+  The rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no
   body state outside the world, a body moves its entity's `Transform3d`, a rule's write to `Transform3d`
   moves the body, a scene that does not name `physics3d::step` does no body work, and in a match taking
-  `Body3d` in a control function without `.unpredicted()` is refused (`T0252`) until `SESSION`'s H27
-  qualifies coupled state.
+  `Body3d` in a control function without `.unpredicted()` is refused under `thrum`'s unified control-prediction
+  code (`T0241`) until `SESSION`'s H27 qualifies coupled state.
 - **`Joint3d` and `JointBroken` (WP8).** `Joint3d::fixed(a, b)`, `::ball(a, b)`, `::hinge(a, b)`,
   `::slider(a, b)` and `::swing_twist(a, b)` spawn on a joint entity with `.anchors(local_a, local_b)`,
   `.axis(local_axis)` / `.frames(rot_a, rot_b)` (defining aligned zero-angle frames on `a` and `b`),
   `.limits(lower, upper)`, `.cone(half_angle)`, `.swing_limits(y, z)`, `.twist_limits(lower, upper)`,
   `.drive_target(target, stiffness, damping, max_load)`, `.drive_speed(speed, max_load)`,
   `.break_above(impulse)` and `.collide_connected(bool)`, plus runtime mutators (`set_limits`,
-  `set_drive_target`, `set_drive_speed`, `wake`), readers (`kind()`, `endpoints()`, `limits_now()`,
-  `angle_now()`, `offset_now()`, `at_limit()`), and `Physics3d::exclude_collision(a, b)` for non-colliding
-  pairs. Because `thrum::Angle` wraps to `[0, 1)`, all `Joint3d` angular limits, cone half-angles,
+  `set_cone`, `set_swing_limits`, `set_drive_target`, `set_drive_speed`, `wake`), readers (`kind()`,
+  `endpoints()`, `limits_now()`, `cone_now()`, `swing_limits_now()`, `angle_now()`, `offset_now()`,
+  `at_limit()`), and `Physics3d::exclude_collision(a, b)` for non-colliding pairs. `limits_now()`
+  returns `Some((lower, upper))` on `hinge` (signed degrees), `slider` (world units) and `swing_twist`'s
+  twist range (signed degrees) when configured, and `None` when unlimited or on `fixed` and `ball`;
+  `cone_now()` and `swing_limits_now()` return `ball`'s cone half-angle and `swing_twist`'s `(y, z)`
+  swing half-angles in degrees (`None` on other kinds or when unlimited); `set_limits`, `set_cone` and
+  `set_swing_limits` update the matching kind's range (`set_limits` updating `hinge`, `slider` or
+  `swing_twist`'s twist), wake the island, and refuse invalid ranges or inapplicable joint kinds by rule
+  name leaving world state unchanged; `angle_now()` returns signed degrees about `+X` on `hinge` and
+  `swing_twist`, non-negative swing degrees from `+X` on `ball`, and `0` on `fixed` and `slider`;
+  `offset_now()` returns signed world-unit displacement along `+X` on `slider` and `0` on the other
+  kinds; and `at_limit()` reports whether any active limit or cone on the joint is engaged within solver
+  tolerance. Because `thrum::Angle` wraps to `[0, 1)`, all `Joint3d` angular limits, cone half-angles,
   `angle_now()` and angular drive speeds use signed **degrees** (`Num`, converted to and from radians in
   profile arithmetic), while slider limits, `offset_now()` and linear drive speeds use world units
   (`Num`), documented explicitly on every method. Exceeding `break_above` emits one

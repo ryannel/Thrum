@@ -1376,11 +1376,11 @@ in [R3](#r3-what-a-rule-may-take); `Pause` and `Request` in [R4](#r4-what-a-fram
 
   | Parameter | In a match, for the local player's character |
   |---|---|
-  | Its own components other than a `Body2d`, `&A`, `Tick`, `Entity`, `Random`, `Content<T>` | Run ahead exactly. Content and the seed never change, and everything `Tick` gives counts from entries the step's state carries |
+  | Its own components other than a `Body2d` or `Body3d`, `&A`, `Tick`, `Entity`, `Random`, `Content<T>` | Run ahead exactly. Content and the seed never change, and everything `Tick` gives counts from entries the step's state carries |
   | `Res<T>`, `Phase<P>`, `Level2d`, `Level3d` | Run ahead with the value at the last confirmed tick. A change arrives a moment later, as a correction. Free for settings, the phase, the level and anything that changes rarely |
   | `Emit<E>` | The event reaches this screen's frame functions when it is predicted, once, so a jump's dust is not late. Rules read it at the confirmed tick |
   | `Query`, `Single`, `Space2d`, `Space3d`, `Inputs`, `Players`, `Family`, `Events<E>`, `Commands<T>`, `Restored<T>`, `Keep` | **Not run ahead.** They read what other machines move or send |
-  | `&Body2d` and `&mut Body2d`, the character's own [rigid body](#rigid-bodies-in-2d) | **Not run ahead.** `physics::step` moves a body among every other body, and other machines move those. A character that must answer at once moves by `Level2d::move_shape` and takes no `Body2d` parameter |
+  | `&Body2d`, `&mut Body2d`, `&Body3d` and `&mut Body3d`, the character's own [2D](#rigid-bodies-in-2d) or [3D](#rigid-bodies-in-3d-and-what-they-drive) rigid body | **Not run ahead.** `physics::step` and `physics3d::step` move a body among every other body, and other machines move those (`T0241` without `.unpredicted()`). A character that must answer at once moves by `Level2d::move_shape` or `Level3d::move_shape` and takes no body parameter |
   | `ResMut`, `Entities`, `PhaseMut`, `Scenes`, `Offers`, `LevelMut2d`, `LevelMut3d`, `PlayersMut`, `BotInputs`, `Saving` | **Not run ahead.** They change more than the character |
 
   A function that takes anything from the last three rows still works everywhere, with its character shown as
@@ -3063,9 +3063,31 @@ methods: `Collider3d`, `Space3d`, `Level3d`, `LevelMut3d`, `Move3d`, `Moved3d`. 
   it. `None` where those layers hold nothing there.
 - **Marks are set by a rule**, from content: `level.set_mark(SHRINE, point)`, and `Level3d::mark` and `marks`
   read them as in 2D.
+- **One `Collider3d` and one `Level3d` serve queries, kinematic moves and `physics3d::step` (C03).**
+  WP16 reuses `Collider3d` and `ShapePart3d` pre-registered by
+  [`DYNAMICS-3D` WP6](../DYNAMICS-3D/DESIGN.md#through-the-sdk-wp2-wp6-and-wp9) (`sphere`, `capsule`,
+  `cuboid` and `compound(&[ShapePart3d])` up to eight inline parts, with `.offset(x, y, z)`,
+  `.turned(Rot3)`, `.on(LAYER)` and `.sensor()`). Under C03, `Space3d` indexes every entity's
+  `Collider3d` by its exact placed part shapes (`thrum_sim3d::CompoundIndex` combining world `Transform3d`
+  with local `.offset` and `.turned(Rot3)`), deduplicating multi-part hits per owning `Entity` (nearest
+  distance or earliest hit fraction across its parts). Overlap, proximity, ray and sphere-sweep queries
+  match colliders on the selected layers `.sensor()` included, whereas `Space3d::move_shape` skips
+  `.sensor()` target colliders as solid obstacles (while solid `.turned(Rot3)` and `::compound` targets
+  block `move_shape` by their exact placed parts). `Space3d::touching` and `Level3d::touching` accept
+  single or `::compound` query shapes (with `.offset` and `.turned`), while `Level3d::move_shape` and
+  `Space3d::move_shape` accept single `sphere`, `capsule` or `cuboid` character movers (with `.offset`
+  and `.turned`) and refuse a `::compound` or `.sensor()` mover with `T0310` leaving world state
+  unchanged. When a scene also runs `physics3d::step`, WP16 passes `Level3d`'s `FixedLevel` and parallel
+  stable `LevelPiece` (`u64`) identities across all solid entries (`load`, `add`, `add_box`; never
+  decorative `place`) into `crates/thrum/src/physics3d.rs`'s `LevelInput`, so `Body3d` dynamic bodies
+  collide with `Level3d` terrain, solid models and level boxes (`Contact3d { b: None }` per `LevelPiece`),
+  and removing or replacing a supporting piece through `LevelMut3d` (`remove`, `clear`, `load`) wakes
+  only sleeping `Body3d` islands resting on that `LevelPiece` and emits `ContactKind::Ended` with
+  `b == None`.
 
 ```rust
-Collider3d::sphere(r) | ::capsule(r, height) | ::cuboid(x, y, z)      .offset(x, y, z)  .on(LAYER)
+Collider3d::sphere(r) | ::capsule(r, height) | ::cuboid(x, y, z) | ::compound(&parts)
+          .offset(x, y, z)  .turned(rot)  .on(LAYER)  .sensor()
 // Space3d:    touching, within, nearest, motion_of, at_tick_start, ray, sweep_sphere, move_shape
 // Level3d:    move_shape, ray, sweep_sphere, touching, solid_at, ground_height(x, z, layers), mark, marks, bounds
 // LevelMut3d: load(&terrain, LAYER), add(model, pose, LAYER), add_box(center, size, LAYER), place(model, pose),
@@ -7146,7 +7168,7 @@ each capture by its own two ticks and fraction.
 | WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built, plus 3D `Scene::shader` live reload (`cooked_surface` over `COOKED-DRAW`'s `MaterialReload`) and 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
-| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D`, whose work packages are Done. Its own WP60 for the ground queries it extends, and WP4 for the 3D screen diff WP16.5 extends |
+| WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: reusing `DYNAMICS-3D` WP6's `Collider3d` in `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, wiring `Level3d`'s `FixedLevel` and stable `LevelPiece` IDs (and `LevelMut3d::remove` island wake) into `physics3d::step`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D` (Done) and `DYNAMICS-3D:WP6` for `Collider3d` and `physics3d::step`. Its own WP60 for the ground queries it extends, and WP4 for the 3D screen diff WP16.5 extends |
 | WP17 | 3D space on screen: a terrain drawn from the source that is stood on, what a level adds and places drawn, [`Aim` and a rig that pitches](#camera-pitch-and-rigs) with the pitch's inversion and a boom that avoids the level, the 3D starter given ground and a rock that stops the ball, and [a solid shape's edit held for the next start](#10-content-assets-saves-and-settings), on the Mac and in Chrome | Its own WP4 and WP16 |
 | WP26 | [Hosted play and invite codes](#hosted-play-and-invite-codes): the game's line that names a match service and the game's page, *Host* and *Join* by code and by the invite link made from that page's address, a seat kept through a reload, a hosted match's saves kept to that match, a host that ends at its own longest time and finishes a stop with nobody reading its output, the lobby's line for a service that gives no readable answer, and one match of the Mac, Chrome and the simulator under delay, jitter and loss | Its own WP5 and WP7, and `MATCH-HOSTING:WP1` |
 | WP27 | [Export](#export): the app bundle, the folder for a static host, the Xcode project and the host for Linux, each with none of the dev link's code. The exported web game plays WP18's sound from a relative path | Its own WP7, WP18 and WP26. `MATCH-HOSTING:WP2` for the recipe the host runs under |
@@ -7541,9 +7563,15 @@ first work package that has everything it uses, so no item waits on a later one.
   restart (the pitch's `invert_y` is WP17's);
   a `Rumble` pulse that reaches the shell's pad route and is nothing with no pad; and no pad crate in the
   closure of a game built with `thrum`'s default features off. A pad in a person's hand is WP19's.
-- **WP16:** each proof of WP2.2, WP2.12 and WP12 for a space and a level, with a 3 on it, over `SIM-3D`: an
-  overlap, a ray and a swept sphere against colliders and the level on two layers, with no entity for the
-  level; a capsule moved by `Level3d::move_shape` over a terrain made with `Terrain::from_heights`, which
+- **WP16:** each proof of WP2.2, WP2.12 and WP12 for a space and a level, with a 3 on it, over `SIM-3D`
+  and `DYNAMICS-3D` WP6's `Collider3d`: an overlap, a ray and a swept sphere against colliders (including
+  exact placed parts on `.turned(Rot3)` and `Collider3d::compound` entities deduplicated per `Entity`,
+  and `.sensor()` colliders) and the level on two layers, with no entity for the
+  level; `Space3d::move_shape` stopped by solid `.turned` and `::compound` parts while passing `.sensor()`
+  targets, and `T0310` refusal when a `::compound` or `.sensor()` collider is passed as a `move_shape`
+  mover; `Body3d` dynamic bodies landing on `Level3d` terrain, solid `add` models and `add_box` pieces
+  (`Contact3d { b: None }` per `LevelPiece`, passing decorative `place` pieces) and waking selectively
+  when `LevelMut3d::remove` removes their supporting `LevelPiece`; a capsule moved by `Level3d::move_shape` over a terrain made with `Terrain::from_heights`, which
   walks up a slope under `max_slope` and is stopped by a steeper one, climbs a step under `step_up` and is
   stopped by a taller one, holds to a slope it walks down with `snap_down`, and is not pulled down while it
   rises; a terrain loaded on one layer with a box added on another, where a ray, a swept sphere and a move
@@ -8336,10 +8364,11 @@ advanced explicitly, and captures and timing records stay in the work package's 
   (`cooked_surface`) (`change_and_see_3d::` in `thrum-cli::it` plus Mac and Chrome `reload` proofs in
   `WP4/check.py`) alongside 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs (`input_trace_3d::`
   in `thrum-engine::it` with `--features dev`).
-- **WP16 and WP17** expose 3D space and terrain even with `--no-default-features`, and `WP16` wires
-  `LevelMut3d` piece edits into Stage 2/3 input-trace diffs (`input_trace_level3d::` in `thrum-engine::it`
-  with `--features dev`). Register the `thrum-engine` dependency on `thrum-sim3d` in
-  `.config/architecture.toml` when WP60 first needs it. Under seam ruling 9, WP17 uses the WP59 cook for
+- **WP16 and WP17** expose 3D space and terrain even with `--no-default-features`, reuse `DYNAMICS-3D`
+  WP6's `Collider3d`, feed `Level3d`'s `FixedLevel` and stable `LevelPiece` IDs into `physics3d::step`,
+  and wire `LevelMut3d` piece edits into Stage 2/3 input-trace diffs (`input_trace_level3d::` in
+  `thrum-engine::it` with `--features dev`). Ensure `thrum-sim3d` is registered on `thrum-engine` in
+  `.config/architecture.toml` when WP60 or `DYNAMICS-3D` WP6 first needs it. Under seam ruling 9, WP17 uses the WP59 cook for
   mesh and collision, promotes texture edits live and holds changed solid geometry until restart.
 - **WP26** uses the existing `thrum-matches` HTTP protocol and GAME-UI browser clipboard route under
   seam ruling 14. **WP27** keeps `export_guards::` offline and fast for refusals and `--no-dev`
@@ -10550,16 +10579,23 @@ small local files in the tool's test folder, and the rig is the clearing's.
 
 ### Rigid bodies in 3D, and what they drive
 
-The names a game writes are this module's to hold and the owner's to approve, and they are not chosen yet:
-[`DYNAMICS-3D` WP2](../DYNAMICS-3D/DESIGN.md#through-the-sdk-wp2-wp6-and-wp9) tries the proposed calls in
-two small programs first, as `SIM-2D` WP10 did, and this entry is written from what it finds. The proposal
-it starts from is the 2D names with a 3: `Body3d`, the entity's `Collider3d` as its shape, `Physics3d` with
-`scene.physics3d(..)`, `Contact3d`, `Joint3d`, and the step as a rule the scene names. Every rule of
+[`DYNAMICS-3D` WP2](../DYNAMICS-3D/DESIGN.md#through-the-sdk-wp2-wp6-and-wp9) tried the 3D rigid-body
+calls in two small programs, and `DYNAMICS-3D` WP6 and WP8 build the settled names in
+`crates/thrum/src/physics3d.rs` under [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15):
+pre-registered `Collider3d` (`sphere`, `capsule`, `cuboid`, `compound(&[ShapePart3d])` up to eight inline
+parts, `.offset`, `.turned`, `.on`, `.sensor`), `Body3d` (`dynamic`, `kinematic`, `fixed`, with
+`.upright()`, `.lock_rotation()`, `.fast()` and inline `applied_forces()`), `Physics3d` with
+`scene.physics3d(..)` and `physics3d::step`, `Contact3d` (reusing `ContactKind`), and `Joint3d` /
+`JointBroken` (five joint kinds using signed degrees `Num` for angles and world units `Num` for slider
+offsets), reusing `T0241`, `T0250` and `T0251` in `docs/sdk/errors.md`. Every rule of
 [rigid bodies in 2D](#rigid-bodies-in-2d) carries over: the SDK keeps no body state of its own, a body
-moves its entity, a scene that names no step does no body work, and in a match a body is not run ahead.
-`DYNAMICS-3D`, `DEFORMABLES` and `ANIMATION` add their own names to `crates/thrum` in their own work
-packages, under [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), and change no name
-the SDK has.
+moves its entity's `Transform3d`, a scene that names no step does no body work, and in a match taking
+`Body3d` in a control function without `.unpredicted()` is refused (`T0241`). Once `Level3d` lands in
+`WP16` (sequenced after `DYNAMICS-3D:WP6`), `Space3d` and `Level3d` reuse `Collider3d` and pass
+`Level3d`'s `FixedLevel` and stable `LevelPiece` IDs into `physics3d::step` so `Body3d` meets `Level3d`
+fixed collision (`Contact3d { b: None }`) and wakes when `LevelMut3d::remove` removes a supporting piece.
+`DEFORMABLES` and `ANIMATION` likewise add their own names to `crates/thrum` in their own work packages
+under ruling 3 and change no name the SDK has.
 
 <a id="the-later-work-packages-wp121-to-wp147"></a>
 

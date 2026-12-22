@@ -170,13 +170,7 @@
 
 ## WP148 Launch stalls fixed
 
-[Design](DESIGN.md#change-and-see-tests-stall-at-launch-wp148)
-
 ## WP106 Screen numbers and colours
-
-[Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113);
-[WP99–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
-[WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
 
 ## WP99 A 2D camera keeps to its level
 
@@ -195,6 +189,10 @@
 [Design](DESIGN.md#the-code-reviews-engine-fixes-wp47-to-wp56) for WP47–WP55.
 
 ## WP101 A fade over the whole screen
+
+[Design](DESIGN.md#what-the-three-demo-games-asked-for-wp103-to-wp113);
+[WP101–WP102](DESIGN.md#what-the-story-led-2d-game-asked-for-wp99-to-wp102);
+[WP116](DESIGN.md#what-the-swarm-game-asked-next-wp114-to-wp116).
 
 ## WP102 Backdrop layers behind the level
 
@@ -242,7 +240,7 @@ Items follow WP112.
 
 ## WP57 Two outside programs try the proposed terrain and camera API
 
-[External terrain and capture](DESIGN.md#external-terrain-and-capture) governs WP57–WP73. Start the landscape proof driver.
+[Design](DESIGN.md#external-terrain-and-capture) for WP57–WP73; start the landscape proof driver.
 
 ## WP58 A project validates its own height grid and matching surface
 
@@ -276,7 +274,7 @@ Reuse WP62–WP65.
 
 ## WP16 A headless character climbs steps and stops at walls
 
-Extend WP60.
+Extend WP60; reuse `DYNAMICS-3D` WP6's `Collider3d` and `physics3d.rs`.
 
 ## WP17 A third-person character stands on the rendered terrain on Mac and Chrome
 
