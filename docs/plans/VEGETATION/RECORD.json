@@ -21,7 +21,10 @@
       "output": 1809,
       "turns": 1
     },
-    "at": "2026-12-20T19:36:48Z"
+    "at": "2026-12-20T19:36:48Z",
+    "items_owed": [
+      "WP23"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -1109,6 +1112,15 @@
         "checked": "26a184f3b66fb4f76dbd73bac9f0b9fd5e55da52",
         "at": "2026-12-20T04:00:53Z"
       }
+    },
+    "WP23": {
+      "definitions": "fef527a3eed4b112255b0052ffcd384cb104dd18970959e61f6ce97e3283f6a4",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small work package in VEGETATION that stops an intermittent GPU test failure on main.",
+        "at": "2026-12-22T11:27:14Z"
+      }
     }
   },
   "tasks": [
@@ -1187,11 +1199,15 @@
     {
       "task": "Route four findings from the external valley showcase to the modules that own them, as general Thrum capabilities or fixes, and plan a work package for each (or fold one into an existing not-started work package where it fits exactly). The details, numbers and private diagnostic files are in /Users/ryannel/Workspace/thrum/tmp/valley-handoff/overnight-15-dec.md, sections 1 to 4. Those files are private and local only: use them to diagnose, never in qualification or source control. Prove each outcome on Thrum-owned scenes on Metal and Chrome.\n\n1. An ordinary static mesh outside the camera, including a single-level one, costs no main-view work, while its off-screen shadows and reflections stay correct.\n2. A game built on the SDK (SkyGame) can ask for ambient occlusion on Metal and WebGPU, see the method and its cost, and supply material occlusion on cooked surfaces, so contacts look grounded in motion without a dark ring. Screen-space AO is already on the default Mac and Chrome path by owner decision; find the gap in SkyGame's surface.\n3. Dappled sunlight under a canopy stays continuous as the player moves a few centimetres in either direction; today it switches in a 5.98 cm step, with caster counts changing.\n4. Water meets a rock without a moving dotted rim at Medium quality, with the current kept; high water with caustics hides it, spatial sampling alone doesn't.\n\nThe owner wants convincing free exploration in every direction, judged against shipped high-end games, with motion quality first. Keep the existing work's priorities.\n\nAn earlier planner turn on this task finished its plan, but couldn't merge it because the network was down. Its work is in the latest stash named 'planner: Route four findings from the external valley showcase to the' (git stash list; git stash show -p). Reuse it on the current main, and fix only what conflicts or has gone stale.",
       "at": "2026-12-15T17:02:26Z"
+    },
+    {
+      "task": "Plan one small work package in VEGETATION that stops an intermittent GPU test failure on main.\n\n`cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path` in thrum-asset-gpu (since LIGHTING WP3 its name ends `_with_translucent_closure_gpu`) failed in the gpu-tests runs on a2292c9c5, 700ef0ce1 and 76061d869 on 22 December, and passed when run again. Each time the message was \"wp12 windy promote: not reached within 12s\", from crates/thrum-test-support/src/wait.rs:22, after the test had run 42 to 58 s. The label suggests VEGETATION WP12's windy case; confirm that. It failed first before LIGHTING WP3 merged, so that merge didn't start it, though it may have added time.\n\nThe runs were on a busy Mac, and other GPU tests hit their 60 s limit in the same runs, so waiting for shader pipelines to compile is my guess at the cause, not a finding. Have the builder measure where the test's time goes, how many pipelines it builds and which of them the claim needs, before choosing a fix. The test must keep proving that a hook which writes non-finite factors draws the placement material on each path. A longer wait or a retry alone is not a fix. If a real promotion can stall in a game the same way, say so and fix that rather than the test.\n\nCheck whether the foliage case `foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips`, which timed out at 60 s in several of the same runs, has the same cause, and include it only if it does.\n\nVEGETATION WP5 is being built now: leave its items and design text alone. Keep this to one work package a low-effort builder can finish in one session, placed next after WP5.\n\nAn earlier planner was stopped partway through this task, by the lead and not for a fault. Its draft is the patch at /Users/ryannel/Workspace/thrum/tmp/lead/windy-draft.patch. Start from it, judge it with fresh eyes, and finish.",
+      "at": "2026-12-22T11:27:14Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-15T17:02:26Z"
+    "at": "2026-12-22T11:27:14Z"
   },
   "design_history": [
     {
