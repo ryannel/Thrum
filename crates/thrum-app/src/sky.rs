@@ -61,7 +61,7 @@ use std::{
     time::Duration,
 };
 
-#[cfg(target_os = "macos")]
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
 use thrum_asset_gpu::MaterialOutcome;
 pub use thrum_asset_gpu::{AnimationSample, CookedMaterial, MeshPlacement, SkinnedPlacement};
@@ -430,6 +430,28 @@ impl std::fmt::Display for WorldClockError {
 }
 impl Error for WorldClockError {}
 
+// Measure the callback batch on the host clock. The simulated interval
+// can be held, replayed or accelerated independently of the work it took.
+#[cfg(not(target_arch = "wasm32"))]
+fn time_updates(run: impl FnOnce()) -> Duration {
+    let start = Instant::now();
+    run();
+    start.elapsed()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn time_updates(run: impl FnOnce()) -> Duration {
+    let clock = web_sys::window().and_then(|window| window.performance());
+    let start = clock.as_ref().map(web_sys::Performance::now);
+    run();
+    match (clock, start) {
+        (Some(clock), Some(start)) => {
+            Duration::from_secs_f64((clock.now() - start).max(0.0) / 1000.0)
+        }
+        _ => Duration::ZERO,
+    }
+}
+
 impl FrameWorld for StillWorld {
     type Page = SourceTick;
 
@@ -451,6 +473,7 @@ impl FrameWorld for StillWorld {
     }
     fn advance(&mut self, now: Duration) -> Result<WorldAdvance, FrameError> {
         let previous = self.tick;
+        let mut tick_cpu = Duration::ZERO;
         if let Some(step) = self.tick_duration {
             let wall_now = now.max(self.wall_now);
             if !self.paused {
@@ -459,11 +482,15 @@ impl FrameWorld for StillWorld {
             self.wall_now = wall_now;
             let due = u64::try_from(self.now.as_nanos() / step.as_nanos()).unwrap_or(u64::MAX);
             let endpoint = self.source();
-            if let Some(update) = &mut self.fixed_update {
-                for tick in (previous..due).map(|tick| tick + 1) {
-                    self.tick = tick;
-                    update(SourceTick { tick, ..endpoint }, step);
-                }
+            if due > previous
+                && let Some(update) = &mut self.fixed_update
+            {
+                tick_cpu = time_updates(|| {
+                    for tick in (previous..due).map(|tick| tick + 1) {
+                        self.tick = tick;
+                        update(SourceTick { tick, ..endpoint }, step);
+                    }
+                });
             }
             self.tick = due;
             if self.tick > previous {
@@ -479,7 +506,7 @@ impl FrameWorld for StillWorld {
             projection_lost_ticks: 0,
             skipped_publications: 0,
             recovered_publication: false,
-            tick_cpu: Duration::ZERO,
+            tick_cpu,
         })
     }
     fn publication(&mut self) -> Result<WorldPublication<SourceTick>, FrameError> {

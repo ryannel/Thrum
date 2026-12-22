@@ -593,6 +593,37 @@ fn loader_failures_after_the_first_draw_are_reported_once_with_the_kept_generati
 }
 
 #[test]
+#[cfg(not(target_arch = "wasm32"))]
+fn fixed_update_timing_encloses_only_the_batch_that_ran() {
+    use std::time::{Duration, Instant};
+    use thrum_render::runtime::FrameWorld;
+
+    let stamps = Arc::new(Mutex::new(Vec::new()));
+    let sink = Arc::clone(&stamps);
+    let step = Duration::from_millis(20);
+    let mut game = SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+        .with_tick_duration(step)
+        .unwrap()
+        .with_fixed_update(move |tick, _| {
+            if tick > 0 {
+                sink.lock().unwrap().push(Instant::now());
+            }
+        });
+    let mut world = game.take_world();
+    let before = Instant::now();
+    let batch = world.advance(step * 12).unwrap();
+    let outer = before.elapsed();
+    let stamps = stamps.lock().unwrap();
+    assert_eq!(stamps.len(), 12);
+    assert!(batch.tick_cpu >= stamps[11].duration_since(stamps[0]));
+    assert!(batch.tick_cpu <= outer);
+    drop(stamps);
+    let held = world.advance(step * 12 + step / 2).unwrap();
+    assert_eq!(held.tick_cpu, Duration::ZERO);
+    assert_eq!(held.completed_ticks, 0);
+}
+
+#[test]
 fn fixed_update_endpoint_tracks_every_committed_tick_and_preserves_the_old_hook() {
     use std::time::Duration;
     use thrum_render::runtime::FrameWorld;
