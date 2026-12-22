@@ -364,7 +364,7 @@ before. The two rules for how a test is written need nothing built: they bind a 
 
 ## Rules
 - **Exclusive resources:** simulator (the one booted iPhone simulator; an `ios-sim` check takes it), exact-images-result (the scheduled verifier’s FIFO handoff)
-- **Shared resources:** gpu: 3, chrome: 2  *(lead, 16 Dec 2026: seven builder runs queued for the GPU while the two slots were held by main-branch long-tests and gpu-tests; raised GPU sharing from 2 to 3 so builders get a slot. 1 Dec: halved to 2 after load-only GPU failures. Owner delegated lock tuning to the lead)*
+- **Shared resources:** gpu: 3, chrome: 3  *(lead, 22 Dec 2026: chrome 2 to 3, because four proofs queued for Chrome at load 11 with 76% of memory free; go back to 2 if Chrome runs start timing out. 16 Dec: gpu 2 to 3 so builders get a slot beside main checks. 1 Dec: gpu halved to 2 after load-only GPU failures. Owner delegated lock tuning to the lead)*
 - **Lock hold limit:** 30 minutes
 - **Main-branch check exact-images:** `git cat-file blob 11dd85ded9eb26b0d98369cbde8e7dc9c35724ae | python3 -c 'import sys; source=sys.stdin.buffer.read(); scope={"__name__":"pinned_dispatch"}; exec(compile(source,"exact-images dispatcher","exec"),scope) if source else sys.exit(75); sys.exit(scope.get("main")(source))'`; every 4h; lock exact-images-result; timeout 45m  *(the lead runs `main-check --due` each hour; the dispatcher is a pinned Git blob so it also runs across earlier bisect revisions)*
 - **Quiet-batch check native-motion:** `python3 scripts/native_motion_schedule.py due`; daily in the lead’s quiet batch
