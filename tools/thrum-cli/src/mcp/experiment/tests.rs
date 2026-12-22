@@ -60,6 +60,30 @@ fn refuse_bad_schedules_before_any_step_or_reload() {
     }
 }
 
+#[test]
+fn a_turn_keeps_its_events_when_the_session_buffer_is_already_full() -> Result<()> {
+    let table = crate::command_table::CommandTable::default_table()?;
+    let environment = crate::ProcessEnvironment::default();
+    let mut session = Session::new(&table, std::path::Path::new("."), &environment);
+    let event = |n: usize| json!({"event":"profile","tick":n});
+    for n in 0..crate::mcp::MAX_EVENTS {
+        session.remember(event(n));
+    }
+    session.turn_events = Some(TurnEvents::default());
+    for n in 900..914 {
+        session.remember(event(n));
+    }
+    let kept = session.turn_events.take().expect("turn").finish()?;
+    assert_eq!(kept, (900..914).map(event).collect::<Vec<_>>());
+    assert_eq!(session.events.len(), crate::mcp::MAX_EVENTS);
+    let mut flood = TurnEvents::default();
+    for n in 0..=16_384 {
+        flood.keep(&event(n));
+    }
+    assert!(flood.finish().is_err());
+    Ok(())
+}
+
 fn result(tick: u64, label: &str) -> Result<Comparison> {
     Ok(Comparison {
         label: label.into(),

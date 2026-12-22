@@ -181,13 +181,17 @@ impl Broker {
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
                 | "despawn" | "network" | "set_network" | "frame_costs",
             ) => false,
-            Some(
-                "take_reload_handoff"
-                | "code_reload"
-                | "reload_shader"
-                | "reload_effects"
-                | "reload_content",
-            ) if client == "reload" => false,
+            // An experiment keeps the world its turn starts from. Reading it changes nothing.
+            Some("take_reload_handoff")
+                if client == "reload" || client == "mcp" || client.starts_with("mcp-attach-") =>
+            {
+                false
+            }
+            Some("code_reload" | "reload_shader" | "reload_effects" | "reload_content")
+                if client == "reload" =>
+            {
+                false
+            }
             Some("stop") => {
                 let key = self.routes.iter().find_map(|(&key, route)| {
                     (route.client == client

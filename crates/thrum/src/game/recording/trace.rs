@@ -85,6 +85,19 @@ pub(super) fn incompatible() -> Error {
     )
 }
 
+/// A tick this replay reached and the digest it computed there.
+fn reached(game: &TestGame) -> Value {
+    json!({"tick":game.committed_tick(),"digest":format!("{:016x}",game.digest())})
+}
+
+fn prepared_reply(game: &TestGame, digests: Option<Vec<Value>>) -> Value {
+    let mut reply = reached(game);
+    if let Some(digests) = digests {
+        reply["digests"] = digests.into();
+    }
+    reply
+}
+
 impl Game {
     /// Explain a recorded tick as JSON. An unmatched probe replaces the local
     /// device sample in an isolated replay. The original recording is unchanged.
@@ -142,6 +155,7 @@ impl Game {
             input,
             viewport,
             &mut |_| {},
+            None,
         )?
         .finish(&mut game)
     }
@@ -183,6 +197,7 @@ impl Prepared {
         input: Option<&str>,
         viewport: [u32; 2],
         progress: &mut dyn FnMut(u64),
+        mut digests: Option<&mut Vec<Value>>,
     ) -> Result<Self> {
         if !replay.compare {
             return Err(other_rules(
@@ -233,6 +248,9 @@ impl Prepared {
             screen.events(game, &entry.screen_events, false, None)?;
             game.step_admitted(&admitted)?;
             verify(game, true, entry.tick, entry.digest)?;
+            if let Some(digests) = &mut digests {
+                digests.push(reached(game));
+            }
             game.sampler.resume(&game.authority.state.input);
             if !game.authority.state.paused() || admitted.time_step {
                 game.screen.input.finish_tick();
@@ -638,16 +656,32 @@ impl TestGame {
         tick: u64,
         input: Option<&str>,
         viewport: [u32; 2],
+        digests: bool,
     ) -> Result<Value> {
         let Some(Session::Waiting(waiting)) = self.trace_session.take() else {
             return Err(unavailable());
         };
         self.trace_session = Some(Session::Frozen(None));
         let (replay, assets) = *waiting;
+        let mut computed = digests.then(|| vec![reached(self)]);
+        let Some(replay) = replay else {
+            // A recording with no commit holds one picture, the world at its root.
+            if tick != self.committed_tick() || input.is_some() {
+                return Err(invalid_tick(tick));
+            }
+            let mut screen = Screen::new(viewport, assets)?;
+            screen.endpoint = Some(viewport);
+            screen.set_touch_metrics(self);
+            screen.before(self, &[])?;
+            self.trace_session = Some(Session::Frozen(
+                screen.submitted.map(|frame| Box::new(frame.list)),
+            ));
+            return Ok(prepared_reply(self, computed));
+        };
         let mut link = self.dev_link.take();
         let prepared = Prepared::new(
             self,
-            replay.ok_or_else(|| invalid_tick(tick))?,
+            replay,
             assets,
             tick,
             input,
@@ -658,11 +692,12 @@ impl TestGame {
                     link.flush();
                 }
             },
+            computed.as_mut(),
         );
         self.dev_link = link;
         let prepared = prepared?;
         self.trace_session = Some(Session::Before(Box::new(prepared)));
-        Ok(json!({"tick":self.committed_tick()}))
+        Ok(prepared_reply(self, computed))
     }
 
     pub(in crate::game) fn commit_trace(&mut self) -> Result<Value> {

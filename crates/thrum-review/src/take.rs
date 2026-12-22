@@ -86,7 +86,7 @@ pub struct StartState {
     pub tick: u64,
     /// Committed world digest at `tick`.
     pub digest: u64,
-    /// Verbatim SDK save or world-image bytes (never re-encoded into a second format).
+    /// Verbatim SDK save or world-image bytes (never re-encoded into a second format, never empty).
     pub bytes: Vec<u8>,
 }
 
@@ -101,8 +101,9 @@ pub struct CaptureRef {
     pub device_generation: u64,
     /// World epoch identifier reported by the submission.
     pub world_epoch: String,
-    /// Simulation timeline name reported by the submission.
-    pub timeline: String,
+    /// Replay branch the submission drew. It goes up at each rewind, so it separates two
+    /// submissions of one tick on different branches.
+    pub timeline: u64,
 }
 
 /// Content-addressed reference to a picture blob stored separately from the take's frame record.

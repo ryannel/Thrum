@@ -147,7 +147,7 @@ fn sample_take_input(
                 submission: 27,
                 device_generation: 1,
                 world_epoch: "1".to_owned(),
-                timeline: "main".to_owned(),
+                timeline: 3,
             },
             older_tick: start_tick,
             newer_tick: start_tick,
@@ -445,6 +445,133 @@ fn pinned_takes_outlive_budget_and_overbudget_pin_is_refused() {
     );
     assert!(pin_store.open_take(a2).expect("verify A2").pinned);
     assert!(pin_store.open_take(b2).expect("verify B2").pinned);
+}
+
+/// A recording that begins before the turn, and the world image taken where the turn starts.
+fn mid_recording_start(scratch: &Path) -> (Vec<u8>, StartState) {
+    const RULES_HEX: &str = "4242424242424242424242424242424242424242424242424242424242424242";
+    let mut game = Game::new("review-image")
+        .add(thrum::RulesModule::declared(
+            module_path!(),
+            "crate::take::fixture_rules",
+            Some(RULES_HEX),
+            None,
+            (None, None, "it", None),
+        ))
+        .scene(|scene: &mut Scene| {
+            scene.rules(fixture_rules::advance);
+        })
+        .test()
+        .expect("start fixture game");
+    game.start_recording().expect("start recording");
+    game.step_ticks(3).expect("approach");
+    let start = StartState {
+        kind: StartStateKind::WorldImage,
+        tick: game.committed_tick(),
+        digest: game.digest(),
+        bytes: game
+            .__take_reload_handoff()
+            .expect("world image")
+            .into_bytes(),
+    };
+    game.step_ticks(4).expect("turn");
+    let path = scratch.join("mid.thrum-rec");
+    game.finish_recording()
+        .expect("recording")
+        .write(&path)
+        .expect("write recording");
+    (fs::read(&path).expect("read recording"), start)
+}
+
+#[test]
+fn a_take_replays_from_its_start_and_a_start_that_cannot_replay_is_refused() {
+    let scratch = Scratch::new("start");
+    let store = TakeStore::open(scratch.path().join("store")).expect("open store");
+    let (recording_bytes, start) = mid_recording_start(scratch.path());
+    let mut input = sample_take_input(scratch.path(), "start", true, 0, 0x21, 256, false);
+    input.recording_bytes = recording_bytes;
+    input.start_state = start.clone();
+
+    let take = store
+        .open_take(store.add_take(&input).expect("add take"))
+        .expect("open take");
+    let whole = store.open_recording(&take).expect("whole recording");
+    let turn = store.replay_recording(&take).expect("turn from its start");
+    assert!(turn.starts_from_image());
+    assert_eq!(
+        turn.digests().collect::<Vec<_>>(),
+        whole
+            .digests()
+            .filter(|(tick, _)| *tick >= start.tick)
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(turn.digests().count(), 5);
+
+    let refused = |bytes: Vec<u8>, tick: u64, digest: u64| {
+        let mut bad = input.clone();
+        bad.start_state = StartState {
+            kind: StartStateKind::WorldImage,
+            tick,
+            digest,
+            bytes,
+        };
+        store
+            .add_take(&bad)
+            .expect_err("unusable start")
+            .to_string()
+    };
+    assert!(refused(Vec::new(), start.tick, start.digest).contains("empty"));
+    refused(b"{}".to_vec(), start.tick, start.digest);
+    refused(start.bytes.clone(), start.tick, start.digest ^ 1);
+    let (next, digest) = whole.digests().nth(4).expect("a later tick");
+    refused(start.bytes.clone(), next, digest);
+    let mut other_rules = input.clone();
+    other_rules.rule_set = RuleSetIdentity([7; 32]);
+    store.add_take(&other_rules).expect_err("other rules");
+    assert_eq!(store.list_takes().expect("list").len(), 1);
+}
+
+#[test]
+fn sessions_adding_at_once_keep_every_take_and_a_damaged_part_is_written_back() {
+    let scratch = Scratch::new("sessions");
+    let root = scratch.path().join("store");
+    let inputs: Vec<_> = (0..8_u8)
+        .map(|n| {
+            sample_take_input(
+                scratch.path(),
+                &format!("s{n}"),
+                true,
+                n.into(),
+                n,
+                128,
+                true,
+            )
+        })
+        .collect();
+    std::thread::scope(|scope| {
+        for input in &inputs {
+            let root = &root;
+            scope.spawn(move || {
+                let store = TakeStore::open(root).expect("open store");
+                store.add_take(input).expect("pin take");
+            });
+        }
+    });
+    let store = TakeStore::open(&root).expect("reopen store");
+    let takes = store.list_takes().expect("list takes");
+    assert_eq!(takes.len(), inputs.len());
+    for take in &takes {
+        store.open_take(take.id).expect("every pinned take opens");
+    }
+
+    let id = store.add_take(&inputs[0]).expect("same take");
+    let seed = &store.open_take(id).expect("open").manifest.parts["seed"];
+    let path = store.object_path(ContentHash::from_hex(seed).expect("hash"));
+    fs::write(&path, b"9").expect("damage the seed");
+    store.open_take(id).expect_err("damaged part");
+    assert_eq!(store.add_take(&inputs[0]).expect("record it again"), id);
+    store.open_take(id).expect("part written back");
+    assert_eq!(store.list_takes().expect("list").len(), inputs.len());
 }
 
 // WP1.1 (4): Removing a picture leaves its take readable with that reference unavailable.

@@ -181,6 +181,7 @@ struct Session<'a> {
     serial: u64,
     generation: u64,
     events: VecDeque<Value>,
+    turn_events: Option<experiment::TurnEvents>,
     errors: VecDeque<Value>,
     inspect_live: bool,
     auto_reload: bool,
@@ -198,6 +199,7 @@ impl<'a> Session<'a> {
             serial: 0,
             generation: 0,
             events: VecDeque::new(),
+            turn_events: None,
             errors: VecDeque::new(),
             inspect_live: false,
             auto_reload: false,
@@ -775,6 +777,9 @@ impl<'a> Session<'a> {
     }
 
     fn remember(&mut self, message: Value) {
+        if let Some(turn) = &mut self.turn_events {
+            turn.keep(&message);
+        }
         if self.events.len() == MAX_EVENTS {
             self.events.pop_front();
         }

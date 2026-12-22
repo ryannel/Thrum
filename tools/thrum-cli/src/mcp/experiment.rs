@@ -4,13 +4,14 @@ mod plan;
 mod recorded;
 mod retain;
 pub(super) use recorded::recorded_plan;
+pub(super) use retain::TurnEvents;
 #[cfg(test)]
 mod tests;
 use self::plan::Plan;
 use super::{Connection, Result, Session, Value, json};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 const MAX_RESULT: usize = 8 * 1024 * 1024;
 
@@ -52,7 +53,11 @@ impl Session<'_> {
         let start = Instant::now();
         let mut receipt = Value::Null;
         let mut observing = None;
-        let mut retained_take: Option<Value> = None;
+        // What the finished turn leaves to keep, or why nothing can be kept.
+        let mut kept: Result<retain::RetainedContext> = Err(
+            "this game keeps no recording to replay, because status has no recording.inspect"
+                .into(),
+        );
         let result = (|| -> Result<Option<Comparison>> {
             let plan = Plan::parse(input, self.experiments.last.as_ref())?;
             receipt = self.saved_edits(&mut observing)?;
@@ -106,37 +111,25 @@ impl Session<'_> {
                 return Err("last sample is beyond this game's rewind window".into());
             }
 
-            // Capture read-only metadata before stepping only when live recording inspection is
-            // active (so minimal mock dev-link hosts that do not advertise recording.inspect are
-            // not sent extra requests).
-            let (status_snapshot, settings_snapshot, start_bytes) = if self.inspect_live {
-                let (status_snapshot, settings_snapshot) = if advancing {
-                    let mut meta = self.batch(vec![
-                        json!({"request":"status"}),
-                        json!({"request":"settings"}),
-                    ])?;
-                    let settings_reply = meta.pop().unwrap_or(Value::Null);
-                    let status_reply = meta.pop().unwrap_or(Value::Null);
-                    (status_reply, settings_reply["result"].clone())
-                } else {
-                    let settings_reply = self.wire("settings", json!({})).unwrap_or(Value::Null);
-                    (mark.clone(), settings_reply["result"].clone())
-                };
-                let start_bytes = self.capture_start_handoff();
-                (status_snapshot, settings_snapshot, start_bytes)
-            } else {
-                (Value::Null, Value::Null, Vec::new())
-            };
-            let events_before = self.events.len();
+            // Only a game that retains its recording has a turn to keep, so ask no other for one.
+            let started = self.inspect_live.then(|| self.turn_start(tick, &anchor));
+            self.turn_events = Some(TurnEvents::default());
 
             // Even a refused action, read or picture must return to the mark.
             let sampled = self.sample(&plan, start, tick, first);
-            let end_tick = tick.saturating_add(*plan.frames.last().expect("frame"));
-            let recording_bytes = if sampled.is_ok() && self.inspect_live {
-                self.export_recording_bytes(end_tick).ok()
-            } else {
-                None
-            };
+            let events = self.turn_events.take().expect("turn under way");
+            if sampled.is_ok()
+                && let Some(started) = started
+            {
+                let end = tick.saturating_add(*plan.frames.last().expect("frame"));
+                kept = started.and_then(|start| {
+                    Ok(retain::RetainedContext {
+                        start,
+                        recording_bytes: self.export_recording_bytes(tick, end)?,
+                        events: events.finish()?,
+                    })
+                });
+            }
             if advancing {
                 let restored = self.wire("rewind", json!({"mark":mark["result"]["mark"]}))?;
                 if restored["tick"] != tick
@@ -151,32 +144,6 @@ impl Session<'_> {
                 }
             }
             let samples = sampled?;
-            if let Some(recording_bytes) = recording_bytes {
-                let start_digest = anchor["digest"]
-                    .as_str()
-                    .and_then(|hex| u64::from_str_radix(hex, 16).ok())
-                    .unwrap_or(0);
-                let turn_events: Vec<Value> =
-                    self.events.iter().skip(events_before).cloned().collect();
-                let pinned = input["pin"].as_bool().unwrap_or(false);
-                let take_summary = retain::persist_take(
-                    self.game,
-                    &plan,
-                    input["label"].as_str(),
-                    pinned,
-                    &samples,
-                    retain::RetainedContext {
-                        status: status_snapshot,
-                        settings: settings_snapshot,
-                        start_tick: tick,
-                        start_digest,
-                        start_bytes,
-                        recording_bytes,
-                        events: turn_events,
-                    },
-                )?;
-                retained_take = Some(take_summary);
-            }
             Ok(Some(Comparison {
                 plan,
                 label: input["label"].clone(),
@@ -184,6 +151,8 @@ impl Session<'_> {
                 samples,
             }))
         })();
+        // A refused step leaves the turn early.
+        self.turn_events = None;
         // Release even on a refusal or a bad read. Never replace a known
         // comparison with a sequence the watcher could no longer confirm.
         let confirmed = observing
@@ -196,9 +165,20 @@ impl Session<'_> {
             Ok(None) => receipt.take(),
             Ok(Some(turn)) => match confirmed {
                 Ok(_) => {
+                    let take = kept.and_then(|context| {
+                        retain::persist_take(self.game, &turn.plan, input, &turn.samples, context)
+                    });
                     let mut compared = self.experiments.compare(turn, input);
-                    if let Some(take_summary) = retained_take {
-                        compared["take"] = take_summary;
+                    match take {
+                        Ok(take) => compared["take"] = take,
+                        // The pictures are still worth having. Say plainly that nothing was
+                        // kept, so a pin is never reported for a turn the store doesn't hold.
+                        Err(why) => {
+                            compared["take_error"] = why.to_string().into();
+                            if input["pin"] == true {
+                                compared["pinned"] = false.into();
+                            }
+                        }
                     }
                     compared
                 }
@@ -214,26 +194,45 @@ impl Session<'_> {
         result
     }
 
-    fn capture_start_handoff(&self) -> Vec<u8> {
-        let Some(Connection::Owned(game)) = &self.running else {
-            return Vec::new();
+    /// Read what the turn starts from before it steps. The world image and the digest and seed
+    /// beside it come in one reply, at one commit.
+    fn turn_start(&mut self, tick: u64, anchor: &Value) -> Result<retain::TurnStart> {
+        let mut replies = self
+            .batch(vec![
+                json!({"request":"status"}),
+                json!({"request":"settings"}),
+                json!({"request":"take_reload_handoff"}),
+            ])?
+            .into_iter()
+            .map(checked);
+        let mut next = || replies.next().expect("one reply for each request");
+        let (status, settings, mut image) = (next()?, next()?, next()?);
+        if image["tick"] != tick || image["result"]["digest"] != anchor["digest"] {
+            return Err("the start state is not the world the turn starts from".into());
+        }
+        let digest = anchor["digest"].as_str().ok_or("missing start digest")?;
+        let Value::String(handoff) = image["result"]["handoff"].take() else {
+            return Err("missing start state".into());
         };
-        let Ok(reply) = game.tools.bridge.reload_request(
-            json!({"request":"take_reload_handoff"}),
-            Duration::from_secs(20),
-        ) else {
-            return Vec::new();
-        };
-        reply["result"]["handoff"]
-            .as_str()
-            .map_or_default(|text| text.as_bytes().to_vec())
+        Ok(retain::TurnStart {
+            assets: status["result"]["assets"].clone(),
+            settings: settings["result"].clone(),
+            tick,
+            digest: u64::from_str_radix(digest, 16)?,
+            seed: image["result"]["seed"].as_u64().ok_or("missing seed")?,
+            image: handoff.into_bytes(),
+        })
     }
 
-    fn export_recording_bytes(&mut self, tick: u64) -> Result<Vec<u8>> {
+    /// The recording that holds the world at `from` and every commit after it through `tick`.
+    fn export_recording_bytes(&mut self, from: u64, tick: u64) -> Result<Vec<u8>> {
         let mut out = Vec::new();
         let mut offset = 0;
         loop {
-            let reply = self.wire("trace_recording", json!({"offset":offset,"tick":tick}))?;
+            let reply = self.wire(
+                "trace_recording",
+                json!({"offset":offset,"tick":tick,"from":from}),
+            )?;
             if reply.get("error").is_some() {
                 return Err(reply.to_string().into());
             }

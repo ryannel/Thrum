@@ -310,8 +310,53 @@ impl TestGame {
         Ok(Cow::Borrowed(&current.0))
     }
 
-    fn segment_text(&self, tick: u64) -> Result<String> {
-        let text = serde_json::to_string(self.retained_run(tick)?.as_ref())
+    /// The retained run that holds the world at `from` and every commit after it through `tick`.
+    /// `from` may be the root of a segment that has no commit yet, as just after a code reload.
+    fn retained_span(&self, from: u64, tick: u64) -> Result<std::borrow::Cow<'_, RecordedRun>> {
+        use std::borrow::Cow;
+        let live = self.trace_live.as_ref().ok_or_else(unavailable)?;
+        let last = |run: &RecordedRun| {
+            run.ticks
+                .last()
+                .map_or(run.initial_tick(), |entry| entry.tick)
+        };
+        let current = self.recording.as_ref().map(|run| &run.0);
+        let previous = live.previous.as_ref().map(|run| &run.0);
+        if from > tick {
+            return Err(invalid_tick(from));
+        }
+        if let Some(run) = [current, previous]
+            .into_iter()
+            .flatten()
+            .find(|run| run.initial_tick() <= from && last(run) >= tick)
+        {
+            return Ok(Cow::Borrowed(run));
+        }
+        // The span crosses a rotation, so neither segment alone can replay it.
+        if let (Some(previous), Some(current)) = (previous, current)
+            && previous.initial_tick() <= from
+            && last(previous) == current.initial_tick()
+            && last(current) >= tick
+        {
+            let mut run = previous.clone();
+            run.ticks.extend_from_slice(&current.ticks);
+            return Ok(Cow::Owned(run));
+        }
+        Err(invalid_tick(
+            if current.is_some_and(|run| last(run) < tick) {
+                tick
+            } else {
+                from
+            },
+        ))
+    }
+
+    fn segment_text(&self, tick: u64, from: Option<u64>) -> Result<String> {
+        let run = match from {
+            Some(from) => self.retained_span(from, tick)?,
+            None => self.retained_run(tick)?,
+        };
+        let text = serde_json::to_string(run.as_ref())
             .map_err(|why| Error::invalid("recording", why.to_string()))?;
         if text.len() as u64 > FILE_LIMIT {
             return Err(unavailable());
@@ -323,9 +368,10 @@ impl TestGame {
         &mut self,
         tick: u64,
         offset: usize,
+        from: Option<u64>,
     ) -> Result<Value> {
         let fresh = if offset == 0 {
-            Some(self.segment_text(tick)?)
+            Some(self.segment_text(tick, from)?)
         } else {
             None
         };
@@ -400,6 +446,7 @@ mod clock_control {
             None,
             [640, 480],
             &mut |_| {},
+            None,
         )?;
         assert_eq!(replay.committed_tick(), 77);
         assert_eq!(replay.authority.profile.as_ref().unwrap().work(), 0);
@@ -579,7 +626,7 @@ mod retention {
             crate::game::screen_events::ScreenEvent::Hover([1., 2.])
         );
         assert_eq!(live.digest(), before);
-        assert!(live.recording_fragment(2, 0).is_err());
+        assert!(live.recording_fragment(2, 0, None).is_err());
         live.step_ticks(3)?;
         assert_eq!(live.digest(), after);
         let run = live.finish_recording().unwrap();
@@ -620,7 +667,7 @@ mod retention {
         game.step()?;
         let mut replay = menu().open_recording(game.finish_recording().expect("recorded tick"))?;
         replay.park_trace(crate::game::assets::Assets::default());
-        replay.prepare_trace(0, 1, None, [640, 480])?;
+        replay.prepare_trace(0, 1, None, [640, 480], false)?;
         let tints = |game: &crate::TestGame| {
             game.trace_paint()
                 .expect("submitted rows")
@@ -634,6 +681,67 @@ mod retention {
         let after = tints(&replay);
         assert_eq!(before.len(), after.len());
         assert_eq!(before.iter().zip(&after).filter(|(a, b)| a != b).count(), 1);
+        Ok(())
+    }
+
+    #[cfg(all(
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    #[test]
+    fn a_turn_replays_from_its_own_start_at_a_root_and_across_a_rotation() -> crate::Result {
+        use crate::{Game, Recording, RulesModule, Scene, game::assets::Assets};
+        fn room() -> Game {
+            Game::new("Turn")
+                .add(RulesModule::declared(
+                    module_path!(),
+                    "crate::game::recording::live::retention",
+                    Some("room"),
+                    None,
+                    (None, None, "thrum", None),
+                ))
+                .scene(|_: &mut Scene| {})
+        }
+        let export = |game: &mut crate::TestGame, from: u64, tick: u64| -> crate::Result<_> {
+            let reply = game.recording_fragment(tick, 0, Some(from))?;
+            assert_eq!(reply["complete"], true);
+            Recording::from_bytes(reply["fragment"].as_str().expect("fragment").as_bytes())
+        };
+        let digests = |replay: &mut crate::TestGame, tick| -> crate::Result<_> {
+            replay.park_trace(Assets::default());
+            let reply = replay.prepare_trace(0, tick, None, [64, 48], true)?;
+            Ok(reply["digests"].as_array().expect("digests").len())
+        };
+        let mut old = room().test()?;
+        old.step_ticks(2)?;
+        let (mut game, ..) = room().__start_for_reload(&old.__take_reload_handoff()?)?;
+        game.retain_inputs()?;
+        // Nothing has committed since the reload, and the world is still there to keep.
+        let still = game.__take_reload_handoff()?;
+        assert!(game.recording_fragment(2, 0, None).is_err());
+        let run = export(&mut game, 2, 2)?.__starting_from(&still)?;
+        assert_eq!(run.digests().count(), 1);
+        let mut replay = room().open_recording(run)?;
+        assert_eq!(digests(&mut replay, 2)?, 1);
+        assert_eq!(replay.digest(), game.digest());
+        assert!(replay.commit_trace().is_err());
+
+        game.step()?;
+        let start = game.__take_reload_handoff()?;
+        game.trace_live.as_mut().expect("retaining").observations = super::MAX_OBSERVATIONS;
+        game.step_ticks(3)?;
+        assert_eq!(game.recording.as_ref().expect("segment").first_tick(), 4);
+        let run = export(&mut game, 3, 6)?.__starting_from(&start)?;
+        assert_eq!(
+            run.digests().map(|(tick, _)| tick).collect::<Vec<_>>(),
+            [3, 4, 5, 6]
+        );
+        let mut replay = room().open_recording(run)?;
+        assert_eq!(digests(&mut replay, 6)?, 3);
+        replay.commit_trace()?;
+        assert_eq!(replay.digest(), game.digest());
+        assert!(export(&mut game, 1, 6).is_err());
+        assert!(export(&mut game, 3, 7).is_err());
         Ok(())
     }
 
@@ -678,7 +786,7 @@ mod retention {
         );
         game.step()?;
         let initial = game.digest();
-        let reply = game.recording_fragment(3, 0)?;
+        let reply = game.recording_fragment(3, 0, None)?;
         assert_eq!(reply["complete"], true);
         let recording =
             Recording::from_bytes(reply["fragment"].as_str().expect("live prefix").as_bytes())?;

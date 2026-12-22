@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -10,6 +11,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 use thrum::Recording;
 use thrum_asset::ContentHash;
+use thrum_core::sim::RuleSetIdentity;
 
 use crate::{
     ReviewError,
@@ -17,13 +19,14 @@ use crate::{
         BuildIdentity, ContentIdentity, ProjectId, TakeId, rule_set_from_hex, rule_set_to_hex,
     },
     take::{
-        FrameRecord, PartKind, PictureRef, PictureStatus, StartState, Take, TakeEvent, TakeInput,
-        TakeManifest, TakeReading, TakeSummary,
+        FrameRecord, PartKind, PictureRef, PictureStatus, StartState, StartStateKind, Take,
+        TakeEvent, TakeInput, TakeManifest, TakeReading, TakeSummary,
     },
 };
 
 const STORE_FORMAT: u32 = 1;
-const MANIFEST_FORMAT: u32 = 1;
+/// Format 2 keeps a frame's timeline as the engine's number.
+const MANIFEST_FORMAT: u32 = 2;
 
 /// Default storage budget for a project's take store (64 MiB).
 ///
@@ -117,6 +120,7 @@ impl TakeStore {
             .map_err(|e| ReviewError::io("create pictures dir", e))?;
         fs::create_dir_all(root.join("manifests"))
             .map_err(|e| ReviewError::io("create manifests dir", e))?;
+        let _lock = lock(&root)?;
 
         let config_path = root.join("project.json");
         let config = if config_path.is_file() {
@@ -182,6 +186,7 @@ impl TakeStore {
     /// # Errors
     /// Returns [`ReviewError`] if writing `project.json` fails.
     pub fn set_budget(&mut self, budget_bytes: u64) -> Result<(), ReviewError> {
+        let _lock = lock(&self.root)?;
         self.config.budget_bytes = budget_bytes;
         let bytes = serde_json::to_vec_pretty(&self.config)
             .map_err(|e| ReviewError::json("project.json", e))?;
@@ -224,6 +229,45 @@ impl TakeStore {
         Recording::read(&path).map_err(|err| ReviewError::InvalidRecording {
             message: err.to_string(),
         })
+    }
+
+    /// The rule set an SDK recording was made under, read through the SDK.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError`] if the SDK can't read the bytes.
+    pub fn recorded_rules(&self, recording: &[u8]) -> Result<RuleSetIdentity, ReviewError> {
+        rule_set_from_hex(validate_recording_bytes(&self.root, recording)?.__rules())
+    }
+
+    /// The take's recorded inputs rooted at its retained start state, as one SDK recording.
+    ///
+    /// Replaying it installs the start state and then admits only the turn's own commits.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError::InvalidRecording`] if the SDK refuses the start state for this
+    /// recording, or [`ReviewError::InvalidData`] if the start state is not a world image.
+    pub fn replay_recording(&self, take: &Take) -> Result<Recording, ReviewError> {
+        if take.start_state.kind != StartStateKind::WorldImage {
+            return Err(ReviewError::invalid(
+                "start_state",
+                "replay starts from a world image, and this take holds a save",
+            ));
+        }
+        rooted(self.open_recording(take)?, &take.start_state)
+    }
+
+    /// Write [`Self::replay_recording`] to `path`, for a replay that reads a file, and return it.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError`] if the take can't be replayed or the file can't be written.
+    pub fn write_replay(&self, take: &Take, path: &Path) -> Result<Recording, ReviewError> {
+        let recording = self.replay_recording(take)?;
+        recording
+            .write(path)
+            .map_err(|err| ReviewError::InvalidRecording {
+                message: err.to_string(),
+            })?;
+        Ok(recording)
     }
 
     /// Read the verified PNG bytes for a picture hash, if present.
@@ -314,16 +358,18 @@ impl TakeStore {
     /// Returns [`ReviewError`] on invalid recording bytes, budget refusal, or I/O failure.
     pub fn add_take(&self, input: &TakeInput) -> Result<TakeId, ReviewError> {
         let prepared = self.prepare(input)?;
+        // Another session may be adding to this store. Hold it from the read of the index to the
+        // write that replaces it, or one of the two takes is lost.
+        let _lock = lock(&self.root)?;
         let mut index = self.read_index()?;
 
-        // Check if this exact take is already present.
-        if let Some(existing) = index.takes.iter_mut().find(|e| e.id == prepared.id) {
-            if input.pinned && !existing.pinned {
-                existing.pinned = true;
-                self.write_index(&index)?;
-            }
-            return Ok(prepared.id);
-        }
+        // Adding a take the store already lists keeps its place and its pin, and writes back any
+        // part or picture that was damaged or removed.
+        let existing = index
+            .takes
+            .iter()
+            .position(|e| e.id == prepared.id)
+            .map(|at| index.takes.remove(at));
 
         // Determine which unpinned takes (if any) must expire in creation order.
         let mut kept: Vec<IndexEntry> = index.takes.clone();
@@ -353,32 +399,24 @@ impl TakeStore {
 
         // Write new objects, pictures, and manifest atomically before updating index.json.
         for (&hash, bytes) in &prepared.objects {
-            let path = self.object_path(hash);
-            if !path.is_file() {
-                write_atomic(&path, bytes)?;
-            }
+            write_blob(&self.object_path(hash), bytes)?;
         }
         for (&hash, bytes) in &prepared.pictures {
-            let path = self.picture_path(hash);
-            if !path.is_file() {
-                write_atomic(&path, bytes)?;
-            }
+            write_blob(&self.picture_path(hash), bytes)?;
         }
-        let manifest_path = self.manifest_path(prepared.id);
-        if !manifest_path.is_file() {
-            write_atomic(&manifest_path, &prepared.manifest_bytes)?;
-        }
+        write_blob(&self.manifest_path(prepared.id), &prepared.manifest_bytes)?;
 
-        let seq = index.next_seq;
-        index.next_seq = seq.saturating_add(1);
+        let seq = existing.as_ref().map_or(index.next_seq, |e| e.created_seq);
+        index.next_seq = index.next_seq.max(seq.saturating_add(1));
         kept.push(IndexEntry {
             id: prepared.id,
             label: prepared.manifest.label.clone(),
-            pinned: input.pinned,
+            pinned: input.pinned || existing.is_some_and(|e| e.pinned),
             created_seq: seq,
             start_tick: prepared.manifest.start_tick,
             frame_count: prepared.manifest.frame_count,
         });
+        kept.sort_by_key(|e| e.created_seq);
         index.takes = kept;
         self.write_index(&index)?;
 
@@ -542,7 +580,8 @@ impl TakeStore {
     fn prepare(&self, input: &TakeInput) -> Result<PreparedTake, ReviewError> {
         // Validate recording bytes through thrum::Recording::read via a temp file so we never
         // invent a second parser for the SDK recording format.
-        validate_recording_bytes(&self.root, &input.recording_bytes)?;
+        let recording = validate_recording_bytes(&self.root, &input.recording_bytes)?;
+        check_start(recording, input)?;
 
         let mut objects: BTreeMap<ContentHash, Vec<u8>> = BTreeMap::new();
         let mut pictures: BTreeMap<ContentHash, Vec<u8>> = BTreeMap::new();
@@ -688,8 +727,13 @@ impl TakeStore {
                 continue;
             }
             let manifest_path = self.manifest_path(id);
-            let manifest_bytes =
-                fs::read(&manifest_path).map_err(|e| ReviewError::io("read manifest", e))?;
+            // A lost file takes no space. Its take is refused when opened, and the others stay
+            // usable.
+            let manifest_bytes = match fs::read(&manifest_path) {
+                Ok(bytes) => bytes,
+                Err(e) if e.kind() == ErrorKind::NotFound => continue,
+                Err(e) => return Err(ReviewError::io("read manifest", e)),
+            };
             total = total.saturating_add(manifest_bytes.len() as u64);
             let manifest: TakeManifest = serde_json::from_slice(&manifest_bytes)
                 .map_err(|e| ReviewError::json("manifest", e))?;
@@ -697,10 +741,11 @@ impl TakeStore {
                 if let Some(hash) = ContentHash::from_hex(hex)
                     && seen_objects.insert(hash)
                 {
-                    let len = fs::metadata(self.object_path(hash))
-                        .map_err(|e| ReviewError::io("stat object", e))?
-                        .len();
-                    total = total.saturating_add(len);
+                    match fs::metadata(self.object_path(hash)) {
+                        Ok(meta) => total = total.saturating_add(meta.len()),
+                        Err(e) if e.kind() == ErrorKind::NotFound => {}
+                        Err(e) => return Err(ReviewError::io("stat object", e)),
+                    }
                 }
             }
             for hex in manifest.pictures.values() {
@@ -793,17 +838,89 @@ fn part_hash(manifest: &TakeManifest, kind: PartKind) -> Result<ContentHash, Rev
     })
 }
 
-fn validate_recording_bytes(store_root: &Path, bytes: &[u8]) -> Result<(), ReviewError> {
+fn validate_recording_bytes(store_root: &Path, bytes: &[u8]) -> Result<Recording, ReviewError> {
     let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
     let tmp = store_root.join(format!(".rec-check-{}-{seq}.tmp", std::process::id()));
     fs::write(&tmp, bytes).map_err(|e| ReviewError::io("write temp recording", e))?;
     let outcome = Recording::read(&tmp);
     let _removed = fs::remove_file(&tmp);
-    outcome
-        .map(|_| ())
-        .map_err(|err| ReviewError::InvalidRecording {
-            message: err.to_string(),
-        })
+    outcome.map_err(|err| ReviewError::InvalidRecording {
+        message: err.to_string(),
+    })
+}
+
+/// Refuse a take whose start, rules and inputs don't belong to one turn, so nothing is kept that
+/// could not be replayed.
+fn check_start(recording: Recording, input: &TakeInput) -> Result<(), ReviewError> {
+    let start = &input.start_state;
+    if start.bytes.is_empty() {
+        return Err(ReviewError::invalid(
+            "start_state",
+            "the start state is empty",
+        ));
+    }
+    if recording.__rules() != rule_set_to_hex(input.rule_set) {
+        return Err(ReviewError::invalid(
+            "rule_set",
+            format!(
+                "the recording was made under {}, not {}",
+                recording.__rules(),
+                rule_set_to_hex(input.rule_set)
+            ),
+        ));
+    }
+    if !recording
+        .digests()
+        .any(|held| held == (start.tick, start.digest))
+    {
+        return Err(ReviewError::invalid(
+            "start_state",
+            format!(
+                "the recording does not hold tick {} with digest {:016x}",
+                start.tick, start.digest
+            ),
+        ));
+    }
+    if start.kind == StartStateKind::WorldImage {
+        rooted(recording, start)?;
+    }
+    Ok(())
+}
+
+fn rooted(recording: Recording, start: &StartState) -> Result<Recording, ReviewError> {
+    let refused = |message: String| ReviewError::InvalidRecording { message };
+    let image = std::str::from_utf8(&start.bytes).map_err(|e| refused(e.to_string()))?;
+    let run = recording
+        .__starting_from(image)
+        .map_err(|e| refused(e.to_string()))?;
+    if run.digests().next() == Some((start.tick, start.digest)) {
+        Ok(run)
+    } else {
+        Err(refused(format!(
+            "the start state's image is not of tick {}",
+            start.tick
+        )))
+    }
+}
+
+/// Hold the store against other sessions until the returned file is dropped.
+fn lock(root: &Path) -> Result<fs::File, ReviewError> {
+    let file = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(root.join(".lock"))
+        .map_err(|e| ReviewError::io("open store lock", e))?;
+    file.lock().map_err(|e| ReviewError::io("lock store", e))?;
+    Ok(file)
+}
+
+/// Write content-addressed bytes unless the file already holds exactly them.
+fn write_blob(path: &Path, bytes: &[u8]) -> Result<(), ReviewError> {
+    if fs::read(path).is_ok_and(|held| held == bytes) {
+        return Ok(());
+    }
+    write_atomic(path, bytes)
 }
 
 fn prune_dir(dir: &Path, keep: &BTreeSet<String>) -> Result<(), ReviewError> {

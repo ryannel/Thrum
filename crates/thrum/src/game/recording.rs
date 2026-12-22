@@ -561,6 +561,51 @@ impl Recording {
         self.0.initial_tick()
     }
 
+    /// The identity of the rule set this recording was made under, as 64 hexadecimal digits.
+    ///
+    /// ```
+    /// fn rules(run: &thrum::Recording) -> &str { run.__rules() }
+    /// ```
+    #[doc(hidden)]
+    pub fn __rules(&self) -> &str {
+        &self.0.rules
+    }
+
+    /// The part of this recording after a world image taken while it was made, rooted at that
+    /// image. The image comes from `__take_reload_handoff` at any tick the recording covers.
+    /// What the screen showed before that tick is not part of the image.
+    ///
+    /// ```
+    /// fn turn(run: thrum::Recording, start: &str) -> thrum::Result<thrum::Recording> {
+    ///     run.__starting_from(start)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    /// The handoff is malformed, or the recording does not hold its tick.
+    #[doc(hidden)]
+    pub fn __starting_from(self, handoff_json: &str) -> Result<Self> {
+        let handoff: super::reload::ReloadHandoff = serde_json::from_str(handoff_json)
+            .map_err(|error| Error::invalid("start state", error.to_string()))?;
+        let tick = handoff.image.tick;
+        let initial_digest = self
+            .digests()
+            .find_map(|(at, digest)| (at == tick).then_some(digest))
+            .ok_or_else(|| {
+                Error::invalid(
+                    "start state",
+                    format!("the recording does not hold its tick, {tick}"),
+                )
+            })?;
+        let Self(mut run) = self;
+        run.ticks
+            .drain(..run.ticks.partition_point(|entry| entry.tick <= tick));
+        run.start = None;
+        run.image = Some(handoff.image);
+        run.initial_digest = initial_digest;
+        Ok(Self(run))
+    }
+
     pub(super) fn truncate(&mut self, tick: u64) {
         self.0
             .ticks

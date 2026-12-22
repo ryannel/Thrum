@@ -671,7 +671,8 @@ impl TestGame {
         let raw = serde_json::to_string(&handoff)
             .map_err(|error| Error::invalid("code reload", error.to_string()))?;
         Ok(Reply::Now(
-            json!({"handoff":raw,"paused":self.authority.state.paused()}),
+            json!({"handoff":raw,"paused":self.authority.state.paused(),
+                "digest":format!("{:016x}", self.digest()),"seed":self.authority.state.seed}),
         ))
     }
 
@@ -714,8 +715,8 @@ impl TestGame {
             ))]
             Request::TraceRange { tick, ticks } => self.inspect_range(tick, ticks).map(Reply::Now),
             #[cfg(feature = "dev")]
-            Request::TraceRecording { tick, offset } => {
-                self.recording_fragment(tick, offset).map(Reply::Now)
+            Request::TraceRecording { tick, offset, from } => {
+                self.recording_fragment(tick, offset, from).map(Reply::Now)
             }
             #[cfg(all(
                 feature = "dev",
@@ -726,8 +727,9 @@ impl TestGame {
                 tick,
                 input,
                 viewport,
+                digests,
             } => self
-                .prepare_trace(id, tick, input.as_deref(), viewport)
+                .prepare_trace(id, tick, input.as_deref(), viewport, digests)
                 .map(Reply::Now),
             #[cfg(all(
                 feature = "dev",

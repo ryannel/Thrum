@@ -102,6 +102,9 @@ pub(crate) enum Request {
     TraceRecording {
         tick: u64,
         offset: usize,
+        /// The tick whose world the recording must also hold.
+        #[serde(default)]
+        from: Option<u64>,
     },
     #[cfg(all(
         feature = "dev",
@@ -113,6 +116,9 @@ pub(crate) enum Request {
         #[serde(default)]
         input: Option<String>,
         viewport: [u32; 2],
+        /// Report the digest this replay computed at each tick it reached.
+        #[serde(default)]
+        digests: bool,
     },
     #[cfg(all(
         feature = "dev",

@@ -126,9 +126,16 @@ same step and plan.
 Each completed experiment also writes a content-addressed **take** into the
 project's ignored `.thrum/takes/` store. A pinned experiment (`"pin": true`)
 is protected from storage-budget expiry, while an unpinned experiment stays
-eligible for FIFO expiry. From a fresh session or the command line, use
+eligible for FIFO expiry. `take` in the reply names what was kept, and
+`take.pinned` says whether this turn is protected. If nothing could be kept,
+the reply still has its pictures, `take_error` says why, and a requested pin
+is reported as `pinned: false`, though the comparison stays held in this
+connection. From a fresh session or the command line, use
 `takes` (MCP) or `thrum takes` to inspect and replay retained turns under
-their recorded rules:
+their recorded rules. A replay installs the world the turn started from, runs
+its inputs and compares each tick's digest and each picture. Screen state
+from before the turn, such as an open menu or a camera still catching up,
+isn't in that world and can make a picture differ:
 
 ```sh
 thrum takes --label stock --message-format json
@@ -382,8 +389,8 @@ list of nested field names.
 | `reload_effects` | `effects` | Replace particle effect specs by asset name on the kept device, taking effect in the next picture. |
 | `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |
 | `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |
-| `trace_recording` | `tick`, `offset` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. |
-| `trace_prepare` | `tick`, `input?`, `viewport` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. |
+| `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
+| `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
 | `catalog` | — | `prefabs`, `components`, `resources` |
 | `census` | — | `prefabs` (counts), `unassigned` |
@@ -407,7 +414,7 @@ list of nested field names.
 | `rewind` | `mark?` | Digest and distance rewound to the most recent mark |
 | `network` | — | Current link conditions and live RTT, loss, ticks-ahead and corrections |
 | `set_network` | `delay_ms?`, `jitter_ms?`, `loss_ppm?`, `seat?` | Updated link conditions and live metrics |
-| `take_reload_handoff` | — | Serialized solo world image, scene-entry handoff and committed pause state for a live code reload |
+| `take_reload_handoff` | — | Serialized solo world image and scene-entry handoff, with the committed pause state, digest and seed |
 | `code_reload` | `library`, `pass` | Validate a checked native game candidate before handing over the world. |
 
 `group` uses `by` of `prefab` or `component` with `name`, or
