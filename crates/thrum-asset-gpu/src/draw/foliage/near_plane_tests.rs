@@ -596,14 +596,15 @@ fn foliage_near_plane_casters_add_only_the_restored_plant() {
             "off-screen caster is Sun-only unless bypassed"
         );
 
-        let count = |s: &super::select::test_select::MainSelection, layer: &Layer, coarse_by_impostor| {
-            triangles(&sun_pass_runs(
-                &s.casters,
-                u32::try_from(s.instances.len()).unwrap(),
-                coarse_by_impostor,
-                Some(layer),
-            ))
-        };
+        let count =
+            |s: &super::select::test_select::MainSelection, layer: &Layer, coarse_by_impostor| {
+                triangles(&sun_pass_runs(
+                    &s.casters,
+                    u32::try_from(s.instances.len()).unwrap(),
+                    coarse_by_impostor,
+                    Some(layer),
+                ))
+            };
         let delta = |layer: &Layer, paired| count(&a, layer, paired) - count(&b, layer, paired);
         assert_eq!(
             delta(&fine, true),
