@@ -194,7 +194,7 @@ impl Rot3 {
         let a = self.quaternion();
         let mut b = to.quaternion();
         if a.vector.dot(b.vector) + a.real * b.real < Num::ZERO {
-            b.vector = b.vector * -1;
+            b.vector *= -1;
             b.real = -b.real;
         }
         Self(Orientation::Tilt(

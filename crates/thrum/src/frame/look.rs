@@ -223,7 +223,12 @@ const fn srgb_to_linear(channel: f32) -> f32 {
         y = (4.0 * y + x / y4) * 0.2;
         step += 1;
     }
-    ((x * x) * (y * y)) as f32
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "sRGB transfer output rounds to binary32 for Color storage"
+    )]
+    let linear = ((x * x) * (y * y)) as f32;
+    linear
 }
 
 /// Clamp an opacity to 0..=1, reading a value that is not a number as opaque.

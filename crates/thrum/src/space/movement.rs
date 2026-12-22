@@ -111,7 +111,7 @@ impl<'t> Move2d<'t> {
         self.source
             .contacts(&path, &self.filter, None)
             .map(move |mut hit| {
-                hit.mover_position = hit.mover_position - offset;
+                hit.mover_position -= offset;
                 hit
             })
             .collect::<SmallVec<[Hit; 8]>>()
