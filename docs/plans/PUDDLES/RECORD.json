@@ -1,34 +1,24 @@
 {
   "module": "PUDDLES",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/PUDDLES/design-review.md",
-    "commit": "522e54891a2f8155ee510082e3b22393b8ba2e82",
-    "hash": "bc19618e50ff7ff59b55d8dc36d90d11561c677a92b66d01c39acc3d883888ee",
+    "commit": "159b070bc04a887d33be2f27b4b985809cecc54f",
+    "hash": "c005ea05cb63e64a8a9b83da6445a6ceeefb15cd5856ec617f0c42ccbb98985b",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.2-astra",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
     "effort": "high",
-    "observed": {
-      "model": "gpt-6.2-astra",
-      "effort": "high"
-    },
-    "cli": "codex-cli 0.173.0-alpha.4.1",
+    "observed": {},
+    "cli": null,
     "path": "headless",
     "usage": {
-      "input": 40170,
-      "cached": 333056,
-      "output": 1997,
+      "input": 0,
+      "cached": 27399236,
+      "output": 183570,
       "turns": 1
     },
-    "at": "2026-12-06T15:31:58Z",
-    "items_owed": [
-      "WP10",
-      "WP11",
-      "WP12",
-      "WP13",
-      "WP14"
-    ]
+    "at": "2026-12-22T12:58:51Z"
   },
   "work_packages": {
     "WP1": {
@@ -2097,6 +2087,36 @@
         "turns": 1
       },
       "at": "2026-12-06T14:54:05Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PUDDLES/design-review.md",
+      "commit": "522e54891a2f8155ee510082e3b22393b8ba2e82",
+      "hash": "bc19618e50ff7ff59b55d8dc36d90d11561c677a92b66d01c39acc3d883888ee",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.2-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.2-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.173.0-alpha.4.1",
+      "path": "headless",
+      "usage": {
+        "input": 40170,
+        "cached": 333056,
+        "output": 1997,
+        "turns": 1
+      },
+      "at": "2026-12-06T15:31:58Z",
+      "items_owed": [
+        "WP10",
+        "WP11",
+        "WP12",
+        "WP13",
+        "WP14"
+      ]
     }
   ]
 }
