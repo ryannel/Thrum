@@ -330,6 +330,7 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         }
     };
     let (sun_shadow_method, sun_penumbra) = selected_sun_shadow()?;
+    let (camera_chain, camera_effects) = selected_camera_bloom()?;
     Ok(crate::GameSetup {
         rain: selected_rain(content)?,
         #[cfg(feature = "proving")]
@@ -419,29 +420,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             }
             .as_deref(),
         )?,
-        camera_chain: match launch_value("THRUM_CAMERA_BLOOM") {
-            Err(std::env::VarError::NotPresent) => {
-                thrum_render::capabilities::CameraChainRequest::NONE
-            }
-            Ok(v) if v == "off" => thrum_render::capabilities::CameraChainRequest::NONE,
-            Ok(_) => thrum_render::capabilities::CameraChainRequest::NONE.with_bloom(),
-            Err(error) => return Err(error.to_string()),
-        },
-        camera_effects: match launch_value("THRUM_CAMERA_BLOOM") {
-            Err(std::env::VarError::NotPresent) => {
-                thrum_render::capabilities::CameraEffects::default()
-            }
-            Ok(v) if v == "off" => thrum_render::capabilities::CameraEffects::default(),
-            Ok(v) => {
-                let intensity: f32 = v
-                    .parse()
-                    .map_err(|_| format!("THRUM_CAMERA_BLOOM must be 'off' or a float, got {v}"))?;
-                thrum_render::capabilities::CameraEffects::default()
-                    .with_bloom_intensity(intensity)
-                    .map_err(|e| e.to_string())?
-            }
-            Err(error) => return Err(error.to_string()),
-        },
+        camera_chain,
+        camera_effects,
         #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),
         #[cfg(feature = "proving")]
@@ -489,6 +469,38 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         .into(),
         ..crate::GameSetup::default()
     })
+}
+
+fn selected_camera_bloom() -> Result<
+    (
+        thrum_render::capabilities::CameraChainRequest,
+        thrum_render::capabilities::CameraEffects,
+    ),
+    String,
+> {
+    match launch_value("THRUM_CAMERA_BLOOM") {
+        Err(std::env::VarError::NotPresent) => Ok((
+            thrum_render::capabilities::CameraChainRequest::NONE,
+            thrum_render::capabilities::CameraEffects::default(),
+        )),
+        Ok(v) if v == "off" => Ok((
+            thrum_render::capabilities::CameraChainRequest::NONE,
+            thrum_render::capabilities::CameraEffects::default(),
+        )),
+        Ok(v) => {
+            let intensity: f32 = v
+                .parse()
+                .map_err(|_| format!("THRUM_CAMERA_BLOOM must be 'off' or a float, got {v}"))?;
+            let effects = thrum_render::capabilities::CameraEffects::default()
+                .with_bloom_intensity(intensity)
+                .map_err(|e| e.to_string())?;
+            Ok((
+                thrum_render::capabilities::CameraChainRequest::NONE.with_bloom(),
+                effects,
+            ))
+        }
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 fn selected_reconstruction(

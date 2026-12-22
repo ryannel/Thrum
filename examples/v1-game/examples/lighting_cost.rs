@@ -61,11 +61,16 @@ async fn open_metal_device(
     }
 }
 
-#[expect(
-    clippy::print_stdout,
-    reason = "measurement executable emits a JSON record"
-)]
-async fn measure() -> Result<(), String> {
+struct MeasureArgs {
+    path: std::ffi::OsString,
+    all: bool,
+    apple_tile: bool,
+    edr: bool,
+    extent: [u32; 2],
+    still_out: Option<PathBuf>,
+}
+
+fn parse_args() -> Result<MeasureArgs, String> {
     let mut args = std::env::args_os().skip(1);
     let path = args.next().ok_or("expected a parameter file")?;
     let mut all = false;
@@ -98,6 +103,29 @@ async fn measure() -> Result<(), String> {
             still_out = Some(PathBuf::from(out));
         }
     }
+    Ok(MeasureArgs {
+        path,
+        all,
+        apple_tile,
+        edr,
+        extent,
+        still_out,
+    })
+}
+
+#[expect(
+    clippy::print_stdout,
+    reason = "measurement executable emits a JSON record"
+)]
+async fn measure() -> Result<(), String> {
+    let MeasureArgs {
+        path,
+        all,
+        apple_tile,
+        edr,
+        extent,
+        still_out,
+    } = parse_args()?;
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     let mut controls = GameControls::new().map_err(|error| error.to_string())?;
     let report = controls
