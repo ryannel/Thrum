@@ -992,7 +992,29 @@
         "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 1 M",
         "at": "2026-12-22T09:48:38Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "checked": "b22174af47bba0a80728da4ac889fb7ea0d26703",
+        "at": "2026-12-22T11:41:46Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 7116990,
+          "output": 96021,
+          "turns": 2
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 7116990,
+          "output": 96021,
+          "turns": 2
+        }
+      }
     }
   },
   "tasks": [
