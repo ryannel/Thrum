@@ -311,10 +311,9 @@ impl PreparedSynthetic {
                 .map_or_else(Default::default, |shadow| {
                     shadow.main_layers(self.cascade_casters())
                 }),
-            sun_casters: self
-                .shadow
-                .as_ref()
-                .map(|shadow| shadow.receiver_casters(view.raster_projection())),
+            sun_casters: self.shadow.as_ref().map(|shadow| {
+                shadow.receiver_casters(glam::Mat4::from_cols_array_2d(&view.view_proj_columns()))
+            }),
             render_extent,
             view_uniform_offset: self.view_stride * u32::from(self.frame_revision & 1 != 0),
             camera: view.camera_position(),

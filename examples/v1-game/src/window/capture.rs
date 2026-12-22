@@ -1596,8 +1596,41 @@ async fn record(
             record["intentional_no_draw"] = json!(forest_skip);
             record["forest_f1_hold"] = json!(forest_pause.is_some_and(f64::is_finite));
         }
-        if cloud_take.is_some() {
-            record["cloud_edit"] = json!(cloud_edit);
+        if let Some(take) = &cloud_take {
+            let mut edit_val = json!(cloud_edit);
+            if report.submitted
+                && matches!(
+                    take,
+                    cloud_take::Take::VegetationHold
+                        | cloud_take::Take::VegetationRidgeWalk
+                        | cloud_take::Take::VegetationStagingForest
+                )
+            {
+                let staging = driver
+                    .game()
+                    .0
+                    .vegetation_content
+                    .as_ref()
+                    .and_then(|stats| {
+                        Some(crate::vegetation::staging_forest::summary(
+                            stats.lock().ok()?.foliage_draws.as_ref()?,
+                        ))
+                    });
+                if let Some(obj) = edit_val.as_object_mut() {
+                    obj.insert("staging".to_owned(), json!(staging));
+                    if matches!(take, cloud_take::Take::VegetationStagingForest) {
+                        let step = cloud_edit_done;
+                        obj.insert(
+                            "pinned_step".to_owned(),
+                            json!((step < 240).then_some(step)),
+                        );
+                        if step < 240 {
+                            cloud_edit_done = step.saturating_add(1);
+                        }
+                    }
+                }
+            }
+            record["cloud_edit"] = edit_val;
             if report.submitted {
                 let layer = driver.host().cloud_sky_products();
                 record["cloud_history_valid"] =
