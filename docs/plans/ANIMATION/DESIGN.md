@@ -278,8 +278,8 @@ It has two parts, built in this order.
 **Planted feet, on any ground.** WP1 builds this part, on the clearing's flat floor.
 
 - **Lock.** While a foot is in its contact part of the cycle it holds the world position and heading it landed
-  with, whatever the body does above it. It releases at the end of contact or when the leg would overreach. The
-  root is never moved.
+  with, whatever the body does above it. It releases at the end of contact, when the leg would overreach, or when
+  a standing two-legged body settles a stale foot below. The root is never moved.
 - **Legs.** Solve each leg analytically as a two-bone chain to its foot's target. A hind leg with a third segment
   keeps its authored hock angle and solves the other two. On flat ground the target is the locked position at the
   height the clip gives.
@@ -289,13 +289,62 @@ It has two parts, built in this order.
 - **Probe.** For each named foot, ask the published ground (terrain height and fixed collision) for the height and
   normal under where the clip puts the foot, and move the foot's target to it.
 - **Feet.** Turn the foot or hoof to the ground's normal within a limit.
-- **Body.** Lower the hips so the lowest target is in reach, and pitch and roll a quadruped's body to the plane
-  through the ground under its fore, hind, left and right feet.
+- **Body.** Lower the hips so the lowest target is in reach, and pitch and roll a four-legged body to the plane
+  through the ground under its fore, hind, left and right feet; a two-legged body keeps an upright torso on a
+  slope even when its standing feet are staggered.
 - **Look.** A look target turns a chain of neck and head joints, each by a share and within its limit, with a
   smoothed approach.
 
 Every correction is eased, so a step edge does not snap a leg. This is the layer FAUNA's clearing and bank scene
 wrote for one animal, made a property of any skeleton that names its feet.
+
+#### Settling a two-legged stop (WP22)
+
+When a walker on a locomotion set slows into a standing clip while both feet are in contact, neither clip lifts a
+foot and a normal stride split does not overreach the leg, so pure contact locking leaves the mid-stride foot
+positions frozen across long stops and standing stance changes, whereas releasing both locks together makes the
+feet slide. A procedural gather step settles a standing two-legged body onto its standing pose with no stop clips
+or new assets:
+
+- **Two-legged bodies only.** Stop settling runs only on a two-legged rig (`legs.len() == 2`, left and right) on
+  `Support::Ground`. Four-legged bodies do not run it and look as they do now: four planted hooves already form a
+  stable support base where the stride halted, and activities such as drinking and bedding down rely on holding
+  them there (WP1, WP2 and WP8). Airborne and held bodies hold no ground locks.
+- **When a held foot is stale, and holding a deliberate staggered stance.** While a two-legged body stands on the
+  ground — playing an `Idle` or standing `Activity` clip, never a `Travel` or `Turn` gait, after a short standing
+  dwell so a brief hitch does not start a gather step — each foot the standing clip holds in contact has a
+  **standing target**: the world position (with its sole placed on the ground directly under that point) and world
+  heading (tilted to the ground's limited normal) where the playing standing clip itself puts that foot at the
+  entity's committed transform, without any decaying gait-transition offset. A held foot is **stale** when its
+  locked ground-plane position or heading departs from that standing target, or the pair's horizontal separation
+  departs from the standing clip's foot separation, beyond a small scale-proportional deadband. Because staleness
+  is measured against the active standing clip's own foot placement rather than forcing ankles abreast, a game
+  holds a **deliberate staggered stance** through any stance's idle or standing activity clip that places one foot
+  ahead of the other (as `human.thloco` does): feet already within the deadband take no step, and a stop out of
+  phase settles into that staggered stance and holds it. Settling near-tier feet onto the standing clip's targets
+  also aligns the near pose with mid and far tiers across long stops.
+- **Which foot steps first, and one supporting foot planted throughout.** Both feet are never released or stepped
+  together. While one foot is unheld — finishing a swing caught at the stop, releasing, or mid-settle — the other
+  is the supporting foot and keeps its world lock. Once both feet are held, if both are stale (a double-support
+  stop, or a standing change into a stance whose targets move beyond the deadband), the foot **further from its
+  standing target** in weighted ground-plane offset and heading twist (breaking ties by the foot further
+  horizontally from under the pelvis, then leg order) lifts first along a short arc onto its standing target while
+  the other holds; the second foot steps only after the first has landed and locked.
+- **Slopes.** Staleness compares against the grounded standing target, so elevation differences between uphill and
+  downhill feet do not read as drift or re-trigger stepping once settled. Each settle step arcs from the old held
+  ground point to the probed standing target, kept above the ground probed along its path so an uphill gather
+  never cuts into the slope, and lands with its sole tilted to the ground's limited normal. The torso stays
+  upright while the hips lower to keep the downhill foot in reach and the uphill knee bends.
+- **A new move starting mid-settle.** If travel or a turn on the spot begins while one foot is mid-settle and the
+  other is held, the held supporting foot keeps its lock into the new gait, the gait starts at a phase where that
+  supporting foot is in contact and the already-lifted foot swings (whereas a start with both feet planted keeps
+  its entity-keyed phase offset), and the mid-settle foot cancels its standing landing and eases continuously from
+  its current world position and velocity into the gait's swing with no pop, double-airborne gap or floor slide.
+  If the stance or activity changes while still standing mid-settle, the planted supporting foot holds until the
+  stepping foot finishes landing on the active standing target.
+- **Ownership.** `WP22` is built by the owner's visual battery Codex session, not by orchestrate's builders, and
+  held by the lead for that session. It depends only on the completed `WP1`, `WP2` and `WP8` mechanisms in
+  `thrum-animation` and proceeds independently of `WP13` to `WP7`.
 
 #### A leg that cannot be solved
 
@@ -432,6 +481,10 @@ the project's bounds exists for two-legged characters and costs nothing.
 - **Matching the ground covered.** The playing clip advances by the distance the body achieved over the
   distance the clip covers, within a band round the clip's own speed, as a gait does by its stride. Planted
   feet (mechanism 3) hold what is left. So a blocked body does not walk on the spot and a pause holds the pose.
+  In a motion database, captured stopping clips lift and place the trailing foot themselves and captured
+  staggered idles define their own staggered standing targets, so mechanism 3's two-legged stop settling leaves
+  both untouched while still settling a leftover stride split when an abrupt or blocked stop, or a thin part of
+  the library, jumps straight into a standing row (`WP6` needs no separate stop-settle work or wider scope).
 - **Stances.** A row carries the stance of the clip it came from, and a search is over the rows of the
   stance the world published. An upright and a crouched character are two parts of one database.
 - **Far instances.** A far instance of such a skeleton plays a loop from a pose texture, so the rig still

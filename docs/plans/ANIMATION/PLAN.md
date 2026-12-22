@@ -13,6 +13,7 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 - Assumption: from WP1 the skeletal cook, products and skinned draw FAUNA WP1 delivered are this module's.
 - Assumption: a game chooses what a character plays in Rust. The engine ships no animation graph editor. An activity and a stance are world state a rule writes, and the rig maps them to clips.
 - Assumption: a clip played once with none to follow gives way to the idle, and a smaller instance changes gait at a proportionally lower speed.
+- Assumption: a deliberate staggered stance is authored in the standing clip of a stance or activity, so two-legged stop settling compares each held foot with where the active standing clip places it rather than adding a separate hold-stride flag on the entity.
 
 ## WP1 A walking animal speeds up, slows, turns and stops in the clearing without its feet sliding, on the Mac and in Chrome: done
 [review](../../../.orchestrate/evidence/ANIMATION/WP1-review.md)
@@ -20,46 +21,19 @@ Bodies move with weight, from the motion the world committed. [Design](DESIGN.md
 ## WP2 Hooves and feet meet slopes, steps and banks, the body pitches with the hill, and a head follows what it watches: done
 [review](../../../.orchestrate/evidence/ANIMATION/WP2-review.md)
 
-## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing
+## WP8 An animal drinks, lies down and gets up, and a character crouches and stands, each from what a rule said it is doing: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP8-review.md)
 
-It builds [mechanism 8](DESIGN.md#8-activities-stances-and-the-pose-stack) with the held support of mechanism 1
-and the scaled stride and keyed phase offset of mechanism 2. The clearing's generator gains, on the fixture
-animal, a drinking loop, a clip that lies down, a lying loop and a clip that gets up, and a two-legged fixture
-with an upright and a crouched set, each an idle and a walk. A fault the two-legged fixture shows in WP1's or
-WP2's code is fixed here. A seeded rule in the example writes each body's activity, stance and look target.
-The SDK's words are GAME-SDK WP36's, so nothing under `crates/thrum` changes. The far tier is WP3 and a gesture
-over the gait is WP10.
+## WP11 A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame: done
 
-## WP11 A rig with a leg bone of no length is refused when it is cooked, and no leg can stop a frame
+## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP3-review.md)
 
-[Design and builder's notes](DESIGN.md#a-leg-that-cannot-be-solved)
+## WP4 Each device skins the way that measured fastest for it: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP4-review.md)
 
-## WP3 Two thousand animals animate in view at once, and the far ones are posed by the GPU alone
-
-The herd take is in the proving ground, in the clearing's
-example or beside it, on ground wide enough to hold 2,000 animals from the camera to the far tier. Its animals move
-by a seeded rule in the example. NPC's herds are not used, because neither module reads the other's tier. Far
-instances are drawn as [the design](DESIGN.md#4-cost-that-follows-the-view) says: the cooked meshlet draw
-(`src/draw.rs`, `src/cull.wgsl`) and the foliage draw (`src/draw/foliage.rs`) of `crates/thrum-asset-gpu` show
-how that crate already chooses instances on the GPU and selects indirect or direct. Use [SCENE-VIEWS WP5](../SCENE-VIEWS/DESIGN.md#sun-layers-at-upload)
-before staging the shared pose. Exercise a shadow-only animal whose tier changes with mirror reach on the
-first frame of the request. Keep renderer changes in SCENE-VIEWS. FAUNA WP1 already samples less often at distance, which is where
-the mid tier starts.
-
-## WP4 Each device skins the way that measured fastest for it
-
-`DeviceRecipe` and the capability record in `crates/thrum-render/src/capabilities` are how a path is selected,
-and CULLING's WP2 is the pattern for a default that follows two measured runs. This work package adds the
-clearing's views take: several near and mid animals, each in the main view, reflected in the pool and casting a
-shadow in both. FAUNA WP1's mirror shot (`Shot::Mirror` in `examples/clearing/src/main.rs`) stays as it is, because that
-module's inspection uses it. WP4.5's rows are taken
-first, because they set each device's default, and WP4.1 and WP4.2 are captured after it. The skinned-motion
-device case is extended in place and renamed so its name holds `skinning_paths`, which WP4.4's check looks for,
-and its row in `.config/device-tests.tsv` follows the rename.
-
-## WP12 A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name
-
-[Mechanism 11](DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)
+## WP12 A test skeleton's ragdoll rig is cooked: a shape, a mass and a limited joint for each bone, shown over the body in two poses, and a bad rig is refused by name: done
+[review](../../../.orchestrate/evidence/ANIMATION/WP12-review.md)
 
 ## WP13 A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze
 
@@ -107,6 +81,14 @@ already have (`crates/thrum/tests/frame_events.rs`), and changes none of WP35's 
 cannot carry what [the design](DESIGN.md#7-marks) says a report holds, write the proposal in the log and end
 `BLOCKED`. The generator already authors the fixture's footfalls, and the pace take is WP1's. The clearing is not an SDK game, so its footfall witness reads marks from
 `thrum-animation` directly.
+
+## WP22 A two-legged walker that stops finishes its last step and settles into its standing pose on planted feet, on the Mac and in Chrome
+
+Built by the owner's visual battery Codex session, not by orchestrate's builders; held by the lead for that
+session. It builds [two-legged stop settling](DESIGN.md#settling-a-two-legged-stop-wp22) in `thrum-animation`
+on the completed WP1, WP2 and WP8 mechanisms, so that session may build it at once without waiting on WP13 to
+WP7. Reuse the clearing's existing two-legged and four-legged fixtures with no new assets, and add no device
+test.
 
 ## WP15 The animated head is drawn in motion on the Mac and in Chrome: eyelids, lips, jaw and silhouette
 

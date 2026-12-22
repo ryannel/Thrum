@@ -1256,6 +1256,58 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP22",
+      "name": "A two-legged walker that stops finishes its last step and settles into its standing pose on planted feet, on the Mac and in Chrome",
+      "status": "not_started",
+      "quality_bar": "The Last of Us Part II's characters coming to a halt on flat ground and on slopes, shifting between crouch and stand while stopped, holding a ready staggered stance and stepping off again: the trailing foot gathers naturally to finish the stop while the supporting foot stays planted, with no frozen mid-stride split, no foot slide and no pop, while four-legged wildlife holds its natural halted footing as in Red Dead Redemption 2. The clearing fixtures' simple meshes are not judged.",
+      "items": [
+        {
+          "id": "WP22.1",
+          "statement": "With no device, `thrum-animation` settles a two-legged body's stale held feet at a stop while leaving four-legged bodies unchanged: (1) when a two-legged walker slows to a long stop on flat ground — both when caught with one foot mid-swing and when caught in double support, including the clearing walker's crouched stop, upright stand and re-crouch sequence — any swinging foot lands first and every stale held foot steps onto the active standing clip's foot target, keeping at least one supporting foot held planted on every tick with no floor slide and no joint position jump across any tick, so the ankles finish at the standing pose rather than holding a leftover stride split; (2) when both feet are held and stale, the foot further from its standing target steps first while the other holds its world lock, and the second releases only after the first has landed and locked; (3) a two-legged rig whose active standing clip places one foot ahead of the other settles into and holds that deliberate staggered placement without pulling the ankles abreast, and takes zero extra steps when its feet already lie within the staleness deadband; (4) on an uphill, downhill and cross-slope given by `Ground`, each settled sole lies on the slope tilted to its limited normal, the stepping arc stays above the ground along its path, the torso remains upright while the hips lower to keep the downhill foot in reach, and neither foot re-steps once settled; (5) when travel or a turn on the spot begins while one foot is mid-settle and the other is held, the held supporting foot stays planted into the new gait while the mid-settle foot eases continuously from its current world position and velocity into its swing with no joint jump, double-airborne gap or floor slide; and (6) a four-legged body coming to a long stop keeps its hooves locked where the stride halted with no stop-settling step, the entity's committed transform is unchanged, a held pause returns the same pose, and the same published ticks give the same pose at another draw cadence. Guard: the stop-settling CPU tests in `./dev check`.",
+          "check": "rg -q 'mod stop_settle;' crates/thrum-animation/tests/it.rs && cargo nextest run --locked --offline -p thrum-animation --test it -E 'test(/^stop_settle::/)' --no-tests=fail",
+          "reads": [
+            "crates/thrum-animation/",
+            "crates/thrum-asset/",
+            "crates/thrum-cook/",
+            "examples/clearing/",
+            "Cargo.toml",
+            "Cargo.lock",
+            ".cargo/",
+            ".config/nextest.toml",
+            ".config/architecture.toml",
+            "rust-toolchain.toml"
+          ],
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP22.2",
+          "statement": "In the clearing on the Mac, with no new assets, a two-legged walker comes to a long stop on flat ground (through a crouched stop, an upright stand and a re-crouch) and on a slope, a two-legged character in a staggered standing stance holds its stagger, another starts moving again mid-settle, and a four-legged animal stops alongside as before, each driven only by committed motion and stance.",
+          "inspect": "From a short T2 `realtime` take in the clearing on the Mac played at 1x, showing the walkers and four-legged animal from three-quarters side with their feet clearly visible: 1. Seen whole in motion at 1x, does the walker come to a halt, gather its trailing foot, shift between crouch and stand and step off again as one balanced body with weight as in the reference, rather than freezing mid-stride or skating? 2. Through the long stop, upright stand and re-crouch, does a supporting foot stay planted throughout while any stale foot lifts and plants cleanly onto the standing pose, with no slide, pop or frozen stride split? 3. Stopping on the slope, does the walker settle onto the slope with each sole on the surface, no foot clipping into the hill during its step, an upright torso and lowered hips rather than a rigid straight leg or repeated stepping? 4. Does the character in the deliberate staggered stance hold its staggered footing without pulling its ankles abreast, and does the walker that moves off mid-settle redirect its lifted foot smoothly into the stride while its supporting foot stays planted? 5. Does the four-legged animal stopping alongside keep its hooves planted where it halted, looking as it did before?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP22.3",
+          "statement": "In the clearing in hardware Chrome, with no new assets, a two-legged walker comes to a long stop on flat ground (through a crouched stop, an upright stand and a re-crouch) and on a slope, a two-legged character in a staggered standing stance holds its stagger, another starts moving again mid-settle, and a four-legged animal stops alongside as before, each driven only by committed motion and stance.",
+          "inspect": "From the same short T2 `realtime` take in hardware Chrome played at 1x, showing the walkers and four-legged animal from three-quarters side with their feet clearly visible: 1. Seen whole in motion at 1x, does the walker come to a halt, gather its trailing foot, shift between crouch and stand and step off again as one balanced body with weight as in the reference, matching Metal with no frozen mid-stride split or skating? 2. Through the long stop, upright stand and re-crouch, does a supporting foot stay planted throughout while any stale foot lifts and plants cleanly onto the standing pose, with no slide, pop or frozen stride split? 3. Stopping on the slope, does the walker settle onto the slope with each sole on the surface, no foot clipping into the hill during its step, an upright torso and lowered hips rather than a rigid straight leg or repeated stepping? 4. Does the character in the deliberate staggered stance hold its staggered footing without pulling its ankles abreast, and does the walker that moves off mid-settle redirect its lifted foot smoothly into the stride while its supporting foot stays planted? 5. Does the four-legged animal stopping alongside keep its hooves planted where it halted, looking as it did before?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
