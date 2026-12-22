@@ -81,7 +81,7 @@
     {
       "id": "WP2",
       "name": "Two small programs try the proposed 3D body calls",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Godot's RigidBody3D with its joints, Unity's Rigidbody and Rapier's bodies in Bevy: a body is one component, a force is one call, a joint is one line between two things and a contact is one event. This work package proves call shape only, as SIM-2D WP10 did for 2D.",
       "items": [
         {

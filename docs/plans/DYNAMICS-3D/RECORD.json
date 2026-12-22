@@ -153,7 +153,29 @@
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
         "at": "2026-12-20T16:55:30Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "8f7e7dd20d500bb8cecb9199ed9ed9d944c3fbfb",
+        "checked": "e3e5079140769fd18f0317e3bab2139cb7c8a9ac",
+        "at": "2026-12-22T03:08:24Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 5059362,
+          "output": 60984,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 5059362,
+          "output": 60984,
+          "turns": 1
+        }
+      }
     }
   },
   "tasks": [
