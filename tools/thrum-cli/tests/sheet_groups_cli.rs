@@ -2,72 +2,31 @@
 
 use std::{
     fs,
-    path::{Path, PathBuf},
-    process::{Command, ExitCode},
-    sync::atomic::{AtomicUsize, Ordering},
+    path::Path,
+    process::Command,
 };
 
 use image::{Rgba, RgbaImage};
 
-static NEXT: AtomicUsize = AtomicUsize::new(0);
+use super::version_match::Scratch;
 
-fn checkout() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .canonicalize()
-        .expect("locate checkout")
-}
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+const REVISION: &str = env!("THRUM_TOOL_REVISION");
 
-struct ScratchGame(PathBuf);
+struct ScratchGame(Scratch);
 
 impl ScratchGame {
-    fn new(tag: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
-            "thrum-sheet-groups-cli-{tag}-{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, Ordering::Relaxed)
-        ));
-        drop(fs::remove_dir_all(&path));
-        fs::create_dir_all(path.join("src")).expect("create src");
-        fs::create_dir_all(path.join("assets")).expect("create assets");
-        let sdk = serde_json::to_string(&checkout().join("crates/thrum")).expect("quote SDK path");
-        let package = env!("THRUM_SDK_PACKAGE");
-        fs::write(
-            path.join("Cargo.toml"),
-            format!(
-                r#"[workspace]
-[package]
-name = "sheet-groups-example"
-version = "0.1.0"
-edition = "2024"
-
-[dependencies]
-thrum = {{ package = "{package}", path = {sdk}, default-features = false }}
-"#
-            ),
-        )
-        .expect("write Cargo.toml");
-        fs::write(path.join("src/rules.rs"), "pub fn tick() {}\n").expect("write src/rules.rs");
-        fs::write(
-            path.join("src/lib.rs"),
-            r#"mod art;
-mod rules;
-use thrum::Rules;
-
-pub fn game() -> thrum::Game {
-    let _ = art::S00;
-    thrum::Game::new("SheetGroups")
-        .add(thrum::rules_module!(crate::rules))
-        .scene(|scene: &mut thrum::Scene| scene.rules(rules::tick))
-}
-"#,
-        )
-        .expect("write src/lib.rs");
-        Self(path)
+    fn new(_tag: &str) -> Self {
+        let scratch = Scratch::new(VERSION, REVISION);
+        // Remove the template ship sheet so each test controls its exact sheet set.
+        drop(fs::remove_dir_all(scratch.0.join("assets/ship")));
+        fs::write(scratch.0.join("src/lib.rs"), "mod art;\nmod rules {}\n")
+            .expect("write src/lib.rs");
+        Self(scratch)
     }
 
     fn write_sheet(&self, name: &str, grid: (u32, u32), cols: u32, ron: &str, seed: u8) {
-        let folder = self.0.join("assets").join(name);
+        let folder = self.0.0.join("assets").join(name);
         fs::create_dir_all(&folder).expect("create sheet folder");
         let stem = Path::new(name)
             .file_name()
@@ -85,79 +44,28 @@ pub fn game() -> thrum::Game {
     }
 
     fn write_catalog(&self) -> String {
-        let catalog = thrum_cli::asset_catalog(&self.0.join("assets")).expect("build catalog");
-        fs::write(self.0.join("src/art.rs"), &catalog).expect("write src/art.rs");
+        let catalog = thrum_cli::asset_catalog(&self.0.0.join("assets")).expect("build catalog");
+        fs::write(self.0.0.join("src/art.rs"), &catalog).expect("write src/art.rs");
         catalog
     }
 
-    fn generate_lockfile(&self) {
-        fs::copy(checkout().join("Cargo.lock"), self.0.join("Cargo.lock"))
-            .expect("seed game lockfile");
-        let output = Command::new("cargo")
-            .args(["metadata", "--offline", "--format-version", "1"])
-            .current_dir(&self.0)
-            .output()
-            .expect("resolve offline");
-        assert!(
-            output.status.success(),
-            "cargo metadata failed: {}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-    }
+    fn generate_lockfile(&self) {}
 
     fn run_thrum(&self, args: &[&str]) -> (bool, String, String) {
-        let encoded = serde_json::to_string(args).expect("encode args");
-        let out_file = self.0.join("cli-stdout.txt");
-        let err_file = self.0.join("cli-stderr.txt");
-        drop(fs::remove_file(&out_file));
-        drop(fs::remove_file(&err_file));
-        let output = Command::new(std::env::current_exe().expect("locate test binary"))
-            .args(["--exact", "sheet_groups_cli::cli_child", "--nocapture"])
-            .current_dir(&self.0)
-            .env("THRUM_TEST_SHEET_GROUPS_ARGS", encoded)
-            .env("THRUM_TEST_SHEET_GROUPS_OUT", &out_file)
-            .env("THRUM_TEST_SHEET_GROUPS_ERR", &err_file)
-            .env("CARGO_TARGET_DIR", checkout().join("target"))
-            .env("CARGO_PROFILE_DEV_DEBUG", "0")
-            .env("CARGO_INCREMENTAL", "0")
+        let root = &self.0.0;
+        let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
+        let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .args(args)
+            .current_dir(root)
+            .env("THRUM_FIXTURE", root)
+            .env("THRUM_COUNT_CARGO", "1")
+            .env("PATH", &bin)
+            .env("RUSTC", bin.join("rustc"))
             .output()
-            .expect("run thrum child");
-        let stdout = fs::read_to_string(&out_file).unwrap_or_default();
-        let stderr = fs::read_to_string(&err_file).unwrap_or_default();
+            .expect("run thrum");
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
         (output.status.success(), stdout, stderr)
-    }
-}
-
-/// Child-process entry point for [`ScratchGame::run_thrum`]; does nothing when run directly.
-#[test]
-fn cli_child() -> ExitCode {
-    let Some(raw) = std::env::var_os("THRUM_TEST_SHEET_GROUPS_ARGS") else {
-        return ExitCode::SUCCESS;
-    };
-    let args: Vec<String> =
-        serde_json::from_str(&raw.into_string().expect("utf8 args")).expect("decode args");
-    let mut stdout = Vec::new();
-    let mut stderr = Vec::new();
-    let code = thrum_cli::entry_with_table(
-        thrum_cli::command_table::CommandTable::default_table(),
-        args,
-        Some(&checkout()),
-        &thrum_cli::ProcessEnvironment::from_vars(std::env::vars_os()),
-        &mut stdout,
-        &mut stderr,
-    );
-    if let Some(path) = std::env::var_os("THRUM_TEST_SHEET_GROUPS_OUT") {
-        drop(fs::write(path, &stdout));
-    }
-    if let Some(path) = std::env::var_os("THRUM_TEST_SHEET_GROUPS_ERR") {
-        drop(fs::write(path, &stderr));
-    }
-    code
-}
-
-impl Drop for ScratchGame {
-    fn drop(&mut self) {
-        drop(fs::remove_dir_all(&self.0));
     }
 }
 
@@ -245,11 +153,11 @@ fn catalog_matches_pre_grouping_names_and_stays_unchanged_on_image_edit() {
     }
 
     // Editing one sheet's PNG leaves the generated catalog byte-for-byte identical.
-    let png = game.0.join("assets/s00/s00.png");
+    let png = game.0.0.join("assets/s00/s00.png");
     let mut img = image::open(&png).expect("open s00.png").into_rgba8();
     img.put_pixel(2, 2, Rgba([1, 2, 3, 255]));
     img.save(&png).expect("save s00.png");
-    let after = thrum_cli::asset_catalog(&game.0.join("assets")).expect("catalog after edit");
+    let after = thrum_cli::asset_catalog(&game.0.0.join("assets")).expect("catalog after edit");
     assert_eq!(before, after);
 }
 
@@ -268,7 +176,7 @@ fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
     game.write_catalog();
     game.generate_lockfile();
 
-    let (ok, _, check_err) = game.run_thrum(&["--check"]);
+    let (ok, _, check_err) = game.run_thrum(&["check"]);
     assert!(!ok, "thrum check must refuse 8 slots");
     assert!(check_err.contains("T0618"), "missing T0618: {check_err}");
     assert!(
@@ -288,7 +196,7 @@ fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
     }
 
     let (ok_json, json_stdout, json_stderr) =
-        game.run_thrum(&["--check", "--message-format", "json"]);
+        game.run_thrum(&["check", "--message-format", "json"]);
     assert!(
         !ok_json,
         "thrum check json must refuse 8 slots: {json_stderr}"
@@ -304,12 +212,16 @@ fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
 
     // thrum run, thrum shot and thrum export stop before launching with the same message.
     for (label, args) in [
-        ("run", &[][..]),
-        ("shot", &["--shot", "out.png"][..]),
+        ("run", &["run"][..]),
+        ("shot", &["shot", "out.png"][..]),
         ("export", &["export", "--mac"][..]),
     ] {
         let (ok, _, err) = game.run_thrum(args);
         assert!(!ok, "thrum {label} must refuse 8 slots before launch");
+        assert!(
+            !game.0.0.join("started-build").exists(),
+            "thrum {label} started a build despite over-limit refusal"
+        );
         assert_eq!(
             err, check_err,
             "thrum {label} must stop with the same refusal message as thrum check"
@@ -320,11 +232,12 @@ fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
 #[test]
 fn check_within_slots_reports_slot_fill_in_text_and_json() {
     let game = ScratchGame::new("within-limit");
+    fs::write(game.0.0.join("use-test-host"), b"1").expect("enable test host fixture");
     populate_24_sheets(&game);
     game.write_catalog();
     game.generate_lockfile();
 
-    let (ok, stdout, stderr) = game.run_thrum(&["--check"]);
+    let (ok, stdout, stderr) = game.run_thrum(&["check"]);
     assert!(
         ok,
         "thrum check text failed:\nstdout: {stdout}\nstderr: {stderr}"
@@ -335,7 +248,7 @@ fn check_within_slots_reports_slot_fill_in_text_and_json() {
     );
 
     let (ok_json, json_stdout, json_stderr) =
-        game.run_thrum(&["--check", "--message-format", "json"]);
+        game.run_thrum(&["check", "--message-format", "json"]);
     assert!(
         ok_json,
         "thrum check json failed:\nstdout: {json_stdout}\nstderr: {json_stderr}"
