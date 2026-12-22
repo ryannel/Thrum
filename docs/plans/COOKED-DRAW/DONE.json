@@ -440,7 +440,7 @@
     {
       "id": "WP13",
       "name": "The hooked material compile test finishes well within the merge processor-time bound",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Single-threaded execution at or below 3.0 s of user-plus-system processor time in the workspace test binary ./dev check runs (under a third of the 10 s merge-retry bound, leaving room for WP6), with the documented scroll and legacy three-argument hook still naga-validated across every hooked variant and every hook-bearing composed scene source accounted for.",
       "items": [
         {
@@ -460,8 +460,8 @@
           ],
           "ask": "1. Does the WP13 evidence record the pre-fix breakdown of wall and processor time and the distinct compiler-relevant input count before choosing the reduction? 2. Does the test run single-threaded with no .config/nextest.toml, .config/long-tests.txt or crates/thrum-render edits, still pull the live cooked_simulation_seconds() example from material.rs rustdoc alongside the three-argument CookedSurfacePoint legacy hook, and verify every hook-bearing composed scene source (primary and secondary, detail off and on, mapped and traced VertexOutput) through a sound equivalence mapping rather than sampling an unverified subset of scenes?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "mac-metal: .orchestrate/evidence/COOKED-DRAW/WP13/summary.md and wp13.1-check.log. Baseline on 378008b85: 12.839 s processor (3.167 s wall) across worker threads for 2,144 modules (single-threaded 10.169 s processor: composed_sources 150.1 ms, assembly 134.2 ms, naga parse 8.526 s, naga validate 0.999 s); all 1,274 distinct hook-bearing composed scene sources collapse to 4 full-seam equivalence classes. Post-fix single-threaded in crates/thrum-asset-gpu/src/material/clock_tests.rs alone: all 1,274 hook-bearing sources checked for single hook point, zero collisions and single @group(2) @binding(12), 16 naga validations across the 4 seam classes (primary/secondary, detail off/on, mapped/traced VertexOutput, live rustdoc scroll + LEGACY), processor 1.170 s (wall 2.763 s, bound 3.000 s); scripts/cooked_material_time.py cpu 8/8 pass; ./dev check passes.",
           "verdict": "",
           "review": ""
         }
