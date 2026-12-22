@@ -664,11 +664,12 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome (LIGHTING WP4): Not Started · [plan](LIGHTING/PLAN.md)
 - Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome (POST-PROCESS WP1): Not Started · [plan](POST-PROCESS/PLAN.md)
 - DYNAMICS-3D's design: Design Ready for Review · [design](DYNAMICS-3D/DESIGN.md) · [plan](DYNAMICS-3D/PLAN.md)
-- A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room (LIGHT-BAKING WP2): Not Started · [plan](LIGHT-BAKING/PLAN.md)
+- A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks (LIGHT-BAKING WP3): Not Started · [plan](LIGHT-BAKING/PLAN.md)
 - A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget (PLAY-REVIEW WP1): Not Started · [plan](PLAY-REVIEW/PLAN.md)
 
 ### Recently done
 
+- A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room (LIGHT-BAKING WP2), 22 Dec
 - A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run, shakes on a hit, zooms and takes an offset (GAME-SDK WP99), 22 Dec · [review](../../.orchestrate/evidence/GAME-SDK/WP99-review.md)
 - Solid and cutout plants share the rigid material clock (COOKED-DRAW WP6), 22 Dec
 - Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome (LIGHTING WP3), 22 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP3-review.md)
@@ -788,7 +789,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest (ATMOSPHERE WP31), 15 Dec
 - When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10), 15 Dec · review `.orchestrate/evidence/RAY-TRACING/WP10-review.md` (cleared)
 - The wooded-ridge fog example compiles in the cross-target check (ATMOSPHERE WP29), 15 Dec
-- The flow opt-out check accounts for hull clearance on shared crests, and the hourly GPU check passes again (RIVERS WP20), 15 Dec · review `.orchestrate/evidence/RIVERS/WP20-review.md` (cleared)
 
 ## All modules
 
@@ -849,7 +849,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 | WP1 of 6 · Not Started |
 | 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | Design Ready for Review |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies | Waiting: On Dependency, DYNAMICS-3D:WP8 |
-| 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP2 of 6 · Not Started |
+| 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP3 of 6 · Not Started |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | WP1 of 8 · Not Started |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run | Waiting: On Dependency, PLAY-REVIEW:WP2 |
 | 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared | Nothing to start; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, GAME-SDK-3D WP3 and PLAY-REVIEW WP5 for WP4, GAME-SDK-3D WP9 and APPLE-PRESENTATION WP11 for WP6, PLAYTEST WP9 and SESSION WP11 for WP8 | Waiting: On Dependency, PLAY-REVIEW:WP3 |
