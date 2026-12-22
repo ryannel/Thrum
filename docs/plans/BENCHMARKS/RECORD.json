@@ -27,7 +27,7 @@
         {
           "verdict": "fail",
           "commit": "4e0dde73d66fd16c6b12296f8ac9628575ea5642",
-          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review-1.md",
           "items": {
             "WP1.1": "pass",
             "WP1.2": "fail",
@@ -59,6 +59,33 @@
             "turns": 1
           },
           "at": "2026-12-21T18:41:38Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "409fb84e19f79a9b005c222be1e72526a4445710",
+          "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass"
+          },
+          "summary": "`BENCHMARKS` WP1 passes: all three items pass and I found no Must Fix. The load sampler that failed review 1 now reads real runnable threads, and both device records were regenerated on the builder's commit with `unjudged` observations named. My own shorter runs on Metal and Chrome completed every group, and a no-edit control shows the recorded parameter and rule timings come from edits that really reach the world.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 222720,
+            "cached": 4004396,
+            "output": 27660,
+            "cost_usd": 3.135647,
+            "turns": 1
+          },
+          "at": "2026-12-22T04:22:51Z"
         }
       ],
       "authorised": {
@@ -88,6 +115,13 @@
           "output": 542618,
           "turns": 7
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "409fb84e19f79a9b005c222be1e72526a4445710",
+        "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md",
+        "checked": "79be118c821093d5244716915bc5d19ea57ba546",
+        "at": "2026-12-22T04:22:51Z"
       }
     },
     "WP2": {

@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "The wait between an idea and a playable change is timed stage by stage, cold and warm, for a parameter, a material, a rule, a shader and an asset",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The owner's words: \"Trying to get that workflow working as FAST as possible\". Flutter's hot-reload timings and Talos's inner-loop figures are the kind of record meant: each stage named, a spread and not one number, cold apart from warm. Baselines only: no figure here is a target or a pass mark.",
       "items": [
         {
@@ -35,7 +35,7 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/mac-metal/report.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         },
         {
@@ -46,24 +46,12 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/BENCHMARKS/WP1/chrome-webgpu/report.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/BENCHMARKS/WP1-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Mac load sampler always reports zero runnable threads",
-          "item": "WP1.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome record reports zero runnable threads and no load-unjudged rows",
-          "item": "WP1.3",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",
