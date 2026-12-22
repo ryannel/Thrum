@@ -726,7 +726,7 @@
     {
       "id": "WP13",
       "name": "A small human rig is cooked from its own sources and poses as they say: bind pose, rising from a chair, two planted steps and a gaze",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "The Last of Us Part II's characters rising, stepping off, stopping and turning to look, for how the body reads across the sequence and through each eased change of clip: planted feet and one continuous motion, with no slide, pop or limb visibly out of place. Khronos's glTF sample viewer, with the source's own joint samples drawn in the same frame, for frames that play one clip once any change of clip has settled: the points sit on their joints there, whereas inside an eased change between clips the points show the un-eased clip and are a diagnostic rather than a pass mark. The fixture's simple mesh and authored acting are not judged.",
       "items": [
         {

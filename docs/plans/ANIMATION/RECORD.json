@@ -908,6 +908,28 @@
         "by": "plan",
         "task": "Diagnose ANIMATION WP13. Its last review found something only a planner can settle: hands and standing leg sit off their",
         "at": "2026-12-22T01:49:26Z"
+      },
+      "ready_for_review": {
+        "commit": "d9d0aec19909f73b185bc67fdf6a3a702dd97ad1",
+        "checked": "d9d0aec19909f73b185bc67fdf6a3a702dd97ad1",
+        "at": "2026-12-22T16:29:23Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 4127819,
+          "output": 31865,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 13693235,
+          "output": 82042,
+          "turns": 2
+        }
       }
     },
     "WP14": {
