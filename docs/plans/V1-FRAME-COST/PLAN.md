@@ -4,6 +4,7 @@
 
 - Assumption: Chrome matches the Mac’s 67% pixel workload by using the same output dimensions for its canvas. Its shipped output scale remains 100%.
 - Assumption: “Lands cheaply” gives horizon reuse one focused repair and comparison. If either the contracts or integrated non-regression remain unresolved, restore redraw and assign zero recovery.
+- Assumption: If the shadow search’s saving lands, it lands on the Mac only, and Chrome keeps today’s search. Chrome’s fullest scenes have no texture slot left for it, and a gain there can’t be timed in turns.
 
 ## WP1 The cost of both routes is accounted for on all three V1 rows at the 67% workload: done
 
@@ -60,8 +61,11 @@ Begin immediately after `SHOWCASE:WP8` closes V1. Start with the 1 December per-
 
 Ahead of WP10, which stays blocked for full-screen 120 Hz. Fetch `474f1d82a` from
 `/Users/ryannel/Workspace/thrum/tmp/branch-archive/worktree-branches-2026-12-12.bundle` or `origin/build/v1-frame-cost-wp9`.
-Expect conflicts in `wide_mapped_sun.wgsl` and `shadow.rs`. [Design](DESIGN.md#settling-the-9-december-candidate-wp11)
+Expect conflicts in `wide_mapped_sun.wgsl` and `shadow.rs`. Carry over the lookup and leave WP10’s checker behind. [Design](DESIGN.md#settling-the-9-december-candidate-wp11)
 
 ## WP10 An integrated Apple tile release serves every 120 Hz interval on both routes at 67% output
+
+Start from `main` with whichever Sun lookup WP11 left there, not from the lookup in `474f1d82a`. Take only the
+`full-refresh-candidate` checker from that commit: `scripts/showcase_cost_candidate.py` and its hook in `scripts/showcase_cost.py`.
 
 Implement the measured repair, reprofile the integrated release and follow the remaining bottleneck until both complete routes serve every interval at the floor. Give WP17 the qualified revision, build and receipts for its fresh sitting. [Repair and candidate proof](DESIGN.md#the-candidate-for-the-next-sitting-wp10)

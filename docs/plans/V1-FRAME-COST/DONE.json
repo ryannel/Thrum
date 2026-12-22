@@ -497,11 +497,9 @@
       "items": [
         {
           "id": "WP11.1",
-          "statement": "The candidate at `474f1d82a` is rebuilt on today's `main`, over the distant-shadow bound that landed on 20 December, and draws what its parent draws. On both routes, at dawn, noon and low Sun, main view and mirror match pixel for pixel at fixed frames, or each difference is shown to be the comparison's own noise. Guard: the seam cases of the mapped Sun lookup.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/mapped_sun_depth_bound/)' --no-tests=fail",
-          "ask": "Which part of the candidate did `2a54df887` already deliver, and is only the rest carried over?",
+          "statement": "The trial comes first. The lookup change of `474f1d82a`, rebuilt on today's `main` over the distant-shadow bound of `2a54df887`, takes turns with its parent under `BENCHMARKS` WP9's command. Four walks are timed on both Mac recipes: the valley at dawn, the valley at its own starting hour, the exit route and the forest walk. The change is kept if, on the Apple tile recipe, the valley is faster at dawn or at its own hour, and no report says slower. \"Cannot tell\" is neither faster nor slower. Otherwise it is dropped, `main` keeps its lookup, and WP11.2 passes on that finding. Record: the eight reports, and the decision in the log.",
+          "ask": "1. Does the decision follow from the eight reports by the rule above? 2. If the change landed, is its Metal lookup the one that was timed? 3. If it was dropped, does `main` draw as it did before? 4. Did nothing wait for a sitting on the built-in display?",
           "target": "mac-metal",
-          "lock": "gpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -509,9 +507,11 @@
         },
         {
           "id": "WP11.2",
-          "statement": "In turns against its parent, by `BENCHMARKS` WP9's command, the candidate is timed on the valley at dawn, the exit route and the forest walk on both Mac recipes. It is on `main` if it is faster on the valley at dawn by more than the command can resolve and slower nowhere. Otherwise it is dropped, `main` is unchanged, and the log keeps the figures. Either answer passes. Record: the six reports and the decision.",
-          "ask": "1. Does the decision follow from the reports by the rule above? 2. If it was dropped, does WP10's note in the plan say that its candidate is gone? 3. Did nothing wait for a sitting on the built-in display?",
+          "statement": "If the change lands, no picture changes and Chrome isn't touched. On Metal, both routes at dawn, noon and low Sun match the parent pixel for pixel at fixed frames, in the main view and the mirror, or a difference is shown to be the comparison's own noise. For Chrome, the forward shader's text, its bindings and the list of passes are byte for byte the parent's, for the wide and the terrain filter, with and without a view volume. The fullest forward scene is still admitted at 16 sampled textures in both of those air settings, in Chrome and on a Metal device opened with the browser's limits. Guard: the seam cases of the mapped Sun lookup and the forward texture count, which gain the change's cases and pass as they are after a drop.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/distant_sun_penumbra_spans_the_disk_on_the_last_cascade|stays_within_webgpu_texture_limit/)' --no-tests=fail",
+          "ask": "If the change was dropped, answer only that it was. If it landed: 1. Do the seam cases compare the lookup with and without the skip, over tilted ground and a distant caster at the edge of the search? 2. Does the texture count test cover the fullest scene without a view volume as well as with one, and does the admission count include the new texture wherever it is bound? 3. Can any path in Chrome select the new pass or binding?",
           "target": "mac-metal",
+          "lock": "gpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",

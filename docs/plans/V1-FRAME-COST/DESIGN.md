@@ -28,7 +28,7 @@ Project timing runs under load per the [target settings](../../../ORCHESTRATE.md
 | Mac Portable | Same panel, request and forced output step | Use the Portable TAAU, SDR and governor settings of the shipped exit row. |
 | Chrome WebGPU Portable | Size the canvas backing store to 2316×1497. Chrome resolves 100% of that canvas. | Hardware WebGPU, Portable TAAU and the browser row's governor. Record actual backing, output and drawn sizes, timestamp resolution and callback intervals. |
 
-Use the actual selections from the showcase exit configuration (`showcase-exit.json` in `/Users/ryannel/Workspace/thrum-games/v1-game/params/`).
+Use the actual selections from the showcase exit configuration (`showcase-exit.json` in `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game/params/`).
 Keep the shipping governor behaviour in the route accounts. Where drawn size or tier differs, use separate
 diagnostic arms at 1158×749 and tier 2 for the like-for-like feature comparison on each recipe. A forced tier,
 extent or rate is labelled. In particular 50% *render scale* inside the 67% output was normal on the failed Apple
@@ -427,5 +427,25 @@ farthest depths. It reported 8.77 to 7.08 ms on the valley from runs that didn't
 for a cadence sitting. `2a54df887` has since landed an analytic bound for distant shadow that may already hold part of the gain.
 
 The sitting decides whether full-screen 120 Hz holds. It never decided whether this change is worth having, so WP11 separates
-the two. The trial is the rebase and the pairs. No gain at dawn, where the lookup is longest, drops it. WP10 keeps its items for
-the 120 Hz goal and takes whichever lookup is on `main`.
+the two. WP10 keeps its items for the 120 Hz goal and takes whichever lookup is on `main`.
+
+**The trial comes first.** Rebuild the lookup on `main` and time it in turns before the image comparisons, because the timing can
+end the work. The bound on `main` uses the largest depth a texel could hold. The pyramid reads the depths that were drawn, so it can
+skip more, and it costs a pass each frame. Time the valley at dawn, because the water crossing's
+[pairs](../../../.orchestrate/evidence/CLOUDS/crossing-light/lab/pairs/README.md) found the lookup dearest at a dawn Sun, and at its own
+starting hour, 17.3 h, where the reported saving came from. Apple tile is the recipe that has to gain, because the Mac ships on it.
+
+**Metal only.** The commit adds a compute pass and a texture to the forward shader wherever Sun shadows are on, Chrome included.
+Chrome allows 16 sampled textures in a shader stage, and the fullest forward scenes
+[already use all 16](../PUDDLES/DESIGN.md#single-texture-gpu-packing-and-chrome-webgpu-binding-fit). Without a view volume the change
+makes 17, and the scene is refused. Paired timing can't show a gain in Chrome either, and
+[a recipe is promoted only on a measured win](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). So the pass, the binding and
+the skip belong to the gather filters that `MappedSunFilter::for_main_view` picks off the browser. Chrome keeps the scalar filters with
+the shader text, bindings and passes they have now. A Metal device opened with the browser's limits has the same 16, so there the parent's
+lookup is drawn wherever the extra texture doesn't fit. No scene that opens today may be refused.
+
+**What it touches.** Besides `wide_mapped_sun.wgsl` and `shadow.rs`, the commit edits the forward view bindings, scene preparation, the
+frame graph, the render target, pass keys, frame statistics and the shader catalogue, and adds `shadow/distant_bounds.rs` and its
+shader. `LIGHTING` WP18 and WP19 work in some of the same files, and
+[whichever lands second](../ARCHITECTURE.md#rulings-for-the-first-release) takes `main` and repeats its image comparison.
+WP10's checker, `scripts/showcase_cost_candidate.py` with its hook in `showcase_cost.py`, isn't part of WP11. It stays for WP10.

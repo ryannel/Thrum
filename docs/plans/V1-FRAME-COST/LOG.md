@@ -75,3 +75,8 @@
 
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP11 (the review's item 3) settles `474f1d82a` by paired timing, ahead of WP10. WP10 stays blocked with its items unchanged.
+
+- 2026-12-22 Design review of WP11, two Must Fix. [Review](../../../.orchestrate/evidence/V1-FRAME-COST/design-review.md)
+  1. A drop couldn't pass WP11.1. The trial is now WP11.1 and the picture is WP11.2, which passes on a drop. Its check names guards already on `main`, so it runs after either answer.
+  2. The change also altered Chrome and could refuse a scene there at 17 sampled textures. It is now Metal only. WP11.2 holds Chrome's shader text, bindings and passes to the parent's and the fullest scenes to 16 textures.
+  Suggestions taken: which recipe must gain and what "cannot tell" means, the valley timed at its own hour too, what happens to WP10's checker, and the path to the exit settings. Ruling 1's file list in the module list is shared text and was left to the lead. The design now names the files.
