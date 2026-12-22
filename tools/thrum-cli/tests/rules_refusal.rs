@@ -30,7 +30,12 @@ impl Drop for Game {
 
 impl Game {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("rules-refusal-{}", std::process::id()));
+        Self::named("rules-refusal")
+    }
+
+    fn named(tag: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("{tag}-{}", std::process::id()));
+        drop(fs::remove_dir_all(&path));
         fs::create_dir(&path).expect("create game directory");
         let game = Self(path);
         // The build cache can replace the original harness during a long run.
@@ -268,4 +273,48 @@ const CASES: &[(&str, &str, &str)] = &[
         "floor",
         "Use thrum::Num",
     ),
+    (
+        "pub fn leak(x: thrum::Num) -> f32 { thrum::Num::f32(x) }",
+        "thrum::Num::f32",
+        "a rule keeps a Num",
+    ),
 ];
+
+#[test]
+fn screen_float_is_refused_in_rules() {
+    let game = Game::named("rules-refusal-screen-float");
+    fs::write(
+        game.0.join("src/rules.rs"),
+        concat!(
+            "pub fn score() {}\n",
+            "pub fn leak_num(n: thrum::Num) -> f32 { n.f32() }\n",
+            "pub fn leak_vec2(v: thrum::Vec2) -> [f32; 2] { v.f32() }\n",
+            "pub fn leak_vec3(v: thrum::Vec3) -> [f32; 3] { v.f32() }\n",
+        ),
+    )
+    .expect("write rules case");
+    let output = game
+        .command(game.checker())
+        .args([
+            "--ignored",
+            "--exact",
+            "rules_refusal::checked_game",
+            "--nocapture",
+        ])
+        .env("THRUM_TEST_CHECK_GAME", "1")
+        .output()
+        .expect("run checkout checker");
+    assert!(
+        !output.status.success(),
+        "rules calling .f32() unexpectedly passed:\n{}",
+        String::from_utf8_lossy(&output.stdout)
+    );
+    let error = String::from_utf8_lossy(&output.stderr);
+    for line in ["rules.rs:2:", "rules.rs:3:", "rules.rs:4:"] {
+        assert!(error.contains(line), "missing {line} in:\n{error}");
+    }
+    assert!(
+        error.contains(".f32()") && error.contains("a rule keeps a Num"),
+        "missing rule-keeps-Num message in:\n{error}"
+    );
+}

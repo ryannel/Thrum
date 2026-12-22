@@ -113,10 +113,15 @@ impl From<TilesAsset> for std::sync::Arc<str> {
     }
 }
 
-/// Straight RGBA components for a look.
+/// Linear RGBA components for a look.
+///
+/// Write a colour as an art tool shows it with [`Color::hex`] or [`Color::srgb`], or in linear
+/// light with [`Color::rgb`] and [`Color::rgba`].
 ///
 /// ```
-/// let colour = thrum::Color::rgb(0.3, 0.4, 0.5);
+/// let cream = thrum::Color::hex(0xefe6d2);
+/// let _linear = thrum::Color::rgb(0.3, 0.4, 0.5);
+/// let _ = cream;
 /// ```
 #[derive(Data, Copy)]
 pub struct Color(pub(crate) [Num; 4]);
@@ -143,7 +148,9 @@ impl Color {
     /// ```
     pub const GREY: Self = Self::rgb(0.5, 0.5, 0.5);
 
-    /// Make an opaque colour.
+    /// Make an opaque colour from linear RGB values.
+    ///
+    /// For a colour copied from an art tool, use [`Color::hex`] or [`Color::srgb`].
     ///
     /// ```
     /// let _red = thrum::Color::rgb(1.0, 0.0, 0.0);
@@ -152,8 +159,31 @@ impl Color {
         Self([crate::num(r), crate::num(g), crate::num(b), Num::ONE])
     }
 
-    /// Make a colour with an opacity from 0 (clear) to 1 (opaque), as most 2D engines'
-    /// tints take one. An opacity outside that range is clamped to it. On an entity's
+    /// Make an opaque colour from sRGB channels in `0.0..=1.0`, as an art tool shows them.
+    ///
+    /// ```
+    /// let cream = thrum::Color::srgb(0.937, 0.902, 0.824);
+    /// let _tint = thrum::Sprite::named("hero/idle").tint(cream);
+    /// ```
+    pub const fn srgb(r: f32, g: f32, b: f32) -> Self {
+        Self::rgb(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b))
+    }
+
+    /// Make an opaque colour from a `0xRRGGBB` sRGB hex value, as an art tool gives it.
+    ///
+    /// ```
+    /// let cream = thrum::Color::hex(0xefe6d2);
+    /// let _tint = thrum::Sprite::named("hero/idle").tint(cream);
+    /// ```
+    pub const fn hex(rgb: u32) -> Self {
+        let r = ((rgb >> 16) & 0xff) as f32 / 255.0;
+        let g = ((rgb >> 8) & 0xff) as f32 / 255.0;
+        let b = (rgb & 0xff) as f32 / 255.0;
+        Self::srgb(r, g, b)
+    }
+
+    /// Make a colour from linear RGB values with an opacity from 0 (clear) to 1 (opaque), as most
+    /// 2D engines' tints take one. An opacity outside that range is clamped to it. On an entity's
     /// [`Sprite`] the opacity is world state, like the colour: every screen shows it.
     ///
     /// ```
@@ -173,6 +203,27 @@ impl Color {
     pub(crate) fn alpha(self) -> f32 {
         self.0[3].float()
     }
+}
+
+/// Convert one sRGB channel to linear light using the IEC 61966-2-1 transfer function.
+const fn srgb_to_linear(channel: f32) -> f32 {
+    if channel.is_nan() || channel <= 0.0 {
+        return 0.0;
+    }
+    if channel <= 0.04045 {
+        return channel / 12.92;
+    }
+    let x = (channel as f64 + 0.055) / 1.055;
+    // x^2.4 = x^2 * (x^(1/5))^2; solve y^5 = x in f64 with Newton's method.
+    let mut y = if x > 1.0 { x } else { 1.0 };
+    let mut step = 0;
+    while step < 24 {
+        let y2 = y * y;
+        let y4 = y2 * y2;
+        y = (4.0 * y + x / y4) * 0.2;
+        step += 1;
+    }
+    ((x * x) * (y * y)) as f32
 }
 
 /// Clamp an opacity to 0..=1, reading a value that is not a number as opaque.

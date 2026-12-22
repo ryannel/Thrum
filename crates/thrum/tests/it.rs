@@ -33,6 +33,7 @@ mod scenes;
 mod screen_actions;
 mod screen_commands;
 mod screen_input;
+mod screen_numbers;
 mod settings_panel;
 mod shader_values;
 mod solo_pause;

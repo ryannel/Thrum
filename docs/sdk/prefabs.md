@@ -29,7 +29,7 @@ fn game() -> Game {
             (
                 Health(3),
                 Speed(num(4.0)),
-                Shape2d::circle(0.3).color(Color::rgb(0.5, 0.4, 0.9)),
+                Shape2d::circle(0.3).color(Color::hex(0x8c7ae6)),
             ),
         )
         .scene(cave)
@@ -51,6 +51,8 @@ Notice:
 
 - `BAT` is a typed `Prefab`. A name declared in `prefabs!` but never defined is refused at startup, so a
   missing definition cannot wait for the branch that spawns it.
+- `Color::hex` and `Color::srgb` take sRGB colours as an art tool gives them; `Color::rgb` takes
+  linear light values.
 - A tuple of components is a `Bundle`, and a bundle turns into a `PrefabDef`, so you can pass it to
   `Game::prefab` as it is.
 - `BAT.at(x, y)` gives a `PrefabSpawn` placed at that point. `entities.spawn` returns the new `Entity`

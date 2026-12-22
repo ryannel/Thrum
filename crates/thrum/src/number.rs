@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 
 use thrum_core::profile::Number;
 
@@ -47,6 +47,61 @@ impl Num {
     /// ```
     pub fn to_i32(self) -> i32 {
         self.0.to_i32()
+    }
+
+    /// Convert to a raw `f32` for a frame function.
+    ///
+    /// Rules keep a [`Num`]; `thrum check` refuses `.f32()` in rules.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(2.5).f32(), 2.5_f32);
+    /// ```
+    #[must_use]
+    pub fn f32(self) -> f32 {
+        self.float()
+    }
+
+    /// Raise this number to an integer power by repeated multiplication in one fixed order.
+    ///
+    /// `powi(0)` is [`Num::ONE`]. For a positive exponent `n`, it multiplies from `Num::ONE`
+    /// left to right (`(((Num::ONE * self) * self) ...)`). For a negative exponent, it divides
+    /// `Num::ONE` by the positive power of `-n`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(num(2.0).powi(3), num(8.0));
+    /// assert_eq!(num(2.0).powi(0), Num::ONE);
+    /// assert_eq!(num(2.0).powi(-2), num(0.25));
+    /// ```
+    #[must_use]
+    pub fn powi(self, exponent: i32) -> Self {
+        if exponent == 0 {
+            return Self::ONE;
+        }
+        let count = exponent.unsigned_abs();
+        let power = if self == -Self::ONE {
+            if count.is_multiple_of(2) {
+                Self::ONE
+            } else {
+                -Self::ONE
+            }
+        } else {
+            let mut product = Self::ONE;
+            for _ in 0..count {
+                let next = product * self;
+                if next.0.to_bits() == product.0.to_bits() {
+                    break;
+                }
+                product = next;
+            }
+            product
+        };
+        if exponent < 0 {
+            Self::ONE / power
+        } else {
+            power
+        }
     }
 
     /// Square root, rounded once.
@@ -406,6 +461,19 @@ impl Vec2 {
     pub fn lerp(self, other: Self, fraction: impl Into<Num>) -> Self {
         self + (other - self) * fraction.into()
     }
+
+    /// Convert both coordinates to raw `f32` values for a frame function.
+    ///
+    /// Rules keep a [`Vec2`]; `thrum check` refuses `.f32()` in rules.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec2(1.5, -2.5).f32(), [1.5_f32, -2.5_f32]);
+    /// ```
+    #[must_use]
+    pub fn f32(self) -> [f32; 2] {
+        [self.x.f32(), self.y.f32()]
+    }
 }
 
 /// Make a vector from two portable coordinates.
@@ -459,5 +527,23 @@ impl Neg for Vec2 {
 impl AddAssign for Vec2 {
     fn add_assign(&mut self, rhs: Self) {
         *self = *self + rhs;
+    }
+}
+
+impl SubAssign for Vec2 {
+    fn sub_assign(&mut self, rhs: Self) {
+        *self = *self - rhs;
+    }
+}
+
+impl<T: Into<Num>> MulAssign<T> for Vec2 {
+    fn mul_assign(&mut self, rhs: T) {
+        *self = *self * rhs;
+    }
+}
+
+impl<T: Into<Num>> DivAssign<T> for Vec2 {
+    fn div_assign(&mut self, rhs: T) {
+        *self = *self / rhs;
     }
 }

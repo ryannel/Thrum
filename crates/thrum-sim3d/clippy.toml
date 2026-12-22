@@ -243,5 +243,7 @@ disallowed-methods = [
     { path = "std::process::abort", reason = "profile: process access is outside the tick" },
     { path = "std::process::id", reason = "profile: process access is outside the tick" },
     { path = "std::io::stdin", reason = "profile: standard input is outside the tick" },
-    { path = "thrum::Num::f32", reason = "profile: raw floats are for presentation" },
+    { path = "thrum::Num::f32", reason = "profile: a rule keeps a Num; call .f32() only in a frame function" },
+    { path = "thrum::Vec2::f32", reason = "profile: a rule keeps a Vec2 of Num; call .f32() only in a frame function" },
+    { path = "thrum::Vec3::f32", reason = "profile: a rule keeps a Vec3 of Num; call .f32() only in a frame function" },
 ]

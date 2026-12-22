@@ -19,6 +19,8 @@ use thrum_build_id::rules::{LINTS, fingerprint};
 const STATE: &str =
     "Keep changing state in game components or pass precomputed data into the rule.";
 const SAFE: &str = "Use safe Rust and pass state into the rule.";
+const FLOAT: &str =
+    "a rule keeps a Num; call .f32() only in a frame function. Use thrum::Num for portable maths.";
 const ATTR: &str = "build choices and lint suppressions do not belong in rules. Use the same rule source on every target.";
 
 #[derive(Clone)]
@@ -499,6 +501,13 @@ impl<'ast> Visit<'ast> for RuleSyntax<'_> {
     fn visit_expr_unsafe(&mut self, block: &'ast syn::ExprUnsafe) {
         self.deny(block.span(), "unsafe block", SAFE);
         syn::visit::visit_expr_unsafe(self, block);
+    }
+
+    fn visit_expr_method_call(&mut self, call: &'ast syn::ExprMethodCall) {
+        if call.method == "f32" && call.args.is_empty() {
+            self.deny(call.method.span(), ".f32()", FLOAT);
+        }
+        syn::visit::visit_expr_method_call(self, call);
     }
 
     fn visit_signature(&mut self, sig: &'ast syn::Signature) {

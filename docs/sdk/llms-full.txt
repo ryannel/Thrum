@@ -1812,7 +1812,7 @@ fn game() -> Game {
             (
                 Health(3),
                 Speed(num(4.0)),
-                Shape2d::circle(0.3).color(Color::rgb(0.5, 0.4, 0.9)),
+                Shape2d::circle(0.3).color(Color::hex(0x8c7ae6)),
             ),
         )
         .scene(cave)
@@ -1834,6 +1834,8 @@ Notice:
 
 - `BAT` is a typed `Prefab`. A name declared in `prefabs!` but never defined is refused at startup, so a
   missing definition cannot wait for the branch that spawns it.
+- `Color::hex` and `Color::srgb` take sRGB colours as an art tool gives them; `Color::rgb` takes
+  linear light values.
 - A tuple of components is a `Bundle`, and a bundle turns into a `PrefabDef`, so you can pass it to
   `Game::prefab` as it is.
 - `BAT.at(x, y)` gives a `PrefabSpawn` placed at that point. `entities.spawn` returns the new `Entity`
@@ -6895,11 +6897,31 @@ Notice:
 
 - Arithmetic takes a `Num` or anything that becomes one: `fall.speed.max(-40)`,
   `Num::from(3) * 2` and `body.position.y < 0` all work with whole numbers.
-- `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp` and `sign` are the
+- `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).
 - `to_i32` drops the fraction when you need a count or an index.
 - A rule may not use `f32` or `f64` arithmetic, and world data cannot hold them: a component with an
   `f32` field does not derive. Frame functions draw with `f32` freely, since only one screen sees them.
+  When a frame function reads a rule's `Num`, `Vec2` or `Vec3`, call `.f32()` on it (`thrum check`
+  refuses `.f32()` inside rules, which keep a `Num`).
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Pulse {
+    scale: Num,
+    offset: Vec2,
+}
+
+fn draw_pulse(pulses: Query<'_, (&Pose2d, &Pulse)>, mut draw: Draw2d<'_>) {
+    for (pose, pulse) in &pulses {
+        let [dx, dy] = pulse.offset.f32();
+        let at = vec2(pose.position[0] + dx, pose.position[1] + dy);
+        let _ = draw.sprite(SpriteAsset::new("marks/ring"), at).scale(pulse.scale.f32());
+    }
+}
+```
 
 ## Place things with `Vec2`
 
@@ -6931,7 +6953,7 @@ fn spread(index: u32) -> Vec2 {
 
 Notice:
 
-- `+`, `-`, `+=` work between vectors, and `*` and `/` scale by a number.
+- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number.
 - `length`, `length_squared`, `distance`, `dot`, `normalized_or_zero`, `clamp_length`, `lerp`
   and `clamp_to` (inside a `Rect`) cover most movement. `normalized_or_zero` returns zero for a zero
   vector, so a standing chaser never divides by zero.
@@ -8914,10 +8936,15 @@ let _coin = Collider2d::circle(0.25).on(Layer::new("coins"));
 pub struct Color(_);
 ```
 
-Straight RGBA components for a look.
+Linear RGBA components for a look.
+
+Write a colour as an art tool shows it with [`Color::hex`] or [`Color::srgb`], or in linear
+light with [`Color::rgb`] and [`Color::rgba`].
 
 ```rust
-let colour = thrum::Color::rgb(0.3, 0.4, 0.5);
+let cream = thrum::Color::hex(0xefe6d2);
+let _linear = thrum::Color::rgb(0.3, 0.4, 0.5);
+let _ = cream;
 ```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
@@ -8964,10 +8991,38 @@ assert_eq!(thrum::Color::GREY, thrum::Color::rgb(0.5, 0.5, 0.5));
 pub const fn rgb(r: f32, g: f32, b: f32) -> Self
 ```
 
-Make an opaque colour.
+Make an opaque colour from linear RGB values.
+
+For a colour copied from an art tool, use [`Color::hex`] or [`Color::srgb`].
 
 ```rust
 let _red = thrum::Color::rgb(1.0, 0.0, 0.0);
+```
+
+### `Color::srgb`
+
+```rust
+pub const fn srgb(r: f32, g: f32, b: f32) -> Self
+```
+
+Make an opaque colour from sRGB channels in `0.0..=1.0`, as an art tool shows them.
+
+```rust
+let cream = thrum::Color::srgb(0.937, 0.902, 0.824);
+let _tint = thrum::Sprite::named("hero/idle").tint(cream);
+```
+
+### `Color::hex`
+
+```rust
+pub const fn hex(rgb: u32) -> Self
+```
+
+Make an opaque colour from a `0xRRGGBB` sRGB hex value, as an art tool gives it.
+
+```rust
+let cream = thrum::Color::hex(0xefe6d2);
+let _tint = thrum::Sprite::named("hero/idle").tint(cream);
 ```
 
 ### `Color::rgba`
@@ -8976,8 +9031,8 @@ let _red = thrum::Color::rgb(1.0, 0.0, 0.0);
 pub const fn rgba(r: f32, g: f32, b: f32, a: f32) -> Self
 ```
 
-Make a colour with an opacity from 0 (clear) to 1 (opaque), as most 2D engines'
-tints take one. An opacity outside that range is clamped to it. On an entity's
+Make a colour from linear RGB values with an opacity from 0 (clear) to 1 (opaque), as most
+2D engines' tints take one. An opacity outside that range is clamped to it. On an entity's
 [`Sprite`] the opacity is world state, like the colour: every screen shows it.
 
 ```rust
@@ -13409,6 +13464,40 @@ pub fn to_i32(self) -> i32
 Convert to an integer, truncating the fraction.
 ```rust
 assert_eq!(thrum::Num::ONE.to_i32(), 1);
+```
+
+### `Num::f32`
+
+```rust
+pub fn f32(self) -> f32
+```
+
+Convert to a raw `f32` for a frame function.
+
+Rules keep a [`Num`]; `thrum check` refuses `.f32()` in rules.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(num(2.5).f32(), 2.5_f32);
+```
+
+### `Num::powi`
+
+```rust
+pub fn powi(self, exponent: i32) -> Self
+```
+
+Raise this number to an integer power by repeated multiplication in one fixed order.
+
+`powi(0)` is [`Num::ONE`]. For a positive exponent `n`, it multiplies from `Num::ONE`
+left to right (`(((Num::ONE * self) * self) ...)`). For a negative exponent, it divides
+`Num::ONE` by the positive power of `-n`.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(num(2.0).powi(3), num(8.0));
+assert_eq!(num(2.0).powi(0), Num::ONE);
+assert_eq!(num(2.0).powi(-2), num(0.25));
 ```
 
 ### `Num::sqrt`
@@ -23240,7 +23329,7 @@ use thrum::{Num, Vec2, vec2};
 assert_eq!(vec2(1, 2), Vec2 { x: Num::ONE, y: Num::from(2) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Stick>`, `From<Vec2>`, `Mul<T>`, `MulAssign<T>`, `Neg`, `PartialEq`, `PartialEq<Stick>`, `PartialEq<Vec2>`, `Sub`, `SubAssign`.
 
 ### `Vec2::ZERO`
 
@@ -23363,6 +23452,21 @@ use thrum::prelude::*;
 assert_eq!(Vec2::ZERO.lerp(vec2(2, 4), 0.5), vec2(1, 2));
 ```
 
+### `Vec2::f32`
+
+```rust
+pub fn f32(self) -> [f32; 2]
+```
+
+Convert both coordinates to raw `f32` values for a frame function.
+
+Rules keep a [`Vec2`]; `thrum check` refuses `.f32()` in rules.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(vec2(1.5, -2.5).f32(), [1.5_f32, -2.5_f32]);
+```
+
 ## `thrum::Vec3`
 
 ```rust
@@ -23379,7 +23483,7 @@ use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4), Vec3 { x: Num::from(2), y: Num::from(3), z: Num::from(4) });
 ```
 
-Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `From<Vec3>`, `Mul<T>`, `PartialEq`, `Sub`.
+Implements `Add`, `AddAssign`, `Clone`, `Copy`, `Data`, `Debug`, `Default`, `Div<T>`, `DivAssign<T>`, `From<Vec3>`, `Mul<T>`, `MulAssign<T>`, `PartialEq`, `Sub`, `SubAssign`.
 
 ### `Vec3::ZERO`
 
@@ -23500,6 +23604,21 @@ The horizontal right of this heading in the xz plane.
 ```rust
 use thrum::prelude::*;
 assert_eq!(vec3(0, 0, -1).right(), vec3(1, 0, 0));
+```
+
+### `Vec3::f32`
+
+```rust
+pub fn f32(self) -> [f32; 3]
+```
+
+Convert all three coordinates to raw `f32` values for a frame function.
+
+Rules keep a [`Vec3`]; `thrum check` refuses `.f32()` in rules.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
 ```
 
 ## `thrum::With`

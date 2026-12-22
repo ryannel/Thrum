@@ -1,4 +1,4 @@
-use std::ops::{Add, AddAssign, Div, Mul, Sub};
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Sub, SubAssign};
 
 use thrum_core::profile::{StateEncode, Vector, direction_turn, normalize_turn, rotate_vector};
 
@@ -154,6 +154,19 @@ impl Vec3 {
     pub fn right(self) -> Self {
         vec3(-self.z, 0, self.x).normalized_or_zero()
     }
+
+    /// Convert all three coordinates to raw `f32` values for a frame function.
+    ///
+    /// Rules keep a [`Vec3`]; `thrum check` refuses `.f32()` in rules.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
+    /// ```
+    #[must_use]
+    pub fn f32(self) -> [f32; 3] {
+        [self.x.f32(), self.y.f32(), self.z.f32()]
+    }
 }
 
 impl Add for Vec3 {
@@ -176,6 +189,12 @@ impl Sub for Vec3 {
     }
 }
 
+impl SubAssign for Vec3 {
+    fn sub_assign(&mut self, rhs: Self) {
+        *self = *self - rhs;
+    }
+}
+
 impl<T: Into<Num>> Mul<T> for Vec3 {
     type Output = Self;
     fn mul(self, rhs: T) -> Self {
@@ -184,11 +203,23 @@ impl<T: Into<Num>> Mul<T> for Vec3 {
     }
 }
 
+impl<T: Into<Num>> MulAssign<T> for Vec3 {
+    fn mul_assign(&mut self, rhs: T) {
+        *self = *self * rhs;
+    }
+}
+
 impl<T: Into<Num>> Div<T> for Vec3 {
     type Output = Self;
     fn div(self, rhs: T) -> Self {
         let rhs = rhs.into();
         vec3(self.x / rhs, self.y / rhs, self.z / rhs)
+    }
+}
+
+impl<T: Into<Num>> DivAssign<T> for Vec3 {
+    fn div_assign(&mut self, rhs: T) {
+        *self = *self / rhs;
     }
 }
 

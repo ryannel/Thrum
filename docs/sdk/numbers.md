@@ -46,11 +46,31 @@ Notice:
 
 - Arithmetic takes a `Num` or anything that becomes one: `fall.speed.max(-40)`,
   `Num::from(3) * 2` and `body.position.y < 0` all work with whole numbers.
-- `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp` and `sign` are the
+- `sqrt`, `abs`, `floor`, `ceil`, `round`, `min`, `max`, `clamp`, `lerp`, `sign` and `powi` are the
   portable operations. There is no `sin` or `cos` on `Num`; turn an `Angle` instead (below).
 - `to_i32` drops the fraction when you need a count or an index.
 - A rule may not use `f32` or `f64` arithmetic, and world data cannot hold them: a component with an
   `f32` field does not derive. Frame functions draw with `f32` freely, since only one screen sees them.
+  When a frame function reads a rule's `Num`, `Vec2` or `Vec3`, call `.f32()` on it (`thrum check`
+  refuses `.f32()` inside rules, which keep a `Num`).
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Pulse {
+    scale: Num,
+    offset: Vec2,
+}
+
+fn draw_pulse(pulses: Query<'_, (&Pose2d, &Pulse)>, mut draw: Draw2d<'_>) {
+    for (pose, pulse) in &pulses {
+        let [dx, dy] = pulse.offset.f32();
+        let at = vec2(pose.position[0] + dx, pose.position[1] + dy);
+        let _ = draw.sprite(SpriteAsset::new("marks/ring"), at).scale(pulse.scale.f32());
+    }
+}
+```
 
 ## Place things with `Vec2`
 
@@ -82,7 +102,7 @@ fn spread(index: u32) -> Vec2 {
 
 Notice:
 
-- `+`, `-`, `+=` work between vectors, and `*` and `/` scale by a number.
+- `+`, `-`, `+=` and `-=` work between vectors, and `*`, `/`, `*=` and `/=` scale by a number.
 - `length`, `length_squared`, `distance`, `dot`, `normalized_or_zero`, `clamp_length`, `lerp`
   and `clamp_to` (inside a `Rect`) cover most movement. `normalized_or_zero` returns zero for a zero
   vector, so a standing chaser never divides by zero.
