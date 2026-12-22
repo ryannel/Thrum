@@ -29,7 +29,8 @@ const COMPOSITE_BYTES: u64 = size_of::<BloomCompositeParams>() as u64;
 pub(crate) struct BloomCompositeParams {
     pub intensity: f32,
     pub inv_levels: f32,
-    pub _pad: [f32; 2],
+    pub padding0: f32,
+    pub padding1: f32,
 }
 
 /// One pass of the bloom stage.
@@ -385,7 +386,8 @@ impl BloomTarget {
         let initial = BloomCompositeParams {
             intensity: initial_intensity,
             inv_levels: 1.0 / (levels.max(1) as f32),
-            _pad: [0.0; 2],
+            padding0: 0.0,
+            padding1: 0.0,
         };
         let params_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("camera bloom composite params"),
@@ -472,7 +474,8 @@ impl BloomTarget {
         let params = BloomCompositeParams {
             intensity,
             inv_levels: 1.0 / (self.levels.max(1) as f32),
-            _pad: [0.0; 2],
+            padding0: 0.0,
+            padding1: 0.0,
         };
         queue.write_buffer(&self.params_buffer, 0, bytemuck::bytes_of(&params));
     }
@@ -968,12 +971,12 @@ mod camera_chain_selection {
                     u32::try_from(std::mem::offset_of!(BloomCompositeParams, inv_levels)).unwrap()
                 ),
                 (
-                    "_pad0",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, _pad)).unwrap()
+                    "padding0",
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, padding0)).unwrap()
                 ),
                 (
-                    "_pad1",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, _pad) + 4).unwrap()
+                    "padding1",
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, padding1)).unwrap()
                 ),
             ]
         );

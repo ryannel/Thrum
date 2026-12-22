@@ -4,8 +4,8 @@
 struct BloomCompositeParams {
     intensity: f32,
     inv_levels: f32,
-    _pad0: f32,
-    _pad1: f32,
+    padding0: f32,
+    padding1: f32,
 }
 
 @group(0) @binding(0) var src_tex: texture_2d<f32>;

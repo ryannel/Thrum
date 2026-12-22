@@ -40,7 +40,7 @@ mod cluster_gpu;
 mod cluster_probe;
 #[cfg(feature = "creation-counters")]
 pub use cluster_probe::LightListProbe;
-mod camera_bloom;
+pub(crate) mod camera_bloom;
 mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
