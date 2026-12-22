@@ -1369,6 +1369,26 @@ and in every exact test of the default.
   tests that compare a run with itself need no change, and stop
   varying under load once they are built on it.
 
+<a id="ruling-on-culling-wp6"></a>
+
+**Ruling on `CULLING` WP6, 22 December 2026.** On Metal the all-ones coverage output also stops the GPU from skipping hidden surfaces.
+[WP6](CULLING/DESIGN.md#opaque-shaders-and-hidden-surfaces-wp6) tries a replacement that Metal alone is handed, made in one place where
+shader modules are created. The two rulings that ask for the output, [WP3's](#ruling-on-culling-m3) above and
+[the guide buffers'](#held-open-for-after-v1), stand as written.
+
+- **What an opaque fragment entry owes.** The same before WP6, after it lands and if it stops, on every backend: it writes the all-ones
+  `sample_mask` in its WGSL, and its module is created through `DeviceSite::create_shader_module`. This covers the main view, a
+  secondary view, the ambient receiver, a contribution's own entries and any later prepass.
+- **Who changes what.** WP6 changes that creation step and no entry. No other module edits an entry for it, removes the mask or adds a
+  Metal form of its own.
+- **What Metal runs.** The replacement if WP6 lands, and the mask as today if it stops. It is not a selection: no scene chooses, and
+  every scene on one device gets the same form. WebGPU always runs the mask.
+- **Which baselines may move.** `apple-tile-native` alone, and only by rounding, because the new form can compile to different
+  arithmetic. If one does, WP6's builder regenerates it with `APPLE-TILE`'s own scripts in the same landing, as
+  [rule 2's planned refresh](#proofs-run-once-on-main), naming `ruling-on-culling-wp6`, `CULLING` and `WP6`, and both logs record the
+  old and new hashes. A difference that follows triangle edges is the fault WP3 corrected. It is not refreshed, and the mask stays.
+  The Chrome sets don't move.
+
 <a id="ruling-on-the-exit-light"></a>
 
 **Exit lighting and content, 1 December 2026.** ATMOSPHERE WP18 owns the noon and night sky, the light and
@@ -6750,3 +6770,6 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
   and decisions 105 to 108. New: `BENCHMARKS` WP9 and WP10, `CULLING` WP6, `LIGHTING` WP18 and WP19, `V1-FRAME-COST` WP11, `COOKED-DRAW` WP14, `POST-PROCESS` WP7,
   `ATMOSPHERE` WP33, `CLOUDS` WP56, `WATERS` WP55, `PLATFORM-RUNTIME-WEB` WP5 and `SHOWCASE` WP19 to WP21. Reopened: `POST-PROCESS` WP4, `FOREST-ASSETS` WP6 and `FAUNA` WP3.
   Joined: `RIVERS` WP16 into WP18, `WATERS` WP51 into WP50. Dropped by the owner: 19 packages, listed in the north star. No work package being built or reviewed changed.
+
+- 2026-12-22 Added [the ruling on `CULLING` WP6](#ruling-on-culling-wp6) after [its design review](../../.orchestrate/evidence/CULLING/design-review.md). Every opaque
+  fragment entry keeps writing the coverage output, and WP6 changes only what Metal is handed for it, in one place. No other module's work or interface changed.

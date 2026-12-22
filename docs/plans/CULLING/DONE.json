@@ -314,17 +314,17 @@
     },
     {
       "id": "WP6",
-      "name": "A near tree or rock stops the ground behind it from being shaded on the Mac",
+      "name": "Ground behind a near tree or rock is no longer shaded on the Mac, or a trial shows that nothing is gained",
       "status": "not_started",
       "depends_on": [
         "BENCHMARKS:WP9"
       ],
-      "quality_bar": "The hidden surface removal Apple describes for its GPUs: with opaque things in any order, each pixel is shaded about once. The unmarked frame is the picture reference.",
+      "quality_bar": "The hidden surface removal Apple describes for its GPUs: with opaque things in any order, each pixel is shaded about once. Plants are outside it, because their shaders can discard. The unmarked frame is the picture reference. A clear no from the trial is a finished work package, as the first release's ruling on trials says.",
       "items": [
         {
           "id": "WP6.1",
-          "statement": "The trial comes first. With only the sample mask output removed, the forest walk and the river walk are timed in turns against `main` on both Mac recipes, and the count of shaded fragments per covered pixel is read before and after. The record says whether the output stops hidden surfaces from being skipped, and by how much. If neither walk is faster beyond what the command can resolve, the work package ends here with `main` unchanged and WP6.2 and WP6.3 pass on that finding. Record: `BENCHMARKS` WP9's reports.",
-          "ask": "1. Was the removal the only change between the versions? 2. Does the finding rest on a scene where opaque things overlap many times, and not on the bare valley alone? 3. If the work stopped, is `main` unchanged?",
+          "statement": "A trial decides whether to go on. With only the sample mask dropped where Metal's shader modules are created, the forest walk and the river walk are timed in turns against today's build on both Mac recipes. If at least one of the four pairs is faster by more than the command can resolve, the work goes on. If none is, it stops and the mask stays. Either answer passes. A small scene of 16 overlapping opaque layers, drawn through the engine's own shader creation with the mask and without, shows whether the mask is the cause. Its control, a shader that can discard, costs many times one layer. Record: `BENCHMARKS` WP9's four reports, the overlap times and the decision.",
+          "ask": "1. Was dropping the mask the only change between the two builds? 2. Does the decision follow from the four reports by the rule? 3. Did the overlap scene's control show that all its layers were shaded? 4. Are the figures times, with no count taken by a counter in the shader?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -333,20 +333,17 @@
         },
         {
           "id": "WP6.2",
-          "statement": "Opaque shaders on Metal no longer write a sample mask, and the images it was added to steady stay steady. Repeated fixed frames under the loaded campaign of WP3 match pixel for pixel in Direct, Frustum and Occlusion, with the replacement that keeps two compilations of one shader in step. WebGPU's shader text is byte for byte what it was. Guard: the shader text cases in `thrum-render` and the mixed-mesh field comparison.",
+          "statement": "Opaque images on Metal are right along shared triangle edges, whichever form `main` ends with. For the opaque outputs of the main view, the secondary view and the ambient receiver, made through the engine's own shader creation, one quad drawn as one draw equals the same quad drawn as two at every pixel. Without a correction the two differ. If the replacement lands, WebGPU and a Metal device without barycentrics are still handed the shader text they were given, byte for byte. Guard: the `opaque_coverage` cases in `thrum-render`. The edge cases need a device, because only the driver merges triangles. What each backend is handed is tested on the CPU.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/opaque_coverage/)' --no-tests=fail",
-          "ask": "1. Was WP3's loaded campaign rerun in full on this change, and did every frame match? 2. Did no registered reference, tolerance or comparison change?",
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
-          "evidence": "",
-          "verdict": "",
-          "review": ""
+          "evidence": ""
         },
         {
           "id": "WP6.3",
-          "statement": "The gain is on record. In turns against its parent, the landed build is faster on the forest walk on the Apple tile recipe by more than the command can resolve, and no slower on the river walk and on the portable recipe. Record: the reports of both walks on both recipes.",
-          "ask": "Do the reports identify the landed build and its parent, and do both orders agree?",
+          "statement": "The replacement is on `main` only if it earned its place. In turns against its parent on the same four pairs, at least one is faster and none is slower, by more than the command can resolve, and WP6.2's edge cases pass on it. After the merge, WP3's campaign runs once on `main` as the design describes. A route in which the build with the replacement differs means the merge is reverted. In every other case the mask stays, and the log keeps the figures and the reason. Landed, stopped after the trial, not merged and reverted all pass. Record: the four reports, naming both builds, the campaign if there was one, and the decision.",
+          "ask": "1. Does what `main` holds follow from the records by the design's one rule? If the trial stopped the work, answer only this. 2. Do the reports identify the candidate and its parent, and do both orders agree? 3. If the replacement is on `main`, is it made in the one place, with no module's fragment entry changed? 4. If a registered reference moved, was it refreshed in the same landing as the ruling on `CULLING` WP6 allows, and does the difference avoid triangle edges?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",

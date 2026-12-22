@@ -429,3 +429,12 @@
 
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP6 (the review's item 1) goes ahead of WP5, trial first. WP5 is unchanged and is marked later.
+
+- 2026-12-22 [Design review](../../../.orchestrate/evidence/CULLING/design-review.md) of WP6: changes requested, three Must Fix. All three are settled in the files.
+  MF1, outcomes that could not pass: one rule in the design now decides, and WP6.1 to WP6.3 use it. Each of its outcomes passes, WP6.2's
+  check guards the edges in all of them, and a gain on either walk or recipe counts.
+  MF2, a count that misleads: the fragment count is gone. The paired times decide, and a small scene of overlapping layers with a control shows the cause.
+  MF3, the module list: [the ruling on WP6](../ARCHITECTURE.md#ruling-on-culling-wp6) keeps what every opaque entry owes. The replacement is made where
+  Metal's shader modules are created, so no module's entry changes. [A probe through `wgpu`](../../../.orchestrate/evidence/CULLING/wp6-replan/results.txt) showed the
+  rewrite correcting all 548 edge pixels. Its own layer timings failed their control and are not used.
+  All six Suggestions are taken. The older one on WP5's "including overdraw" stays open with WP5, which is after the release.

@@ -16,7 +16,7 @@ Frustum, Occlusion on cubes, the bucket route and Sun-caster culling were built 
 - Assumption: the culling mode is chosen when a scene is prepared, at launch or page load, and no control switches it while the game runs. The brief and gate G3c do not ask for a switch, and one that works needs a change across the frame runtime, the browser host and the contribution seam; the design says why and names the mechanism to cost if it is wanted.
 - Assumption: WP1 starts as soon as this design passes and does not wait for `BASELINE-GUARD` WP1. Until that gate exists, WP1's own check covers the Mac baseline only and Chrome's is rechecked when the gate's builder first runs the verifier on main. The other choice is to add `BASELINE-GUARD:WP1` to WP1's `needs`, which holds WP1 until the gate is built. WP2 and WP3 do wait for it.
 - Assumption: the forward pass's coverage output is on in every scene, with no switch, so that the game draws one image under GPU load. It changes pixels along shared triangle edges, so WP3 refreshes `APPLE-TILE`'s reference sets once, in its own landing, and its cost in frame time is measured there, not known today. The other choice keeps today's output as the default behind a selection, and leaves the variation in every scene and every exact test that does not ask.
-- Assumption: after WP3, no loaded campaign is repeated on main. WP3.11's campaign proves the merged build once. Later, the main-branch check guards only the pipelines its references draw, which are Direct's, and a culled or bucket pipeline that lost the correction shows only as some module's exact comparison varying under load, which stops that module. The other choice is a campaign on main on a schedule, at 45 to 90 minutes of loaded GPU each.
+- Assumption: after WP3, no loaded campaign is repeated on main, except once if WP6's change lands. WP3.11's campaign proves the merged build once. Later, the main-branch check guards only the pipelines its references draw, which are Direct's, and a culled or bucket pipeline that lost the correction shows only as some module's exact comparison varying under load, which stops that module. The other choice is a campaign on main on a schedule, at 45 to 90 minutes of loaded GPU each.
 - Assumption: `CULLING` takes no quiet-machine sitting and no attended panel sitting. Gate G3c asks for costs "as tripwires", so WP3.3's and WP3.13's rows are paired, taken once while other builders work, and recorded with their load, and no item judges frame cadence: `SHOWCASE` judges "smooth at the display's full refresh" on the culled exit scene (the design's Frame cadence section). The other choice is one sitting with the other builders paused at the end of WP3, as `ORCHESTRATE.md` offers a module's last work package; it gives uncontended figures and a cadence record for today's valley, costs every builder that pause, and `SHOWCASE` takes the record again.
 
 ## WP1 On the mixed-mesh field, Occlusion draws only what Direct shows, pixel for pixel: done
@@ -66,9 +66,12 @@ THRUM_REQUIRE_GPU=1 cargo test --locked --offline --release -p v1-game --test fi
 Record both named passes, the pixel-comparison and draw-count summaries, and the concurrent workload.
 This is the existing long test. The reviewer can use this run alongside the change to the wait.
 
-## WP6 A near tree or rock stops the ground behind it from being shaded on the Mac
+## WP6 Ground behind a near tree or rock is no longer shaded on the Mac, or a trial shows that nothing is gained
 
-Ahead of WP5. Run the trial before writing the replacement. [Design](DESIGN.md#opaque-shaders-and-hidden-surfaces-wp6)
+Ahead of WP5. Take the trial before writing the replacement, and follow [the one rule](DESIGN.md#opaque-shaders-and-hidden-surfaces-wp6)
+from there: every outcome it names passes. Change no fragment entry. The probe's source beside its
+[results](../../../.orchestrate/evidence/CULLING/wp6-replan/results.txt) shows the rewrite working through `wgpu`. The runner of WP3's campaign is
+no longer kept; `scripts/run_v1_showcase.py culling` still draws and compares the routes.
 
 ## WP5 Read visible and rejected counts by kind and culling path
 

@@ -310,6 +310,7 @@ the Sun receiver's slope there. There is one shader source for every backend and
 and no selection. Volume entries, and passes whose fragment stage takes no derivative, stay as they are. This is
 the workaround Steven Noonan reports on that issue from Darwinia, over ANGLE's Metal backend and over its Vulkan
 backend on MoltenVK. It has to be a written output: he recalls a declared but unused one being optimised away.
+[WP6](#opaque-shaders-and-hidden-surfaces-wp6) may change what Metal is handed for that output. The shader source stays one.
 Those reports are why this mechanism is chosen. That it works here is WP3.11's to prove.
 
 **Why not another way.** Each of these was built and is retained on the branch. Explicit gradients for the
@@ -508,13 +509,14 @@ is caught. For this module:
   bytes. Another module's builder must not loosen them.
 - WP3 changes the valley's default mode. That is allowed only because the culled image is byte-equal to Direct,
   which WP3.1 and WP3.2 prove.
-- WP3's coverage output is the one change of this module that moves retained images. Under the ruling, its
+- WP3's coverage output is the one change of WP1 to WP5 that moves retained images. Under the ruling, its
   builder regenerates each reference that moved, with `APPLE-TILE`'s own scripts, in the landing that adds the
   output, which lands [as rule 2's planned refresh](#how-it-lands). In the registry,
   which is `BASELINE-GUARD`'s, the landing changes the `pin` and the `refresh` of each baseline whose reference
   moved. Every other field of the registry, the comparisons, their sampling and every script stay as they are,
   and the references stay `APPLE-TILE`'s. WP3.10 holds the refresh and WP3.12 has a reviewer see what moved. No
   other change of WP3 may move a reference.
+- WP6 may move `apple-tile-native` by rounding alone, under [its own ruling](../ARCHITECTURE.md#ruling-on-culling-wp6).
 
 ## Risks
 
@@ -614,16 +616,64 @@ with [the module list](../ARCHITECTURE.md#who-judges-frame-cadence).
 
 ## Opaque shaders and hidden surfaces (WP6)
 
-Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 1. WP3 made every opaque fragment write an all-ones `sample_mask`
-(`crates/thrum-render/src/synthetic/forward/opaque_output.wgsl`) to stop two compilations of one shader from differing at edges
-when the GPU is loaded. An Apple engineer's [WebKit change of October 2026](https://github.com/WebKit/WebKit/pull/77501) says that
-this output "disables hidden surface removal, so opaque layers behind other layers are shaded".
+Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 1, and written again
+that day after [the design review](../../../.orchestrate/evidence/CULLING/design-review.md).
 
-- **Trial.** Delete the line, time the forest walk in turns and count shaded fragments. The bare valley changes by under 0.2 ms, so
-  it can't decide. No gain in the forest ends the work.
-- **Replacement.** That change reads a barycentric coordinate in place of the mask, which `wgpu` 30 exposes on Metal. It holds
-  the compiler to one form with no output. If it doesn't hold the images steady, keep the mask and record why.
-- **Order.** The steady images are this module's oracle and outrank the gain. Chrome compiles its own Metal text and keeps today's.
+**The cost.** WP3 made every opaque fragment write an all-ones `sample_mask`, because on Metal a fragment at an edge shared by two
+triangles can otherwise take wrong derivatives. An Apple engineer's
+[WebKit change of October 2026](https://github.com/WebKit/WebKit/pull/77501) says that this output "disables hidden surface removal,
+so opaque layers behind other layers are shaded". In [the reviewer's Metal test](../../../.orchestrate/evidence/CULLING/design-review/results.txt)
+16 opaque layers cost 0.45 ms plain and 6.81 ms with the mask. What Thrum's scenes would gain is not known.
+
+**The replacement.** WebKit reads the barycentric coordinate in place of the mask. Its value has to reach the output: an input that is
+declared and unread corrects nothing. In the same test it costs 0.44 ms and every edge pixel is right.
+
+**Where it is made.** In one place, `DeviceSite::create_shader_module` in `thrum-render`, through which the engine and every contribution
+create their modules. There, for Metal, a fragment entry whose output has the mask is handed on without it and with the barycentric
+read. The mask in the WGSL is the mark that asks for the correction, so:
+
+- No fragment entry changes, in any module, and a contributed entry needs no knowledge of the backend. The main view, the secondary
+  view and the ambient receiver are all covered, because each writes the mask.
+- What an opaque entry owes stays what [the module list](../ARCHITECTURE.md#ruling-on-culling-wp6) says, whether WP6 lands or stops.
+- WebGPU is handed the text it is handed today. So is a Metal device that doesn't offer barycentrics, which is a device feature that
+  has to be requested. Both keep the mask.
+- A module created on the raw `wgpu::Device` keeps the mask: right, and no faster.
+- The identity that Metal preparation keeps for a shader is made from its WGSL. It has to tell the two forms apart, or a stored
+  pipeline of one is drawn as the other.
+
+[A probe through `wgpu`](../../../.orchestrate/evidence/CULLING/wp6-replan/results.txt) made this rewrite on the parsed shader module.
+One quad drawn as one draw and as two differed at 548 pixels plain and with the mask only dropped, and at none with the replacement.
+
+**One rule decides.** The four pairs are the forest walk and the river walk, each on the Apple tile and the portable recipe, timed by
+`BENCHMARKS` WP9's command. Faster and slower mean by more than that command can resolve.
+
+| Step | Goes on when | Otherwise |
+|---|---|---|
+| Trial: today's build against one that only drops the mask, in that one place | At least one pair is faster | The mask stays |
+| Candidate: the replacement against its parent | At least one pair is faster, none is slower, and the edge guard passes | The mask stays |
+| After the merge: the campaign below | The build with the replacement differs in no route | The merge is reverted and the mask stays |
+
+Every row is a finished work package. Where the mask stays, `main` gains only the edge guard, and the log keeps the figures and the reason.
+
+**The cause, shown apart from the scenes.** The trial also times a small scene of 16 overlapping opaque layers through the engine's
+own shader creation, with the mask and without. A shader that can discard is its control and has to cost many times one layer.
+Otherwise the layers aren't all being shaded and the case can't see the loss. No fragments are counted. A counter in the shader
+switches hidden surface removal off by itself, and nothing else on this Mac has been shown to count them.
+
+**The edge guard.** One quad drawn as one draw equals the same quad drawn as two, at every pixel. Without a correction the two differ,
+which shows that the case can see the fault. It needs no load and holds for either form, so it lands in every outcome. Run it without
+Metal's shader validation, which hides the fault.
+
+**The campaign.** If the replacement lands, [WP3's campaign](#wp3-one-image-under-load) runs once on `main` after the merge, up to sixteen
+pairs. The control is the same commit with neither correction on Metal. It covers what the guard doesn't, the game's own Direct, culled
+and bucket pipelines. If the control has not differed in five routes by then, the campaign says nothing either way: the record says
+so, the guard stands as the proof, and it isn't run again.
+
+**References.** The replacement can compile to slightly different arithmetic.
+[The module list](../ARCHITECTURE.md#ruling-on-culling-wp6) allows that refresh and says what is not rounding.
+
+**What it doesn't cover.** Every plant pipeline can discard, which costs as much as the mask did, so leaves over leaves are still shaded
+several times. The gain is for trunks, rocks, buildings and ground, and for ground behind anything.
 
 ## Decisions by kind (WP5)
 
