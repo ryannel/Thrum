@@ -721,7 +721,7 @@ impl ScreenParticles {
     ) {
         #[cfg(not(target_arch = "wasm32"))]
         let started = std::time::Instant::now();
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(all(target_arch = "wasm32", any(feature = "dev", feature = "play")))]
         let started = web_time::Instant::now();
 
         self.picture_counter = self.picture_counter.wrapping_add(1);
@@ -918,6 +918,7 @@ impl ScreenParticles {
             self.settled_art.push(art);
         }
 
+        #[cfg(any(not(target_arch = "wasm32"), feature = "dev", feature = "play"))]
         #[expect(
             clippy::cast_possible_truncation,
             reason = "single-picture particle settle fits u64 nanoseconds"
