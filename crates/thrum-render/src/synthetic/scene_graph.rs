@@ -778,7 +778,7 @@ impl super::SyntheticTargetInputs {
                 last_opaque,
                 late.colour,
                 late.depth_producer(last_opaque),
-                (&scene, &depth, &exposure_sample),
+                [&scene, &depth, &motion, &exposure_sample],
             )?)
         } else {
             None

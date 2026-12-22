@@ -217,6 +217,68 @@ impl<'a> Draw<'a> {
     }
 }
 
+/// Draw `scene` moved by `step` before each of `frames` frames, and return the last.
+fn moving(
+    gpu: &crate::test_device::Opened,
+    scene: SyntheticScene,
+    slot: u32,
+    step: Vec3,
+    frames: u32,
+) -> Vec<u8> {
+    let mut draw = Draw::new(gpu, scene);
+    let mut last = draw.frame(true);
+    for _ in 1..frames {
+        for (at, by) in draw.scene.instances[slot as usize].current[3]
+            .iter_mut()
+            .zip(step.to_array())
+        {
+            *at += by;
+        }
+        let row = &mut draw.scene.instances[slot as usize];
+        row.previous = row.current;
+        draw.prepared
+            .upload_instances(&gpu.queue, &draw.scene.instances, &[slot])
+            .unwrap();
+        last = draw.frame(true);
+    }
+    last
+}
+
+/// A mirror-smooth floor reaching past every distance a pixel covers more
+/// ground than the ray's first step, under an open sky.
+fn open_ground(reflections: ReflectionsRequest) -> SyntheticScene {
+    let mut scene = post_scene(0.04, false, reflections);
+    scene.view = SyntheticView::perspective(
+        [0.0, 1.7, 0.0],
+        [0.0, 1.55, -1.0],
+        [0.0, 1.0, 0.0],
+        0.9,
+        1.0,
+        0.05,
+        2000.0,
+    )
+    .unwrap();
+    scene.instances = vec![cube(
+        0,
+        0,
+        Vec3::new(0.0, -1.0, 0.0),
+        Vec3::new(900.0, 1.0, 900.0),
+    )];
+    scene
+}
+
+/// A mirror block standing alone, whose only neighbour in the kept frame is itself.
+fn lone_mirror(reflections: ReflectionsRequest) -> SyntheticScene {
+    let mut scene = post_scene(0.04, false, reflections);
+    scene.instances = vec![cube(
+        0,
+        0,
+        Vec3::new(0.0, 0.2, -0.6),
+        Vec3::new(0.9, 0.5, 0.9),
+    )];
+    scene
+}
+
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -422,6 +484,58 @@ pub(super) fn run_all() {
         assert_eq!(
             first_on_new, off_smooth_bytes,
             "first frame on a replaced device must read no prior frame"
+        );
+    }
+
+    // 6. Open ground reflects the sky at every distance, never its own last frame.
+    {
+        let ground = |reflections| {
+            let mut draw = Draw::new(&gpu, open_ground(reflections));
+            drop(draw.frame(false));
+            draw.frame(true)
+        };
+        assert_eq!(
+            ground(ReflectionsRequest::Screen),
+            ground(ReflectionsRequest::Off),
+            "open ground met itself"
+        );
+    }
+
+    // 7. A moving mirror shows no last frame of itself, at any speed, and the reflection
+    //    of a post gives way to the environment once the post moves too far in a frame.
+    for (speed, toward) in [
+        (5.0_f32, Vec3::NEG_Y),
+        (20.0, Vec3::NEG_Y),
+        (20.0, Vec3::NEG_Z),
+    ] {
+        let step = toward * speed / 60.0;
+        let draw = |reflections| moving(&gpu, lone_mirror(reflections), 0, step, 3);
+        assert_eq!(
+            draw(ReflectionsRequest::Screen),
+            draw(ReflectionsRequest::Off),
+            "a mirror moving at {speed} m/s along {toward} shows its last frame"
+        );
+    }
+    {
+        let redness = |reflections, speed: f32| {
+            let step = Vec3::X * speed / 60.0;
+            let mut scene = post_scene(0.04, true, reflections);
+            // The kept frame, the second of three, holds the post in the middle.
+            scene.instances[1].current[3][0] -= step.x;
+            scene.instances[1].previous = scene.instances[1].current;
+            let px = pixel_at(&moving(&gpu, scene, 1, step, 3), &view, floor_below_post);
+            i32::from(px[0]) - i32::from(px[2])
+        };
+        let environment = redness(ReflectionsRequest::Off, 20.0);
+        let slow = redness(ReflectionsRequest::Screen, 0.5);
+        let fast = redness(ReflectionsRequest::Screen, 20.0);
+        assert!(
+            slow > environment + 25,
+            "a slow post stays mirrored: {slow} against {environment}"
+        );
+        assert!(
+            (fast - environment).abs() <= 2,
+            "a fast post fades to the environment: {fast} against {environment}"
         );
     }
 }

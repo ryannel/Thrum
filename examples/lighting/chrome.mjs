@@ -158,7 +158,10 @@ try {
         record.global_illumination);
     }
     record.ambient_occlusion = JSON.parse(await evaluate('game.ambient_occlusion_info()'));
-    await fs.writeFile(path.join(output, `${arm}-selection.txt`), record.global_illumination + '\n');
+    record.reflections = await evaluate('game.reflections_info()');
+    assert(record.reflections.includes(wp4 && arm === 'screen' ? 'method: Some(Screen)' : 'requested: Off'), record.reflections);
+    await fs.writeFile(path.join(output, `${arm}-selection.txt`),
+      (wp4 ? record.reflections : record.global_illumination) + '\n');
     const wp4Views = [
       ['wet-strip', [0.0, 1.45, 7.2], 0.0, 10.0],
       ['polished-floor', [-1.4, 1.35, -13.6], 158.0, 12.0],

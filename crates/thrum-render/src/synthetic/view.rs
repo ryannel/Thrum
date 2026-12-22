@@ -725,6 +725,10 @@ impl SyntheticView {
             .map_or([0.0; 2], |(phase, _)| halton_jitter(phase))
     }
 
+    pub(super) fn view_proj_matrix(&self) -> Mat4 {
+        self.view_proj
+    }
+
     pub(super) fn raster_projection(&self) -> Mat4 {
         if self.raster_jitter_enabled() {
             self.jittered_projection()

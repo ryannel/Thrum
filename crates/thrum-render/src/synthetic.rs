@@ -2559,8 +2559,7 @@ impl OffscreenTarget {
                 device,
                 pipelines,
                 [width, height],
-                &scene_view,
-                &depth,
+                [&scene_view, &depth, &motion_view],
                 &prepared.exposure_samples,
             )
         });

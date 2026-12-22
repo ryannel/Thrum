@@ -178,6 +178,12 @@ impl BrowserScene {
         )
     }
 
+    /// The prepared scene's reflections selection, as the native observer reports it, or
+    /// `None` before a scene is prepared.
+    pub fn reflections_info(&self) -> String {
+        format!("{:?}", self.page.game.observe_reflections().selection())
+    }
+
     /// Current content generation and every fresh refusal, for the page's live status.
     pub fn report(&mut self) -> String {
         if let Some(fault) = self.page.shell.graphics_fault() {

@@ -209,7 +209,13 @@ impl PreparedSynthetic {
             .as_mut()
             .zip(target.screen_reflection.as_ref())
         {
-            reflections.update(queue, target, &self.view_sample, drawn, history_valid);
+            reflections.update(
+                queue,
+                target,
+                (view, &self.view_sample),
+                drawn,
+                history_valid,
+            );
         }
         if let Some(probes) = self.probe_volume.as_mut() {
             probes.update(

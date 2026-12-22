@@ -1,27 +1,54 @@
 // LIGHTING WP4: screen-space reflections marched inside the light step's glossy
 // term against the view's kept copy of the last submitted frame.
+//
+// The ray is clipped to the image, then walked tile by tile through the kept
+// frame's 8 x 8 nearest and farthest depths, and pixel by pixel only inside a tile
+// whose depths it could meet, so no reflected surface falls between two steps.
 struct ScreenReflectionFrame {
-    previous_view_proj: mat4x4<f32>,
-    previous_inv_view_proj: mat4x4<f32>,
-    previous_camera: vec4<f32>,
+    // World to the kept frame's raster clip space, and back.
+    kept_view_proj: mat4x4<f32>,
+    kept_inv_view_proj: mat4x4<f32>,
+    // This frame's raster clip space to the frame before it; the copy pass reads it.
+    current_to_previous: mat4x4<f32>,
+    // Kept extent, sampling phase, whether a kept frame may be read.
     extent_phase_valid: vec4<u32>,
+    // This frame's drawn extent, the row where the tiles start.
+    drawn_tile_row: vec4<u32>,
+    // Roughness limit, load budget, thickness and reach in metres.
     params: vec4<f32>,
+    // Size of a pixel one metre away, in metres.
+    pixel: vec4<f32>,
 }
 
 @group(1) @binding(40) var<uniform> reflection_frame: ScreenReflectionFrame;
+// Rows below `drawn_tile_row.z`: colour, reverse-Z depth in alpha, and in blue's low
+// eight bits how far the surface moved. From that row on: each tile's nearest and
+// farthest depth.
 @group(1) @binding(41) var reflection_image: texture_2d<f32>;
 @group(1) @binding(42) var<uniform> reflection_exposure: vec4<f32>;
 
-const REFLECTION_EDGE_MARGIN: f32 = 0.12;
-const REFLECTION_BINARY_STEPS: u32 = 5u;
+// What the surface's own motion adds to its place in the kept frame, in clip
+// space: zero where nothing but the camera moved. The light step sets it.
+var<private> reflection_own_motion: vec4<f32> = vec4<f32>(0.0);
 
-fn reflection_world_from_ndc(ndc: vec3<f32>) -> vec3<f32> {
-    let h = reflection_frame.previous_inv_view_proj * vec4<f32>(ndc, 1.0);
+const REFLECTION_EDGE_MARGIN: f32 = 0.12;
+const REFLECTION_MIN_LIFT: f32 = 0.03;
+const REFLECTION_LIFT_PIXELS: f32 = 1.5;
+const REFLECTION_TILE: f32 = 8.0;
+const REFLECTION_MOVED_START: f32 = 0.01;
+const REFLECTION_MOVED_END: f32 = 0.03;
+const REFLECTION_MAX_BLUR: f32 = 0.012;
+const REFLECTION_LOBE_TAPS: u32 = 25u;
+
+fn reflection_kept_world(ndc: vec3<f32>) -> vec3<f32> {
+    let h = reflection_frame.kept_inv_view_proj * vec4<f32>(ndc, 1.0);
     return h.xyz / h.w;
 }
 
-fn reflection_step_t(u: f32) -> f32 {
-    return u * (0.35 + 0.65 * u);
+// Distance along the view axis; constant in an orthographic view.
+fn reflection_view_depth(z: f32) -> f32 {
+    return 1.0 / max(reflection_frame.kept_inv_view_proj[2].w * z
+        + reflection_frame.kept_inv_view_proj[3].w, 1e-9);
 }
 
 fn screen_reflection_fade(
@@ -29,54 +56,70 @@ fn screen_reflection_fade(
     roughness: f32,
     roughness_limit: f32,
     r_dot_v: f32,
-    hit_t: f32,
+    reach: f32,
 ) -> f32 {
     let edge_uv = min(hit_uv, vec2<f32>(1.0) - hit_uv);
     let min_edge = min(edge_uv.x, edge_uv.y);
     let edge_fade = smoothstep(0.0, REFLECTION_EDGE_MARGIN, min_edge);
     let roughness_fade = 1.0 - smoothstep(roughness_limit * 0.5, roughness_limit, roughness);
     let facing_fade = 1.0 - smoothstep(0.55, 0.92, r_dot_v);
-    let distance_fade = 1.0 - smoothstep(0.85, 1.0, hit_t);
+    let distance_fade = 1.0 - smoothstep(0.7, 1.0, reach);
     return edge_fade * roughness_fade * facing_fade * distance_fade;
 }
 
+// Colour around the hit, and in alpha how much of the reflection's edge it covers.
+// A smooth surface filters between pixels. A rougher one gathers its lobe, which
+// widens with the ray's length, so a reflection is sharp where it joins its object.
 fn reflection_sample_colour(
-    hit_uv: vec2<f32>,
-    hit_depth: f32,
-    roughness: f32,
-    roughness_limit: f32,
-    extent: vec2<i32>,
+    hit_px: vec2<f32>,
+    hit_view_depth: f32,
+    blur_px: f32,
+    entered_behind: bool,
     pixel_position: vec2<f32>,
-) -> vec3<f32> {
-    let extent_f = vec2<f32>(extent);
-    let centre_px = hit_uv * extent_f;
-    let centre_i = clamp(vec2<i32>(centre_px), vec2<i32>(0), extent - vec2<i32>(1));
-    let centre_colour = max(textureLoad(reflection_image, centre_i, 0).rgb, vec3<f32>(0.0));
-    let blur_radius = smoothstep(0.06, roughness_limit, roughness) * 4.5;
-    if blur_radius <= 0.25 {
-        return centre_colour;
-    }
-    let angle = 6.2831853 * fract(52.9829189 * fract(dot(pixel_position, vec2<f32>(0.06711056, 0.00583715))));
-    let c = cos(angle);
-    let s = sin(angle);
-    let depth_tol = max(hit_depth * 0.06, 1e-4);
-    var sum = centre_colour;
-    var weight_sum = 1.0;
-    let offsets = array<vec2<f32>, 4>(
-        vec2<f32>(c, s),
-        vec2<f32>(-s, c),
-        vec2<f32>(-c, -s),
-        vec2<f32>(s, -c),
-    );
-    for (var i = 0u; i < 4u; i = i + 1u) {
-        let tap_i = clamp(vec2<i32>(centre_px + offsets[i] * blur_radius), vec2<i32>(0), extent - vec2<i32>(1));
-        let tap = textureLoad(reflection_image, tap_i, 0);
-        if tap.a > 0.0 && abs(tap.a - hit_depth) <= depth_tol {
-            sum += max(tap.rgb, vec3<f32>(0.0));
-            weight_sum += 1.0;
+) -> vec4<f32> {
+    let last = vec2<i32>(reflection_frame.extent_phase_valid.xy) - vec2<i32>(1);
+    let beside = max(reflection_frame.params.z, 0.1 * hit_view_depth);
+    var sum = vec3<f32>(0.0);
+    var surface = 0.0;
+    var sky = 0.0;
+    let gather = blur_px > 0.75;
+    let taps = select(4u, REFLECTION_LOBE_TAPS, gather);
+    // A ray that slipped in behind an edge shows that object's own colour, as a filter
+    // between two pixels does. Only a lobe that met a front reaches what lies beyond it.
+    let one_surface = entered_behind || !gather;
+    let corner = hit_px - 0.5;
+    let base = floor(corner);
+    let part = corner - base;
+    let seed = pixel_position + 5.588238 * f32(reflection_frame.extent_phase_valid.z);
+    let turn = 6.2831853 * fract(52.9829189 * fract(dot(seed, vec2<f32>(0.06711056, 0.00583715))));
+    for (var i = 0u; i < taps; i = i + 1u) {
+        var at = vec2<i32>(0);
+        var weight = 1.0;
+        if gather {
+            let angle = turn + 2.3999632 * f32(i);
+            let radius = blur_px * sqrt(f32(i) / f32(REFLECTION_LOBE_TAPS - 1u));
+            at = vec2<i32>(floor(hit_px + radius * vec2<f32>(cos(angle), sin(angle))));
+        } else {
+            let offset = vec2<f32>(f32(i & 1u), f32(i >> 1u));
+            at = vec2<i32>(base + offset);
+            let share = mix(vec2<f32>(1.0) - part, part, offset);
+            weight = share.x * share.y;
+        }
+        let tap = textureLoad(reflection_image, clamp(at, vec2<i32>(0), last), 0);
+        let away = reflection_view_depth(tap.a) - hit_view_depth;
+        if tap.a <= 0.0 {
+            sky += select(weight, 0.0, entered_behind);
+        } else if away >= -beside && (away <= beside || !one_surface) {
+            sum += weight * max(tap.rgb, vec3<f32>(0.0));
+            surface += weight;
         }
     }
-    return sum / weight_sum;
+    if surface <= 1e-4 {
+        return vec4<f32>(0.0);
+    }
+    // Half the taps on the sky is the silhouette itself, where a miss begins.
+    let cover = clamp(2.0 * surface / (surface + sky) - 1.0, 0.0, 1.0);
+    return vec4<f32>(sum / surface, cover);
 }
 
 fn screen_reflection(
@@ -91,121 +134,138 @@ fn screen_reflection(
     if reflection_frame.extent_phase_valid.w == 0u || roughness >= roughness_limit {
         return vec4<f32>(0.0);
     }
-    let extent_u = reflection_frame.extent_phase_valid.xy;
-    if extent_u.x == 0u || extent_u.y == 0u {
+    let budget = u32(reflection_frame.params.y);
+    let thickness = reflection_frame.params.z;
+    let reach = reflection_frame.params.w;
+    let extent = vec2<f32>(reflection_frame.extent_phase_valid.xy);
+    let last = vec2<i32>(reflection_frame.extent_phase_valid.xy) - vec2<i32>(1);
+    let tile_row = i32(reflection_frame.drawn_tile_row.z);
+
+    // Start where the surface was in the kept frame, so a moving one cannot meet
+    // its own last image, and give way to the environment as it moves further.
+    let still = reflection_frame.kept_view_proj * vec4<f32>(world_position, 1.0);
+    let from_clip = still + reflection_own_motion;
+    if from_clip.w <= 1e-4 || still.w <= 1e-4 {
         return vec4<f32>(0.0);
     }
-    let max_steps = max(u32(reflection_frame.params.y), 1u);
-    let thickness = reflection_frame.params.z;
-    let max_distance = reflection_frame.params.w;
+    let shift = (from_clip.xy / from_clip.w - still.xy / still.w) * vec2<f32>(extent.x / extent.y, 1.0);
+    let own = 0.5 * length(shift);
+    let own_fade = 1.0 - smoothstep(REFLECTION_MOVED_START, REFLECTION_MOVED_END, own);
+    if own_fade <= 0.0 {
+        return vec4<f32>(0.0);
+    }
+    var origin = world_position;
+    if own > 1e-5 {
+        origin = reflection_kept_world(from_clip.xyz / from_clip.w);
+    }
 
-    // Small normal bias avoids self-intersection with the surface the ray leaves.
-    let p0 = world_position + n * 0.03;
-    let p1 = p0 + ray * max_distance;
-    let clip0 = reflection_frame.previous_view_proj * vec4<f32>(p0, 1.0);
+    // At a grazing angle the depth image is wrong by the ground a pixel covers. A
+    // lift of that pixel's own size clears it at every distance.
+    let lift = max(REFLECTION_MIN_LIFT, REFLECTION_LIFT_PIXELS * reflection_frame.pixel.x * from_clip.w);
+    let p0 = origin + n * lift;
+    let clip0 = reflection_frame.kept_view_proj * vec4<f32>(p0, 1.0);
     if clip0.w <= 1e-4 {
         return vec4<f32>(0.0);
     }
-    var clip1 = reflection_frame.previous_view_proj * vec4<f32>(p1, 1.0);
+    var clip1 = reflection_frame.kept_view_proj * vec4<f32>(p0 + ray * reach, 1.0);
     if clip1.w < 0.05 {
         let denom = clip0.w - clip1.w;
         if abs(denom) < 1e-6 {
             return vec4<f32>(0.0);
         }
-        let tc = clamp((clip0.w - 0.05) / denom, 0.0, 1.0);
-        clip1 = mix(clip0, clip1, tc);
+        clip1 = mix(clip0, clip1, clamp((clip0.w - 0.05) / denom, 0.0, 1.0));
     }
     let ndc0 = clip0.xyz / clip0.w;
     let ndc1 = clip1.xyz / clip1.w;
-    let uv0 = vec2<f32>(ndc0.x * 0.5 + 0.5, 0.5 - ndc0.y * 0.5);
-    let uv1 = vec2<f32>(ndc1.x * 0.5 + 0.5, 0.5 - ndc1.y * 0.5);
+    let px0 = vec2<f32>(ndc0.x * 0.5 + 0.5, 0.5 - ndc0.y * 0.5) * extent;
+    let px1 = vec2<f32>(ndc1.x * 0.5 + 0.5, 0.5 - ndc1.y * 0.5) * extent;
     let z0 = ndc0.z;
-    let z1 = ndc1.z;
+    let dz = ndc1.z - ndc0.z;
+    var dpx = px1 - px0;
+    // Keep both axes divisible.
+    dpx = select(dpx, vec2<f32>(1e-4), abs(dpx) < vec2<f32>(1e-4));
 
-    let extent_i = vec2<i32>(extent_u);
-    let extent_f = vec2<f32>(extent_u);
-    if length((uv1 - uv0) * extent_f) < 1.0 {
+    // Clip to the image: every load is spent where there is something to read.
+    let ta = -px0 / dpx;
+    let tb = (extent - px0) / dpx;
+    let t_begin = max(max(min(ta.x, tb.x), min(ta.y, tb.y)), 0.0);
+    let t_end = min(min(max(ta.x, tb.x), max(ta.y, tb.y)), 1.0);
+    let dt = 1.0 / max(abs(dpx.x), abs(dpx.y));
+    if t_end - t_begin < dt {
         return vec4<f32>(0.0);
     }
 
-    var jitter = 0.5;
-    if roughness > 0.06 {
-        let ign = fract(52.9829189 * fract(dot(pixel_position.xy, vec2<f32>(0.06711056, 0.00583715))));
-        jitter = mix(0.5, ign, smoothstep(0.06, 0.25, roughness));
-    }
-
-    var t_prev = 0.0;
-    var hit_found = false;
-    var hit_uv = vec2<f32>(0.0);
-    var hit_depth = 0.0;
-    var hit_t = 0.0;
-    let inv_steps = 1.0 / f32(max_steps);
-
-    for (var i = 0u; i < max_steps; i = i + 1u) {
-        let u = (f32(i) + jitter) * inv_steps;
-        let t_curr = reflection_step_t(u);
-        let uv = mix(uv0, uv1, t_curr);
-        if uv.x < 0.0 || uv.x >= 1.0 || uv.y < 0.0 || uv.y >= 1.0 {
-            break;
+    var t = t_begin + 0.5 * dt;
+    var t_before = t_begin;
+    var z_before = z0 + dz * t_begin;
+    var used = 0u;
+    var found = false;
+    var hit_px = vec2<f32>(0.0);
+    var hit_texel = vec4<f32>(0.0);
+    var hit_world = vec3<f32>(0.0);
+    var entered_behind = false;
+    while t < t_end && used < budget && !found {
+        let tile = floor((px0 + dpx * t) / REFLECTION_TILE);
+        let leave = ((tile + step(vec2<f32>(0.0), dpx)) * REFLECTION_TILE - px0) / dpx;
+        let t_leave = min(max(min(leave.x, leave.y), t) + 0.02 * dt, t_end);
+        let z_leave = z0 + dz * t_leave;
+        let cell = textureLoad(reflection_image,
+            clamp(vec2<i32>(tile), vec2<i32>(0), last / 8) + vec2<i32>(0, tile_row), 0).xy;
+        used += 1u;
+        let in_front = min(z_before, z_leave) > cell.x;
+        let behind = reflection_view_depth(max(z_before, z_leave)) > reflection_view_depth(cell.y) + thickness;
+        if cell.x <= 0.0 || in_front || behind {
+            t = t_leave;
+            t_before = t_leave;
+            z_before = z_leave;
+            continue;
         }
-        let ray_z = mix(z0, z1, t_curr);
-        let coord = clamp(vec2<i32>(uv * extent_f), vec2<i32>(0), extent_i - vec2<i32>(1));
-        let scene_z = textureLoad(reflection_image, coord, 0).a;
-        if scene_z > 0.0 && ray_z <= scene_z {
-            // Refine the crossing with binary search before testing world thickness,
-            // so real walls pass cleanly while rays passing behind thin posts reject.
-            var lo = t_prev;
-            var hi = t_curr;
-            for (var b = 0u; b < REFLECTION_BINARY_STEPS; b = b + 1u) {
-                let mid = 0.5 * (lo + hi);
-                let mid_uv = mix(uv0, uv1, mid);
-                let mid_z = mix(z0, z1, mid);
-                let mid_coord = clamp(vec2<i32>(mid_uv * extent_f), vec2<i32>(0), extent_i - vec2<i32>(1));
-                let mid_scene_z = textureLoad(reflection_image, mid_coord, 0).a;
-                if mid_scene_z > 0.0 && mid_z <= mid_scene_z {
-                    hi = mid;
-                } else {
-                    lo = mid;
-                }
-            }
-            let r_uv = mix(uv0, uv1, hi);
-            let r_z = mix(z0, z1, hi);
-            let r_coord = clamp(vec2<i32>(r_uv * extent_f), vec2<i32>(0), extent_i - vec2<i32>(1));
-            let r_scene_z = textureLoad(reflection_image, r_coord, 0).a;
-            if r_scene_z > 0.0 {
-                let r_ndc_xy = vec2<f32>(r_uv.x * 2.0 - 1.0, 1.0 - r_uv.y * 2.0);
-                let ray_world = reflection_world_from_ndc(vec3<f32>(r_ndc_xy, r_z));
-                let hit_world = reflection_world_from_ndc(vec3<f32>(r_ndc_xy, r_scene_z));
-                let sep = distance(ray_world, hit_world);
-                let along = dot(hit_world - p0, ray);
-                if along > 0.0 && sep <= thickness {
-                    hit_found = true;
-                    hit_uv = r_uv;
-                    hit_depth = r_scene_z;
-                    hit_t = hi;
+        while t < t_leave && used < budget {
+            let z = z0 + dz * t;
+            let at = clamp(vec2<i32>(px0 + dpx * t), vec2<i32>(0), last);
+            let texel = textureLoad(reflection_image, at, 0);
+            used += 1u;
+            if texel.a > 0.0 && z <= texel.a
+                && reflection_view_depth(max(z_before, z)) <= reflection_view_depth(texel.a) + thickness {
+                let centre = (vec2<f32>(at) + 0.5) / extent;
+                let place = px0 + dpx * t;
+                let world = reflection_kept_world(vec3<f32>(centre.x * 2.0 - 1.0, 1.0 - centre.y * 2.0, texel.a));
+                let ray_world = reflection_kept_world(
+                    vec3<f32>(place.x / extent.x * 2.0 - 1.0, 1.0 - place.y / extent.y * 2.0, z));
+                // A ray that leaves a surface cannot meet what lies in that surface.
+                if dot(world - origin, n) > 0.25 * dot(ray_world - origin, n) {
+                    var t_hit = t;
+                    entered_behind = z_before <= texel.a;
+                    if z_before > texel.a {
+                        t_hit = mix(t_before, t, clamp((z_before - texel.a) / max(z_before - z, 1e-20), 0.0, 1.0));
+                    }
+                    hit_px = px0 + dpx * t_hit;
+                    hit_texel = texel;
+                    hit_world = world;
+                    found = true;
                     break;
                 }
             }
+            t_before = t;
+            z_before = z;
+            t += dt;
         }
-        t_prev = t_curr;
     }
-
-    if !hit_found {
+    if !found {
         return vec4<f32>(0.0);
     }
 
-    let fade = screen_reflection_fade(hit_uv, roughness, roughness_limit, dot(ray, v), hit_t);
+    let travelled = distance(p0, hit_world);
+    let hit_moved = f32(bitcast<u32>(hit_texel.b) & 255u) / 255.0;
+    let spent = 1.0 - smoothstep(0.75, 1.0, f32(used) / f32(budget));
+    let fade = own_fade * (1.0 - hit_moved) * spent
+        * screen_reflection_fade(hit_px / extent, roughness, roughness_limit, dot(ray, v), travelled / reach);
     if fade <= 1e-4 {
         return vec4<f32>(0.0);
     }
-    let stored = reflection_sample_colour(
-        hit_uv,
-        hit_depth,
-        roughness,
-        roughness_limit,
-        extent_i,
-        pixel_position.xy,
-    );
-    let scale = max(reflection_exposure.x, 1e-30);
-    return vec4<f32>(stored / scale, fade);
+    let hit_view_depth = reflection_view_depth(hit_texel.a);
+    let blur_px = min(roughness * roughness * travelled / (hit_view_depth * reflection_frame.pixel.x),
+        REFLECTION_MAX_BLUR * extent.y);
+    let stored = reflection_sample_colour(hit_px, hit_view_depth, blur_px, entered_behind, pixel_position.xy);
+    return vec4<f32>(stored.rgb / max(reflection_exposure.x, 1e-30), fade * stored.a);
 }
