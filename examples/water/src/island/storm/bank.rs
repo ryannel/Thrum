@@ -1,7 +1,7 @@
 //! The original yard sits on the lake bank. Drawn meshes and rain
 //! receivers take the same translation. The lake keeps its surveyed bed.
 use super::{
-    Arc, Bed, Body, BodyKind, Error, Map, MeshPlacement, RainRegion, RainTiles, WetGround, Wind,
+    Arc, Bed, Body, BodyKind, Error, Map, MeshPlacement, RainRegion, RainTiles, WetGround,
     rain_yard,
 };
 use glam::DVec3;
@@ -190,10 +190,11 @@ pub(super) fn prepare(dt: f64) -> Result<(Map, RainTiles, WetGround), Box<dyn Er
         .water_hollows(tiles.levels())
         .and_then(|h| h.with_optical_types(vec![Some(clear); tree.hollow_count()]))
         .map_err(|e| format!("{e:?}"))?;
-    let forcing = Wind::Trade.forcing();
+    let forcing = super::lake_forcing();
     let mut declarations = super::super::bodies(&forcing, 0.0);
-    // Still lake, with a fixed stage and only its shallow swash margin.
+    // Fixed stage, with the short fetch here at the bank.
     declarations[1].stage.max = 0.0;
+    declarations[1].fetch = forcing.fetch;
     declarations.push(Body {
         name: "Lake paving".into(),
         kind: BodyKind::Hollows(hollows),

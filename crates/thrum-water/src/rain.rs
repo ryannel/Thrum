@@ -72,7 +72,9 @@ impl Rain {
     pub(super) const STREAK_COUNT: u32 = 3200;
 
     pub(super) fn instances(&self) -> u32 {
-        Self::STREAK_COUNT + self.local.as_deref().map_or(0, Local::instances)
+        self.local
+            .as_deref()
+            .map_or(Self::STREAK_COUNT, Local::instances)
     }
 
     pub(super) fn impacts(&self) -> Option<RainImpactReport> {

@@ -134,7 +134,7 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     }
     let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
     let intensity = rain.streak.x;
-    if intensity <= 0.0 {
+    if !spatial && intensity <= 0.0 {
         return blank;
     }
     let hx = streak_hash(instance * 5u + 1u);
@@ -148,7 +148,12 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
         return blank;
     }
 
-    let cell = vec3(24.0, 14.0, 24.0);
+    // Sample the nearby volume at close to the incident count per m² s.
+    // The more distant volume represents only unresolved rain. Keep both
+    // populations fixed in the world and fade before a cell can wrap.
+    let nearby = vec3(11.5, 8.0, 11.5);
+    let outer = instance % 3u == 2u;
+    let cell = select(vec3(24.0, 14.0, 24.0), select(nearby, vec3(28.0, 16.0, 28.0), outer), spatial);
     let fall_speed = select(mix(9.5, 13.5, hs), rain.wind.z * mix(0.82, 1.18, hs), spatial);
     let time = rain.streak.y;
     let wind = vec2(rain.streak.z, rain.streak.w);
@@ -163,14 +168,24 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let rel = fract(raw - cam / cell) - 0.5;
     let world = cam + rel * cell;
 
+    var coverage = 1.0;
     var exposure = 0.0;
     if spatial {
+        let clip = view.view_proj * vec4(world, 1.0);
+        if clip.w <= 0.1 || any(abs(clip.xy) > vec2(clip.w * 1.05 + 0.55)) { return blank; }
+        let p = abs(rel * cell / nearby);
+        let inside = 1.0 - smoothstep(0.35, 0.49, max(p.x, max(p.y, p.z)));
+        let edge = max(abs(rel.x), max(abs(rel.y), abs(rel.z)));
+        coverage = select(inside, (1.0 - inside) * (1.0 - smoothstep(0.38, 0.49, edge)), outer);
+        if coverage <= 0.001 { return blank; }
+        // The same threshold tests both the weather and what remains
+        // after inclined shelter and the near tracks. No second thinning.
+        let rate = (f32(instance / 3u) + hg) * rain.streak.x;
         let tile = rain_tile(rain, world.xz);
-        if tile.x <= 0.0 || world.y < tile.z { return blank; }
+        if rate >= tile.x || world.y < tile.z { return blank; }
         exposure = rain_slanted(rain, world, fall_speed);
         let remainder = rain_remaining(rain, world.xz, tile.x * exposure);
-        let density = min(1.0, tile.w * (3600.0 / 60.0)) * remainder / tile.x;
-        if hg >= density { return blank; }
+        if rate >= remainder { return blank; }
     } else {
         exposure = rain_calm(rain, world.xz, world.y);
     }
@@ -185,7 +200,7 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     }
 
     let dist = length(world - cam);
-    let fade = smoothstep(0.7, 2.2, dist) * (1.0 - smoothstep(10.0, 17.0, dist));
+    let fade = coverage * smoothstep(0.7, 2.2, dist) * (1.0 - smoothstep(10.0, 17.0, dist));
     if fade <= 0.01 {
         return blank;
     }
@@ -194,8 +209,9 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let shutter = select(mix(0.32, 0.56, hs) / length(velocity), rain.events.z, spatial);
     let tail = world - velocity * shutter;
     let alpha = fade * select(clamp(intensity, 0.0, 1.0) * mix(0.42, 0.68, hs),
-                              mix(0.14, 0.30, hs), spatial);
-    return streak_segment(rain.weather_size.zw, vertex, world, tail, alpha, 0.0055, rain.wind.w);
+                              mix(0.075, 0.28, hs * hs), spatial);
+    let width = select(0.0055, mix(0.0016, 0.0040, hs), spatial);
+    return streak_segment(rain.weather_size.zw, vertex, world, tail, alpha, width, rain.wind.w);
 }
 
 @fragment fn rain_streak_fragment(input: RainStreakVertex) -> Output {

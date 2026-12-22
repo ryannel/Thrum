@@ -137,6 +137,37 @@ const SHUTTER: f64 = 1.0 / 60.0;
 const SPLASH_SEGMENTS: u32 = 5;
 const EVENT_LIMIT: usize = 2 * Bands::NEAR_LIMIT;
 
+// Each bin supplies two samples in the inner air volume and one in the
+// distant sheet. Keep the bins fixed as intensity changes so a stronger
+// shower adds drops without relocating those already falling. Only
+// coarsen for schedules beyond the normal 256 drops per m² per second.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "nonnegative weather rate capped at 16,384 bins"
+)]
+fn residual_bins(peak: f32) -> (u32, f32) {
+    let bins = (peak * 64.0).ceil().min(16_384.0);
+    let step = (peak / 16_384.0).max(1.0 / 64.0);
+    (3 * bins as u32, step)
+}
+
+#[cfg(test)]
+#[test]
+fn air_bins_cover_the_peak_once_from_onset_to_saturation() {
+    for peak in [0.0, 0.0001, 0.9, 8.0, 64.0, 145.8, 256.0, 512.0] {
+        let (instances, step) = residual_bins(peak);
+        assert_eq!(instances % 3, 0);
+        assert_eq!(instances == 0, peak == 0.0);
+        let bins = f32::from(u16::try_from(instances / 3).unwrap());
+        assert!(bins <= 16_384.0);
+        assert!((bins - 1.0) * step < peak && peak <= bins * step);
+        if peak <= 256.0 {
+            assert!((step - 1.0 / 64.0).abs() < f32::EPSILON);
+        }
+    }
+}
+
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[test]
 fn contact_vertices_read_the_submitted_event_layout() {
@@ -254,6 +285,7 @@ pub(super) struct Local {
     cursor: Option<StreamCursor>,
     row: Vec<[f32; 4]>,
     contacts: Contacts,
+    residual: u32,
     pub(super) rings: Vec<Drop>,
 }
 
@@ -301,13 +333,15 @@ impl Local {
             cursor: None,
             row: vec![[0.0; 4]; tile_count],
             contacts: Contacts::default(),
+            residual: 0,
             rings: Vec::new(),
         }))
     }
 
     pub(super) fn instances(&self) -> u32 {
         let report = self.report();
-        u32::try_from(report.streaks).expect("bounded streaks")
+        self.residual
+            + u32::try_from(report.streaks).expect("bounded streaks")
             + SPLASH_SEGMENTS * u32::try_from(report.splashes).expect("bounded spray")
     }
 
@@ -395,6 +429,7 @@ impl Local {
         self.rings.clear();
         self.contacts.events.clear();
         self.contacts.streaks = 0;
+        self.residual = 0;
         settings.handover = [0.0; 4];
         settings.local_field = [0.0; 4];
         settings.events = [0.0; 4];
@@ -467,19 +502,21 @@ impl Local {
         ];
         settings.streak[2] = vx as f32;
         settings.streak[3] = vz as f32;
-        settings.events = [
-            self.contacts.streaks as f32,
-            super::Rain::STREAK_COUNT as f32,
-            SHUTTER as f32,
-            SPLASH_SEGMENTS as f32,
-        ];
         if view.impacts() == RainImpacts::Off {
             return 0.0;
         }
+        // The shader removes the share already in flight as coupled drops.
+        (self.residual, settings.streak[0]) = residual_bins(settings.handover[3]);
+        settings.events = [
+            self.contacts.streaks as f32,
+            self.residual as f32,
+            SHUTTER as f32,
+            SPLASH_SEGMENTS as f32,
+        ];
         if !self.contacts.events.is_empty() {
             queue.write_buffer(events, 0, bytemuck::cast_slice(&self.contacts.events));
             return 1.0;
         }
-        settings.streak[0]
+        settings.handover[3]
     }
 }

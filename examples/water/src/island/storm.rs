@@ -12,6 +12,19 @@ use thrum_cloud_model::{ColdPool, Front, Parameters, Sounding, State};
 use thrum_rain_model::{RainField, RainInterval, RainRegion, RainSource, RainTiles};
 use thrum_water::{SpatialRain, wet_ground::WetGround};
 
+// The clearing wind blows off the bank. At the end of the walk there
+// are only 2.5 m of water upwind of the patch the player is looking at.
+const CLEARING_WIND: [f64; 2] = [1.5, -1.7];
+
+fn lake_forcing() -> thrum_sea_model::Forcing {
+    let mut forcing = Wind::Breeze.forcing();
+    let [x, z] = CLEARING_WIND;
+    forcing.wind_speed = x.hypot(z);
+    forcing.wind_direction = z.atan2(x);
+    forcing.fetch = 2.5;
+    forcing
+}
+
 /// Submitted rain sources retained for inspection and paired cost captures.
 pub struct Storm {
     /// Playable, cooked island scene.
@@ -73,7 +86,7 @@ fn receive(
             0..360 | 600..750 => [0.75, 0.28],
             360..600 => [-1.8, 4.0],
             750..1260 => [-3.4, 5.6],
-            _ => [1.5, -1.7],
+            _ => CLEARING_WIND,
         };
         state.set_target(target).expect("wind over the lake");
         source.sample_into(state, &mut frame);
@@ -119,7 +132,7 @@ pub fn build_slanted_shelter(draw_water: bool) -> Result<Storm, Box<dyn Error>> 
     let tiles = Arc::new(Mutex::new(tiles));
     let (source, state) = weather()?;
     let field = SpatialRain::new(Arc::clone(&tiles), 12.0, 18.0)?;
-    let spectrum = thrum_sea_model::Spectrum::build(&Wind::Trade.forcing())?;
+    let spectrum = thrum_water_model::wind_chop(&lake_forcing())?;
     let mut profile = crate::profile(&spectrum);
     profile.optics = Some(thrum_water::Optics {
         reflection_reach: 96.0,
@@ -187,6 +200,23 @@ mod tests {
         assert!(shelter.exposure(here, [-4.0, -7.0, 5.3]) > 0.99);
         assert!(matches!(lake.receiver, Receiver::Water(d) if d > 0.01));
         assert_eq!(lake.height, 12.0);
+        // Bracket the first dry bank along the upwind ray from the
+        // reflection patch. A long open-water fetch hides the impacts.
+        let forcing = lake_forcing();
+        let [dx, dz] = CLEARING_WIND.map(|v| v / forcing.wind_speed);
+        for (reach, water) in [
+            (0.0, true),
+            (forcing.fetch - 0.3, true),
+            (forcing.fetch + 0.3, false),
+        ] {
+            let point = [169.6 - reach * dx, 27.15 - reach * dz];
+            let surface = tiles.surface(point).expect("upwind shore");
+            assert_eq!(
+                matches!(surface.receiver, Receiver::Water(_)),
+                water,
+                "{point:?}"
+            );
+        }
         for tick in 0..=1920 {
             let [x, y, z] = walk::camera(tick, 1.0).position.map(f64::from);
             let surface = tiles
