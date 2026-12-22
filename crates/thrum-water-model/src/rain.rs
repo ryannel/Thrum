@@ -113,6 +113,9 @@ impl Exposure for OpenSky {
 /// water, row-major by age then radius.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RingClass {
+    /// Arrival-weighted mean diameter in metres of the drops generating
+    /// this ring. Its streak and splash use the same physical size.
+    pub diameter: f64,
     /// Share of scheduled drops of this class; the classes' shares sum to 1.
     pub share: f64,
     /// Height, metres.
@@ -220,6 +223,8 @@ impl RingTable {
         for c in &self.classes {
             if [&c.height, &c.slope, &c.rate].iter().any(|v| v.len() != n)
                 || c.variance.len() != self.ages
+                || !c.diameter.is_finite()
+                || c.diameter <= 0.0
                 || c.share.is_nan()
                 || c.share < 0.0
             {

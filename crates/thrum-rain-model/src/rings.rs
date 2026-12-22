@@ -510,6 +510,7 @@ impl RingProfile {
                     variance[a] = var * f * f;
                 }
                 RingClass {
+                    diameter: d / 1000.0,
                     share: n / total,
                     height,
                     slope,

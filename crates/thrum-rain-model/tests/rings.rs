@@ -208,6 +208,7 @@ fn the_table_holds_each_class_s_ring_as_the_model_integrates_it() {
             sum += m * d;
             d += 0.05;
         }
+        assert!((table.classes[c].diameter - sum / n / 1000.0).abs() < 1e-14);
         let ring = Ring::of(
             water,
             Raindrop {
