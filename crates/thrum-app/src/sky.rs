@@ -765,6 +765,8 @@ impl SkyEdits {
 
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 type Update = Box<dyn FnMut(&Controls, &mut Sky)>;
+#[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+type CameraEffectsDriver = Box<dyn FnMut(&Controls) -> CameraEffects>;
 type StatusProbe = Box<dyn FnMut() -> ContentStatus>;
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 type StatusReadouts = Box<dyn FnMut(&mut Controls)>;
@@ -876,7 +878,7 @@ pub struct SkyGame {
     camera_chain_observer: CameraChainObserver,
     camera_effects: CameraEffects,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
-    camera_effects_driver: Option<Box<dyn FnMut(&Controls) -> CameraEffects>>,
+    camera_effects_driver: Option<CameraEffectsDriver>,
 }
 
 impl SkyGame {
