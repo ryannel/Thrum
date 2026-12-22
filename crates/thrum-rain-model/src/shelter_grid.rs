@@ -142,6 +142,16 @@ fn span(a: f64, b: f64, n: usize) -> std::ops::Range<usize> {
     edge(a.min(b).floor())..edge(a.max(b).floor() + 1.0)
 }
 
+// Fraction of a segment inside a grid slab it is known to cross.
+fn slab(at: f64, delta: f64, i: usize) -> (f64, f64) {
+    if delta == 0.0 {
+        return (0.0, 1.0);
+    }
+    let t = |edge: f64| ((edge - at) / delta).clamp(0.0, 1.0);
+    let (a, b) = (t(i as f64), t(i as f64 + 1.0));
+    (a.min(b), a.max(b))
+}
+
 impl ShelterGrid {
     /// Prepare a bounded grid from the same world data as [Canopy].
     /// # Errors
@@ -274,21 +284,24 @@ impl ShelterGrid {
         // Clip the projected segment to each crossed row, then visit only
         // the columns on the line. A long diagonal costs width + height.
         for iz in span(z, z + dz, self.size[1]) {
-            let t = |edge: f64| ((edge - z) / dz).clamp(0.0, 1.0);
-            let (lo, hi) = if dz == 0.0 {
-                (0.0, 1.0)
-            } else {
-                (t(iz as f64), t(iz as f64 + 1.0))
-            };
+            let (lo, hi) = slab(z, dz, iz);
             for ix in span(x + dx * lo, x + dx * hi, self.size[0]) {
+                let (a, b) = slab(x, dx, ix);
+                // A face can extend far outside its prepared columns. Only
+                // the segment inside this column can contribute a hit.
+                let enter = lo.max(a) - 1e-12;
+                let exit = hi.min(b) + 1e-12;
+                let top = start[1] + enter * delta[1];
+                let bottom = start[1] + exit * delta[1];
                 for layer in self.columns[iz * self.size[0] + ix] {
-                    if layer.high < end[1] || layer.low > start[1] {
+                    if layer.high < bottom || layer.low > top {
                         continue;
                     }
                     let mut link = layer.first;
                     while let Some(entry) = self.links.get(link) {
                         if let Some(hit) =
                             self.faces[entry.face].hit(layer.id, entry.face, start, delta)
+                            && (enter..=exit).contains(&hit.fraction)
                         {
                             if let Some(old) = hits.iter_mut().find(|h| h.shelter == layer.id) {
                                 if hit.fraction < old.fraction {

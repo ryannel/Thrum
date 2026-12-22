@@ -381,3 +381,24 @@ fn time_bins_stay_half_open_through_the_entire_retained_history() {
         .expect("completed drift");
     assert!((end - 407.0 * 6.0 / 60.0).abs() < 1e-10);
 }
+
+#[test]
+fn a_roof_face_only_catches_drops_inside_its_prepared_columns() {
+    let grid = ShelterGrid::prepare(
+        [-1.0; 2],
+        [20; 2],
+        &[roof([-4.0, 2.0], 2.4, 0.0)],
+        &Profile {
+            edge_width: 0.0,
+            ..Profile::default()
+        },
+    )
+    .expect("roof extending beyond both edges");
+    // Both paths end inside. Only the shallow slant crosses the top
+    // inside the physical domain.
+    assert_eq!(grid.exposure([0.0; 3], [8.0, -8.0, 0.0]), 1.0);
+    assert_eq!(grid.exposure([0.0; 3], [1.0, -8.0, 0.0]), 0.0);
+    let mut hits = Vec::new();
+    grid.crossings([-3.0, 3.0, 0.0], [0.0; 3], &mut hits);
+    assert!(hits.is_empty());
+}
