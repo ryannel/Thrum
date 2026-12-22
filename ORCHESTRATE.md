@@ -18,6 +18,10 @@ and `build` commands with the project settings below.
 - **Remote:** origin  *(loop)*
 - **Builders:** ten Antigravity builders
 - **Codex model:** gpt-6.3-astra low
+- **Codex planner:** gpt-6.3-astra high
+- **Codex reviewer:** gpt-6.3-astra high
+- **Codex design reviewer:** gpt-6.3-astra high
+- **Codex builder:** gpt-6.3-astra low
 - **Claude model:** claude-opus-5-6
 - **Default host:** antigravity
 - **Review host:** antigravity
@@ -431,3 +435,8 @@ judges the record and reruns what it retains.
 | Builder         | -     | gemini-4-neon medium | -                    |
 | Reviewer        | -     | gemini-4-carbon high | -                    |
 | Design reviewer | -     | gemini-4-carbon high | -                    |
+
+Codex's cells stay blank on purpose, so ordinary work never routes there. The owner allows Codex for one thing: plans
+and reviews of features the visual test battery's Codex session asks for, when Antigravity is out of quota. The lead
+starts those with `--host codex`, which uses the `Codex` lines above. That session builds them itself. *(owner, 22 Dec
+2026)*
