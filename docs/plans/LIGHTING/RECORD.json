@@ -358,7 +358,64 @@
     },
     "WP4": {
       "definitions": "49a8897c73e381cf7c5df4f027c8ebaa91a9dee4d023a8e48a7696cf283721ba",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "6c9541a6d927899eb6f4d7749a66ec622a58cc26",
+          "review": ".orchestrate/evidence/LIGHTING/WP4-review.md",
+          "items": {
+            "WP4.1": "pass",
+            "WP4.2": "pass",
+            "WP4.3": "fail",
+            "WP4.4": "fail",
+            "WP4.5": "pass",
+            "WP4.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "distant-wet-ground-reflects-itself-mac",
+              "item": "WP4.3",
+              "repeat": false
+            },
+            {
+              "name": "distant-wet-ground-reflects-itself-chrome",
+              "item": "WP4.4",
+              "repeat": false
+            },
+            {
+              "name": "metal-sphere-reflection-torn-mac",
+              "item": "WP4.3",
+              "repeat": false
+            },
+            {
+              "name": "metal-sphere-reflection-torn-chrome",
+              "item": "WP4.4",
+              "repeat": false
+            },
+            {
+              "name": "no-fade-on-motion",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails. The courtyard strip and the polished floor look right on the Mac and in Chrome, but wet ground beyond about 50 m at 1280 \u00d7 720 (84 m at 1920 \u00d7 1080) reflects itself instead of the sky, so the wetted valley changes from wet grey to dry orange along a hard line across the screen. The metal spheres also show torn reflections with sawtooth edges, and the fade on motion that the design asks for was not built. The selection, the kept frame, the cut and reset behaviour, the Metal guards and both cost records pass.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 350751,
+            "cached": 14581694,
+            "output": 45581,
+            "cost_usd": 6.633495,
+            "turns": 2
+          },
+          "at": "2026-12-22T19:04:49Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
