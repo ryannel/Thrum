@@ -1,30 +1,27 @@
 {
   "module": "GAME-SDK",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/GAME-SDK/design-review.md",
-    "commit": "704e586d4b0dfab2ae9318f41bb2444439e6c3e4",
-    "hash": "50d4eca157b7a48366a2d440e74e935923df808df730d34f34f48ce5ed529f3e",
+    "commit": "ec363cf71b051b1c9ab8842b088e2944faaa4341",
+    "hash": "f13d68255a1dea1d8d77f99993706cb33776fd509903302de2e1d3f4eacf26d8",
     "by": "review",
-    "host": "codex",
-    "model": "gpt-6.3-astra",
-    "effort": "medium",
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "gpt-6.3-astra",
-      "effort": "medium"
+      "model": "claude-opus-5-6"
     },
-    "cli": "codex-cli 0.179.0-alpha.5.1",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 52450,
-      "cached": 1727575,
-      "output": 4680,
+      "input": 171525,
+      "cached": 1920380,
+      "output": 16582,
+      "cost_usd": 2.087788,
       "turns": 1
     },
-    "at": "2026-12-20T18:52:17Z",
-    "items_owed": [
-      "WP148"
-    ]
+    "at": "2026-12-22T02:40:48Z"
   },
   "work_packages": {
     "WP1": {
@@ -9575,6 +9572,32 @@
       "items_owed": [
         "WP119",
         "WP120"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GAME-SDK/design-review-93.md",
+      "commit": "704e586d4b0dfab2ae9318f41bb2444439e6c3e4",
+      "hash": "50d4eca157b7a48366a2d440e74e935923df808df730d34f34f48ce5ed529f3e",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "medium"
+      },
+      "cli": "codex-cli 0.179.0-alpha.5.1",
+      "path": "headless",
+      "usage": {
+        "input": 52450,
+        "cached": 1727575,
+        "output": 4680,
+        "turns": 1
+      },
+      "at": "2026-12-20T18:52:17Z",
+      "items_owed": [
+        "WP148"
       ]
     }
   ],
