@@ -221,6 +221,46 @@ impl PreparedSynthetic {
             );
         }
     }
+
+    /// Advance retained camera, transform and exposure sides after successful submission.
+    pub fn commit_frame(&mut self) {
+        if let Some(atmosphere) = self.atmosphere.as_mut() {
+            atmosphere.commit();
+        }
+        if let Some(view) = self.pending_view.take() {
+            self.view_sample = view;
+            self.jitter_phase = (self.jitter_phase + 1) % 32;
+            self.history.submitted();
+            if let Some(soft) = self.soft_sun.as_mut() {
+                soft.submitted();
+            }
+            if let Some(ambient) = &mut self.ambient {
+                ambient.submitted();
+            }
+            if let Some(screen) = &mut self.screen_occlusion {
+                screen.submitted();
+            }
+            if let Some(reflections) = &mut self.screen_reflection {
+                reflections.submitted();
+            }
+            if let Some(probes) = &mut self.probe_volume {
+                probes.submitted();
+            }
+        }
+    }
+
+    /// Reset temporal correspondence when the authoritative world or replay
+    /// timeline changes. A later submitted view establishes fresh history.
+    pub fn synchronize_history(&mut self, queue: &wgpu::Queue, epoch: u128, timeline: u64) {
+        let source = (epoch, timeline);
+        if self.history_source != Some(source) {
+            self.history.reset(queue);
+            if let Some(probes) = &mut self.probe_volume {
+                probes.invalidate();
+            }
+            self.history_source = Some(source);
+        }
+    }
 }
 
 impl SyntheticTargetInputs {

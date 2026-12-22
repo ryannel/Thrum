@@ -1976,6 +1976,7 @@ impl super::SyntheticTargetInputs {
             }),
             PassKey::CameraBloom(stage) => B::new(id, PassKind::Render, move |frame, pass| {
                 frame.camera_bloom(stage, pass)
+            }),
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

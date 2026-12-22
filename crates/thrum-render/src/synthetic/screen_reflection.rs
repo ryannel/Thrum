@@ -594,7 +594,7 @@ impl Resources {
 pub(super) struct Target {
     identity: Arc<()>,
     extent: [u32; 2],
-    _image_texture: wgpu::Texture,
+    image_texture: wgpu::Texture,
     image_view: wgpu::TextureView,
     exposure: wgpu::Buffer,
     frame: wgpu::Buffer,
@@ -639,7 +639,37 @@ impl Target {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let copy_groups = std::array::from_fn(|side| {
+        let copy_groups = Self::build_copy_groups(
+            device,
+            pipelines,
+            scene_view,
+            depth_view,
+            exposure_buffers,
+            &image_view,
+            &exposure,
+        );
+        Self {
+            identity: Arc::new(()),
+            extent,
+            image_texture,
+            image_view,
+            exposure,
+            frame,
+            copy_groups,
+            lights: Mutex::new(None),
+        }
+    }
+
+    fn build_copy_groups(
+        device: &wgpu::Device,
+        pipelines: &Pipelines,
+        scene_view: &wgpu::TextureView,
+        depth_view: &wgpu::TextureView,
+        exposure_buffers: &[wgpu::Buffer; 2],
+        image_view: &wgpu::TextureView,
+        exposure: &wgpu::Buffer,
+    ) -> [wgpu::BindGroup; 2] {
+        std::array::from_fn(|side| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("screen-space reflection copy"),
                 layout: &pipelines.layout,
@@ -658,7 +688,7 @@ impl Target {
                     },
                     wgpu::BindGroupEntry {
                         binding: 3,
-                        resource: wgpu::BindingResource::TextureView(&image_view),
+                        resource: wgpu::BindingResource::TextureView(image_view),
                     },
                     wgpu::BindGroupEntry {
                         binding: 4,
@@ -666,17 +696,7 @@ impl Target {
                     },
                 ],
             })
-        });
-        Self {
-            identity: Arc::new(()),
-            extent,
-            _image_texture: image_texture,
-            image_view,
-            exposure,
-            frame,
-            copy_groups,
-            lights: Mutex::new(None),
-        }
+        })
     }
 
     pub(super) fn light_group(
@@ -735,6 +755,39 @@ impl super::PreparedSynthetic {
     #[must_use]
     pub fn reflections_selection(&self) -> crate::capabilities::ReflectionsSelection {
         self.reflections
+    }
+}
+
+impl super::OffscreenTarget {
+    /// Share the view's one kept reflection frame across in-flight frame slots.
+    pub(super) fn share_screen_reflection_history(
+        &mut self,
+        inputs: &super::SyntheticTargetInputs,
+        first: &Self,
+    ) {
+        if let Some(((target, first), pipelines)) = self
+            .screen_reflection
+            .as_mut()
+            .zip(first.screen_reflection.as_ref())
+            .zip(inputs.screen_reflection.as_ref())
+        {
+            target.identity = Arc::clone(&first.identity);
+            target.image_texture = first.image_texture.clone();
+            target.image_view = first.image_view.clone();
+            target.exposure = first.exposure.clone();
+            target.copy_groups = Target::build_copy_groups(
+                &self.device,
+                pipelines,
+                &self.scene_view,
+                &self.depth,
+                &inputs.exposure_samples,
+                &target.image_view,
+                &target.exposure,
+            );
+            if let Ok(mut lights) = target.lights.lock() {
+                *lights = None;
+            }
+        }
     }
 }
 

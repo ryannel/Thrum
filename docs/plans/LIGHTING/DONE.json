@@ -233,8 +233,8 @@
           "statement": "A scene's reflections request is off or `Screen` and resolves before a candidate allocates, on every recipe and device, with what was asked and what it resolved to in the scene's report. The march over a depth image is right on the CPU: a ray toward a wall hits it at the wall's pixel, a ray that leaves the image or passes behind a thin post reports no hit, and the fade is one at the middle of the image and zero at its edge and at the roughness limit. Guard: CPU cases in `thrum-render`, with no device.",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/screen_reflection/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/cpu.log"
         },
         {
           "id": "WP4.2",
@@ -243,8 +243,8 @@
           "ask": "Each needs a yes. 1. Is the march inside the light step's glossy term, behind `indirect_radiance`, with no pass that needs normals or roughness for each pixel? 2. Is there one kept copy of the last frame's colour and depth for a view, owned here? 3. Does a wet surface get its reflection only because wetness lowered its roughness in the surface step, with no line of this capability in `thrum-water`?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/metal.log; .orchestrate/evidence/LIGHTING/WP4/answers.md",
           "verdict": "",
           "review": ""
         },
@@ -253,8 +253,8 @@
           "statement": "In the lighting example and on the proving ground's valley with the ground wetted, on the Mac, smooth surfaces mirror the scene. Record: paired `fixed` stills with the request off and at `Screen`, of the wet strip with the posts and the wall behind it, the polished floor in the room and the metal sphere, at noon and at a low Sun; one `realtime` sequence walking along the wet strip, turning, and looking down until the wall leaves the screen, with the mover crossing.",
           "inspect": "Look at each pair whole first, then watch the sequence at 1x. 1. Seen whole, would the wet ground and the floor pass as wet and polished surfaces in a shipped high-end game? Say what gives it away where not. 2. Is each post mirrored at its foot, joined to it, with the wall and the sky above in the right places? 3. Is the reflection sharper on the polished floor than on the rougher wet ground, and absent on dry ground? 4. Where the reflected thing leaves the screen, does the reflection fade into the sky's reflection with no hard edge, streak or hole? 5. Does the mover's reflection travel with it, without a visible lag or a ghost left behind? 6. Turning, is there no shimmer or crawling in the reflection?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/mac/inspection.md",
           "verdict": "",
           "review": ""
         },
@@ -263,8 +263,8 @@
           "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome.",
           "inspect": "Look at each pair whole first, then watch the sequence at 1x. 1. Seen whole, would the wet ground and the floor pass as wet and polished surfaces in a shipped high-end game? 2. Is each post mirrored at its foot, joined to it? 3. Is the reflection sharper on the smoother surface and absent on dry ground? 4. Does the reflection fade without a hard edge where its source leaves the screen? 5. Does the mover's reflection travel with it? 6. Is there no shimmer in the turn? 7. Beside the Mac's stills, is it the same picture?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/chrome/inspection.md",
           "verdict": "",
           "review": ""
         },
@@ -274,8 +274,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP4/check.py cost mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/cost-mac-metal.json"
         },
         {
           "id": "WP4.6",
@@ -283,8 +283,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP4/check.py cost chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP4/cost-chrome-webgpu.json"
         }
       ],
       "failed_reviews": 0,

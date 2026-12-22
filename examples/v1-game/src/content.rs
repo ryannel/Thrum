@@ -429,6 +429,8 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
         camera_chain,
         camera_effects,
         #[cfg(feature = "proving")]
+        wet_ground: launch_value("THRUM_WET_GROUND").as_deref() == Ok("on"),
+        #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),
         #[cfg(feature = "proving")]
         haze: crate::host::haze_selection(launch_value("THRUM_HAZE").ok().as_deref())?,

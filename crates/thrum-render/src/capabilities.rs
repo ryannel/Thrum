@@ -390,6 +390,9 @@ impl CameraChainSelection {
             ));
         }
         Ok(())
+    }
+}
+
 /// Glossy reflections a scene asks for when it is prepared.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ReflectionsRequest {

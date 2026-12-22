@@ -885,6 +885,17 @@ pub async fn create_route_game(
                 thrum_app::sky::browser_query_param("reflections").as_deref(),
             )
             .map_err(js_error)?,
+            #[cfg(feature = "proving")]
+            wet_ground: thrum_app::sky::browser_query_param("wet-ground").as_deref() == Some("on"),
+            rain: {
+                let value = thrum_app::sky::browser_query_param("rain");
+                let rain = crate::RainSelection::named(value.as_deref().unwrap_or("off"))
+                    .map_err(js_error)?;
+                if rain != crate::RainSelection::Off && !exit {
+                    return Err(js_error("rain requires the populated cooked valley"));
+                }
+                rain
+            },
             valley_stars,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau

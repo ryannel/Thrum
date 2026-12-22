@@ -36,6 +36,23 @@ use world_thread::WorldClient;
 #[cfg(not(target_arch = "wasm32"))]
 pub use world_thread::WorldControls;
 
+#[cfg(feature = "proving")]
+const PROVING_WET_GROUND_WGSL: &str = r"
+fn wet_material(
+    position: vec3<f32>,
+    normal: vec3<f32>,
+    base: vec3<f32>,
+    roughness: f32,
+    metalness: f32,
+) -> vec4<f32> {
+    let params = textureLoad(wetness_field, vec2<i32>(0, 0), 0);
+    let upward = smoothstep(0.65, 0.92, normal.y) * (1.0 - metalness);
+    let wet_base = mix(base, base * params.y, upward);
+    let wet_rough = mix(roughness, min(roughness, params.x), upward);
+    return vec4<f32>(wet_base, wet_rough);
+}
+";
+
 /// Content and camera culling chosen when the host is prepared.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum MeshRowSource {
@@ -149,6 +166,10 @@ pub struct GameSetup {
     pub camera_effects: thrum_render::capabilities::CameraEffects,
     /// LIGHTING: reflections requested during scene preparation. Off by default.
     pub reflections: thrum_render::capabilities::ReflectionsRequest,
+    /// LIGHTING WP4 proving launch: wet upward-facing valley ground through the renderer's
+    /// existing `WetnessProvider`. Off by default.
+    #[cfg(feature = "proving")]
+    pub wet_ground: bool,
     /// Opt-in analytic Sun-path optical depth, a diagnostic cloud-shade stand-in.
     #[cfg(feature = "proving")]
     pub diagnostic_clouds: bool,
@@ -236,6 +257,8 @@ impl Default for GameSetup {
             camera_chain: thrum_render::capabilities::CameraChainRequest::NONE,
             camera_effects: thrum_render::capabilities::CameraEffects::default(),
             reflections: thrum_render::capabilities::ReflectionsRequest::Off,
+            #[cfg(feature = "proving")]
+            wet_ground: false,
             #[cfg(feature = "proving")]
             diagnostic_clouds: false,
             #[cfg(feature = "proving")]
@@ -769,6 +792,15 @@ impl GameSetup {
         }
         if let Some(surface) = &rain_surface {
             scene.wetness = Some(surface.provider());
+        }
+        #[cfg(feature = "proving")]
+        if scene.wetness.is_none() && setup.wet_ground {
+            scene.wetness = thrum_render::wetness::WetnessProvider::new(
+                PROVING_WET_GROUND_WGSL,
+                1,
+                vec![[0.16, 0.62, 0.0, 0.0]],
+                Vec::new(),
+            );
         }
         #[cfg(feature = "proving")]
         if setup.content == GameContent::Exit {

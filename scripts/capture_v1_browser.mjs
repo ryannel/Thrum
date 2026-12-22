@@ -58,12 +58,18 @@ args['forest-day'] = 'off';
 args['forest-scale'] = '100';
 // LIGHTING: the proving ground's global illumination launch value, off or screen:<reach>.
 args.gi = '';
+args.reflections = '';
+args.rain = '';
+args['wet-ground'] = '';
 for (let i = 2; i < process.argv.length; i += 2) {
   const key = process.argv[i].slice(2);
   if (!Object.hasOwn(args, key) || !process.argv[i + 1]) throw new Error(`Unknown or incomplete option ${process.argv[i]}`);
   args[key] = process.argv[i + 1];
 }
 if (args.gi && !/^(off|(screen|probes):[0-9.]+)$/.test(args.gi)) throw new Error('--gi must be off, screen:<reach> or probes:<reach>');
+if (args.reflections && !['off', 'screen'].includes(args.reflections)) throw new Error('--reflections must be off or screen');
+if (args.rain && !['off', 'shower', 'soaked', 'half-dry'].includes(args.rain)) throw new Error('--rain must be off, shower, soaked or half-dry');
+if (args['wet-ground'] && !['off', 'on'].includes(args['wet-ground'])) throw new Error('--wet-ground must be off or on');
 if (!['fixed', 'realtime'].includes(args.mode) || !['ordinary', 'stall', 'saturation', 'resize', 'loss', 'slow', 'off'].includes(args.control)) throw new Error('Invalid mode/control');
 if (!['sdr', 'scene-linear'].includes(args.source) || (args.source === 'scene-linear' && args.control !== 'ordinary')) throw new Error('Unsupported capture source/control');
 if (!['day', 'night', 'noon', 'exit', 'forest', 'vegetation', 'sprites-field', 'sprites-scroll', 'sprites-sheets', 'sprites-status'].includes(args.scene)) throw new Error('Unknown route scene');
@@ -277,6 +283,8 @@ if (downloadSpool || args.scene === 'exit' || spoolRaw) {
 }
 if (solarWindow) manifest.solar_window = solarWindow;
 if (args.gi) manifest.global_illumination_request = args.gi;
+if (args.reflections) manifest.reflections_request = args.reflections;
+if (args.rain) manifest.rain_request = args.rain;
 if (args.clouds !== 'off') manifest.clouds = args.clouds;
 if (cloudView) manifest.cloud_view = JSON.parse(cloudView);
 if (forestFiles) manifest.forest_store = Object.fromEntries([...forestFiles].map(([name, file]) => [name, file.sha256]));
@@ -448,7 +456,7 @@ try {
   const navigationQuery = forest && args.navigation === 'on' ? `&navigation=on&navigation-from=${args['navigation-from']}${navOrigin ? `&nav-store=${encodeURIComponent(navOrigin)}` : ''}` : '';
   const wildlifeQuery = forest && args.wildlife === 'on' ? `&wildlife=on&wildlife-from=${args['wildlife-from']}` : '';
   const solarQuery = solarWindow ? `&solar-window=${encodeURIComponent(JSON.stringify(solarWindow))}` : '';
-  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}${wildlifeQuery}${args.gi ? `&gi=${args.gi}` : ''}` }, sessionId);
+  await cdp.call('Page.navigate', { url: `${manifest.origin}/capture.html?mode=${args.mode}&control=${args.control}&source=${args.source}&scene=${args.scene}&foliage=${args.foliage}&wind=${args.wind}&reconstruction=${args.reconstruction}&governor=${args.governor}&witness=${args.witness}&atmosphere=${args.atmosphere}&chart-take=${chartTake}&chart-cadence=${chartCadence}&chart-scrub-after=${args['chart-scrub-after']}&diagnostic-clouds=${args['diagnostic-clouds']}&overlay=${args.overlay}&effect=${args.effect}&route=${captureRoute ? 'capture-route.json' : 'moving-v1.json'}&assets=${encodeURIComponent(cookedOrigin ?? '')}${manifest.export_slots ? `&export-slots=${manifest.export_slots}` : ''}&clouds=${args.clouds}${args.haze ? `&haze=${encodeURIComponent(args.haze)}` : ''}${args['haze-take'] ? '&haze-take' : ''}${args['renderer-signature'] === 'on' ? '&renderer-signature' : ''}${cloudView ? '&cloud-view' : ''}${cloudOrigin ? '&cloud-store=' + encodeURIComponent(cloudOrigin) : ''}${spriteQuery}${exitQuery}${sweepQuery}${costQuery}${cullingQuery}${spoolQuery}${solarQuery}&forest-day=${args['forest-day']}&forest-scale=${args['forest-scale']}${forestQuery}${faunaQuery}${navigationQuery}${wildlifeQuery}${args.gi ? `&gi=${args.gi}` : ''}${args.reflections ? `&reflections=${args.reflections}` : ''}${args.rain ? `&rain=${args.rain}` : ''}${args['wet-ground'] ? `&wet-ground=${args['wet-ground']}` : ''}` }, sessionId);
   let destroyed = false;
   const record = await waitFor(async () => {
     if (completionSignal && !captureDone) return undefined;
