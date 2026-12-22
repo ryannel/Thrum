@@ -1,6 +1,25 @@
 {
   "module": "GAME-SDK-3D",
-  "design": null,
+  "design": {
+    "verdict": "changes",
+    "review": ".orchestrate/evidence/GAME-SDK-3D/design-review.md",
+    "commit": "b595e2bf65e552819ac78657176ef118bc8e4e4a",
+    "hash": "a75ad19d82d52f9985b7902a5be7babe6940f44954e732212d325e009ccd8d18",
+    "by": "review",
+    "host": "antigravity",
+    "model": "gemini-4-carbon",
+    "effort": "high",
+    "observed": {},
+    "cli": null,
+    "path": "headless",
+    "usage": {
+      "input": 0,
+      "cached": 17328421,
+      "output": 120172,
+      "turns": 1
+    },
+    "at": "2026-12-22T09:46:53Z"
+  },
   "work_packages": {
     "WP1": {
       "definitions": "7eb497c4d3277b820d7c5b5e50f669567e20801768ede106c5a8c50b0f44095b",
