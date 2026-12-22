@@ -32,6 +32,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - T2-CAPTURE assumes: only the realtime arms of the Apple tile matrices wait for the ring by default. Every other motion capture still drops a frame when the ring is full, because a capture that holds the renderer back cannot show how smoothly the game runs. A module whose capture only needs every frame can choose to wait. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: only the Mac capture gains exit 75 for an incomplete runtime record. Chrome's captures in the check run on a fixed clock and already wait for each frame. ([plan](T2-CAPTURE/PLAN.md))
 - T2-CAPTURE assumes: a validated Chrome capture can pass after TERM or KILL during requested shutdown if all owned processes are confirmed gone, cleanup succeeds, and the launcher records both denied permission preflights. ([plan](T2-CAPTURE/PLAN.md))
+- COOKED-DRAW assumes: WP14 is worth building only if it would remove at least a tenth of the triangles drawn into the Sun's shadow maps on the forest walk. Below that it stops and its place in the release is free. ([plan](COOKED-DRAW/PLAN.md))
+- COOKED-DRAW assumes: WP14 leaves out the second half of the review's item 4, not drawing the near shadow maps when no surface is near. River Bend's mist reads those maps, so skipping them would change its light. ([plan](COOKED-DRAW/PLAN.md))
 - CREATOR assumes: aim for about 2 s per fast test when run alone on a quiet Mac. The owner can revise this target. ([plan](CREATOR/PLAN.md))
 - CREATOR assumes: the starter gets a Chrome form now. The G6 decision left it as an owner question and recommended deferring it to G7's page; website demos, and the sea and cloud demo scenes, need a creator's scene in Chrome. ([plan](CREATOR/PLAN.md))
 - CREATOR assumes: "profiler" in the V1 exit is met by readouts in the demo UI on both targets, fed by the frame host's completed samples and the shells' callback records, not by a separate tool. ([plan](CREATOR/PLAN.md))
@@ -696,7 +698,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Solid and cutout plants share the rigid material clock (COOKED-DRAW WP6), 22 Dec
 - Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome (LIGHTING WP3), 22 Dec · [review](../../.orchestrate/evidence/LIGHTING/WP3-review.md)
 - Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass (DYNAMICS-3D WP3), 22 Dec · [review](../../.orchestrate/evidence/DYNAMICS-3D/WP3-review.md)
-- The renderer's shader record checks run fast across every production shader and record (TEST-SUPPORT WP10), 22 Dec · [review](../../.orchestrate/evidence/TEST-SUPPORT/WP10-review.md)
+- The renderer's shader record checks run fast across every production shader and record (TEST-SUPPORT WP10), 22 Dec · review `.orchestrate/evidence/TEST-SUPPORT/WP10-review.md` (cleared)
 - Three steering settings are compared on the same seeds: overshoot, settling time, their spread and what failed (PLAYTEST WP2), 22 Dec · review `.orchestrate/evidence/PLAYTEST/WP2-review.md` (cleared)
 - A bake runs as a job apart from the game: it can stall, crash or fill its scratch space while a person edits, plays, cooks, captures and quits, and none of them waits (LIGHT-BAKING WP1), 22 Dec · [review](../../.orchestrate/evidence/LIGHT-BAKING/WP1-review.md)
 - A frame function draws with a rule's numbers, and a colour is written as an art tool gives it (GAME-SDK WP106), 22 Dec
@@ -809,7 +811,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Each device skins the way that measured fastest for it (ANIMATION WP4), 16 Dec · review `.orchestrate/evidence/ANIMATION/WP4-review.md` (cleared)
 - Moving the camera no longer refills the Sun path under placed clouds (CLOUDS WP49), 15 Dec · review `.orchestrate/evidence/CLOUDS/WP49-review.md` (cleared)
 - Every sky reflection compute pipeline carries a Metal stage key for offline library and archive harvest (ATMOSPHERE WP31), 15 Dec
-- When frames run late with ray effects on, the governor turns traced occlusion off, then makes the Sun's shadows hard, and brings each back when there is room (RAY-TRACING WP10), 15 Dec · review `.orchestrate/evidence/RAY-TRACING/WP10-review.md` (cleared)
 
 ## All modules
 
