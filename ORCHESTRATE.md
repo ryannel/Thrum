@@ -16,16 +16,10 @@ and `build` commands with the project settings below.
 - **Merge:** push  *(loop: owner allows verified checkpoints straight to main)*
 - **Branch:** main  *(loop)*
 - **Remote:** origin  *(loop)*
-- **Builders:** ten Antigravity builders
+- **Builders:** ten builders
 - **Codex model:** gpt-6.3-astra low
-- **Codex planner:** gpt-6.3-astra high
-- **Codex reviewer:** gpt-6.3-astra high
-- **Codex design reviewer:** gpt-6.3-astra high
-- **Codex builder:** gpt-6.3-astra low
 - **Claude model:** claude-opus-5-6
 - **Default host:** antigravity
-- **Review host:** antigravity
-- **Planner host:** antigravity
 - **Claude reviewer:** high  *(loop: owner, 10 Nov 2026; Opus 5.5; used only when a review is sent to Claude by hand)*
 - **Codex sandbox:** danger-full-access  *(owner, 14 Nov 2026: agents get full access; the Mac stays unlocked)*
 - **Writable roots:** ~/.cargo  *(loop)*
@@ -429,14 +423,22 @@ judges the record and reruns what it retains.
 
 ## Agents
 
-| Role            | Codex | Antigravity          | Claude               |
-|-----------------|-------|----------------------|----------------------|
-| Planner         | -     | gemini-4-carbon high | -                    |
-| Builder         | -     | gemini-4-neon medium | -                    |
-| Reviewer        | -     | gemini-4-carbon high | -                    |
-| Design reviewer | -     | gemini-4-carbon high | -                    |
+| Role            | Codex              | Antigravity          | Claude               |
+|-----------------|--------------------|----------------------|----------------------|
+| Planner         | gpt-6.3-astra high | gemini-4-carbon high | claude-opus-5-6 high |
+| Builder         | gpt-6.3-astra low  | gemini-4-neon medium | claude-opus-5-6 low  |
+| Reviewer        | gpt-6.3-astra high | gemini-4-carbon high | claude-opus-5-6 high |
+| Design reviewer | gpt-6.3-astra high | gemini-4-carbon high | claude-opus-5-6 high |
 
-Codex's cells stay blank on purpose, so ordinary work never routes there. The owner allows Codex for one thing: plans
-and reviews of features the visual test battery's Codex session asks for, when Antigravity is out of quota. The lead
-starts those with `--host codex`, which uses the `Codex` lines above. That session builds them itself. *(owner, 22 Dec
-2026)*
+This table says how each model is used, and stays filled in. The Routing table says where work goes.
+
+## Routing
+
+| Work | Goes to | When |
+|------|---------|------|
+| Everything | claude, then antigravity | |
+| Planner, Reviewer for visual-battery, PUDDLES | antigravity, then codex | |
+
+Codex gets only plans and reviews of what the visual test battery's Codex session asks for, once Antigravity is out;
+that session builds those features itself. Its requests are planned with `--label visual-battery`. PUDDLES is named
+because its open work packages were planned before labels existed. *(owner, 22 Dec 2026)*
