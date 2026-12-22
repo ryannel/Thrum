@@ -134,8 +134,10 @@ pub fn build_slanted_shelter(draw_water: bool) -> Result<Storm, Box<dyn Error>> 
     let mut meshes = super::placements(&map, true, 0.0);
     meshes.extend(bank::placements());
     let game = SkyGame::new(Controls::new(), walk::camera(0, 0.0), |_, sky| {
-        sky.sun_elevation_degrees = 37.0;
-        sky.sun_azimuth_degrees = 105.0;
+        // The glancing reflection crosses the near rut as the player
+        // crouches, revealing ring motion even against plain soil.
+        sky.sun_elevation_degrees = 17.0;
+        sky.sun_azimuth_degrees = 291.0;
         sky.temporal_inputs = true;
     })
     .with_endpoint_camera(|endpoint, alpha| walk::camera(endpoint.tick, alpha))
