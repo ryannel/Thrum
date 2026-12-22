@@ -3,28 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/GATE-TIME/design-review.md",
-    "commit": "b96009373239e50c4af2ad851b79e02d3a95b45e",
-    "hash": "f66ad75fcf44e284bbc7d69e8811e658d5884bf06e9f0d61ff1314300c9fab7d",
+    "commit": "c0b28abe698216f150140d661d79d68ae227fdbb",
+    "hash": "25bf0efa25deb00c0ff8741c302317fd24c6cf226de2a8e7aa9f58cabd092517",
     "by": "review",
     "host": "claude",
-    "model": "claude-opus-5-5",
-    "effort": "medium",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "claude-opus-5-6"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 33946,
-      "cached": 253061,
-      "output": 3089,
-      "cost_usd": 0.383904,
+      "input": 164623,
+      "cached": 2026218,
+      "output": 22037,
+      "cost_usd": 2.162824,
       "turns": 1
     },
-    "at": "2026-12-20T12:07:37Z",
-    "items_owed": [
-      "WP52"
-    ]
+    "at": "2026-12-22T05:16:50Z"
   },
   "work_packages": {
     "WP1": {
@@ -6398,6 +6395,32 @@
         "turns": 1
       },
       "at": "2026-12-20T11:56:52Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/GATE-TIME/design-review-49.md",
+      "commit": "b96009373239e50c4af2ad851b79e02d3a95b45e",
+      "hash": "f66ad75fcf44e284bbc7d69e8811e658d5884bf06e9f0d61ff1314300c9fab7d",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 33946,
+        "cached": 253061,
+        "output": 3089,
+        "cost_usd": 0.383904,
+        "turns": 1
+      },
+      "at": "2026-12-20T12:07:37Z",
+      "items_owed": [
+        "WP52"
+      ]
     }
   ]
 }
