@@ -513,17 +513,14 @@ impl Game {
             .and_then(|module| assets::Assets::load(module).ok())
             .map_or_default(|assets| assets.effects);
         #[cfg(not(target_arch = "wasm32"))]
-        if effects.is_empty() {
-            let root = std::env::var_os("CARGO_MANIFEST_DIR")
-                .map(std::path::PathBuf::from)
-                .or_else(|| std::env::current_dir().ok());
-            if let Some(root) = root {
-                let assets_dir = root.join("assets");
-                if assets_dir.is_dir()
-                    && let Ok(loaded) = crate::frame::particle::load_effects_from_dir(&assets_dir)
-                {
-                    effects = loaded;
-                }
+        if effects.is_empty()
+            && let Ok(root) = std::env::current_dir()
+        {
+            let assets_dir = root.join("assets");
+            if assets_dir.is_dir()
+                && let Ok(loaded) = crate::frame::particle::load_effects_from_dir(&assets_dir)
+            {
+                effects = loaded;
             }
         }
         // The SDK registers the mix for every game with sound, and particle amount for games with effects.
