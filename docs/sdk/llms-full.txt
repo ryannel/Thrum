@@ -249,10 +249,10 @@ cooker's size limit splits into another slot of the same `kind` and `unit`.
 
 `thrum check` reports how many of the seven scene slots your sheets fill, in
 both plain text and `--message-format json`. If your sheets need more than
-seven slots, `thrum check`, `thrum run`, `thrum shot` and `thrum export` stop
-before launching with `T0618`, naming each group by its `kind`, `unit` and
-sheets and telling you which sheets to give one `unit` to bring the count
-under the limit.
+seven slots, `thrum check`, `thrum run`, `thrum shot frame.png` and
+`thrum export --mac` stop before launching with `T0618`, naming each group by
+its `kind`, `unit` and sheets and telling you which sheets to give one `unit`
+to bring the count under the limit.
 
 ## Turn, squash, mirror and fade a sprite
 

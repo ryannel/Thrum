@@ -334,7 +334,12 @@ fn older_store_is_discarded_before_cooking() {
         .expect("current format")
         .expect("recooked HEAD");
     let manifest = store.load_manifest(&head).expect("recooked manifest");
-    assert!(manifest.resolve("ship", &[Profile::Portable]).is_some());
+    let product = manifest
+        .entries()
+        .find(|entry| entry.name.starts_with("__sdk_sheets/"))
+        .map(|entry| entry.name)
+        .expect("recooked SDK sheet group");
+    assert!(manifest.resolve(product, &[Profile::Portable]).is_some());
 }
 
 pub(super) struct Scratch(pub(super) PathBuf);
