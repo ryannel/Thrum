@@ -1,24 +1,27 @@
 {
   "module": "VEGETATION",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/VEGETATION/design-review.md",
-    "commit": "eaa1ae385ec02fc380607030a5cfdee10e8bd9c6",
-    "hash": "7689c42093c6fd1dd96286f0ae986491c0389ab0c238044e79d392da11b0e837",
+    "commit": "62b60b635f1aa666f5a2bd59ec2197ff6b56257f",
+    "hash": "48759db392a8af9e58c51b92ff52000502401b0f81c75000756e6e371d37d319",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-6",
     "effort": "high",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-6"
+    },
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 11703480,
-      "output": 62993,
+      "input": 190640,
+      "cached": 1318777,
+      "output": 14580,
+      "cost_usd": 2.080379,
       "turns": 1
     },
-    "at": "2026-12-22T16:32:43Z"
+    "at": "2026-12-22T20:54:24Z"
   },
   "work_packages": {
     "WP1": {
@@ -1756,6 +1759,26 @@
       "items_owed": [
         "WP23"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/VEGETATION/design-review-23.md",
+      "commit": "eaa1ae385ec02fc380607030a5cfdee10e8bd9c6",
+      "hash": "7689c42093c6fd1dd96286f0ae986491c0389ab0c238044e79d392da11b0e837",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "high",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 11703480,
+        "output": 62993,
+        "turns": 1
+      },
+      "at": "2026-12-22T16:32:43Z"
     }
   ]
 }
