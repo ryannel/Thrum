@@ -35,12 +35,12 @@ mod camera_chain;
 mod global_illumination;
 pub use ambient::{AmbientOcclusionObserver, AmbientOcclusionReport, ambient_occlusion_gpu_ns};
 pub use camera_chain::CameraChainObserver;
-pub use global_illumination::GlobalIlluminationObserver;
+pub use global_illumination::{GlobalIlluminationObserver, ReflectionsObserver};
 pub use thrum_render::capabilities::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection, CameraChainRequest,
     CameraChainSelection, CameraEffects, CameraStage, GlobalIlluminationFallback,
     GlobalIlluminationMethod, GlobalIlluminationRequest, GlobalIlluminationSelection,
-    RayStructureSelection,
+    RayStructureSelection, ReflectionsMethod, ReflectionsRequest, ReflectionsSelection,
 };
 #[cfg(target_arch = "wasm32")]
 mod browser;
@@ -879,6 +879,8 @@ pub struct SkyGame {
     camera_effects: CameraEffects,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     camera_effects_driver: Option<CameraEffectsDriver>,
+    reflections: ReflectionsRequest,
+    reflections_observer: ReflectionsObserver,
 }
 
 impl SkyGame {
@@ -978,6 +980,27 @@ impl SkyGame {
     #[must_use]
     pub fn observe_global_illumination(&self) -> GlobalIlluminationObserver {
         self.global_illumination_observer.clone()
+    }
+
+    /// Ask for glossy screen-space reflections. [`ReflectionsRequest::Screen`] marches
+    /// the reflected ray through the last submitted frame's depth and colour on every
+    /// recipe and device, Chrome included. Off unless set.
+    #[must_use]
+    pub fn with_reflections(mut self, request: ReflectionsRequest) -> Self {
+        self.reflections = request;
+        self
+    }
+
+    /// The requested reflections.
+    #[must_use]
+    pub fn reflections(&self) -> ReflectionsRequest {
+        self.reflections
+    }
+
+    /// A handle reporting what the prepared scene's reflections resolved to.
+    #[must_use]
+    pub fn observe_reflections(&self) -> ReflectionsObserver {
+        self.reflections_observer.clone()
     }
 
     /// A handle reporting the prepared and newest completed frame's ambient occlusion
@@ -1171,6 +1194,8 @@ impl SkyGame {
             camera_effects: CameraEffects::default(),
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             camera_effects_driver: None,
+            reflections: ReflectionsRequest::Off,
+            reflections_observer: ReflectionsObserver::default(),
         }
     }
 
@@ -1886,6 +1911,7 @@ impl SkyGame {
             .view
             .with_camera_effects(self.camera_effects)
             .map_err(|error| GameError::InvalidScene(error.to_string()))?;
+        scene.reflections = self.reflections;
         scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
@@ -1933,6 +1959,8 @@ impl SkyGame {
             .prepared(host.global_illumination_selection());
         self.camera_chain_observer
             .prepared(host.camera_chain_selection());
+        self.reflections_observer
+            .prepared(host.reflections_selection());
         if governor
             && !host.enable_governor(thrum_render::governor::DisplayRecord {
                 interval: Duration::from_secs_f64(1.0 / 60.0),

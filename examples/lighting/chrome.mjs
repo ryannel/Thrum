@@ -23,7 +23,8 @@ const VIEWS = [
 const HOURS = [['noon', 60.0, 200.0], ['low', 22.0, 250.0]];
 
 const wp3 = process.argv.includes('--wp3');
-const posArgs = process.argv.slice(2).filter(arg => arg !== '--wp3');
+const wp4 = process.argv.includes('--wp4');
+const posArgs = process.argv.slice(2).filter(arg => arg !== '--wp3' && arg !== '--wp4');
 const output = path.resolve(posArgs[0] ?? '');
 assert(posArgs[0] && output.startsWith(path.resolve('tmp') + path.sep), 'name a new run folder under tmp/');
 await fs.mkdir(output);
@@ -40,7 +41,7 @@ const receiver = createServer(async (request, response) => {
   if (request.method === 'OPTIONS') return response.writeHead(204).end();
   try {
     const name = new URL(request.url, 'http://localhost').searchParams.get('file');
-    assert(/^(off|screen|on|walk|circle)\/[a-z0-9-]+\.rgba$/.test(name), `bad file ${name}`);
+    assert(/^(off|screen|on|walk|circle|walk-wet)\/[a-z0-9-]+\.rgba$/.test(name), `bad file ${name}`);
     const chunks = [];
     for await (const chunk of request) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
@@ -86,8 +87,9 @@ try {
   const armList = wp3 ? ['off', 'on'] : ['off', 'screen'];
   for (const arm of armList) {
     await fs.mkdir(path.join(output, arm));
-    if (!wp3 && arm === 'screen') await fs.mkdir(path.join(output, 'walk'));
+    if (!wp3 && !wp4 && arm === 'screen') await fs.mkdir(path.join(output, 'walk'));
     if (wp3 && arm === 'on') await fs.mkdir(path.join(output, 'circle'));
+    if (wp4 && arm === 'screen') await fs.mkdir(path.join(output, 'walk-wet'));
     const { targetId } = await cdp.call('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await cdp.call('Target.attachToTarget', { targetId, flatten: true });
     const consoleErrors = [];
@@ -130,6 +132,9 @@ try {
     if (wp3) {
       page.searchParams.set('gi', 'screen');
       page.searchParams.set('transmission', arm);
+    } else if (wp4) {
+      page.searchParams.set('gi', 'screen');
+      page.searchParams.set('reflections', arm);
     } else {
       page.searchParams.set('gi', arm);
     }
@@ -146,7 +151,7 @@ try {
     assert.match(record.adapter.architecture, /metal/i);
     assert.equal(record.adapter.fallback, false);
     record.global_illumination = await evaluate('game.global_illumination_info()');
-    if (wp3) {
+    if (wp3 || wp4) {
       assert(record.global_illumination.includes('method: Some(Screen)'), record.global_illumination);
     } else {
       assert(record.global_illumination.includes(arm === 'screen' ? 'method: Some(Screen)' : 'requested: Off'),
@@ -154,11 +159,19 @@ try {
     }
     record.ambient_occlusion = JSON.parse(await evaluate('game.ambient_occlusion_info()'));
     await fs.writeFile(path.join(output, `${arm}-selection.txt`), record.global_illumination + '\n');
+    const wp4Views = [
+      ['wet-strip', [0.0, 1.45, 7.2], 0.0, 10.0],
+      ['polished-floor', [-1.4, 1.35, -13.6], 158.0, 12.0],
+      ['metal-sphere', [-0.6, 1.25, 4.4], -38.0, 8.0],
+    ];
+    const wp4Hours = [['noon', 60.0, 200.0], ['low', 22.0, 245.0]];
     const plan = wp3
-      ? { wp3: true, arm, upload, settle: SETTLE, shots: [['behind', 18.0, 10.0], ['beside', 22.0, 92.0], ['front', 24.0, 190.0]], circle: arm === 'on' }
-      : { wp3: false, arm, upload, settle: SETTLE, views: VIEWS, hours: HOURS, walk: arm === 'screen' };
+      ? { wp3: true, wp4: false, arm, upload, settle: SETTLE, shots: [['behind', 18.0, 10.0], ['beside', 22.0, 92.0], ['front', 24.0, 190.0]], circle: arm === 'on' }
+      : wp4
+        ? { wp3: false, wp4: true, arm, upload, settle: SETTLE, views: wp4Views, hours: wp4Hours, walk: arm === 'screen' }
+        : { wp3: false, wp4: false, arm, upload, settle: SETTLE, views: VIEWS, hours: HOURS, walk: arm === 'screen' };
     const rows = await evaluate(`(async (plan) => {
-      const {wp3, arm, upload, settle, views, hours, walk, shots, circle} = plan;
+      const {wp3, wp4, arm, upload, settle, views, hours, walk, shots, circle} = plan;
       manual = true;
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       await sleep(100);
@@ -278,12 +291,19 @@ try {
         if (!walk) return out;
         // The walk of src/inspection.rs, at the low Sun, on real page time.
         const [, elevation, azimuth] = hours[1];
-        const smooth = s => s * s * (3 - 2 * s);
-        const at = t => {
-          const w = Math.max(0, Math.min(1, (t - 0.5) / 4)), turn = Math.max(0, Math.min(1, (t - 3.5) / 2));
-          return {'block.distance': 4.5, 'camera.x': -2, 'camera.y': 1.7, 'camera.z': 7 - 11 * smooth(w), 'camera.yaw': 35 - 125 * smooth(turn),
-            'camera.pitch': 12, 'sun.elevation': elevation, 'sun.azimuth': azimuth};
-        };
+        const smooth = s => { const u = Math.max(0, Math.min(1, s)); return u * u * (3 - 2 * u); };
+        const at = wp4
+          ? t => {
+              const w = smooth((t - 0.3) / 3.2), turn = smooth((t - 2.2) / 1.8), down = smooth((t - 3.6) / 2.0);
+              return {'block.distance': 4.5, 'camera.x': -0.3 + 0.5 * turn, 'camera.y': 1.45, 'camera.z': 7.0 - 5.5 * w,
+                'camera.yaw': 24.0 * turn, 'camera.pitch': 10.0 + 38.0 * down, 'sun.elevation': 22.0, 'sun.azimuth': 245.0};
+            }
+          : t => {
+              const w = smooth((t - 0.5) / 4), turn = smooth((t - 3.5) / 2);
+              return {'block.distance': 4.5, 'camera.x': -2, 'camera.y': 1.7, 'camera.z': 7 - 11 * w, 'camera.yaw': 35 - 125 * turn,
+                'camera.pitch': 12, 'sun.elevation': elevation, 'sun.azimuth': azimuth};
+            };
+        const walkDir = wp4 ? 'walk-wet/' : 'walk/';
         params(at(0));
         for (let frame = 0; frame < settle; frame++) await submitted(() => performance.now());
         const start = performance.now();
@@ -298,7 +318,7 @@ try {
           params(at(scenario));
           const capture = await submitted(() => performance.now());
           const file = String(count).padStart(4, '0') + '.rgba';
-          save('walk/' + file, capture);
+          save(walkDir + file, capture);
           out.walk.push(row(file, capture, opportunity, scenario * 1000, skipped));
           count++;
           while (pending.size >= 4) await Promise.race(pending);
@@ -321,7 +341,7 @@ try {
       await fs.writeFile(path.join(output, folder, 'frames.csv'), [header, ...lines].join('\n') + '\n');
     };
     await ledger(arm, rows.fixed);
-    if (rows.walk.length) await ledger(wp3 ? 'circle' : 'walk', rows.walk);
+    if (rows.walk.length) await ledger(wp3 ? 'circle' : wp4 ? 'walk-wet' : 'walk', rows.walk);
     record.fixed = rows.fixed;
     record.walk = rows.walk;
     record.gpu_errors = await evaluate('gpuErrors');

@@ -1916,6 +1916,8 @@ fn write_runtime_report(
     result["resolved_global_illumination"] = crate::ambient_occlusion::global_illumination_report(
         driver.host().global_illumination_selection(),
     );
+    result["resolved_reflections"] =
+        crate::ambient_occlusion::reflections_report(driver.host().reflections_selection());
     result["admission_policy"] = json!(admission.policy);
     result["admission_waits"] = json!(admission.waits);
     result["admission_skipped_opportunities"] = json!(admission.skipped);

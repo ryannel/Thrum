@@ -147,6 +147,8 @@ pub struct GameSetup {
     pub camera_chain: thrum_render::capabilities::CameraChainRequest,
     /// POST-PROCESS: per-view camera effects values. All off by default.
     pub camera_effects: thrum_render::capabilities::CameraEffects,
+    /// LIGHTING: reflections requested during scene preparation. Off by default.
+    pub reflections: thrum_render::capabilities::ReflectionsRequest,
     /// Opt-in analytic Sun-path optical depth, a diagnostic cloud-shade stand-in.
     #[cfg(feature = "proving")]
     pub diagnostic_clouds: bool,
@@ -233,6 +235,7 @@ impl Default for GameSetup {
             global_illumination: thrum_render::capabilities::GlobalIlluminationRequest::Off,
             camera_chain: thrum_render::capabilities::CameraChainRequest::NONE,
             camera_effects: thrum_render::capabilities::CameraEffects::default(),
+            reflections: thrum_render::capabilities::ReflectionsRequest::Off,
             #[cfg(feature = "proving")]
             diagnostic_clouds: false,
             #[cfg(feature = "proving")]

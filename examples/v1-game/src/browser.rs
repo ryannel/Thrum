@@ -325,6 +325,10 @@ pub async fn create_browser_game(
             .map_err(js_error)?,
             camera_chain: browser_camera_bloom().map_err(js_error)?.0,
             camera_effects: browser_camera_bloom().map_err(js_error)?.1,
+            reflections: crate::ambient_occlusion::showcase_reflections(
+                thrum_app::sky::browser_query_param("reflections").as_deref(),
+            )
+            .map_err(js_error)?,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
             } else {
@@ -877,6 +881,10 @@ pub async fn create_route_game(
             .map_err(js_error)?,
             camera_chain: browser_camera_bloom().map_err(js_error)?.0,
             camera_effects: browser_camera_bloom().map_err(js_error)?.1,
+            reflections: crate::ambient_occlusion::showcase_reflections(
+                thrum_app::sky::browser_query_param("reflections").as_deref(),
+            )
+            .map_err(js_error)?,
             valley_stars,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
@@ -1303,6 +1311,9 @@ impl BrowserGame {
         );
         report["global_illumination"] = crate::ambient_occlusion::global_illumination_report(
             self.page.shell.host().global_illumination_selection(),
+        );
+        report["reflections"] = crate::ambient_occlusion::reflections_report(
+            self.page.shell.host().reflections_selection(),
         );
         report["scene"] = serde_json::json!(if self.content == crate::GameContent::Exit {
             "exit"

@@ -1804,6 +1804,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.prepared.three_d().map_or_else(
             crate::capabilities::CameraChainSelection::default,
             PreparedSynthetic::camera_chain_selection,
+    /// Screen-space reflections selected by the live scene generation: what was
+    /// asked and what it resolved to.
+    #[must_use]
+    pub fn reflections_selection(&self) -> crate::capabilities::ReflectionsSelection {
+        self.prepared.three_d().map_or_else(
+            crate::capabilities::ReflectionsSelection::default,
+            PreparedSynthetic::reflections_selection,
         )
     }
 

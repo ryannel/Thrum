@@ -13,7 +13,8 @@ mod mover;
 use std::{error::Error, time::Duration};
 use thrum_app::sky::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, CameraChainRequest, CameraEffects,
-    ContentStatus, Controls, CookedMaterial, GlobalIlluminationRequest, MeshPlacement, SkyGame,
+    ContentStatus, Controls, CookedMaterial, GlobalIlluminationRequest, MeshPlacement,
+    ReflectionsRequest, SkyGame,
 };
 use thrum_render::synthetic::SyntheticPointLight;
 
@@ -45,16 +46,19 @@ pub struct SceneOptions {
     pub transmission: bool,
     /// Whether to include the 20,000-leaf-card canopy stand for WP3.5 cost measurement.
     pub stand: bool,
+    /// Glossy screen-space reflections request.
+    pub reflections: ReflectionsRequest,
 }
 
 impl SceneOptions {
-    /// Standard courtyard, room, leaves and cloth with transmission enabled.
+    /// Standard courtyard, room, leaves, cloth and wet strip with transmission enabled.
     #[must_use]
     pub const fn new(indirect: Indirect) -> Self {
         Self {
             indirect,
             transmission: true,
             stand: false,
+            reflections: ReflectionsRequest::Off,
         }
     }
 }
@@ -173,10 +177,43 @@ pub fn build_with_options_and_bloom(
         position: [-2.8, 2.57, -3.2],
         radius: 14.0,
         candela: [2200.0, 1150.0, 380.0],
-    }]);
+    }])
+    .with_reflections(options.reflections)
+    .with_wetness(wet_strip_provider());
     Ok(game
         .with_meshes(placements(options.transmission, options.stand))?
         .with_contribution(Box::new(mover), || ContentStatus::Drawn(1)))
+}
+
+const WET_STRIP_WGSL: &str = "fn wet_material(point: vec3<f32>, normal: vec3<f32>, base: vec3<f32>, roughness: f32, metalness: f32) -> vec4<f32> {
+    if point.y > 0.008 || normal.y < 0.9 || metalness > 0.5 {
+        return vec4<f32>(base, roughness);
+    }
+    let bounds = textureLoad(wetness_field, vec2<i32>(0, 0), 0);
+    let params = textureLoad(wetness_field, vec2<i32>(1, 0), 0);
+    let fade = max(params.z, 0.01);
+    let wx = smoothstep(bounds.x, bounds.x + fade, point.x)
+           * (1.0 - smoothstep(bounds.y - fade, bounds.y, point.x));
+    let wz = smoothstep(bounds.z, bounds.z + fade, point.z)
+           * (1.0 - smoothstep(bounds.w - fade, bounds.w, point.z));
+    let wet = wx * wz;
+    if wet <= 0.0 {
+        return vec4<f32>(base, roughness);
+    }
+    let dark = base * mix(1.0, params.y, wet);
+    let smooth_r = mix(roughness, min(roughness, params.x), wet);
+    return vec4<f32>(dark, smooth_r);
+}";
+
+/// Read-only wetness provider that wets the courtyard's central strip (`x in [-2, 2], z in [-8.5, 8.5]`).
+fn wet_strip_provider() -> thrum_render::wetness::WetnessProvider {
+    thrum_render::wetness::WetnessProvider::new(
+        WET_STRIP_WGSL,
+        2,
+        vec![[-2.0, 2.0, -8.5, 8.5], [0.18, 0.55, 0.30, 0.0]],
+        Vec::new(),
+    )
+    .expect("valid wet strip provider")
 }
 
 /// A camera at `eye`, turned `yaw` degrees right of north and looking `pitch` degrees down.
@@ -216,6 +253,10 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
         roughness: 0.45,
         metalness: 0.9,
     };
+    let post_red = paint([0.72, 0.11, 0.09], 0.72);
+    let post_ochre = paint([0.78, 0.56, 0.14], 0.72);
+    let post_teal = paint([0.12, 0.52, 0.62], 0.72);
+    let polished_floor = paint([0.20, 0.18, 0.16], 0.06);
     let chrome = CookedMaterial {
         base_colour: [0.95, 0.94, 0.92, 1.0],
         roughness: 0.06,
@@ -260,6 +301,13 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
         place("lintel", [0.0, 2.2, -9.1], plaster),
         // The roof runs on over a porch to z = -6.8.
         place("roof", [0.0, 3.0, -11.1], plaster),
+        // WP4: polished floor inside the room, posts standing on the wet strip, and chrome sphere.
+        place("polished-floor", [0.0, 0.0, -12.0], polished_floor),
+        place("post", [-1.0, 0.0, 1.8], post_red),
+        place("post", [0.0, 0.0, -1.2], post_ochre),
+        place("post", [1.0, 0.0, -4.2], post_teal),
+        place("plinth", [-2.3, 0.0, 2.2], stone),
+        place("metal-sphere", [-2.3, 0.45, 2.2], chrome),
         place("crate", [-2.0, 0.0, 5.5], wood),
         // WP3: row of thin leaf cards and a draped cloth panel in open sunlight at z = 14.
         place("stem", [-1.25, 0.0, 14.0], bark),

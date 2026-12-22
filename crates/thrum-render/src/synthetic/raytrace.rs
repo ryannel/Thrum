@@ -529,6 +529,7 @@ impl PreparedSynthetic {
         soft: Option<(&soft::SoftTarget, usize)>,
         ambient: Option<(&ambient::Target, usize)>,
         bounce: Option<super::screen_occlusion::BounceInputs<'_>>,
+        reflections: Option<&super::screen_reflection::Target>,
     ) -> Option<[wgpu::BindGroup; 2]> {
         (self.uses_shadow_rays() || ambient.is_some()).then(|| {
             self.create_ambient_light_groups(
@@ -536,6 +537,7 @@ impl PreparedSynthetic {
                 soft,
                 ambient.map(|(target, side)| target.light_inputs(side)),
                 bounce,
+                reflections,
             )
         })
     }
@@ -546,6 +548,7 @@ impl PreparedSynthetic {
         soft: Option<(&soft::SoftTarget, usize)>,
         ambient: Option<(&wgpu::Buffer, &wgpu::TextureView)>,
         bounce: Option<super::screen_occlusion::BounceInputs<'_>>,
+        reflections: Option<&super::screen_reflection::Target>,
     ) -> [wgpu::BindGroup; 2] {
         super::forward::LightBindings {
             directional: &self.directional_buffer,
@@ -559,6 +562,7 @@ impl PreparedSynthetic {
             sun_path: self.sun_path.as_ref(),
             aerial: None,
             probes: self.probe_volume.as_deref(),
+            reflections,
         }
         .bind(
             self.capabilities.device(),
@@ -626,6 +630,7 @@ impl PreparedSynthetic {
         side: usize,
         target: &super::OffscreenTarget,
     ) -> Result<wgpu::BindGroup, RenderError> {
+        let reflections = target.screen_reflection.as_ref();
         // A pass that serves the bounce alone leaves traced occlusion its own groups.
         let screen = target
             .screen_occlusion
@@ -634,7 +639,14 @@ impl PreparedSynthetic {
         if let Some(screen) = screen
             && !self.uses_shadow_rays()
         {
-            return screen.light_group(self, None, None, side);
+            return screen.light_group(self, None, None, reflections, side);
+        }
+        if let Some(reflections) = reflections
+            && !self.uses_shadow_rays()
+            && target.ambient.is_none()
+            && target.soft_sun.is_none()
+        {
+            return reflections.light_group(self, None, side);
         }
         let bounce = |history: usize| {
             target
@@ -653,7 +665,13 @@ impl PreparedSynthetic {
             light_groups, tlas, ..
         } = &mut *state;
         if let Some(screen) = screen {
-            return screen.light_group(self, Some(tlas), target.soft_sun.as_ref(), side);
+            return screen.light_group(
+                self,
+                Some(tlas),
+                target.soft_sun.as_ref(),
+                reflections,
+                side,
+            );
         }
         if let Some(ambient) = &target.ambient {
             return ambient.light_group(
@@ -663,13 +681,17 @@ impl PreparedSynthetic {
                 1 - self.history.write_side(),
                 side,
                 bounce,
+                reflections,
             );
         }
         if let Some(soft) = &target.soft_sun {
-            return soft.light_group(tlas, self, 1 - self.history.write_side(), side);
+            return soft.light_group(tlas, self, 1 - self.history.write_side(), side, reflections);
+        }
+        if let Some(reflections) = reflections {
+            return reflections.light_group(self, Some(tlas), side);
         }
         if light_groups.is_none() {
-            *light_groups = self.create_ray_light_groups(tlas, None, None, None);
+            *light_groups = self.create_ray_light_groups(tlas, None, None, None, None);
         }
         light_groups
             .as_ref()

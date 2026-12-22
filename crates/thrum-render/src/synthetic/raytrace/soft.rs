@@ -518,6 +518,7 @@ impl SoftTarget {
         scene: &PreparedSynthetic,
         history: usize,
         exposure: usize,
+        reflections: Option<&crate::synthetic::screen_reflection::Target>,
     ) -> Result<wgpu::BindGroup, RenderError> {
         let mut cache = self
             .lights
@@ -528,7 +529,7 @@ impl SoftTarget {
                 tlas.clone(),
                 std::array::from_fn(|side| {
                     scene
-                        .create_ray_light_groups(tlas, Some((self, side)), None, None)
+                        .create_ray_light_groups(tlas, Some((self, side)), None, None, reflections)
                         .expect("traced Sun lights")
                 }),
             ));

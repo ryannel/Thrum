@@ -107,6 +107,8 @@ impl PreparedSynthetic {
             scene.global_illumination,
             probe_admission,
         )?;
+        let reflections = crate::capabilities::ReflectionsSelection::resolve(scene.reflections);
+        let reflections_enabled = reflections.screen();
         let probes_enabled = global_illumination.probes();
         let hit_radiance_selection = crate::capabilities::HitRadianceSelection::resolve(
             scene.ray_hit_radiance || scene.view.traced_reflection() || probes_enabled,
@@ -163,6 +165,7 @@ impl PreparedSynthetic {
                     != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
             ),
             probes: probes_enabled,
+            reflections: reflections_enabled,
         });
         if light_entries
             .iter()
@@ -182,7 +185,8 @@ impl PreparedSynthetic {
             + u32::from(scene.wetness.is_some())
             + 2 * u32::from(receiver.is_some())
             + 2 * u32::from(soft_sun_enabled)
-            + 2 * u32::from(probes_enabled);
+            + 2 * u32::from(probes_enabled)
+            + u32::from(reflections_enabled);
         admit_forward_textures(
             limits,
             forward_textures + u32::from(bounce),
@@ -380,7 +384,13 @@ impl PreparedSynthetic {
                     },
                 )
             });
-        let extended_light_layout = traced_forward || ambient_enabled || bounce || probes_enabled;
+        let screen_reflection = reflections_enabled.then(|| {
+            super::screen_reflection::ScreenReflection::new(
+                super::screen_reflection::Pipelines::new(device, false),
+            )
+        });
+        let extended_light_layout =
+            traced_forward || ambient_enabled || bounce || probes_enabled || reflections_enabled;
         let light_layout = if extended_light_layout {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
@@ -495,6 +505,7 @@ impl PreparedSynthetic {
             sun_path: sun_path.as_ref(),
             aerial: None,
             probes: None,
+            reflections: None,
         }
         .bind(
             device,
@@ -696,6 +707,7 @@ impl PreparedSynthetic {
                     bounce,
                     probes_enabled,
                     translucent,
+                    reflections_enabled,
                 ),
                 fail_traced_pipeline,
                 atmosphere.as_ref(),
@@ -1119,7 +1131,9 @@ impl PreparedSynthetic {
             global_illumination,
             camera_chain,
             bloom,
+            reflections,
             screen_occlusion,
+            screen_reflection,
             probe_volume,
             translucent,
             bucket_route,
@@ -1308,6 +1322,8 @@ struct LightFeatures {
     bounce: Option<bool>,
     /// LIGHTING's probe volume read bindings (slots 35..=39).
     probes: bool,
+    /// LIGHTING's screen-space reflection bindings (slots 40..=43).
+    reflections: bool,
 }
 
 // Secondary views use the mapped prefix. Primary views may append traced effects.
@@ -1324,6 +1340,7 @@ fn light_layout_entries(
         lamp_shadows,
         bounce,
         probes,
+        reflections,
     }: LightFeatures,
 ) -> (Vec<wgpu::BindGroupLayoutEntry>, usize) {
     use crate::light_group as slots;
@@ -1448,6 +1465,9 @@ fn light_layout_entries(
     }
     if probes {
         light_entries.extend(super::probe_volume::forward_layout_entries());
+    }
+    if reflections {
+        light_entries.extend(super::screen_reflection::light_layout_entries());
     }
     (light_entries, mapped)
 }

@@ -91,6 +91,7 @@ mod screen_occlusion;
 pub(crate) use screen_occlusion::Stage as ScreenOcclusionStage;
 /// Number of frames used to settle screen-space ambient occlusion.
 pub const SCREEN_OCCLUSION_SETTLE_FRAMES: u32 = screen_occlusion::SETTLE;
+pub mod screen_reflection;
 pub(crate) mod secondary;
 mod shadow;
 pub(crate) mod stars;
@@ -196,6 +197,8 @@ pub struct SyntheticScene {
     pub global_illumination: crate::capabilities::GlobalIlluminationRequest,
     /// Camera chain stages requested for this scene (POST-PROCESS).
     pub camera_chain: crate::capabilities::CameraChainRequest,
+    /// Glossy reflections requested for this scene (LIGHTING).
+    pub reflections: crate::capabilities::ReflectionsRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
     pub camera_culling: CullMode,
     /// Optional immutable unit equatorial directions with incident lux in w.
@@ -306,6 +309,7 @@ impl SyntheticScene {
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
             camera_chain: crate::capabilities::CameraChainRequest::NONE,
+            reflections: crate::capabilities::ReflectionsRequest::Off,
             sun_optical_depth: None,
             wetness: None,
             sun_path: None,
@@ -385,6 +389,7 @@ impl SyntheticScene {
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
             camera_chain: crate::capabilities::CameraChainRequest::NONE,
+            reflections: crate::capabilities::ReflectionsRequest::Off,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
             meshes: None,
@@ -639,7 +644,9 @@ pub struct PreparedSynthetic {
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
     camera_chain: crate::capabilities::CameraChainSelection,
     bloom: Option<camera_bloom::BloomPipelines>,
+    reflections: crate::capabilities::ReflectionsSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
+    screen_reflection: Option<screen_reflection::ScreenReflection>,
     probe_volume: Option<Box<probe_volume::ProbeVolume>>,
     /// Whether any prepared material in this scene selects the thin translucent closure.
     pub(super) translucent: bool,
@@ -1903,6 +1910,9 @@ impl PreparedSynthetic {
             if let Some(screen) = &mut self.screen_occlusion {
                 screen.submitted();
             }
+            if let Some(reflections) = &mut self.screen_reflection {
+                reflections.submitted();
+            }
             if let Some(probes) = &mut self.probe_volume {
                 probes.submitted();
             }
@@ -2346,6 +2356,7 @@ pub struct OffscreenTarget {
     ambient: Option<raytrace::ambient::Target>,
     screen_occlusion: Option<screen_occlusion::Target>,
     bloom: Option<camera_bloom::BloomTarget>,
+    screen_reflection: Option<screen_reflection::Target>,
     capture_source: CaptureSource,
     device: wgpu::Device,
     prepared_owner: Arc<()>,
@@ -2581,6 +2592,16 @@ impl OffscreenTarget {
             &scene_view,
             [width, height],
         )?;
+        let screen_reflection = prepared.screen_reflection.as_ref().map(|pipelines| {
+            screen_reflection::Target::new(
+                device,
+                pipelines,
+                [width, height],
+                &scene_view,
+                &depth,
+                &prepared.exposure_samples,
+            )
+        });
         let temporal = prepared.temporal.target(
             device,
             &textures,
@@ -2731,6 +2752,7 @@ impl OffscreenTarget {
             ambient,
             screen_occlusion,
             bloom,
+            screen_reflection,
             device: device.clone(),
             prepared_owner: Arc::clone(&prepared.owner),
             day_graphs,
@@ -2922,6 +2944,8 @@ mod tests {
     mod screen_bounce_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod screen_occlusion_gpu;
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    mod screen_reflection_gpu;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod translucent_closure_gpu;
 

@@ -351,6 +351,7 @@ impl PreparedSynthetic {
             || self.ambient.is_some()
             || self.screen_occlusion.is_some()
             || self.probe_volume.is_some()
+            || self.screen_reflection.is_some()
         {
             pass.set_bind_group(1, &self.ray_light_group(exposure_side, target)?, &[]);
         } else {

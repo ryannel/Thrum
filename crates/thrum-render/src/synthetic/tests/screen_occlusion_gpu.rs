@@ -172,7 +172,7 @@ fn portable(test: &str) -> Option<crate::test_device::Opened> {
 }
 
 #[test]
-fn screen_occlusion_gpu_off_creates_only_ordinary_resources() {
+fn screen_occlusion_gpu_off_creates_only_ordinary_resources_with_screen_reflection_gpu() {
     use thrum_test_support::creation_trace::{Creations, with_default};
 
     let Some(gpu) = portable("off preparation creation events") else {
@@ -205,10 +205,13 @@ fn screen_occlusion_gpu_off_creates_only_ordinary_resources() {
         report
             .named_pipelines
             .keys()
-            .all(|label| !label.contains("occlusion") && !label.starts_with("ambient ")),
-        "off preparation created an occlusion pipeline: {:?}",
+            .all(|label| !label.contains("occlusion")
+                && !label.contains("reflection")
+                && !label.starts_with("ambient ")),
+        "off preparation created an occlusion or reflection pipeline: {:?}",
         report.named_pipelines
     );
+    screen_reflection_gpu::run_all();
 }
 
 #[test]

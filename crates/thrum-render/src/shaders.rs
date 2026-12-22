@@ -538,6 +538,8 @@ pub(crate) struct SceneVariant {
     pub(crate) probes: bool,
     /// LIGHTING's thin translucent closure, composed only when a prepared material selects it.
     pub(crate) translucent: bool,
+    /// LIGHTING's screen-space reflections, marched inside the forward light step.
+    pub(crate) reflections: bool,
 }
 
 macro_rules! shader_catalog {
@@ -627,6 +629,7 @@ shader_catalog! {
         wgsl!("synthetic/screen_bounce.wgsl"),
     );
     CameraBloom => wgsl!("synthetic/camera_bloom.wgsl");
+    ScreenReflectionCopy => wgsl!("synthetic/screen_reflection/copy.wgsl");
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(
@@ -1008,6 +1011,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     bounce: false,
                     probes: false,
                     translucent: false,
+                    reflections: false,
                 };
                 sources.push(("SecondaryScene", Shader::SecondaryScene(variant).source()));
                 for sun in [SunShadowMethod::Maps, SunShadowMethod::Traced] {
@@ -1096,6 +1100,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         bounce: false,
         probes: false,
         translucent: false,
+        reflections: false,
     };
     [
         SceneVariant {

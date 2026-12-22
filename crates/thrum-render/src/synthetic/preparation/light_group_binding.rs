@@ -53,7 +53,8 @@ fn layout_and_shaders_match_table() {
         sun_path_field sun_path_columns sun_path_sampler sun_path_mapping wetness_field
         scene_structure ambient_frame ambient_history soft_frame soft_values soft_samples
         lamp_shadow_quality unshadowed_lamp_references bounce_history bounce_frame
-        probe_config probe_states probe_irradiance_atlas probe_distance_atlas probe_sampler";
+        probe_config probe_states probe_irradiance_atlas probe_distance_atlas probe_sampler
+        reflection_frame reflection_image reflection_exposure";
     let (layout, mapped) = super::light_layout_entries(super::LightFeatures {
         atmosphere: true,
         overlay: true,
@@ -66,6 +67,7 @@ fn layout_and_shaders_match_table() {
         lamp_shadows: true,
         bounce: Some(true),
         probes: true,
+        reflections: true,
     });
     assert_eq!(layout.len(), CLAIMS.len());
     assert_eq!(layout.len(), order.split_whitespace().count());
@@ -106,6 +108,7 @@ fn layout_and_shaders_match_table() {
     full.occlusion = Some(crate::capabilities::AmbientOcclusionMethod::Traced);
     full.bounce = true;
     full.probes = true;
+    full.reflections = true;
     let raw = reflect(Shader::Scene(full));
     for entry in entries {
         assert!(raw.contains(&entry), "missing {entry:?}");
@@ -134,6 +137,7 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
         lamp_shadows: false,
         bounce: None,
         probes: false,
+        reflections: false,
     });
     assert_eq!(layout.len(), mapped);
 

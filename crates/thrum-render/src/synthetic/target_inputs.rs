@@ -36,6 +36,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) uses_shadow_rays: bool,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) bloom: Option<super::camera_bloom::BloomPipelines>,
+    pub(super) screen_reflection: Option<super::screen_reflection::Pipelines>,
     pub(super) ambient: Option<super::raytrace::ambient::Pipelines>,
     pub(super) soft_sun: Option<super::raytrace::soft::SoftPipelines>,
     pub(super) bucket_route: Option<mesh_route::TargetMembers>,
@@ -102,6 +103,10 @@ impl PreparedSynthetic {
                 .as_ref()
                 .map(|screen| screen.pipelines.clone()),
             bloom: self.bloom.clone(),
+            screen_reflection: self
+                .screen_reflection
+                .as_ref()
+                .map(|screen| screen.pipelines.clone()),
             ambient: self
                 .ambient
                 .as_ref()
@@ -198,6 +203,13 @@ impl PreparedSynthetic {
                 drawn,
                 history_valid,
             );
+        }
+        if let Some((reflections, target)) = self
+            .screen_reflection
+            .as_mut()
+            .zip(target.screen_reflection.as_ref())
+        {
+            reflections.update(queue, target, &self.view_sample, drawn, history_valid);
         }
         if let Some(probes) = self.probe_volume.as_mut() {
             probes.update(

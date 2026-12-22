@@ -53,6 +53,22 @@ fn main() {
         }
         return;
     }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT_WP4") {
+        if let Err(error) = inspection::run_wp4(std::path::Path::new(&path)) {
+            eprintln!("lighting WP4 inspection: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_LIGHTING_COST_WP4") {
+        if let Err(error) = inspection::run_wp4_cost(std::path::Path::new(&path)) {
+            eprintln!("lighting WP4 cost: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     thrum_app::sky::run(
         thrum_app::Config::new("lighting-scene", "Lighting courtyard"),
         || {
@@ -88,11 +104,25 @@ fn main() {
             #[cfg(not(target_arch = "wasm32"))]
             let bloom_val = std::env::var("THRUM_LIGHTING_BLOOM").ok();
             let bloom = matches!(bloom_val.as_deref(), Some("1" | "on" | "true"));
+            #[cfg(target_arch = "wasm32")]
+            let refl = thrum_app::sky::browser_query_param("reflections");
+            #[cfg(not(target_arch = "wasm32"))]
+            let refl = std::env::var("THRUM_LIGHTING_REFLECTIONS").ok();
+            let reflections = match refl.as_deref() {
+                Some("off") | None => thrum_app::sky::ReflectionsRequest::Off,
+                Some("screen") => thrum_app::sky::ReflectionsRequest::Screen,
+                _ => {
+                    return Err(thrum_app::sky::SkyBuildError::Scene(
+                        "expected reflections off or screen".into(),
+                    ));
+                }
+            };
             lighting_scene::build_with_options_and_bloom(
                 lighting_scene::SceneOptions {
                     indirect: mode,
                     transmission,
                     stand: false,
+                    reflections,
                 },
                 bloom,
             )

@@ -64,9 +64,10 @@ pub(super) fn prepare(
     shadowed: SunShadows,
     selection: ShadowSelection,
     mapped_sun: MappedSunFilter,
-    (soft_sun, occlusion, bounce, probes, translucent): (
+    (soft_sun, occlusion, bounce, probes, translucent, reflections): (
         bool,
         Option<AmbientOcclusionMethod>,
+        bool,
         bool,
         bool,
         bool,
@@ -96,6 +97,7 @@ pub(super) fn prepare(
         bounce,
         probes,
         translucent,
+        reflections,
     });
     let (source, module) =
         shader.compile_with_source(device, "prepared synthetic shader ABI2", fail_pipeline);
@@ -608,6 +610,19 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     } else {
         source
     };
+    let source = if variant.reflections {
+        super::screen_reflection::compose_reflections(
+            source,
+            !matches!(
+                variant.atmosphere,
+                crate::shaders::AtmosphereVariant::Absent
+            ),
+            ambient,
+            variant.probes,
+        )
+    } else {
+        source
+    };
     let source = cloud_variant(source, variant.cloud);
     let source = crate::wetness::compose(source, variant.wetness);
     let source = crate::sun_path::compose(
@@ -872,6 +887,7 @@ mod ambient_occlusion_selection {
                 bounce: false,
                 probes: false,
                 translucent: false,
+                reflections: false,
             };
             let source = |request| {
                 let selection =
@@ -951,6 +967,7 @@ mod ambient_occlusion_selection {
                     bounce: occlusion.is_some(),
                     probes: true,
                     translucent: false,
+                    reflections: false,
                 });
                 let expected_sites = if occlusion.is_some() { 2 } else { 1 };
                 assert_eq!(

@@ -52,4 +52,7 @@ bindings! {
     PROBE_IRRADIANCE_ATLAS = 37, "LIGHTING probe volume irradiance";
     PROBE_DISTANCE_ATLAS = 38, "LIGHTING probe volume distance";
     PROBE_SAMPLER = 39, "LIGHTING probe volume sampler";
+    REFLECTION_FRAME = 40, "LIGHTING screen-space reflection frame";
+    REFLECTION_IMAGE = 41, "LIGHTING screen-space reflection image";
+    REFLECTION_EXPOSURE = 42, "LIGHTING screen-space reflection exposure";
 }

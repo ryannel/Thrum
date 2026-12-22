@@ -417,6 +417,7 @@ impl SecondaryPrepared {
             bounce: false,
             probes: false,
             translucent: prepared.translucent,
+            reflections: false,
         };
         let (source, shader) = crate::shaders::Shader::SecondaryScene(variant)
             .compile_with_source(device, PASS, false);

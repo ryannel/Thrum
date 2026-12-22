@@ -100,6 +100,38 @@ pub(crate) fn global_illumination_report(
     })
 }
 
+/// LIGHTING: the proving ground's reflections request. Off unless a proving launch
+/// names `off` or `screen`.
+pub(crate) fn showcase_reflections(
+    proving_value: Option<&str>,
+) -> Result<thrum_render::capabilities::ReflectionsRequest, String> {
+    use thrum_render::capabilities::ReflectionsRequest;
+    let Some(value) = proving_value else {
+        return Ok(ReflectionsRequest::Off);
+    };
+    if !cfg!(feature = "proving") {
+        return Err("a reflections request requires the proving build".to_owned());
+    }
+    match value {
+        "off" => Ok(ReflectionsRequest::Off),
+        "screen" => Ok(ReflectionsRequest::Screen),
+        _ => Err("reflections must be off or screen".to_owned()),
+    }
+}
+
+#[cfg(any(feature = "proving", target_arch = "wasm32"))]
+pub(crate) fn reflections_report(
+    selection: thrum_render::capabilities::ReflectionsSelection,
+) -> serde_json::Value {
+    serde_json::json!({
+        "requested": format!("{:?}", selection.requested),
+        "method": match selection.method {
+            Some(thrum_render::capabilities::ReflectionsMethod::Screen) => "screen",
+            None => "off",
+        },
+    })
+}
+
 #[cfg(test)]
 mod occlusion_launch {
     use super::showcase_occlusion;

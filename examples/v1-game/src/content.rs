@@ -266,6 +266,14 @@ pub fn selected_setup() -> Result<crate::GameSetup, String> {
     selected_setup_with_route(None)
 }
 
+fn optional_launch_value(name: &str) -> Result<Option<String>, String> {
+    match launch_value(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::GameSetup, String> {
     let scene = launch_value("THRUM_SCENE");
     #[cfg(feature = "proving")]
@@ -413,12 +421,10 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             occlusion_launch_value(route)?.as_deref(),
         )?,
         global_illumination: crate::ambient_occlusion::showcase_global_illumination(
-            match launch_value("THRUM_GLOBAL_ILLUMINATION") {
-                Ok(value) => Some(value),
-                Err(std::env::VarError::NotPresent) => None,
-                Err(error) => return Err(error.to_string()),
-            }
-            .as_deref(),
+            optional_launch_value("THRUM_GLOBAL_ILLUMINATION")?.as_deref(),
+        )?,
+        reflections: crate::ambient_occlusion::showcase_reflections(
+            optional_launch_value("THRUM_REFLECTIONS")?.as_deref(),
         )?,
         camera_chain,
         camera_effects,

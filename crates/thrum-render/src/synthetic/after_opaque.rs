@@ -23,6 +23,12 @@ pub(super) struct LateGraph {
     colour_targets: [ResourceId; 3],
 }
 impl LateGraph {
+    pub(super) fn depth_producer(&self, fallback: usize) -> usize {
+        self.depth
+            .as_ref()
+            .map_or(fallback, |(_, producer)| *producer)
+    }
+
     pub(super) fn order_consumers(
         &self,
         graph: &mut FrameGraph,

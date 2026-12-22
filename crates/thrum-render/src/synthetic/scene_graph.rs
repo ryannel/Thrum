@@ -664,6 +664,17 @@ impl super::SyntheticTargetInputs {
                 )
             })
             .transpose()?;
+        let screen_reflection = self
+            .screen_reflection
+            .as_ref()
+            .map(|_| {
+                super::screen_reflection::Resources::declare(
+                    &mut graph,
+                    [width, height],
+                    &mut accesses,
+                )
+            })
+            .transpose()?;
         if self.probe_volume
             && let Some(structure) = &ray_structure
         {
@@ -759,6 +770,19 @@ impl super::SyntheticTargetInputs {
             &late_uniforms,
             (last_opaque, early_stars.unwrap_or(last_opaque)),
         )?;
+        let screen_reflection_copy = if let Some(resources) = &screen_reflection {
+            Some(resources.append_copy(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                last_opaque,
+                late.colour,
+                late.depth_producer(last_opaque),
+                (&scene, &depth, &exposure_sample),
+            )?)
+        } else {
+            None
+        };
         if let Some((_, passes)) = &soft_sun {
             if let Some(ambient) = &ambient {
                 graph.dependency(passes[0], ambient.filter)?;
@@ -956,6 +980,9 @@ impl super::SyntheticTargetInputs {
         }
         if let Some((_, resolve)) = &screen_occlusion {
             graph.dependency(*resolve, display_pass)?;
+        }
+        if let Some(copy) = screen_reflection_copy {
+            graph.dependency(copy, display_pass)?;
         }
         let generation = self.key.device_generation;
         let interface_reads = self
@@ -1161,7 +1188,8 @@ impl super::SyntheticTargetInputs {
                 || self.temporal_inputs
                 || self.soft_sun.is_some()
                 || self.ambient.is_some()
-                || self.screen_occlusion.is_some(),
+                || self.screen_occlusion.is_some()
+                || self.screen_reflection.is_some(),
             self.temporal_inputs,
             self.native.is_some(),
             graph,
@@ -1948,6 +1976,8 @@ impl super::SyntheticTargetInputs {
             }),
             PassKey::CameraBloom(stage) => B::new(id, PassKind::Render, move |frame, pass| {
                 frame.camera_bloom(stage, pass)
+            PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
+                frame.screen_reflection_copy(pass)
             }),
             PassKey::Ambient(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.ambient_visibility(stage, pass)

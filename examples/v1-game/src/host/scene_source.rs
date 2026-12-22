@@ -1042,6 +1042,7 @@ impl GameScene {
             .view
             .with_camera_effects(setup.camera_effects)
             .map_err(FrameError::Render)?;
+        scene.reflections = setup.reflections;
         scene.camera_culling = setup.camera_culling;
         #[cfg(feature = "proving")]
         if setup.test_bank {

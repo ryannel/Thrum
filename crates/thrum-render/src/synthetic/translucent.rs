@@ -706,6 +706,7 @@ mod tests {
                 bounce,
                 probes,
                 translucent: false,
+                reflections: false,
             };
             let off_source = main_source(base);
             assert!(

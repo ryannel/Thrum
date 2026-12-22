@@ -396,6 +396,7 @@ impl Target {
         history: usize,
         exposure: usize,
         bounce: impl Fn(usize) -> Option<crate::synthetic::screen_occlusion::BounceInputs<'a>>,
+        reflections: Option<&crate::synthetic::screen_reflection::Target>,
     ) -> Result<wgpu::BindGroup, RenderError> {
         let mut groups = self
             .lights
@@ -411,6 +412,7 @@ impl Target {
                             soft.map(|soft| (soft, side)),
                             Some((self, side)),
                             bounce(side),
+                            reflections,
                         )
                         .expect("prepared ambient lights")
                 }),

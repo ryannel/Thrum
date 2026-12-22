@@ -81,6 +81,7 @@ impl Lighting {
             sun_path: prepared.sun_path.as_ref(),
             aerial,
             probes: None,
+            reflections: None,
         }
         .bind(
             device,

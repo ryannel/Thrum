@@ -648,6 +648,7 @@ impl Target {
         scene: &PreparedSynthetic,
         tlas: Option<&wgpu::Tlas>,
         soft: Option<&super::raytrace::soft::SoftTarget>,
+        reflections: Option<&super::screen_reflection::Target>,
         opacity_side: usize,
     ) -> Result<wgpu::BindGroup, RenderError> {
         let mut cache = self
@@ -664,6 +665,7 @@ impl Target {
                         self.contact
                             .then(|| (&self.frame, &self.history.values[side])),
                         self.bounce_inputs(side),
+                        reflections,
                     )
                 }),
             ));

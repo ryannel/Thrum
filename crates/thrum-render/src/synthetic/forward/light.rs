@@ -20,6 +20,7 @@ pub(in crate::synthetic) struct LightBindings<'a> {
     pub(in crate::synthetic) sun_path: Option<&'a crate::sun_path::SunPathTarget>,
     pub(in crate::synthetic) aerial: Option<AerialBindings<'a>>,
     pub(in crate::synthetic) probes: Option<&'a super::super::probe_volume::ProbeVolume>,
+    pub(in crate::synthetic) reflections: Option<&'a super::super::screen_reflection::Target>,
 }
 
 impl LightBindings<'_> {
@@ -140,6 +141,9 @@ impl LightBindings<'_> {
         }
         if let Some(probes) = self.probes {
             entries.extend(probes.forward_light_bindings());
+        }
+        if let Some(reflections) = self.reflections {
+            entries.extend(reflections.forward_light_bindings());
         }
         std::array::from_fn(|side| {
             entries.push(wgpu::BindGroupEntry {

@@ -390,6 +390,53 @@ impl CameraChainSelection {
             ));
         }
         Ok(())
+/// Glossy reflections a scene asks for when it is prepared.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum ReflectionsRequest {
+    /// Prepare no screen-space reflections.
+    #[default]
+    Off,
+    /// Trace glossy reflections against the last submitted frame's colour and depth.
+    Screen,
+}
+
+/// The reflections method prepared for a scene.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReflectionsMethod {
+    /// Screen-space reflections marched against the last submitted frame.
+    Screen,
+}
+
+/// The reflections selection of the prepared scene.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ReflectionsSelection {
+    /// The scene's original request.
+    pub requested: ReflectionsRequest,
+    /// The method prepared by the renderer.
+    pub method: Option<ReflectionsMethod>,
+}
+
+impl ReflectionsSelection {
+    /// Resolve a reflections request before any candidate allocates.
+    /// `Screen` resolves on every recipe and device.
+    #[must_use]
+    pub const fn resolve(requested: ReflectionsRequest) -> Self {
+        match requested {
+            ReflectionsRequest::Off => Self {
+                requested,
+                method: None,
+            },
+            ReflectionsRequest::Screen => Self {
+                requested,
+                method: Some(ReflectionsMethod::Screen),
+            },
+        }
+    }
+
+    /// Whether the prepared scene runs screen-space reflections.
+    #[must_use]
+    pub(crate) const fn screen(self) -> bool {
+        matches!(self.method, Some(ReflectionsMethod::Screen))
     }
 }
 
