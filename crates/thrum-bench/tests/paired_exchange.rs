@@ -79,6 +79,7 @@ fn version(folder: &Folder, name: &str, cost: u32, extra: &[(&str, &str)]) -> La
 fn plan(versions: [Launcher; 2]) -> Plan {
     Plan {
         versions,
+        others: Vec::new(),
         walk: Prepare {
             walk: "river".to_owned(),
             output: [2560, 1440],
@@ -99,7 +100,8 @@ fn two_programs_take_turns_and_the_report_holds_what_the_design_lists() {
         version(&folder, "main", 20, &[]),
         version(&folder, "mine", 17, &[]),
     ]);
-    let record = time(&plan, &folder.0).expect("a finished run");
+    let [record] =
+        <[_; 1]>::try_from(time(&plan, &folder.0).expect("a finished run")).expect("one record");
     assert_eq!(record.stopped, Stopped::Resolved);
     assert_eq!(record.finding.answer, Answer::Faster);
     assert!((record.finding.gap.interval.median + 3.0).abs() < 1.0e-9);
@@ -150,7 +152,8 @@ fn a_run_that_cannot_tell_says_what_it_could_resolve() {
         version(&folder, "main", 20, &[]),
         version(&folder, "again", 20, &[]),
     ];
-    let record = time(&plan(versions), &folder.0).expect("a finished run");
+    let [record] = <[_; 1]>::try_from(time(&plan(versions), &folder.0).expect("a finished run"))
+        .expect("one record");
     assert_eq!(record.finding.answer, Answer::CannotTell);
     let text = Report::of(&record).to_string();
     assert!(
@@ -275,4 +278,36 @@ fn a_program_that_uses_this_crate_answers_the_documented_messages() {
     assert!(matches!(&replies[0], Reply::Prepared(prepared) if prepared.frames == 2));
     assert!(matches!(&replies[1], Reply::Finished(frame) if frame.frame == 0));
     assert_eq!(replies[2], Reply::Failed("no such frame".to_owned()));
+}
+
+#[test]
+fn further_versions_share_the_copys_launches() {
+    let folder = Folder::new("others");
+    let mut plan = plan([
+        version(&folder, "main", 20, &[]),
+        version(&folder, "same", 20, &[]),
+    ]);
+    plan.others = vec![version(&folder, "mine", 17, &[])];
+    let records = time(&plan, &folder.0).expect("a finished run");
+    let found: Vec<_> = records
+        .iter()
+        .map(|record| {
+            let copies = record.launches.iter().filter(|launch| launch.copy).count();
+            (
+                record.plan.versions[1].name.as_str(),
+                record.finding.answer,
+                [record.launches.len() - copies, copies],
+            )
+        })
+        .collect();
+    assert_eq!(
+        found,
+        [
+            ("same", Answer::CannotTell, [2, 2]),
+            ("mine", Answer::Faster, [2, 2]),
+        ]
+    );
+    // Three kinds of launch, twice each: the copy ran once for both.
+    let turns = fs::read_to_string(folder.0.join("turns")).expect("turns");
+    assert_eq!(turns.lines().count(), 6 * 2 * 40 * 2);
 }

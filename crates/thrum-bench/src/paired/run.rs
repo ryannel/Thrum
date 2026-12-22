@@ -20,6 +20,10 @@ use super::{
 pub struct Plan {
     /// The first version, which the other is held against, and the second.
     pub versions: [Launcher; 2],
+    /// Further versions to hold against the first in the same run. They share its copy's launches,
+    /// so each costs less than a run of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<Launcher>,
     /// The walk both draw.
     pub walk: Prepare,
     /// The run stops once it can resolve this gap, in milliseconds.
@@ -55,6 +59,8 @@ pub struct LaunchRecord {
     pub load: [f64; 2],
     /// Peak memory footprint of each program in bytes, or none when it could not be read.
     pub memory_bytes: [Option<u64>; 2],
+    /// Seconds from starting the programs until both were ready to draw.
+    pub prepare_seconds: f64,
     /// Seconds from starting the programs to their end.
     pub seconds: f64,
 }
@@ -137,53 +143,75 @@ impl From<std::io::Error> for RunError {
 /// launch and the other way in the next, so a single launch never decides.
 const FEWEST_ROUNDS: usize = 2;
 
-/// Time the plan's two versions. `folder` receives each program's own output.
+/// Time the plan's versions: one record for the second version, then one for each of the others,
+/// all against the first. `folder` receives each program's own output.
 ///
 /// # Errors
 /// A program that stops taking its turns, or versions that cannot be compared.
-pub fn time(plan: &Plan, folder: &Path) -> Result<Record, RunError> {
+pub fn time(plan: &Plan, folder: &Path) -> Result<Vec<Record>, RunError> {
     fs::create_dir_all(folder)?;
     let start = Instant::now();
-    let mut launches: Vec<LaunchRecord> = Vec::new();
-    let mut prepared = None;
+    // One plan for each version held against the first, with the launches of its two.
+    let mut runs: Vec<(Plan, Vec<LaunchRecord>, Option<[Prepared; 2]>)> = [&plan.versions[1]]
+        .into_iter()
+        .chain(&plan.others)
+        .map(|second| {
+            let versions = [plan.versions[0].clone(), second.clone()];
+            let plan = Plan {
+                versions,
+                others: Vec::new(),
+                ..plan.clone()
+            };
+            (plan, Vec::new(), None)
+        })
+        .collect();
+    let kinds = runs.len() + 1;
     let mut longest_round = 0.0_f64;
     let mut round = 0;
     loop {
         let begun = start.elapsed().as_secs_f64();
-        // Each round holds both kinds, and the kind that goes first changes, so load that rises
-        // or falls through the run does not favour one kind.
-        for copy in [round % 2 == 1, round % 2 == 0] {
-            let (record, about) = launch(plan, copy, round, folder)?;
-            launches.push(record);
-            if !copy {
-                prepared = Some(about);
+        // Each round holds every kind, and the kind that goes first changes, so load that rises
+        // or falls through the run does not favour one kind. Kind zero is the copy.
+        for turn in 0..kinds {
+            let kind = (round + 1 + turn) % kinds;
+            if kind == 0 {
+                let (record, _) = launch(plan, None, round, folder)?;
+                for (_, launches, _) in &mut runs {
+                    launches.push(record.clone());
+                }
+            } else {
+                let (plan, launches, prepared) = &mut runs[kind - 1];
+                let (record, about) = launch(plan, Some(kind), round, folder)?;
+                launches.push(record);
+                *prepared = Some(about);
             }
         }
         let used = start.elapsed().as_secs_f64();
         longest_round = longest_round.max(used - begun);
         round += 1;
-        let Some(prepared) = prepared.clone().filter(|_| round >= FEWEST_ROUNDS) else {
+        if round < FEWEST_ROUNDS {
             continue;
-        };
-        let resolved = turns(plan, &launches, true).gap()?.interval.reach() <= plan.resolve_ms;
-        let stopped = if resolved {
+        }
+        let copy = turns(plan, &runs[0].1, true);
+        let stopped = if copy.gap()?.interval.reach() <= plan.resolve_ms {
             Stopped::Resolved
         } else if used + longest_round > plan.seconds {
             Stopped::OutOfTime
         } else {
             continue;
         };
-        let finding = compare(
-            &turns(plan, &launches, false),
-            &turns(plan, &launches, true),
-        )?;
-        return Ok(Record {
-            plan: plan.clone(),
-            prepared,
-            launches,
-            stopped,
-            finding,
-        });
+        let mut records = Vec::new();
+        for (plan, launches, prepared) in runs {
+            let finding = compare(&turns(&plan, &launches, false), &copy)?;
+            records.push(Record {
+                plan,
+                prepared: prepared.unwrap_or_else(|| unreachable!("every kind was launched")),
+                launches,
+                stopped,
+                finding,
+            });
+        }
+        return Ok(records);
     }
 }
 
@@ -208,18 +236,21 @@ fn names(plan: &Plan, copy: bool) -> [String; 2] {
     }
 }
 
+/// One launch of the first version against `second`, the place of that version in the plan, or
+/// against a copy of itself.
 fn launch(
     plan: &Plan,
-    copy: bool,
+    second: Option<usize>,
     round: usize,
     folder: &Path,
 ) -> Result<(LaunchRecord, [Prepared; 2]), RunError> {
     let begun = Instant::now();
+    let copy = second.is_none();
     let names = names(plan, copy);
     let launchers = [&plan.versions[0], &plan.versions[usize::from(!copy)]];
     let leads = round % 2;
     let load = machine_load();
-    let kind = if copy { "copy" } else { "versions" };
+    let kind = second.map_or("copy".to_owned(), |second| format!("version-{second}"));
     let log = |side: usize| -> Result<PathBuf, std::io::Error> {
         let path = folder.join(format!("{round:02}-{kind}-{side}.log"));
         fs::write(&path, "")?;
@@ -238,6 +269,7 @@ fn launch(
         unreachable!("both sides were launched")
     };
     let about = [first.prepared()?, second.prepared()?];
+    let prepare_seconds = begun.elapsed().as_secs_f64();
     if about[0].frames != about[1].frames {
         return Err(PairedError::FrameCount {
             versions: names,
@@ -268,6 +300,7 @@ fn launch(
             launch: drawn,
             load: [load, machine_load()],
             memory_bytes,
+            prepare_seconds,
             seconds: begun.elapsed().as_secs_f64(),
         },
         about,

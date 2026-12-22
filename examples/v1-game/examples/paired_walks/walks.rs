@@ -1,5 +1,4 @@
-//! The proving ground as a program that `scripts/paired_timing.py` times in turns with another
-//! build. `docs/PAIRED-TIMING.md` describes the exchange it answers.
+//! The proving ground's named walks, drawn one frame at a time.
 
 use std::collections::BTreeMap;
 
@@ -7,7 +6,7 @@ use thrum_bench::paired::{
     Frame,
     exchange::{Prepare, Prepared, Program, serve},
 };
-use thrum_test_support::paired::{Stage, mid_tick, run_ticks, scale};
+use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, mid_tick, run_ticks, scale};
 use v1_game::paired_timing::{self, Walk};
 
 /// Frames drawn before the walk so that history and exposure have settled.
@@ -23,7 +22,8 @@ impl Program for Game {
         let walk = Walk::named(&request.walk)
             .ok_or_else(|| format!("v1-game has no walk named {}", request.walk))?;
         let stage =
-            pollster::block_on(Stage::open(request.output, wgpu::TextureFormat::Bgra8Unorm))?;
+            pollster::block_on(Stage::open(request.output, wgpu::TextureFormat::Bgra8Unorm))
+                .map_err(|error| error.to_string())?;
         let opened = &stage.opened;
         let mut walk = pollster::block_on(paired_timing::prepare(
             walk,
@@ -32,16 +32,19 @@ impl Program for Game {
             stage.config(),
             &stage.surface(),
             added_work(),
-        ))?;
+        ))
+        .map_err(|error| error.to_string())?;
         walk.host
-            .set_render_scale(scale(request.scale_percent)?)
+            .set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
         walk.host.set_timing_requested(true);
         let start = walk.tick(0);
         let settled = start.saturating_sub(SETTLING_FRAMES).max(1);
         run_ticks(&mut walk.host, 1..=settled - 1).map_err(|error| error.to_string())?;
         for tick in settled..start {
-            stage.draw(&mut walk.host, mid_tick(tick))?;
+            stage
+                .draw(&mut walk.host, mid_tick(tick))
+                .map_err(|error| error.to_string())?;
         }
         let settings = BTreeMap::from([
             ("recipe", format!("{:?}", opened.capabilities.recipe())),
@@ -63,10 +66,12 @@ impl Program for Game {
     fn draw(&mut self, frame: u32) -> Result<Frame, String> {
         let (stage, walk) = self.0.as_mut().ok_or("draw before prepare")?;
         let tick = walk.tick(frame);
-        walk.place(tick)?;
+        walk.place(tick).map_err(|error| error.to_string())?;
         let next = walk.host.world().tick() + 1;
         run_ticks(&mut walk.host, next..=tick - 1).map_err(|error| error.to_string())?;
-        let drawn = stage.draw(&mut walk.host, mid_tick(tick))?;
+        let drawn = stage
+            .draw(&mut walk.host, mid_tick(tick))
+            .map_err(|error| error.to_string())?;
         if drawn.sample.tick != tick {
             return Err(format!("drew tick {} for tick {tick}", drawn.sample.tick));
         }
@@ -82,21 +87,17 @@ impl Program for Game {
     }
 }
 
-#[cfg(feature = "added-work")]
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "the build without the feature adds nothing"
-)]
+/// Extra GPU work, in the build that proves the timing finds it.
 fn added_work() -> Option<Box<dyn thrum_render::contribution::SceneContribution>> {
-    Some(Box::new(thrum_test_support::paired::AddedWork::default()))
+    if ADDS_WORK {
+        Some(Box::new(AddedWork::default()))
+    } else {
+        None
+    }
 }
 
-#[cfg(not(feature = "added-work"))]
-fn added_work() -> Option<Box<dyn thrum_render::contribution::SceneContribution>> {
-    None
-}
-
-fn main() -> std::io::Result<()> {
+/// Runs the exchange.
+pub(crate) fn run() -> std::io::Result<()> {
     serve(
         &mut Game::default(),
         std::io::stdin().lock(),

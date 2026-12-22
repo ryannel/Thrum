@@ -8,8 +8,6 @@ description = "Open water under Thrum's sky"
 autotests = false
 
 [features]
-# Draws a fixed amount of extra GPU work in `examples/paired_river.rs`, to prove paired timing finds it.
-added-work = []
 browser-capture = ["thrum-app/browser-capture"]
 
 # A target of its own: run by name from scripts/capture_water.py; run by name from

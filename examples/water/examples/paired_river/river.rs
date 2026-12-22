@@ -1,8 +1,6 @@
-//! The river walk as a program that `scripts/paired_timing.py` times in turns with another build:
-//! the 191 poses of the bend that `scripts/valley_cost.py` records. `docs/PAIRED-TIMING.md`
-//! describes the exchange it answers.
+//! The 191 poses of the bend that `scripts/valley_cost.py` records, drawn one at a time.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::{collections::BTreeMap, io::Write as _, time::Duration};
 
 use thrum_app::{
     Game as _, Gpu,
@@ -16,7 +14,7 @@ use thrum_render::{
     runtime::{FrameHost, FrameWorld as _, SceneSource as _},
     synthetic::OUTPUT_FORMAT,
 };
-use thrum_test_support::paired::{Stage, scale};
+use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, scale};
 use water_scene::shore::valley::{Arm, Reach};
 
 const FRAMES: u32 = 191;
@@ -59,7 +57,9 @@ impl Walk {
         }
         let (edits, _) = self.game.take_edits();
         SkyGame::apply(&mut self.host, edits).map_err(|error| error.to_string())?;
-        self.stage.draw(&mut self.host, FRAME_TIME * now)
+        self.stage
+            .draw(&mut self.host, FRAME_TIME * now)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -76,11 +76,8 @@ impl Program for River {
                 request.walk
             ));
         }
-        let quality =
-            water_scene::settings::quality_from_variables(|name| std::env::var(name).ok())
-                .map_err(|error| error.to_string())?;
-        water_scene::quality::set_launch(quality);
-        let stage = pollster::block_on(Stage::open(request.output, OUTPUT_FORMAT))?;
+        let stage = pollster::block_on(Stage::open(request.output, OUTPUT_FORMAT))
+            .map_err(|error| error.to_string())?;
         let replay = Arm::default()
             .build(Reach::Bend)
             .map_err(|error| error.to_string())?;
@@ -97,7 +94,7 @@ impl Program for River {
         ))
         .map_err(|error| error.to_string())?
         .host;
-        host.set_render_scale(scale(request.scale_percent)?)
+        host.set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
         host.set_timing_requested(true);
         let mut settings = BTreeMap::from([
@@ -164,27 +161,29 @@ impl Program for River {
     }
 }
 
-#[cfg(feature = "added-work")]
+/// The game, with extra GPU work in the build that proves the timing finds it.
 fn added_work(game: SkyGame) -> SkyGame {
-    game.with_contribution(
-        Box::new(thrum_test_support::paired::AddedWork::default()),
-        || thrum_app::sky::ContentStatus::Drawn(1),
-    )
-}
-
-#[cfg(not(feature = "added-work"))]
-fn added_work(game: SkyGame) -> SkyGame {
-    game
-}
-
-fn main() -> std::io::Result<()> {
-    #[cfg(feature = "added-work")]
-    if std::env::args().nth(1).as_deref() == Some("added-work-alone") {
-        let times = pollster::block_on(thrum_test_support::paired::AddedWork::alone(100))
-            .map_err(std::io::Error::other)?;
-        let line = serde_json::to_string(&times)?;
-        return std::io::Write::write_all(&mut std::io::stdout(), format!("{line}\n").as_bytes());
+    if ADDS_WORK {
+        game.with_contribution(Box::new(AddedWork::default()), || {
+            thrum_app::sky::ContentStatus::Drawn(1)
+        })
+    } else {
+        game
     }
+}
+
+/// Runs the exchange. The one argument is the water quality, in the words of
+/// `THRUM_WATER_QUALITY`, or `added-work-alone` to time the added work by itself.
+pub(crate) fn run() -> std::io::Result<()> {
+    let argument = std::env::args().nth(1);
+    if argument.as_deref() == Some("added-work-alone") {
+        let times = pollster::block_on(AddedWork::alone(100)).map_err(std::io::Error::other)?;
+        let line = serde_json::to_string(&times)?;
+        return std::io::stdout().write_all(format!("{line}\n").as_bytes());
+    }
+    let quality = water_scene::settings::quality_from_variables(|_| argument.clone())
+        .map_err(std::io::Error::other)?;
+    water_scene::quality::set_launch(quality);
     serve(
         &mut River::default(),
         std::io::stdin().lock(),

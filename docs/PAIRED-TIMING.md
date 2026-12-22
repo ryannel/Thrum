@@ -21,9 +21,9 @@ first forest run on a Mac restores its plants with Blender, which takes about th
 
 | Walk | What it is | Frames |
 |---|---|---|
-| `forest` | 25 seconds along the bank of the forest pond, through grass, shrubs and trees | FOREST_FRAMES |
-| `valley` | `examples/v1-game/routes/moving-v1.json` | VALLEY_FRAMES |
-| `exit` | `examples/v1-game/routes/exit-flythrough.json` | EXIT_FRAMES |
+| `forest` | 25 seconds along the bank of the forest pond, through grass, shrubs and trees | 251 |
+| `valley` | `examples/v1-game/routes/moving-v1.json` | 181 |
+| `exit` | `examples/v1-game/routes/exit-flythrough.json` | 226 |
 | `river` | the 191 poses of the river bend | 191 |
 
 Every tick of the world runs. The forest and the exit route show every sixth tick and the valley every second, so
@@ -54,6 +54,9 @@ frames counted and the load. Subtracting the two own medians does not give the g
 number of frames, or a frame at another pose or size, are refused by name. A program that stops answering ends the
 run with its name instead of a figure.
 
+The gap is in the whole frame and not in one pass. The GPU runs work side by side where it can, so a pass that nothing waits
+for can grow without the frame taking longer.
+
 **What it cannot tell.** It times drawing, one frame at a time with nothing else in flight. It does not say how
 steadily frames reach a display, its memory is not a game's, and it does not time Chrome, where a page can't wait for its
 GPU without changing the result. The river program doesn't count its draw calls.
@@ -80,7 +83,7 @@ are ignored, so a program may still print.
 
 A Rust program can use `thrum_bench::paired::exchange`: implement `Program` and call `serve`. For an engine host,
 `thrum_test_support::paired::Stage` opens the device and an offscreen output, draws one frame and returns its GPU
-time. [`examples/water/examples/paired_river.rs`](../examples/water/examples/paired_river.rs) is a whole program built from the two.
+time. [`examples/water/examples/paired_river/river.rs`](../examples/water/examples/paired_river/river.rs) is a whole program built from the two.
 
 To time programs that `scripts/paired_timing.py` doesn't build, write a plan and run
 `cargo run --release -p thrum-bench -- pairs plan.json <folder>` under the `gpu` lock:
@@ -96,5 +99,8 @@ To time programs that `scripts/paired_timing.py` doesn't build, write a plan and
   "seconds": 300
 }
 ```
+
+To hold more versions against the first in the same run, list them under `"others"`. Each gets a report of its own, in the
+folders `2`, `3` and so on, and they share the copy's launches.
 
 The folder then holds `report.md`, `report.json`, every frame in `record.json`, and what each program printed on standard error.

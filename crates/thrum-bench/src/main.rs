@@ -75,8 +75,8 @@ fn run() -> Result<(), BenchError> {
     Ok(())
 }
 
-/// Time a plan's two versions in turns, and write `record.json`, `report.json` and `report.md`
-/// to the folder.
+/// Time a plan's versions in turns, and write `record.json`, `report.json` and `report.md` to the
+/// folder. Each further version of the plan gets a folder of its own inside it, `2` for the first.
 fn pairs(args: &[String]) -> Result<(), BenchError> {
     let [plan, folder] = args else {
         return Err(BenchError::InvalidArgument(
@@ -85,15 +85,22 @@ fn pairs(args: &[String]) -> Result<(), BenchError> {
     };
     let plan: paired::run::Plan = serde_json::from_slice(&fs::read(plan)?)?;
     let folder = PathBuf::from(folder);
-    let record = paired::run::time(&plan, &folder).map_err(BenchError::PairedTiming)?;
-    let report = paired::report::Report::of(&record);
-    fs::write(folder.join("record.json"), serde_json::to_string(&record)?)?;
-    fs::write(
-        folder.join("report.json"),
-        serde_json::to_string_pretty(&report)? + "\n",
-    )?;
-    let text = report.to_string();
-    fs::write(folder.join("report.md"), &text)?;
-    write!(io::stdout().lock(), "{text}")?;
+    let records = paired::run::time(&plan, &folder).map_err(BenchError::PairedTiming)?;
+    for (index, record) in records.iter().enumerate() {
+        let folder = match index {
+            0 => folder.clone(),
+            _ => folder.join((index + 1).to_string()),
+        };
+        fs::create_dir_all(&folder)?;
+        let report = paired::report::Report::of(record);
+        fs::write(folder.join("record.json"), serde_json::to_string(record)?)?;
+        fs::write(
+            folder.join("report.json"),
+            serde_json::to_string_pretty(&report)? + "\n",
+        )?;
+        let text = report.to_string();
+        fs::write(folder.join("report.md"), &text)?;
+        write!(io::stdout().lock(), "{text}")?;
+    }
     Ok(())
 }

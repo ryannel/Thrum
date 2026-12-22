@@ -28,6 +28,7 @@ docs/PAIRED-TIMING.md says what a report means and how another program can be ti
 itself cannot be told apart and that a known millisecond is found, the second runs each walk once.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -65,13 +66,13 @@ def git(checkout, *args):
                           stdout=subprocess.PIPE).stdout.strip()
 
 
-def cargo(checkout, *args, target=None):
+def cargo(checkout, *args, target=None, variables=None):
     """Run Cargo as `./dev` does, and return the programs it built by target name."""
     link = checkout / 'target'
     if link.is_symlink():
         # A builder's checkout links to a build cache that cleaning may have removed.
         Path(os.path.realpath(link)).mkdir(parents=True, exist_ok=True)
-    env = dict(os.environ, RUSTC_WRAPPER=os.environ.get('THRUM_RUSTC_WRAPPER', ''))
+    env = dict(os.environ, RUSTC_WRAPPER=os.environ.get('THRUM_RUSTC_WRAPPER', ''), **(variables or {}))
     command = ['rustup', 'run', 'stable', 'cargo', 'build', '--locked', '--offline', '--release',
                '--message-format=json-render-diagnostics', *args]
     if target:
@@ -94,13 +95,11 @@ def describe(checkout, program, note=''):
     return f'{git(checkout, "rev-parse", "HEAD")[:12]}{dirty}{note}, program {sha(program)[:12]}'
 
 
-def build(checkout, programs, keep, note='', features=(), target=None):
+def build(checkout, programs, keep, note='', variables=None, target=None):
     """Build `programs` and the cooker, and keep copies that a later build cannot change."""
     keep.mkdir(parents=True, exist_ok=True)
     args = [arg for package, example in programs for arg in ('-p', package, '--example', example)]
-    for feature in features:
-        args += ['--features', feature]
-    built = cargo(checkout, *args, '-p', 'thrum-cook', '--bin', 'thrum-cook', target=target)
+    built = cargo(checkout, *args, '-p', 'thrum-cook', '--bin', 'thrum-cook', target=target, variables=variables)
     kept = {}
     for name in [*(example for _, example in programs), 'thrum-cook']:
         kept[name] = keep / name
@@ -169,8 +168,10 @@ def launcher(name, version, walk, recipe, settings, folder):
     content = store(version, walk, program.parent)
     if content:
         variables['THRUM_ASSET_STORE'] = str(content)
+    # The river program takes the water's quality as its argument.
+    quality = [variables['THRUM_WATER_QUALITY']] if walk == 'river' else []
     return {'name': name, 'build': describe(version['checkout'], program, version['note']),
-            'command': [str(program)], 'folder': str(version['checkout']), 'variables': variables}
+            'command': [str(program), *quality], 'folder': str(version['checkout']), 'variables': variables}
 
 
 def run_pairs(driver, plan, folder, locked=False):
@@ -191,7 +192,8 @@ def run_pairs(driver, plan, folder, locked=False):
 
 
 def make_plan(versions, walk, args, seconds):
-    return {'versions': versions,
+    """The first two versions, and any others that the first is also held against."""
+    return {'versions': versions[:2], 'others': versions[2:],
             'walk': {'walk': walk, 'output': args.output, 'scale_percent': args.scale, 'sun_hour': args.sun_hour},
             'resolve_ms': args.resolve, 'seconds': seconds}
 
@@ -324,14 +326,16 @@ ALONE_MS = (0.8, 1.2)
 
 
 def alone(program):
-    """The added work timed by itself: the median of each of nine short runs, and their middle."""
+    """The added work timed by itself: the median of each of nine short runs, and the lowest of them.
+
+    Other work on the GPU can only lengthen a run, so the lowest is the nearest to being alone."""
     env = dict(os.environ, THRUM_REQUIRE_GPU='1')
     medians = []
     for _ in range(9):
         done = subprocess.run([program, 'added-work-alone'], env=env, text=True, check=True,
                               stdout=subprocess.PIPE)
         medians.append(statistics.median(json.loads(done.stdout.splitlines()[-1])))
-    return {'medians_ms': medians, 'ms': statistics.median(medians)}
+    return {'medians_ms': medians, 'ms': min(medians)}
 
 
 def judge(kind, row, cost):
@@ -354,10 +358,12 @@ def prove(args):
     driver = driver_program(work)
     both = [GAME, WATER]
     cache = ROOT / 'target/paired-timing'
-    parent = build(ROOT, both, work / 'parent')
-    again = build(ROOT, both, work / 'again', ', built again apart', target=cache / 'again')
+    with ThreadPoolExecutor() as pool:
+        both_builds = [pool.submit(build, ROOT, both, work / 'parent'),
+                       pool.submit(build, ROOT, both, work / 'again', ', built again apart', target=cache / 'again')]
+        parent, again = [done.result() for done in both_builds]
     added = build(ROOT, both, work / 'added', ', with the added work',
-                  features=['v1-game/added-work', 'water-scene/added-work'], target=cache / 'again')
+                  variables={'THRUM_PAIRED_ADDED_WORK': '1'}, target=cache / 'again')
     cost = alone(added['programs'][WATER[1]])
     record = {'revision': git(ROOT, 'rev-parse', 'HEAD'), 'build_seconds': time.monotonic() - begun,
               'added_work_alone': cost, 'runs': []}
@@ -365,41 +371,49 @@ def prove(args):
     if not ALONE_MS[0] <= cost['ms'] <= ALONE_MS[1]:
         save(EVIDENCE, 'prove.json', record)
         raise Failure(f'the added work took {cost["ms"]:.2f} ms alone, not {ALONE_MS[0]} to {ALONE_MS[1]}')
-    pairs = {'same': (parent, again), 'added': (parent, added), 'swapped': (added, parent)}
     names = {id(parent): 'parent', id(again): 'parent built again', id(added): 'added work'}
-    waiting = [(walk, recipe, kind) for walk in ('river', 'forest') for recipe in RECIPES for kind in pairs]
+    # The second build and the added work are both held against the parent, so one run times both
+    # and the parent's own copy serves both. The swapped run starts from the build with added work.
+    runs = {'parent first': (parent, {'same': again, 'added': added}),
+            'added first': (added, {'swapped': parent})}
+    waiting = [(walk, recipe, run) for walk in ('river', 'forest') for recipe in RECIPES for run in runs]
     outcomes = {}
     attempt = 0
     while waiting:
         attempt += 1
         unjudged = []
-        for index, case in enumerate(waiting):
-            walk, recipe, kind = case
+        for case in waiting:
+            walk, recipe, run = case
             left = args.limit - (time.monotonic() - begun)
-            # Time left over goes to the comparisons that needed a second attempt.
-            seconds = min(args.seconds, left / (len(waiting) - index))
-            if seconds < 30:
+            if left < (150 if run == 'parent first' else 100):
                 unjudged.append(case)
                 continue
-            folder = work / f'{walk}-{recipe}-{kind}-{attempt}'
-            versions = [launcher(names[id(version)], version, walk, recipe, {}, folder) for version in pairs[kind]]
-            report = run_pairs(driver, make_plan(versions, walk, args, seconds), folder)
-            row = summary(report)
-            verdict = judge(kind, row, cost['ms'])
-            record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kind, 'attempt': attempt,
-                                   'verdict': verdict, **row})
-            shutil.copy2(folder / 'report.md', EVIDENCE.joinpath('reports').resolve() / f'{folder.name}.md')
+            first, seconds = runs[run]
+            kinds = [kind for kind in seconds if outcomes.get((walk, recipe, kind), 'unjudged') == 'unjudged']
+            folder = work / f'{walk}-{recipe}-{run.replace(" ", "-")}-{attempt}'
+            versions = [launcher(names[id(version)], version, walk, recipe, {}, folder)
+                        for version in (first, *(seconds[kind] for kind in kinds))]
+            run_pairs(driver, make_plan(versions, walk, args, args.seconds), folder)
+            for index, kind in enumerate(kinds):
+                own = folder if index == 0 else folder / str(index + 1)
+                row = summary(json.loads((own / 'report.json').read_text()))
+                verdict = judge(kind, row, cost['ms'])
+                record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kind, 'attempt': attempt,
+                                       'verdict': verdict, **row})
+                name = f'{walk}-{recipe}-{kind}-{attempt}'
+                shutil.copy2(own / 'report.md', EVIDENCE.joinpath('reports').resolve() / f'{name}.md')
+                print(f'{verdict:8} {line(name, row)}', flush=True)
+                outcomes[walk, recipe, kind] = verdict
+                if verdict == 'unjudged' and case not in unjudged:
+                    unjudged.append(case)
             save(EVIDENCE, 'prove.json', record)
-            print(f'{verdict:8} {line(folder.name, row)}', flush=True)
-            outcomes[case] = verdict
-            if verdict == 'unjudged':
-                unjudged.append(case)
-        if args.limit - (time.monotonic() - begun) < 60:
+        if len(unjudged) == len(waiting) and args.limit - (time.monotonic() - begun) < 150:
             break
         waiting = unjudged
     record['seconds'] = time.monotonic() - begun
-    bad = [' '.join(case) for case, verdict in outcomes.items() if verdict != 'passed']
-    bad += [' '.join(case) for case in waiting if case not in outcomes]
+    wanted = [(walk, recipe, kind) for walk in ('river', 'forest') for recipe in RECIPES
+              for kind in ('same', 'added', 'swapped')]
+    bad = [f'{" ".join(case)} ({outcomes.get(case, "not run")})' for case in wanted if outcomes.get(case) != 'passed']
     record['passed'] = not bad
     save(EVIDENCE, 'prove.json', record)
     if bad:
@@ -431,7 +445,8 @@ def main():
     timed.add_argument('--seconds', type=float, default=300, help='longest time to take turns (300)')
     proof = actions.add_parser('prove', help='show on the GPU that a known millisecond is found')
     proof.add_argument('--limit', type=float, default=27 * 60, help='seconds for the whole proof, builds included')
-    proof.add_argument('--seconds', type=float, default=110, help='longest time for one comparison (110)')
+    proof.add_argument('--seconds', type=float, default=0,
+                       help='longest time for one run, which takes two rounds of launches at least (0)')
     short = actions.add_parser('walks', help='run each named walk once')
     for action in (proof, short):
         action.add_argument('--target', choices=['mac-metal'], required=True)

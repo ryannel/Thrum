@@ -18,8 +18,6 @@ workspace = true
 default = ["proving"]
 proving = ["dep:cpu-time", "dep:thrum-ui", "thrum-app/interface"]
 creation-counters = ["thrum-app/creation-counters"]
-# Draws a fixed amount of extra GPU work in `examples/paired_walks.rs`, to prove paired timing finds it.
-added-work = []
 draw-probe = ["proving", "thrum-asset-gpu/draw-probe", "thrum-render/creation-counters"]
 # The browser page's material hook reload (`?material=`), a development control that compiles
 # shaders synchronously; only `web/build.sh --dev` enables it.

@@ -26,6 +26,35 @@ const FOREST_HOUR: f32 = 15.8;
 /// Ticks the forest world runs before the walk starts.
 const FOREST_ORIGIN: u64 = 60;
 
+/// Why a walk could not be prepared or placed.
+#[derive(Debug, PartialEq, Eq)]
+pub enum WalkError {
+    /// The launch selects another scene than this one, which the walk needs.
+    Scene(&'static str),
+    /// The scene has no cooked content or no camera to walk with.
+    Content(&'static str),
+    /// The game refused a setting, its content or a camera, in its own words.
+    Game(String),
+}
+
+impl std::fmt::Display for WalkError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Scene(name) => write!(f, "the walk needs THRUM_SCENE={name}"),
+            Self::Content(what) => write!(f, "the walk needs {what}"),
+            Self::Game(error) => f.write_str(error),
+        }
+    }
+}
+
+impl std::error::Error for WalkError {}
+
+impl From<String> for WalkError {
+    fn from(error: String) -> Self {
+        Self::Game(error)
+    }
+}
+
 /// A walk by name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Walk {
@@ -98,10 +127,10 @@ pub async fn prepare(
     config: FrameConfig,
     surface: &SurfaceOutput<'_>,
     beside: Option<Box<dyn SceneContribution>>,
-) -> Result<Prepared, String> {
+) -> Result<Prepared, WalkError> {
     let selected = crate::content::launch_value("THRUM_SCENE");
     if selected.as_deref() != Ok(walk.scene()) {
-        return Err(format!("the walk needs THRUM_SCENE={}", walk.scene()));
+        return Err(WalkError::Scene(walk.scene()));
     }
     let route = walk
         .route()
@@ -114,13 +143,16 @@ pub async fn prepare(
     let (device, queue, capabilities) = device;
     let mut host = setup.prepare(device, queue, capabilities, config).await?;
     host.source_mut().alongside = beside;
-    let stats = crate::attach_cooked_scene(&mut host)?.ok_or("the walk needs a cooked scene")?;
+    let stats =
+        crate::attach_cooked_scene(&mut host)?.ok_or(WalkError::Content("a cooked scene"))?;
     host.world_mut().pause()?;
     await_drawn_on_surface(&mut host, &stats, Drawn::Generation(1), surface)
         .map_err(|error| error.to_string())?;
     host.world_mut().resume(Duration::ZERO)?;
     let route = if let Some(text) = route {
-        let camera = host.scene_camera().ok_or("the route needs a camera")?;
+        let camera = host
+            .scene_camera()
+            .ok_or(WalkError::Content("a scene camera"))?;
         let hz = thrum_core::ClockConfig::default().tick_hz.get();
         let route = CameraRoute::parse_long_capture(&text, camera, hz)
             .map_err(|error| error.to_string())?;
@@ -188,7 +220,7 @@ impl Prepared {
     ///
     /// # Errors
     /// A camera or route the scene refuses.
-    pub fn place(&mut self, tick: u64) -> Result<(), String> {
+    pub fn place(&mut self, tick: u64) -> Result<(), WalkError> {
         if self.walk != Walk::Forest {
             if self.host.world().tick() + 1 == self.origin
                 && let Some(route) = self.route.take()
@@ -205,7 +237,7 @@ impl Prepared {
         let (eye, pitch, yaw) = crate::vegetation::walk::route(seconds);
         crate::host::set_haze_eye(&mut self.host, eye, false)?;
         self.host.set_camera_pitch(pitch)?;
-        self.host.set_camera_yaw(yaw)
+        Ok(self.host.set_camera_yaw(yaw)?)
     }
 
     /// Eye, pitch and yaw of the frame just drawn at `tick` and `alpha`.

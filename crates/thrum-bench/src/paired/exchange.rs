@@ -8,7 +8,6 @@
 //! not use this crate.
 
 use std::{
-    ffi::OsString,
     fmt,
     io::{self, BufRead, BufReader, Write},
     path::PathBuf,
@@ -208,7 +207,7 @@ pub struct Launcher {
     /// What the program was built from, for the report.
     pub build: String,
     /// The program and its arguments.
-    pub command: Vec<OsString>,
+    pub command: Vec<String>,
     /// Folder it runs in.
     pub folder: PathBuf,
     /// Variables set on top of the driver's own.
