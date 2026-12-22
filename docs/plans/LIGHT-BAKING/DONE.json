@@ -156,8 +156,8 @@
           "statement": "The panel lights the corner without visible seams, leaks or lost contact detail on repeated builds. Record: offline CPU previews sampled from independent fresh products at the chosen sample count, alongside the same scene lit directly from the snapshot without a lightmap and a higher-sample diagnostic. Match views, scene time and exposure. Include sample counts, elapsed bake time under the observed load, peak scratch use and product bytes for the runs.",
           "inspect": "With the Sun down, view the room at player height, then follow a short sequence past the corner. Compare the builds side by side and inspect native-size crops across a chart join on a continuous surface, the foot of a prop and both sides of a sealed partition. 1. Does the whole room read as a convincingly panel-lit game interior at the shipped-game bar? 2. Does colour from the wall fall off smoothly across the sheltered floor, with the contact shadow still distinct? 3. Is the chart join invisible, with no streak of light on the dark side of the partition? 4. Does normal detail stay legible as the panel leaves the view, with the tint anchored to the room? 5. Do both builds keep that appearance without visible changes in grain, blotches or brightness?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-5-preview-report.md",
           "verdict": "fail",
           "review": ".orchestrate/evidence/LIGHT-BAKING/WP3-review.md"
         }

@@ -14,6 +14,8 @@ use thrum_lightbake::{
     WorkerMode,
 };
 
+use crate::job::JobScratch;
+
 fn worker_binary() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_thrum-lightbake-worker"))
 }
@@ -225,7 +227,7 @@ fn off_view_uncharted_blocker_cuts_and_restores_visibility() {
 
 #[test]
 fn missing_blocker_geometry_fails_job_without_publishing_product() {
-    let scratch_dir = thrum_test_support::Scratch::new("wp3-1-missing-blocker");
+    let scratch_dir = JobScratch::new("wp3-1-missing-blocker");
     let store_root = scratch_dir.join("bake-store");
     let rev = ContentHash::of(b"wp3-1-missing");
 

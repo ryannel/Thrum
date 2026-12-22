@@ -4597,6 +4597,7 @@ thrum-lightbake::it	job::worker_reads_snapshot_bytes_after_source_files_are_edit
 thrum-lightbake::it	job::crashed_worker_exit_status_persists_across_repeated_reordered_and_out_of_process_queries	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::out_of_process_cancel_escalates_to_sigkill_on_wedged_worker_after_caller_exits	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::pending_job_starts_and_publishes_after_running_job_finishes_and_can_be_cancelled	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	job::request_names_its_revision_before_the_worker_starts	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	coverage::breakable_surface_on_bounce_excludes_only_indirect_before_breaking	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
 thrum-lightbake::it	coverage::coverage_record_round_trips_scene_revision_terms_and_paths	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
 thrum-lightbake::it	coverage::openable_door_on_direct_path_excludes_only_direct_before_any_change	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
@@ -4625,6 +4626,10 @@ thrum-lightbake::it	transport::multi_bounce_path_reaches_around_successive_corne
 thrum-lightbake::it	transport::fixed_lamp_is_credited_separately_and_carried_lamp_is_excluded	cpu	workspace	crates/thrum-lightbake/tests/transport.rs
 thrum-lightbake::it	lightmap::directional_sh_per_instance_regions_baked_vs_hybrid_and_invalidation	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
 thrum-lightbake::it	lightmap::denoising_reduces_variance_and_adjacent_chart_edits_never_bleed_through_denoise_or_mips	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap::charts_that_meet_agree_on_the_light_at_their_shared_edge	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap::independent_bakes_of_soft_light_agree	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap::floor_under_a_solid_prop_does_not_darken_the_floor_beside_it	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
+thrum-lightbake::it	lightmap::hidden_texel_between_light_and_shade_follows_the_shade	cpu	workspace	crates/thrum-lightbake/tests/lightmap.rs
 thrum-lightbake::it	lightmap_job::real_worker_yields_on_all_seven_foreground_signals_without_exposing_partial_lightmap	cpu	workspace	crates/thrum-lightbake/tests/lightmap_job.rs
 thrum-lightbake::it	lightmap_job::superseded_paused_job_cannot_become_current_when_released	cpu	workspace	crates/thrum-lightbake/tests/lightmap_job.rs
 thrum-cook	sheet::sdk::tests::sheet_groups_default_512_mib_limit_splits_large_sheets_into_two	cpu	workspace	crates/thrum-cook/src/sheet/sdk.rs

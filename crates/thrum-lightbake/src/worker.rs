@@ -163,6 +163,10 @@ fn mark_terminal_cancelled(spec: &JobSpec, status_path: &Path) {
     drop(write_json_atomic(status_path, &record));
 }
 
+/// Hand the scene's running slot to its pending job, returning that job's folder.
+///
+/// With nothing to promote, the scene's record is left as it is. Its readers already look past a job
+/// that has ended, and writing back the copy read here could undo a request made in the meantime.
 fn promote_pending_job(finished_spec: &JobSpec) -> Result<Option<PathBuf>, BakeError> {
     let latest_path = finished_spec
         .store_root
@@ -183,14 +187,6 @@ fn promote_pending_job(finished_spec: &JobSpec) -> Result<Option<PathBuf>, BakeE
                 st.last_heartbeat_ms = now_ms();
                 drop(write_json_atomic(&next_status_path, &st));
             }
-            if queue
-                .running
-                .as_ref()
-                .is_some_and(|r| r.job_id == finished_spec.job_id)
-            {
-                queue.running = None;
-            }
-            write_json_atomic(&latest_path, &queue)?;
             return Ok(None);
         }
 
@@ -210,14 +206,6 @@ fn promote_pending_job(finished_spec: &JobSpec) -> Result<Option<PathBuf>, BakeE
         return Ok(Some(next_job_dir));
     }
 
-    if queue
-        .running
-        .as_ref()
-        .is_some_and(|r| r.job_id == finished_spec.job_id)
-    {
-        queue.running = None;
-        write_json_atomic(&latest_path, &queue)?;
-    }
     Ok(None)
 }
 

@@ -14,15 +14,19 @@ use thrum_lightbake::{
 
 /// Wrapper around [`thrum_test_support::Scratch`] that waits for detached test supervisors
 /// to finish writing their final `latest.json` before removing the temporary bake store.
-struct JobScratch(thrum_test_support::Scratch);
+pub(crate) struct JobScratch(thrum_test_support::Scratch);
 
 impl JobScratch {
-    fn new(prefix: &str) -> Self {
+    pub(crate) fn new(prefix: &str) -> Self {
         Self(thrum_test_support::Scratch::new(prefix))
     }
 
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         self.0.path()
+    }
+
+    pub(crate) fn join(&self, relative: impl AsRef<Path>) -> PathBuf {
+        self.0.join(relative)
     }
 }
 
@@ -832,5 +836,40 @@ fn worker_reads_snapshot_bytes_after_source_files_are_edited() {
             .get("materials/wall.ron")
             .map(String::as_str),
         Some(ContentHash::of(original_mat).to_hex().as_str())
+    );
+}
+
+#[test]
+fn request_names_its_revision_before_the_worker_starts() {
+    let dir = JobScratch::new("lightbake-revision-first");
+    let service = test_service(dir.path());
+    let request = |metadata: &[u8]| BakeRequest {
+        input: SceneInput::new("gallery", "wp1-v1").with_metadata(metadata),
+        scratch_allowance_bytes: None,
+        worker_mode: WorkerMode::Complete {
+            delay_ms: 0,
+            chunks: 1,
+            chunk_bytes: 64,
+        },
+    };
+    let first = service.request(request(b"rev-1")).expect("first request");
+    wait_for_status(&service, &first, Duration::from_secs(5), |s| {
+        s.state == JobState::Completed
+    });
+    assert!(service.current_product("gallery").expect("read").is_some());
+
+    // A worker that can't start stops the request at the moment it would have started. By then the
+    // edited scene must already be the latest, or a quick worker would take itself for superseded.
+    let without_worker = BakeService::new(BakeConfig {
+        store_root: dir.path().join("bake-store"),
+        worker_binary: dir.path().join("no-such-worker"),
+        default_scratch_allowance_bytes: 64 * 1024,
+        default_chunk_bytes: 4096,
+    })
+    .expect("construct bake service");
+    assert!(without_worker.request(request(b"rev-2")).is_err());
+    assert!(
+        service.current_product("gallery").expect("read").is_none(),
+        "the first revision must no longer be the scene's latest"
     );
 }

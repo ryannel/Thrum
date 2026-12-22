@@ -15,6 +15,8 @@ use thrum_lightbake::{
     SceneBakePolicy, SceneInput, SceneLightingDecl, SourceKind, WorkerMode,
 };
 
+use crate::job::JobScratch;
+
 fn worker_binary() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_thrum-lightbake-worker"))
 }
@@ -59,7 +61,7 @@ fn write_gltf_quad(dir: &Path, name: &str, size: f32) {
 }
 
 fn prepare_chunked_scene(
-    scratch: &thrum_test_support::Scratch,
+    scratch: &JobScratch,
     scene_id: &str,
     lamp_intensity: [f32; 3],
 ) -> SceneInput {
@@ -180,7 +182,7 @@ fn prepare_chunked_scene(
 
 #[test]
 fn real_worker_yields_on_all_seven_foreground_signals_without_exposing_partial_lightmap() {
-    let scratch = thrum_test_support::Scratch::new("wp3-4-yield");
+    let scratch = JobScratch::new("wp3-4-yield");
     let service = BakeService::new(BakeConfig {
         store_root: scratch.join("bake-store"),
         worker_binary: worker_binary(),
@@ -284,7 +286,7 @@ fn real_worker_yields_on_all_seven_foreground_signals_without_exposing_partial_l
 
 #[test]
 fn superseded_paused_job_cannot_become_current_when_released() {
-    let scratch = thrum_test_support::Scratch::new("wp3-4-supersede");
+    let scratch = JobScratch::new("wp3-4-supersede");
     let service = BakeService::new(BakeConfig {
         store_root: scratch.join("bake-store"),
         worker_binary: worker_binary(),

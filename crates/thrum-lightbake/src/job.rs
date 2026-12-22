@@ -468,6 +468,16 @@ impl BakeService {
         };
         write_json_atomic(&job_dir.join("status.json"), &initial_status)?;
 
+        // Name the new revision before the worker starts. A worker that still finds the previous one
+        // here takes itself for superseded and stops.
+        write_json_atomic(
+            &self.scene_latest_path(&scene_id),
+            &SceneQueueState {
+                latest_revision: revision_hex.clone(),
+                running: None,
+                pending: None,
+            },
+        )?;
         let supervisor_pid = self.spawn_supervisor(&job_dir)?;
         write_atomic(
             &job_dir.join("supervisor.pid"),

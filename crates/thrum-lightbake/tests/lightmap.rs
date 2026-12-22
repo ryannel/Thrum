@@ -19,6 +19,8 @@ use thrum_lightbake::{
     build_chart_isolated_mip_chain, denoise_atlas_chart_isolated,
 };
 
+use crate::job::JobScratch;
+
 fn worker_binary() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_thrum-lightbake-worker"))
 }
@@ -324,7 +326,7 @@ fn directional_sh_per_instance_regions_baked_vs_hybrid_and_invalidation() {
     let cooked_low = cook_two_instance_layout(4.0);
     let layout = LightmapLayout::open(&cooked_low.layout_bytes).expect("open layout");
 
-    let store_scratch = thrum_test_support::Scratch::new("wp3-3-bake-store");
+    let store_scratch = JobScratch::new("wp3-3-bake-store");
     let service = BakeService::new(BakeConfig {
         store_root: store_scratch.join("bake-store"),
         worker_binary: worker_binary(),
