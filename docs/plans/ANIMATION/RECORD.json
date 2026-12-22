@@ -18,7 +18,10 @@
       "output": 55926,
       "turns": 1
     },
-    "at": "2026-12-21T11:48:11Z"
+    "at": "2026-12-21T11:48:11Z",
+    "items_owed": [
+      "WP22"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -918,6 +921,17 @@
         "task": "The owner says \u201cOk fold this all into the orchestrator plan\u201d. Apply the 20 December creative development requests and de",
         "at": "2026-12-20T16:55:29Z"
       }
+    },
+    "WP22": {
+      "definitions": "a86e0597a8397afb23a421c0a006d91c1b3245d8fe564e82092315c7361adb2d",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan one small feature in ANIMATION that the owner's visual battery Codex session asked for and will build itself. The o",
+        "at": "2026-12-22T15:48:02Z"
+      },
+      "ends_stretch": true,
+      "label": "visual-battery"
     }
   },
   "tasks": [
@@ -968,11 +982,16 @@
     {
       "task": "Diagnose ANIMATION WP13. Its last review found something only a planner can settle: hands and standing leg sit off their source points through the first step (WP13.3): The item and quality bar want every point on its joint, to the millimetre, through both steps, but design mechanism 2 eases every change of clip. The step begins with a change from standing to walking, so joints drift from the new clip's samples for about 0.3 s: 35 mm at the lifting foot, 26 mm at a hand. A better fixture I tried put both feet at 0 mm and the hands at 11 mm, but the knees still reached 23 mm. Only a planner can say how close the points must be during a change of clip.. Its reviews, oldest first: .orchestrate/evidence/ANIMATION/WP13-review-1.md, .orchestrate/evidence/ANIMATION/WP13-review-2.md, .orchestrate/evidence/ANIMATION/WP13-review-3.md, .orchestrate/evidence/ANIMATION/WP13-review.md. What failed in each review: review 1 (2026-12-21): walk and gaze poses diverge from overlaid source samples and left foot shuffles mid-stance (WP13.3), new | review 2 (2026-12-21): right foot slides 0.395 m along the floor through the first of the two steps (WP13.3), new | review 3 (2026-12-22): hands and standing leg sit off their source points through the first step (WP13.3), new | review 4 (2026-12-22): hands and standing leg sit off their source points through the first step (WP13.3), repeated. A plan you keep ends with `KEEP ANIMATION WP13: ...`.\n\nFrom the lead: the project's bar is how a shipped high-end game looks. The owner has said that looking right matters more than matching a reference exactly, and that references are for finding faults, not for passing or failing work. A short eased change between clips is normal in such games, so judge the frames inside a clip change by how the body reads: no slide, pop, or limb visibly out of place. Keep the close match to the source for frames that play one clip, where it does catch a wrong cook. If you agree, change WP13.3 and its quality bar to say so, in terms a reviewer can apply without inventing a number. Whether today's build then meets the item is for the reviewer.",
       "at": "2026-12-22T01:49:26Z"
+    },
+    {
+      "task": "Plan one small feature in ANIMATION that the owner's visual battery Codex session asked for and will build itself. The owner, 22 December 2026: \"If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.\"\n\nWhat a player should see: a two-legged walker that comes to a long stop finishes its last step and settles into its standing pose, keeping a supporting foot planted throughout, with no slide or pop. A game can still hold a deliberate staggered stance. No new assets are needed.\n\nWhat the session found, for you to check: in .orchestrate/evidence/CLOUDS/visual-rounds/player-01/watch.html#trail/metal/960, over 10 to 22 s on either backend, the walker stops crouched, stands up and crouches again with the same stride frozen for ten seconds. Both feet stay locked from tick 635 to 1278. At tick 960 the pose before grounding has the ankles abreast; after grounding one is 30.3 cm ahead. The lock follows the design's section 3, since both clips stay in contact and neither leg overreaches. Releasing both feet at once would make them slide.\n\nWhat I found: no work package covers it. WP6 covers stopping, but through motion matching on a captured motion library that WP9 has yet to supply; this walker uses a locomotion set of clips. Check whether WP6 would still need this, and don't widen WP6.\n\nSettle the behaviour in the design, including when a held foot is stale, which foot steps first, slopes, a new move starting mid-settle, and four-legged bodies, which should look as they do now. Write one work package with items proved on Metal and in Chrome WebGPU, judged as a whole in motion at 1x against a shipped game. The player impact is modest, so keep the work and its proof small. Mark it as built by that Codex session, not by orchestrate's builders, and name its ID in your summary so I can hold it. Leave other work packages and their items as they are.",
+      "at": "2026-12-22T15:48:02Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T01:49:26Z"
+    "at": "2026-12-22T15:48:02Z"
   },
   "design_history": [
     {
