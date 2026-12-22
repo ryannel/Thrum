@@ -137,14 +137,16 @@ impl SheetSpec {
                             let r = self
                                 .seed
                                 .wrapping_mul(11)
-                                .wrapping_add((cell_idx * 37) as u8)
+                                .wrapping_add((cell_idx * 37).to_le_bytes()[0])
                                 .wrapping_add((x & 0x1f) as u8);
                             let g = self
                                 .seed
                                 .wrapping_mul(7)
                                 .wrapping_add((y & 0x3f) as u8)
                                 .wrapping_add(40);
-                            let b = (cell_idx * 53).wrapping_add(u32::from(self.seed) * 13) as u8;
+                            let b = (cell_idx * 53)
+                                .wrapping_add(u32::from(self.seed) * 13)
+                                .to_le_bytes()[0];
                             Rgba([r, g, b, 255])
                         };
                         image.put_pixel(cx * self.grid.0 + x, cy * self.grid.1 + y, pixel);
@@ -200,7 +202,7 @@ fn twenty_four_sheets(kind_unit: impl Fn(usize) -> (&'static str, f32)) -> Vec<S
                 frames,
                 clips,
                 tiles,
-                seed: (i + 1) as u8,
+                seed: u8::try_from(i + 1).expect("24 sheet seeds fit u8"),
             }
         })
         .collect()
@@ -434,7 +436,7 @@ fn sheet_groups_changed_image_recooks_its_group_and_keeps_catalog() {
 
     let mut cooker = scratch.cooker();
     let first = cooker.cook_all().expect("first cook");
-    assert!(first.failed.is_empty());
+    assert!(first.failed.is_empty(), "failures: {:?}", first.failed);
     let (catalog_before, valid_before) =
         thrum_cook::sdk_catalog(&scratch.assets()).expect("catalog before");
     assert!(valid_before);

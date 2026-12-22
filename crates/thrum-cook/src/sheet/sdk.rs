@@ -487,6 +487,12 @@ pub(crate) fn prepare_group(
     inputs: &[(PathBuf, Vec<u8>)],
     byte_limit: u64,
 ) -> Result<PreparedSheet, CookError> {
+    struct PendingSheet {
+        sheet_name: String,
+        image_name: String,
+        sheet: Sheet,
+        image: image::RgbaImage,
+    }
     let mut rons = Vec::new();
     let mut pngs = BTreeMap::new();
     for (path, bytes) in inputs {
@@ -509,12 +515,6 @@ pub(crate) fn prepare_group(
         pivots: BTreeMap::new(),
         tiles: BTreeSet::new(),
     };
-    struct PendingSheet {
-        sheet_name: String,
-        image_name: String,
-        sheet: Sheet,
-        image: image::RgbaImage,
-    }
     let mut pending = Vec::with_capacity(rons.len());
     for (ron_path, bytes) in rons {
         let text = std::str::from_utf8(bytes).map_err(|error| invalid(error.to_string()))?;

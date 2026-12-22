@@ -45,8 +45,6 @@ impl ScratchGame {
         catalog
     }
 
-    fn generate_lockfile(&self) {}
-
     fn run_thrum(&self, args: &[&str]) -> (bool, String, String) {
         let root = &self.0.0;
         let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/bin");
@@ -106,7 +104,13 @@ fn populate_24_sheets(game: &ScratchGame) {
                 ),
             )
         };
-        game.write_sheet(&name, grid, cols, &ron, (i + 1) as u8);
+        game.write_sheet(
+            &name,
+            grid,
+            cols,
+            &ron,
+            u8::try_from(i + 1).expect("24 seeds fit u8"),
+        );
     }
 }
 
@@ -161,16 +165,15 @@ fn catalog_matches_pre_grouping_names_and_stays_unchanged_on_image_edit() {
 fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
     let game = ScratchGame::new("over-limit");
     // 8 sheets with 8 distinct units -> 8 products > 7 scene slots.
-    for i in 0..8 {
+    for i in 0_u8..8 {
         let name = format!("s{i:02}");
         let unit = 10 + i;
         let kind = if i < 6 { "Pixel" } else { "Smooth" };
         let ron =
             format!("Sheet(grid: (16, 16), unit: {unit}.0, kind: {kind}, frames: [\"idle\"])\n");
-        game.write_sheet(&name, (16, 16), 1, &ron, (i + 1) as u8);
+        game.write_sheet(&name, (16, 16), 1, &ron, i + 1);
     }
     game.write_catalog();
-    game.generate_lockfile();
 
     let (ok, _, check_err) = game.run_thrum(&["check"]);
     assert!(!ok, "thrum check must refuse 8 slots");
@@ -231,7 +234,6 @@ fn check_within_slots_reports_slot_fill_in_text_and_json() {
     fs::write(game.0.0.join("use-test-host"), b"1").expect("enable test host fixture");
     populate_24_sheets(&game);
     game.write_catalog();
-    game.generate_lockfile();
 
     let (ok, stdout, stderr) = game.run_thrum(&["check"]);
     assert!(
