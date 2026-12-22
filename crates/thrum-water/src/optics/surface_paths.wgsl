@@ -112,7 +112,8 @@ fn water_optical_paths(
             }
         }
     }
-    var thickness = depth / max(0.08, -refracted_ray.y);
+    let column_length = depth / max(0.08, -refracted_ray.y);
+    var thickness = column_length;
     var descent = depth;
     var behind = vec3(0.0);
     var moved = empty_hit();
@@ -162,6 +163,7 @@ fn water_optical_paths(
             }
         }
     }
+    var bed_support = 1.0;
     if through.distance > 0.0 {
         thickness = length(through.point - world);
         let down = max(0.0, world.y - through.point.y);
@@ -175,6 +177,20 @@ fn water_optical_paths(
             behind = mix(behind, moved_light, weight);
             thickness = mix(thickness, length(moved.point - world), weight);
             descent = mix(descent, moved_down, weight);
+        }
+        if !body_hit && !hollow_surface {
+            // Across a wave the incident pixel can see through a crest
+            // to dry ground. Ease out the bed and its optical path together
+            // as that ray goes level, ending at the gather's 5 mm limit.
+            // Both hits are on the incident ray. Subtracting separately
+            // unprojected heights loses the drop in a distant, narrow view.
+            let run = max(0.0, straight.distance - surface_distance);
+            bed_support = smoothstep(-0.005, 0.08 * run, v.y * run);
+            if !PLUNGING_SURF {
+                behind *= bed_support;
+                thickness = mix(column_length, thickness, bed_support);
+                descent = mix(depth, descent, bed_support);
+            }
         }
     }
     var transmission = exp(-optics.extinction_sight.xyz * thickness);
@@ -196,7 +212,7 @@ fn water_optical_paths(
         // the refracted ray on both sides of the horizon.
         let sight = optics.extinction_sight.w;
         let near = 1.0 - smoothstep(0.5 * sight, sight, thickness);
-        let footprint = smoothstep(0.12,0.82,n.y) * downward * near * f32(through.distance>0.0);
+        let footprint = smoothstep(0.12,0.82,n.y) * downward * near * bed_support * f32(through.distance>0.0);
         let deep = column_scatter(c, k, max(0.08,-refracted_ray.y), vec3(0.), vec3(0.));
         transmission *= footprint;
         scatter = mix(deep, scatter, footprint);

@@ -253,6 +253,42 @@ fn run(opened: &thrum_test_support::Opened) {
         "active falling margin and submerged points: {margin_samples}, {submerged_samples}"
     );
     compare(&points, &output, &expected, slope_wrong, exposure_wrong);
+    check_puddle_contact(opened, &mut field, &classes, hollows);
+}
+
+// Probe the same wet slope on either side of the waterline in the dish.
+// The optical underlay can show through the sheet's feathered edge without
+// putting any ground water back into the submerged point's account.
+fn check_puddle_contact(
+    opened: &thrum_test_support::Opened,
+    field: &mut WetGround,
+    classes: &[gpu_ground::GroundClass; 1],
+    mut hollows: Vec<HollowWetness>,
+) {
+    hollows.fill(HollowWetness {
+        level: 0.015,
+        mark: 0.015,
+        ..HollowWetness::default()
+    });
+    let points =
+        [0.016, 0.0149, 0.008, 0.002].map(|y| [[1.15, y, 0.95, 0.0], [0.0, 1.0, 0.0, 0.0]]);
+    for share in [0.6, 0.0] {
+        let stores = [[[share * classes[0].relief, 1.0]; 3]];
+        assert!(field.publish(classes, &stores, &hollows));
+        let wet = PreparedWetness::new(&opened.device, &opened.queue, &field.provider())
+            .expect("puddle contact");
+        let answers = probe(opened, &wet, &points);
+        for (i, [material, film, _]) in answers.iter().enumerate() {
+            let expected = if i == 3 { 0.0 } else { share };
+            assert!(
+                (film[2] - expected).abs() < 1e-5,
+                "contact {i}, film {film:?}, expected {expected}"
+            );
+            if i > 0 {
+                assert!(material[1] == 0.0 && material[2] == 0.0 && film[1] == 0.0);
+            }
+        }
+    }
 }
 
 #[expect(

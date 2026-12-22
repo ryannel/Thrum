@@ -193,7 +193,11 @@ fn ground_wetness_footprint(point: vec3<f32>, normal: vec3<f32>, footprint: f32)
     let height = point.y - datum;
     let pit = cell.w - datum;
     if hollow.x > pit && height < hollow.x {
-        return GroundWetness(1.0, 0.0, 0.0, class_index, resolved_film);
+        // The film pass precedes the puddle. Keep its sheen behind the
+        // partly covered edge up to the maximum width in hollows_contact.
+        // Point samples and the submerged water account still have no film.
+        let contact = select(0.0, cover, footprint > 0.0 && hollow.x - height < 0.009);
+        return GroundWetness(1.0, 0.0, contact, class_index, resolved_film);
     }
     let margin = select(0.0, wet_band(height - hollow.x, hollow.z), hollow.z > 0.0);
     if hollow.y > pit && height < hollow.y {

@@ -2657,6 +2657,11 @@ at the same displayed level. A diagonal must have a wet path around the corner. 
 edges in the label word so the rest of the sheet keeps one material lookup. Bed, levels, drainage and
 the query keep the exact labels.
 
+**Puddle edges.** The film is drawn before the puddle, which grades its coverage over up to 9 mm of
+water at the contact. Within that width keep the adjacent ground's film response under the graded
+sheet. Only the uncovered fraction shows it. The material and point query still read full pores and
+zero surface store under water.
+
 **Light down the water column.** The refracted path starts at the surface.
 With length `s`, depth gain `z` and `m = z/s`, water sees the incident light
 fade as `exp(−K m x)` at position `x` along the path. Light scattered there
@@ -2839,6 +2844,10 @@ neither as `L_env`.
 *The scene through the water.* A refracted ray that met no registered body reads the copy at its own pixel, moved
 by the surface's slope in proportion to the thickness, and keeps the unmoved pixel when the moved one is nearer
 than the water. The bed is then `L_behind`, by the same conversion as a body's.
+At a crest the incident ray can look horizontally across the water to dry scenery. Below the same 0.08
+downward component used to bound the column length, ease from the gathered bed to the column without a
+hit. The bed light, path length and descent reach that limit together at the gather's 5 mm tolerance.
+Plunging surf uses its existing deep column there. Traced bodies and puddles retain their contact paths.
 
 **What the gather holds.** The scene target does not hold radiance. The forward pass wrote
 `(T_c · L_body + S_c) · E` there, where `(T_c, S_c)` is its aerial transport from the camera to the body and `E`

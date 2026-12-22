@@ -26,7 +26,64 @@ fn see_through_water_gathers_a_submerged_panel_without_reflections() {
     let opaque = render(false);
     let transparent = render(true);
     assert!(transparent.iter().zip(&opaque).any(|(a, b)| a[0] > b[0] + 0.05));
+    grazing_transmission(&gpu);
 }
+}
+
+// A rising wave puts the horizon in the middle of the water. A bright panel
+// behind it lets us follow the end of the gathered path without tone mapping.
+#[cfg(target_os = "macos")]
+fn grazing_transmission(gpu: &thrum_test_support::Gpu) {
+    use support::optics::{Panel, Rig, attach, camera, sun, water_with_spectrum};
+    use thrum_sea_model::{Cascade, Component, Spectrum};
+    use thrum_water::{Optics, OpticsPaths, Profile};
+
+    let view = camera([0., 0.1, 0.], [0., 0.1, 5.], 0.7, 1. / 16384.);
+    let panel = Panel {
+        centre: [0., 0., 4.],
+        half_size: [2., 1., 0.05],
+        radiant: true,
+    };
+    let spectrum = Spectrum {
+        long: vec![Component {
+            wave_vector: [0., 0.3],
+            amplitude: 1.0,
+            phase: -std::f64::consts::FRAC_PI_2,
+        }],
+        cascades: [160., 37., 9.].map(|l| Cascade::new(l, &[]).expect("empty band")),
+        tail_slope_variance: 0.,
+    };
+    let optics = Optics {
+        paths: OpticsPaths {
+            see_through: true,
+            ..OpticsPaths::default()
+        },
+        ..Optics::default()
+    };
+    let water = water_with_spectrum(
+        Some((-4., [-32.; 2], 64.)),
+        Profile {
+            optics: Some(optics),
+            ..Profile::default()
+        },
+        spectrum,
+    );
+    let mut rig = Rig::with_extent(gpu, &view, sun(7., 0.000_01), &[panel], None, [257, 145]);
+    attach(&mut rig, water);
+    let (_, pixels) = rig.scene_colour();
+    let column = (66..=94)
+        .map(|row| pixels[row * 257 + 128][0])
+        .collect::<Vec<_>>();
+    let step = column
+        .windows(2)
+        .map(|w| (w[1] - w[0]).abs())
+        .fold(0., f32::max);
+    let gain = column[28] - column[0];
+    assert!(gain > 0.1, "lost the submerged panel, gain {gain}");
+    assert!(
+        step < gain * 0.20,
+        "horizon step {step} of panel gain {gain}"
+    );
 }
 
 thrum_test_support::macos_gpu_test! {
