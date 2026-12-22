@@ -747,7 +747,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.1.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.1.log (3/3 pass at 0cf2d7055)",
           "verdict": "",
           "review": ""
         },
@@ -769,7 +769,7 @@
             "rust-toolchain.toml"
           ],
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.2.log",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.2.log (3/3 pass at 0cf2d7055)",
           "verdict": "",
           "review": ""
         },
@@ -778,8 +778,8 @@
           "statement": "In the clearing, on the Mac, the cooked human rig rises from a chair, takes two planted steps, stops and looks at a marker, matching the source's joint samples drawn in the same frames whenever one clip plays after any change of clip has settled, and easing smoothly across each change of clip.",
           "inspect": "From a T2 `fixed` sequence of the chair rise, the two steps, the stop and the gaze, seen from the side and from three-quarters front, with the source's joint sample points drawn: 1. Seen whole, does the figure rise, step off, take two steps, stop and turn to the marker as one continuous body on planted feet, as in the game reference, with no slide, pop or limb visibly out of place? 2. On every frame at a sampled clip time once any change of clip has settled \u2014 through the chair rise, the steps after the start from standing has settled, and the gaze after the change into it has settled \u2014 does each sample point sit on its joint? 3. Across each eased change between clips, does the body move smoothly from the old pose into the new one with no pop, freeze or limb visibly out of place, even where the overlaid points already show the new clip's un-eased pose? 4. Does each planted foot stay where it was put down until it lifts, and does each stepping foot leave the floor cleanly rather than sliding along it? 5. Does the body cover the ground the feet step over, once? 6. Does the head turn to the marker without the neck twisting past what the source shows? 7. Is the skin free of collapsed or spiking vertices at the shoulders, hips and knees?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.3.md; .orchestrate/evidence/ANIMATION/WP13/joint-and-foot-probe.log; .orchestrate/evidence/ANIMATION/WP13/mac-metal/side-fixed-sheet.png; .orchestrate/evidence/ANIMATION/WP13/mac-metal/front34-fixed-sheet.png; .orchestrate/evidence/ANIMATION/WP13/mac-metal/step1-closeup-side.png (20 T2 fixed frames in both views on Metal at 0cf2d7055, 7/7 pass)",
           "verdict": "",
           "review": ""
         }
