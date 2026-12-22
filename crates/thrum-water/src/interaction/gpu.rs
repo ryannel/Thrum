@@ -323,7 +323,16 @@ impl Interaction {
         })
     }
 
-    pub(crate) fn lens_source(enabled: bool) -> &'static str {
+    pub(crate) fn surface_source(wake: bool, history: bool, rivers: bool) -> String {
+        let mut source = Self::sample_source(3, 7, 8, wake);
+        source.push_str(Self::history_source(wake && history));
+        if rivers {
+            source.push_str(Self::lens_source(wake));
+        }
+        source
+    }
+
+    fn lens_source(enabled: bool) -> &'static str {
         if enabled {
             include_str!("lens.wgsl")
         } else {
@@ -331,7 +340,7 @@ impl Interaction {
         }
     }
 
-    pub(crate) fn history_source(enabled: bool) -> &'static str {
+    fn history_source(enabled: bool) -> &'static str {
         if enabled {
             include_str!("history.wgsl")
         } else {
