@@ -308,7 +308,43 @@
         "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 1 Mus",
         "at": "2026-12-22T04:20:41Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "0a35233f5531abf49ecaa0d294d2a38117dfd634",
+        "checked": "a7cf1458904522bceea18a12914c24205d0ebadd",
+        "at": "2026-12-22T19:14:09Z",
+        "reused": [
+          "WP4.1",
+          "WP4.2",
+          "WP4.3",
+          "WP4.4",
+          "WP4.5",
+          "WP4.6",
+          "WP4.7"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 132780,
+          "cached": 2038126,
+          "output": 10562,
+          "cost_usd": 1.680953,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 132780,
+          "cached": 2038126,
+          "output": 10562,
+          "cost_usd": 1.680953,
+          "turns": 1
+        }
+      }
     },
     "WP5": {
       "definitions": "fa3521ff6bca6f3d758b6956ace26f2eeb4e2c13142f6131dcbcefec916dd0d4",

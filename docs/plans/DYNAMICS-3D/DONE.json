@@ -264,7 +264,7 @@
     {
       "id": "WP4",
       "name": "Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Box2D 3's soft-step contacts and Jolt's 3D manifolds: up to four feature-identified contact points across spheres, capsules, cuboids, triangles and terrain, analytic velocity and impulse agreement on head-on impacts, steady awake rest and slope friction without early sleep, pair-aggregated contact and sensor events across part and triangle seams, and bit-equal results across Mac, Chrome and the iPhone simulator.",
       "items": [
         {
