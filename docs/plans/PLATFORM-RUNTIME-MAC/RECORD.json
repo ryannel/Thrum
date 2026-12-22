@@ -22,7 +22,10 @@
       "cost_usd": 1.026333,
       "turns": 1
     },
-    "at": "2026-12-19T06:16:28Z"
+    "at": "2026-12-19T06:16:28Z",
+    "items_owed": [
+      "WP23"
+    ]
   },
   "work_packages": {
     "WP0": {
@@ -1538,6 +1541,15 @@
         "at": "2026-12-19T06:13:58Z"
       },
       "ends_stretch": true
+    },
+    "WP23": {
+      "definitions": "0cd8bc055ac104e6656587fb3766a736870df4a475e52f727aab688d02b05222",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Add one small work package: Thrum's window keeps its frame rate when the Mac is busy.",
+        "at": "2026-12-22T23:58:31Z"
+      }
     }
   },
   "tasks": [
@@ -1652,11 +1664,15 @@
     {
       "task": "The owner found the Mac's built-in display on most of the night. pmset's log for 18 Dec 22:00 to 19 Dec 06:40 shows the display on for about 5.5 of 8.5 hours. Each leased real-window run holds a no-display-sleep assertion (scripts/virtual_display.m, 'Thrum shared display lease'), and check scripts woke the panel about 180 times with caffeinate -u -t 3. After every wake or release, macOS waits its own 10-minute idle timer, so runs spread through the night kept the screen lit. The owner's rule (AGENTS.md) is to let the display sleep, holding it only for work that needs it and only for that run. The owner approved a work package, placed so it builds soon, that brings the display back to sleep. When the last lease or panel sitting ends and the owner has been idle for a few minutes, the display goes to sleep at once instead of after macOS's timer. Wakes happen only for runs that really need a drawing window, and overnight real-window runs are grouped to wake less often. Done means a night's pmset log shows the display off except while a run needs it, plus a short margin; runs' measurements are unchanged; it never sleeps the display while the owner is active, or while a lease or sitting holds it; and it changes no system setting. Fit it with WP14 (scoped holds) and WP18 and WP19 rather than duplicating them; the approach is yours. While a planner or builder holds a file this touches, say what to leave alone.",
       "at": "2026-12-19T06:13:58Z"
+    },
+    {
+      "task": "Add one small work package: Thrum's window keeps its frame rate when the Mac is busy.\n\nRiver Gun, a real game on Thrum, found that the thrum-render thread runs at macOS's default class. Beside compilers it fell to priority 20, encoding took 170 ms instead of 20, and the window ran at about 5 fps. Raising that thread to user-interactive gave a 16.7 ms median. See \"Running it\" in /Users/ryannel/Workspace/thrum-projects/thrum-demos/river-gun/ENGINE-FEEDBACK.md and `tools::hurry` in that repository. Thrum already sets this class for off-screen capture in crates/thrum-app/src/offscreen/thread_policy.rs, but I found no such call for the window's own thread. Check both.\n\nSettle which threads a frame waits on and what each should run at, what other leading engines do on Mac, whether the class should drop while the window is hidden or in the background, and how to prove it under a repeatable load without depending on how busy this Mac happens to be. An agent's background windows and long builds must not slow the owner's own foreground work more than they do now.\n\nThe owner's first release has a fixed list of 40 places in docs/plans/NORTH-STAR.md. Do not add this to it or change it. In your log, say how large the package is and whether River Bend needs it, so the owner can decide on a swap.",
+      "at": "2026-12-22T23:58:31Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-19T06:13:58Z"
+    "at": "2026-12-22T23:58:31Z"
   },
   "design_history": [
     {
