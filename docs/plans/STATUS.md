@@ -394,7 +394,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - LIGHTING assumes: lamps and glowing surfaces bounce light only where they are on screen. ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7). ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026. ([plan](LIGHTING/PLAN.md))
-- POST-PROCESS assumes: nothing here is on by default but the curve, which WP7 makes every new 3D scene's. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record. ([plan](POST-PROCESS/PLAN.md))
+- POST-PROCESS assumes: nothing here is on by default but the curve, which WP7 makes every new 3D scene's if its trial picks one. A scene names the stages it will use and a game sets their values, and whether the showcase turns any on is decided after WP6's record. ([plan](POST-PROCESS/PLAN.md))
 - POST-PROCESS assumes: every camera effect runs after MetalFX or TAAU, on the full-size picture, as Unreal and Unity run theirs. It costs more than blurring the smaller picture and keeps reconstruction clean. ([plan](POST-PROCESS/PLAN.md))
 - POST-PROCESS assumes: aperture and shutter shape blur and never brightness. Exposure stays the meter's. ([plan](POST-PROCESS/PLAN.md))
 - POST-PROCESS assumes: a game chooses what is in focus and blends its own looks between places. The engine has no post-process volumes and no autofocus. ([plan](POST-PROCESS/PLAN.md))
