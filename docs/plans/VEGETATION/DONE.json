@@ -455,7 +455,7 @@
     {
       "id": "WP14",
       "name": "Batch setup names and refuses unsupported detail normals",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "GATE-TIME:WP47",
         "TEST-SUPPORT:WP9",
