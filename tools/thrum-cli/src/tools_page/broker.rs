@@ -172,36 +172,39 @@ impl Broker {
             }
             return;
         }
-        let watch =
-            match request {
-                Some("watch_entity" | "watch_profile") => true,
-                Some(
-                    "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
-                    | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
-                    | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording"
-                    | "input" | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource"
-                    | "spawn" | "despawn" | "network" | "set_network" | "frame_costs",
-                ) => false,
-                Some(
-                    "take_reload_handoff" | "code_reload" | "reload_shader" | "reload_content",
-                ) if client == "reload" => false,
-                Some("stop") => {
-                    let key = self.routes.iter().find_map(|(&key, route)| {
-                        (route.client == client
-                            && route.watch
-                            && Some(route.id) == message["subscription"].as_u64())
-                        .then_some(key)
-                    });
-                    let Some(key) = key else { return };
-                    message["subscription"] = key.into();
-                    self.routes.remove(&key);
-                    false
-                }
-                _ => {
-                    self.reject(client, id, "Unsupported tools request");
-                    return;
-                }
-            };
+        let watch = match request {
+            Some("watch_entity" | "watch_profile") => true,
+            Some(
+                "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
+                | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
+                | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
+                | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"
+                | "despawn" | "network" | "set_network" | "frame_costs",
+            ) => false,
+            Some(
+                "take_reload_handoff"
+                | "code_reload"
+                | "reload_shader"
+                | "reload_effects"
+                | "reload_content",
+            ) if client == "reload" => false,
+            Some("stop") => {
+                let key = self.routes.iter().find_map(|(&key, route)| {
+                    (route.client == client
+                        && route.watch
+                        && Some(route.id) == message["subscription"].as_u64())
+                    .then_some(key)
+                });
+                let Some(key) = key else { return };
+                message["subscription"] = key.into();
+                self.routes.remove(&key);
+                false
+            }
+            _ => {
+                self.reject(client, id, "Unsupported tools request");
+                return;
+            }
+        };
         if !self.ready()
             || self.outgoing.len() >= MAX_REQUESTS
             || self

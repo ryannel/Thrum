@@ -91,6 +91,12 @@ impl AgentGame {
                 json!({"request":"reload_shader","shaders":shaders}),
             )?;
         }
+        if let Some(effects) = &live.native_effects {
+            request(
+                &replay.tools.bridge,
+                json!({"request":"reload_effects","effects":effects}),
+            )?;
+        }
         Ok(Some(replay))
     }
 }

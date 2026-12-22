@@ -284,6 +284,7 @@ impl Game {
             seed: 0,
             history_ticks: DEFAULT_HISTORY,
             settings_path: None,
+            effects_dir: None,
         }
     }
 
@@ -472,6 +473,10 @@ impl Game {
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
                 lighting: scene.lighting,
+                max_particles: scene
+                    .max_particles
+                    .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
+                has_max_particles: scene.max_particles.is_some(),
                 label: scene.label,
             })
             .collect();
@@ -498,7 +503,27 @@ impl Game {
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
-        // The SDK registers the mix for every game with sound.
+        let mut effects = self
+            .description
+            .rules_module
+            .and_then(|module| assets::Assets::load(module).ok())
+            .map(|assets| assets.effects)
+            .unwrap_or_default();
+        #[cfg(not(target_arch = "wasm32"))]
+        if effects.is_empty() {
+            let root = std::env::var_os("CARGO_MANIFEST_DIR")
+                .map(std::path::PathBuf::from)
+                .or_else(|| std::env::current_dir().ok());
+            if let Some(root) = root {
+                let assets_dir = root.join("assets");
+                if assets_dir.is_dir()
+                    && let Ok(loaded) = crate::frame::particle::load_effects_from_dir(&assets_dir)
+                {
+                    effects = loaded;
+                }
+            }
+        }
+        // The SDK registers the mix for every game with sound, and particle amount for games with effects.
         let mut local_settings = local_settings;
         let mix = crate::settings::Local::of::<crate::Mix>();
         if frames
@@ -507,6 +532,14 @@ impl Game {
             && !local_settings.iter().any(|local| local.kind == mix.kind)
         {
             local_settings.push(mix);
+        }
+        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        if (!effects.is_empty() || views.iter().any(|view| view.has_max_particles))
+            && !local_settings
+                .iter()
+                .any(|local| local.kind == particles_setting.kind)
+        {
+            local_settings.push(particles_setting);
         }
         let frame_columns: Vec<_> = frames
             .iter()
@@ -749,6 +782,7 @@ impl Game {
             history_ticks,
             frames,
             views,
+            effects,
             shown_scene: None,
             input_scene: None,
             test_picture_discarded: false,
@@ -978,6 +1012,7 @@ settings!(
 #[must_use]
 pub struct TestSetup {
     settings_path: Option<std::path::PathBuf>,
+    effects_dir: Option<std::path::PathBuf>,
     game: Game,
     seed: u64,
     history_ticks: NonZeroUsize,
@@ -1030,12 +1065,24 @@ impl TestSetup {
         self
     }
 
+    /// Load `*.effect.ron` files from `path` for a windowless test.
+    #[doc(hidden)]
+    pub fn __effects_dir(mut self, path: impl Into<std::path::PathBuf>) -> Self {
+        self.effects_dir = Some(path.into());
+        self
+    }
+
     #[doc = example!("Start this test with the configured fixtures.", "let setup = Game::new(\"Example\").scene(|_: &mut Scene| {}).test_setup();", "let _game = setup.start().unwrap();")]
     /// # Errors
     /// The description or its initial scene is invalid.
     pub fn start(self) -> Result<TestGame> {
         let first = (self.game.first)();
         let mut game = self.game.start(first, self.seed, self.history_ticks)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(dir) = self.effects_dir {
+            let loaded = crate::frame::particle::load_effects_from_dir(&dir)?;
+            game.install_effects(loaded)?;
+        }
         if let Some(path) = self.settings_path {
             // A player's bindings and look settings are kept beside the machine's settings.
             game.use_bindings_file(path.with_extension("bindings.json"));
@@ -1089,6 +1136,7 @@ pub struct TestGame {
     history_ticks: NonZeroUsize,
     frames: Vec<Vec<crate::frame::FrameCallback>>,
     views: Vec<screen::SceneView>,
+    pub(super) effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
     shown_scene: Option<u64>,
     input_scene: Option<u64>,
     test_picture_discarded: bool,
@@ -1130,6 +1178,43 @@ pub struct TestGame {
 }
 
 impl TestGame {
+    pub(super) fn install_effects(
+        &mut self,
+        effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
+    ) -> Result {
+        if effects.is_empty() {
+            return Ok(());
+        }
+        self.effects = effects;
+        let particles_setting = crate::settings::Local::of::<crate::frame::particle::Particles>();
+        if !self
+            .local_settings
+            .iter()
+            .any(|local| local.kind == particles_setting.kind)
+        {
+            self.local_settings.push(particles_setting);
+            particles_setting.install(&mut self.screen);
+        }
+        Ok(())
+    }
+
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(super) fn max_particle_capacity(&self) -> u32 {
+        if self.effects.is_empty() && !self.views.iter().any(|v| v.has_max_particles) {
+            return 0;
+        }
+        let max = self
+            .views
+            .iter()
+            .map(|v| v.max_particles)
+            .max()
+            .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES);
+        u32::try_from(max).unwrap_or(u32::MAX)
+    }
+
     /// Read the fixed collision and marks of the committed scene.
     ///
     /// ```

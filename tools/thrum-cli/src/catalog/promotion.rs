@@ -47,6 +47,7 @@ impl Progress {
 fn art(mut files: BTreeMap<PathBuf, ContentHash>) -> BTreeMap<PathBuf, ContentHash> {
     files.retain(|name, _| {
         !(super::is_shader(name)
+            || super::is_effect(name)
             || name.starts_with("content") && name.extension().is_some_and(|ext| ext == "ron"))
     });
     files

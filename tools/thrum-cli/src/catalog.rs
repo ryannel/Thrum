@@ -145,6 +145,7 @@ impl Assets {
         let store = output.join("store");
         let sources = files(&root)?;
         let has_shader = sources.iter().any(|path| is_shader(path));
+        let has_effects = sources.iter().any(|path| is_effect(path));
         let has_sheets = sources.iter().any(|path| {
             path.file_name()
                 .and_then(OsStr::to_str)
@@ -159,6 +160,7 @@ impl Assets {
         });
         if !has_sheets
             && !has_shader
+            && !has_effects
             && previous
                 .as_deref()
                 .is_none_or(|text| !text.starts_with(GENERATED) && !text.starts_with(LEGACY))
@@ -177,7 +179,7 @@ impl Assets {
                 held: None,
             });
         }
-        let inventory = if has_sheets || has_shader {
+        let inventory = if has_sheets || has_shader || has_effects {
             inventory(&root, json_mode)?
         } else {
             json!([])
@@ -196,6 +198,7 @@ impl Assets {
         // A game may name a WGSL-only asset with its own ShaderAsset
         // constant. Preserve hand-written art modules in those projects.
         let manual = !has_sheets
+            && !has_effects
             && previous
                 .as_deref()
                 .is_some_and(|s| !s.starts_with(GENERATED) && !s.starts_with(LEGACY));
@@ -578,6 +581,27 @@ pub(crate) fn is_shader(path: &Path) -> bool {
     path.extension().is_some_and(|ext| ext == "wgsl")
 }
 
+pub(crate) fn is_effect(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.ends_with(".effect.ron"))
+}
+
+pub(crate) fn effects(root: &Path, json_mode: bool) -> crate::Result<BTreeMap<String, Value>> {
+    let (catalog, valid) = thrum_cook::sdk_catalog(root)?;
+    let document: Value = serde_json::from_str(&catalog)?;
+    if !valid {
+        return Err(diagnostic(&document, json_mode).into());
+    }
+    let mut map = BTreeMap::new();
+    for record in document.as_array().into_iter().flatten() {
+        if let Some(name) = record["effect"].as_str() {
+            map.insert(name.to_owned(), record["spec"].clone());
+        }
+    }
+    Ok(map)
+}
+
 pub(crate) fn shaders(root: &Path, json_mode: bool) -> crate::Result<BTreeMap<String, String>> {
     let mut hooks = BTreeMap::new();
     for file in files(root)?.into_iter().filter(|file| is_shader(file)) {
@@ -792,6 +816,16 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
                     )?;
                 }
             }
+            continue;
+        }
+        if let Some(effect) = record["effect"].as_str() {
+            let (parent, name) = scope(&mut root, effect)?;
+            insert(
+                &mut parent.constants,
+                name,
+                "EffectAsset",
+                format!("{effect:?}"),
+            )?;
             continue;
         }
         if let Some(sound) = record["sound"].as_str() {

@@ -103,6 +103,7 @@ pub(crate) struct Definition {
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) lighting: Option<crate::Lighting2d>,
+    pub(crate) max_particles: Option<usize>,
     pub(crate) context: Option<crate::InputContext>,
 }
 
@@ -376,6 +377,18 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn lighting(&mut self, lighting: crate::Lighting2d) {
         self.definition.lighting = Some(lighting);
+    }
+
+    /// Set the maximum number of live particles this scene holds at once (4,096 by default).
+    /// Births past this limit are skipped and counted; no live particle is removed.
+    ///
+    /// ```
+    /// fn arena(scene: &mut thrum::Scene) {
+    ///     scene.max_particles(1_000);
+    /// }
+    /// ```
+    pub fn max_particles(&mut self, max: usize) {
+        self.definition.max_particles = Some(max);
     }
 
     /// Choose the input context at the first picture of this scene.

@@ -3,6 +3,7 @@ pub(crate) mod input;
 pub(crate) mod light;
 pub(crate) mod look;
 pub(crate) mod pad;
+pub(crate) mod particle;
 mod pose;
 mod request;
 pub(crate) mod shader;
@@ -908,6 +909,7 @@ pub(crate) struct ScreenState {
     pub(crate) match_saves: crate::save::params::ScreenSaveAccess,
     pub(crate) save_requests: RefCell<Vec<crate::save::params::SaveRequest>>,
     pub(crate) seconds: f32,
+    pub(crate) seconds_f64: f64,
     /// The last picture's two clocks, `thrum.time` and `thrum.scene_time` in its sprite shader.
     pub(crate) shader_clocks: [f32; 2],
     pub(crate) last_page: Option<(thrum_core::sim::SnapshotId, u64)>,

@@ -19,7 +19,7 @@
 pub mod art;
 pub mod rules;
 
-use rules::{Close, Figure, Lit, Storm, Street, Strike, Unlit};
+use rules::{Close, Effects, Figure, LampLit, Lit, Storm, Street, Strike, Unlit};
 use thrum::prelude::*;
 
 pub use art::{
@@ -64,7 +64,11 @@ pub fn game() -> Game {
     if option_env!("NIGHT_STREET_UNLIT").is_some() {
         game.scene(unlit)
     } else {
-        game.scene(street).scene(close).scene(lit).scene(unlit)
+        game.scene(street)
+            .scene(close)
+            .scene(lit)
+            .scene(unlit)
+            .scene(effects)
     }
 }
 
@@ -96,6 +100,58 @@ fn night<T: thrum::SceneType>(scene: &mut Scene<T>) {
 fn street(scene: &mut Scene<Street>) {
     night(scene);
     scene.each_frame(follow);
+}
+
+fn effects(scene: &mut Scene<Effects>) {
+    night(scene);
+    scene.each_frame(follow);
+    scene.each_frame(weather_and_impacts);
+}
+
+fn weather_and_impacts(
+    frame: Frame,
+    camera: Screen<'_, Camera2d>,
+    lit_events: Events<'_, LampLit>,
+    mut draw: Draw2d<'_>,
+) {
+    let t = frame.seconds();
+    let [cx, cy] = camera.centre();
+    // Smooth gust that shifts the rain's slant twice over 20 seconds:
+    // steady slight slant (-1.62 rad), first gust eastward (-1.22 rad around t=5..9s),
+    // return to near-vertical (-1.58 rad around t=10..13s), second gust westward (-1.94 rad around t=14..18s).
+    let smooth = |x: f32| {
+        let c = x.clamp(0.0, 1.0);
+        c * c * (3.0 - 2.0 * c)
+    };
+    let gust1 = smooth((t - 4.0) / 1.5) * (1.0 - smooth((t - 8.5) / 1.5));
+    let gust2 = smooth((t - 12.5) / 1.5) * (1.0 - smooth((t - 17.0) / 1.5));
+    let slant = -1.62 + 0.40 * gust1 - 0.34 * gust2;
+    // Shift emitter slightly upwind so the 36-unit-wide emitter always fills the 18-unit view.
+    let upwind = -(slant + std::f32::consts::FRAC_PI_2).tan() * 6.0;
+    let _ = draw
+        .emit(art::effects::RAIN, vec2(cx + upwind, cy + 6.5))
+        .direction(slant)
+        .key(1);
+
+    // Burst of glowing sparks on each of the three lamp hits.
+    for event in lit_events.read() {
+        draw.burst(art::effects::SPARKS, event.at);
+    }
+
+    // Fast mover crossing the view at 60 units a second with a continuous glowing tail.
+    let cycle = 4.5_f32;
+    let phase = t % cycle;
+    if phase < 0.5 {
+        let x = (cx - 12.0) + 60.0 * phase;
+        let y = cy + 1.8;
+        let _ = draw.emit(art::effects::TAIL, vec2(x, y)).key(2);
+        let _ = draw
+            .circle(vec2(x, y), 0.14)
+            .color(Color::rgb(0.8, 0.98, 1.0))
+            .glow(1.0)
+            .unlit()
+            .layer(6);
+    }
 }
 
 fn close(scene: &mut Scene<Close>) {

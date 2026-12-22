@@ -34,9 +34,10 @@ fn sparks(hits: Events<'_, Hit>, mut draw: Draw2d<'_>) {
 }
 ```
 
-An `EffectAsset` names the effect, so the tools and traces can tell one burst from another. Today every
-burst draws as the same small mark in the colour you give it; choose the colour and the time to tell
-effects apart.
+An `EffectAsset` names the effect, so the tools and traces can tell one burst from another. Without an
+effect file of that name, a burst draws as a single small mark in the colour you give it. To play
+many moving particles with gravity, drag, size and colour curves, save an `.effect.ron` file as
+[Play particle effects from files](#play-particle-effects-from-files) shows.
 
 ## Flash a sprite when it is hit
 
@@ -295,6 +296,111 @@ fn guides_draw_each_shape() -> Result {
     assert_eq!(shapes[0].rows, 1);
     assert!(matches!(shapes[1].kind, DrawnShapeKind::Ring));
     assert!(matches!(shapes[2].kind, DrawnShapeKind::Line { .. }));
+    Ok(())
+}
+```
+
+## Play particle effects from files
+
+A particle effect is a data file under `assets/effects/<name>.effect.ron`, named in `src/art.rs` as an
+`EffectAsset`. For example, `assets/effects/dust.effect.ron` becomes `art::effects::DUST`.
+
+```ron
+Effect(
+    count: 16,
+    from: Circle(0.15),
+    life: (0.25, 0.45),
+    speed: (1.5, 4.0),
+    direction: (0.0, 6.2831855),
+    gravity: (0.0, -9.8),
+    drag: 2.0,
+    size: [(0.0, 0.22), (1.0, 0.0)],
+    color: [
+        (0.0, (1.0, 0.9, 0.5, 1.0)),
+        (1.0, (1.0, 0.4, 0.1, 0.0)),
+    ],
+    glow: 0.4,
+    unlit: true,
+    layer: 2,
+)
+```
+
+An effect file may name `sprite` (`Frame("sheet/frame")`, `Frames(["sheet/a", "sheet/b"])` or
+`Clip("sheet/clip")`) — without it, each particle draws as the SDK's soft dot. `from` chooses where
+particles are born about the given place (`Point`, `Circle(radius)`, `Rect(width, height)` or
+`Line((x0, y0), (x1, y1))`). `life`, `speed`, `direction`, `spread` and `spin` are ranges `(min, max)`
+or single numbers; `gravity` and `drag` shape the closed-form path; `size` and `color` are keys over
+a life of `0.0` to `1.0` eased between; `glow`, `unlit` and `layer` work as on a drawn sprite; and
+`follows: true` keeps particles attached to the emitter's moving place. Saving a change to an effect
+file while the game runs updates the effect in the next picture.
+
+Play an effect two ways from a frame function:
+
+- `draw.burst(effect, at)` throws its `count` particles once and returns a `BurstDraw` with `color`,
+  `scale`, `direction`, `rate`, `unlit` and `lasting`.
+- `draw.emit(effect, at)` plays a continuous stream at its `rate` per second while the frame function
+  keeps asking for it each picture, returning an `EmitDraw` with `color`, `scale`, `direction`,
+  `rate` and `key` (to keep separate streams from the same call site). When it is no longer asked,
+  births stop and live particles finish their lives.
+
+```rust
+use thrum::prelude::*;
+
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+const RAIN: EffectAsset = EffectAsset::new("effects/rain");
+
+#[derive(Event)]
+pub struct Landed {
+    pub at: Vec2,
+}
+
+fn landing_dust(landed: Events<'_, Landed>, mut draw: Draw2d<'_>) {
+    for event in landed.read() {
+        let _ = draw.burst(DUST, event.at).scale(1.0).rate(1.0);
+    }
+}
+
+fn weather(camera: Screen<'_, Camera2d>, mut draw: Draw2d<'_>) {
+    let [cx, cy] = camera.centre();
+    let _ = draw
+        .emit(RAIN, vec2(cx, cy + 6.0))
+        .direction(-1.45)
+        .rate(1.0)
+        .key(1);
+}
+```
+
+Particles are for show: they belong to this screen alone, no rule reads them, and they never change
+the world's digest or a save. Each particle is born once and evaluated from its birth by a closed form
+so its path is the same at any frame rate, even across dropped pictures. A scene holds up to 4,096
+live particles by default unless `Scene::max_particles` sets another limit; births past that limit are
+skipped and counted without removing live particles. A player can lower the local **Particle amount**
+setting (from `0.25` to `1.0`) to scale every burst count and stream rate on their screen; the game
+does not read it.
+
+In a headless test, `TestScreen::particles` returns a `DrawnParticle` for each live particle (with
+`effect`, `at`, `turn`, `size`, `color`, `layer`, `glow`, `unlit`, `age` and `life`), and
+`TestScreen::skipped_particles` counts births skipped at the scene's limit:
+
+```rust
+use thrum::{DrawnParticle, EmitDraw, prelude::*};
+
+fn tune_stream(draw: EmitDraw<'_>) {
+    let _ = draw.color(Color::WHITE).scale(1.0).direction(-1.5).rate(1.0).key(1);
+}
+
+#[test]
+fn particles_limit_and_test_screen() -> Result {
+    let mut game = Game::new("Effects")
+        .scene(|scene: &mut Scene| {
+            scene.max_particles(100);
+        })
+        .test()?;
+    game.screen().picture(true)?;
+    let live: Vec<DrawnParticle> = game.screen().particles();
+    assert!(live.is_empty());
+    assert_eq!(game.screen().skipped_particles(), 0);
+    let _ = tune_stream;
     Ok(())
 }
 ```

@@ -26,6 +26,7 @@ mod numbers;
 mod offer_answers;
 mod offer_hands;
 mod pad_input;
+mod particle_effects;
 #[cfg(feature = "multiplayer")]
 mod pause_holds;
 mod queued_offers;

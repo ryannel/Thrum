@@ -596,6 +596,11 @@ thrum-cli::it	named_commands::planted_commands_are_refused	cpu	workspace	tools/t
 thrum-cli::it	rules_refusal::checked_game	cpu	ignored:workspace, long:thrum-cli:it:release	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	rules_refusal::profiles_match	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
 thrum-cli::it	rules_refusal::screen_float_is_refused_in_rules	cpu	workspace	tools/thrum-cli/tests/rules_refusal.rs
+thrum-cli::it	effect_files_cli::key_outside_zero_to_one_fails_with_file_and_field	cpu	workspace	tools/thrum-cli/tests/effect_files_cli.rs
+thrum-cli::it	effect_files_cli::missing_sheet_frame_fails_with_file_field_and_nearest_name	cpu	workspace	tools/thrum-cli/tests/effect_files_cli.rs
+thrum-cli::it	effect_files_cli::misspelt_field_fails_with_file_field_and_nearest_name	cpu	workspace	tools/thrum-cli/tests/effect_files_cli.rs
+thrum-cli::it	effect_files_cli::reversed_range_ends_fail_with_file_and_field	cpu	workspace	tools/thrum-cli/tests/effect_files_cli.rs
+thrum-cli::it	effect_files_cli::valid_effect_files_are_named_in_catalog_as_effect_assets	cpu	workspace	tools/thrum-cli/tests/effect_files_cli.rs
 thrum-cli::it	shader_values_cli::a_reload_keeps_the_value_of_every_field_that_kept_its_name_and_type	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
 thrum-cli::it	shader_values_cli::a_shader_with_no_inputs_has_only_its_own_constant	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
 thrum-cli::it	shader_values_cli::each_field_of_inputs_is_a_typed_constant_beside_the_shaders_own	cpu	workspace	tools/thrum-cli/tests/shader_values_cli.rs
@@ -2452,7 +2457,6 @@ thrum-render::sprite_blend	all_orders_in_one_pass_match_the_cpu_blend_with_an_ad
 thrum-render::sprite_colour	completes_the_srgb_round_trip_and_keeps_the_linear_checkpoint	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_colour.rs
 thrum-render::sprite_crisp	fractional_camera_scroll_on_both_recipes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
 thrum-render::sprite_crisp	smooth_checker_mean_and_two_x_colour_crossing_hold	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
-thrum-render::sprite_crisp	whole_pixel_scroll_equals_shifted_authored_texels	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_crisp.rs
 thrum-render::sprite_edges	outlines_mips_and_tiles_remain_clean_on_metal	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_edges.rs
 thrum-render::sprite_exact	clips_each_edge_and_keeps_asymmetric_texels_exact_on_both_recipes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_exact.rs
 thrum-render::sprite_order	explicit_keys_and_frame_row_crossings_hold_in_readback	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/sprite_order.rs
@@ -4501,6 +4505,15 @@ thrum-engine::it	lights::sprites_marked_unlit_and_given_a_glow_say_so_and_a_glow
 thrum-engine::it	lights::the_world_after_120_ticks_is_the_same_without_the_frame_functions_and_not_when_unlit	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/lights.rs
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/draw_shapes_tests.rs
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/lights_tests.rs
+thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	device	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/game/play/hosted/particle_effects_tests.rs
+thrum-engine::it	particle_effects::burst_reports_24_until_longest_life_passes_and_none_after	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::closed_form_ballistic_drag_and_keys_match_within_tolerance	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::frame_rate_independence_120hz_vs_15hz_with_dropped_picture	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::keyed_streams_stay_separate_and_deterministic_across_runs	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::max_particles_skips_births_without_removing_live_ones	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::particle_amount_scales_bursts_and_streams	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::stream_rate_path_spacing_and_stop_behaviour	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
+thrum-engine::it	particle_effects::unused_particles_allocate_no_storage_and_world_digest_is_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
 thrum-engine	game::play::hosted::shapes::tests::empty_shapes_leave_frame_rows_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
 thrum-engine	game::play::hosted::shapes::tests::shape_sprite_scene_configures_centred_box_and_disc_frames	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
 thrum-engine::it	draw_shapes::capacity_100_drops_101st_shape_whole_and_counts_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs

@@ -33,6 +33,7 @@ pub(super) struct Live {
     // A Mac library embeds the shader inventory from its build. A later
     // WGSL-only promotion is installed separately on a replay device.
     native_shaders: Option<Value>,
+    native_effects: Option<Value>,
 }
 
 fn elapsed(started: Instant) -> f64 {
@@ -62,6 +63,7 @@ impl Live {
             attempted: drawn,
             generation: 1,
             native_shaders: None,
+            native_effects: None,
         })
     }
 
@@ -117,9 +119,16 @@ impl Live {
             self.generation += 1;
             let promotion = promote_code(host, &cargo, self, &next)?;
             self.native_shaders = None;
+            self.native_effects = None;
             promotion
         } else {
-            promote_data(host, &self.base, &plan, &mut self.native_shaders)?
+            promote_data(
+                host,
+                &self.base,
+                &plan,
+                &mut self.native_shaders,
+                &mut self.native_effects,
+            )?
         };
         let status = if promotion.reply["waiting_for_tab"] == true {
             Value::Null
@@ -136,6 +145,7 @@ impl Live {
         let reloaded = [
             ("assets", art),
             ("shaders", plan.shaders),
+            ("effects", plan.effects),
             ("content", plan.content),
             ("code", plan.code),
         ]
@@ -251,11 +261,16 @@ fn promote_data(
     base: &std::path::Path,
     plan: &changes::Plan,
     native_shaders: &mut Option<Value>,
+    native_effects: &mut Option<Value>,
 ) -> Result<Promotion> {
     let check = Instant::now();
     let shaders = plan
         .shaders
         .then(|| catalog::shaders(&base.join("assets"), true))
+        .transpose()?;
+    let effects = plan
+        .effects
+        .then(|| catalog::effects(&base.join("assets"), true))
         .transpose()?;
     let check_ms = elapsed(check);
     let handoff = Instant::now();
@@ -277,6 +292,17 @@ fn promote_data(
             server.store_shaders(&shaders)?;
         } else {
             *native_shaders = Some(serde_json::to_value(shaders)?);
+        }
+    }
+    if let Some(effects) = effects {
+        if !waiting {
+            reply = request(
+                bridge,
+                json!({"request":"reload_effects","effects":effects}),
+            )?;
+        }
+        if host.web.is_none() {
+            *native_effects = Some(serde_json::to_value(effects)?);
         }
     }
     if waiting {

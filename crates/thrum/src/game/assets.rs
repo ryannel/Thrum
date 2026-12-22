@@ -27,6 +27,7 @@ pub(super) struct Assets {
     ))]
     pub(super) metrics: Vec<Option<FrameMetrics>>,
     pub(super) shaders: BTreeMap<String, String>,
+    pub(super) effects: BTreeMap<u128, crate::frame::particle::EffectSpec>,
     pub(super) sheets: Vec<String>,
     pub(super) frames: BTreeMap<u128, Frame>,
     pub(super) clips: BTreeMap<u128, Clip>,
@@ -50,6 +51,7 @@ enum Record {
     Sheet(SheetDescription),
     Sound { sound: String },
     Shader(ShaderRecord),
+    Effect(EffectRecord),
     Music { music: String, layers: Vec<String> },
 }
 
@@ -57,6 +59,12 @@ enum Record {
 struct ShaderRecord {
     shader: String,
     wgsl: String,
+}
+
+#[derive(Deserialize)]
+struct EffectRecord {
+    effect: String,
+    spec: crate::frame::particle::EffectSpec,
 }
 
 #[derive(Deserialize)]
@@ -74,6 +82,8 @@ impl Record {
     fn read(value: serde_json::Value) -> serde_json::Result<Self> {
         if value.get("shader").is_some() {
             serde_json::from_value(value).map(Self::Shader)
+        } else if value.get("effect").is_some() {
+            serde_json::from_value(value).map(Self::Effect)
         } else if value.get("sound").is_some() {
             let SoundRecord { sound } = serde_json::from_value(value)?;
             Ok(Self::Sound { sound })
@@ -216,6 +226,10 @@ impl Assets {
                 Record::Sheet(description) => description,
                 Record::Shader(ShaderRecord { shader, wgsl }) => {
                     assets.shaders.insert(shader, wgsl);
+                    continue;
+                }
+                Record::Effect(EffectRecord { effect, spec }) => {
+                    assets.effects.insert(schema_id(&effect, &[]), spec);
                     continue;
                 }
                 Record::Sound { sound } => {

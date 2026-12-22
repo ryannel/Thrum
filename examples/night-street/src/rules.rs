@@ -42,6 +42,14 @@ pub struct Unlit {
     pub lights: u32,
 }
 
+/// The weather and impacts scene (RENDER-2D WP17.5): rain over the whole view with two gusts,
+/// bursts of sparks on three lamp hits, and a comet crossing at 60 units a second with a tail.
+#[derive(Scene, Default)]
+pub struct Effects {
+    /// Unused; the scene has no setting.
+    pub view: u32,
+}
+
 /// The figure who walks the street.
 #[derive(Component, Default)]
 pub struct Figure {

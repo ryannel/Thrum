@@ -67,7 +67,7 @@ setup = "sdk-match-dev-fixture"
 command = ["python3", "crates/thrum/tests/cook_sprite_looks.py"]
 
 [[profile.default.scripts]]
-filter = 'package(thrum-engine) & test(/sprite_looks_on_metal|lights_on_metal|draw_shapes_on_metal/)'
+filter = 'package(thrum-engine) & test(/sprite_looks_on_metal|lights_on_metal|draw_shapes_on_metal|particle_effects_on_metal/)'
 setup = "sprite-looks-cooked"
 
 # The launch contract's cases run the windowless host `thrum serve` builds. Build it first.

@@ -123,7 +123,6 @@ fn fractional_camera_scroll_on_both_recipes() {
     verify_scroll("apple-tile");
 }
 
-#[test]
 fn whole_pixel_scroll_equals_shifted_authored_texels() {
     let size = [3, 2];
     let texels = [
@@ -184,11 +183,12 @@ fn whole_pixel_scroll_equals_shifted_authored_texels() {
     }
 }
 
-/// Two filtering readings in one device case, each with its assertions unchanged.
+/// Three filtering readings in one device case, each with its assertions unchanged.
 #[test]
 fn smooth_checker_mean_and_two_x_colour_crossing_hold() {
     quarter_size_smooth_checker_preserves_its_linear_mean();
     two_x_colour_crossing_beside_transparency_is_continuous();
+    whole_pixel_scroll_equals_shifted_authored_texels();
 }
 
 fn quarter_size_smooth_checker_preserves_its_linear_mean() {

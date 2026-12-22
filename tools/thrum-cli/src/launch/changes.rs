@@ -169,7 +169,7 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
     // A track's list of layers is part of the catalog: a save that changes it builds and restarts
     // the game. Any other save of a `Music(..)` file is cooked and heard in the running game.
     for path in catalog::files(&base.join("assets"))? {
-        if catalog::is_shader(&path) {
+        if catalog::is_shader(&path) || catalog::is_effect(&path) {
             let meta = fs::metadata(&path)?;
             files.insert(path, Stamp::file(&meta));
             continue;
@@ -207,6 +207,7 @@ pub(super) struct Edition {
     pub(super) inputs: rules::package::Inputs,
     content: [u8; 32],
     shaders: [u8; 32],
+    effects: [u8; 32],
 }
 
 #[derive(Default)]
@@ -214,6 +215,7 @@ pub(super) struct Plan {
     pub(super) code: bool,
     pub(super) content: bool,
     pub(super) shaders: bool,
+    pub(super) effects: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -229,6 +231,7 @@ impl Edition {
             code: self.code != prior.code,
             content: self.content != prior.content,
             shaders: self.shaders != prior.shaders,
+            effects: self.effects != prior.effects,
         }
     }
 }
@@ -258,6 +261,7 @@ impl Changes {
         if changes.code
             || changes.content
             || changes.shaders
+            || changes.effects
             || (matches!(check, Check::Candidate) && rewritten)
         {
             return Err("the game files changed before they could be confirmed. Wait for the save to finish and retry the experiment".into());
@@ -275,10 +279,13 @@ impl Changes {
         // distinguish separate writes of the same bytes. If B was replaced
         // with C during Cargo, restoring B must not reuse C under B's key.
         let mut writes = DefaultHasher::new();
-        let (mut code, mut content, mut shaders) = (Sha256::new(), Sha256::new(), Sha256::new());
+        let (mut code, mut content, mut shaders, mut effects) =
+            (Sha256::new(), Sha256::new(), Sha256::new(), Sha256::new());
         for (path, stamp) in &files {
             let digest = if catalog::is_shader(path) {
                 &mut shaders
+            } else if catalog::is_effect(path) {
+                &mut effects
             } else if path.starts_with(&root) {
                 &mut content
             } else {
@@ -330,6 +337,7 @@ impl Changes {
                 },
                 content: content.finalize().into(),
                 shaders: shaders.finalize().into(),
+                effects: effects.finalize().into(),
             },
         ))
     }

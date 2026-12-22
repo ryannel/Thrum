@@ -11,6 +11,8 @@ use super::{
 };
 use crate::CookError;
 
+mod effect;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub(crate) enum Kind {
     #[default]
@@ -631,6 +633,7 @@ pub(crate) fn catalog_with_limit(
     let mut parsed_sheets = Vec::new();
     let mut directories = vec![root.to_path_buf()];
     let mut audio = Vec::new();
+    let mut effects = Vec::new();
     while let Some(folder) = directories.pop() {
         for entry in fs::read_dir(folder)? {
             let entry = entry?;
@@ -639,6 +642,8 @@ pub(crate) fn catalog_with_limit(
                 directories.push(path);
             } else if sound::is_recording(&path) || sound::is_music(&path) {
                 audio.push(path);
+            } else if effect::is_effect(&path) {
+                effects.push(path);
             } else if super::is_sdk_description(&path) {
                 let text = fs::read_to_string(&path)?;
                 let sheet = match load(&path, &text) {
@@ -690,6 +695,20 @@ pub(crate) fn catalog_with_limit(
         })
         .collect();
     records.sort_unstable_by(|a, b| a.sheet.cmp(&b.sheet));
+    let mut known_frames = BTreeSet::new();
+    let mut known_clips = BTreeSet::new();
+    for record in &records {
+        for frame in &record.frames {
+            known_frames.insert(format!("{}/{frame}", record.sheet));
+        }
+        for clip in record.clips.keys() {
+            known_clips.insert(format!("{}/{clip}", record.sheet));
+        }
+    }
+    let effect_records = match effect::records(root, effects, &known_frames, &known_clips)? {
+        Ok(effects) => effects,
+        Err(error) => return Ok((serde_json::to_string(&error)?, false)),
+    };
     let sounds = match sound::records(root, audio)? {
         Ok(sounds) => sounds,
         Err(error) => return Ok((serde_json::to_string(&error)?, false)),
@@ -697,6 +716,7 @@ pub(crate) fn catalog_with_limit(
     let mut document = serde_json::to_value(&records)?;
     if let Some(list) = document.as_array_mut() {
         list.extend(sounds);
+        list.extend(effect_records);
     }
     Ok((serde_json::to_string(&document)?, true))
 }

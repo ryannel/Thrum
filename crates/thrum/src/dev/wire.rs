@@ -74,6 +74,10 @@ pub(crate) enum Request {
     ReloadShader {
         shaders: BTreeMap<String, String>,
     },
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    ReloadEffects {
+        effects: BTreeMap<String, Value>,
+    },
     #[cfg(all(
         feature = "play",
         feature = "ui",

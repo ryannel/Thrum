@@ -515,15 +515,12 @@ impl Drawn {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Burst {
-    #[cfg_attr(
-        not(all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )),
-        expect(dead_code, reason = "only the play host records effect identities")
-    )]
     pub(crate) effect: EffectAsset,
     pub(crate) color: Color,
+    pub(crate) color_set: bool,
+    pub(crate) scale: f32,
+    pub(crate) direction: Option<f32>,
+    pub(crate) rate: f32,
     pub(crate) position: Vec2,
     pub(crate) duration: f32,
     pub(crate) unlit: bool,
@@ -655,6 +652,8 @@ pub(crate) struct Looks {
     pub(crate) entity_poses: std::collections::BTreeMap<Entity, crate::Pose2d>,
     /// Shapes frame functions drew for this picture or a lasting time.
     pub(crate) shapes: super::shape::ScreenShapes,
+    /// Particle effects storage, allocated lazily on first use.
+    pub(crate) particles: Option<Box<super::particle::ScreenParticles>>,
 }
 
 impl Looks {
@@ -675,6 +674,9 @@ impl Looks {
                 .visible_since
                 .is_none_or(|since| since + burst.duration > time)
         });
+        if let Some(particles) = self.particles.as_mut() {
+            particles.begin_picture();
+        }
         self.sprites.retain(|sprite| {
             sprite.duration.is_some_and(|duration| {
                 sprite
@@ -691,6 +693,57 @@ impl Looks {
             dressing.clear_picture(time);
             kept
         });
+    }
+
+    pub(crate) fn settle_particles(
+        &mut self,
+        now: f64,
+        dt: f64,
+        max_particles: usize,
+        amount: f32,
+        effects: &std::collections::BTreeMap<u128, super::particle::EffectSpec>,
+    ) {
+        let has_authored_burst = self
+            .bursts
+            .iter()
+            .any(|b| b.visible_since.is_none() && effects.contains_key(&b.effect.id));
+        if self.particles.is_none() && !has_authored_burst {
+            return;
+        }
+        let particles = self
+            .particles
+            .get_or_insert_with(|| Box::new(super::particle::ScreenParticles::default()));
+        if has_authored_burst {
+            let mut kept = Vec::with_capacity(self.bursts.len());
+            for burst in self.bursts.drain(..) {
+                if burst.visible_since.is_none()
+                    && let Some(spec) = effects.get(&burst.effect.id)
+                {
+                    let color = if burst.color_set {
+                        burst.color
+                    } else {
+                        Color::WHITE
+                    };
+                    particles.spawn_burst(
+                        burst.effect,
+                        spec,
+                        now,
+                        [burst.position.x.float(), burst.position.y.float()],
+                        color,
+                        burst.scale,
+                        burst.direction,
+                        burst.rate,
+                        burst.unlit,
+                        amount,
+                        max_particles,
+                    );
+                } else {
+                    kept.push(burst);
+                }
+            }
+            self.bursts = kept;
+        }
+        particles.settle(now, dt, max_particles, amount, effects);
     }
 
     /// The diagnostic to publish when this picture refused draws for the first
@@ -1089,6 +1142,10 @@ impl Draw2d<'_> {
         looks.bursts.push(Burst {
             effect,
             color: Color::rgb(0.8, 0.85, 1.0),
+            color_set: false,
+            scale: 1.0,
+            direction: None,
+            rate: 1.0,
             position,
             duration: 0.25,
             unlit: false,
@@ -1114,15 +1171,51 @@ pub struct BurstDraw<'a> {
 }
 
 impl BurstDraw<'_> {
-    /// Set the color of this burst's 2D mark.
+    /// Set the color of this burst's 2D mark, or multiply the effect file's colour keys.
     ///
     /// ```
     /// use thrum::{BurstDraw, Color};
-    /// fn warm(burst: BurstDraw<'_>) { burst.color(Color::rgb(1.0, 0.8, 0.4)); }
+    /// fn warm(burst: BurstDraw<'_>) { let _ = burst.color(Color::rgb(1.0, 0.8, 0.4)); }
     /// ```
     #[must_use]
     pub fn color(self, color: Color) -> Self {
-        self.looks.borrow_mut().bursts[self.index].color = color;
+        let mut looks = self.looks.borrow_mut();
+        let burst = &mut looks.bursts[self.index];
+        burst.color = color;
+        burst.color_set = true;
+        self
+    }
+
+    /// Multiply the effect file's size keys for particles born from this burst.
+    ///
+    /// ```
+    /// fn big(burst: thrum::BurstDraw<'_>) { let _ = burst.scale(1.5); }
+    /// ```
+    #[must_use]
+    pub fn scale(self, scale: f32) -> Self {
+        self.looks.borrow_mut().bursts[self.index].scale = scale;
+        self
+    }
+
+    /// Set the base emission direction in radians for particles born from this burst.
+    ///
+    /// ```
+    /// fn aim(burst: thrum::BurstDraw<'_>) { let _ = burst.direction(1.0); }
+    /// ```
+    #[must_use]
+    pub fn direction(self, radians: f32) -> Self {
+        self.looks.borrow_mut().bursts[self.index].direction = Some(radians);
+        self
+    }
+
+    /// Multiply the effect file's burst count.
+    ///
+    /// ```
+    /// fn heavy(burst: thrum::BurstDraw<'_>) { let _ = burst.rate(2.0); }
+    /// ```
+    #[must_use]
+    pub fn rate(self, scale: f32) -> Self {
+        self.looks.borrow_mut().bursts[self.index].rate = scale;
         self
     }
 

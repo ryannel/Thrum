@@ -654,6 +654,21 @@ impl TestGame {
         }
     }
 
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    fn dev_reload_effects(
+        &mut self,
+        effects: BTreeMap<String, serde_json::Value>,
+    ) -> Result<Reply> {
+        let mut parsed = BTreeMap::new();
+        for (name, value) in effects {
+            let spec: crate::frame::particle::EffectSpec = serde_json::from_value(value)
+                .map_err(|error| Error::invalid(&name, error.to_string()))?;
+            parsed.insert(crate::data::schema_id(&name, &[]), spec);
+        }
+        self.install_effects(parsed)?;
+        Ok(Reply::Now(json!({"reloaded": true})))
+    }
+
     fn dev_take_reload_handoff(&mut self) -> Result<Reply> {
         let handoff = self.take_reload_handoff()?;
         let raw = serde_json::to_string(&handoff)
@@ -669,6 +684,8 @@ impl TestGame {
             Request::ReloadContent => self.dev_reload_content(id),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             Request::ReloadShader { shaders } => self.dev_reload_shader(id, shaders),
+            #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+            Request::ReloadEffects { effects } => self.dev_reload_effects(effects),
             Request::Picture { .. } => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",

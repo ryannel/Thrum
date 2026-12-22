@@ -14,6 +14,8 @@ pub(super) struct SceneView {
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
     pub(super) lighting: Option<crate::Lighting2d>,
+    pub(super) max_particles: usize,
+    pub(super) has_max_particles: bool,
     pub(super) label: &'static str,
 }
 
@@ -349,6 +351,7 @@ impl TestGame {
             }
             screen.set_value(camera);
             screen.set_value(view.lighting.unwrap_or_default());
+            screen.looks.get_mut().particles = None;
             // A shader's values are this screen's, and a scene entered again starts at zero.
             if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
                 screen.set_value(crate::ShaderInputs::default());
@@ -372,7 +375,14 @@ impl TestGame {
             screen.since_tick = 0.0;
         }
         screen.since_tick += dt;
-        screen.seconds += dt;
+        screen.seconds_f64 += f64::from(dt);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "screen clock exposed as f32"
+        )]
+        {
+            screen.seconds = screen.seconds_f64 as f32;
+        }
         let rate = self.authority.program.rate();
         let tick = Tick {
             number: TickNumber(state.tick_number(committed)),
@@ -455,9 +465,15 @@ impl TestGame {
             let screen = &mut self.screen;
             let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
             let view = crate::frame::shape::ShapeView::from_camera(camera, effective_viewport);
+            let max_particles = self.views[frame_scene].max_particles;
+            let amount = screen
+                .value::<crate::frame::particle::Particles>()
+                .map_or(1.0, |p| p.amount);
+            let now_f64 = screen.seconds_f64;
             let looks = screen.looks.get_mut();
             let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
             looks.shapes.settle(view, remaining);
+            looks.settle_particles(now_f64, f64::from(dt), max_particles, amount, &self.effects);
         }
         report_sprite_limit(&mut self.screen, self.hosted);
         {
@@ -1028,6 +1044,61 @@ impl TestScreen<'_> {
     /// ```
     pub fn drawn_shapes(&self) -> Vec<crate::DrawnShape> {
         self.0.screen.looks.borrow().shapes.settled.clone()
+    }
+
+    /// Read the live particles settled for the last picture, with their closed-form
+    /// positions, turns, sizes, colours, layers and ages.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert!(game.screen().particles().is_empty());
+    /// ```
+    pub fn particles(&self) -> Vec<crate::DrawnParticle> {
+        self.0
+            .screen
+            .looks
+            .borrow()
+            .particles
+            .as_ref()
+            .map_or_else(Vec::new, |p| p.settled.clone())
+    }
+
+    /// Count of particle births skipped because the scene's `max_particles` limit was full.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// assert_eq!(game.screen().skipped_particles(), 0);
+    /// ```
+    pub fn skipped_particles(&self) -> u64 {
+        self.0
+            .screen
+            .looks
+            .borrow()
+            .particles
+            .as_ref()
+            .map_or(0, |p| p.skipped_births)
+    }
+
+    /// Whether the screen has allocated particle storage (false for scenes that play no effect).
+    #[doc(hidden)]
+    pub fn __has_particle_storage(&self) -> bool {
+        self.0.screen.looks.borrow().particles.is_some()
+    }
+
+    /// CPU time in nanoseconds spent settling particles in the latest picture.
+    #[doc(hidden)]
+    pub fn __particles_cpu_ns(&self) -> u64 {
+        self.0
+            .screen
+            .looks
+            .borrow()
+            .particles
+            .as_ref()
+            .map_or(0, |p| p.last_settle_ns)
     }
 
     /// Read the last picture's ambient colour: the scene's own, or the one a frame function

@@ -35,7 +35,7 @@ use crate::{
 };
 
 mod shapes;
-use shapes::{push_drawn_shapes, shape_row, shape_sprite_scene};
+use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 use std::time::Instant;
@@ -158,6 +158,8 @@ pub(super) struct Hosted {
     /// The cost rows of completed pictures, while the page's `window.thrum.costs` records them.
     #[cfg(target_arch = "wasm32")]
     costs: Option<Vec<serde_json::Value>>,
+    #[cfg(target_arch = "wasm32")]
+    last_particles: std::rc::Rc<Cell<(u64, usize)>>,
 }
 
 /// A shell's gamepad route: the pad's current reading each frame, and the sink for rumble.
@@ -226,6 +228,9 @@ impl Hosted {
     ) -> crate::Result<Self> {
         game.hosted = true;
         game.authority.events.clear();
+        if !assets.effects.is_empty() {
+            game.install_effects(assets.effects.clone())?;
+        }
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
         crate::sound::output::attach(
             game.screen.speaker.get_mut(),
@@ -288,6 +293,8 @@ impl Hosted {
             pad: None,
             #[cfg(target_arch = "wasm32")]
             costs: None,
+            #[cfg(target_arch = "wasm32")]
+            last_particles: std::rc::Rc::new(Cell::new((0, 0))),
         })
     }
 
@@ -481,7 +488,9 @@ impl Hosted {
         } else {
             capacity
         };
-        let frame_capacity = capacity.saturating_add(2048);
+        let frame_capacity = capacity
+            .saturating_add(2048)
+            .saturating_add(game.borrow_mut().max_particle_capacity());
         let tile_capacity = if self.assets.tiles.values().any(|tiles| !tiles.is_empty()) {
             frame_capacity
         } else {
@@ -536,6 +545,8 @@ impl Hosted {
             retained: RefCell::new(Retained::new(capacity, sprite_capacity, tile_capacity)),
             reload_generation: 0,
             dropped_drawn: 0,
+            #[cfg(target_arch = "wasm32")]
+            last_particles: std::rc::Rc::clone(&self.last_particles),
         };
         #[cfg(target_os = "macos")]
         if let Some(mut file) = world.window_record.as_ref() {
@@ -786,7 +797,13 @@ impl Game for Hosted {
     fn observe_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
         #[cfg(target_arch = "wasm32")]
         if let Some(rows) = &mut self.costs {
-            rows.push(super::costs::row(sample));
+            let mut row = super::costs::row(sample);
+            let (ns, alive) = self.last_particles.get();
+            if let Some(map) = row.as_object_mut() {
+                map.insert("particles_cpu_ns".into(), serde_json::json!(ns));
+                map.insert("particles_alive".into(), serde_json::json!(alive));
+            }
+            rows.push(row);
         }
         #[cfg(feature = "dev")]
         if let Some(frames) = &self.dev_frames {
@@ -1836,6 +1853,8 @@ pub(super) struct Source {
     reload_generation: u64,
     /// Sprites drawn with no entity that the scene's limit refused, over the run.
     dropped_drawn: u64,
+    #[cfg(target_arch = "wasm32")]
+    last_particles: std::rc::Rc<Cell<(u64, usize)>>,
 }
 
 struct Picture {
@@ -2225,6 +2244,15 @@ impl Source {
             u64::from(looks.dropped_sprites) + u64::from(looks.shapes.dropped_total());
         push_drawn_sprites(&self.assets, &looks, &mut rows);
         push_drawn_shapes(&mut rows, &looks.shapes.settled, camera, extent, density);
+        push_particles(&self.assets, &looks, &mut rows);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let info = looks
+                .particles
+                .as_deref()
+                .map_or((0, 0), |p| (p.last_settle_ns, p.settled.len()));
+            self.last_particles.set(info);
+        }
         let mut lights = std::mem::take(&mut self.lights);
         let ambient = picture_lights(&looks.lights, &mut lights);
         Ok(Picture {
@@ -2574,7 +2602,9 @@ fn install_program(
     } else {
         new_capacity
     };
-    let frame_capacity = new_capacity.saturating_add(2048);
+    let frame_capacity = new_capacity
+        .saturating_add(2048)
+        .saturating_add(new_test_game.max_particle_capacity());
     let tile_capacity = if new_assets.tiles.values().any(|tiles| !tiles.is_empty()) {
         frame_capacity
     } else {
@@ -2637,5 +2667,7 @@ mod appearance_tests;
 mod draw_shapes_tests;
 #[cfg(test)]
 mod lights_tests;
+#[cfg(test)]
+mod particle_effects_tests;
 #[cfg(test)]
 mod sprite_looks_tests;

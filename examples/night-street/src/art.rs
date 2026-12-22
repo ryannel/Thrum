@@ -12,6 +12,15 @@ pub const LAMP: ::thrum::TilesAsset = ::thrum::TilesAsset::new("lamp");
 pub const STREET: ::thrum::TilesAsset = ::thrum::TilesAsset::new("street");
 /// tower.
 pub const TOWER: ::thrum::TilesAsset = ::thrum::TilesAsset::new("tower");
+/// Assets in effects.
+pub mod r#effects {
+    /// effects/rain.
+    pub const RAIN: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/rain");
+    /// effects/sparks.
+    pub const SPARKS: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/sparks");
+    /// effects/tail.
+    pub const TAIL: ::thrum::EffectAsset = ::thrum::EffectAsset::new("effects/tail");
+}
 /// Assets in figure.
 pub mod r#figure {
     /// figure/air.
