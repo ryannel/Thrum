@@ -2471,12 +2471,14 @@ thrum-render::visibility_buckets	mesh_face_on_its_bounds_keeps_flush_ties_at_rou
 thrum-render::visibility_buckets	mixed_field_host::mixed_field_host_device_publication_after_resize_keeps_occlusion_hidden	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/visibility_buckets/mixed_field_host.rs
 thrum-render::visibility_buckets	mixed_field_host::mixed_field_host_surface_resize_keeps_occlusion_hidden	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/visibility_buckets/mixed_field_host.rs
 thrum-render::wgsl_records	a_changed_view_record_field_offset_fails	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
+thrum-render::wgsl_records	a_function_body_validation_error_in_one_variant_fails_even_with_matching_declarations	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	a_new_bound_struct_requires_a_host_record	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	a_same_size_type_change_fails	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	all_production_buffer_structs_match_rust_records	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	production_shader_creation_goes_through_the_catalog	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_records	synthetic_view_record_matches_scene_wgsl_layout_and_offsets	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_records.rs
 thrum-render::wgsl_single_declaration	bound_records_have_one_declaration	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
+thrum-render::wgsl_single_declaration	bound_struct_after_end_marker_without_source_marker_is_rejected	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
 thrum-render::wgsl_single_declaration	copied_bound_declaration_is_rejected	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
 thrum-render::wgsl_single_declaration	repeated_composition_and_an_unbound_namesake_are_allowed	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/tests/wgsl_single_declaration.rs
 thrum-river-model::it	brink_end::the_chart_below_a_fall_has_no_source_body_and_both_reaches_prepare_with_the_lake	cpu	workspace	crates/thrum-river-model/tests/brink_end.rs
@@ -2734,6 +2736,7 @@ thrum-test-support	readback::tests::readback_byte_range_of_a_texture_crosses_row
 thrum-test-support	readback::tests::readback_ranges_resolve_and_refuse_past_the_end	cpu	workspace	crates/thrum-test-support/src/readback/tests.rs
 thrum-test-support	readback::tests::readback_whole_mip_or_one_layer_of_an_array_texture	device	workspace	crates/thrum-test-support/src/readback/tests.rs
 thrum-test-support	readback::tests::readback_whole_mip_or_one_slice_of_a_3d_texture	device	workspace	crates/thrum-test-support/src/readback/tests.rs
+thrum-test-support	records::tests::top_level_declarations_keeps_declarations_and_markers_while_skipping_comments_and_functions	cpu	workspace	crates/thrum-test-support/src/records.rs
 thrum-test-support	target::tests::target_depth_is_the_kit_size_and_holds_the_draw	device	workspace	crates/thrum-test-support/src/target.rs
 thrum-test-support	target::tests::target_is_the_kit_size_and_reads_back_a_draw	device	workspace	crates/thrum-test-support/src/target.rs
 thrum-test-support	tests::absent_adapter_child	cpu	workspace	crates/thrum-test-support/src/tests.rs

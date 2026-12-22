@@ -270,6 +270,11 @@ threads-required = 12
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 threads-required = 4
 
+[[profile.default.overrides]]
+# Validates every distinct composed renderer shader across a fixed 4-worker pool (TEST-SUPPORT WP10).
+filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
+threads-required = 4
+
 # Nextest uses the default profile's threads-required to schedule locally. Pass the
 # same weight to the Mac admission and local retry wrappers. The merge verification suite checks both.
 
@@ -309,6 +314,10 @@ run-extra-args = ["--thrum-merge-weight=12"]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
+[[profile.merge-first.overrides]]
+filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
 [[profile.merge-rerun.overrides]]
 filter = 'package(=water-scene) & kind(lib) & test(/^shore::tests::(each_walk_builds_with_the_shipping_water_profile|shoaling_opens_an_air_column_and_support_stays_on_the_roof)$/)'
 run-extra-args = ["--thrum-merge-weight=8"]
@@ -343,4 +352,8 @@ run-extra-args = ["--thrum-merge-weight=12"]
 
 [[profile.merge-rerun.overrides]]
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
 run-extra-args = ["--thrum-merge-weight=4"]

@@ -101,6 +101,262 @@ pub fn declarations(source: &str) -> String {
     result
 }
 
+const SOURCE_MARKER: &str = "// thrum-wgsl-source: ";
+const END_MARKER: &str = "// thrum-wgsl-end";
+
+/// Project `source` to its top-level declarations (`enable`, `requires`, `diagnostic`, `alias`, `const`,
+/// `override`, `struct`, and `@group` bindings) while preserving `// thrum-wgsl-source: ` and
+/// `// thrum-wgsl-end` markers in source order and skipping comments and function bodies.
+#[must_use]
+pub fn top_level_declarations(source: &str) -> String {
+    let bytes = source.as_bytes();
+    let mut result = String::with_capacity(source.len() / 4);
+    let mut cursor = 0;
+
+    while cursor < bytes.len() {
+        cursor = skip_ws_and_comments(source, cursor, &mut result);
+        if cursor >= bytes.len() {
+            break;
+        }
+        if bytes[cursor] == b';' {
+            cursor += 1;
+            continue;
+        }
+
+        let item_start = cursor;
+        let (after_attrs, has_group) = skip_leading_attributes(source, cursor);
+        let (keyword, after_keyword) = read_ident(source, after_attrs);
+
+        match keyword {
+            "struct" => {
+                cursor = scan_block_item(source, after_keyword, None);
+                if bytes.get(cursor) == Some(&b';') {
+                    cursor += 1;
+                }
+                result.push_str(&source[item_start..cursor]);
+                result.push('\n');
+            }
+            "fn" => {
+                cursor = scan_block_item(source, after_keyword, Some(&mut result));
+            }
+            "enable" | "requires" | "diagnostic" | "alias" | "const" | "override" => {
+                cursor = scan_semicolon_item(source, after_keyword, None);
+                result.push_str(&source[item_start..cursor]);
+                result.push('\n');
+            }
+            "var" => {
+                if has_group {
+                    cursor = scan_semicolon_item(source, after_keyword, None);
+                    result.push_str(&source[item_start..cursor]);
+                    result.push('\n');
+                } else {
+                    cursor = scan_semicolon_item(source, after_keyword, Some(&mut result));
+                }
+            }
+            _ => {
+                cursor = scan_unknown_item(source, after_keyword.max(cursor + 1), &mut result);
+            }
+        }
+    }
+
+    result
+}
+
+fn emit_marker_if_present(line: &str, out: &mut String) {
+    let line = line.strip_suffix('\r').unwrap_or(line);
+    if line.starts_with(SOURCE_MARKER) || line == END_MARKER {
+        out.push_str(line);
+        out.push('\n');
+    }
+}
+
+fn skip_line_comment(source: &str, start: usize, markers: Option<&mut String>) -> usize {
+    let bytes = source.as_bytes();
+    let mut i = start + 2;
+    while i < bytes.len() && bytes[i] != b'\n' {
+        i += 1;
+    }
+    if let Some(out) = markers {
+        emit_marker_if_present(&source[start..i], out);
+    }
+    if i < bytes.len() { i + 1 } else { i }
+}
+
+fn skip_block_comment(bytes: &[u8], start: usize) -> usize {
+    let mut i = start + 2;
+    let mut depth = 1usize;
+    while i + 1 < bytes.len() && depth > 0 {
+        if bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            depth += 1;
+            i += 2;
+        } else if bytes[i] == b'*' && bytes[i + 1] == b'/' {
+            depth -= 1;
+            i += 2;
+        } else {
+            i += 1;
+        }
+    }
+    if depth > 0 { bytes.len() } else { i }
+}
+
+fn skip_ws_and_comments(source: &str, mut cursor: usize, markers: &mut String) -> usize {
+    let bytes = source.as_bytes();
+    loop {
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'/' {
+            cursor = skip_line_comment(source, cursor, Some(markers));
+        } else if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'*' {
+            cursor = skip_block_comment(bytes, cursor);
+        } else {
+            return cursor;
+        }
+    }
+}
+
+fn skip_ws_and_comments_silent(source: &str, mut cursor: usize) -> usize {
+    let bytes = source.as_bytes();
+    loop {
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'/' {
+            cursor = skip_line_comment(source, cursor, None);
+        } else if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'*' {
+            cursor = skip_block_comment(bytes, cursor);
+        } else {
+            return cursor;
+        }
+    }
+}
+
+fn read_ident(source: &str, start: usize) -> (&str, usize) {
+    let bytes = source.as_bytes();
+    let mut end = start;
+    while end < bytes.len() && (bytes[end].is_ascii_alphanumeric() || bytes[end] == b'_') {
+        end += 1;
+    }
+    (&source[start..end], end)
+}
+
+fn skip_leading_attributes(source: &str, mut cursor: usize) -> (usize, bool) {
+    let bytes = source.as_bytes();
+    let mut has_group = false;
+    loop {
+        cursor = skip_ws_and_comments_silent(source, cursor);
+        if bytes.get(cursor) != Some(&b'@') {
+            return (cursor, has_group);
+        }
+        cursor = skip_ws_and_comments_silent(source, cursor + 1);
+        let (attr, next) = read_ident(source, cursor);
+        if attr == "group" {
+            has_group = true;
+        }
+        cursor = skip_ws_and_comments_silent(source, next);
+        if bytes.get(cursor) == Some(&b'(') {
+            cursor = skip_balanced_parens(source, cursor);
+        }
+    }
+}
+
+fn skip_balanced_parens(source: &str, start: usize) -> usize {
+    let bytes = source.as_bytes();
+    let mut i = start + 1;
+    let mut depth = 1usize;
+    while i < bytes.len() && depth > 0 {
+        if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'/' {
+            i = skip_line_comment(source, i, None);
+        } else if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+            i = skip_block_comment(bytes, i);
+        } else {
+            match bytes[i] {
+                b'(' => depth += 1,
+                b')' => depth -= 1,
+                _ => {}
+            }
+            i += 1;
+        }
+    }
+    i
+}
+
+fn scan_block_item(source: &str, mut cursor: usize, mut markers: Option<&mut String>) -> usize {
+    let bytes = source.as_bytes();
+    let mut depth = 0usize;
+    let mut entered = false;
+    while cursor < bytes.len() {
+        if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'/' {
+            cursor = skip_line_comment(source, cursor, markers.as_deref_mut());
+        } else if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'*' {
+            cursor = skip_block_comment(bytes, cursor);
+        } else {
+            match bytes[cursor] {
+                b'{' => {
+                    depth += 1;
+                    entered = true;
+                }
+                b'}' if depth > 0 => {
+                    depth -= 1;
+                    if entered && depth == 0 {
+                        return cursor + 1;
+                    }
+                }
+                _ => {}
+            }
+            cursor += 1;
+        }
+    }
+    cursor
+}
+
+fn scan_semicolon_item(source: &str, mut cursor: usize, mut markers: Option<&mut String>) -> usize {
+    let bytes = source.as_bytes();
+    let mut depth = 0usize;
+    while cursor < bytes.len() {
+        if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'/' {
+            cursor = skip_line_comment(source, cursor, markers.as_deref_mut());
+        } else if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'*' {
+            cursor = skip_block_comment(bytes, cursor);
+        } else {
+            match bytes[cursor] {
+                b'(' | b'{' | b'[' => depth += 1,
+                b')' | b'}' | b']' => depth = depth.saturating_sub(1),
+                b';' if depth == 0 => return cursor + 1,
+                _ => {}
+            }
+            cursor += 1;
+        }
+    }
+    cursor
+}
+
+fn scan_unknown_item(source: &str, mut cursor: usize, markers: &mut String) -> usize {
+    let bytes = source.as_bytes();
+    let mut depth = 0usize;
+    while cursor < bytes.len() {
+        if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'/' {
+            cursor = skip_line_comment(source, cursor, Some(markers));
+        } else if cursor + 1 < bytes.len() && bytes[cursor] == b'/' && bytes[cursor + 1] == b'*' {
+            cursor = skip_block_comment(bytes, cursor);
+        } else {
+            match bytes[cursor] {
+                b'{' => depth += 1,
+                b'}' if depth > 0 => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return cursor + 1;
+                    }
+                }
+                b';' if depth == 0 => return cursor + 1,
+                _ => {}
+            }
+            cursor += 1;
+        }
+    }
+    cursor
+}
+
 /// Parse WGSL, failing the test with the parser's report under `name`.
 ///
 /// # Panics
@@ -235,5 +491,54 @@ fn scalar_kind(module: &Module, ty: Handle<Type>) -> Option<RecordScalar> {
         TypeInner::Array { base, .. } => scalar_kind(module, base),
         TypeInner::Struct { .. } => None,
         ref unexpected => panic!("unexpected member type {unexpected:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn top_level_declarations_keeps_declarations_and_markers_while_skipping_comments_and_functions()
+    {
+        let source = "\
+// Reconstruct struct Fake { x: u32 } and @group(9) @binding(9) var<uniform> bogus: Fake;
+/* outer /* nested struct AlsoFake { } */ @group(8) */
+// thrum-wgsl-source: a.wgsl
+enable f16;
+const COUNT: u32 = 4u;
+alias Elem = vec4<f32>;
+override SCALE: f32 = 1.0;
+struct Record {
+    items: array<Elem, COUNT>,
+}
+@group(0) @binding(0) var<uniform> record_buf: Record;
+var<private> scratch: u32 = 0u;
+@compute @workgroup_size(8, 8, 1)
+fn main() {
+    let x = record_buf.items[0];
+    if (x.x > 0.0) { return; }
+}
+// thrum-wgsl-end
+";
+        let projected = top_level_declarations(source);
+        assert!(projected.contains("// thrum-wgsl-source: a.wgsl"));
+        assert!(projected.contains("// thrum-wgsl-end"));
+        assert!(projected.contains("enable f16;"));
+        assert!(projected.contains("const COUNT: u32 = 4u;"));
+        assert!(projected.contains("alias Elem = vec4<f32>;"));
+        assert!(projected.contains("override SCALE: f32 = 1.0;"));
+        assert!(projected.contains("struct Record"));
+        assert!(projected.contains("@group(0) @binding(0) var<uniform> record_buf: Record;"));
+        assert!(!projected.contains("Fake"));
+        assert!(!projected.contains("bogus"));
+        assert!(!projected.contains("fn main"));
+        assert!(!projected.contains("scratch"));
+
+        let module = parse("projected", &projected);
+        let bound = bound_structs(&module);
+        assert_eq!(bound.len(), 1);
+        let ty = bound.into_iter().next().expect("one bound struct");
+        assert_eq!(module.types[ty].name.as_deref(), Some("Record"));
     }
 }

@@ -1,13 +1,25 @@
 //! Reflect the same WGSL recipes that the renderer uses to create its shader modules.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    borrow::Cow,
+    collections::{BTreeSet, HashSet},
+    fs,
+    path::Path,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
 use thrum_render::{
     RecordLayout,
     synthetic::{SyntheticScene, SyntheticView},
 };
 use thrum_test_support::records;
-use wgpu::naga::valid::{Capabilities, ValidationFlags, Validator};
+use wgpu::naga::{
+    front::wgsl::Frontend,
+    valid::{Capabilities, ValidationFlags, Validator},
+};
+
+/// Bounded worker count matching `threads-required = 4` in `.config/nextest.toml`.
+const VALIDATION_WORKERS: usize = 4;
 
 /// The kit's record check, then naga's validation of the whole composed shader, which the renderer's check does
 /// beyond reflection.
@@ -20,13 +32,64 @@ fn check<'a>(source: &str, name: &str, layouts: &'a [RecordLayout]) -> BTreeSet<
     records
 }
 
+/// Deduplicate byte-for-byte identical composed shaders and run bound-record reflection plus full Naga
+/// validation on every distinct whole shader across at most [`VALIDATION_WORKERS`] threads.
+fn check_sources<'a>(
+    sources: &[(&'a str, Cow<'a, str>)],
+    layouts: &'a [RecordLayout],
+) -> BTreeSet<&'a str> {
+    let mut seen = HashSet::with_capacity(sources.len());
+    let mut distinct: Vec<(&str, &str)> = Vec::with_capacity(sources.len());
+    for (name, source) in sources {
+        if seen.insert(source.as_ref()) {
+            distinct.push((*name, source.as_ref()));
+        }
+    }
+
+    let worker_count = VALIDATION_WORKERS.min(distinct.len().max(1));
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        let mut handles = Vec::with_capacity(worker_count);
+        for _ in 0..worker_count {
+            let distinct = &distinct;
+            let next = &next;
+            handles.push(scope.spawn(move || {
+                let mut frontend = Frontend::new();
+                let mut validator = Validator::new(ValidationFlags::all(), Capabilities::all());
+                let mut local_checked = BTreeSet::new();
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(&(name, source)) = distinct.get(index) else {
+                        break;
+                    };
+                    let module = frontend
+                        .parse(source)
+                        .unwrap_or_else(|err| panic!("{name}: {}", err.emit_to_string(source)));
+                    local_checked.extend(records::bound_module(&module, layouts));
+                    validator.reset();
+                    validator
+                        .validate(&module)
+                        .unwrap_or_else(|err| panic!("{name}: {}", err.emit_to_string(source)));
+                }
+                local_checked
+            }));
+        }
+        let mut checked = BTreeSet::new();
+        for handle in handles {
+            match handle.join() {
+                Ok(local) => checked.extend(local),
+                Err(payload) => std::panic::resume_unwind(payload),
+            }
+        }
+        checked
+    })
+}
+
 #[test]
 fn all_production_buffer_structs_match_rust_records() {
     let layouts = thrum_render::record_layouts();
-    let mut checked = BTreeSet::new();
-    for (name, source) in thrum_render::composed_sources() {
-        checked.extend(check(&source, name, &layouts));
-    }
+    let sources = thrum_render::composed_sources();
+    let checked = check_sources(&sources, &layouts);
     assert_eq!(checked, layouts.iter().map(|layout| layout.name).collect());
     assert_eq!(
         checked.len(),
@@ -189,4 +252,29 @@ fn a_changed_view_record_field_offset_fails() {
         "mutated view offset",
         &thrum_render::record_layouts(),
     );
+}
+
+#[test]
+#[should_panic(expected = "broken variant")]
+fn a_function_body_validation_error_in_one_variant_fails_even_with_matching_declarations() {
+    #[repr(C)]
+    struct ProbeRecord {
+        value: [f32; 4],
+    }
+    let layouts = [thrum_test_support::record!(ProbeRecord, value)];
+    let valid = "struct ProbeRecord { value: vec4<f32>, }\n\
+@group(0) @binding(0) var<uniform> probe_buf: ProbeRecord;\n\
+fn probe() -> vec4<f32> { return probe_buf.value; }\n";
+    let broken = "struct ProbeRecord { value: vec4<f32>, }\n\
+@group(0) @binding(0) var<uniform> probe_buf: ProbeRecord;\n\
+fn probe() -> vec4<f32> { return probe_buf.value.xyz; }\n";
+    assert_eq!(
+        check_sources(&[("valid variant", Cow::Borrowed(valid))], &layouts),
+        BTreeSet::from(["ProbeRecord"])
+    );
+    let sources = [
+        ("valid variant", Cow::Borrowed(valid)),
+        ("broken variant", Cow::Borrowed(broken)),
+    ];
+    drop(check_sources(&sources, &layouts));
 }

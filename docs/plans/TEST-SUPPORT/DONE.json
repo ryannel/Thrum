@@ -524,7 +524,7 @@
     {
       "id": "WP10",
       "name": "The renderer's shader record checks run fast across every production shader and record",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "As crisp as `thrum-render`'s fast CPU contract checks: measured bottlenecks are removed rather than hidden behind timeouts or sampling, every composed shader and bound record is still verified, and each case finishes with wide margin even on a busy Mac.",
       "items": [
         {
@@ -545,8 +545,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP10/README.md",
           "verdict": "",
           "review": ""
         },
@@ -563,8 +563,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/TEST-SUPPORT/WP10/README.md",
           "verdict": "",
           "review": ""
         }
