@@ -14,7 +14,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record.
 - Assumption: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light.
 - Assumption: lighting is dynamic by default and never waits for a bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step. Baked and hybrid lighting are optional products of `LIGHT-BAKING` that a scene asks for (WP10 to WP13), from the owner's decision of 20 December 2026. WP1 to WP6 do not depend on them.
-- Assumption: lamps and glowing surfaces bounce light only where they are on screen.
+- Assumption: in WP1 to WP6, lamps and glowing surfaces bounce light only where they are on screen. A baked lightmap (WP11) can carry a lamp behind the camera.
 - Assumption: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7).
 - Assumption: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026.
 
@@ -69,7 +69,9 @@ For the first release, ahead of WP5, once WP4's review ends. Take the trial befo
 ## WP19 Grass, soil and leaves keep their own colour when you look toward a low Sun, or a trial shows that their reflection is not what takes it
 
 For the first release. Take the trial before writing the factor, and follow [the one rule](DESIGN.md#porous-ground-and-leaves-wp19):
-either answer passes, and the guard lands with both. The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
+either answer passes, and the guard lands with both. The land in the launches and at the river bend is drawn by the water example's own
+shader, and [ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) says which of its files you may edit.
+The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
 WP7's: hand it the setting that restores the old reflection. If the trial stops the work there is no such setting, so say in the log
 that WP7 has one change fewer to judge.
 

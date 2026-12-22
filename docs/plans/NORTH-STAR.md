@@ -39,7 +39,7 @@ its rain work is still open in the same files.
 | 3 | `COOKED-DRAW` WP14 | Shadow maps draw only what reaches them | Beside |
 | 4 | `V1-FRAME-COST` WP11 | The stuck shadow optimisation lands or goes | After: `wide_mapped_sun.wgsl` |
 | 5 | `LIGHTING` WP18 | No shadow search on surfaces facing away | After: `synthetic.wgsl` and the Sun paths |
-| 6 | `LIGHTING` WP19 | Grass and leaves keep their colour toward the Sun | After: `synthetic.wgsl` |
+| 6 | `LIGHTING` WP19 | Grass and leaves keep their colour toward the Sun | After: `synthetic.wgsl`, and in `examples/water` `landscape.wgsl`, `draw.wgsl` and `rain_yard.rs` |
 | 7 | `ATMOSPHERE` WP24 | Cheaper sky reflections | Beside |
 | 8 | `ATMOSPHERE` WP33 | Ground colour in shade, ordinary air | Trial beside, code after: `sky.rs`, `scene_source.rs` |
 | 9 | `ATMOSPHERE` WP28 | Mist that keeps moving at play speed | After: `view_volume.rs` |

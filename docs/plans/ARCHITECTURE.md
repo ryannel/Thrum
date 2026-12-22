@@ -5666,7 +5666,8 @@ battery session.
 
 ### Rulings for the first release
 
-1. **The light step.** LIGHTING WP18 and WP19 edit the forward light step, one after the other. V1-FRAME-COST WP11 edits only the mapped Sun lookup, in
+1. **The light step.** LIGHTING WP18 and WP19 edit the forward light step, the Sun path files and the translucent closure, one after the
+   other, and WP19 also the material record. VEGETATION WP15 works in the closure too. V1-FRAME-COST WP11 edits only the mapped Sun lookup, in
    `wide_mapped_sun.wgsl` and `shadow.rs`. Whichever lands second takes `main` and repeats its image comparison.
 2. **The Sun's shadow passes.** ATMOSPHERE owns the cascades and what is in them. COOKED-DRAW WP14 gives each pass its caster list and may skip a layer that no
    receiver reads. A skipped layer is marked as not drawn, never as empty.
@@ -5678,6 +5679,10 @@ battery session.
    and WP7 doesn't tune another module's value.
 6. **Trials.** Where a work package starts with a trial, a clear no is a pass. `main` stays as it was, and the place becomes a kept place.
 7. **Outside this repository.** River Bend's work is the valley project's. Thrum hands over calls, pins and pages and changes no file there.
+8. **The water example's land.** LIGHTING WP19 may edit how grass, soil, litter and leaves reflect light in three files of `examples/water/src`:
+   `floating/draw/landscape.wgsl`, `floating/draw.wgsl` and `island/rain_yard.rs`. This amends [ruling 7 of track 14](#seam-rulings-for-track-14)
+   for that package and those files only. The water, hulls, dock, wetness and shapes stay as they are. PUDDLES WP10 edits `rain_yard.rs` too:
+   whichever lands second takes `main` and keeps both changes.
 
 ## Owner decisions
 

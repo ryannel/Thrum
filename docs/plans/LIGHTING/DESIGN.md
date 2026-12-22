@@ -57,7 +57,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
   Metal. It needs the guide-buffer prepass (C07) and a denoiser. WP9 is a heading for reflections by ray.
 - **Thick subsurface scattering** for skin, wax and snow. WP7 is a heading, with
   [the mechanism chosen](#thick-subsurface-wp7-a-heading).
-- **Bounce from lamps and glowing surfaces that are off screen.** A ray hit is lit by the Sun and the indirect
+- **Bounce from lamps and glowing surfaces that are off screen, in WP1 to WP6.** A ray hit is lit by the Sun and the indirect
   query, as `RAY-TRACING` built it: lamp clusters belong to the camera's view. On screen, lamps and emission
   bounce through the screen-space gather, because it reads lit colour.
 - **Lamp shadow maps.** A lamp casts no shadow without rays today, which the coverage check found. WP8 is a
@@ -493,6 +493,8 @@ Where the lookup stays, `main` gains only the guard, and the log keeps the figur
 - **What the river walk can show.** Its land finds the Sun through the water example's own shader (`examples/water/src/floating/`), which
   [this track doesn't edit](../ARCHITECTURE.md#seam-rulings-for-track-14). A skip in the engine's light step doesn't reach that land, so the
   river pairs mainly show whether anything got slower.
+- **A difference in the last bit.** A branch gives the compiler another shader, which may round a lit pixel differently though the skip is
+  right. Find the cause and restructure the branch before giving the skip up.
 - **Times, not counts.** No counter goes into a fragment shader. [One there](../../../.orchestrate/evidence/CULLING/design-review.md) switches the GPU's hidden surface
   removal off, and a plain fragment then costs many times what it did.
 - **The guard.** It tests the light on both sides of the edge where a surface turns away, which holds with the lookup or the skip. It
@@ -519,14 +521,29 @@ If the work goes on:
 - **The factor.** One number from 0 to 1 on the material says how porous it is. It lowers the specular term by a fitted
   self-shadowing curve of the Sun's and the eye's angles. Zero is today's arithmetic. Wetness (`PUDDLES`) scales it toward zero,
   because water fills the gaps.
-- **One place.** Direct light, sky reflection and the shading at a ray's hit read the same function, or a hill would match its
-  own colour and not its reflection.
-- **Who asks for it.** The engine's ground and foliage helpers ask by default. The registered exact scenes name zero.
+- **One place.** Direct light and sky reflection read the same function. A ray's hit doesn't: its shading is diffuse light alone, so it
+  already returns the hill without its sheen.
+- **How a surface passes it.** `direct_brdf` and `opaque_radiance` keep their parameters and mean a factor of zero, because the water
+  example's hull, dock and glass call them. A surface with a factor goes in beside them, as WP3's closure does.
+- **Who asks for it.** The engine's ground and foliage helpers ask by default. The registered exact scenes name zero. A scene that writes its
+  own ground or leaf material sets the factor there, and this work package does that for the scenes it is judged on, in the table below.
+- **Turning it off.** The setting that brings the old reflection back works in all of those scenes, because `POST-PROCESS` WP7 compares with it.
 - **Compared.** Unreal's foliage and landscape materials lower the specular input by hand, and Frostbite and Unity's HDRP offer specular
   occlusion from ambient occlusion. A named porosity gives the same control with one meaning. Lowering roughness or the 4% base
   in each asset was rejected: it can't return when the surface is wet.
 - **Its cost** is timed with capture off, in turns with the parent, on the forest walk and the river walk. Capture adds its own time, so no
   frame time is read from a take.
+
+**Where the judged land gets its material.** The trial's switch goes in the same places, or it would test land the factor can't reach.
+
+| Scene | What draws its ground and leaves |
+|---|---|
+| The launches and the river bend, with the hills and pines a lake mirrors | The water example's own shader, `examples/water/src/floating/draw/landscape.wgsl`, through `receiver_direct` in `floating/draw.wgsl`. It works out its own wetness, which must scale the factor too. The bed under water keeps zero |
+| The rain yard | The engine's material, with values from `examples/water/src/island/rain_yard.rs` |
+| The forest walk | The engine's material, with values from `examples/v1-game` |
+
+[Ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) lets this work package edit those three water example files,
+which [ruling 7 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) otherwise closes to this track.
 
 ## Baked and hybrid lighting (WP10 to WP13)
 

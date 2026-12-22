@@ -45,3 +45,11 @@
 - 2026-12-22 Planner: [lighting a probe](DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome) now says that a missed ray returns the sky's radiance, with the ground colour below
   the horizon, from every ray provider. It said the environment's diffuse source, which the probes then averaged a second time.
   [`ATMOSPHERE`'s design review](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md) found it. `ATMOSPHERE` WP33 changes `batch.wgsl` and proves it. No item here changed.
+
+- 2026-12-23 Planner: settled the two Must Fix findings of the design review at `6cd4fa16a`, both in WP19.
+  1. The hills and pines the trial judges are drawn by the water example's own shader, which ruling 7 of track 14 closed to this module. New ruling 8 for the
+     first release lets WP19 edit how that land reflects light, in three named files. The design's new table says what draws the ground in each judged scene. WP19.1's
+     switch goes where that land is drawn, and WP19.2's first question asks about it.
+  2. A ray's hit has no reflection to weaken, so WP19.2, its first question and the design's "One place" no longer ask for the factor there.
+  Suggestions taken: the lake's mirror image may change in the trial; the wet question of WP19.3 names the rain yard, and leaves stay in WP19.2's test; WP18's design
+  says what to do about a last-bit difference; ruling 1 lists all the files; the lamp assumption covers WP1 to WP6. WP18's items and WP1 to WP6 are unchanged.
