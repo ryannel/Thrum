@@ -985,12 +985,12 @@
       }
     },
     "WP10": {
-      "definitions": "1760727dc353b3b09ef966cf0e06686e1fa529faef48a46bd8c0543a9c658574",
+      "definitions": "c52822ea5fa2cca9db15f2f3e291e9a9ca4af9f38103befc286c1948dff73981",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan one small work package in this module that makes thrum-render's two slowest shader record tests fast: `wgsl_records",
-        "at": "2026-12-22T08:55:19Z"
+        "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 1 M",
+        "at": "2026-12-22T09:48:38Z"
       },
       "ends_stretch": true
     }
@@ -1047,11 +1047,15 @@
     {
       "task": "Plan one small work package in this module that makes thrum-render's two slowest shader record tests fast: `wgsl_records all_production_buffer_structs_match_rust_records` and `wgsl_single_declaration bound_records_have_one_declaration`.\n\nThey fail merges. A merge check stops a test at 10 s, then retries it alone. In the checks of 22 December they took 5.6 to 9.1 s when they passed side by side, and passed 10 s in three of five checks. In the one that began at 05:58 CET both also ran past 30 s alone while about 105 other threads were runnable, and the merge failed. Their sibling tests in the same files take well under a second, or about 2 s at worst.\n\nHave the builder measure where the time goes before choosing a fix. The tests must keep checking everything they check now: every production shader and record. Raising a limit, moving them out of the merge check or sampling the shaders is not a fix. thrum-asset-gpu's `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` also timed out in that check (3.7 s in a passing one); include it only if the same fix helps.\n\nKeep it to one work package that a low-effort builder can finish in one session. If another module clearly owns these tests, put it there instead, but not in a module with a builder running now.\n\nAn earlier planner nearly finished this task as WP10 and was stopped by its time limit while it ran its last checks. Its whole draft is the patch at /Users/ryannel/Workspace/thrum/tmp/lead/test-support-draft.patch, and it applies cleanly to main. Start from it: apply it, judge it with fresh eyes, correct what you disagree with and finish. Don't measure or plan from scratch.",
       "at": "2026-12-22T08:55:19Z"
+    },
+    {
+      "task": "The design review of TEST-SUPPORT at .orchestrate/evidence/TEST-SUPPORT/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-22T09:48:38Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T08:55:19Z"
+    "at": "2026-12-22T09:48:38Z"
   },
   "design_history": [
     {
