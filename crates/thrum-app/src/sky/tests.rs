@@ -237,6 +237,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
         reconstruction: Reconstruction::Off,
         overlay: DisplayOverlay::Off,
         tone_map: thrum_render::synthetic::SdrToneMap::NeutralHighlights,
+        camera_effects: CameraEffects::default(),
     };
     let endpoint = super::SourceTick { tick: 8, ..STILL };
     for phase in [0.25, 0.75] {
@@ -293,10 +294,10 @@ fn update_sends_only_changed_drawable_skies() {
         Some(5.0)
     );
     assert!(game.refused.is_none());
-    let merged =
-        SkyEdits(Some(sky(1.0, 0.0)), Some(1.0), None).merge_edits(SkyEdits(None, Some(2.0), None));
+    let merged = SkyEdits(Some(sky(1.0, 0.0)), Some(1.0), None, None)
+        .merge_edits(SkyEdits(None, Some(2.0), None, None));
     assert_eq!(merged.0, Some(sky(1.0, 0.0)));
-    let merged = merged.merge_edits(SkyEdits(Some(sky(2.0, 0.0)), None, None));
+    let merged = merged.merge_edits(SkyEdits(Some(sky(2.0, 0.0)), None, None, None));
     assert_eq!(merged.0, Some(sky(2.0, 0.0)));
     assert_eq!(merged.1.map(f32::to_bits), Some(2.0_f32.to_bits()));
 }
