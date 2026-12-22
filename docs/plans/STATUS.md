@@ -695,7 +695,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks (LIGHT-BAKING WP3): In Progress · [plan](LIGHT-BAKING/PLAN.md) · [latest review](../../.orchestrate/evidence/LIGHT-BAKING/WP3-review.md)
 - A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget (PLAY-REVIEW WP1): In Progress · [plan](PLAY-REVIEW/PLAN.md) · [latest review](../../.orchestrate/evidence/PLAY-REVIEW/WP1-review.md)
 - One command says which of two versions draws faster, or that it cannot tell (BENCHMARKS WP9): Not Started · [plan](BENCHMARKS/PLAN.md)
-- GAME-SDK-3D's design: Design Ready for Review · [design](GAME-SDK-3D/DESIGN.md) · [plan](GAME-SDK-3D/PLAN.md)
 
 ### Recently done
 
@@ -882,4 +881,4 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | WP1 of 8 · In Progress |
 | 59 | PLAYTEST | A game is played thousands of times with no window, variants are compared on the same seeds, and any result opens in the playable game | Nothing to start; PLAY-REVIEW WP2 to open a run | Waiting: On Dependency, PLAY-REVIEW:WP2 |
 | 60 | BENCHMARKS | The wait between an idea and a playable change, and what a scene costs, is measured so that two runs can be compared, and one command says which of two versions draws faster | Nothing to start; CULLING WP6 and COOKED-DRAW WP14 for WP10; PLAY-REVIEW WP3 and PLAYTEST WP1 for WP2, GAME-SDK-3D WP3 and PLAY-REVIEW WP5 for WP4, GAME-SDK-3D WP9 and APPLE-PRESENTATION WP11 for WP6, PLAYTEST WP9 and SESSION WP11 for WP8 | WP9 of 10 · Not Started |
-| 61 | GAME-SDK-3D | Starters, follow and sequenced cameras, workflow trials and the five proving scenes for 3D games on the public SDK | SIM-2D WP13 and PLAY-REVIEW WP2 to start; GAME-SDK WP13, WP48 and WP50 for WP2; GAME-SDK WP4, WP16 and WP17 for WP3; GAME-SDK WP17 and SIM-3D WP4 for WP4; further inputs per heading in [track 15](ARCHITECTURE.md#where-each-candidate-goes-track-15) | Design Ready for Review |
+| 61 | GAME-SDK-3D | Starters, follow and sequenced cameras, workflow trials and the five proving scenes for 3D games on the public SDK | SIM-2D WP13 and PLAY-REVIEW WP2 to start; GAME-SDK WP13, WP48 and WP50 for WP2; GAME-SDK WP4, WP16 and WP17 for WP3; GAME-SDK WP17 and SIM-3D WP4 for WP4; further inputs per heading in [track 15](ARCHITECTURE.md#where-each-candidate-goes-track-15) | Waiting: On Dependency, PLAY-REVIEW:WP2 |
