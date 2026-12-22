@@ -2,27 +2,27 @@
   "module": "COOKED-DRAW",
   "adopted": true,
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "0cf2d70551cc584dbb0fe3441b3eb5b543192e5d",
-    "hash": "c6400d0ff6ed1d660e8a4fa8a084fe5e0d405a26d513166b6d6b5d11cc48a302",
+    "commit": "51f0bd740b124b31fcfa5e07e698a345fed0f005",
+    "hash": "6751ae02a85e249163da3b44f57510603edaa5c5fd34e733a66bd967a4de6265",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
+    "host": "claude",
+    "model": "claude-opus-5-6",
     "effort": "high",
-    "observed": {},
-    "cli": null,
+    "observed": {
+      "model": "claude-opus-5-6"
+    },
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 17368486,
-      "output": 95965,
+      "input": 246262,
+      "cached": 4491319,
+      "output": 26103,
+      "cost_usd": 3.39022,
       "turns": 1
     },
-    "at": "2026-12-22T16:17:37Z",
-    "items_owed": [
-      "WP14"
-    ]
+    "at": "2026-12-22T20:14:32Z"
   },
   "work_packages": {
     "WP1": {
@@ -1175,6 +1175,29 @@
       "items_owed": [
         "WP10",
         "WP11"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-12.md",
+      "commit": "0cf2d70551cc584dbb0fe3441b3eb5b543192e5d",
+      "hash": "c6400d0ff6ed1d660e8a4fa8a084fe5e0d405a26d513166b6d6b5d11cc48a302",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "high",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 17368486,
+        "output": 95965,
+        "turns": 1
+      },
+      "at": "2026-12-22T16:17:37Z",
+      "items_owed": [
+        "WP14"
       ]
     }
   ]
