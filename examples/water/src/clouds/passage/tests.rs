@@ -609,7 +609,25 @@ fn the_two_lighting_references_are_stationary_at_fixed_sun() {
             && clear.mixed_layer().is_none()
             && clear.cirrus().is_none()
     );
-    assert_eq!(at("overcast.at4800"), field);
+    // The field stays fixed while its publication time advances. A
+    // receiver must still reject the earlier frame as stale.
+    let (source, state) = "overcast.at4800"
+        .parse::<Passage>()
+        .unwrap()
+        .weather()
+        .unwrap();
+    let later = source.frame(&state);
+    assert_eq!(later.origin(), field.origin());
+    assert_eq!(later.normal(), field.normal());
+    assert_eq!(later.deck(), field.deck());
+    assert_eq!(later.cirrus(), field.cirrus());
+    assert_eq!(later.mixed_layer(), field.mixed_layer());
+    assert_eq!(later.parcels(), field.parcels());
+    assert_eq!(later.freezing_profile(), field.freezing_profile());
+    assert_eq!(
+        field.precipitation(field.origin(), &state, state.tick()),
+        thrum_cloud_model::PrecipitationSample::Stale
+    );
     let centre = deck.columns()[(n + 1) * (n / 2)];
     assert!(centre[2] > 0.4 && centre[3] == 0.);
     for row in deck.columns().chunks_exact(n).skip(8).take(n - 16) {
