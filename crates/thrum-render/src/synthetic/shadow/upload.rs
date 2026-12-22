@@ -7,7 +7,7 @@ use super::{
 use crate::contribution::{SunLayerKey, SunLayers};
 use crate::shader_constants::{SUN_CASCADE_COUNT, SUN_OUTLINE_SAMPLES};
 
-const MAIN_LAYERS: usize = (SUN_CASCADE_COUNT * SUN_OUTLINE_SAMPLES + 1) as usize;
+const MAIN_LAYERS: usize = (SUN_CASCADE_COUNT * SUN_OUTLINE_SAMPLES + 2) as usize;
 
 pub(in crate::synthetic) fn layer_volume(
     slot: Option<usize>,
@@ -48,6 +48,9 @@ impl FittedShadow {
                 },
             );
         }
+        if cascades && let Some(view) = self.refracted_volume() {
+            layers.push(view, SHADOW_HEIGHT_SIZE);
+        }
         layers
     }
 }
@@ -61,6 +64,7 @@ impl FitInputs {
         Self {
             camera: Vec3::from_array(camera.camera_position()),
             profile: Some(profile),
+            refraction: None,
             ..*self
         }
     }

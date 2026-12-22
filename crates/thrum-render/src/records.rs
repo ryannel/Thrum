@@ -159,6 +159,8 @@ records! {
         height_support: [f32; 4],
         height_view_proj: Matrix,
         horizon: [f32; 4],
+        refracted_view_proj: Matrix,
+        refracted_metrics: [f32; 4],
     }
     ShadowView { light_view_proj: Matrix, minimum_cast_width: [f32; 4] }
     SoftSunFrame {

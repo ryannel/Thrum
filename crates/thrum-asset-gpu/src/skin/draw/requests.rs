@@ -12,6 +12,7 @@ fn camera_key(slot: usize) -> u64 {
 fn shadow_key(key: SunLayerKey) -> u64 {
     match key {
         SunLayerKey::Height => 1 << 32,
+        SunLayerKey::Refracted => 3 << 32,
         SunLayerKey::Cascade {
             slot,
             cascade,

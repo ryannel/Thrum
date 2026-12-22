@@ -31,9 +31,13 @@ fn registered_and_plain_intersections_validate_with_and_without_observation() {
 // Ask the WGSL frontend to evaluate the actual return expression. The
 // operands are constants in this test, fragment inputs in the draw.
 fn guard(name: &str, inputs: &[(&str, &str)], denied: &[(&str, &str)]) {
-    use std::fmt::Write;
     let shader = include_str!("../map_gpu/flow_depth_guard.wgsl");
-    let (_, body) = shader.split_once(&format!("fn play_{name}(")).unwrap();
+    check_predicate(shader, &format!("play_{name}"), inputs, denied);
+}
+
+fn check_predicate(shader: &str, name: &str, inputs: &[(&str, &str)], denied: &[(&str, &str)]) {
+    use std::fmt::Write;
+    let (_, body) = shader.split_once(&format!("fn {name}(")).unwrap();
     let expression = body
         .split_once("return ")
         .unwrap()
@@ -60,6 +64,37 @@ fn guard(name: &str, inputs: &[(&str, &str)], denied: &[(&str, &str)]) {
         .unwrap();
         validate(&source);
     }
+}
+
+#[test]
+fn submerged_trials_stay_local_even_at_grazing_angles() {
+    let shader = include_str!("../map_gpu/river_depth_refine.wgsl");
+    let mut inputs = [
+        ("height", "0.012f"),
+        ("limit", "0.1f"),
+        ("below", "true"),
+        ("shift", "vec2f(0.5, 0.)"),
+        ("spacing", "0.5f"),
+    ];
+    check_predicate(
+        shader,
+        "river_trial_in_bounds",
+        &inputs,
+        &[
+            ("height", "-0.251f"),
+            ("shift", "vec2f(0.4, -0.4)"),
+            ("shift", "vec2f(-2.8, 0.)"),
+            ("spacing", "0.25f"),
+        ],
+    );
+    inputs[2].1 = "false";
+    inputs[3].1 = "vec2f(-2.8, 0.)";
+    check_predicate(
+        shader,
+        "river_trial_in_bounds",
+        &inputs,
+        &[("below", "true"), ("height", "0.251f")],
+    );
 }
 
 #[test]

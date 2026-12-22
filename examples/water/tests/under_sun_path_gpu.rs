@@ -71,7 +71,14 @@ fn check_refracted_shadow(offset: f32) {
             },
         );
         let witness = water.tap_shafts();
-        let panels = [bed, caster];
+        // The camera passes beneath this second panel on the same flat bed.
+        // Its shadow is clear of the above-water panel's entire footprint.
+        let submerged = Panel {
+            centre: [4.0, -5.4, 0.0],
+            half_size: [0.22, 0.02, 12.0],
+            radiant: false,
+        };
+        let panels = [bed, caster, submerged];
         let mut rig = Rig::with_scene(
             support::device(&gpu.fresh_adapter()),
             &view_at(STATIONS[0]),
@@ -96,7 +103,7 @@ fn check_refracted_shadow(offset: f32) {
                 .set_quality_knob("water.shaft_resolution_divisor", divisor)
                 .expect("shaft resolution divisor knob");
         }
-        STATIONS.map(|x| {
+        let mut station = |x| {
             rig.host.source_mut().view = view_at(x);
             if let Some(divisor) = divisor {
                 let sample = rig.frame();
@@ -118,7 +125,25 @@ fn check_refracted_shadow(offset: f32) {
                 let [width, height] = EXTENT;
                 color[(height / 2 * width + width / 2) as usize][1]
             }
-        })
+        };
+        let bed = STATIONS.map(&mut station);
+        if caster_on && !shafts {
+            let air = submerged.centre[0] - 0.6 / angle.tan();
+            let bent = submerged.centre[0] - 0.6 * (direction[0] / 1.333).asin().tan();
+            let clear = station(5.0);
+            let shade = station(bent);
+            assert!(
+                clear > 0.0 && shade < clear * 0.65,
+                "no shade under water: {shade} vs {clear}"
+            );
+            for lit in [station(air), station(air.midpoint(bent))] {
+                assert!(
+                    (lit - clear).abs() < clear * 0.1,
+                    "false air-ray shadow: {lit} vs {clear}"
+                );
+            }
+        }
+        bed
     };
     let (bed_x, bed_samples) = shadow_centre(render(false, None), render(true, None));
     let tolerance = 0.45;
@@ -143,6 +168,13 @@ fn shadow_centre(clear: [f32; 12], shadow: [f32; 12]) -> (f32, [f32; 12]) {
     let differences = std::array::from_fn(|index| clear[index] - shadow[index]);
     let strongest = differences.into_iter().fold(0.0, f32::max);
     assert!(strongest > 0.0001, "no submitted shadow: {differences:?}");
+    // The bed extends beyond the near refracted view. If its vertices are
+    // clamped at the depth planes it can shadow itself, then become brighter
+    // when an above-water panel takes its place in the map.
+    assert!(
+        differences.iter().all(|&loss| loss >= -0.1 * strongest),
+        "adding a blocker brightened the path: {differences:?}"
+    );
     assert!(
         differences[11].abs() < strongest * 0.1,
         "shadow followed the Sun's air ray"

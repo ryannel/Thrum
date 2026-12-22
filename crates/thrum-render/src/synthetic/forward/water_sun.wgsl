@@ -2,7 +2,7 @@
     var sun_factor = path.factor;
     if shadowed {
         if path.submerged {
-            sun_factor *= point_sun_visibility(path.exit);
+            sun_factor *= submerged_sun_visibility(receiver.position, path.exit, receiver.dx, receiver.dy);
         } else {
             sun_factor *= sun_visibility(input,receiver);
         }

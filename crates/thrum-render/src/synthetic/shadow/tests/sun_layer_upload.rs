@@ -81,6 +81,45 @@ fn key(slot: Option<usize>, cascade: usize, sample: usize) -> SunLayerKey {
 }
 
 #[test]
+fn refracted_layer_follows_the_bent_ray_and_preserves_every_air_layer() {
+    let eye = camera(0.0, 0.0);
+    for angle in [5.0_f32, 29.0, 89.0] {
+        let (y, x) = angle.to_radians().sin_cos();
+        let sun = Vec3::new(x, y, 0.0);
+        let mut world = FitInputs::new(&eye, (&[], None), sun).unwrap();
+        let dry = world.fit(None).unwrap();
+        world.refraction = Some(1.333);
+        let wet = world.fit(None).unwrap();
+        assert_eq!(dry.matrices, wet.matrices);
+        let layers = wet.main_layers(true);
+        let (extra, rest) = layers.as_slice().split_last().unwrap();
+        assert_eq!(rest, dry.main_layers(true).as_slice());
+        assert_eq!(extra.key, SunLayerKey::Refracted);
+        let draw = wet.refracted_volume().unwrap();
+        assert_eq!(draw.key, extra.key);
+        assert!((extra.metres_per_texel - wet.samples.refracted_metrics[1]).abs() < 1e-6);
+        let matrix = Mat4::from_cols_array_2d(&wet.samples.refracted_view_proj);
+        let bend = (x / 1.333).asin();
+        let ray = Vec3::new(bend.sin(), bend.cos(), 0.0);
+        let delta = matrix.transform_vector3(ray);
+        assert!(delta.x.abs() < 1e-6 && delta.y.abs() < 1e-6 && delta.z > 0.0);
+        let view = eye.raster_projection();
+        let volume = SunCasterVolume::new(view, sun).include_direction(ray);
+        let upstream = point(Vec3::NEG_Z + ray * 4.0);
+        assert!(volume.overlaps(upstream) && extra.overlaps(upstream) && draw.overlaps(upstream));
+        assert_eq!(wet.main_layers(false), dry.main_layers(false));
+        assert!(
+            world
+                .for_secondary(&eye, (2, 32.0))
+                .fit(None)
+                .unwrap()
+                .refracted_view()
+                .is_none()
+        );
+    }
+}
+
+#[test]
 fn main_before_bounds_tracks_cut_samples_height_and_off_camera_cast() {
     let mut previous = None;
     for x in [15.99, 16.01] {

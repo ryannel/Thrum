@@ -90,7 +90,7 @@ fn march_shafts(@builtin(global_invocation_id) slot: vec3<u32>) {
             let focused = caustic_field_at(
                 path, footprint, window, shaft_field, shaft_sampler, shaft_mapping.quality.y,
             );
-            let visibility = point_sun_visibility(path.exit);
+            let visibility = submerged_sun_visibility(point, path.exit, vec3(0.0), vec3(0.0));
             let transmission = exp(-beam.loss * path.depth - optics.extinction_sight.xyz * t);
             result += transmission * (focused * visibility - 1.0);
         }

@@ -52,7 +52,10 @@ impl CasterVolume for SecondaryShadowCascade {
     }
 
     fn main_camera_cascade(&self) -> bool {
-        matches!(self.key, SunLayerKey::Cascade { slot: None, .. })
+        matches!(
+            self.key,
+            SunLayerKey::Cascade { slot: None, .. } | SunLayerKey::Refracted
+        )
     }
 }
 

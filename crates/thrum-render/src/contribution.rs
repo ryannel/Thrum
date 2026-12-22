@@ -507,8 +507,8 @@ impl SceneSurface<'_> {
     }
 
     /// The scene's lent direct-Sun visibility at a surface point for a late draw.
-    /// Provides a point sample and a filtered receiver footprint. Both return
-    /// one when disabled or when the scene has no Sun shadows.
+    /// Provides a point sample, a filtered receiver footprint and the path
+    /// under water. All return one when disabled or the scene has no Sun shadows.
     #[must_use]
     pub fn point_sun_visibility_shader(&self, enabled: bool) -> &'static str {
         if enabled && self.shadow.is_some() {
@@ -518,10 +518,12 @@ impl SceneSurface<'_> {
                 "@group(0) @binding(2) var<uniform> shadows: ShadowCascades;\n",
                 "@group(0) @binding(3) var shadow_maps: texture_depth_2d_array;\n",
                 crate::shaders::wgsl!("synthetic/forward/point_sun.wgsl"),
+                crate::shaders::wgsl!("synthetic/forward/submerged_sun.wgsl"),
             )
         } else {
             "fn point_sun_visibility(_point: vec3<f32>) -> f32 { return 1.0; }\n\
-             fn point_sun_visibility_footprint(_point: vec3<f32>) -> f32 { return 1.0; }"
+             fn point_sun_visibility_footprint(_point: vec3<f32>) -> f32 { return 1.0; }\n\
+             fn submerged_sun_visibility(_p: vec3<f32>, _exit: vec3<f32>, _dx: vec3<f32>, _dy: vec3<f32>) -> f32 { return 1.0; }"
         }
     }
 
@@ -713,12 +715,12 @@ pub struct ContributionFrame {
     pub unjittered_view_proj: [[f32; 4]; 4],
     /// Main receiver influence before fitting caster depth, when Sun maps exist.
     pub sun_casters: Option<SunCasterVolume>,
-    /// Main cascades and the shared height map, available at ordinary upload.
+    /// Main cascades, the shared height map and any refracted view at ordinary upload.
     pub sun_layers: SunLayers<
         {
             (crate::shader_constants::SUN_CASCADE_COUNT
                 * crate::shader_constants::SUN_OUTLINE_SAMPLES
-                + 1) as usize
+                + 2) as usize
         },
     >,
     /// Pixel extent rasterized into the top-left of the scene attachments.

@@ -1845,6 +1845,19 @@ how the weight falls off, are the builder's, judged by WP14.2's dives. No new pa
 the gather is already whole-screen while the lens is admitted, and the cost stays within
 [`WATERS`' under-water row](../WATERS/DESIGN.md#cost-account).
 
+The [lens cut](../../../crates/thrum-water/src/underwater/bed.wgsl) pools 128 points in each
+third of the lower view. A single blade of grass crossing the old six samples could turn the
+entire reflection green for a frame. The cut reads the gathered distance and radiance once per
+point, excludes registered sources and stores light and coverage at 64 heights in the existing
+face buffer (3 KiB). The underside interpolates those values at the surface and gives nearby
+columns more weight. A quarter of the sample area gives full coverage. The
+[panel test](../../../examples/water/tests/lens_review/optical_sources.rs) moves a small source
+past the old centre sample and checks that broad scenery still lights the underside.
+
+Heights run from 1 m below the eye to just under 3 m above it, in 6.25 cm steps. A source must
+be submerged at both ends of a step to contribute. Below the table the estimate fades away.
+Above it the last row attenuates through the additional depth and admits no further sources.
+
 ## The river controls check on a small world (WP15)
 
 `river_controls_preserve_pipelines_resources_and_foam` in `examples/water/tests/river_controls_gpu.rs` is

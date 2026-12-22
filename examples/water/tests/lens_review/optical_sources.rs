@@ -88,6 +88,34 @@ fn the_reflected_ray_can_see_a_submerged_panel() {
     };
     let delta = emission_delta(&gpu, &view, panel, [160, 90], true, None);
     assert!(delta > 100.0, "a submerged source on the reflected ray should be visible: {delta}");
+
+    // Look past a small unregistered light on the bed. Moving it a few
+    // pixels must not tint the entire reflection. Broad scenery still
+    // supplies light to the part of the bed that lies off screen.
+    let eye_y = -0.4;
+    let fov = 0.9;
+    let view = camera([0.0, eye_y, 0.0], [0.0, eye_y, 1.0], fov, 1.0 / 32768.0);
+    let unseen = |x, width, height| {
+        // Put it 74% down the view, at the former middle sample.
+        let source = Panel {
+            centre: [x, eye_y - 0.48 * 2.0 * (0.5 * fov).tan(), 2.0],
+            half_size: [width, height, 0.004],
+            radiant: true,
+        };
+        let mut rig = Rig::with_extent(&gpu, &view, sun(0.0, 0.0), &[source], None, EXTENT);
+        attach(&mut rig, water_with_profile(Some((-1.2, [-6.0; 2], 12.0)), true, true));
+        let (scale, pixels) = rig.scene_colour();
+        // The upper left sees the underside by total internal reflection.
+        [12, 24, 32].map(|row| pixels[row * EXTENT[0] as usize + 80][1] / scale)
+    };
+    let centre = unseen(0.0, 0.022, 0.02);
+    let adjacent = unseen(0.09, 0.022, 0.02);
+    let broad = unseen(0.0, 0.5, 0.14);
+    eprintln!("off-ray light at centre {centre:?}, adjacent {adjacent:?}, broad {broad:?}");
+    for ((a, b), wide) in centre.into_iter().zip(adjacent).zip(broad) {
+        assert!((a - b).abs() < 0.01 * wide, "a point flashed across the reflection");
+        assert!(wide > b + 100.0, "the submerged gather no longer supplies light");
+    }
 }
 }
 

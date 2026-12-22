@@ -142,6 +142,10 @@ impl PreparedSynthetic {
         let receiver = scene
             .sun_path
             .and_then(crate::sun_path::SunPathProvider::active);
+        let refraction = receiver.and_then(crate::sun_path::SunPathProvider::refraction);
+        if refraction.is_some_and(|index| !index.is_finite() || index < 1.0) {
+            return Err(RenderError::InvalidLighting);
+        }
         let (light_entries, mapped) = light_layout_entries(LightFeatures {
             atmosphere: atmosphere_lit,
             overlay: scene.sky_overlay,
@@ -557,6 +561,7 @@ impl PreparedSynthetic {
                 &scene.view,
                 (&scene.instances, caster_boxes.as_deref()),
                 direction,
+                refraction,
                 &instance_layout,
             )?)
         } else {

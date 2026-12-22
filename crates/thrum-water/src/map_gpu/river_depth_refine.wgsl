@@ -3,6 +3,13 @@ fn river_ownership_point(world: vec2<f32>, rest: vec2<f32>, transformed: bool) -
     return select(world, rest, transformed);
 }
 
+// From below, a grazing ray can travel metres along the river for a few
+// centimetres of rise. Limit the trial height to a step that stays within
+// one mesh spacing of the underside seen by this pixel.
+fn river_trial_in_bounds(height: f32, limit: f32, below: bool, shift: vec2<f32>, spacing: f32) -> bool {
+    return abs(height) <= max(0.25, limit) && (!below || dot(shift, shift) <= spacing * spacing);
+}
+
 fn river_sheet_height(
     point: vec2<f32>, spacing: f32, row: SurfaceRow, raster: f32, datum: f32,
     transformed: bool, weight: f32,
@@ -61,6 +68,7 @@ fn river_sheet_height(
         let origin = solve_horizontal(a, b, -error, det);
         let vertical = fma(-ndc, vec2(m[1].w), m[1].xy);
         let direction = solve_horizontal(a, b, -vertical, det);
+        let below = river_submerged(vec2<i32>(input.clip.xy));
         var height = 0.0;
         var previous_height = 0.0;
         var previous_residual = 0.0;

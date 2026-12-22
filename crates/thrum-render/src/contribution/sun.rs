@@ -74,6 +74,17 @@ impl SunCasterVolume {
             high + plane.w < -guard
         })
     }
+
+    // A plane that can cut the refracted extrusion is no longer a valid
+    // rejection plane. The individual layer footprints still cull later.
+    pub(crate) fn include_direction(mut self, direction: glam::Vec3) -> Self {
+        for plane in &mut self.planes {
+            if plane.truncate().dot(direction) < 0.0 {
+                *plane = glam::Vec4::ZERO;
+            }
+        }
+        self
+    }
 }
 
 /// Identity shared by upload and the corresponding Sun draw within a recording.
@@ -81,6 +92,8 @@ impl SunCasterVolume {
 pub enum SunLayerKey {
     /// One top-down map shared by every view.
     Height,
+    /// Nearby casters seen along the main view's refracted Sun path.
+    Refracted,
     /// Zero-based cascade and outline sample. A single sample has index zero.
     Cascade {
         /// Stable secondary slot, or None for the main camera.

@@ -146,38 +146,6 @@ fn air_path_to(light: vec3<f32>, start: vec3<f32>, end: vec3<f32>, uv: vec2<f32>
         + max(vec3(0.0), end_air.scatter - start_air.scatter) * inverse;
 }
 
-// Estimate the unseen bed's underwater-lit radiance from submerged opaque
-// geometry already gathered in this frame. Returns zero when no submerged
-// geometry is gathered, so an empty gather or dry-only scene contributes
-// nothing. The map's bed height never supplies colour.
-fn gathered_bed_light(world: vec3<f32>, target_u: f32) -> vec3<f32> {
-    let taps = array<vec2<f32>, 6>(
-        vec2(0.18, 0.74), vec2(0.50, 0.74), vec2(0.82, 0.74),
-        vec2(0.18, 0.92), vec2(0.50, 0.92), vec2(0.82, 0.92),
-    );
-    var sum_light = vec3(0.0);
-    var sum_weight = 0.0;
-    var raw_coverage = 0.0;
-    for (var i = 0u; i < 6u; i++) {
-        let uv = taps[i];
-        let sample = gather_at(uv);
-        if sample.distance <= 0.0 || registered_source(sample) { continue; }
-        let sub = world.y - sample.point.y;
-        let submerged = smoothstep(0.01, 0.08, sub);
-        if submerged <= 0.0 { continue; }
-        let dx = (uv.x - target_u) / 0.45;
-        let horiz = 0.35 + 0.65 * exp(-dx * dx);
-        let w = sample.edge * submerged * horiz;
-        let sample_light = hit_light(sample) * exp(-optics.downwelling_mirror.xyz * sub);
-        sum_light += sample_light * w;
-        sum_weight += w;
-        raw_coverage += sample.edge * submerged;
-    }
-    if sum_weight <= 0.0 { return vec3(0.0); }
-    let coverage = smoothstep(0.0, 1.5, raw_coverage);
-    return (sum_light / sum_weight) * coverage;
-}
-
 fn underside_light(world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, variance: f32,
     footprint: f32, foam: f32, eye: LensPoint) -> vec3<f32> {
     let normal = select(n, -n, dot(n, v) < 0.0);

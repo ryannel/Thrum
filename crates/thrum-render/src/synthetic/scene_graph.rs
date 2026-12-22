@@ -1435,7 +1435,9 @@ impl super::SyntheticTargetInputs {
             ResourceScope::Imported { initialized: true },
         )?;
         // Each pass's caster view: light matrix and upstream clip flag.
-        let matrices = (0..layers_end)
+        // The extra view shares a depth attachment with the height map,
+        // but has its own caster matrix and (when enabled) culled list.
+        let matrices = (0..layers_end + u32::from(self.refracted_sun))
             .map(|_| {
                 graph.resource(
                     ResourceDescriptor::Buffer {
@@ -1449,6 +1451,7 @@ impl super::SyntheticTargetInputs {
         let uniform = |resource: &ResourceId, bytes| {
             Access::new(resource.clone(), 0..bytes, AccessKind::UniformRead)
         };
+        let refracted = matrices.get(layers_end as usize);
         // Culled camera modes on the bucket route: one compaction lists each
         // pass's casters against that pass's own view, which it reads.
         let count = self.sun_cascade_count;
@@ -1471,6 +1474,7 @@ impl super::SyntheticTargetInputs {
                     layers()
                         .map(|index| uniform(&matrices[index as usize], shadow::CASTER_VIEW_RANGE)),
                 );
+                cull.extend(refracted.map(|view| uniform(view, shadow::CASTER_VIEW_RANGE)));
                 cull.extend_from_slice(route);
                 let ids = culling.append_outputs(graph, &mut cull)?;
                 let key = self.caster_cull_key();
@@ -1499,7 +1503,7 @@ impl super::SyntheticTargetInputs {
             let matrix = matrices[index as usize].clone();
             // Unculled casters read the route's member list; culled ones
             // read their own pass's list and records.
-            let caster_reads: Vec<Access> = match &lists {
+            let mut caster_reads: Vec<Access> = match &lists {
                 Some(lists) => mesh
                     .iter()
                     .cloned()
@@ -1507,6 +1511,14 @@ impl super::SyntheticTargetInputs {
                     .collect(),
                 None => mesh.iter().chain(route.first()).cloned().collect(),
             };
+            if index as usize == shadow::HEIGHT_LAYER
+                && let Some(view) = refracted
+            {
+                caster_reads.push(uniform(view, shadow::CASTER_VIEW_RANGE));
+                if let Some(lists) = &lists {
+                    caster_reads.extend(lists[shadow::MAPS].iter().cloned());
+                }
+            }
             let key = self.shadow_key(index);
             prepared_keys.insert(key);
             let draw = graph.declare(

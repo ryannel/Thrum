@@ -1,13 +1,12 @@
 use super::{Plane, RestMesh, history::History};
 use thrum_render::{
     binding,
-    contribution::{
-        AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, EffectCadence, SceneSurface,
-    },
+    contribution::{AfterOpaqueKind, AfterOpaquePass, EffectCadence, SceneSurface},
     runtime::DeviceSite,
 };
 
-const COVER: u32 = 64;
+pub(crate) const COVER: u32 = 64;
+pub(crate) const BED_COLUMNS: u32 = 3;
 pub(crate) const FACES: u64 = 32_768;
 const CELL_BYTES: u64 = 16;
 const FACE_BYTES: u64 = 80;
@@ -36,7 +35,8 @@ impl Buffers {
             })
         };
         let input_bytes = 32 + rest.cell_capacity() * CELL_BYTES;
-        let output_bytes = 16 + FACES * FACE_BYTES;
+        let bed_bytes = u64::from(BED_COLUMNS * COVER) * 16;
+        let output_bytes = 16 + bed_bytes + FACES * FACE_BYTES;
         if input_bytes.max(output_bytes).max(vertex_bytes)
             > device.limits().max_storage_buffer_binding_size
         {
@@ -122,7 +122,8 @@ impl Cut {
                 .iter()
                 .filter(|entry| {
                     vertex_field(entry)
-                        || resolve && [OUTPUT, 14, History::PARAMETERS].contains(&entry.binding)
+                        || entry.binding == 14
+                        || resolve && [OUTPUT, History::PARAMETERS].contains(&entry.binding)
                 })
                 .map(|entry| wgpu::BindGroupLayoutEntry {
                     visibility: stages,
@@ -163,7 +164,7 @@ impl Cut {
                 resource: buffers.output.as_entire_binding(),
             }],
         });
-        let inputs = Self::declaration().input_layout(device);
+        let inputs = Self::declaration(0).input_layout(device);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("water lens cut"),
             immediate_size: 0,
@@ -225,7 +226,7 @@ impl Cut {
         }
     }
 
-    pub(crate) fn declaration() -> AfterOpaquePass {
+    pub(crate) fn declaration(gather_index: usize) -> AfterOpaquePass {
         AfterOpaquePass {
             name: "water lens cut".into(),
             kind: AfterOpaqueKind::Compute,
@@ -234,7 +235,7 @@ impl Cut {
             depth: false,
             write_depth: false,
             refraction: false,
-            images: AfterOpaqueImages::None,
+            images: crate::optics::sampled(gather_index),
         }
     }
 
@@ -327,7 +328,8 @@ impl Cut {
         let groups = u32::try_from(self.cells.len())
             .expect("bounded lens cells")
             .div_ceil(COVER);
-        let width = groups.min(256);
+        // The first row also integrates the exposed part of the bed.
+        let width = groups.clamp(BED_COLUMNS, 256);
         pass.dispatch_workgroups(width, groups.div_ceil(width), 1);
     }
 }

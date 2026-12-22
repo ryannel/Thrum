@@ -41,6 +41,7 @@ const CASCADE_GUARD_TEXELS: f32 = 16.0;
 const CASCADE_CENTRE_ALLOWANCE_TEXELS: f32 = 1.0;
 const MINIMUM_DEPTH_BIAS: f32 = 4e-7;
 pub(super) mod cast_width;
+mod refracted;
 mod secondary;
 mod upload;
 pub(super) use upload::layer_volume;
@@ -289,6 +290,7 @@ pub(super) struct ShadowPrepared {
     /// and two-sided pipelines that fetch each instance from it.
     members: Option<(wgpu::BindGroupLayout, [wgpu::RenderPipeline; 2])>,
     cascades: Vec<Cascade>,
+    refracted: Option<Cascade>,
     queue: wgpu::Queue,
     view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(super) inputs: FitInputs,
@@ -330,9 +332,11 @@ impl ShadowPrepared {
         view: &SyntheticView,
         (instances, casters): (&[InstanceRecord], Option<&[CasterBox]>),
         light_direction: Vec3,
+        refraction: Option<f32>,
         instance_layout: &wgpu::BindGroupLayout,
     ) -> Result<Self, RenderError> {
-        let inputs = FitInputs::new(view, (instances, casters), light_direction)?;
+        let mut inputs = FitInputs::new(view, (instances, casters), light_direction)?;
+        inputs.refraction = refraction;
         let fitted = inputs.fit(None)?;
         let view_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("synthetic Sun cascade view"),
@@ -347,25 +351,27 @@ impl ShadowPrepared {
             .profile
             .unwrap_or((SUN_CASCADE_COUNT, RECEIVER_REACH));
         let layers = MAPS + outline_count(count, reach) as usize * OUTLINE_EXTRA as usize;
+        let allocate = |view: ShadowView| {
+            let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("synthetic Sun cascade matrix"),
+                contents: bytemuck::bytes_of(&view),
+                usage: wgpu::BufferUsages::UNIFORM
+                    | wgpu::BufferUsages::COPY_DST
+                    | super::draw_witness_usage(),
+            });
+            let view_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("synthetic Sun cascade view"),
+                layout: &view_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                }],
+            });
+            Cascade { buffer, view_group }
+        };
+        let refracted = fitted.refracted_view().map(allocate);
         let cascades = (0..layers)
-            .map(|index| {
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("synthetic Sun cascade matrix"),
-                    contents: bytemuck::bytes_of(&fitted.caster_view(index, MAPS)),
-                    usage: wgpu::BufferUsages::UNIFORM
-                        | wgpu::BufferUsages::COPY_DST
-                        | super::draw_witness_usage(),
-                });
-                let view_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("synthetic Sun cascade view"),
-                    layout: &view_layout,
-                    entries: &[wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: buffer.as_entire_binding(),
-                    }],
-                });
-                Cascade { buffer, view_group }
-            })
+            .map(|index| allocate(fitted.caster_view(index, MAPS)))
             .collect();
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("synthetic Sun shadow"),
@@ -441,6 +447,7 @@ impl ShadowPrepared {
             pipeline_two_sided,
             members,
             cascades,
+            refracted,
             queue: queue.clone(),
             view_layout,
             inputs,
@@ -472,6 +479,7 @@ impl ShadowPrepared {
         self.cascades
             .iter()
             .take(MAPS)
+            .chain(&self.refracted)
             .map(|cascade| &cascade.buffer)
             .collect()
     }
@@ -483,6 +491,7 @@ impl ShadowPrepared {
             .chain(MAPS..end)
             .chain(std::iter::once(HEIGHT_LAYER))
             .map(|index| &self.cascades[index].buffer)
+            .chain(self.refracted.iter().map(|view| &view.buffer))
             .collect()
     }
 
@@ -494,6 +503,7 @@ impl ShadowPrepared {
     ) -> Result<(), RenderError> {
         let mut inputs = FitInputs::new(view, casters, light_direction)?;
         inputs.profile = self.inputs.profile;
+        inputs.refraction = self.inputs.refraction;
         *self.fitted = inputs.fit(None)?;
         self.inputs = inputs;
         Ok(())
@@ -502,7 +512,10 @@ impl ShadowPrepared {
     /// Upload the fit for this recording, including retries after discarded encoders.
     /// Extreme contributed bounds can overflow the fit. Keep the base shadows in that case.
     pub(super) fn receiver_casters(&self, view: Mat4) -> SunCasterVolume {
-        SunCasterVolume::new(view, self.inputs.rotation.row(2).truncate())
+        let volume = SunCasterVolume::new(view, self.inputs.rotation.row(2).truncate());
+        self.inputs
+            .refracted_direction()
+            .map_or(volume, |sun| volume.include_direction(sun))
     }
 
     pub(super) fn write_recording(
@@ -524,6 +537,10 @@ impl ShadowPrepared {
                 0,
                 bytemuck::bytes_of(&fitted.caster_view(index, MAPS)),
             );
+        }
+        if let (Some(cascade), Some(view)) = (&self.refracted, fitted.refracted_view()) {
+            self.queue
+                .write_buffer(&cascade.buffer, 0, bytemuck::bytes_of(&view));
         }
         self.queue
             .write_buffer(&self.sample_buffer, 0, bytemuck::bytes_of(&fitted.samples));
@@ -549,6 +566,7 @@ impl ShadowPrepared {
         target: &ShadowTarget,
         instances: &wgpu::BindGroup,
         casters: &CasterDraws<'_>,
+        refracted: Option<&CasterDraws<'_>>,
         generation: u64,
         index: usize,
         compiled: &CompiledPass,
@@ -558,7 +576,7 @@ impl ShadowPrepared {
             Option<&crate::timing::PassOwners>,
         )>,
         contribution: Option<CasterContribution<'_>>,
-    ) -> Result<(), RenderError> {
+    ) -> Result<bool, RenderError> {
         let (cascade, view) = self
             .cascades
             .get(index)
@@ -602,6 +620,47 @@ impl ShadowPrepared {
             pass.set_viewport(0.0, 0.0, size, size, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, SHADOW_HEIGHT_SIZE, SHADOW_HEIGHT_SIZE);
         }
+        let mut contributed = Self::draw_casters(
+            &mut pass,
+            pipeline,
+            cascade,
+            instances,
+            casters,
+            contribution,
+        );
+        if let Some(draws) = refracted {
+            let view = self
+                .refracted
+                .as_ref()
+                .ok_or(RenderError::GraphPassMismatch)?;
+            let size = SHADOW_HEIGHT_SIZE as f32;
+            pass.set_viewport(size, 0.0, size, size, 0.0, 1.0);
+            pass.set_scissor_rect(
+                SHADOW_HEIGHT_SIZE,
+                0,
+                SHADOW_HEIGHT_SIZE,
+                SHADOW_HEIGHT_SIZE,
+            );
+            let extra = match contribution {
+                Some(CasterContribution::Main(scene, _)) => self
+                    .fitted
+                    .refracted_volume()
+                    .map(|volume| CasterContribution::Main(scene, volume)),
+                _ => None,
+            };
+            contributed |= Self::draw_casters(&mut pass, pipeline, view, instances, draws, extra);
+        }
+        Ok(contributed)
+    }
+
+    fn draw_casters(
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        cascade: &Cascade,
+        instances: &wgpu::BindGroup,
+        casters: &CasterDraws<'_>,
+        contribution: Option<CasterContribution<'_>>,
+    ) -> bool {
         pass.set_pipeline(pipeline);
         pass.set_bind_group(0, &cascade.view_group, &[]);
         pass.set_bind_group(1, instances, &[]);
@@ -633,14 +692,15 @@ impl ShadowPrepared {
         }
         match contribution {
             Some(CasterContribution::Main(contribution, cascade)) => {
-                contribution.draw_main_shadow(cascade, &mut pass);
+                contribution.draw_main_shadow(cascade, pass);
+                contribution.main_shadow_drew()
             }
             Some(CasterContribution::Secondary(contribution, index, cascade)) => {
-                contribution.draw_secondary_shadow(index, cascade, &mut pass);
+                contribution.draw_secondary_shadow(index, cascade, pass);
+                false
             }
-            None => (),
+            None => false,
         }
-        Ok(())
     }
 }
 
@@ -673,6 +733,7 @@ pub(super) struct FitInputs {
     caster_depth: Option<(f32, f32)>,
     caster_height: Option<(f32, f32)>,
     profile: Option<(u32, f32)>,
+    refraction: Option<f32>,
 }
 
 impl FitInputs {
@@ -693,6 +754,7 @@ impl FitInputs {
             caster_depth: caster_depth_bounds(rotation, set),
             caster_height: caster_depth_bounds(light_rotation(Vec3::NEG_Y), set),
             profile: view.sun_shadow_profile(),
+            refraction: None,
         })
     }
 
@@ -735,13 +797,9 @@ impl FitInputs {
                 cascade.matrix
             };
             samples.light_view_proj[index] = matrix.to_cols_array_2d();
-            samples.cascade_metrics[index] = [
-                radius,
-                cascade.texel,
-                cascade.span.recip(),
-                (0.25 * cascade.texel / cascade.span).max(MINIMUM_DEPTH_BIAS),
-            ];
+            samples.cascade_metrics[index] = cascade.metrics(radius);
         }
+        self.fit_refracted(&mut samples)?;
         if let Some((_, max_y)) = caster_height {
             let sun_y = rotation.row(2).y;
             let minimum_sun_y = sun_y * SUN_ANGULAR_RADIUS.cos()
@@ -769,10 +827,20 @@ fn cascade_matrix(
     rotation: Mat4,
     caster_depth: Option<(f32, f32)>,
 ) -> Result<CascadeFit, RenderError> {
+    cascade_matrix_at_size(eye, radius, rotation, caster_depth, SIZE)
+}
+
+fn cascade_matrix_at_size(
+    eye: Vec3,
+    radius: f32,
+    rotation: Mat4,
+    caster_depth: Option<(f32, f32)>,
+    size: u32,
+) -> Result<CascadeFit, RenderError> {
     let half_width = radius
-        / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) / SIZE as f32);
+        / (1.0 - 2.0 * (CASCADE_GUARD_TEXELS + CASCADE_CENTRE_ALLOWANCE_TEXELS) / size as f32);
     let center = rotation.transform_point3(eye);
-    let texel = 2.0 * half_width / SIZE as f32;
+    let texel = 2.0 * half_width / size as f32;
     let x = (center.x / texel).round() * texel;
     let y = (center.y / texel).round() * texel;
     let light_view = Mat4::from_translation(Vec3::new(-x, -y, 0.0)) * rotation;

@@ -576,7 +576,7 @@ impl Prepared {
                 view: None,
                 history: None,
             };
-            let mut pass = Cut::declaration();
+            let mut pass = Cut::declaration(gather_index);
             pass.accesses.clone_from(&surface.accesses);
             pass.accesses.push(EffectAccess {
                 kind: AccessKind::StorageWrite,
@@ -1766,9 +1766,13 @@ fn surface_pipelines(
         // A raster triangle's maximum is at a vertex. An analytic river
         // refinement can raise the cut between vertices.
         let ceiling = format!(
-            "const RIVER_LENS = {has_rivers};\nconst LENS_PLUNGING = {plunging};\nconst USE_LENS_CEILING: bool = {};\nconst FACE_LIMIT: u32 = {}u;\n",
+            "const RIVER_LENS = {has_rivers};\nconst LENS_PLUNGING = {plunging};\n\
+             const USE_LENS_CEILING: bool = {};\nconst FACE_LIMIT: u32 = {}u;\n\
+             const LENS_GROUP = {}u;\nconst BED_COLUMNS = {}u;\n",
             !has_rivers,
-            cut_gpu::FACES
+            cut_gpu::FACES,
+            cut_gpu::COVER,
+            cut_gpu::BED_COLUMNS,
         );
         let plume = if plunging && foam.is_some() {
             include_str!("underwater/aeration.wgsl")
@@ -1778,6 +1782,7 @@ fn surface_pipelines(
         ceiling
             + plume
             + include_str!("underwater/cut_gpu.wgsl")
+            + include_str!("underwater/bed.wgsl")
             + sheet
             + include_str!("underwater.wgsl")
             + include_str!("underwater/lens_input.wgsl")
