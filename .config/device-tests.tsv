@@ -1179,6 +1179,13 @@ thrum-dynamics3d::it	contacts::kinematic_cuboid_pushes_dynamic_cuboid_sphere_and
 thrum-dynamics3d::it	contacts::rolling_sphere_and_capsule_on_flat_floor	cpu	workspace	crates/thrum-dynamics3d/tests/contacts.rs
 thrum-dynamics3d::it	contacts::slope_345_hold_and_slide_across_box_and_mesh_seam	cpu	workspace	crates/thrum-dynamics3d/tests/contacts.rs
 thrum-dynamics3d::it	contacts::sphere_drop_bounce_heights	cpu	workspace	crates/thrum-dynamics3d/tests/contacts.rs
+thrum-dynamics3d::it	contacts::seams::grid_mesh_floor_carries_bodies_like_a_box	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::heightfield_floor_carries_bodies_like_a_box	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::real_edges_still_stop_bodies	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::round_bodies_dropped_on_a_flat_heightfield_stay_put	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::slope_slide_keeps_its_line_wherever_the_diagonal_crosses	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::tiled_box_floor_carries_bodies_like_a_box	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
+thrum-dynamics3d::it	contacts::seams::two_triangle_floor_carries_bodies_like_a_box	cpu	workspace	crates/thrum-dynamics3d/tests/contacts/seams.rs
 thrum-dynamics3d::it	sensors_and_events::floor_into_wall_separate_pieces	cpu	workspace	crates/thrum-dynamics3d/tests/sensors_and_events.rs
 thrum-dynamics3d::it	sensors_and_events::floor_into_wall_single_mesh_and_l_compound	cpu	workspace	crates/thrum-dynamics3d/tests/sensors_and_events.rs
 thrum-dynamics3d::it	sensors_and_events::head_on_impact_events_and_threshold_gating	cpu	workspace	crates/thrum-dynamics3d/tests/sensors_and_events.rs
@@ -2728,6 +2735,7 @@ thrum-sim3d::it	index_domain::ray_visits_a_leaf_beyond_the_rounded_path_box	cpu	
 thrum-sim3d::it	index_domain::refused_replacement_preserves_the_previous_index	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
 thrum-sim3d::it	index_domain::sphere_cuboid_and_clipped_path_box_are_admitted_on_the_face	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
 thrum-sim3d::it	index_domain::zero_radius_nearest_excludes_nonzero_distances_that_square_to_zero	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
+thrum-sim3d::it	manifold::face_contact_keeps_the_face_normal_and_only_the_part_over_the_face	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::flat_cuboid_on_cuboid_and_triangle_four_corners_and_feature_stability	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::separated_shapes_empty_and_invalid_inputs_refused	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::single_point_witnesses_within_tolerance	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs

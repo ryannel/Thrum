@@ -1,7 +1,9 @@
 use std::collections::BTreeSet;
 
 use thrum_core::profile::Number as N;
-use thrum_sim3d::{DOMAIN_BOUND, QueryError, Shape, UnitTurn, Vector3, contact_manifold};
+use thrum_sim3d::{
+    DOMAIN_BOUND, QueryError, Shape, UnitTurn, Vector3, contact_manifold, face_contact_manifold,
+};
 
 const ORIGIN: Vector3 = Vector3::ZERO;
 const CORNER: Vector3 = Vector3::new(
@@ -354,6 +356,15 @@ fn swapping_argument_order_negates_normal_and_preserves_contacts() {
             ],
         };
 
+        let cube = |y: f32, x: f32| Shape::Cuboid {
+            center: base + v(x, y, 0.0),
+            half_edges: [v(0.5, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 0.5)],
+        };
+        let lying = |y: f32, way: f32| Shape::Capsule {
+            ends: [base + v(-0.4 * way, y, 0.0), base + v(0.4 * way, y, 0.0)],
+            radius: n(0.25),
+        };
+
         let pairs = [
             ("sphere-sphere", sphere_a, sphere_b),
             ("sphere-capsule", sphere_a, cap_b),
@@ -364,6 +375,12 @@ fn swapping_argument_order_negates_normal_and_preserves_contacts() {
             ("capsule-triangle", cap_a, tri),
             ("cuboid-cuboid", box_a, box_b),
             ("cuboid-triangle", box_a, tri),
+            ("equal cubes stacked", cube(0.5, 0.0), cube(-0.5, 0.0)),
+            ("equal cubes offset", cube(0.5, 0.2), cube(-0.5, 0.0)),
+            ("equal cubes diagonal", cube(0.49, -0.3), cube(-0.5, 0.31)),
+            ("parallel capsules", lying(0.25, 1.0), lying(-0.25, 1.0)),
+            ("opposed capsules", lying(0.25, 1.0), lying(-0.25, -1.0)),
+            ("overlapped capsules", lying(0.24, -1.0), lying(-0.25, 1.0)),
         ];
 
         for (name, a, b) in pairs {
@@ -388,6 +405,8 @@ fn swapping_argument_order_negates_normal_and_preserves_contacts() {
                     (pa.separation - matched.separation).abs() <= SEP_EPS,
                     "{label}/{name}: separation mismatch on swap"
                 );
+                // The same identity has to name the same place, not only exist.
+                assert_vec_within(&format!("{label}/{name}"), matched.point, pa.point, SEP_EPS);
             }
         }
     }
@@ -437,4 +456,66 @@ fn separated_shapes_empty_and_invalid_inputs_refused() {
         contact_manifold(tri, tri, n(0.05)),
         Err(QueryError::TriangleMover)
     );
+}
+
+#[test]
+fn face_contact_keeps_the_face_normal_and_only_the_part_over_the_face() {
+    let margin = n(0.05);
+    for (label, base) in BASES {
+        let corners = [
+            base + v(0.0, 0.0, -2.0),
+            base + v(0.0, 0.0, 2.0),
+            base + v(4.0, 0.0, 0.0),
+        ];
+        let cube = |x: f32| Shape::Cuboid {
+            center: base + v(x, 0.5, 0.0),
+            half_edges: [v(0.5, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 0.5)],
+        };
+        let ball = |x: f32| Shape::Sphere {
+            center: base + v(x, 0.5, 0.0),
+            radius: n(0.5),
+        };
+        let capsule = |x: f32| Shape::Capsule {
+            ends: [base + v(x - 0.4, 0.25, 0.0), base + v(x + 0.4, 0.25, 0.0)],
+            radius: n(0.25),
+        };
+        let face = |shape, open| {
+            face_contact_manifold(shape, &corners, open, margin).expect("face contact")
+        };
+
+        // Straddling the edge at x = 0: only the half over the face touches.
+        for (shape, count) in [(cube(0.25), 4), (ball(0.25), 1), (capsule(0.25), 2)] {
+            let found = face(shape, 0);
+            assert_eq!(found.count, count, "{label}: {shape:?}");
+            assert_normal_close(label, found.normal, v(0.0, -1.0, 0.0));
+            for point in found.points() {
+                assert!(point.point.x >= base.x - SEP_EPS, "{label}: {point:?}");
+                assert!(point.separation.abs() <= SEP_EPS, "{label}: {point:?}");
+            }
+        }
+        // Clear of the face, a shape touches only once that edge is open to it.
+        for shape in [cube(-0.8), ball(-0.8), capsule(-0.8)] {
+            assert!(face(shape, 0).is_empty(), "{label}: {shape:?}");
+            assert!(!face(shape, 1).is_empty(), "{label}: {shape:?}");
+        }
+        // The face pushes towards whichever side holds the shape.
+        let below = Shape::Sphere {
+            center: base + v(1.0, -0.5, 0.0),
+            radius: n(0.5),
+        };
+        assert_normal_close(label, face(below, 0).normal, v(0.0, 1.0, 0.0));
+
+        let line = [corners[0], corners[1], corners[0]];
+        let flat = face_contact_manifold(ball(0.25), &line, 0, margin).expect("no area");
+        assert!(flat.is_empty());
+        let triangle = Shape::Triangle { corners };
+        assert_eq!(
+            face_contact_manifold(triangle, &corners, 0, margin),
+            Err(QueryError::TriangleMover)
+        );
+        assert_eq!(
+            face_contact_manifold(ball(0.25), &corners, 0, -margin),
+            Err(QueryError::MoveDistanceNegative)
+        );
+    }
 }

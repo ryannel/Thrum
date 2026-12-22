@@ -1,5 +1,7 @@
 //! WP4.2 contact physics tests: head-on impacts, bounces, awake rest, slopes, rolling,
 //! bowled terrain and kinematic pushing.
+mod seams;
+
 use thrum_core::{StableId, profile::Number as N};
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyShape, BodyStep, CompoundShape, Contacts, FixedLevel, Heightfield,
@@ -88,10 +90,11 @@ fn slope_345_mesh_level() -> FixedLevel {
     let mut pb = PieceBuilder::default();
     let t_x = v(0.8, -0.6, 0.0);
     let t_z = v(0.0, 0.0, 1.0);
-    let c0 = t_x * n(-2.0) + t_z * n(-4.0);
-    let c1 = t_x * n(-2.0) + t_z * n(4.0);
-    let c2 = t_x * n(12.0) + t_z * n(4.0);
-    let c3 = t_x * n(12.0) + t_z * n(-4.0);
+    // The diagonal crosses the crate's line 1 m below its start.
+    let c0 = t_x * n(-6.0) + t_z * n(-4.0);
+    let c1 = t_x * n(-6.0) + t_z * n(4.0);
+    let c2 = t_x * n(8.0) + t_z * n(4.0);
+    let c3 = t_x * n(8.0) + t_z * n(-4.0);
     let src =
         MeshSource::new(vec![c0, c1, c2, c3], vec![[0, 1, 2], [0, 2, 3]]).expect("slope mesh");
     let p = pb
@@ -596,6 +599,7 @@ fn slope_345_hold_and_slide_across_box_and_mesh_seam() {
             };
             let mut max_hop = N::ZERO;
             let mut max_lat = N::ZERO;
+            let mut touched = std::collections::BTreeSet::new();
             for tick in 0..60 {
                 step.step_with_level(
                     tick,
@@ -606,10 +610,23 @@ fn slope_345_hold_and_slide_across_box_and_mesh_seam() {
                     &mut events,
                 )
                 .expect("step");
+                touched.extend(
+                    contacts
+                        .entries()
+                        .iter()
+                        .filter(|e| e.touching())
+                        .map(|e| e.key),
+                );
                 let rel = bodies[0].body.position - start_pos;
                 max_hop = max_hop.max(rel.dot(n_y).max(N::ZERO));
                 max_lat = max_lat.max(rel.z.abs());
             }
+            let triangles = if label == "mesh" { 2 } else { 1 };
+            assert_eq!(
+                touched.len(),
+                triangles,
+                "{label}/slide: crossed the diagonal"
+            );
             let a_analytic = n(9.81) * (n(0.6) - n(0.25) * n(0.8));
             let v_analytic = a_analytic;
             let d_analytic = n(0.5) * a_analytic;
@@ -794,46 +811,45 @@ fn bowled_heightfield_roll_and_slide_to_basin() {
         }
         let pos = bodies[0].body.position;
         let t = bodies[0].body.turn;
-        let gh = bowl
-            .ground_height(pos.x, pos.z, 1)
-            .expect("ground_height")
-            .expect("inside bowl");
-        let lowest_y = match bodies[0].body.shape() {
-            BodyShape::Sphere { radius } => pos.y - *radius,
+        // The body's lowest points, each held to the ground under that point: on a slope the
+        // ground under the centre stands higher than the ground under the downhill corner.
+        let low_points: Vec<Vector3> = match bodies[0].body.shape() {
+            BodyShape::Sphere { radius } => vec![Vector3::new(pos.x, pos.y - *radius, pos.z)],
             BodyShape::Capsule {
                 half_height,
                 radius,
-            } => {
-                let axis_y = t
-                    .rotate(Vector3::new(N::ZERO, *half_height, N::ZERO))
-                    .y
-                    .abs();
-                pos.y - axis_y - *radius
-            }
-            BodyShape::Cuboid { half_extents } => {
-                let ex = t
-                    .rotate(Vector3::new(half_extents.x, N::ZERO, N::ZERO))
-                    .y
-                    .abs();
-                let ey = t
-                    .rotate(Vector3::new(N::ZERO, half_extents.y, N::ZERO))
-                    .y
-                    .abs();
-                let ez = t
-                    .rotate(Vector3::new(N::ZERO, N::ZERO, half_extents.z))
-                    .y
-                    .abs();
-                pos.y - (ex + ey + ez)
-            }
+            } => [-N::ONE, N::ONE]
+                .into_iter()
+                .map(|end| {
+                    let middle = pos + t.rotate(Vector3::new(N::ZERO, *half_height * end, N::ZERO));
+                    Vector3::new(middle.x, middle.y - *radius, middle.z)
+                })
+                .collect(),
+            BodyShape::Cuboid { half_extents: e } => (0..8)
+                .map(|corner| {
+                    let pick = |bit: i32, half: N| if corner & bit == 0 { -half } else { half };
+                    pos + t.rotate(Vector3::new(pick(1, e.x), pick(2, e.y), pick(4, e.z)))
+                })
+                .collect(),
             BodyShape::Compound(_) => unreachable!(),
         };
+        let clearance = low_points
+            .into_iter()
+            .map(|at| {
+                let ground = bowl
+                    .ground_height(at.x, at.z, 1)
+                    .expect("ground_height")
+                    .expect("inside bowl");
+                at.y - ground
+            })
+            .fold(N::from_i32(9), N::min);
         let speed = bodies[0].body.linear.length();
         let r_basin = (pos.x * pos.x + pos.z * pos.z).sqrt();
 
         assert!(r_basin < n(2.2), "bowl/{name}: r={r_basin:?}");
         assert!(
-            (lowest_y - gh).abs() <= n(0.03),
-            "bowl/{name}: lowest_y={lowest_y:?} vs ground_height={gh:?}"
+            clearance.abs() <= n(0.03),
+            "bowl/{name}: {clearance:?} off the ground"
         );
         assert!(speed < n(0.1), "bowl/{name}: final speed {speed:?}");
     }

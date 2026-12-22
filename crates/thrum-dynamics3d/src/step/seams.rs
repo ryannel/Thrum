@@ -1,0 +1,343 @@
+//! Contacts where level primitives meet, so a body crosses a seam as if the surface were whole.
+//!
+//! A pair test sees one primitive at a time. To it, the edge between two floor triangles is the
+//! edge of a plate, and a crate sliding over that edge gets a contact facing along the floor.
+//! Here each contact is judged against every primitive that meets at its point: a surface can
+//! only push a body along a direction that points into none of them. A contact that fails is
+//! replaced by the primitive's own face contact, or dropped when the body is not over that
+//! face, because the primitive it is over makes the real contact.
+use thrum_core::profile::{Number as N, StateEncode};
+use thrum_sim3d::{ContactManifold, ManifoldPoint, Shape, Vector3, face_contact_manifold};
+
+/// How far a direction may lean into neighbouring ground, as a sine, before it is refused.
+/// Any lean that is let through rolls a ball resting on the seam away from it, so this is only
+/// rounding. Refusing a sound contact costs nothing, because the face contact replaces it.
+const LEAN: N = N::literal(1.0 / 16_384.0);
+/// Largest component by which a normal may differ from the triangle's own and still be it.
+const SAME_NORMAL: N = N::literal(1.0 / 65_536.0);
+/// Distance within which a primitive passes through a contact point, near the origin.
+const MEETS: N = N::literal(1.0 / 1024.0);
+/// The same distance as a share of the coordinates, for contacts far from the origin.
+const MEETS_SHARE: N = N::literal(1.0 / 2_097_152.0);
+/// How far along an edge a primitive must follow it to count as sharing that edge.
+const EDGE_PROBE: N = N::literal(0.05);
+/// How much deeper than the best separating axis a face contact may be. Past this the primitive
+/// was touched at its rim, and pushing the body out through the face would throw it.
+const DEEPER: N = N::literal(0.01);
+
+/// One level primitive near a body part.
+#[derive(Clone, Copy)]
+pub(super) struct LevelPrimitive {
+    pub(super) piece: u64,
+    pub(super) id: u32,
+    pub(super) shape: Shape,
+}
+
+/// Judge `manifold`, between `part` and `near[index]`, against the primitives in `near`.
+pub(super) fn settle_on_surface(
+    manifold: ContactManifold,
+    part: Shape,
+    index: usize,
+    near: &[LevelPrimitive],
+    margin: N,
+) -> ContactManifold {
+    match near[index].shape {
+        Shape::Triangle { corners } => {
+            settle_on_triangle(manifold, part, corners, index, near, margin)
+        }
+        Shape::Cuboid { center, half_edges } => {
+            settle_on_box(manifold, part, (center, half_edges), index, near, margin)
+        }
+        Shape::Sphere { .. } | Shape::Capsule { .. } => manifold,
+    }
+}
+
+fn settle_on_triangle(
+    manifold: ContactManifold,
+    part: Shape,
+    corners: [Vector3; 3],
+    index: usize,
+    near: &[LevelPrimitive],
+    margin: N,
+) -> ContactManifold {
+    let Some(face) = unit((corners[1] - corners[0]).cross(corners[2] - corners[0])) else {
+        return manifold;
+    };
+    let up = if (middle(part) - corners[0]).dot(face) >= N::ZERO {
+        face
+    } else {
+        -face
+    };
+    let lean = manifold.normal + up;
+    if manifold.is_empty() || lean.x.abs().max(lean.y.abs()).max(lean.z.abs()) <= SAME_NORMAL {
+        return manifold;
+    }
+    let mut kept = ContactManifold {
+        normal: manifold.normal,
+        ..ContactManifold::default()
+    };
+    let mut open = 0;
+    for &point in manifold.points() {
+        let at = on_primitive(near[index].shape, &manifold, point);
+        // A point inside this triangle's own area is no edge, so only its face can push there.
+        if points_into(near[index].shape, at, -manifold.normal)
+            || points_into_ground(at, -manifold.normal, index, near)
+        {
+            open |= open_edges(at, corners, up, index, near);
+        } else {
+            keep(&mut kept, point);
+        }
+    }
+    if !kept.is_empty() {
+        return kept;
+    }
+    on_face(part, &corners, open, margin, deepest(&manifold))
+}
+
+fn settle_on_box(
+    manifold: ContactManifold,
+    part: Shape,
+    (center, half_edges): (Vector3, [Vector3; 3]),
+    index: usize,
+    near: &[LevelPrimitive],
+    margin: N,
+) -> ContactManifold {
+    // The side of a box is covered only where a neighbour stands as high as the contact, so one
+    // clear point, as on a wall rising from a floor, shows that the contact is real.
+    let covered = |manifold: &ContactManifold| {
+        manifold.points().iter().all(|&point| {
+            let at = on_primitive(near[index].shape, manifold, point);
+            points_into_ground(at, -manifold.normal, index, near)
+        })
+    };
+    if near.len() < 2 || manifold.is_empty() || !covered(&manifold) {
+        return manifold;
+    }
+    let mut best = ContactManifold::default();
+    for axis in 0..3 {
+        let toward = (middle(part) - center).dot(half_edges[axis]);
+        let out = if toward >= N::ZERO {
+            half_edges[axis]
+        } else {
+            -half_edges[axis]
+        };
+        let (u, w) = (half_edges[(axis + 1) % 3], half_edges[(axis + 2) % 3]);
+        let base = center + out;
+        let face = [base - u - w, base + u - w, base + u + w, base - u + w];
+        let found = on_face(part, &face, 0, margin, deepest(&manifold));
+        if !found.is_empty()
+            && (best.is_empty() || deepest(&found) > deepest(&best))
+            && !covered(&found)
+        {
+            best = found;
+        }
+    }
+    best
+}
+
+fn on_face(
+    part: Shape,
+    corners: &[Vector3],
+    open: u8,
+    margin: N,
+    separation: N,
+) -> ContactManifold {
+    match face_contact_manifold(part, corners, open, margin) {
+        Ok(found) if !found.is_empty() && deepest(&found) >= separation.min(N::ZERO) - DEEPER => {
+            found
+        }
+        _ => ContactManifold::default(),
+    }
+}
+
+/// Whether a push along `out` at `at` would drive into a primitive that meets `near[index]` there.
+fn points_into_ground(at: Vector3, out: Vector3, index: usize, near: &[LevelPrimitive]) -> bool {
+    neighbours_at(at, index, near).any(|shape| points_into(shape, at, out))
+}
+
+fn points_into(shape: Shape, at: Vector3, out: Vector3) -> bool {
+    directions(shape, at)
+        .into_iter()
+        .flatten()
+        .any(|along| along.dot(out) > LEAN)
+}
+
+/// The edges of `corners` through `at` where the surface folds up, out of `up`'s plane.
+///
+/// Past such an edge the triangle's plane runs below the ground the body is over, so a body
+/// about to reach the fold can already be held off the plane.
+fn open_edges(
+    at: Vector3,
+    corners: [Vector3; 3],
+    up: Vector3,
+    index: usize,
+    near: &[LevelPrimitive],
+) -> u8 {
+    let reach = meets(at);
+    let mut open = 0;
+    for edge in 0..3 {
+        let (from, to) = (corners[edge], corners[(edge + 1) % 3]);
+        let on_edge = nearest_on_segment(from, to, at);
+        if (on_edge - at).length() > reach {
+            continue;
+        }
+        let far = if (to - at).length() >= (from - at).length() {
+            to
+        } else {
+            from
+        };
+        let length = (far - at).length();
+        let along = at + (far - at) * (EDGE_PROBE.min(length) / length);
+        let mut folds_up = false;
+        let mut runs_on = false;
+        for shape in neighbours_at(at, index, near) {
+            if (nearest(shape, along) - along).length() > reach {
+                continue;
+            }
+            let rises = directions(shape, at)
+                .into_iter()
+                .flatten()
+                .any(|direction| direction.dot(up) > LEAN);
+            folds_up |= rises;
+            runs_on |= !rises;
+        }
+        if folds_up && !runs_on {
+            open |= 1 << edge;
+        }
+    }
+    open
+}
+
+fn neighbours_at(
+    at: Vector3,
+    index: usize,
+    near: &[LevelPrimitive],
+) -> impl Iterator<Item = Shape> + '_ {
+    let reach = meets(at);
+    near.iter()
+        .enumerate()
+        .filter(move |&(other, primitive)| {
+            other != index && (nearest(primitive.shape, at) - at).length() <= reach
+        })
+        .map(|(_, primitive)| primitive.shape)
+}
+
+/// Unit directions from `at` to the shape's corners. They span every way into the shape,
+/// because a triangle or box is the hull of its corners.
+fn directions(shape: Shape, at: Vector3) -> [Option<Vector3>; 8] {
+    let near = meets(at) * N::from_i32(4);
+    let mut out = [None; 8];
+    let mut set = |slot: usize, corner: Vector3| {
+        let away = corner - at;
+        let length = away.length();
+        out[slot] = (length > near).then(|| away / length);
+    };
+    match shape {
+        Shape::Triangle { corners } => {
+            for (slot, corner) in corners.into_iter().enumerate() {
+                set(slot, corner);
+            }
+        }
+        Shape::Cuboid { center, half_edges } => {
+            for slot in 0..8 {
+                let mut corner = center;
+                for (axis, &edge) in half_edges.iter().enumerate() {
+                    corner = if slot & (1 << axis) == 0 {
+                        corner - edge
+                    } else {
+                        corner + edge
+                    };
+                }
+                set(slot, corner);
+            }
+        }
+        Shape::Sphere { .. } | Shape::Capsule { .. } => {}
+    }
+    out
+}
+
+/// The point of the primitive's surface that `point` of `manifold` was measured from.
+fn on_primitive(shape: Shape, manifold: &ContactManifold, point: ManifoldPoint) -> Vector3 {
+    let half = N::ONE / N::from_i32(2);
+    nearest(
+        shape,
+        point.point + manifold.normal * (point.separation * half),
+    )
+}
+
+/// Nearest point of a level primitive to `at`.
+fn nearest(shape: Shape, at: Vector3) -> Vector3 {
+    match shape {
+        Shape::Triangle { corners } => nearest_on_triangle(corners, at),
+        Shape::Cuboid { center, half_edges } => {
+            let from = at - center;
+            half_edges.iter().fold(center, |found, &edge| {
+                let square = edge.dot(edge);
+                if square == N::ZERO {
+                    return found;
+                }
+                found + edge * (from.dot(edge) / square).clamp(-N::ONE, N::ONE)
+            })
+        }
+        Shape::Sphere { center, .. } => center,
+        Shape::Capsule { ends, .. } => nearest_on_segment(ends[0], ends[1], at),
+    }
+}
+
+fn nearest_on_triangle(corners: [Vector3; 3], at: Vector3) -> Vector3 {
+    if let Some(face) = unit((corners[1] - corners[0]).cross(corners[2] - corners[0])) {
+        let inside = (0..3).all(|edge| {
+            let (from, to) = (corners[edge], corners[(edge + 1) % 3]);
+            (to - from).cross(at - from).dot(face) >= N::ZERO
+        });
+        if inside {
+            return at - face * (at - corners[0]).dot(face);
+        }
+    }
+    let mut best = nearest_on_segment(corners[0], corners[1], at);
+    for (from, to) in [(corners[1], corners[2]), (corners[2], corners[0])] {
+        let found = nearest_on_segment(from, to, at);
+        if (found - at).length() < (best - at).length() {
+            best = found;
+        }
+    }
+    best
+}
+
+fn nearest_on_segment(from: Vector3, to: Vector3, at: Vector3) -> Vector3 {
+    let along = to - from;
+    let square = along.dot(along);
+    if square == N::ZERO {
+        return from;
+    }
+    from + along * ((at - from).dot(along) / square).clamp(N::ZERO, N::ONE)
+}
+
+fn meets(at: Vector3) -> N {
+    MEETS + at.x.abs().max(at.y.abs()).max(at.z.abs()) * MEETS_SHARE
+}
+
+fn middle(part: Shape) -> Vector3 {
+    match part {
+        Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
+        Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (N::ONE / N::from_i32(2)),
+        Shape::Triangle { corners } => corners[0],
+    }
+}
+
+fn deepest(manifold: &ContactManifold) -> N {
+    manifold
+        .points()
+        .iter()
+        .fold(N::literal(1.0e30), |low, point| low.min(point.separation))
+}
+
+fn keep(manifold: &mut ContactManifold, point: ManifoldPoint) {
+    manifold.points[usize::from(manifold.count)] = point;
+    manifold.count += 1;
+}
+
+fn unit(v: Vector3) -> Option<Vector3> {
+    let length = v.length();
+    (length.is_finite() && length > N::ZERO).then(|| v / length)
+}

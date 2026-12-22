@@ -7,6 +7,7 @@
 //! without adding solver constraints, and emits partner-grouped contact and sensor events.
 
 mod events;
+mod seams;
 
 use std::fmt;
 
@@ -19,7 +20,10 @@ use thrum_sim3d::{
     PartSlot, PlacedPart, Shape, Vector3, contact_manifold, overlap,
 };
 
-use self::events::{TouchingEntry, build_contact_entry, emit_partner_events};
+use self::{
+    events::{TouchingEntry, build_contact_entry, emit_partner_events},
+    seams::{LevelPrimitive, settle_on_surface},
+};
 use crate::{
     Body, BodyKind, Inertia, Turn,
     body::{apply_inverse_inertia, vec_is_finite},
@@ -249,6 +253,8 @@ struct ConstraintInput {
     ranks: (usize, usize),
     centres: (Vector3, Vector3),
     falls: (Vector3, Vector3),
+    /// How far each side's surface is rounded out from its core, along the normal.
+    skins: (N, N),
     manifold: ContactManifold,
     friction: N,
     restitution: N,
@@ -290,7 +296,7 @@ pub struct BodyStep {
     neighbors: Vec<Neighbor>,
     candidates: Vec<(usize, usize)>,
     sensor_candidates: Vec<(usize, usize)>,
-    visited_prims: Vec<(u64, u32, Shape, bool)>,
+    visited_prims: Vec<LevelPrimitive>,
     constraints: Vec<Constraint>,
     motions: Vec<Motion>,
     next_entries: Vec<ContactEntry>,
@@ -459,67 +465,10 @@ fn clipped_query_box(shape: Shape, widen: N) -> Shape {
     }
 }
 
-/// Clamp internal triangle-seam edge normals on heightfield cells and coplanar mesh pieces
-/// so sliding or rolling bodies cross triangle seams without a spurious kick.
-fn clamp_internal_triangle_normal(
-    manifold: &mut ContactManifold,
-    piece_id: u64,
-    prim_id: u32,
-    shape: Shape,
-    is_terrain: bool,
-    visited: &[(u64, u32, Shape, bool)],
-) {
-    let Shape::Triangle {
-        corners: [t0, t1, t2],
-    } = shape
-    else {
-        return;
-    };
-    let Some(tri_n) = vec_unit((t1 - t0).cross(t2 - t0)) else {
-        return;
-    };
-    if is_terrain {
-        let up_n = if tri_n.y >= N::ZERO { tri_n } else { -tri_n };
-        let into_n = -up_n;
-        let cos_angle = manifold.normal.dot(into_n);
-        if cos_angle > N::literal(0.5) && cos_angle < N::literal(0.9999) {
-            manifold.normal = into_n;
-            for pt in &mut manifold.points[..usize::from(manifold.count)] {
-                pt.separation = pt.separation * cos_angle;
-            }
-        }
-        return;
-    }
-
-    let into_n = if manifold.normal.dot(tri_n) >= N::ZERO {
-        tri_n
-    } else {
-        -tri_n
-    };
-    let cos_angle = manifold.normal.dot(into_n);
-    if cos_angle <= N::literal(0.5) || cos_angle >= N::literal(0.9999) {
-        return;
-    }
-    let has_coplanar_neighbor = visited
-        .iter()
-        .any(|&(other_piece, other_prim, other_shape, _)| {
-            if other_piece != piece_id || other_prim == prim_id {
-                return false;
-            }
-            let Shape::Triangle {
-                corners: [o0, o1, o2],
-            } = other_shape
-            else {
-                return false;
-            };
-            vec_unit((o1 - o0).cross(o2 - o0))
-                .is_some_and(|on| on.dot(into_n).abs() > N::literal(0.999))
-        });
-    if has_coplanar_neighbor {
-        manifold.normal = into_n;
-        for pt in &mut manifold.points[..usize::from(manifold.count)] {
-            pt.separation = pt.separation * cos_angle;
-        }
+fn roundness(shape: Shape) -> N {
+    match shape {
+        Shape::Sphere { radius, .. } | Shape::Capsule { radius, .. } => radius,
+        Shape::Cuboid { .. } | Shape::Triangle { .. } => N::ZERO,
     }
 }
 
@@ -935,6 +884,7 @@ impl BodyStep {
                         ranks: (rank_a, rank_b),
                         centres: (entry_a.body.centre(), entry_b.body.centre()),
                         falls: (fall_a, fall_b),
+                        skins: (roundness(shape_a), roundness(shape_b)),
                         manifold,
                         friction,
                         restitution,
@@ -1009,76 +959,59 @@ impl BodyStep {
                         let piece_id = lv
                             .piece_ids
                             .map_or(prim_id.piece as u64, |ids| ids[prim_id.piece]);
+                        let first = u32::try_from(prim_id.triangle.unwrap_or(0))
+                            .expect("triangle id fits u32");
+                        let mut add = |id, shape| {
+                            self.visited_prims.push(LevelPrimitive {
+                                piece: piece_id,
+                                id,
+                                shape,
+                            });
+                        };
                         match prim {
                             FixedPrimitive::Box { center, half_edges } => {
-                                self.visited_prims.push((
-                                    piece_id,
-                                    BOX_PRIMITIVE_ID,
-                                    Shape::Cuboid { center, half_edges },
-                                    false,
-                                ));
+                                add(BOX_PRIMITIVE_ID, Shape::Cuboid { center, half_edges });
                             }
                             FixedPrimitive::Triangle(corners) => {
-                                let id = u32::try_from(prim_id.triangle.unwrap_or(0))
-                                    .expect("tri id fits u32");
-                                self.visited_prims.push((
-                                    piece_id,
-                                    id,
-                                    Shape::Triangle { corners },
-                                    false,
-                                ));
+                                add(first, Shape::Triangle { corners });
                             }
                             FixedPrimitive::TerrainCell([c00, c01, c11, c10]) => {
-                                let base = u32::try_from(prim_id.triangle.unwrap_or(0))
-                                    .expect("cell id fits u32");
-                                self.visited_prims.push((
-                                    piece_id,
-                                    base,
-                                    Shape::Triangle {
-                                        corners: [c00, c01, c11],
-                                    },
-                                    true,
-                                ));
-                                self.visited_prims.push((
-                                    piece_id,
-                                    base + 1,
-                                    Shape::Triangle {
-                                        corners: [c00, c11, c10],
-                                    },
-                                    true,
-                                ));
+                                for (id, corners) in
+                                    [(first, [c00, c01, c11]), (first + 1, [c00, c11, c10])]
+                                {
+                                    add(id, Shape::Triangle { corners });
+                                }
                             }
                         }
                     });
                 self.visited_prims
-                    .sort_unstable_by_key(|&(piece, prim, _, _)| (piece, prim));
+                    .sort_unstable_by_key(|near| (near.piece, near.id));
                 self.visited_prims
-                    .dedup_by_key(|&mut (piece, prim, _, _)| (piece, prim));
+                    .dedup_by_key(|near| (near.piece, near.id));
 
                 for idx in 0..self.visited_prims.len() {
-                    let (piece_id, prim_id, prim_shape, is_terrain) = self.visited_prims[idx];
+                    let LevelPrimitive {
+                        piece: piece_id,
+                        id: prim_id,
+                        shape: prim_shape,
+                    } = self.visited_prims[idx];
                     self.stats.pairs += 1;
                     self.stats.manifold_tests += 1;
-                    let Ok(mut manifold) = contact_manifold(part_shape, prim_shape, margin) else {
+                    let Ok(manifold) = contact_manifold(part_shape, prim_shape, margin) else {
                         continue;
                     };
+                    let manifold =
+                        settle_on_surface(manifold, part_shape, idx, &self.visited_prims, margin);
                     if manifold.is_empty() {
                         continue;
                     }
-                    clamp_internal_triangle_normal(
-                        &mut manifold,
-                        piece_id,
-                        prim_id,
-                        prim_shape,
-                        is_terrain,
-                        &self.visited_prims,
-                    );
                     let key = ContactKey::level_primitive(entry.id, part_id, piece_id, prim_id);
                     self.push_constraint(ConstraintInput {
                         key,
                         ranks: (rank, level_rank),
                         centres: (entry.body.centre(), Vector3::ZERO),
                         falls: (fall_a, Vector3::ZERO),
+                        skins: (roundness(part_shape), N::ZERO),
                         manifold,
                         friction,
                         restitution,
@@ -1096,6 +1029,7 @@ impl BodyStep {
             ranks: (rank_a, rank_b),
             centres: (com_a, com_b),
             falls: (fall_a, fall_b),
+            skins: (skin_a, skin_b),
             manifold,
             friction,
             restitution,
@@ -1114,15 +1048,19 @@ impl BodyStep {
         for (slot, found) in manifold.points().iter().enumerate() {
             let anchor_a = found.point - com_a;
             let anchor_b = found.point - com_b;
-            let local_anchor_a = motion_a.start_turn.unrotate(anchor_a);
-            let local_anchor_b = motion_b.start_turn.unrotate(anchor_b);
+            // A ball or capsule rolls over its contact, so only the core under the rounded
+            // surface turns with it. Turning the surface point too would lift it off mid-tick.
+            let core_a = anchor_a - normal * skin_a;
+            let core_b = anchor_b + normal * skin_b;
+            let local_anchor_a = motion_a.start_turn.unrotate(core_a);
+            let local_anchor_b = motion_b.start_turn.unrotate(core_b);
             let mut point = Point {
                 position: found.point,
                 local_anchor_a,
                 local_anchor_b,
                 anchor_a,
                 anchor_b,
-                base_separation: found.separation - (anchor_b - anchor_a).dot(normal),
+                base_separation: found.separation - (core_b - core_a).dot(normal),
                 separation: found.separation,
                 normal_mass: effective_mass(&motion_a, &motion_b, anchor_a, anchor_b, normal),
                 tangent_mass: [

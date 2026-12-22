@@ -5,6 +5,7 @@
 
 mod clip;
 mod cuboid;
+mod face;
 
 use thrum_core::profile::{Number, StateEncode};
 
@@ -15,6 +16,7 @@ use crate::{
     pair::pair,
 };
 
+pub use self::face::face_contact_manifold;
 use self::{
     clip::{clip_segment_against_plane, closest_segment_segment},
     cuboid::{LocalBox, cuboid_cuboid, cuboid_triangle},
@@ -119,7 +121,41 @@ pub fn contact_manifold(
     if shape_rank(first) > shape_rank(second) {
         return Ok(flip_manifold(compute_ordered(second, first, margin)));
     }
+    if shape_rank(first) == shape_rank(second) && !leads(first, second) {
+        return Ok(flip_manifold(compute_ordered(second, first, margin)));
+    }
     Ok(compute_ordered(first, second, margin))
+}
+
+/// Which of two shapes of one kind the routines below take first, whatever order the caller
+/// gave them in, so a tie between their faces or ends goes the same way both times.
+///
+/// The choice follows where the shapes lie along one fixed direction, which keeps a stacked or
+/// side-by-side pair in the same order from tick to tick. The direction leans away from every
+/// axis and face diagonal because pairs most often line up along those.
+fn leads(first: Shape, second: Shape) -> bool {
+    let lean = |v: Vector3| v.x * n(3) + v.y * n(7) + v.z * n(5);
+    let middle = |shape: Shape| match shape {
+        Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (Number::ONE / n(2)),
+        _ => shape.reference(),
+    };
+    let along = lean(middle(second) - middle(first));
+    if along != Number::ZERO {
+        return along > Number::ZERO;
+    }
+    let key = |shape: Shape| match shape {
+        Shape::Sphere { radius, .. } => [radius, Number::ZERO, Number::ZERO],
+        Shape::Capsule { ends, radius } => [radius, lean(ends[1] - ends[0]), Number::ZERO],
+        Shape::Cuboid { half_edges, .. } => half_edges.map(lean),
+        Shape::Triangle { .. } => [Number::ZERO; 3],
+    };
+    let (a, b) = (key(first), key(second));
+    for (a, b) in a.into_iter().zip(b) {
+        if a != b {
+            return a < b;
+        }
+    }
+    true
 }
 
 fn compute_ordered(first: Shape, second: Shape, margin: Number) -> ContactManifold {

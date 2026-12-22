@@ -536,30 +536,34 @@ pub fn run_wp4_digests() -> String {
 
 fn build_wp4_cost_level() -> FixedLevel {
     let mut pb = PieceBuilder::default();
-    // Large floor box covering [-80, 80] x [-80, 80] at y = 0.
+    // The bodies stand in rows along z, so three strips across x give each surface its share:
+    // a box floor in the middle, a shallow mesh slope to one side and rolling terrain to the
+    // other. No surface lies under another.
     let floor = pb
         .solid_box(
             0,
             v(0.0, -0.5, 0.0),
-            [v(80.0, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 80.0)],
+            [v(3.5, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 40.0)],
         )
         .expect("cost floor");
-    // Slope mesh patch on one side.
-    let slope_src = MeshSource::new(
-        vec![
-            v(10.0, 0.0, -40.0),
-            v(10.0, 0.0, 40.0),
-            v(30.0, 4.0, 40.0),
-            v(30.0, 4.0, -40.0),
-        ],
-        vec![[0, 1, 2], [0, 2, 3]],
-    )
-    .expect("cost slope");
+    let mut corners = Vec::new();
+    let mut triangles = Vec::new();
+    for row in 0..=40_u32 {
+        let z = (row as f32) * 2.0 - 40.0;
+        corners.extend([v(3.5, 0.0, z), v(40.0, 3.65, z)]);
+        if row < 40 {
+            let at = row * 2;
+            triangles.extend([[at, at + 2, at + 3], [at, at + 3, at + 1]]);
+        }
+    }
+    let slope_src = MeshSource::new(corners, triangles).expect("cost slope");
     let slope = pb
         .mesh(0, &slope_src, MeshPlacement::IDENTITY)
         .expect("cost slope piece");
-    // Heightfield patch on the other side.
-    let hf = Heightfield::new(9, 9, n(2.0), v(-40.0, 0.0, -8.0), vec![N::ZERO; 81]).expect("hf");
+    let heights = (0..81 * 38)
+        .map(|at| n(0.05 * ((at % 38 + at / 38 * 2) % 4) as f32))
+        .collect();
+    let hf = Heightfield::new(38, 81, N::ONE, v(-40.5, 0.0, -40.0), heights).expect("hf");
     let terrain = pb.heightfield(0, hf).expect("cost terrain");
     FixedLevel::assemble(&[floor, slope, terrain])
 }
@@ -583,14 +587,27 @@ fn build_wp4_cost_world(count: usize) -> Vec<BodyEntry> {
         let row = i32::try_from(i / cols).expect("row");
         let x = N::from_i32(col - i32::try_from(cols / 2).expect("half")) * spacing;
         let z = N::from_i32(row - i32::try_from(cols / 2).expect("half")) * spacing;
+        // Start each body just above the surface under it.
+        let ground = if x > n(3.5) {
+            (x - n(3.5)) * n(0.1)
+        } else if x < n(-3.5) {
+            n(0.15)
+        } else {
+            N::ZERO
+        };
         let (shape, y) = match i % 4 {
             0 => (compound.clone(), n(0.95)),
             1 => (sphere.clone(), n(0.36)),
             2 => (capsule.clone(), n(0.51)),
             _ => (cuboid.clone(), n(0.36)),
         };
-        let mut body =
-            Body::solid(shape, n(1.0), Vector3::new(x, y, z), Turn::IDENTITY).expect("cost body");
+        let mut body = Body::solid(
+            shape,
+            n(1.0),
+            Vector3::new(x, y + ground, z),
+            Turn::IDENTITY,
+        )
+        .expect("cost body");
         body.friction = n(0.4);
         body.restitution = N::ZERO;
         bodies.push(BodyEntry {

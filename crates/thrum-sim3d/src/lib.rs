@@ -26,7 +26,7 @@ pub use fixed::{
 pub use index::{
     BuildError, Collider, ColliderIndex, IndexedHit, Neighbor, QueryCounts, RayMode, SweepMode,
 };
-pub use manifold::{ContactManifold, ManifoldPoint, contact_manifold};
+pub use manifold::{ContactManifold, ManifoldPoint, contact_manifold, face_contact_manifold};
 pub use movement::{
     MAX_MOVE_CONTACTS, MAX_MOVE_LEGS, MAX_MOVE_MOTION, MOVE_SKIN_DENOMINATOR, MoveContact,
     MoveIndex, MoveLeg, MoveResting, MoveResult, MoveScene, MoveSettings, MoveSurface, MoveTarget,

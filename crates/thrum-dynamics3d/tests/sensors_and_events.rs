@@ -6,9 +6,9 @@ use thrum_core::{
 };
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyError, BodyShape, BodyStep, CompoundShape, ContactEvent, ContactEventKind,
-    ContactPartner, Contacts, FixedLevel, Heightfield, Inertia, LevelInput, Mass, MeshPlacement,
-    MeshSource, PartShape, PieceBuilder, Settings, ShapePart, StepError, Turn, UnitTurn, Vector3,
-    event_id,
+    ContactPartner, ContactTarget, Contacts, FixedLevel, Heightfield, Inertia, LevelInput, Mass,
+    MeshPlacement, MeshSource, PartShape, PieceBuilder, Settings, ShapePart, StepError, Turn,
+    UnitTurn, Vector3, event_id,
 };
 
 fn v(x: f32, y: f32, z: f32) -> Vector3 {
@@ -493,14 +493,31 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         )
         .expect("hf piece")]);
 
-    for (label, level) in [("mesh", mesh_level), ("heightfield", hf_level)] {
+    // Sliding starts brake to a roll; rolling starts keep their speed across every seam.
+    let starts = [
+        (4.0_f32, false, 0.0_f32),
+        (5.0, false, 0.4),
+        (3.0, true, 0.0),
+        (4.0, true, 0.0),
+        (5.0, true, 0.75),
+        (8.0, true, -0.3),
+    ];
+    let levels = [("mesh", mesh_level), ("heightfield", hf_level)];
+    for ((label, level), (speed, rolling, z)) in levels
+        .iter()
+        .flat_map(|level| starts.map(|start| (level, start)))
+    {
+        let label = format!("{label} at {speed} m/s, rolling {rolling}, z {z}");
         let mut s = make_body_with_mass(
             BodyShape::Sphere { radius: n(0.5) },
             N::ONE,
-            v(-3.0, 0.5, 0.0),
+            v(-3.0, 0.5, z),
             Turn::IDENTITY,
         );
-        s.linear = v(4.0, 0.0, 0.0);
+        s.linear = v(speed, 0.0, 0.0);
+        if rolling {
+            s.angular = v(0.0, 0.0, -speed / 0.5);
+        }
         s.friction = n(0.5);
         s.restitution = N::ZERO;
         let mut bodies = vec![BodyEntry {
@@ -510,7 +527,7 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         let mut contacts = Contacts::new();
         let mut step = BodyStep::new();
         let lv = LevelInput {
-            level: &level,
+            level,
             layers: 1,
             friction: n(0.5),
             restitution: N::ZERO,
@@ -518,7 +535,10 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         };
         let mut begins = 0;
         let mut ends = 0;
-        for tick in 0..90_u64 {
+        let mut ticks = 0;
+        while bodies[0].body.position.x < n(3.0) && ticks < 200 {
+            let tick = ticks;
+            ticks += 1;
             let mut evs = Vec::new();
             step.step_with_level(
                 tick,
@@ -540,12 +560,16 @@ fn rolling_across_mesh_heightfield_and_separate_piece_seams() {
         }
         assert_eq!(begins, 1, "{label}: expected 1 Begin");
         assert_eq!(ends, 0, "{label}: expected 0 End");
+        if rolling {
+            let kept = bodies[0].body.linear.x;
+            assert!(kept >= n(0.98 * speed), "{label}: slowed to {kept:?}");
+        }
 
         bodies[0].body.position.y = n(3.0);
         bodies[0].body.linear = Vector3::ZERO;
         let mut evs = Vec::new();
         step.step_with_level(
-            90,
+            ticks,
             &settings,
             &mut bodies,
             Some(lv),
@@ -904,12 +928,13 @@ fn floor_into_wall_single_mesh_and_l_compound() {
     ])
     .expect("L compound");
 
-    for use_room_mesh in [true, false] {
-        let label = if use_room_mesh {
-            "p_room"
-        } else {
-            "L_compound"
-        };
+    // The last two room starts slide over the floor's diagonal before they reach the wall.
+    for (label, use_room_mesh, start) in [
+        ("p_room", true, (0.0_f32, 0.0_f32)),
+        ("p_room from x -3", true, (-3.0, 0.0)),
+        ("p_room from x -3.5", true, (-3.5, 1.0)),
+        ("L_compound", false, (0.0, 0.0)),
+    ] {
         for threshold in [n(10.0), N::ONE] {
             let settings = Settings {
                 report_threshold: threshold,
@@ -920,7 +945,7 @@ fn floor_into_wall_single_mesh_and_l_compound() {
                     half_extents: v(0.5, 0.5, 0.5),
                 },
                 N::ONE,
-                v(0.0, 0.5, 0.0),
+                v(start.0, 0.5, start.1),
                 Turn::IDENTITY,
             );
             b.linear = v(5.0, 0.0, 0.0);
@@ -963,7 +988,7 @@ fn floor_into_wall_single_mesh_and_l_compound() {
 
             let mut late_begins = Vec::new();
             let mut late_pressed = Vec::new();
-            for tick in 1..30_u64 {
+            for tick in 1..75_u64 {
                 let mut evs = Vec::new();
                 step.step_with_level(tick, &settings, &mut bodies, lv, &mut contacts, &mut evs)
                     .expect("step");
@@ -993,6 +1018,12 @@ fn floor_into_wall_single_mesh_and_l_compound() {
     }
 }
 
+const FLOOR: u64 = 10;
+const SLOPE: u64 = 20;
+const TERRAIN: u64 = 30;
+const WALL: u64 = 40;
+const ROOM: u64 = 50;
+
 fn build_mixed_level() -> FixedLevel {
     let mut pb = PieceBuilder::default();
     let floor_box = pb
@@ -1021,7 +1052,30 @@ fn build_mixed_level() -> FixedLevel {
             Heightfield::new(5, 5, N::ONE, v(-7.0, 0.0, -2.0), vec![N::ZERO; 25]).expect("hf"),
         )
         .expect("hf piece");
-    FixedLevel::assemble(&[floor_box, slope, hf])
+    let wall = pb
+        .solid_box(
+            0,
+            v(3.0, 1.0, 5.0),
+            [v(0.5, 0.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, 1.5)],
+        )
+        .expect("wall piece");
+    // A floor and wall in one mesh, whose floor diagonal crosses the path to the wall.
+    let room_src = MeshSource::new(
+        vec![
+            v(17.0, 0.0, -5.0),
+            v(17.0, 0.0, 5.0),
+            v(24.0, 0.0, 5.0),
+            v(24.0, 0.0, -5.0),
+            v(24.0, 4.0, 5.0),
+            v(24.0, 4.0, -5.0),
+        ],
+        vec![[0, 1, 2], [0, 2, 3], [2, 4, 5], [2, 5, 3]],
+    )
+    .expect("room");
+    let room = pb
+        .mesh(0, &room_src, MeshPlacement::IDENTITY)
+        .expect("room piece");
+    FixedLevel::assemble(&[floor_box, slope, hf, wall, room])
 }
 
 fn build_mixed_bodies(reverse: bool) -> Vec<BodyEntry> {
@@ -1053,7 +1107,8 @@ fn build_mixed_bodies(reverse: bool) -> Vec<BodyEntry> {
         Turn::IDENTITY,
     )
     .expect("b1");
-    b1.linear = v(1.5, 0.0, 0.0);
+    b1.linear = v(2.5, 0.0, 0.0);
+    b1.friction = n(0.02);
     let mut b2 = Body::solid(
         BodyShape::Cuboid {
             half_extents: v(0.4, 0.4, 0.4),
@@ -1076,6 +1131,48 @@ fn build_mixed_bodies(reverse: bool) -> Vec<BodyEntry> {
         .expect("sensor")
         .with_sensor();
 
+    let cuboid = BodyShape::Cuboid {
+        half_extents: v(0.4, 0.4, 0.4),
+    };
+    let capsule = BodyShape::Capsule {
+        half_height: n(0.4),
+        radius: n(0.25),
+    };
+    let ball = BodyShape::Sphere { radius: n(0.35) };
+    let level = Turn::IDENTITY;
+    let crosswise =
+        Turn::new(n(0.707_106_77), n(0.707_106_77), N::ZERO, N::ZERO).expect("crosswise");
+    let still = Vector3::ZERO;
+    let more = [
+        // Slides over the floor into the separate wall piece.
+        (5, &cuboid, v(0.0, 0.4, 5.0), level, v(5.0, 0.0, 0.0), 0.0),
+        // Slides over the room mesh's floor diagonal into the same mesh's wall.
+        (6, &cuboid, v(18.5, 0.4, 0.0), level, v(5.0, 0.0, 0.0), 0.0),
+        // Rolls crosswise over the box floor, and over the room's mesh seam.
+        (
+            7,
+            &capsule,
+            v(-2.0, 0.25, -4.0),
+            crosswise,
+            v(2.0, 0.0, 0.0),
+            0.0,
+        ),
+        (
+            8,
+            &capsule,
+            v(18.0, 0.25, -3.0),
+            crosswise,
+            v(2.0, 0.0, 0.0),
+            0.0,
+        ),
+        // Bounces.
+        (9, &ball, v(2.0, 2.0, -6.0), level, still, 0.6),
+        // Rests on the box floor with another cuboid on top, and on terrain.
+        (10, &cuboid, v(-2.0, 0.4, 7.0), level, still, 0.0),
+        (11, &cuboid, v(-1.9, 1.2, 7.1), level, still, 0.0),
+        (12, &cuboid, v(-4.3, 0.4, 1.2), level, still, 0.0),
+    ];
+
     let mut list = vec![
         BodyEntry {
             id: StableId(1),
@@ -1094,10 +1191,108 @@ fn build_mixed_bodies(reverse: bool) -> Vec<BodyEntry> {
             body: sensor,
         },
     ];
+    for (id, shape, position, turn, linear, restitution) in more {
+        let mut body = Body::solid(shape.clone(), N::ONE, position, turn).expect("body");
+        body.linear = linear;
+        body.friction = n(0.02);
+        body.restitution = n(restitution);
+        list.push(BodyEntry {
+            id: StableId(id),
+            body,
+        });
+    }
     if reverse {
         list.reverse();
     }
     list
+}
+
+/// Save bodies and contacts to bytes and read them back.
+fn through_bytes(bodies: &[BodyEntry], contacts: &Contacts) -> (Vec<BodyEntry>, Contacts) {
+    let mut bytes = StateBytes::new(1 << 20);
+    bytes.record(|digest| {
+        for entry in bodies {
+            entry.id.0.encode(digest);
+            entry.body.encode(digest);
+        }
+        contacts.encode(digest);
+    });
+    let bytes = bytes.into_bytes().expect("bytes");
+    let mut reader = StateReader::new(&bytes, 1 << 20).expect("reader");
+    let restored = bodies
+        .iter()
+        .map(|_| BodyEntry {
+            id: StableId(u128::decode(&mut reader).expect("id")),
+            body: Body::decode(&mut reader).expect("body"),
+        })
+        .collect();
+    (restored, Contacts::decode(&mut reader).expect("contacts"))
+}
+
+/// The mixed scene proves nothing about a case it never reaches, so check that it reaches all.
+fn assert_scene_covers_the_item(
+    events: &[Vec<ContactEvent>],
+    states: &[(Vec<BodyEntry>, Contacts)],
+) {
+    let touched = |body: u128, piece: u64| -> std::collections::BTreeSet<u32> {
+        states
+            .iter()
+            .flat_map(|(_, contacts)| contacts.entries())
+            .filter(|entry| entry.touching() && entry.key.a == StableId(body))
+            .filter_map(|entry| match entry.key.target {
+                ContactTarget::LevelPrimitive {
+                    piece: found,
+                    primitive,
+                    ..
+                } if found == piece => Some(primitive),
+                _ => None,
+            })
+            .collect()
+    };
+    let pressed_wall = |body: u128, piece: u64| {
+        events.iter().flatten().any(|event| {
+            event.kind == ContactEventKind::Pressed
+                && event.a == StableId(body)
+                && event.partner == ContactPartner::LevelPiece(piece)
+                && event.normal.x > n(0.99)
+                && event.speed > n(3.0)
+        })
+    };
+    let sensed = |kind| events.iter().flatten().any(|e| e.sensor && e.kind == kind);
+    let lifted = |body: u128| {
+        events.iter().flatten().any(|event| {
+            event.kind == ContactEventKind::End && event.a == StableId(body) && !event.sensor
+        })
+    };
+    let resting = |body: u128| {
+        let last = &states[states.len() - 1].0;
+        let entry = last.iter().find(|entry| entry.id == StableId(body));
+        entry.is_some_and(|entry| entry.body.linear.length() < n(0.05))
+    };
+    assert!(pressed_wall(5, WALL), "strikes the separate wall");
+    assert!(pressed_wall(6, ROOM), "strikes the wall of its own mesh");
+    assert!(
+        touched(6, ROOM).len() >= 3,
+        "slides over the room's diagonal"
+    );
+    assert!(!touched(7, FLOOR).is_empty(), "a capsule rolls on the box");
+    assert_eq!(
+        touched(8, ROOM).len(),
+        2,
+        "a capsule rolls over a mesh seam"
+    );
+    assert!(!touched(2, SLOPE).is_empty(), "a cuboid meets the slope");
+    assert!(touched(3, TERRAIN).len() >= 3, "a ball rolls over cells");
+    assert!(lifted(9), "a ball bounces");
+    assert!(sensed(ContactEventKind::Begin) && sensed(ContactEventKind::End));
+    assert!(
+        resting(10) && resting(11),
+        "cuboids rest on the box and each other"
+    );
+    assert!(
+        resting(12) && touched(12, TERRAIN).len() >= 2,
+        "a cuboid rests on terrain"
+    );
 }
 
 #[test]
@@ -1112,7 +1307,7 @@ fn mixed_scene_order_independence_rewind_and_mid_contact_sensor_restore() {
         layers: 1,
         friction: n(0.4),
         restitution: n(0.2),
-        piece_ids: Some(&[10, 20, 30]),
+        piece_ids: Some(&[FLOOR, SLOPE, TERRAIN, WALL, ROOM]),
     };
 
     let mut bodies_fwd = build_mixed_bodies(false);
@@ -1123,7 +1318,6 @@ fn mixed_scene_order_independence_rewind_and_mid_contact_sensor_restore() {
     let mut step_rev = BodyStep::new();
 
     let mut snap_tick: Option<usize> = None;
-    let mut snap_bytes: Option<(Vec<u8>, Vec<u8>)> = None;
     let mut history_bodies: Vec<Vec<BodyEntry>> = Vec::new();
     let mut history_contacts: Vec<Contacts> = Vec::new();
     let mut straight_events: Vec<Vec<ContactEvent>> = Vec::new();
@@ -1178,56 +1372,37 @@ fn mixed_scene_order_independence_rewind_and_mid_contact_sensor_restore() {
             })
         {
             snap_tick = Some(tick);
-            let mut b_bytes = StateBytes::new(1 << 20);
-            b_bytes.record(|d| {
-                u64::try_from(bodies_fwd.len()).expect("len").encode(d);
-                for entry in &bodies_fwd {
-                    entry.id.0.encode(d);
-                    entry.body.encode(d);
-                }
-            });
-            let mut c_bytes = StateBytes::new(1 << 20);
-            c_bytes.record(|d| contacts_fwd.encode(d));
-            snap_bytes = Some((
-                b_bytes.into_bytes().expect("body bytes"),
-                c_bytes.into_bytes().expect("contact bytes"),
-            ));
         }
     }
 
     let snap_t = snap_tick.expect("scene must hit simultaneous cached contact + sensor overlap");
-    let (b_buf, c_buf) = snap_bytes.expect("snapshot bytes");
+    assert_scene_covers_the_item(&straight_events, &straight_states);
 
-    let mut b_reader = StateReader::new(&b_buf, 1 << 20).expect("body reader");
-    let b_len = usize::try_from(u64::decode(&mut b_reader).expect("len")).expect("usize");
-    let mut restored_bodies = Vec::with_capacity(b_len);
-    for _ in 0..b_len {
-        let id = StableId(u128::decode(&mut b_reader).expect("id"));
-        let body = Body::decode(&mut b_reader).expect("body");
-        restored_bodies.push(BodyEntry { id, body });
-    }
-    let mut c_reader = StateReader::new(&c_buf, 1 << 20).expect("contact reader");
-    let mut restored_contacts = Contacts::decode(&mut c_reader).expect("contacts");
-    assert_eq!(restored_contacts, straight_states[snap_t].1);
-
-    let mut fresh_step = BodyStep::new();
-    for tick in (snap_t + 1)..120_usize {
-        let mut evs = Vec::new();
-        fresh_step
-            .step_with_level(
-                u64::try_from(tick).expect("tick"),
-                &settings,
-                &mut restored_bodies,
-                Some(lv),
-                &mut restored_contacts,
-                &mut evs,
-            )
-            .expect("restored step");
-        let mut sorted = restored_bodies.clone();
-        sorted.sort_by_key(|e| e.id);
-        assert_eq!(sorted, straight_states[tick].0);
-        assert_eq!(restored_contacts, straight_states[tick].1);
-        assert_eq!(evs, straight_events[tick]);
+    // The boundary the item names, then others spread over the run.
+    for from in [snap_t, 5, 35, 60, 90] {
+        let (mut restored_bodies, mut restored_contacts) =
+            through_bytes(&history_bodies[from], &history_contacts[from]);
+        assert_eq!(restored_bodies, history_bodies[from]);
+        assert_eq!(restored_contacts, straight_states[from].1);
+        let mut fresh_step = BodyStep::new();
+        for tick in (from + 1)..120_usize {
+            let mut evs = Vec::new();
+            fresh_step
+                .step_with_level(
+                    u64::try_from(tick).expect("tick"),
+                    &settings,
+                    &mut restored_bodies,
+                    Some(lv),
+                    &mut restored_contacts,
+                    &mut evs,
+                )
+                .expect("restored step");
+            let mut sorted = restored_bodies.clone();
+            sorted.sort_by_key(|e| e.id);
+            assert_eq!(sorted, straight_states[tick].0);
+            assert_eq!(restored_contacts, straight_states[tick].1);
+            assert_eq!(evs, straight_events[tick]);
+        }
     }
 
     let rewind_from = (snap_t + 8).min(119);
