@@ -32,7 +32,30 @@
         "task": "The design review of LIGHT-BAKING at .orchestrate/evidence/LIGHT-BAKING/design-review.md asked for changes, with its 2 M",
         "at": "2026-12-20T19:43:41Z"
       },
-      "ends_stretch": true
+      "ends_stretch": true,
+      "ready_for_review": {
+        "commit": "0d8b0c229bc1ae855f88f8fb04959b152b267974",
+        "checked": "0d8b0c229bc1ae855f88f8fb04959b152b267974",
+        "at": "2026-12-22T07:45:31Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "input": 19303,
+          "cached": 83755293,
+          "output": 561912,
+          "turns": 8
+        },
+        "session_usage": {
+          "input": 19303,
+          "cached": 83755293,
+          "output": 561912,
+          "turns": 8
+        }
+      }
     },
     "WP2": {
       "definitions": "621fa27eed5f1c9e414be13ef7d25cf5109f159ab36a2dbc5a9552d6f13e7440",
