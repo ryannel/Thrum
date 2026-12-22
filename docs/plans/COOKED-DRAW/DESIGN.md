@@ -736,25 +736,34 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 drawn whole into every main Sun shadow pass, up to 20 of them, because `Pipelines::draw_shadow` gives rigid casters no volume.
 Plants and skinned models are already tested against each pass, and so are rigid casters in secondary views.
 
-- **What is culled.** Every rigid `MeshPlacement`: rocks, walls, and cooked terrain tiles with their `MeshLod` levels. On the forest walk
-  the ground is such tiles, so they are among the casters this work leaves out of a pass.
+- **What is culled.** Every rigid `MeshPlacement`: rocks, walls, logs and cooked ground tiles. A placement with `MeshLod` levels casts with its
+  finest level alone, so that level is what a pass draws or leaves out.
 - **Culling.** Each pass tests a caster's world bounds against its own fitted volume, on the processor, as secondary views do. The
   volume already reaches toward the Sun, because each cascade's depth is fitted to the bounds of every selected caster. That fit
   keeps using the bounds from before culling, so no matrix moves and a caster outside the view still darkens what is in it.
-- **What it saves, and where.** The test rejects whole placements, so the gain is in scenes of many placements: the forest walk, and
-  River Bend, whose delivery builds its ground in 16 m plates. The showcase valley is one terrain mesh, a sphere and
-  a rock, so expect little or no saving there. The review's figure for the valley, 6 to 7% of the triangles needed,
-  was counted triangle by triangle and needs meshlets culled by pass, which is later work.
-- **Trial.** Before the change, count the triangles each pass would keep on the forest walk. The answer is no if the test would reject
-  less than a tenth of all the triangles the Sun passes draw over the walk, plants included. By
-  [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release) a no is a pass: `main` stays as it was and the work package ends.
+- **What it saves, and where.** The test rejects whole placements, so the gain is in scenes of many placements. River Bend is the one the
+  release needs: 345 rigid placements, its ground among them in 16 m plates. The
+  [forest walk and the valley route](../BENCHMARKS/DESIGN.md#6-two-versions-in-turns-wp9) each have one ground mesh under the eye that reaches
+  every pass, so expect no saving there, only that neither becomes slower. The review's figure for the valley,
+  6 to 7% of the triangles needed, was counted triangle by triangle and needs meshlets culled by pass, which is later work.
+- **Trial.** Before the change, count on River Bend's own walk: the 32 seconds that `grove.mjs native river-bend film --duration 32` plays with
+  `replay/sunset.json` in golden light. The answer is no if the test would reject less than a tenth of all the triangles
+  the Sun passes draw over the walk, plants included. By
+  [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release) a no is a pass: `main` stays as it was and the work package ends. The planner's
+  [rough count](../../../.orchestrate/evidence/COOKED-DRAW/WP14/planner-count.md) on that walk rejects about a third, so a yes is likely. It refitted the volumes
+  outside the engine and estimated the plants, so it does not replace the trial.
+- **How River Bend is run.** From a scratch copy in `tmp/` built on the engine under test, as
+  [BENCHMARKS WP10](../BENCHMARKS/DESIGN.md#7-the-release-scenes-on-a-quiet-mac-wp10) will. The project's tools take the engine from a local checkout, so the same copy
+  builds with and without the culling. The copy adds the count and WP9's exchange, and otherwise changes only what the engine's
+  calls require. Nothing in the valley project changes.
 - **Every layer is still drawn.** [Ruling 2](../ARCHITECTURE.md#rulings-for-the-first-release) allows skipping a layer that no receiver reads, and this work
   package doesn't take it up. With a view volume, air samples the near cascades from the eye outwards whatever surfaces are near, and River Bend has that air.
   No contribution reports its receivers to the processor either. So `ATMOSPHERE`'s cascades and
   `crates/thrum-render`'s drawing stay as they are.
 - **Proof.** The picture is compared where cooked placements are drawn, in `thrum-asset-gpu`, because `thrum-render` may not depend on it
   and could only draw a stand-in. The new Metal case runs only with the `draw-probe` feature, so the
-  workspace device-test count doesn't rise. If reading a Sun layer's depth needs help from `thrum-render`, that help is compiled only for tests.
+  workspace device-test count doesn't rise. One pose has the refracted Sun view on, because rigid casters are drawn into it by the same call and
+  River Bend has water. If reading a Sun layer's depth needs help from `thrum-render`, that help is compiled only for tests.
 - **Rejected:** a GPU culling pass for each shadow layer. The lists are short, and processor tests need no new buffers.
 
 ## Material occlusion on cooked surfaces (CREATOR WP7 seam)

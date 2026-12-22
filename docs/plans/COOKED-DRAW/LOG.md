@@ -206,3 +206,8 @@
   3. Picture check: WP14.3 now draws real cooked placements in `thrum-asset-gpu`, with and without the culling.
   4. Terrain: the design says cooked terrain tiles are culled too, the question about unchanged lists names only plants and skinned models, and the valley's 6 to 7% is put down to later meshlet culling.
   Suggestions taken: the CPU cases use `--lib`, the "refreshed on a later frame" case went with the skip, the design says the fitted volume already reaches the Sun, and the unsourced claim about release scenes went. River Bend's ground is built in 16 m plates (`plates.mjs` in the valley project's installed tools), so the culling applies there.
+
+- 2026-12-22 Revised WP14 after its [design review](../../../.orchestrate/evidence/COOKED-DRAW/design-review.md) asked for one change: the forest walk has a single
+  rigid caster, so the trial there could only say no. The trial (WP14.1), the expected fall (WP14.4) and the assumption in PLAN.md now name River Bend's
+  32-second walk, run from a scratch copy. A [rough count](../../../.orchestrate/evidence/COOKED-DRAW/WP14/planner-count.md) there rejects about a third of the triangles.
+  [Full entry](../../../.orchestrate/evidence/COOKED-DRAW/WP14/plan-revision-2.md).
