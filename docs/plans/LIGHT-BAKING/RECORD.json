@@ -168,7 +168,49 @@
     },
     "WP3": {
       "definitions": "da7593e6691d1a9eee7ff33a76da5fdda37cbf10bdfd270e7f4b8f6a7668bafa",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "ffb91b2033727a95d0886bf2cc1c07ec96d041a7",
+          "review": ".orchestrate/evidence/LIGHT-BAKING/WP3-review.md",
+          "items": {
+            "WP3.1": "pass",
+            "WP3.2": "pass",
+            "WP3.3": "pass",
+            "WP3.4": "pass",
+            "WP3.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "The floor chart join shows as a straight step in brightness and hue in both builds at player height",
+              "item": "WP3.5",
+              "repeat": false
+            },
+            {
+              "name": "Soft patches on the sheltered floor change shape and strength between two fresh builds",
+              "item": "WP3.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP3 fails on `WP3.5`. The baker, its job handling and its transport are sound, and `WP3.1` to `WP3.4` pass. But the join between the two floor charts shows as a straight line beside the prop at player height in both fresh builds, and the soft patches on the sheltered floor change from one build to the next. The unbaked render of the same floor has neither, and the builder's own crop shows the line that its report calls invisible.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 265342,
+            "cached": 4402070,
+            "output": 31497,
+            "cost_usd": 3.632906,
+            "turns": 1
+          },
+          "at": "2026-12-22T18:30:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module LIGHT-BAKING, up to WP3: write their items in its done-when file. Its plan names t",
