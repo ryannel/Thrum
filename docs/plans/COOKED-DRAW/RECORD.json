@@ -4,8 +4,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "5b748f01be587bf85caca53fd561f4be396a2255",
-    "hash": "89775aba7ffbfda0a908794de3bbcc72c6ee53d4029d0c3891ec6cf8e471eee7",
+    "commit": "0cf2d70551cc584dbb0fe3441b3eb5b543192e5d",
+    "hash": "c6400d0ff6ed1d660e8a4fa8a084fe5e0d405a26d513166b6d6b5d11cc48a302",
     "by": "review",
     "host": "antigravity",
     "model": "gemini-4-carbon",
@@ -15,15 +15,11 @@
     "path": "headless",
     "usage": {
       "input": 0,
-      "cached": 9102399,
-      "output": 64135,
+      "cached": 17368486,
+      "output": 95965,
       "turns": 1
     },
-    "at": "2026-12-22T07:23:01Z",
-    "items_owed": [
-      "WP10",
-      "WP11"
-    ]
+    "at": "2026-12-22T16:17:37Z"
   },
   "work_packages": {
     "WP1": {
@@ -1139,6 +1135,30 @@
       "at": "2026-12-20T19:41:58Z",
       "items_owed": [
         "WP13"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-11.md",
+      "commit": "5b748f01be587bf85caca53fd561f4be396a2255",
+      "hash": "89775aba7ffbfda0a908794de3bbcc72c6ee53d4029d0c3891ec6cf8e471eee7",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "high",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 9102399,
+        "output": 64135,
+        "turns": 1
+      },
+      "at": "2026-12-22T07:23:01Z",
+      "items_owed": [
+        "WP10",
+        "WP11"
       ]
     }
   ]
