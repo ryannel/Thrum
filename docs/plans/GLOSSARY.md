@@ -2536,3 +2536,19 @@ evolving under the same local rain and drying step as the surrounding surface. D
 - **Source** — game rendering's dynamic footprint and surface-track systems.
 
 Proposed: the planner chose the name for connected weather in PUDDLES, 2026-12-22.
+
+### Sleeping island
+
+A connected group of dynamic [rigid bodies](#rigid-body) joined by touching non-sensor contacts or intact
+[joints](#joint) that enters and leaves sleep together. Static bodies, kinematic bodies,
+[fixed collision](#fixed-collision) and sensors never bridge two groups, so two stacks standing apart on
+the same floor are two sleeping islands. While asleep, an island skips narrow-phase contact and constraint
+solving, retains its [contact manifolds](#contact-manifold) and joint warm-start impulses in world state
+and emits no [contact events](#contact-event), waking whole in the same tick on an awake touch, a rule's
+mutation or `wake` call, or movement or removal of what supports or constrains it. Defined in
+[SIM-2D's design](SIM-2D/DESIGN.md#how-bodies-work) and
+[DYNAMICS-3D's design](DYNAMICS-3D/DESIGN.md#3-bodies-the-step-and-contacts-wp3-to-wp5).
+
+- **Source** — the field's standard term (Box2D's sleeping islands, Jolt's and PhysX's simulation islands).
+
+Proposed: the planner chose the field's term ("island" where sleep or partitioning is already the subject), 2026-12-22.

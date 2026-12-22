@@ -161,8 +161,12 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   for two bodies (parts of one body never collide with each other), and
   `((StableId, part), (piece, primitive))` for a body part against a `FixedLevel` box, mesh
   triangle or heightfield cell, encoded in canonical fixed-width key order (`u64` piece identity —
-  defaulting to the `FixedLevel` piece's zero-based ordinal when no authoritative piece-ID slice is
-  supplied — and `u32` part and primitive identities, with no `usize`). Each entry holds up to four
+  defaulting to the `FixedLevel` piece's zero-based ordinal only when the `FixedLevel` is immutable;
+  a `FixedLevel` whose pieces can be added or removed between ticks supplies `LevelInput::piece_ids`
+  with one unique `u64` per piece that stays attached to that piece across edits, so removing an
+  earlier piece never shifts a surviving piece's identity, drops its warm-start impulses, emits a
+  spurious `End`/`Begin` pair or wakes an unrelated island resting on it — and `u32` part and
+  primitive identities, with no `usize`). Each entry holds up to four
   points from `thrum-sim3d`'s additive local-frame manifold routine (`Sphere`, `Capsule` and
   `Cuboid` against each other and against `Triangle` and `FixedPrimitive`), matched from tick to
   tick by deterministic `u32` feature identities, with the cached normal and tangent impulses that
@@ -170,10 +174,26 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   Across coplanar or adjacent mesh and heightfield triangles, internal edge normals are clamped so
   a sliding or rolling body crosses cell and triangle seams without a spurious kick. The collider
   index stays derived.
-- **Islands.** Bodies joined by contacts or joints form an island. Islands are independent, so they are the
-  unit of sleep and the unit a parallel recipe may split by. An island sleeps whole and wakes whole, on a
-  touch from an awake body, on a rule's call or when what it rests on moves. Any parallel or accelerated
-  recipe is compared with the serial result and promoted only by a measured win, under
+- **[Sleeping islands](../GLOSSARY.md#sleeping-island).** Dynamic bodies joined by touching
+  non-sensor contacts or intact joints (WP8) form islands partitioned in canonical `StableId`
+  order; static bodies, kinematic bodies, `FixedLevel` pieces and sensors never bridge islands, so
+  two stacks standing apart on the same floor are two islands. Islands are independent, so they are
+  the unit of sleep and the unit a parallel recipe may split by. Each dynamic body carries
+  `sleeping: bool` and `sleep_time: Number` in world state (`StateEncode`/`StateDecode`), advancing
+  `sleep_time` by `tick` while linear speed is at most `linear_sleep_threshold` (default `0.05 m/s`)
+  and angular speed is at most `angular_sleep_threshold` (default `0.05 rad/s`), and resetting
+  `sleep_time` to zero whenever either threshold is exceeded. An island enters sleep whole only once
+  every dynamic body in it has `sleep_time >= sleep_delay` (default `0.5 s`), so a stack must settle
+  awake before sleeping. A sleeping body keeps its placed shapes in the tick-start `ColliderIndex`,
+  retains its `Contacts` and `Joints` warm-start entries in world state without running narrow-phase
+  manifold updates or constraint rows, integrates zero velocity and emits no `Begin`, `Pressed` or
+  `End` while asleep. A sleeping island wakes whole in the same tick (`sleeping = false` and
+  `sleep_time = 0` on every member, preserving retained warm-start impulses) on a touch or sensor
+  overlap from an awake dynamic or moving kinematic body, when a rule mutates a member's pose,
+  velocities, forces, impulses, mass or surface properties or calls `wake` (never on a read or a
+  bare mutable borrow), or when a static body, kinematic body, `FixedLevel` piece or joint that
+  supported or constrained any member moves, changes material or is removed. Any parallel or
+  accelerated recipe is compared with the serial result and promoted only by a measured win, under
   [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
 - **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) across
   part pairs against non-static bodies, add no solver constraint and never push. Active sensor
@@ -205,7 +225,10 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   replay, correction or skipped frame emits each once.
   - **Fields.** Every sensor event (`Begin`, `End`) and every `End` event carries
     `point = (0, 0, 0)`, `normal = (0, 0, 0)`, `speed = 0` and `impulse = 0`, so `Contacts` retains
-    no dead event geometry for removed or restored pairs. Every non-sensor `Begin` and `Pressed`
+    no dead event geometry for removed or restored pairs. (Unlike 2D's `Contact2d`, which keeps the
+    last contact's `point` and `normal` on `Ended` and groups solid tile runs per span, 3D clears
+    geometry on `End` across multi-part and multi-triangle pairs and groups `FixedLevel` contacts per
+    piece; WP6 documents both on `Contact3d`.) Every non-sensor `Begin` and `Pressed`
     carries `impulse` equal to the sum of the tick's solved normal impulses $J_e$ across all
     touching entries of the pair, while `point`, the unit `normal` (from `a` toward `b`, or from `a`
     into `LevelPiece(piece)`) and the non-negative approach `speed` along `normal` come from the
@@ -268,22 +291,50 @@ gives a hit.
 
 Take the earliest contact across pairs, breaking ties by stable identity. Report sensor crossings without
 stopping motion. Solve the first blocking contact there and reconsider the remaining time with the new
-velocities. Bound and count advancement iterations and repeat impacts. If the bound runs out, report the
-limit and stop at the last proven safe time. WP7 must resolve the ball, a blade whose ends of travel both
-clear the thin panel, and two crossing movers without exhausting that bound. Check the nearer of two
-panels, a swing clearing by more than tolerance inside the swept box, a short sensor crossing and repeated
-impacts. Existing query and kinematic results stay unchanged.
+velocities. `Body` carries `fast: bool` in `StateEncode`/`StateDecode`, and the step bounds and counts
+advancement iterations, time-of-impact sub-impacts and bound-exhaustion stops in `StepStats`. If the bound
+runs out, report the limit and stop at the last proven safe time without panicking or losing replay
+identity. WP7 must resolve the ball, a blade whose ends of travel both clear the thin panel, and two
+crossing movers without exhausting that bound. Check the nearer of two panels, a swing clearing by more
+than tolerance inside the swept box, a short sensor crossing and repeated impacts. Existing query and
+kinematic results stay unchanged.
 
 ### 5. Joints (WP8)
 
-A joint is one more row of the solver between two bodies' local frames: fixed, ball, hinge, slider, and
-swing-and-twist with a cone and a twist range. A limit, a drive toward a position or a speed and a break
-threshold are values on the joint. A broken joint emits one event and is removed in the same tick.
-`ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16) names
-these kinds, so the names are fixed here: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`. Jointed
-body pairs do not collide unless collision is enabled on the joint, and the world's joint state also
-holds explicit excluded `(StableId, StableId)` body pairs in canonical order for a ragdoll rig's
-non-colliding solids, skipped before contact and sensor generation.
+A [joint](../GLOSSARY.md#joint) is world state in `Joints` (`StateEncode`/`StateDecode` with fixed-width
+profile types and no `usize`), keyed by a stable `JointId(u64)` and solved in ascending `JointId` order
+inside each sub-step alongside contact rows, warm-started from cached impulses stored in `Joints` so a
+restore taken under load or while sleeping matches the uninterrupted run before the next step and through
+wake. `ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)
+fixes the five kind names: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`.
+
+- **Local frames, primary axis and units.** Each joint connects `(body_a, local_anchor_a, local_frame_a)`
+  and `(body_b, local_anchor_b, local_frame_b)`, where each `local_frame` is a unit turn in its body's
+  frame whose local `+X` axis is the primary hinge, slider or twist axis and whose zero angle and zero
+  translation are where the two world joint frames coincide (matching `RagdollJoint` in
+  `crates/thrum-asset/src/animation/ragdoll.rs`). In `thrum-dynamics3d`, angular limits, achieved angles
+  and angular drive targets/speeds use radians and `rad/s` (`Number`), while slider limits, offsets and
+  linear speeds use metres and `m/s`: `fixed` locks all six degrees of freedom; `ball` locks anchor
+  translation with an optional symmetric cone half-angle in `[0, π]`; `hinge` locks anchor translation
+  and both swing axes with optional `[lower, upper]` angle limits in `[-π, π]` about `+X` and an optional
+  soft-constraint position or speed drive capped by `max_torque`; `slider` locks lateral translations and
+  all three rotations with optional `[lower, upper]` linear limits along `+X` and an optional position or
+  speed drive capped by `max_force`; and `swing_twist` locks anchor translation with elliptical swing
+  cone half-angles `[swing_y, swing_z]` in `[0, π]` and twist `[twist_lower, twist_upper]` in `[-π, π]`
+  about `+X`. Quaternion swing-twist decomposition, angle readouts and limit clamps use only rules-profile
+  operations and `thrum_core::profile::{direction_turn, rotate_vector}`, calling zero platform trig
+  functions.
+- **Collision, breaking and removal.** Jointed body pairs do not collide unless `collide_connected` is
+  `true` on the joint, and `Joints` also holds explicit excluded `(StableId, StableId)` body pairs in
+  canonical `a < b` order for a ragdoll rig's non-colliding solids, skipped before contact and sensor
+  generation. An intact joint bridges two dynamic bodies into one sleeping island. When `break_threshold`
+  is set and the tick's solved joint impulse magnitude exceeds it, the step removes the joint in that
+  same tick, wakes both endpoints' islands and emits one `JointBrokenEvent` with a deterministic identity
+  derived from `(tick, joint_id)`. Removing either endpoint body removes its incident joints and wakes
+  any surviving dynamic endpoint without emitting a break event. Self-joints, missing endpoints, non-unit
+  local frames, inverted or non-finite limits, negative `max_force`, `max_torque` or `break_threshold`,
+  or exceeding `Settings.max_joints` refuses construction or the step by name and commits no partial
+  state.
 
 ### 6. Vehicles (WP10 and WP11)
 
@@ -318,18 +369,67 @@ A later hit severing the last path to the foundation drops the group above it.
 
 The names a game writes are `GAME-SDK`'s, and these work packages add them in `crates/thrum` under
 [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), as `SIM-2D` WP13 added the 2D ones.
-WP2 tries the calls first, in two small programs against a signature sketch, and a planner writes WP6's
-items from what it finds. The starting proposal is the 2D names with a 3: `Body3d` (including WP6's
-`.upright()` and `.lock_rotation()`), the entity's `Collider3d` as its shape, `Physics3d` with
-`scene.physics3d(..)`, `Contact3d`, `Joint3d`, and `physics3d::step` as a rule the scene names. The
-rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no body
-state of its own, a body moves its entity, a rule's write to a transform moves the body, a scene that
-does not name the step does no body work, and in a match no dynamic body is run ahead until `SESSION`'s
-H27 qualifies it.
+WP2 tried the calls in two small programs against an external signature sketch ([the log](LOG.md)), and
+WP6 and WP8 build the settled names below:
+
+- **`Collider3d` and `ShapePart3d` (WP6).** `Collider3d::sphere(radius)`, `::capsule(radius, length)`
+  (full end-to-end height along local `+Y` with `length > 2 * radius`, matching `Collider2d::capsule`),
+  `::cuboid(x, y, z)` (full side lengths, matching `Collider2d::rect`) and
+  `::compound(&[ShapePart3d])`, with `.offset(x, y, z)`, `.turned(Rot3)`, `.on(Layer)` and `.sensor()`.
+  `Collider3d` is pre-registered in `thrum` like `Collider2d` so a scene without `physics3d::step`
+  never hits `T0301`. Unlike `Body2d`, a `Body3d`'s single `Collider3d` may carry `.offset(..)` and
+  `.turned(..)`, mapped to a one-part body shape.
+- **`Body3d` (WP6, `.fast()` active in WP7).** `Body3d::dynamic()`, `::kinematic()` and `::fixed()`,
+  configured with `.density(d)` (default `1`), `.mass(m)`, `.center_of_mass(Vec3)`, `.bounce(b)`,
+  `.friction(f)`, `.damping(linear, angular)`, `.gravity_scale(s)`, `.upright()` (pitch and roll locked,
+  yaw about `+Y` free), `.lock_rotation()` (all three world axes locked), `.fast()`, `.moving(Vec3)` and
+  `.spinning(Vec3)` (turns per second around world axes, matching `Body2d::spinning`). Rules and
+  inspection read `velocity()`, `spin()`, `mass_now()`, `center_of_mass_now()`, `inertia_now()` (local
+  3×3 inertia rows in `kg·m²`), `friction_now()`, `asleep()`, `is_dynamic()`, `is_kinematic()` and
+  `applied_forces()` (the last tick's `(force, Option<Vec3>)` and torque inputs, kept readable after
+  `physics3d::step` consumes them until the next step starts). Mutators `set_velocity`, `set_spin`,
+  `set_friction`, `push`, `push_at(force, world_point)`, `torque`, `impulse`,
+  `impulse_at(impulse, world_point)`, `angular_impulse`, `accelerate` and `wake` wake a sleeping island;
+  a bare `&mut Body3d` borrow never wakes. Queued `push_at` and `impulse_at` evaluate their lever arm
+  against the body's world centre of mass after any `Transform3d` write made earlier in the same tick.
+  `entities.remove::<Body3d>(entity)` retires the body on the next `physics3d::step` — emitting
+  `ContactKind::Ended` for active contact and sensor pairs, dropping retained manifolds, removing
+  incident joints without `JointBroken` and waking supported islands — while leaving the entity and its
+  `Transform3d` standing in the world.
+- **`Physics3d`, `physics3d::step` and `Contact3d` (WP6).** `scene.physics3d(Physics3d::gravity(Vec3).report_above(impulse).substeps(n))`
+  (auto-inserted with `gravity = (0, -9.81, 0)`, `report_above = None`, `substeps = 4` clamped to
+  `1..=64` when `physics3d::step` is named once; naming `physics3d::step` twice refuses startup with
+  `T0250`). `Physics3d`'s settings, `substeps` and scene joint/exclusion definitions fold into rule-set
+  identity so `SESSION` refuses mismatched peers. `Contact3d` reuses `ContactKind` (`Began`, `Pressed`,
+  `Ended`) with `b: Option<Entity>`, `sensor: bool`, `point: Vec3`, `normal: Vec3`, `speed: Num` and
+  `impulse: Num`, documenting that `Ended` and `sensor` events carry zero geometry and impulse. The
+  rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no
+  body state outside the world, a body moves its entity's `Transform3d`, a rule's write to `Transform3d`
+  moves the body, a scene that does not name `physics3d::step` does no body work, and in a match taking
+  `Body3d` in a control function without `.unpredicted()` is refused (`T0252`) until `SESSION`'s H27
+  qualifies coupled state.
+- **`Joint3d` and `JointBroken` (WP8).** `Joint3d::fixed(a, b)`, `::ball(a, b)`, `::hinge(a, b)`,
+  `::slider(a, b)` and `::swing_twist(a, b)` spawn on a joint entity with `.anchors(local_a, local_b)`,
+  `.axis(local_axis)` / `.frames(rot_a, rot_b)` (defining aligned zero-angle frames on `a` and `b`),
+  `.limits(lower, upper)`, `.cone(half_angle)`, `.swing_limits(y, z)`, `.twist_limits(lower, upper)`,
+  `.drive_target(target, stiffness, damping, max_load)`, `.drive_speed(speed, max_load)`,
+  `.break_above(impulse)` and `.collide_connected(bool)`, plus runtime mutators (`set_limits`,
+  `set_drive_target`, `set_drive_speed`, `wake`), readers (`kind()`, `endpoints()`, `limits_now()`,
+  `angle_now()`, `offset_now()`, `at_limit()`), and `Physics3d::exclude_collision(a, b)` for non-colliding
+  pairs. Because `thrum::Angle` wraps to `[0, 1)`, all `Joint3d` angular limits, cone half-angles,
+  `angle_now()` and angular drive speeds use signed **degrees** (`Num`, converted to and from radians in
+  profile arithmetic), while slider limits, `offset_now()` and linear drive speeds use world units
+  (`Num`), documented explicitly on every method. Exceeding `break_above` emits one
+  `JointBroken { joint, a, b, impulse }` and removes `Joint3d` in that tick; despawning an endpoint or
+  removing its `Body3d` removes `Joint3d` on the next `physics3d::step` and wakes any surviving dynamic
+  endpoint without emitting `JointBroken`.
 
 **One workshop in three stages.** Keep primitive geometry, a fixed camera and the same SDK rules and
-inputs headlessly, on the Mac and in Chrome. Game code and the inspection tool read the same named tick.
-Inspection never advances the world.
+inputs headlessly, on the Mac and in Chrome. When hosted with no `Camera2d`, `Hosted` draws the scene's
+3D collider primitives (and joint links in WP8) under a fixed 3D camera through `FrameHost::new`
+(`SceneKind::ThreeD`) and a `SceneContribution` solids pass without pre-empting `GAME-SDK` WP4's
+`Camera3d`, `Model` or `Sky`. Game code and the inspection tool read the same named tick. Inspection
+never advances the world.
 
 - **WP6** opens a playable floor, stack and ramp. Drop a crate onto the stack, push the top crate
   off-centre and change floor friction. Repeat the same shove on low and high friction to see the
