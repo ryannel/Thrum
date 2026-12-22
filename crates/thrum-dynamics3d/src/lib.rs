@@ -30,4 +30,6 @@ pub use inertia::Inertia;
 pub use step::{BodyEntry, BodyStep, Settings, StepError, StepStats};
 pub use turn::Turn;
 
-pub use thrum_sim3d::Vector3;
+pub use thrum_sim3d::{
+    CompoundShape, PartShape, PartSlot, PlacedPart, ShapePart, UnitTurn, Vector3,
+};

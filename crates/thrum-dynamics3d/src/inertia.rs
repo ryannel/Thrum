@@ -4,6 +4,8 @@ use thrum_core::profile::{
 };
 use thrum_sim3d::Vector3;
 
+use crate::Turn;
+
 /// A symmetric 3×3 matrix: a body's inertia tensor about its centre of mass in its own
 /// axes, in kilogram square metres, or the inverse of one.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -49,6 +51,69 @@ impl Inertia {
     pub fn sphere(mass: N, radius: N) -> Self {
         let moment = N::from_i32(2) * mass * radius * radius / N::from_i32(5);
         Self::principal(moment, moment, moment)
+    }
+
+    /// A solid uniform capsule along local Y (`-half_height..=+half_height`, radius `radius`),
+    /// computed as a cylinder plus two hemispherical caps shifted by the parallel-axis theorem.
+    pub fn capsule(mass: N, half_height: N, radius: N) -> Self {
+        let pi = N::literal(std::f32::consts::PI);
+        let r2 = radius * radius;
+        let h2 = half_height * half_height;
+        let v_cyl = N::from_i32(2) * pi * r2 * half_height;
+        let v_sph = N::from_i32(4) * pi * r2 * radius / N::from_i32(3);
+        let v_total = v_cyl + v_sph;
+        let m_cyl = mass * (v_cyl / v_total);
+        let m_sph = mass * (v_sph / v_total);
+
+        let iy = m_cyl * r2 / N::from_i32(2) + N::from_i32(2) * m_sph * r2 / N::from_i32(5);
+        let ix = m_cyl * (r2 / N::from_i32(4) + h2 / N::from_i32(3))
+            + m_sph
+                * (N::from_i32(2) * r2 / N::from_i32(5)
+                    + h2
+                    + N::from_i32(3) * half_height * radius / N::from_i32(4));
+        Self::principal(ix, iy, ix)
+    }
+
+    /// Rotate this inertia tensor by `turn`: `R I Rᵀ`.
+    pub fn rotated(self, turn: Turn) -> Self {
+        let c0 = turn.rotate(self.apply(turn.unrotate(Vector3::AXES[0])));
+        let c1 = turn.rotate(self.apply(turn.unrotate(Vector3::AXES[1])));
+        let c2 = turn.rotate(self.apply(turn.unrotate(Vector3::AXES[2])));
+        let half = N::ONE / N::from_i32(2);
+        Self {
+            xx: c0.x,
+            yy: c1.y,
+            zz: c2.z,
+            xy: (c0.y + c1.x) * half,
+            xz: (c0.z + c2.x) * half,
+            yz: (c1.z + c2.y) * half,
+        }
+    }
+
+    /// Shift this inertia tensor from its own centre of mass by `offset` using the
+    /// parallel-axis theorem: `I + m ((d·d) E - d dᵀ)`.
+    pub fn shifted(self, mass: N, offset: Vector3) -> Self {
+        let d2 = offset.dot(offset);
+        Self {
+            xx: self.xx + mass * (d2 - offset.x * offset.x),
+            yy: self.yy + mass * (d2 - offset.y * offset.y),
+            zz: self.zz + mass * (d2 - offset.z * offset.z),
+            xy: self.xy - mass * offset.x * offset.y,
+            xz: self.xz - mass * offset.x * offset.z,
+            yz: self.yz - mass * offset.y * offset.z,
+        }
+    }
+
+    /// Sum two inertia tensors about the same reference point and axes.
+    pub fn combined(self, other: Self) -> Self {
+        Self {
+            xx: self.xx + other.xx,
+            yy: self.yy + other.yy,
+            zz: self.zz + other.zz,
+            xy: self.xy + other.xy,
+            xz: self.xz + other.xz,
+            yz: self.yz + other.yz,
+        }
     }
 
     /// The product with a vector.

@@ -2,7 +2,10 @@
 use thrum_core::profile::{
     Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader,
 };
-use thrum_sim3d::Vector3;
+use thrum_sim3d::{UnitTurn, Vector3};
+
+/// Tolerance on `|norm - 1|` for accepting a unit quaternion in the rules profile.
+const UNIT_TURN_TOLERANCE_DENOMINATOR: i32 = 1 << 16;
 
 /// A body's turn: a unit quaternion `w + xi + yj + zk`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,6 +27,28 @@ impl Default for Turn {
     }
 }
 
+impl From<UnitTurn> for Turn {
+    fn from(turn: UnitTurn) -> Self {
+        Self {
+            w: turn.w,
+            x: turn.x,
+            y: turn.y,
+            z: turn.z,
+        }
+    }
+}
+
+impl From<Turn> for UnitTurn {
+    fn from(turn: Turn) -> Self {
+        Self {
+            w: turn.w,
+            x: turn.x,
+            y: turn.y,
+            z: turn.z,
+        }
+    }
+}
+
 impl Turn {
     /// No turn.
     pub const IDENTITY: Self = Self {
@@ -42,6 +67,21 @@ impl Turn {
         }
         let size = turn.size();
         (size.is_finite() && size > N::ZERO).then(|| turn.divided(size))
+    }
+
+    /// Whether every component is finite and the quaternion has unit length within tolerance.
+    pub fn is_unit(self) -> bool {
+        if !self.is_finite() {
+            return false;
+        }
+        let size = self.size();
+        size.is_finite()
+            && (size - N::ONE).abs() <= N::ONE / N::from_i32(UNIT_TURN_TOLERANCE_DENOMINATOR)
+    }
+
+    /// Convert to `SIM-3D`'s [`UnitTurn`].
+    pub fn to_unit_turn(self) -> UnitTurn {
+        UnitTurn::from(self)
     }
 
     fn size(self) -> N {
@@ -135,11 +175,16 @@ impl StateEncode for Turn {
 
 impl StateDecode for Turn {
     fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        Ok(Self {
+        let turn = Self {
             w: N::decode(reader)?,
             x: N::decode(reader)?,
             y: N::decode(reader)?,
             z: N::decode(reader)?,
-        })
+        };
+        if turn.is_unit() {
+            Ok(turn)
+        } else {
+            Err(StateDecodeError::Invalid)
+        }
     }
 }

@@ -1157,6 +1157,14 @@ thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	c
 thrum-deformables::it	fixtures::thin_surface_swept_contact_prevents_tunneling	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::unilateral_contact_liftoff_ramp_slide_and_wall	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::zero_duration_rewind_baseline_and_reversed_order	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-dynamics3d::it	bodies::construction_and_decode_refusals_by_name	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	bodies::fixture_determinism_rewind_restore_and_order	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	bodies::forces_torques_impulses_and_damping	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	bodies::mass_centre_and_inertia_from_density	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	bodies::static_kinematic_and_dynamic_gravity_motion	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	bodies::step_refusals_preserve_prior_state	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
+thrum-dynamics3d::it	compound_queries::pre_and_post_step_rays_match_exact_placed_parts_and_track_motion	cpu	workspace	crates/thrum-dynamics3d/tests/compound_queries.rs
+thrum-dynamics3d::it	compound_queries::reversing_body_and_part_order_leaves_index_and_rays_unchanged	cpu	workspace	crates/thrum-dynamics3d/tests/compound_queries.rs
 thrum-dynamics3d::it	trial::dropped_crate_reaches_gravity_speed_without_turning	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
 thrum-dynamics3d::it	trial::elastic_head_on_spheres_exchange_velocities	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
 thrum-dynamics3d::it	trial::inelastic_head_on_spheres_conserve_momentum_and_cache_impulse	cpu	workspace	crates/thrum-dynamics3d/tests/trial.rs
@@ -2645,6 +2653,10 @@ thrum-sim2d::it	piles::sleep::two_thousand_circles_poured_into_a_box_settle_and_
 thrum-sim2d::it	piles::stacks::a_pyramid_ten_boxes_wide_stands_for_ten_seconds	cpu	workspace	crates/thrum-sim2d/tests/piles/stacks.rs
 thrum-sim2d::it	piles::stacks::a_stack_of_ten_unit_boxes_stands_for_ten_seconds	cpu	workspace	crates/thrum-sim2d/tests/piles/stacks.rs
 thrum-sim3d	movement::path::tests::move_path_joins_travel_when_two_times_round_together	cpu	workspace	crates/thrum-sim3d/src/movement/path.rs
+thrum-sim3d::it	compound::invalid_compounds_and_out_of_domain_placements_are_refused_by_name	cpu	workspace	crates/thrum-sim3d/tests/compound.rs
+thrum-sim3d::it	compound::move_shape_with_no_body_in_reach_returns_identical_bits	cpu	workspace	crates/thrum-sim3d/tests/compound.rs
+thrum-sim3d::it	compound::placement_and_index_are_canonical_and_order_independent_at_origin_and_corner	cpu	workspace	crates/thrum-sim3d/tests/compound.rs
+thrum-sim3d::it	compound::unit_turn_composition_and_state_decode_refuse_non_unit	cpu	workspace	crates/thrum-sim3d/tests/compound.rs
 thrum-sim3d::it	conformance::hand_worked_inputs	cpu	workspace	crates/thrum-sim3d/tests/conformance.rs
 thrum-sim3d::it	conformance::index_inputs	cpu	workspace	crates/thrum-sim3d/tests/conformance.rs
 thrum-sim3d::it	depth::hand_worked_depths_and_deep_initial_contacts	cpu	workspace	crates/thrum-sim3d/tests/depth.rs

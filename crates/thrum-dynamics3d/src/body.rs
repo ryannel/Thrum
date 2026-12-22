@@ -4,7 +4,7 @@ use std::fmt;
 use thrum_core::profile::{
     Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader,
 };
-use thrum_sim3d::{Shape, Vector3};
+use thrum_sim3d::{CompoundError, CompoundShape, PartShape, PlacedPart, Vector3};
 
 use crate::{Inertia, Turn};
 
@@ -20,11 +20,18 @@ pub enum BodyKind {
 }
 
 /// A body's shape, centred on the body's origin and turned with it.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum BodyShape {
     /// A ball of a radius.
     Sphere {
         /// Radius in metres.
+        radius: N,
+    },
+    /// A capsule along local Y (`-half_height..=+half_height`), thickened by `radius`.
+    Capsule {
+        /// Half the cylinder segment length along local Y, in metres.
+        half_height: N,
+        /// End-cap and cylinder radius, in metres.
         radius: N,
     },
     /// A box of half extents along the body's axes.
@@ -32,55 +39,116 @@ pub enum BodyShape {
         /// Half extents in metres.
         half_extents: Vector3,
     },
+    /// A validated compound of one or more placed primitive parts.
+    Compound(CompoundShape),
 }
 
 impl BodyShape {
-    /// The distance from the origin to the farthest point of the shape.
-    pub(crate) fn reach(self) -> N {
+    /// Farthest surface distance from `centre` (in the body's local frame).
+    pub(crate) fn max_reach_from(&self, centre: Vector3) -> N {
         match self {
-            Self::Sphere { radius } => radius,
-            Self::Cuboid { half_extents } => half_extents.length(),
+            Self::Sphere { radius } => centre.length() + *radius,
+            Self::Capsule {
+                half_height,
+                radius,
+            } => centre.length() + *half_height + *radius,
+            Self::Cuboid { half_extents } => centre.length() + half_extents.length(),
+            Self::Compound(compound) => compound.parts().iter().fold(N::ZERO, |furthest, part| {
+                furthest.max((part.offset - centre).length() + part.shape.reach())
+            }),
         }
     }
 
-    /// `SIM-3D`'s shape at a place and turn, grown by a margin when it is a sphere.
-    pub(crate) fn placed(self, origin: Vector3, turn: Turn, grow: N) -> Shape {
-        match self {
-            Self::Sphere { radius } => Shape::Sphere {
-                center: origin,
-                radius: radius + grow,
-            },
-            Self::Cuboid { half_extents } => Shape::Cuboid {
-                center: origin,
-                half_edges: [
-                    turn.rotate(Vector3::new(half_extents.x, N::ZERO, N::ZERO)),
-                    turn.rotate(Vector3::new(N::ZERO, half_extents.y, N::ZERO)),
-                    turn.rotate(Vector3::new(N::ZERO, N::ZERO, half_extents.z)),
-                ],
-            },
+    /// Place every part of this shape into exact world `SIM-3D` `Shape`s in ascending
+    /// part-identity order.
+    ///
+    /// On failure `out` is left unchanged.
+    ///
+    /// # Errors
+    /// Refuses an invalid pose, invalid part size or any placed part outside the query domain.
+    pub fn place_parts(
+        &self,
+        origin: Vector3,
+        turn: Turn,
+        out: &mut Vec<PlacedPart>,
+    ) -> Result<(), CompoundError> {
+        let unit_turn = turn.to_unit_turn();
+        if !vec_is_finite(origin) || !unit_turn.is_unit() {
+            return Err(CompoundError::InvalidPose);
+        }
+        if let Self::Compound(compound) = self {
+            compound.place(origin, unit_turn, out)
+        } else {
+            let part_shape = match *self {
+                Self::Sphere { radius } => PartShape::Sphere { radius },
+                Self::Capsule {
+                    half_height,
+                    radius,
+                } => PartShape::Capsule {
+                    half_height,
+                    radius,
+                },
+                Self::Cuboid { half_extents } => PartShape::Cuboid { half_extents },
+                Self::Compound(_) => unreachable!("handled above"),
+            };
+            let placed = part_shape.place_validated(0, origin, unit_turn)?;
+            out.push(PlacedPart {
+                part_id: 0,
+                shape: placed,
+            });
+            Ok(())
         }
     }
 
-    fn valid(self) -> bool {
+    pub(crate) fn valid(&self) -> bool {
         match self {
-            Self::Sphere { radius } => radius.is_finite() && radius > N::ZERO,
+            Self::Sphere { radius } => radius.is_finite() && *radius > N::ZERO,
+            Self::Capsule {
+                half_height,
+                radius,
+            } => {
+                half_height.is_finite()
+                    && *half_height > N::ZERO
+                    && radius.is_finite()
+                    && *radius > N::ZERO
+            }
             Self::Cuboid { half_extents } => [half_extents.x, half_extents.y, half_extents.z]
                 .iter()
                 .all(|edge| edge.is_finite() && *edge > N::ZERO),
+            Self::Compound(compound) => !compound.parts().is_empty(),
         }
     }
+}
 
-    /// Volume in cubic metres, with the profile's literal for pi.
-    fn volume(self) -> N {
-        match self {
-            Self::Sphere { radius } => {
-                N::from_i32(4) * N::literal(std::f32::consts::PI) * radius * radius * radius
-                    / N::from_i32(3)
-            }
-            Self::Cuboid { half_extents } => {
-                N::from_i32(8) * half_extents.x * half_extents.y * half_extents.z
-            }
+fn part_volume(shape: PartShape) -> N {
+    let pi = N::literal(std::f32::consts::PI);
+    match shape {
+        PartShape::Sphere { radius } => {
+            N::from_i32(4) * pi * radius * radius * radius / N::from_i32(3)
         }
+        PartShape::Capsule {
+            half_height,
+            radius,
+        } => {
+            let r2 = radius * radius;
+            let cyl = N::from_i32(2) * pi * r2 * half_height;
+            let sph = N::from_i32(4) * pi * r2 * radius / N::from_i32(3);
+            cyl + sph
+        }
+        PartShape::Cuboid { half_extents } => {
+            N::from_i32(8) * half_extents.x * half_extents.y * half_extents.z
+        }
+    }
+}
+
+fn part_inertia(shape: PartShape, mass: N) -> Inertia {
+    match shape {
+        PartShape::Sphere { radius } => Inertia::sphere(mass, radius),
+        PartShape::Capsule {
+            half_height,
+            radius,
+        } => Inertia::capsule(mass, half_height, radius),
+        PartShape::Cuboid { half_extents } => Inertia::cuboid(mass, half_extents),
     }
 }
 
@@ -95,6 +163,18 @@ impl StateEncode for BodyShape {
                 1_u8.encode(digest);
                 encode_vector(*half_extents, digest);
             }
+            Self::Capsule {
+                half_height,
+                radius,
+            } => {
+                2_u8.encode(digest);
+                half_height.encode(digest);
+                radius.encode(digest);
+            }
+            Self::Compound(compound) => {
+                3_u8.encode(digest);
+                compound.encode(digest);
+            }
         }
     }
 }
@@ -108,6 +188,11 @@ impl StateDecode for BodyShape {
             1 => Self::Cuboid {
                 half_extents: decode_vector(reader)?,
             },
+            2 => Self::Capsule {
+                half_height: N::decode(reader)?,
+                radius: N::decode(reader)?,
+            },
+            3 => Self::Compound(CompoundShape::decode(reader)?),
             _ => return Err(StateDecodeError::Invalid),
         };
         if shape.valid() {
@@ -147,6 +232,110 @@ pub struct Mass {
     pub inertia: Inertia,
 }
 
+impl Mass {
+    /// Compute mass, composite centre of mass and symmetric 3×3 inertia tensor about that
+    /// centre of mass from a shape and a positive uniform density.
+    ///
+    /// For a [`BodyShape::Compound`], parts are accumulated in ascending part-identity order,
+    /// so reversing input part order produces bit-identical mass properties.
+    ///
+    /// # Errors
+    /// Refuses a non-positive, non-finite or reciprocal-overflowing density, an invalid shape,
+    /// or non-finite / non-positive-definite resulting inertia.
+    pub fn from_shape(shape: &BodyShape, density: N) -> Result<Self, BodyError> {
+        if !density.is_finite() || density <= N::ZERO {
+            return Err(BodyError::InvalidDensity);
+        }
+        if !shape.valid() {
+            return Err(BodyError::InvalidShape);
+        }
+        let mass = match shape {
+            BodyShape::Sphere { radius } => {
+                let part = PartShape::Sphere { radius: *radius };
+                let kilograms = density * part_volume(part);
+                Self {
+                    kilograms,
+                    centre: Vector3::ZERO,
+                    inertia: part_inertia(part, kilograms),
+                }
+            }
+            BodyShape::Capsule {
+                half_height,
+                radius,
+            } => {
+                let part = PartShape::Capsule {
+                    half_height: *half_height,
+                    radius: *radius,
+                };
+                let kilograms = density * part_volume(part);
+                Self {
+                    kilograms,
+                    centre: Vector3::ZERO,
+                    inertia: part_inertia(part, kilograms),
+                }
+            }
+            BodyShape::Cuboid { half_extents } => {
+                let part = PartShape::Cuboid {
+                    half_extents: *half_extents,
+                };
+                let kilograms = density * part_volume(part);
+                Self {
+                    kilograms,
+                    centre: Vector3::ZERO,
+                    inertia: part_inertia(part, kilograms),
+                }
+            }
+            BodyShape::Compound(compound) => {
+                let mut total_mass = N::ZERO;
+                let mut weighted_centre = Vector3::ZERO;
+                for part in compound.parts() {
+                    let m = density * part_volume(part.shape);
+                    total_mass = total_mass + m;
+                    weighted_centre = weighted_centre + part.offset * m;
+                }
+                if !total_mass.is_finite() || total_mass <= N::ZERO {
+                    return Err(BodyError::NonFiniteMass);
+                }
+                let inv_total = N::ONE / total_mass;
+                if !inv_total.is_finite() || inv_total <= N::ZERO {
+                    return Err(BodyError::NonFiniteMass);
+                }
+                let centre = weighted_centre * inv_total;
+                if !vec_is_finite(centre) {
+                    return Err(BodyError::InvalidCentre);
+                }
+                let mut inertia = Inertia::default();
+                for part in compound.parts() {
+                    let m = density * part_volume(part.shape);
+                    let local_i = part_inertia(part.shape, m);
+                    let rotated_i = local_i.rotated(Turn::from(part.turn));
+                    let shifted_i = rotated_i.shifted(m, part.offset - centre);
+                    inertia = inertia.combined(shifted_i);
+                }
+                Self {
+                    kilograms: total_mass,
+                    centre,
+                    inertia,
+                }
+            }
+        };
+        if !mass.kilograms.is_finite() || mass.kilograms <= N::ZERO {
+            return Err(BodyError::NonFiniteMass);
+        }
+        let inv = N::ONE / mass.kilograms;
+        if !inv.is_finite() || inv <= N::ZERO {
+            return Err(BodyError::NonFiniteMass);
+        }
+        if !vec_is_finite(mass.centre) {
+            return Err(BodyError::InvalidCentre);
+        }
+        if mass.inertia.inverse().is_none() {
+            return Err(BodyError::InvalidInertia);
+        }
+        Ok(mass)
+    }
+}
+
 /// Why a body was refused when it was made.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BodyError {
@@ -154,7 +343,7 @@ pub enum BodyError {
     ZeroMass,
     /// The mass is below zero.
     NegativeMass,
-    /// The mass is not a finite number.
+    /// The mass is not a finite number or its reciprocal overflows.
     NonFiniteMass,
     /// The density is zero, below zero or not finite.
     InvalidDensity,
@@ -164,8 +353,10 @@ pub enum BodyError {
     InvalidCentre,
     /// A radius or half extent is zero, below zero or not finite.
     InvalidShape,
-    /// The place or turn is not finite, or the turn has no direction.
+    /// The place or turn is not finite, or the turn is not unit.
     InvalidPose,
+    /// Linear or angular damping is negative or not finite.
+    InvalidDamping,
 }
 
 impl fmt::Display for BodyError {
@@ -178,7 +369,8 @@ impl fmt::Display for BodyError {
             Self::InvalidInertia => "body inertia must be finite and positive definite",
             Self::InvalidCentre => "body centre of mass is not finite",
             Self::InvalidShape => "body shape must have finite sizes above zero",
-            Self::InvalidPose => "body place or turn is not finite",
+            Self::InvalidPose => "body place or turn is not finite or turn is not unit",
+            Self::InvalidDamping => "body damping must be finite and nonnegative",
         })
     }
 }
@@ -186,7 +378,7 @@ impl fmt::Display for BodyError {
 impl std::error::Error for BodyError {}
 
 /// A body: its kind, shape, mass, place, turn, velocities and material.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 #[must_use]
 pub struct Body {
     kind: BodyKind,
@@ -204,6 +396,10 @@ pub struct Body {
     pub linear: Vector3,
     /// Angular velocity in world axes, in radians a second.
     pub angular: Vector3,
+    /// Non-negative linear damping in inverse seconds.
+    pub linear_damping: N,
+    /// Non-negative angular damping in inverse seconds.
+    pub angular_damping: N,
     /// Bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
     pub restitution: N,
     /// Friction coefficient; a pair uses the square root of the two products.
@@ -226,6 +422,8 @@ impl Body {
             turn,
             linear: Vector3::ZERO,
             angular: Vector3::ZERO,
+            linear_damping: N::ZERO,
+            angular_damping: N::ZERO,
             restitution: N::ZERO,
             friction: N::literal(0.6),
             gravity_scale: N::ONE,
@@ -234,14 +432,14 @@ impl Body {
         }
     }
 
-    fn checked(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Turn, BodyError> {
+    fn checked(shape: &BodyShape, position: Vector3, turn: Turn) -> Result<Turn, BodyError> {
         if !shape.valid() {
             return Err(BodyError::InvalidShape);
         }
-        if !vec_is_finite(position) {
+        if !vec_is_finite(position) || !turn.is_unit() {
             return Err(BodyError::InvalidPose);
         }
-        Turn::new(turn.w, turn.x, turn.y, turn.z).ok_or(BodyError::InvalidPose)
+        Ok(turn)
     }
 
     /// A body that never moves.
@@ -249,7 +447,7 @@ impl Body {
     /// # Errors
     /// The shape, place or turn is invalid.
     pub fn fixed(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
-        let turn = Self::checked(shape, position, turn)?;
+        let turn = Self::checked(&shape, position, turn)?;
         Ok(Self::new(BodyKind::Static, shape, position, turn))
     }
 
@@ -258,7 +456,7 @@ impl Body {
     /// # Errors
     /// The shape, place or turn is invalid.
     pub fn kinematic(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
-        let turn = Self::checked(shape, position, turn)?;
+        let turn = Self::checked(&shape, position, turn)?;
         Ok(Self::new(BodyKind::Kinematic, shape, position, turn))
     }
 
@@ -290,7 +488,7 @@ impl Body {
             return Err(BodyError::InvalidCentre);
         }
         let inverse_inertia = mass.inertia.inverse().ok_or(BodyError::InvalidInertia)?;
-        let turn = Self::checked(shape, position, turn)?;
+        let turn = Self::checked(&shape, position, turn)?;
         let mut body = Self::new(BodyKind::Dynamic, shape, position, turn);
         body.inverse_mass = inverse_mass;
         body.centre = mass.centre;
@@ -298,7 +496,8 @@ impl Body {
         Ok(body)
     }
 
-    /// A dynamic body of a uniform density, its centre of mass at its origin.
+    /// A dynamic body of a uniform density, its mass, centre of mass and inertia worked out
+    /// from its shape.
     ///
     /// # Errors
     /// The density is invalid, or the shape, place or turn is invalid.
@@ -308,27 +507,21 @@ impl Body {
         position: Vector3,
         turn: Turn,
     ) -> Result<Self, BodyError> {
-        if !density.is_finite() || density <= N::ZERO {
-            return Err(BodyError::InvalidDensity);
+        let mass = Mass::from_shape(&shape, density)?;
+        Self::dynamic(shape, mass, position, turn)
+    }
+
+    /// Set linear and angular damping, validating that both are finite and non-negative.
+    ///
+    /// # Errors
+    /// Either damping coefficient is negative or not finite.
+    pub fn with_damping(mut self, linear: N, angular: N) -> Result<Self, BodyError> {
+        if !linear.is_finite() || linear < N::ZERO || !angular.is_finite() || angular < N::ZERO {
+            return Err(BodyError::InvalidDamping);
         }
-        if !shape.valid() {
-            return Err(BodyError::InvalidShape);
-        }
-        let mass = density * shape.volume();
-        let inertia = match shape {
-            BodyShape::Sphere { radius } => Inertia::sphere(mass, radius),
-            BodyShape::Cuboid { half_extents } => Inertia::cuboid(mass, half_extents),
-        };
-        Self::dynamic(
-            shape,
-            Mass {
-                kilograms: mass,
-                centre: Vector3::ZERO,
-                inertia,
-            },
-            position,
-            turn,
-        )
+        self.linear_damping = linear;
+        self.angular_damping = angular;
+        Ok(self)
     }
 
     /// How the body moves.
@@ -337,8 +530,17 @@ impl Body {
     }
 
     /// The body's shape.
-    pub fn shape(&self) -> BodyShape {
-        self.shape
+    pub fn shape(&self) -> &BodyShape {
+        &self.shape
+    }
+
+    /// Mass in kilograms, or zero for a static or kinematic body.
+    pub fn mass(&self) -> N {
+        if self.inverse_mass > N::ZERO {
+            N::ONE / self.inverse_mass
+        } else {
+            N::ZERO
+        }
     }
 
     /// One over the mass, or zero for a body that is not dynamic.
@@ -351,18 +553,20 @@ impl Body {
         self.position + self.turn.rotate(self.centre)
     }
 
+    /// The centre of mass in the body's own local axes.
+    pub fn local_centre(&self) -> Vector3 {
+        self.centre
+    }
+
+    /// The inverse inertia tensor in the body's own local axes.
+    pub fn local_inverse_inertia(&self) -> Inertia {
+        self.inverse_inertia
+    }
+
     /// The inverse inertia tensor in world axes, applied to a vector.
     #[must_use]
     pub fn apply_inverse_inertia(&self, v: Vector3) -> Vector3 {
         apply_inverse_inertia(self.turn, self.inverse_inertia, v)
-    }
-
-    pub(crate) fn local_centre(&self) -> Vector3 {
-        self.centre
-    }
-
-    pub(crate) fn local_inverse_inertia(&self) -> Inertia {
-        self.inverse_inertia
     }
 
     pub(crate) fn applied(&self) -> (Vector3, Vector3) {
@@ -377,6 +581,9 @@ impl Body {
     /// Change the velocities at once by an impulse through the centre of mass, in
     /// newton seconds. Does nothing to a body that is not dynamic.
     pub fn apply_impulse(&mut self, impulse: Vector3) {
+        if self.kind != BodyKind::Dynamic {
+            return;
+        }
         self.linear = self.linear + impulse * self.inverse_mass;
     }
 
@@ -391,6 +598,14 @@ impl Body {
         self.angular = self.angular + self.apply_inverse_inertia(arm.cross(impulse));
     }
 
+    /// Push with a force through the centre of mass for the next step, in newtons.
+    pub fn apply_force(&mut self, force: Vector3) {
+        if self.kind != BodyKind::Dynamic {
+            return;
+        }
+        self.force = self.force + force;
+    }
+
     /// Push with a force at a point in world coordinates for the next step, in newtons.
     pub fn apply_force_at(&mut self, force: Vector3, point: Vector3) {
         if self.kind != BodyKind::Dynamic {
@@ -401,10 +616,25 @@ impl Body {
         self.torque = self.torque + arm.cross(force);
     }
 
+    /// Twist with a pure torque in world coordinates for the next step, in newton metres.
+    pub fn apply_torque(&mut self, torque: Vector3) {
+        if self.kind != BodyKind::Dynamic {
+            return;
+        }
+        self.torque = self.torque + torque;
+    }
+
     pub(crate) fn is_valid(&self) -> bool {
         self.is_finite()
             && self.shape.valid()
-            && Turn::new(self.turn.w, self.turn.x, self.turn.y, self.turn.z).is_some()
+            && self.turn.is_unit()
+            && self.linear_damping >= N::ZERO
+            && self.angular_damping >= N::ZERO
+            && self.friction >= N::ZERO
+            && self.restitution >= N::ZERO
+            && self.restitution <= N::ONE
+            && (self.kind != BodyKind::Dynamic
+                || (self.inverse_mass > N::ZERO && self.inverse_inertia.inverse().is_some()))
     }
 }
 
@@ -428,6 +658,8 @@ impl StateEncode for Body {
         self.turn.encode(digest);
         encode_vector(self.linear, digest);
         encode_vector(self.angular, digest);
+        self.linear_damping.encode(digest);
+        self.angular_damping.encode(digest);
         self.restitution.encode(digest);
         self.friction.encode(digest);
         self.gravity_scale.encode(digest);
@@ -454,6 +686,8 @@ impl StateDecode for Body {
             turn: Turn::decode(reader)?,
             linear: decode_vector(reader)?,
             angular: decode_vector(reader)?,
+            linear_damping: N::decode(reader)?,
+            angular_damping: N::decode(reader)?,
             restitution: N::decode(reader)?,
             friction: N::decode(reader)?,
             gravity_scale: N::decode(reader)?,

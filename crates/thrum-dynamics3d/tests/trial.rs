@@ -80,7 +80,7 @@ fn off_centre_impulse_matches_closed_form_for_offset_com_and_turned_crate() {
     let origin_a = v(1.0, 2.0, -0.5);
     let point_a = v(1.6, 2.3, -0.1);
     let mut crate_a = Body::dynamic(
-        shape,
+        shape.clone(),
         Mass {
             kilograms: mass_val,
             centre: com_offset,
@@ -284,7 +284,7 @@ fn invalid_masses_are_refused_by_name() {
     let inertia = Inertia::cuboid(N::ONE, v(0.5, 0.5, 0.5));
     let make = |mass: N| {
         Body::dynamic(
-            shape,
+            shape.clone(),
             Mass {
                 kilograms: mass,
                 centre: Vector3::ZERO,

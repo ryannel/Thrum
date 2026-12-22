@@ -125,6 +125,10 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-test-suppo
 manifest = "examples/deformables-run/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-deformables"]
 
+[packages.dynamics3d-run]
+manifest = "examples/dynamics3d-run/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d", "thrum-dynamics3d"]
+
 [packages.walk-3d]
 manifest = "examples/walk-3d/Cargo.toml"
 rule_package = true

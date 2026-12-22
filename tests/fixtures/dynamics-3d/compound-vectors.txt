@@ -1,0 +1,16 @@
+compound/origin/place/0 10 0 k bfe33bd3 3ec8c206 bf895d3d bfdcc42d 3f8dcf7e bfb6a2c3 3e800000
+compound/origin/place/1 20 10 s 3f95343c bf40a57f be0f41b0 3eb33333
+compound/origin/place/2 20 20 k 3fb24058 be8995ee 3c201b00 3f958198 be8f3d12 3f7bf262 3e4ccccd
+compound/origin/place/3 20 30 b 3fd7142c bfa980c6 3fac6980 be75708a be1dc108 3e8fbd89 be48b22c 3cd63580 be1ca72a 3dc76510 bf0cd669 be6004c4
+compound/origin/overlap 3 1 20 10 3e49abd1 2 20 20 3ea4b17e 3 20 30 3fcd0369
+compound/origin/nearest 4 1 20 10 3ff8e95a 2 20 20 3ffb0df6 0 10 0 40a60000 3 20 30 40cc860c
+compound/origin/ray 1 3 20 30 3f149e20 3fc00000 bf800000 3f9cc790 bf48b22e 3dd6356c bf1ca728
+compound/origin/sweep 2 1 20 10 3ebefae3 00000000 3fac26bc bf629de2 bed1ba54 3f032093 bec21da7 bf4548fb 3 20 30 3f0666cd 00000000 3fda9950 bf86b947 3f731b35 bf2b5bcc 3e2d441e bf39310b
+compound/corner/place/0 10 0 k 46ffec73 c6ffef37 46ffeddb 46ffec8d c6ffedc9 46ffed25 3e800000
+compound/corner/place/1 20 10 s 46fff255 c6fff181 46ffefb8 3eb33333
+compound/corner/place/2 20 20 k 46fff2c9 c6fff089 46fff005 46fff257 c6fff08f 46fff1f7 3e4ccccd
+compound/corner/place/3 20 30 b 46fff35c c6fff2a6 46fff2b2 be75708a be1dc108 3e8fbd89 be48b22c 3cd63580 be1ca72a 3dc76510 bf0cd669 be6004c4
+compound/corner/overlap 3 1 20 10 3e4b1600 2 20 20 3ea55c00 3 20 30 3fcce680
+compound/corner/nearest 4 1 20 10 3ff8ef40 2 20 20 3ffb3280 0 10 0 40a60000 3 20 30 40cc83c0
+compound/corner/ray 1 3 20 30 3f149d5a 46fff300 c6fff200 46fff273 bf48b22e 3dd6356c bf1ca728
+compound/corner/sweep 2 1 20 10 3ebef72b 00000000 46fff2b1 c6fff1c5 46ffef2e 3f03257c bec2cd63 bf451a65 3 20 30 3f06695c 00000000 46fff36a c6fff21b 46fff1e6 bf2ab31f 3e2e93aa bf39b8ed

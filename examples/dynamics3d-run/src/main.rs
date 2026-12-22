@@ -1,0 +1,15 @@
+//! Plain executable used on the Mac and through `simctl spawn`.
+
+use std::io::{self, Write};
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut arguments = std::env::args().skip(1);
+    let output = match arguments.next().as_deref() {
+        None | Some("wp3-vectors") => dynamics3d_run::run_wp3_vectors(),
+        Some("wp3-digests") => dynamics3d_run::run_wp3_digests(),
+        Some("wp3-costs") => dynamics3d_run::run_wp3_costs() + "\n",
+        Some(command) => return Err(format!("unknown dynamics3d-run command {command}").into()),
+    };
+    io::stdout().lock().write_all(output.as_bytes())?;
+    Ok(())
+}

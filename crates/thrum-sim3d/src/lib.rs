@@ -1,5 +1,6 @@
 //! Collision pair tests, collider queries and fixed collision in the portable rules profile.
 
+mod compound;
 mod fixed;
 mod hull;
 mod index;
@@ -13,6 +14,10 @@ mod sweep;
 mod tree;
 mod vector;
 
+pub use compound::{
+    CompoundBuildError, CompoundError, CompoundIndex, CompoundPlacement, CompoundShape, PartShape,
+    PartSlot, PlacedPart, ShapePart, UnitTurn,
+};
 pub use fixed::{
     FixedHit, FixedLevel, FixedNeighbor, FixedPrimitive, Heightfield, MeshPlacement, MeshSource,
     Piece, PieceBuilder, PrimitiveId, SourceError,
