@@ -68,8 +68,11 @@ fn prefilter_fragment(in: VertexOut) -> @location(0) vec4<f32> {
             let texel = first + vec2<i32>(x, y);
             let column = axis_weights(f32(texel.x) - centre.x);
             let weight = 0.5 * dot(row, column);
-            let clamped = clamp(texel, vec2<i32>(0), size - 1);
-            sum += weight * glow_source(textureLoad(src_tex, clamped, 0).rgb);
+            // Mirror past the border, as the sampler does for the other levels.
+            let low = select(texel, -1 - texel, texel < vec2<i32>(0));
+            let inside = select(low, 2 * size - 1 - low, low >= size);
+            let source = clamp(inside, vec2<i32>(0), size - 1);
+            sum += weight * glow_source(textureLoad(src_tex, source, 0).rgb);
         }
     }
     return vec4<f32>(sum, 1.0);

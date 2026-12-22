@@ -604,7 +604,8 @@ fn very_bright_sources_glow_softly(gpu: &Opened) {
     };
     let at = |pixels: &[[f32; 4]], distance: usize| pixels[centre * grid + centre + distance][0];
 
-    let sun = lit(65_504.0, 25);
+    // Four texels across: a larger disc would light the whole of this small picture.
+    let sun = lit(65_504.0, 4);
     let (near, far) = (at(&sun, 8), at(&sun, 24));
     assert!(
         near > far && far > 0.0 && far < 1.0,

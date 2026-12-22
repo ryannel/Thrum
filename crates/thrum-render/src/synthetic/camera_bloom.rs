@@ -221,8 +221,10 @@ impl BloomPipelines {
         );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("camera bloom linear sampler"),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
+            // Mirrored edges hand back exactly the light a symmetric filter would lose past the
+            // picture's border; clamped ones do not.
+            address_mode_u: wgpu::AddressMode::MirrorRepeat,
+            address_mode_v: wgpu::AddressMode::MirrorRepeat,
             address_mode_w: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
