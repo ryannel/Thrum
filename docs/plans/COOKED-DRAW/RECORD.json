@@ -719,12 +719,12 @@
       "ends_stretch": true
     },
     "WP14": {
-      "definitions": "ff1635da03a374e511c3dd8d5b24b9dfbd3d1fec036080835ab5a77a00668df3",
+      "definitions": "db6e5b400256be6143befa7155d7eebb4ed3ce70a5e2b5ee55a8d64b2bc1591c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 4 Mus",
-        "at": "2026-12-22T21:11:26Z"
+        "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its Must ",
+        "at": "2026-12-22T21:56:46Z"
       }
     }
   },
@@ -792,11 +792,15 @@
     {
       "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its 4 Must Fix findings.",
       "at": "2026-12-22T21:11:26Z"
+    },
+    {
+      "task": "The design review of COOKED-DRAW at .orchestrate/evidence/COOKED-DRAW/design-review.md asked for changes, with its Must Fix findings.",
+      "at": "2026-12-22T21:56:46Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T21:11:26Z"
+    "at": "2026-12-22T21:56:46Z"
   },
   "design_history": [
     {
