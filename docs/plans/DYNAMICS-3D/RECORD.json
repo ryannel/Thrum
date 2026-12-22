@@ -302,7 +302,66 @@
     },
     "WP4": {
       "definitions": "8c810c8caaf6b898aa0b017f0f92f31463038353c70323f4bb4e3e0caf69bf52",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "a9725c6225cd4cfa1c1787e3d87795812511a71a",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP4-review.md",
+          "items": {
+            "WP4.1": "fail",
+            "WP4.2": "fail",
+            "WP4.3": "fail",
+            "WP4.4": "pass",
+            "WP4.5": "pass",
+            "WP4.6": "pass",
+            "WP4.7": "pass"
+          },
+          "findings": [
+            {
+              "name": "triangle-seam-ghost-contacts",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "slope-seam-check-never-reaches-diagonal",
+              "item": "WP4.2",
+              "repeat": false
+            },
+            {
+              "name": "seam-roll-emits-extra-and-phantom-events",
+              "item": "WP4.3",
+              "repeat": false
+            },
+            {
+              "name": "mixed-scene-check-omits-capsules-and-walls",
+              "item": "WP4.3",
+              "repeat": false
+            },
+            {
+              "name": "swap-loses-feature-correspondence-on-equal-shapes",
+              "item": "WP4.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP4 fails because bodies do not cross triangle seams cleanly. On a perfectly flat heightfield or mesh, a frictionless crate sliding at 1 m/s is stopped dead at a cell edge, a ball dropped straight down can roll away, and a rolling ball emits several `Begin`/`End` pairs on one level piece. The committed checks pass because the slope slide never reaches the mesh diagonal and the seam test uses one start that happens to work. Box floors, head-on impacts, sensors, order independence, restores and the three-target digests all hold.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 270278,
+            "cached": 3102844,
+            "output": 42159,
+            "cost_usd": 3.625837,
+            "turns": 1
+          },
+          "at": "2026-12-22T19:35:28Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of DYNAMICS-3D at .orchestrate/evidence/DYNAMICS-3D/design-review.md asked for changes, with its 1 Mus",
