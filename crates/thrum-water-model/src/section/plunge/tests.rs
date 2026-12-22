@@ -28,6 +28,25 @@ fn the_bed_and_incident_swell_determine_overturning() {
     let event = run.strike().expect("overturning at the ledge");
     assert!(event[0] > 4.0 && event[0] < 7.5 && event[4] > 1.0);
     assert!(run.rows().flatten().flatten().all(|v| v.is_finite()));
+    // At normal incidence the two stations have the same section phase.
+    // The exposed surface can still undulate across the falling sheet.
+    let (entry, spacing) = run.grid();
+    let arrival = wave.anchored_phase([entry, 0.], 0.) / wave.frequency();
+    let before = arrival + event[0] - 0.2;
+    let mut relief = 0.0_f64;
+    for i in 0..=super::PANELS {
+        let at = |along| {
+            run.sample::<true>([i as f64 * spacing, along], before, wave)
+                .0
+        };
+        let a = at(0.);
+        let b = at(0.25);
+        assert_eq!(a[0], b[0]);
+        assert_eq!(a[2], b[2]);
+        assert!(a[1].abs().max(b[1].abs()) <= run.vertical_reach());
+        relief = relief.max((a[1] - b[1]).abs());
+    }
+    assert!(relief > 0.005);
     let roller = run.roller().collect::<Vec<_>>();
     assert_eq!(roller.len(), run.rows().len());
     assert_eq!(roller[0], roller[roller.len() - 1]);
@@ -99,6 +118,39 @@ fn a_replayed_train_closes_without_resetting_the_trough() {
         assert!(f64::from(crest) > previous, "crest did not advance at {t}s");
         previous = f64::from(crest);
     }
+}
+
+#[test]
+fn the_airborne_crest_moves_across_the_sheet_with_bounded_energy() {
+    let (_, wave) = reef();
+    let period = TAU / wave.frequency();
+    let amplitude = wave.amplitude;
+    let speed = 10.;
+    let at = |l, t| super::agitation::crest(l, t / period, amplitude, speed, wave);
+    for (clear, forward) in [(0., speed), (-0.1, speed), (amplitude, 0.)] {
+        assert_eq!(
+            super::agitation::crest(0., 0., clear, forward, wave),
+            [0.; 2]
+        );
+    }
+    let mut mean = 0.;
+    let mut energy = 0.;
+    let mut across = 0.;
+    for i in 0..256 {
+        let t = period * f64::from(i) / 256.;
+        let [rise, lift] = at(0., t);
+        assert!(rise.abs() <= 0.125 * amplitude);
+        let replay = at(0., t + period);
+        assert!((replay[0] - rise).abs() < 1e-10 && (replay[1] - lift).abs() < 1e-10);
+        let dt = 0.00001;
+        let derivative = (at(0., t + dt)[0] - at(0., t - dt)[0]) / (2. * dt);
+        assert!((derivative - lift).abs() < 1e-7);
+        mean += rise / 256.;
+        across += (rise - at(0.25, t)[0]).abs() / 256.;
+        energy += lift * lift / 256.;
+    }
+    assert!(across > 0.005 && mean.abs() < 1e-10);
+    assert!(energy > 0. && energy * 1000. <= 1.225 * speed * speed + 1e-10);
 }
 
 #[test]

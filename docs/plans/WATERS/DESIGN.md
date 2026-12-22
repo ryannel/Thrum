@@ -243,6 +243,20 @@ With alongshore wavenumber k and angular frequency ω, that intersection moves a
 the speed of the moving break along the shore, not a velocity imparted to water or to a body.
 For near-normal incidence or a swell that never overturns, the observation stays wide.
 
+On a plunging reef the sheet can pass within metres of the eye. A single section repeated
+along the shore gives the lip a rigid outline. Approximate the transverse response of the
+exposed water to the air it displaces with four short gravity waves. They travel in both
+directions along the crest and close on the incident period. At a fixed forward speed,
+bound their combined vertical velocity variance by the air-to-water density ratio times
+that speed squared. Limit the sum of their steepnesses to one and their combined excursion
+to an eighth of the incident amplitude. Fade them out at the higher of the still level and
+first contact. This is a still-air estimate for the open tube. The beach uses its run-up
+solution and the broken water keeps its own energy balance.
+
+The support query, drawn sheet and rim release use the same height and vertical speed.
+Two smaller rings resolve the nearby fold in the surface, depth, motion and lens passes.
+The section tables, offshore spacing and spray budget stay the same.
+
 The rim inherits short-wave displacement and speed at its material station. Wind relative to
 the jet drives shear. At contact the sheet throws a fan with the incident speed, whose flight
 as a coherent sheet is limited by the impact width divided by that speed. Later spray samples

@@ -241,7 +241,8 @@ fn fill_surf_cache(@builtin(global_invocation_id) id: vec3<u32>) {
     let local = vertex.xy / vertex.z;
     let spacing = select(0.0, vertex.z, sea);
     let reduced=cache_settings.shore_features.z!=0u;
-    let inner = sea_inner_radius(vertex.z,reduced);
+    let plunging = !SURF_RUNUP_ENABLED && surf.jet.x>0.;
+    let inner = sea_inner_radius(vertex.z,reduced,plunging);
     let outer = ring_edge(vertex.z,reduced);
     let radius = max(abs(local.x),abs(local.y));
     if sea && (radius < inner - 1.0 || radius > outer) {

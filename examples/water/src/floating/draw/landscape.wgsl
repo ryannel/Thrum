@@ -137,7 +137,7 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
     // At the skyline a smooth normal can already face away on a visible
     // triangle. Keep terrain normals pointing out of the slope. The
     // view-facing correction below handles grazing rays.
-    var n=select(-n0,n0,ground || spur || dot(n0,v)>=0.0);
+    var n=select(-n0,n0,ground || stone || spur || dot(n0,v)>=0.0);
     var base=abs(flag);
     var roughness=0.76;
     var occlusion=0.91;
@@ -222,10 +222,12 @@ fn floating_colour(input:FloatingFragment)->vec3<f32>{
         }else{
             let strata=coord*vec2(3.0,9.0)+vec2(0.0,3.8*p.y)+pebble*0.37;
             let fissure=1.0-smoothstep(0.0,0.058,abs(shore_noise(strata)-0.44));
-            let moss=smoothstep(0.48,0.82,low*0.61+0.27*pebble+0.32*grain)*max(n.y,0.0)*(1.0-wet);
+            let lichens=low*0.52+0.27*pebble+0.31*grain+0.14*fine*(sand-0.5);
+            let moss=smoothstep(0.50,0.73,lichens)*max(n.y,0.0)*(1.0-wet);
             base=mix(base,vec3(0.096,0.131,0.043)*mottle,moss);
             base*=1.0-0.34*coarse*fissure;
-            height=(0.0071*pebble-0.0021*fissure+0.0018*grain)*coarse;
+            base*=1.+0.46*(sand-0.5)*fine+0.33*(grain-0.5)*coarse;
+            height=(0.0048*pebble-0.0021*fissure+0.0013*grain)*coarse+0.00052*fine*sand;
         }
         roughness=mix(0.81,0.29+0.16*grain,wet);
         base*=1.0-0.37*wet;

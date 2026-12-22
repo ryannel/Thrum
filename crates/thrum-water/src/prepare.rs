@@ -45,6 +45,7 @@ pub(crate) const SEA_RING_HALF_WIDTH: i32 = 32;
 // where the draw switches at the drowned edge.
 pub(crate) const TIDAL_RING_HALF_WIDTHS: [i32; 4] = [184, 104, 64, 40];
 pub(crate) const SURF_FINE_RING_HALF_WIDTH: i32 = 64;
+pub(crate) const PLUNGE_RING_HALF_WIDTH: i32 = 32;
 pub(crate) const SURF_HALF_METRE_RING_HALF_WIDTH: i32 = 240;
 // Low retains the full quarter-metre mesh within 16 m. Its half-metre ring
 // meets the metre grid at 40 m, reusing the centre of the same allocation.
@@ -2376,9 +2377,18 @@ fn surface_mesh(
             let levels = [declaration.stage.min, declaration.stage.max]
                 .map(|offset| (declaration.level + offset) as f32);
             let mut previous_half_width = 0;
-            let first_level = i32::from(tidal_grid);
+            // Inside an open tube the lip crosses the sky within metres
+            // of the eye. Resolve the same sheet for all passes and the
+            // oriented lens cut, with two small rings inside the 25 cm grid.
+            let plunging = surf
+                && map
+                    .surf_profile()
+                    .and_then(|p| p.section.breaker())
+                    .is_some_and(|run| run.runup().is_none() && run.strike().is_some());
+            let first_level = if plunging { -2 } else { i32::from(tidal_grid) };
             for level in first_level..17 {
                 let half_width = match (surf, level) {
+                    (true, ..0) => PLUNGE_RING_HALF_WIDTH,
                     (true, 0) => SURF_FINE_RING_HALF_WIDTH,
                     (true, 1) => SURF_HALF_METRE_RING_HALF_WIDTH,
                     (true, 2) => SURF_METRE_RING_HALF_WIDTH,

@@ -434,6 +434,7 @@ impl Cache {
         let [tidal_half, tidal_one, tidal_two, tidal_four] = crate::prepare::TIDAL_RING_HALF_WIDTHS;
         let radius = crate::prepare::SEA_RING_HALF_WIDTH;
         let fine_radius = crate::prepare::SURF_FINE_RING_HALF_WIDTH;
+        let plunge_radius = crate::prepare::PLUNGE_RING_HALF_WIDTH;
         let half_metre_radius = crate::prepare::SURF_HALF_METRE_RING_HALF_WIDTH;
         let reduced_radius = crate::prepare::REDUCED_SURF_HALF_WIDTH;
         let metre_radius = crate::prepare::SURF_METRE_RING_HALF_WIDTH;
@@ -444,7 +445,8 @@ impl Cache {
             "const SURF_CACHE_ENABLED: bool = {enabled};\nconst SURF_GRID_RADIUS = {radius}u;\n\
              fn sea_grid_radius(spacing: f32) -> u32 {{
                  if SURF_CACHE_ENABLED {{
-                     if spacing <= 0.25 {{ return {fine_radius}u; }}
+                     if spacing < 0.25 {{ return {plunge_radius}u; }}
+                     if spacing == 0.25 {{ return {fine_radius}u; }}
                      if spacing == 0.5 {{ return {half_metre_radius}u; }}
                      if spacing == 1.0 {{ return {metre_radius}u; }}
                      if spacing == 2.0 {{ return {two_metre_radius}u; }}
@@ -463,8 +465,8 @@ impl Cache {
                  if SURF_CACHE_ENABLED && reduced && spacing == 0.5 {{ return {reduced_radius}.0; }}
                  return f32(sea_grid_radius(spacing));
              }}
-             fn sea_inner_radius(spacing: f32, reduced: bool) -> f32 {{
-                 if spacing <= 0.25 {{ return 0.0; }}
+             fn sea_inner_radius(spacing: f32, reduced: bool, plunging: bool) -> f32 {{
+                 if spacing <= select(0.25, 0.0625, plunging) {{ return 0.0; }}
                  return 0.5 * ring_edge(spacing * 0.5,reduced);
              }}\n"
         )

@@ -142,12 +142,21 @@ impl Mesh {
 
     pub(super) fn horizon(&mut self, site: Site) {
         let trail = self.weather_trail;
+        // The flat return of a full ring sits above the surveyed reef.
+        // At the Point keep only the landward half, from +Z to -Z,
+        // with the same neighbours for normals at both ends.
+        let closed = !site.reef();
+        let (first, last) = if closed {
+            (0, COLUMNS - 1)
+        } else {
+            (COLUMNS.div_ceil(4), 3 * COLUMNS / 4)
+        };
+        let width = last - first + 1;
         for tier in 0..3 {
-            let s = self.vertices.len() as u32;
             let grid = contours(site, tier, trail);
             let at = |x, z| grid[(z * COLUMNS + x) as usize];
             for j in 0..=DEPTH {
-                for i in 0..COLUMNS {
+                for i in first..=last {
                     let right = (i + 1) % COLUMNS;
                     let p = at(i, j);
                     let dx = at(right, j) - at((i + COLUMNS - 1) % COLUMNS, j);
@@ -165,9 +174,9 @@ impl Mesh {
                         -Vec3::new(0.035, 0.055, 0.049).lerp(Vec3::new(0.128, 0.14, 0.154), rock)
                     };
                     let q = self.point(p, n, c);
-                    if j > 0 {
-                        let a = s + j * COLUMNS + right;
-                        self.quad(q - COLUMNS, a - COLUMNS, a, q);
+                    if j > 0 && (i < last || closed) {
+                        let a = if i < last { q + 1 } else { q + 1 - width };
+                        self.quad(q - width, a - width, a, q);
                     }
                 }
             }
@@ -179,6 +188,37 @@ impl Mesh {
 mod tests {
     use super::{COLUMNS, DEPTH, Mesh, STEPS, Site, WIDTH, peak, shoulders};
     use crate::clouds::passage::Passage;
+
+    #[test]
+    fn the_point_keeps_the_reef_clear_and_the_landward_silhouette_intact() {
+        let site = Site::Reef(crate::shore::Reef::default());
+        for weather_trail in [false, true] {
+            let mut mesh = Mesh {
+                weather_trail,
+                ..Mesh::default()
+            };
+            mesh.horizon(site);
+            let mut visible = mesh.vertices.iter().filter(|v| v.position[1] > 0.);
+            for tier in 0..3 {
+                for p in super::contours(site, tier, weather_trail) {
+                    if p.y > 0. {
+                        assert_eq!(visible.next().unwrap().position, p.to_array());
+                    }
+                }
+            }
+            assert!(visible.next().is_none());
+            let spans = 3 * COLUMNS / 4 - COLUMNS.div_ceil(4);
+            assert_eq!(mesh.indices.len(), (3 * DEPTH * spans * 6) as usize);
+            let at = |i: u32| mesh.vertices[i as usize].position;
+            for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
+                let points = [at(a), at(b), at(c)];
+                assert!(points.iter().all(|p| p[0] <= 0.));
+                // No closing triangle across the open ends of the arc.
+                let [x, _, z] = points[0];
+                assert!(points.iter().all(|p| x * p[0] + z * p[2] > 0.));
+            }
+        }
+    }
 
     #[test]
     fn the_survey_spurs_stay_below_freezing_height_and_use_the_measured_vertices() {
