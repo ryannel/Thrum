@@ -331,7 +331,7 @@
         {
           "verdict": "fail",
           "commit": "d90a11e1ea31e973e0d4ed96efa6dde118f19179",
-          "review": ".orchestrate/evidence/VEGETATION/WP5-review.md",
+          "review": ".orchestrate/evidence/VEGETATION/WP5-review-1.md",
           "items": {
             "WP5.1": "fail",
             "WP5.2": "fail",
@@ -383,6 +383,33 @@
             "turns": 1
           },
           "at": "2026-12-22T07:13:31Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "e2fa16df447dc25f9f901ed1d2d142dfb1e44671",
+          "review": ".orchestrate/evidence/VEGETATION/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "pass"
+          },
+          "summary": "WP5 passes all three items. In my own Mac Metal and Chrome WebGPU builds, every settled frame of the four held ridge views, water mirror included, visits no plant and writes no instance buffer. Adding 126,000 remote sites adds no visit on any forest frame I recorded. All six Must Fixes from the last review are resolved, and 13,600 randomised frames found no case where the new staging gives a different list from exhaustive selection.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 368223,
+            "cached": 15281368,
+            "output": 56625,
+            "cost_usd": 7.134102,
+            "turns": 1
+          },
+          "at": "2026-12-22T19:08:05Z"
         }
       ],
       "authorised": {
@@ -402,6 +429,13 @@
         "effort": "low",
         "observed": {},
         "cli": "2.1.354 (Claude Code)"
+      },
+      "done": {
+        "by": "review",
+        "commit": "e2fa16df447dc25f9f901ed1d2d142dfb1e44671",
+        "review": ".orchestrate/evidence/VEGETATION/WP5-review.md",
+        "checked": "309717c09d57a41d979c0664ceeb76de70e285a4",
+        "at": "2026-12-22T19:08:05Z"
       }
     },
     "WP6": {

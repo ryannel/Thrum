@@ -489,7 +489,7 @@
     {
       "id": "WP5",
       "name": "A forest view that has not changed costs no work for each plant",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A held view does no per-plant staging once history settles. A walk visits local candidates and required casters while retaining off-trail detail. Ordered submissions match exhaustive selection.",
       "items": [
@@ -505,7 +505,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP5/wp5.1-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md (4/4 foliage_staging CPU guards pass at 9b598c180: 9-step reference, discarded restore, off-frustum impostor hysteresis + ReceiversKey without environment + discarded-then-absent secondary commit, and 126k-site exhaustive oracle)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         },
         {
@@ -515,7 +515,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP5/staging.json; .orchestrate/evidence/VEGETATION/WP5/wp5.2-5.3-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md; docs/plans/VEGETATION/LOG.md (before dc9991658 -> after 9b598c180; all 4 held ridge views max=0 visits/writes across 55-360 settled frames on Mac Metal & Chrome WebGPU with cpu_render_ms populated)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         },
         {
@@ -526,44 +526,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP5/staging.json; .orchestrate/evidence/VEGETATION/WP5/wp5.2-5.3-check.log; .orchestrate/evidence/VEGETATION/WP5/proof.md; docs/plans/VEGETATION/LOG.md (before dc9991658 -> after 9b598c180; 240 pinned frames with exact 0 diffs & 0 added visits full vs reduced on Mac Metal & Chrome WebGPU, held_settled/return_settled max=0, exhaustive oracle verified)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/VEGETATION/WP5-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Settled held views with an active water mirror still run per-plant staging on most frames while min-visit checking and omitted secondary distinct counts mask it",
-          "item": "WP5.3",
-          "repeat": false
-        },
-        {
-          "name": "Held reflected-basin view misses SecondaryViewKey on 25% of Halton jitter phases while single-frame extraction masks per-plant staging",
-          "item": "WP5.2",
-          "repeat": false
-        },
-        {
-          "name": "Staging checker and forest test omit exhaustive-selection output parity and allow +15%+64 added remote-cell visits",
-          "item": "WP5.3",
-          "repeat": false
-        },
-        {
-          "name": "SpatialIndex::query drops off-frustum impostor hysteresis, diverging from exhaustive selection when a view enters the upper hysteresis band",
-          "item": "WP5.1",
-          "repeat": false
-        },
-        {
-          "name": "ReceiversKey hardcodes toward_sun when frame.environment is None, keeping stale caster.receives flags and dropping Sun shadows",
-          "item": "WP5.1",
-          "repeat": false
-        },
-        {
-          "name": "mark_secondary_absent after a discarded secondary stage clears staged_dirty while retaining uncommitted staged_key, skipping retained hysteresis commit",
-          "item": "WP5.1",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP23",
