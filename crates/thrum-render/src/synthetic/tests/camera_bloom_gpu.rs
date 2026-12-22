@@ -582,6 +582,40 @@ fn bloom_spreads_bright_texel_conserves_energy_preserves_uniform_grey_and_double
         max_diff <= UNIFORM_ABS_TOL,
         "uniform grey max deviation {max_diff} > {UNIFORM_ABS_TOL}"
     );
+
+    very_bright_sources_glow_softly(&gpu);
+}
+
+/// A Sun's disc at the storage maximum gives a glow that has fallen below white 24 texels out,
+/// and a highlight's glow follows only weakly how far above white its samples land.
+fn very_bright_sources_glow_softly(gpu: &Opened) {
+    let grid = TEST_GRID as usize;
+    let centre = grid / 2;
+    let lit = |peak: f32, radius_squared: usize| {
+        let mut pixels = vec![[0.0, 0.0, 0.0, 1.0]; grid * grid];
+        for y in 0..grid {
+            for x in 0..grid {
+                if x.abs_diff(centre).pow(2) + y.abs_diff(centre).pow(2) <= radius_squared {
+                    pixels[y * grid + x] = [peak, peak, peak, 1.0];
+                }
+            }
+        }
+        run_bloom_standalone(gpu, &pixels, 0.05)
+    };
+    let at = |pixels: &[[f32; 4]], distance: usize| pixels[centre * grid + centre + distance][0];
+
+    let sun = lit(65_504.0, 25);
+    let (near, far) = (at(&sun, 8), at(&sun, 24));
+    assert!(
+        near > far && far > 0.0 && far < 1.0,
+        "the Sun's glow must fall below white: {near} at 8 texels, {far} at 24"
+    );
+
+    let (brighter, dimmer) = (at(&lit(65_504.0, 0), 5), at(&lit(4_000.0, 0), 5));
+    assert!(
+        brighter < dimmer * 2.0,
+        "a sixteen times brighter sample must not multiply the glow: {dimmer} to {brighter}"
+    );
 }
 
 fn resize_replaced_device_and_discarded_frame() {

@@ -910,6 +910,8 @@ pub struct SkyGame {
     camera_effects: CameraEffects,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     camera_effects_driver: Option<CameraEffectsDriver>,
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    refused_effects: Option<String>,
     reflections: ReflectionsRequest,
     reflections_observer: ReflectionsObserver,
 }
@@ -920,7 +922,6 @@ impl SkyGame {
     /// # Errors
     /// [`GameError::InvalidScene`] if previously set camera effects name a stage absent here.
     pub fn with_camera_chain(mut self, request: CameraChainRequest) -> Result<Self, GameError> {
-        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
         camera_chain::check_effects(request, self.camera_effects)?;
         self.camera_chain = request;
         Ok(self)
@@ -943,13 +944,13 @@ impl SkyGame {
     /// # Errors
     /// [`GameError::InvalidScene`] if any value is out of range or names an unprepared stage.
     pub fn with_camera_effects(mut self, effects: CameraEffects) -> Result<Self, GameError> {
-        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
         camera_chain::check_effects(self.camera_chain, effects)?;
         self.camera_effects = effects;
         Ok(self)
     }
 
-    /// Drive per-picture camera effects from controls on each update.
+    /// Drive per-picture camera effects from controls on each update. A refused value is
+    /// reported once with its reason, and the previous effects stay.
     #[must_use]
     pub fn with_camera_effects_driver<F>(mut self, driver: F) -> Self
     where
@@ -960,7 +961,10 @@ impl SkyGame {
             self.camera_effects_driver = Some(Box::new(driver));
         }
         #[cfg(not(any(test, target_os = "macos", target_arch = "wasm32")))]
-        let _ = driver;
+        {
+            let _ = &mut self;
+            drop(driver);
+        }
         self
     }
     /// Ask for ambient occlusion within `request`'s radius, by its preferred method. A
@@ -1225,6 +1229,8 @@ impl SkyGame {
             camera_effects: CameraEffects::default(),
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             camera_effects_driver: None,
+            #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+            refused_effects: None,
             reflections: ReflectionsRequest::Off,
             reflections_observer: ReflectionsObserver::default(),
         }
@@ -1838,20 +1844,34 @@ impl SkyGame {
             .scene_controls
             .as_mut()
             .and_then(|source| source.accept(&self.controls));
-        let effects_edit = if let Some(driver) = self.camera_effects_driver.as_mut() {
-            let candidate = driver(&self.controls);
-            if candidate != self.camera_effects
-                && camera_chain::check_effects(self.camera_chain, candidate).is_ok()
-            {
-                self.camera_effects = candidate;
-                Some(candidate)
-            } else {
-                None
-            }
-        } else {
-            None
-        };
+        let effects_edit = self.drive_effects();
         SkyEdits(edits, control_edit, snapshot, effects_edit)
+    }
+
+    /// Run the camera effects driver and return its value if it is accepted and new.
+    #[expect(
+        clippy::print_stderr,
+        reason = "refused camera effects are explained to the person editing the scene"
+    )]
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    fn drive_effects(&mut self) -> Option<CameraEffects> {
+        let candidate = self.camera_effects_driver.as_mut()?(&self.controls);
+        if let Err(error) = camera_chain::check_effects(self.camera_chain, candidate) {
+            let error = error.to_string();
+            if self.refused_effects.as_ref() != Some(&error) {
+                eprintln!(
+                    "{}: camera effects refused: {error}; keeping the previous effects",
+                    self.name
+                );
+                self.refused_effects = Some(error);
+            }
+            return None;
+        }
+        self.refused_effects = None;
+        (candidate != self.camera_effects).then(|| {
+            self.camera_effects = candidate;
+            candidate
+        })
     }
 
     /// Latest content status polled by the native or browser shell.

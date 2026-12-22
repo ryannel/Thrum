@@ -28,7 +28,7 @@ const COMPOSITE_BYTES: u64 = size_of::<BloomCompositeParams>() as u64;
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub(crate) struct BloomCompositeParams {
     pub intensity: f32,
-    pub inv_levels: f32,
+    pub inv_weight: f32,
     pub padding0: f32,
     pub padding1: f32,
 }
@@ -36,9 +36,10 @@ pub(crate) struct BloomCompositeParams {
 /// One pass of the bloom stage.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
 pub(crate) enum BloomStage {
-    /// 13-tap downsample into mip `level` (`0..MAX_MIPS`).
+    /// 13-tap downsample into mip `level` (`0..MAX_MIPS`). Level 0 reads the full picture and
+    /// limits each texel's light first.
     Downsample(u32),
-    /// Additive 9-tap tent upsample from `level + 1` into `level`.
+    /// 9-tap tent upsample of the sum so far from `level + 1`, added to a weighted `level`.
     Upsample(u32),
     /// Energy-preserving mix of `mip[0]` with the input scene-linear image.
     Composite,
@@ -78,6 +79,7 @@ impl BloomStage {
     /// Pipeline role slot within `PipelineRole::CameraBloom`.
     pub(crate) const fn slot(self) -> u32 {
         match self {
+            Self::Downsample(0) => 3,
             Self::Downsample(_) => 0,
             Self::Upsample(_) => 1,
             Self::Composite => 2,
@@ -100,9 +102,24 @@ pub(crate) fn mip_extents(output: [u32; 2]) -> Vec<[u32; 2]> {
     extents
 }
 
+/// Share of the glow that mip `level` of `levels` carries, relative to the coarsest. Wider
+/// levels carry more: the glow stays soft and wide, and the narrow levels, where a highlight a
+/// few pixels wide would pulse as it crosses the pixel grid, stay faint.
+fn level_weight(level: usize, levels: usize) -> f32 {
+    ((level + 1) as f32 / levels.max(1) as f32).powi(3)
+}
+
+/// Scale that makes the levels' weights sum to one.
+fn inv_weight(levels: usize) -> f32 {
+    1.0 / (0..levels.max(1))
+        .map(|level| level_weight(level, levels))
+        .sum::<f32>()
+}
+
 /// Prepared device-lifetime pipelines and sampler for bloom.
 #[derive(Clone)]
 pub(crate) struct BloomPipelines {
+    prefilter: wgpu::RenderPipeline,
     downsample: wgpu::RenderPipeline,
     upsample: wgpu::RenderPipeline,
     composite: wgpu::RenderPipeline,
@@ -163,6 +180,14 @@ impl BloomPipelines {
             bind_group_layouts: &[Some(&composite_layout)],
             immediate_size: 0,
         });
+        let prefilter = render_pipeline(
+            device,
+            &shader,
+            &filter_pl,
+            "camera bloom prefilter",
+            "prefilter_fragment",
+            None,
+        );
         let downsample = render_pipeline(
             device,
             &shader,
@@ -180,7 +205,7 @@ impl BloomPipelines {
             Some(wgpu::BlendState {
                 color: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::One,
-                    dst_factor: wgpu::BlendFactor::One,
+                    dst_factor: wgpu::BlendFactor::Constant,
                     operation: wgpu::BlendOperation::Add,
                 },
                 alpha: wgpu::BlendComponent::REPLACE,
@@ -205,6 +230,7 @@ impl BloomPipelines {
             ..Default::default()
         });
         Self {
+            prefilter,
             downsample,
             upsample,
             composite,
@@ -234,11 +260,13 @@ impl BloomResources {
         extent: [u32; 2],
     ) -> Result<Self, RenderError> {
         let extents = mip_extents(extent);
-        let down_key = PipelineRole::CameraBloom(BloomStage::Downsample(0).slot()).key(base_key);
+        let first_key = PipelineRole::CameraBloom(BloomStage::Downsample(0).slot()).key(base_key);
+        let down_key = PipelineRole::CameraBloom(BloomStage::Downsample(1).slot()).key(base_key);
         let up_key = PipelineRole::CameraBloom(BloomStage::Upsample(0).slot()).key(base_key);
         let comp_key = PipelineRole::CameraBloom(BloomStage::Composite.slot()).key(base_key);
-        prepared_keys.insert(down_key);
+        prepared_keys.insert(first_key);
         if extents.len() > 1 {
+            prepared_keys.insert(down_key);
             prepared_keys.insert(up_key);
         }
         prepared_keys.insert(comp_key);
@@ -290,7 +318,7 @@ impl BloomResources {
                 PassKey::CameraBloom(BloomStage::Downsample(level_u32)),
                 PassBody {
                     scope: PassScope::View(1),
-                    pipeline: Some(down_key),
+                    pipeline: Some(if level == 0 { first_key } else { down_key }),
                     accesses: vec![
                         Access::new(src.clone(), 0..1, AccessKind::SampledRead),
                         Access::new(mip.clone(), 0..1, AccessKind::AttachmentClear),
@@ -385,7 +413,7 @@ impl BloomTarget {
         let levels = mip_views.len();
         let initial = BloomCompositeParams {
             intensity: initial_intensity,
-            inv_levels: 1.0 / (levels.max(1) as f32),
+            inv_weight: inv_weight(levels),
             padding0: 0.0,
             padding1: 0.0,
         };
@@ -473,7 +501,7 @@ impl BloomTarget {
     pub(crate) fn update(&self, queue: &wgpu::Queue, intensity: f32) {
         let params = BloomCompositeParams {
             intensity,
-            inv_levels: 1.0 / (self.levels.max(1) as f32),
+            inv_weight: inv_weight(self.levels),
             padding0: 0.0,
             padding1: 0.0,
         };
@@ -505,7 +533,11 @@ impl BloomTarget {
                     self.mip_views
                         .get(idx)
                         .ok_or(RenderError::GraphPassMismatch)?,
-                    &pipelines.downsample,
+                    if level == 0 {
+                        &pipelines.prefilter
+                    } else {
+                        &pipelines.downsample
+                    },
                     self.downsample_groups
                         .get(idx)
                         .ok_or(RenderError::GraphPassMismatch)?,
@@ -550,6 +582,16 @@ impl BloomTarget {
             .ok_or(RenderError::GraphPassMismatch)?;
         rpass.set_pipeline(pipeline);
         rpass.set_bind_group(0, group, &[]);
+        if let BloomStage::Upsample(level) = stage {
+            // The pass scales the level it blends onto; the coarser sum it adds is weighted.
+            let weight = f64::from(level_weight(level as usize, self.levels));
+            rpass.set_blend_constant(wgpu::Color {
+                r: weight,
+                g: weight,
+                b: weight,
+                a: 1.0,
+            });
+        }
         rpass.draw(0..3, 0..1);
         Ok(())
     }
@@ -967,8 +1009,8 @@ mod camera_chain_selection {
                     u32::try_from(std::mem::offset_of!(BloomCompositeParams, intensity)).unwrap()
                 ),
                 (
-                    "inv_levels",
-                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, inv_levels)).unwrap()
+                    "inv_weight",
+                    u32::try_from(std::mem::offset_of!(BloomCompositeParams, inv_weight)).unwrap()
                 ),
                 (
                     "padding0",

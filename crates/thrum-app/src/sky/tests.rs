@@ -272,6 +272,37 @@ fn below_sea_level_view_preserves_eye_position_and_samples_valid_air() {
 }
 
 #[test]
+fn driven_camera_effects_are_refused_with_the_stage_and_kept() {
+    use super::{CameraChainRequest, CameraEffects};
+    let intensity = Arc::new(Mutex::new(0.05_f32));
+    let game = |request| {
+        let shared = Arc::clone(&intensity);
+        SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+            .with_camera_chain(request)
+            .unwrap()
+            .with_camera_effects_driver(move |_| CameraEffects {
+                bloom_intensity: *shared.lock().unwrap(),
+            })
+    };
+    let mut unnamed = game(CameraChainRequest::NONE);
+    assert_eq!(unnamed.update().3, None);
+    let refusal = unnamed.refused_effects.as_deref().unwrap();
+    assert!(refusal.contains("bloom"), "{refusal}");
+
+    let mut named = game(CameraChainRequest::NONE.with_bloom());
+    assert_eq!(named.update().3.map(|e| e.bloom_intensity), Some(0.05));
+    assert_eq!(named.refused_effects, None);
+    *intensity.lock().unwrap() = 1.5;
+    assert_eq!(named.update().3, None);
+    let refusal = named.refused_effects.as_deref().unwrap();
+    assert!(refusal.contains("bloom"), "{refusal}");
+    assert_eq!(named.camera_effects.bloom_intensity, 0.05);
+    *intensity.lock().unwrap() = 0.1;
+    assert_eq!(named.update().3.map(|e| e.bloom_intensity), Some(0.1));
+    assert_eq!(named.refused_effects, None);
+}
+
+#[test]
 fn update_sends_only_changed_drawable_skies() {
     let elevation = Arc::new(Mutex::new(25.0_f32));
     let shared = Arc::clone(&elevation);

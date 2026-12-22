@@ -5,7 +5,6 @@ use crate::GameError;
 use thrum_render::capabilities::{CameraChainRequest, CameraChainSelection, CameraEffects};
 
 /// Validate per-picture camera effects against a scene's requested stages.
-#[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 pub(super) fn check_effects(
     request: CameraChainRequest,
     effects: CameraEffects,

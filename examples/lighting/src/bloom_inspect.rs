@@ -1,7 +1,10 @@
 //! POST-PROCESS WP1 Mac Metal inspection and cost harness for the lighting courtyard.
 //!
 //! - `THRUM_BLOOM_INSPECT=<dir>`: paired `fixed` stills (bloom off & on, SDR & EDR) of the
-//!   lamp at dusk and the metal sphere's highlight, plus a `realtime` pan sequence across both.
+//!   lamp at dusk, the metal sphere's highlight near and far and a high Sun, a `realtime` pan
+//!   sequence across the lamp and sphere, and a `fixed` 60 Hz pan past the far sphere, whose
+//!   highlight is a few pixels wide. `THRUM_BLOOM_RECONSTRUCTION` is `none` (the example's own
+//!   default), `metalfx` or `taau`.
 //! - `THRUM_BLOOM_COST=<dir>`: capture-off GPU pass timings at 1920x1080 and 3456x2234 on
 //!   MetalFX and TAAU, with bloom off and on in alternated order.
 
@@ -45,7 +48,7 @@ struct Shot {
     azimuth: f32,
 }
 
-const SHOTS: [Shot; 2] = [
+const SHOTS: [Shot; 4] = [
     Shot {
         name: "lamp-dusk",
         eye: [1.5, 1.8, 3.8],
@@ -62,11 +65,43 @@ const SHOTS: [Shot; 2] = [
         elevation: 32.0,
         azimuth: 175.0,
     },
+    Shot {
+        name: "sphere-far",
+        eye: [-0.2, 1.6, 13.0],
+        yaw: 0.0,
+        pitch: 5.0,
+        elevation: 32.0,
+        azimuth: 175.0,
+    },
+    Shot {
+        name: "sun-high",
+        eye: [1.5, 1.8, 12.0],
+        yaw: 0.0,
+        pitch: -25.0,
+        elevation: 40.0,
+        azimuth: 0.0,
+    },
 ];
+
+/// Frames of the far-sphere pan, at 60 Hz.
+const FAR_PAN_FRAMES: usize = 90;
+/// The part of each far-pan frame kept, centred on the picture.
+const FAR_PAN_CROP: [u32; 2] = [800, 400];
+
+/// The lighting example with the reconstruction the run asks for.
+fn game(bloom: bool) -> Result<SkyGame, Box<dyn std::error::Error>> {
+    let game = lighting_scene::build_with_bloom(Indirect::Screen, bloom)?;
+    match std::env::var("THRUM_BLOOM_RECONSTRUCTION").as_deref() {
+        Err(_) | Ok("none") => Ok(game),
+        Ok("metalfx") => Ok(game.with_recipe_temporal_sampling()),
+        Ok("taau") => Ok(game.with_temporal_sampling(true)),
+        Ok(other) => Err(format!("expected none, metalfx or taau, not {other}").into()),
+    }
+}
 
 pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(output)?;
-    let template = lighting_scene::build_with_bloom(Indirect::Screen, true)?;
+    let template = game(true)?;
     let (device, queue, caps) = pollster::block_on(template.headless_device())?;
     fs::write(
         output.join("adapter.txt"),
@@ -80,7 +115,7 @@ pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error
 
     for (arm, bloom) in [("off", false), ("on", true)] {
         // SDR surface stills + realtime pan (on bloom-on arm).
-        let mut game = lighting_scene::build_with_bloom(Indirect::Screen, bloom)?;
+        let mut game = self::game(bloom)?;
         let chain = game.observe_camera_chain();
         game.reload();
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
@@ -103,6 +138,12 @@ pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error
             bloom,
             &output.join(format!("sdr-{arm}")),
         )?;
+        capture_far_pan(
+            &mut scene,
+            &device,
+            bloom,
+            &output.join(format!("pan-sphere-far-{arm}")),
+        )?;
         if bloom {
             capture_realtime_pan(&mut scene, &device, &output.join("pan-lamp-sphere"))?;
         }
@@ -112,7 +153,7 @@ pub(super) fn run_inspect(output: &Path) -> Result<(), Box<dyn std::error::Error
         drop(scene);
 
         // EDR surface (Rgba16Float) stills.
-        let mut edr_game = lighting_scene::build_with_bloom(Indirect::Screen, bloom)?;
+        let mut edr_game = self::game(bloom)?;
         edr_game.reload();
         let mut edr_scene = Offscreen::with_surface(
             edr_game,
@@ -352,6 +393,44 @@ fn capture_edr_stills(
         let raw = readback_rgba16f(device, queue, scene.surface_texture(), EXTENT)?;
         fs::write(dir.join(format!("{}.rgba16f", shot.name)), &raw)?;
     }
+    Ok(())
+}
+
+/// Pan at 4 degrees a second past the far sphere, whose highlight crosses the pixel grid.
+fn capture_far_pan(
+    scene: &mut Scene,
+    device: &wgpu::Device,
+    bloom: bool,
+    dir: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    fs::create_dir_all(dir)?;
+    let shot = &SHOTS[2];
+    let mut raw = BufWriter::new(File::create(dir.join("frames.rgba"))?);
+    let mut time = Duration::ZERO;
+    let mut yaw = -3.0_f32;
+    for frame in 0..SETTLE + FAR_PAN_FRAMES {
+        scene.parameters(&pose(
+            shot.eye,
+            yaw,
+            shot.pitch,
+            shot.elevation,
+            shot.azimuth,
+            bloom,
+        ))?;
+        let image = step_submitted(&mut time, scene, device)?;
+        if frame >= SETTLE {
+            yaw += 4.0 / 60.0;
+            let [width, height] = FAR_PAN_CROP;
+            let first = ((EXTENT[1] - height) / 2) as usize;
+            let left = ((EXTENT[0] - width) / 2 * 4) as usize;
+            let rows = image.rgba.chunks_exact(EXTENT[0] as usize * 4);
+            for row in rows.skip(first).take(height as usize) {
+                raw.write_all(&row[left..left + width as usize * 4])?;
+            }
+        }
+        scene.recycle(image);
+    }
+    raw.flush()?;
     Ok(())
 }
 
