@@ -169,8 +169,8 @@
           "statement": "The thin translucent closure conserves light and reduces to the first closure. Over a sweep of transmission amounts, colours, roughness and light directions on the CPU evaluator, the light a surface returns to both sides never exceeds what it receives; at a transmission of zero every value equals the metallic-roughness closure's; and the far side's light scales with the transmission amount and takes the transmission colour times the base colour. Guard: CPU cases in `thrum-render`, with no device.",
           "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/translucent_closure/) - test(/_gpu/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP3/cpu.log"
         },
         {
           "id": "WP3.2",
@@ -179,8 +179,8 @@
           "ask": "Each needs a yes. 1. Are the transmission amount and colour values of the surface, written by the surface step, with the light step reading no material texture for them? 2. Do the Sun, the lamps and the indirect query each reach the far side through the same functions that light the near side, with no second shadow lookup scheme?",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP3/metal.log; .orchestrate/evidence/LIGHTING/WP3/answers.md",
           "verdict": "",
           "review": ""
         },
@@ -189,8 +189,8 @@
           "statement": "In the lighting example on the Mac, the leaf cards and the cloth pass light. Record: paired `fixed` stills with transmission off and on, with the Sun behind the leaves, beside them and in front, whole and as native-size crops of one leaf lit and one in another's shadow; one `realtime` sequence circling the row of leaves at a low Sun.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the backlit leaves and cloth pass as foliage and fabric in a shipped high-end game? Say what reads wrong where not. 2. With the Sun behind them, do the leaves glow in their own green and the cloth in its own colour, and not white or grey? 3. Is a leaf that sits in another leaf's shadow dark, with the shadow's edge visible through the leaf? 4. With the Sun in front, do the leaves look as they do with transmission off? 5. Circling, does the glow rise and fall smoothly as the Sun passes behind, with no flash at edge-on and no speckle?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP3/mac/inspection.md",
           "verdict": "",
           "review": ""
         },
@@ -199,8 +199,8 @@
           "statement": "The same in Chrome. Record: the same stills and sequence from hardware Chrome.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the backlit leaves and cloth pass as foliage and fabric in a shipped high-end game? 2. With the Sun behind them, do the leaves and the cloth glow in their own colours? 3. Is a leaf in another's shadow dark? 4. With the Sun in front, do the leaves look as they do with transmission off? 5. Circling, is the glow smooth, with no flash or speckle? 6. Beside the Mac's stills, is it the same picture?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP3/chrome/inspection.md",
           "verdict": "",
           "review": ""
         },
@@ -210,8 +210,8 @@
           "check": "python3 .orchestrate/evidence/LIGHTING/WP3/check.py cost mac-metal",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": ""
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHTING/WP3/cost-mac-metal.json"
         }
       ],
       "failed_reviews": 0,
