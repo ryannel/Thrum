@@ -343,7 +343,7 @@
     {
       "id": "WP7",
       "name": "A fixed Chrome capture records the same tick and alpha for the same frame on every run",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "Synthetic fixed-step capture depends only on its supplied timestamps and never on real callback wall time: every due tick within the clock's per-call cap commits in that call, while interactive browser play, realtime capture and iPhone keep their 2 ms callback work slice and exact baseline comparisons keep refusing any changed picture or instant.",
       "items": [
