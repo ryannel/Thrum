@@ -71,14 +71,15 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let key = origin_bits.x ^ (origin_bits.y * 1597u) ^ (origin_bits.z * 8663u);
     let seed = streak_hash(key);
     let normal = record.tail_weight.xyz;
-    let incident = normalize(vec3(record.phase.y, -1.0, record.phase.w));
-    // Only the normal impulse raises a sheet. The incoming tangent
-    // motion survives a change of wind, including for a vertical face.
-    let cosine = clamp(-dot(incident, normal), 0.0, 1.0);
+    let incident = vec3(record.phase.y, -1.0, record.phase.w);
+    // Velocity components are in units of terminal fall speed. A gust
+    // across flat paving adds sideways spray without weakening the
+    // downward strike. On a wall the gust itself supplies the impulse.
+    let strike = max(0.0, -dot(incident, normal));
     let size = clamp((record.head_size.w - 1.7) / 2.3, 0.0, 1.0);
-    let carry = (incident + normal * cosine) * mix(0.20, 0.39, size);
+    let carry = (incident + normal * strike) * mix(0.19, 0.33, size);
     let wet = smoothstep(0.0, 0.003, record.phase.z);
-    let impulse = (0.32 + 0.68 * cosine) * mix(0.55, 1.0, size);
+    let impulse = min(1.25, strike * mix(0.66, 1.0, size));
     let axis = select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(normal.y) > 0.9);
     let x = normalize(cross(axis, normal));
     let z = cross(normal, x);
@@ -86,10 +87,10 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     if part == 0.0 {
         // A thin rising sheet catches the sky on the far rim. Its
         // footprint widens early, then breaks up before the spray falls.
-        let life = mix(0.031, 0.052, wet) * mix(0.75, 1.14, seed);
+        let life = mix(0.040, 0.052, wet) * mix(0.75, 1.14, seed);
         let t = clamp(age / life, 0.0, 1.0);
-        let lift = impulse * (4.0 * t * (1.0 - t)) * mix(0.002, 0.010, wet);
-        let radius = impulse * (0.003 + mix(0.019, 0.029, wet) * sqrt(t));
+        let lift = impulse * (4.0 * t * (1.0 - t)) * mix(0.006, 0.010, wet);
+        let radius = impulse * (0.003 + mix(0.023, 0.029, wet) * sqrt(t));
         let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
             vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex];
         let eye = view.camera_xyz_time.xyz - base;
@@ -101,14 +102,14 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
         let v = select(scatter, tilted / max(0.01, length(tilted)), length(tilted) > 0.01);
         let p = base + normal * lift + carry * (age * 0.55) + radius * (corner.x * x + corner.y * z);
         let uv = vec2(dot(corner, v), dot(corner, vec2(-v.y, v.x)));
-        let opacity = record.tail_weight.w * impulse * mix(0.36, 0.69, wet) * (1.0 - smoothstep(0.16, 1.0, t));
+        let opacity = record.tail_weight.w * impulse * mix(0.55, 0.69, wet) * (1.0 - smoothstep(0.16, 1.0, t));
         return RainStreakVertex(view.view_proj * vec4(p, 1.0), uv, opacity, p, 1.0 + seed);
     }
     let bead = key + u32(part) * 7u;
     let theta = 6.2831853 * streak_hash(bead);
     let lateral = cos(theta) * x + sin(theta) * z;
-    let height = mix(0.38, 1.03, streak_hash(bead + 1u)) * mix(0.67, 1.0, wet) * impulse;
-    let spread = mix(0.11, 0.46, streak_hash(bead + 2u)) * mix(0.68, 1.0, impulse);
+    let height = mix(0.42, 1.22, streak_hash(bead + 1u)) * mix(0.92, 1.0, wet) * impulse;
+    let spread = mix(0.16, 0.54, streak_hash(bead + 2u)) * mix(0.68, 1.0, impulse);
     let launch = normal * height + lateral * spread + carry;
     let t0 = max(0.0, age - 0.009);
     let g = vec3(0.0, -4.905, 0.0);
@@ -116,7 +117,7 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let tail = base + (launch + g * t0) * t0;
     let fade = (1.0 - smoothstep(0.057, 0.12, age)) * smoothstep(0.0, 0.002, dot(tip - base, normal));
     let fraction = streak_hash(bead + 3u);
-    let opacity = mix(0.13, 0.78, fraction) * mix(0.72, 1.0, wet);
+    let opacity = mix(0.14, 0.84, fraction) * mix(0.91, 1.0, wet);
     var bead_vertex = streak_segment(rain.weather_size.zw, vertex, tip, tail, fade * record.tail_weight.w * opacity,
         mix(0.0012, 0.0029, fraction) * mix(0.40, 1.0, impulse), rain.wind.w * 0.48);
     bead_vertex.lip = -1.0;

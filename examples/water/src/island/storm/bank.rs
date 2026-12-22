@@ -116,8 +116,13 @@ fn patches(island: &Bed, tree: &Tree) -> Result<Vec<RainPatch>, Box<dyn Error>> 
         let mut class = 1;
         let mut drain = Drain::Reservoir(LAKE);
         if let Some(j) = YARD.index(p) {
+            // The sides of the paving slope under the bank. Use the same
+            // upper surface for the receiver and its material, or the wet
+            // grout pattern continues across the exposed grass.
+            if p[1] >= YARD.origin[1] + 3.0 && tree.ground().heights()[j] > bed {
+                class = 2;
+            }
             bed = tree.ground().heights()[j];
-            class = if p[1] < YARD.origin[1] + 3.0 { 1 } else { 2 };
             drain = match tree.labels()[j] {
                 NO_HOLLOW => Drain::Edge,
                 label => Drain::Hollow(label),

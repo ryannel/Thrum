@@ -190,6 +190,12 @@ mod tests {
     #[test]
     fn bank_route_reaches_the_water_and_opens_to_the_gust() {
         let (_, tiles, _) = bank::prepare(1.0 / 60.0).expect("surveyed bank");
+        let surface_class = |point| {
+            let region = tiles.terrain().region;
+            tiles.terrain().ground[region.index(point).expect("bank")].class
+        };
+        assert_eq!(surface_class([164.0, 40.0]), 2, "paving");
+        assert_eq!(surface_class([164.0, 41.9]), 1, "grass above the paving");
         let under = [168.1, 39.88];
         let puddle = tiles.surface(under).expect("puddle");
         let shelter = &tiles.terrain().shelters;
