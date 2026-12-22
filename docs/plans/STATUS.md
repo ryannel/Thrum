@@ -372,6 +372,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - ANIMATION assumes: from WP1 the skeletal cook, products and skinned draw FAUNA WP1 delivered are this module's. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: a game chooses what a character plays in Rust. The engine ships no animation graph editor. An activity and a stance are world state a rule writes, and the rig maps them to clips. ([plan](ANIMATION/PLAN.md))
 - ANIMATION assumes: a clip played once with none to follow gives way to the idle, and a smaller instance changes gait at a proportionally lower speed. ([plan](ANIMATION/PLAN.md))
+- ANIMATION assumes: a deliberate staggered stance is authored in the standing clip of a stance or activity, so two-legged stop settling compares each held foot with where the active standing clip places it rather than adding a separate hold-stride flag on the entity. ([plan](ANIMATION/PLAN.md))
 - PARTICLES assumes: particles are a module of their own, `PARTICLES`, the engine requirements' V5 Effects, and not part of water. Water is its first user. ([plan](PARTICLES/PLAN.md))
 - PARTICLES assumes: a particle never reacts after it is born. It flies, slows, drifts with the wind and ends; it does not bounce, get pushed by a hull or follow a river. That keeps it cheap and makes it hold still when time is held. Particles that react would be a later plan beside this. ([plan](PARTICLES/PLAN.md))
 - PARTICLES assumes: particles are a picture only. Nothing a game reads, floats on or scores by comes from one. ([plan](PARTICLES/PLAN.md))
