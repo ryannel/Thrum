@@ -316,6 +316,7 @@ pub struct Shade {
     quality: QualitySettings,
     sky: Option<crate::SkyProfile>,
     sky_follows_extent: bool,
+    surface_rain: bool,
     shapes: Option<ShapesConfig>,
     ground: Option<GroundConfig>,
     config: ShadeConfig,
@@ -352,6 +353,7 @@ impl Shade {
             quality: quality::base(!config.volume.coarse.is_empty())?,
             sky: None,
             sky_follows_extent: false,
+            surface_rain: false,
             shapes: None,
             ground: None,
             config,
@@ -363,6 +365,15 @@ impl Shade {
             last_upload_bytes: 0,
         })
     }
+    /// Let a surface contribution draw sheltered drops and impacts from
+    /// the same front. The distant shaft, its light and extinction remain
+    /// in the sky. A front without a surface still draws its own shower.
+    #[must_use]
+    pub fn with_surface_rain(mut self) -> Self {
+        self.surface_rain = true;
+        self
+    }
+
     /// Select the density source shared with the game's authoritative field.
     #[must_use]
     pub fn with_heaped_form(mut self, form: HeapedForm) -> Self {
@@ -442,6 +453,7 @@ impl Shade {
             sky.extent,
             self.input,
             self.ground,
+            self.surface_rain,
         )
     }
 

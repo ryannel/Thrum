@@ -56,6 +56,7 @@ pub(crate) struct Sky {
     input: WeatherInput,
     extent: [u32; 2],
     mist: Option<crate::GroundConfig>,
+    surface_rain: bool,
     quality: QualitySettings,
     gpu: Option<Box<Gpu>>,
 }
@@ -167,6 +168,7 @@ impl Sky {
         extent: [u32; 2],
         input: WeatherInput,
         mist: Option<crate::GroundConfig>,
+        surface_rain: bool,
     ) -> Result<Self, crate::Error> {
         let quality=QualitySettings::new(vec![QualityKnob{
             name:"cloud front quality".into(),
@@ -182,6 +184,7 @@ impl Sky {
             extent,
             input,
             mist,
+            surface_rain,
             quality,
             gpu: None,
         })
@@ -261,7 +264,13 @@ impl SceneContribution for Sky {
         let bytes = gpu.mist.as_mut().map_or(0, |m| {
             m.upload(&gpu.queue, frame, state.as_deref(), surface, quality)
         });
-        gpu.upload(frame, &self.source, state.as_deref(), quality);
+        gpu.upload(
+            frame,
+            &self.source,
+            state.as_deref(),
+            quality,
+            self.surface_rain,
+        );
         gpu.report.upload_bytes += bytes;
     }
 
@@ -521,6 +530,7 @@ impl Gpu {
         source: &Front,
         state: Option<&State>,
         quality: u32,
+        surface_rain: bool,
     ) {
         let sample = state.map(|s| {
             if let Some(field) = &mut self.field {
@@ -676,9 +686,11 @@ impl Gpu {
                     .concentrations(frame.camera.map(f64::from))
                     .expect("finite view position")[2] as f32
             });
-        let drops = state.map_or_else(shower::Shower::default, |state| {
-            shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
-        });
+        let drops = state
+            .filter(|_| !surface_rain)
+            .map_or_else(shower::Shower::default, |state| {
+                shower::Shower::at(state, rain, frame.camera, quality, &frame.time)
+            });
         let ground = self.mist.as_ref().map(|mist| mist.work(state));
         self.report = FrontReport {
             ground_peak: ground.map(|(peak, _)| peak),
