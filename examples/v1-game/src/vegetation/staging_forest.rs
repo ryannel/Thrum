@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use thrum_asset::Profile;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "macos")]
 use thrum_asset_gpu::FoliageDraws;
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedMaterial, CookedSource, CrownImpostorBatch,
@@ -38,6 +38,7 @@ fn start_pose() -> ([f32; 3], f32, f32) {
 }
 
 /// Smoothstep in `[0, 1]`.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 #[expect(
     clippy::cast_possible_truncation,
     reason = "value is clamped to [0.0, 1.0] before narrowing to f32"
@@ -47,6 +48,7 @@ fn smooth(t: f64) -> f32 {
     x * x * (3.0 - 2.0 * x)
 }
 
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -57,6 +59,7 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 /// - `6.0..=9.0`: off-trail turn revealing resident off-trail near cover at `x in [16, 36]`
 /// - `9.0..=10.5`: return to start pose
 /// - `10.5..=12.0`: final hold (history settles again)
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(crate) fn route(seconds: f64) -> ([f32; 3], f32, f32) {
     let (s_eye, s_pitch, s_yaw) = start_pose();
     let mid_y = earth_height(10.0, -4.0).unwrap_or(2.2) + 2.2;
@@ -108,6 +111,7 @@ pub(crate) fn route(seconds: f64) -> ([f32; 3], f32, f32) {
 }
 
 /// Phase label for `seconds` along the WP5.3 forest route.
+#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 pub(crate) fn phase_name(seconds: f64) -> &'static str {
     if seconds <= 3.0 {
         "held"
@@ -121,7 +125,7 @@ pub(crate) fn phase_name(seconds: f64) -> &'static str {
 }
 
 /// Compact per-frame staging summary for WP5.2 / WP5.3 logs.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(target_os = "macos")]
 pub(crate) fn summary(draws: &FoliageDraws) -> serde_json::Value {
     let s = draws.staging;
     serde_json::json!({

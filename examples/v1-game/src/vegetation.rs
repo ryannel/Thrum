@@ -404,6 +404,7 @@ pub(crate) fn report_with_extras(
     })
 }
 
+#[cfg(feature = "proving")]
 fn staging_json(s: thrum_asset_gpu::FoliageStagingStats) -> serde_json::Value {
     serde_json::json!({
         "plants_tested": s.plants_tested,
