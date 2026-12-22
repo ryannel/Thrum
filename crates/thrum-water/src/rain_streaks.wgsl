@@ -12,6 +12,7 @@ struct RainStreakVertex {
     @location(0) local: vec2<f32>,
     @location(1) alpha: f32,
     @location(2) world: vec3<f32>,
+    @location(3) lip: f32,
 }
 
 fn streak_hash(n: u32) -> f32 {
@@ -22,9 +23,9 @@ fn streak_hash(n: u32) -> f32 {
     return f32(x & 0x00ffffffu) / 16777216.0;
 }
 
-fn streak_segment(vertex: u32, world: vec3<f32>, tail: vec3<f32>,
+fn streak_segment(extent: vec2<f32>, vertex: u32, world: vec3<f32>, tail: vec3<f32>,
                   alpha: f32, width: f32, camera_shutter: f32) -> RainStreakVertex {
-    let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0));
+    let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
     let head_clip = view.view_proj * vec4(world, 1.0);
     var tail_clip = view.view_proj * vec4(tail, 1.0);
     if camera_shutter > 0.0 {
@@ -33,17 +34,21 @@ fn streak_segment(vertex: u32, world: vec3<f32>, tail: vec3<f32>,
         tail_clip += (before - same) * camera_shutter;
     }
     if min(head_clip.w, tail_clip.w) <= 0.1 { return blank; }
-    let delta = tail_clip.xy / tail_clip.w - head_clip.xy / head_clip.w;
+    // Measure both axes in equal units. A bead at the apex of its arc
+    // still has a diameter when the shutter projects it to a point.
+    let pixels = extent * 0.5;
+    let delta = (tail_clip.xy / tail_clip.w - head_clip.xy / head_clip.w) * pixels;
     let distance = length(delta);
-    if distance < 0.0001 { return blank; }
-    let axis = delta / distance;
+    let axis = select(vec2(0.0, 1.0), delta / max(0.0001, distance), distance > 0.0001);
     let perp = vec2(-axis.y, axis.x);
     let corner = array(vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(0.0, 1.0),
         vec2(0.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex];
     let pos = mix(head_clip, tail_clip, corner.x);
-    let half_width_ndc = clamp(width / pos.w, 0.0012, 0.0035);
-    let offset = perp * (corner.y * half_width_ndc);
-    return RainStreakVertex(vec4(pos.xy + offset * pos.w, pos.zw), corner, alpha, mix(world, tail, corner.x));
+    let radius = clamp(width * pixels.y / pos.w, 0.9, max(1.0, 0.0045 * pixels.y));
+    let extension = max(0.0, radius - 0.5 * distance);
+    let offset = perp * (corner.y * radius) + axis * ((corner.x * 2.0 - 1.0) * extension);
+    return RainStreakVertex(vec4(pos.xy + offset / pixels * pos.w, pos.zw), corner, alpha,
+        mix(world, tail, corner.x), 0.0);
 }
 
 fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex {
@@ -53,8 +58,8 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
         let head = record.head_size.xyz;
         let size = clamp(record.head_size.w / 3.0, 0.0, 1.0);
         let fade = smoothstep(0.25, 0.72, length(head - view.camera_xyz_time.xyz));
-        let alpha = fade * record.tail_weight.w * mix(0.18, 0.59, size);
-        return streak_segment(vertex, head, record.tail_weight.xyz, alpha, mix(0.0012, 0.0035, size),
+        let alpha = fade * record.tail_weight.w * mix(0.12, 0.36, size);
+        return streak_segment(rain.weather_size.zw, vertex, head, record.tail_weight.xyz, alpha, mix(0.0012, 0.0035, size),
             rain.wind.w * record.age_seed.z);
     }
     let segments = u32(rain.events.w);
@@ -67,18 +72,32 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let axis = select(vec3(0.0, 1.0, 0.0), vec3(1.0, 0.0, 0.0), abs(normal.y) > 0.9);
     let x = normalize(cross(axis, normal));
     let z = cross(normal, x);
-    let theta = 6.2831853 * (part / rain.events.w + seed);
-    let lateral = cos(theta) * x + sin(theta) * z;
-    let height = mix(0.40, 0.78, fract(seed + 0.618 * part)) * mix(0.72, 1.0, size);
-    let launch = normal * height + lateral * mix(0.10, 0.28, size);
     let base = record.head_size.xyz + normal * 0.0015;
+    if part == 0.0 {
+        // The small sheet ejected at contact rises out of the receiver's
+        // tangent plane and breaks up before the secondary drops fall back.
+        let water = smoothstep(0.0, 0.004, record.age_seed.z);
+        let life = mix(0.034, 0.065, water);
+        let t = clamp(age / life, 0.0, 1.0);
+        let lift = (4.0 * t * (1.0 - t)) * mix(0.003, 0.010, water);
+        let radius = mix(0.62, 1.0, size) * (0.004 + 0.023 * t);
+        let corner = array(vec2(-1.0, -1.0), vec2(1.0, -1.0), vec2(-1.0, 1.0),
+            vec2(-1.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0))[vertex];
+        let p = base + normal * lift + radius * (corner.x * x + corner.y * z);
+        let opacity = record.tail_weight.w * mix(0.25, 0.74, water) * (1.0 - smoothstep(0.27, 1.0, t));
+        return RainStreakVertex(view.view_proj * vec4(p, 1.0), corner, opacity, p, 1.0 + seed);
+    }
+    let theta = 6.2831853 * (part / (rain.events.w - 1.0) + seed);
+    let lateral = cos(theta) * x + sin(theta) * z;
+    let height = mix(0.46, 0.90, fract(seed + 0.618 * part)) * mix(0.72, 1.0, size);
+    let launch = normal * height + lateral * mix(0.10, 0.28, size);
     let t0 = max(0.0, age - 0.012);
     let g = vec3(0.0, -4.905, 0.0);
     let tip = base + (launch + g * age) * age;
     let tail = base + (launch + g * t0) * t0;
     let fade = (1.0 - smoothstep(0.065, 0.12, age)) * smoothstep(0.0, 0.002, dot(tip - base, normal));
-    return streak_segment(vertex, tip, tail, fade * record.tail_weight.w * mix(0.43, 0.94, size),
-        mix(0.0014, 0.0032, size), rain.wind.w * 0.6);
+    return streak_segment(rain.weather_size.zw, vertex, tip, tail, fade * record.tail_weight.w * mix(0.43, 0.94, size),
+        mix(0.002, 0.004, size), rain.wind.w * 0.6);
 }
 
 @vertex fn rain_streak_vertex(
@@ -90,7 +109,7 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     if spatial && instance >= u32(rain.events.y) {
         return rain_contact(rain, vertex, instance - u32(rain.events.y));
     }
-    let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0));
+    let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
     let intensity = rain.streak.x;
     if intensity <= 0.0 {
         return blank;
@@ -151,8 +170,9 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let velocity = vec3(wind.x, -fall_speed, wind.y);
     let shutter = select(mix(0.32, 0.56, hs) / length(velocity), rain.events.z, spatial);
     let tail = world - velocity * shutter;
-    let alpha = fade * select(clamp(intensity, 0.0, 1.0), 1.0, spatial) * mix(0.42, 0.68, hs);
-    return streak_segment(vertex, world, tail, alpha, 0.0055, rain.wind.w);
+    let alpha = fade * select(clamp(intensity, 0.0, 1.0) * mix(0.42, 0.68, hs),
+                              mix(0.14, 0.30, hs), spatial);
+    return streak_segment(rain.weather_size.zw, vertex, world, tail, alpha, 0.0055, rain.wind.w);
 }
 
 @fragment fn rain_streak_fragment(input: RainStreakVertex) -> Output {
@@ -163,12 +183,18 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     }
     let along = smoothstep(0.0, 0.22, input.local.x) * (1.0 - smoothstep(0.55, 1.0, input.local.x));
     let across = 1.0 - smoothstep(0.0, 1.0, abs(input.local.y));
-    let cover = input.alpha * along * across;
+    var cover = input.alpha * along * across;
+    if input.lip > 0.0 {
+        let r = length(input.local);
+        let phase = atan2(input.local.y, input.local.x + 0.00001) * 7.0 + input.lip * 6.2831853;
+        let rim = abs(r - 0.66 - 0.07 * sin(phase));
+        cover = input.alpha * (1.0 - smoothstep(0.04, 0.29, rim)) * (0.76 + 0.24 * sin(phase));
+    }
     if cover < 0.008 {
         discard;
     }
     let irradiance = environment_diffuse(vec3(0.0, 1.0, 0.0))
-        + water_sun(input.world) * max(0.0, environment_sun_direction().y);
+        + water_sun(input.world) * point_sun_visibility(input.world) * max(0.0, environment_sun_direction().y);
     let drop_colour = vec3(0.84, 0.88, 0.92) * (irradiance / 3.14159265);
     let uv = input.clip.xy * view_aux.viewport_inv_viewport.zw;
     let air = environment_aerial(input.world, uv);

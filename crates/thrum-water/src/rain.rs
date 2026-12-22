@@ -338,6 +338,13 @@ impl Rain {
         self.active = active;
         self.recorded_time = time;
         self.settings.grid[3] = f32::from(active);
+        // The streak vertex stage has no fragment-view uniform. Pack
+        // the display extent beside the incident-field extent.
+        self.settings.weather_size[2..].copy_from_slice(
+            &frame
+                .render_extent
+                .map(|n| f32::from(u16::try_from(n).expect("GPU extent"))),
+        );
         self.settings.lengths[2] = live.map_or(0.0, |model| model.moments(time) as f32);
         self.settings.lengths[3] =
             live.map_or(0.0, |model| (4.0 * model.variance(time).sqrt()) as f32);

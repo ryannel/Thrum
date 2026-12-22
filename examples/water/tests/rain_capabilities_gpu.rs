@@ -18,7 +18,10 @@ enum Omit {
 // after the full profile is restored.
 thrum_test_support::macos_gpu_test! {
 fn a_wet_receiver_replaces_its_bands_fine_rings_and_film() {
-    check_replacement("rain on wet ground", &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
+    let name = "a_wet_receiver_replaces_its_bands_fine_rings_and_film";
+    support::island::with_cooked_island(name, || {
+        check_replacement(name, &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
+    });
 }
 }
 
@@ -64,6 +67,112 @@ fn check_replacement(name: &str, profiles: &[Omit]) {
     for &omit in profiles {
         inspect_profile(&mut rig, omit, wet.is_some());
     }
+    drop(rig);
+    if wet.is_some() {
+        rain_impacts_quality(&gpu);
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stdout,
+    reason = "report the measured per-tier impact counts"
+)]
+fn rain_impacts_quality(gpu: &thrum_test_support::Gpu) {
+    use std::time::Duration;
+    use thrum_water::{RAIN_STREAKS_PASS, RainImpactReport};
+    use water_scene::island::{Storm, build_slanted_shelter};
+    let Storm {
+        game,
+        report,
+        weather,
+        tiles,
+        map,
+    } = build_slanted_shelter(true).expect("slanted shelter");
+    let mut bank = support::Fixture::from_game(gpu, [160, 90], game, report);
+    bank.warm_cooked();
+    // Fill the flight history once. Submit the same instant at each
+    // display quality so a difference in the physical state is a bug.
+    bank.frame(1.0);
+    for i in 1..150 {
+        bank.host
+            .advance_without_rendering(Duration::from_millis(1000 + i * 50))
+            .expect("commit storm");
+    }
+    let seconds = 8.5;
+    bank.frame(seconds);
+    let physical = || {
+        let map = map.lock().expect("bank map");
+        let rain = map.rain().expect("rain bands");
+        let tiles = tiles.lock().expect("wetness stores");
+        let t = tiles.history().end().expect("committed weather");
+        let data = tiles.encode();
+        drop(tiles);
+        let query = rain.query(t);
+        let waves = [[168.0, 39.8], [168.0, 38.5], [171.0, 28.5]].map(|at| query.sample(at, 0.02));
+        (data, waves)
+    };
+    let start = physical();
+    assert!(
+        start.1.iter().any(|w| w.height.abs() > 0.0),
+        "reference query must see rain"
+    );
+    let impact_knob = bank
+        .host
+        .quality_knobs()
+        .into_iter()
+        .find(|knob| knob.name.ends_with("water.rain_impacts"))
+        .expect("coupled storm impacts");
+    let prepared = bank
+        .host
+        .pipeline_creation_count()
+        .expect("creation counters");
+    let mut counts = [RainImpactReport::default(); 5];
+    for level in [3_u32, 0, 1, 2, 4, 3] {
+        bank.host
+            .set_quality_knob(&impact_knob.name, level)
+            .expect("impacts");
+        let frame = bank.frame(seconds);
+        let timings = frame.gpu_pass_ns.as_ref().expect("Metal timing");
+        let passes = timings
+            .passes()
+            .iter()
+            .filter(|pass| pass.name.ends_with(RAIN_STREAKS_PASS))
+            .count();
+        assert_eq!(passes, usize::from(level != 0));
+        let front = weather.front_report().expect("submitted front");
+        assert_eq!(front.streaks, 0, "double draw of falling rain");
+        assert!(front.rain > 0.0);
+        let report = bank.report.lock().expect("bank report");
+        let hits = report.rain_impacts.expect("near-field counts");
+        assert!(
+            report
+                .rain_drops
+                .is_some_and(|bands| bands.iter().all(|&n| n > 0))
+        );
+        drop(report);
+        if level == 0 {
+            assert_eq!(hits, RainImpactReport::default());
+        } else {
+            assert!(hits.streaks > 0 && hits.splashes > 0 && hits.rings > 0);
+        }
+        let old = &mut counts[level as usize];
+        if old.streaks > 0 {
+            assert_eq!(*old, hits, "same quality, same arrivals");
+        }
+        *old = hits;
+        let (stores, waves) = physical();
+        assert!(stores == start.0, "quality changed a physical store");
+        assert_eq!(waves, start.1, "quality changed physical rain queries");
+        assert_eq!(bank.host.pipeline_creation_count(), Some(prepared));
+    }
+    println!("Metal same storm, Off through Ultra: {counts:?}");
+    assert!(
+        counts
+            .windows(2)
+            .all(|pair| pair[0].streaks <= pair[1].streaks)
+    );
+    assert!(counts[1].rings < counts[4].rings);
 }
 
 #[cfg(target_os = "macos")]

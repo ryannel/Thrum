@@ -119,8 +119,8 @@ impl View<'_> {
     }
 }
 
-// One instance for a streak. A splash uses this same record for four
-// oriented spray segments. Position and age come directly from the hit,
+// One instance for a streak. A splash reuses the same record for its
+// crown and spray segments. Position and age come directly from the hit,
 // without requantising its world coordinates or looking up today's shelter.
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -131,7 +131,8 @@ struct Event {
 }
 
 const SHUTTER: f64 = 1.0 / 60.0;
-const SPLASH_SEGMENTS: u32 = 4;
+// The lip of the impact and four secondary droplets share the first hit.
+const SPLASH_SEGMENTS: u32 = 5;
 const EVENT_LIMIT: usize = 2 * Bands::NEAR_LIMIT;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -200,7 +201,15 @@ impl Contacts {
                 self.spray.push(Event {
                     head_size: xyz(impact.point, size),
                     tail_weight: xyz(impact.normal, weight as f32),
-                    age_seed: [age as f32, seed, 0.0, 0.0],
+                    age_seed: [
+                        age as f32,
+                        seed,
+                        match impact.receiver {
+                            Receiver::Water(depth) => depth as f32,
+                            _ => 0.0,
+                        },
+                        0.0,
+                    ],
                 });
             }
             if let (Some(age), Receiver::Water(depth)) = (phases.ring, impact.receiver) {

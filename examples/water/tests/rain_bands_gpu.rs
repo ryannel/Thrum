@@ -100,16 +100,135 @@ fn periodic_fields_match_committed_rate_history() {
     assert!(read(&mut bands, 1.4).iter().any(|byte| *byte != 0), "the present rate alone would clear the field");
     assert!(!model.active(2.0));
     assert!(read(&mut bands, 2.0).iter().all(|byte| *byte == 0));
+    spatial_slanted_rain_bands(&device, &queue, &model, &mut bands);
+}
+}
 
-    // The local patch is not periodic. An arrival near its left edge
-    // cannot reappear at its right edge. Hold the periodic bands dry to
-    // ensure a retreating shelter cannot erase the local contribution.
+#[cfg(target_os = "macos")]
+fn gust_under_eave(class: usize) -> (thrum_rain_model::DropHistory, thrum_rain_model::Impact) {
+    use thrum_rain_model::{
+        DropHistory, DropScratch, DropSurface, FallingDrop, Precipitation, Profile, RainField,
+        RainRegion, RainSource, Receiver, Shelter, ShelterGrid,
+    };
+    let field = RainRegion {
+        origin: [-8.0, -4.0],
+        spacing: 1.0,
+        size: [16, 8],
+    };
+    let roof = Shelter {
+        name: "eave".into(),
+        share: 0.0,
+        triangles: vec![
+            [[-4.0, 2.4, -3.0], [0.0, 2.4, -3.0], [0.0, 2.4, 3.0]],
+            [[-4.0, 2.4, -3.0], [0.0, 2.4, 3.0], [-4.0, 2.4, 3.0]],
+        ],
+    };
+    let shelter = ShelterGrid::prepare(
+        field.origin,
+        [160, 80],
+        &[roof],
+        &Profile {
+            edge_width: 0.0,
+            ..Profile::default()
+        },
+    )
+    .expect("roof");
+    // At 2 s a short gust blows in from the right. Air is still again
+    // at 2.2 s, but cleared drops are still arriving under the eave.
+    let mut history = DropHistory::new(1.0 / 60.0).expect("60 Hz");
+    for tick in 0..180 {
+        let wind = if (120..132).contains(&tick) {
+            -8.0
+        } else {
+            0.0
+        };
+        let rain = Precipitation {
+            flux: 0.0007,
+            velocity: [wind, -8.0, 0.0],
+        };
+        history
+            .commit(
+                RainField::sample(field, RainSource::Authored(rain), tick, 0.0)
+                    .expect("valid weather"),
+            )
+            .expect("next page");
+    }
+    let reach = |at: f64| {
+        let a = history.drift(at - 0.5).expect("release")[0];
+        let b = history.drift(at).expect("arrival")[0];
+        FallingDrop {
+            start: [-1.0 - (b - a), 4.0, 0.057],
+            time: at - 0.5,
+            fall: 8.0,
+            class,
+            birth: 0.0,
+            shelter: 0.5,
+        }
+        .trace(&history, &shelter, &mut DropScratch::default(), |_, _| {
+            Some(DropSurface {
+                height: 0.0,
+                normal: [0.0, 1.0, 0.0],
+                receiver: Receiver::Water(0.16),
+            })
+        })
+        .expect("first hit")
+    };
+    // One metre of ground needs 125 ms of wind. Passage through a
+    // 2.4 m high opening takes 300 ms, so the last arrival is at 2.375 s.
+    for t in [2.12, 2.38] {
+        let blocked = reach(t);
+        assert_eq!(blocked.receiver, Receiver::Shelter(0));
+        assert_eq!(
+            blocked.phases(&history, t, 0.01),
+            thrum_rain_model::DropPhases::default()
+        );
+    }
+    for t in [2.13, 2.37] {
+        let hit = reach(t);
+        let falling = hit.phases(&history, hit.time - 0.001, 0.01);
+        assert!(falling.streak.is_some() && falling.ring.is_none() && falling.splash.is_none());
+        let landed = hit.phases(&history, hit.time, 0.01);
+        assert_eq!(landed.streak.expect("contact")[0], hit.point);
+        assert_eq!(landed.splash, Some(0.0));
+        assert_eq!(landed.ring, Some(0.0));
+    }
+    let last = reach(2.37);
+    assert_eq!(shelter.exposure(last.point, [0.0, -8.0, 0.0]).to_bits(), 0);
+    (history, last)
+}
+
+#[cfg(target_os = "macos")]
+#[expect(
+    clippy::print_stdout,
+    reason = "report the measured Metal amplitudes and lifetime"
+)]
+fn spatial_slanted_rain_bands(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    model: &thrum_water_model::RainBands,
+    bands: &mut thrum_sea::rain::Bands,
+) {
+    use thrum_sea::rain::{FIRST_LAYER, PASS_COUNT};
+    use thrum_water_model::RainBands;
+    let table = model.table();
+    let tolerance = [1e-6, 9e-5, 9e-5, 9e-5];
+    let (history, hit) = gust_under_eave(table.classes.len() - 1);
+    // Keep the periodic field dry. The last arrival's ring is just
+    // 31 mm inside the left edge and cannot reappear at the right.
     let impact = thrum_water_model::Drop {
-        band: 2, place: [0.031, 3.257], time: 2.0, tick: 120,
-        class: table.classes.len() - 1, weight: 0.75,
+        band: 2,
+        place: [hit.point[0] + 1.031, hit.point[2] + 3.2],
+        time: hit.time,
+        tick: model.history().tick_of(hit.time),
+        class: hit.drop.class,
+        weight: table.response(0.16),
     };
     for age in [0.04, 0.22, 0.65] {
-        bands.record_with_near(&queue, &model, impact.time + age, &[impact]);
+        let now = hit.time + age;
+        let phase = hit.phases(&history, now, 0.01);
+        assert!(phase.streak.is_none() && phase.ring.is_some());
+        assert_eq!(phase.splash.is_some(), age < 0.12);
+        bands.record_with_near(queue, model, now, &[impact]);
         assert_eq!(bands.near_peak(), 1);
         assert_eq!(bands.drop_counts(), [0; 2]);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
@@ -117,29 +236,56 @@ fn periodic_fields_match_committed_rate_history() {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             bands.encode(index, &mut pass);
         }
-        let witness = thrum_test_support::readback::Readback::texture(&device, &mut encoder,
-            bands.texture(), thrum_test_support::readback::Mip::layer(0, FIRST_LAYER + 4), ..);
-        let raw = witness.wait(&device, queue.submit([encoder.finish()]));
+        let witness = thrum_test_support::readback::Readback::texture(
+            device,
+            &mut encoder,
+            bands.texture(),
+            thrum_test_support::readback::Mip::layer(0, FIRST_LAYER + 4),
+            ..,
+        );
+        let raw = witness.wait(device, queue.submit([encoder.finish()]));
         let mut signal = 0.0_f64;
         for x in 0..512_u32 {
             let offset = (260 * 512 + x as usize) * 8;
             let [dx, dz] = [x, 260].map(|i| (f64::from(i) + 0.5) * RainBands::NEAR_SIDE / 512.0);
             let r = (dx - impact.place[0]).hypot(dz - impact.place[1]);
             let [h, slope, dt] = table.ring(impact.class, r, age);
-            let sample = [h, slope * (dx - impact.place[0]) / r, slope * (dz - impact.place[1]) / r, dt];
+            let sample = [
+                h,
+                slope * (dx - impact.place[0]) / r,
+                slope * (dz - impact.place[1]) / r,
+                dt,
+            ];
             for j in 0..4 {
                 let i = offset + 2 * j;
-                let actual = f64::from(support::half_value(u16::from_le_bytes([raw[i], raw[i+1]])));
-                assert!((actual - sample[j] * impact.weight).abs() <= tolerance[j],
-                    "near age {age} x {x} channel {j}: GPU {actual} model {}", sample[j] * impact.weight);
-                if x > 470 { assert_eq!(actual, 0.0, "wrapped local impact"); }
+                let actual = f64::from(support::half_value(u16::from_le_bytes([
+                    raw[i],
+                    raw[i + 1],
+                ])));
+                // A full-strength impact can exceed 2 mm. At this
+                // amplitude adjacent RGBA16Float heights are 1.91 µm
+                // apart. Allow one representable step at that exponent.
+                let expected = sample[j] * impact.weight;
+                let step = expected.abs().max(2_f64.powi(-14)).log2().floor().exp2() / 1024.0;
+                assert!(
+                    (actual - expected).abs() <= step.max(tolerance[j]),
+                    "near age {age} x {x} channel {j}: GPU {actual} model {expected}"
+                );
+                if x > 470 {
+                    assert_eq!(actual, 0.0, "wrapped local impact");
+                }
                 signal = signal.max(actual.abs());
             }
         }
         assert!(signal > 0.0, "lost a live local ring of age {age}");
-        println!("Local impact at age {age:.3}s, peak component {signal:e}, no wrapped image");
+        println!(
+            "Metal under the eave at age {age:.3}s, peak component {signal:e}, no wrapped image"
+        );
     }
-}
+    assert!(hit.phases(&history, hit.time + 0.999, 0.01).ring.is_some());
+    assert!(hit.phases(&history, hit.time + 1.0, 0.01).ring.is_none());
+    bands.record_with_near(queue, model, hit.time + 1.0, &[]);
+    assert_eq!(bands.near_peak(), 0);
 }
 
 thrum_test_support::macos_gpu_test! {
