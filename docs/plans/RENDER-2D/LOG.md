@@ -733,3 +733,18 @@
   interior vertex notches on dashed polylines, and added direct empty-shapes row unit tests. Re-verified
   WP16.1–WP16.4 on Metal and Chrome WebGPU including clipped dashes, 1.5-px strokes, zoomed-out subpixel
   shapes, dashed polyline corners, and scene-rebuilding live reload.
+- 2026-12-22 WP17 built (`522a4c66d`). Authored `assets/effects/<name>.effect.ron` files validate in
+  `thrum-cook` (with file, field and nearest name for misspelt fields and missing frames/clips),
+  generate `EffectAsset` constants in `src/art.rs`, and hot-reload with 0 Cargo units compiled via
+  `reload_effects`. Particles evaluate by closed form (ballistic + exponential drag, eased size/colour
+  keys) from birth on the CPU into frame rows of the scene's one sprite draw (with a 16×16 radial soft
+  dot on slot 0's `shape_sheet()` when no sprite is named). `Draw2d::emit` returns `EmitDraw`,
+  `BurstDraw` gains `scale`/`direction`/`rate`, `Scene::max_particles` sets live capacity (default
+  4,096), and the local `Particles` setting (`particles.amount`, 0.25–1.0) scales counts and rates.
+  `TestScreen` gains `particles()` (`DrawnParticle`) and `skipped_particles()`. To hold the device-test
+  ratchet, `sprite_crisp`'s whole-pixel scroll and smooth-checker/2× crossing cases run as one case.
+  Verified: WP17.1 (8/8 CPU + 5/5 CLI), WP17.2 (5/5 Metal readings), WP17.3 (Chrome WebGPU readings
+  1/3/4 + 1k/4k/16k medians 0.30/0.60/2.10 ms), WP17.4 (outside platformer game `thrum check`, headless
+  test, `thrum shot`, `thrum mcp` zero-unit colour reload, Mac 1k/4k/16k medians 0.11/0.46/1.83 ms,
+  `test_sdk_guides.py` 13/13, 1,622+22 doc tests), and WP17.5 (`examples/night-street` `Effects` scene,
+  960 frames / 22.09 s realtime 1920×1080 on Metal). Evidence: `.orchestrate/evidence/RENDER-2D/WP17/`.

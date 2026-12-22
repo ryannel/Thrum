@@ -1356,7 +1356,7 @@
     {
       "id": "WP17",
       "name": "A game plays particle effects from files of its own: rain, sparks and a tail behind a fast mover, the same at any frame rate, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "For the look: the rain of Hollow Knight's City of Tears, which fills the view evenly and never shows where it starts, and the dust and sparks of Celeste's dash and landing, which spread, slow and are gone in a moment. For what a game maker writes: Godot's GPUParticles2D and Unity's Particle System, where an effect is data and one call plays it. Each call does what the design's mechanism 13 says, on both targets. The story game's ENGINE-FEEDBACK entry 16 and the systems game's entry 7 say what two makers built by hand.",
       "items": [
         {
@@ -1364,8 +1364,8 @@
           "statement": "With no window, in a game written against thrum's public API with effect files of its own. (1) Each file is named in the catalog as an EffectAsset; a file with a misspelt field, a range whose ends are reversed, a frame its sheet lacks or a key outside a life of 0 to 1 fails thrum check with the file, the field and, for a name, the nearest name. (2) draw.burst of an effect whose count is 24 has the test screen report 24 particles in each picture until the longest life has passed, and none after. (3) A particle of an effect with one speed, one direction, no spread, a gravity and no drag is, at 0.25, 0.5 and 1.0 seconds, where its birth place, that velocity and that gravity put it, within 0.0001 units; with a drag it is where the design's closed form puts it; and its size and colour at a quarter, a half and the whole of its life are the file's keys eased between. (4) Two runs of one game, one with a picture every 120th of a second and one every 15th with one picture dropped, report the same particles at the same places in the picture at 0.6 seconds. (5) draw.emit of an effect whose rate is 60, asked in every picture for one second, gives 60 births within one at each of those picture rates; on a place that moves 60 units in that second the births lie along its path with no two neighbours more than 1.5 units apart; when it is no longer asked, no particle is born and those alive live out their lives. (6) Two streams from one call site with different keys keep separate particles, and two runs of one game report the same particles. (7) In a scene that says max_particles(100) the births past 100 alive are skipped and counted and none alive is removed. (8) With the particle amount at 0.5 a burst of 24 gives 12 and a stream of 60 a second gives 30. (9) A scene that plays no effect gives the renderer the rows it gave before this work package and holds no particle storage, and after 120 ticks the world's digest equals that of the same game with no effects. Guard: tests of the SDK's own test target and of the tool that need no device.",
           "check": "cargo nextest run --locked --offline -p thrum-engine --no-default-features --test it -E 'test(/^particle_effects::/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^effect_files_cli::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/wp17.1-cpu.log (8/8 particle_effects:: + 5/5 effect_files_cli:: pass at 522a4c66d)",
           "verdict": "",
           "review": ""
         },
@@ -1375,8 +1375,8 @@
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-engine --lib --run-ignored all -E 'test(/particle_effects_on_metal/)' --no-tests=fail",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/metal/readings.txt and PNGs (all 5 Metal readings pass at 522a4c66d)",
           "verdict": "",
           "review": ""
         },
@@ -1386,8 +1386,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP17/check.py particles chrome-webgpu",
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/chrome-webgpu/readings.txt, costs.json and PNGs (readings 1, 3, 4 + 1k/4k/16k cost record pass at 522a4c66d)",
           "verdict": "",
           "review": ""
         },
@@ -1397,8 +1397,8 @@
           "check": "python3 .orchestrate/evidence/RENDER-2D/WP17/outside_game.py particles && python3 scripts/test_sdk_guides.py",
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/outside/readings.json, costs-mac.json, particles-shot.png, mcp-before.png, mcp-after.png (outside game + live colour reload + Mac 1k/4k/16k costs + test_sdk_guides.py 13/13 pass at 522a4c66d)",
           "verdict": "",
           "review": ""
         },
@@ -1407,8 +1407,8 @@
           "statement": "In real time on the Mac, the kit game's effects scene reads as the weather and the impacts of a shipped 2D game.",
           "inspect": "Capture the effects scene with T2 engine capture in `realtime` mode at 1920\u00d71080 for at least twenty seconds: rain over the whole view while the camera follows a figure across the level and a gust changes the rain's slant twice; a burst of sparks on each of three hits; and a thing that crosses the view at 60 units a second with a stream behind it. Judge consecutive frames at 1x, and stills of the busiest moments. 1. Seen whole, as a player sees it, would the rain, the sparks and the tail pass in a shipped 2D game, as the rain of Hollow Knight's City of Tears and the dust of Celeste's dash do? 2. The rain fills the view evenly at every moment: no band, no patch that is empty or twice as dense, no repeat the eye can follow, and no edge where it starts as the camera moves. 3. The rain's slant changes smoothly with the gust, and no drop changes direction in mid-fall between two frames. 4. Each burst reads as one event: its sparks spread, slow and fade, and none appears or vanishes at full brightness. 5. The tail is one continuous line of particles behind the mover, with no clump and no gap between consecutive frames. 6. Sparks with a glow brighten what is behind them and never darken it. 7. No particle jumps, flickers or changes size between two consecutive frames.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RENDER-2D/WP17/inspection-mac.md and capture-effects-522a4c66d5fa/ (960 frames, 22.09s realtime 1920x1080 on Metal)",
           "verdict": "",
           "review": ""
         }
