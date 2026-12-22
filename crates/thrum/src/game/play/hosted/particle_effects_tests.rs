@@ -382,10 +382,7 @@ fn particle_effects_on_metal() -> Outcome {
     proof::write_effects(&scratch)?;
 
     let out = std::env::var_os("THRUM_PARTICLE_EFFECTS_OUTPUT").map_or_else(
-        || {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../../.orchestrate/evidence/RENDER-2D/WP17/metal")
-        },
+        || std::env::temp_dir().join(format!("thrum-particle-effects-{}", std::process::id())),
         PathBuf::from,
     );
     std::fs::create_dir_all(&out)?;
