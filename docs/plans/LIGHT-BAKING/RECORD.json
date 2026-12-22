@@ -136,6 +136,34 @@
         "by": "plan",
         "task": "Plan the next work packages of module LIGHT-BAKING, up to WP3: write their items in its done-when file. Its plan names t",
         "at": "2026-12-20T19:59:04Z"
+      },
+      "ready_for_review": {
+        "commit": "624f5a801c4ea6ac9b22ca3aa1350482675f5f9d",
+        "checked": "624f5a801c4ea6ac9b22ca3aa1350482675f5f9d",
+        "at": "2026-12-22T15:24:18Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 7864645,
+          "output": 81434,
+          "turns": 1
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 7864645,
+          "output": 81434,
+          "turns": 1
+        }
+      },
+      "done": {
+        "by": "checks",
+        "commit": "624f5a801c4ea6ac9b22ca3aa1350482675f5f9d",
+        "checked": "624f5a801c4ea6ac9b22ca3aa1350482675f5f9d",
+        "at": "2026-12-22T15:24:18Z"
       }
     },
     "WP3": {

@@ -60,7 +60,7 @@
     {
       "id": "WP2",
       "name": "A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP6"
       ],
