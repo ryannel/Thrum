@@ -38,6 +38,10 @@ fn start_pose() -> ([f32; 3], f32, f32) {
 }
 
 /// Smoothstep in `[0, 1]`.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "value is clamped to [0.0, 1.0] before narrowing to f32"
+)]
 fn smooth(t: f64) -> f32 {
     let x = t.clamp(0.0, 1.0) as f32;
     x * x * (3.0 - 2.0 * x)
