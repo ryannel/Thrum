@@ -18,7 +18,8 @@
         local=(vertex.xy-centre)/vertex.z;
     }
     let use_surf = SURF_CACHE_ENABLED && transformed.w > 0.0;
-    if sea && max(abs(local.x),abs(local.y))>=ring_edge(vertex.z,water.long_covariance[4].w>0.0) {
+    let edge = ring_edge(vertex.z, water.long_covariance[4].w>0.0);
+    if sea && max(abs(local.x),abs(local.y))>=edge {
         let transition = 2.0;
         let spacing = vertex.z * transition;
         let coarse = vertex.xy / spacing;
@@ -49,7 +50,7 @@
         before = short.y * before + previous_sample.xyz;
         surf_variance = previous_sample.w;
         if sea {
-            let frame = sea_surf_frame(index, local, vertex.z);
+            let frame = sea_surf_frame(index, local, vertex.xyz, edge);
             surf_normal = frame.basis[1];
             if PLUNGING_SURF {
                 sheet_plane = surf_exit_plane(index);

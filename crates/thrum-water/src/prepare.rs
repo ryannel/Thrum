@@ -1,4 +1,6 @@
 mod carried;
+#[cfg(test)]
+pub(crate) mod frame_tests;
 pub(crate) mod hollow_tiles;
 mod mesh;
 mod pipeline;
@@ -38,6 +40,7 @@ use thrum_render::{
 };
 
 const WET_GROUND_BINDING: u32 = 26;
+const SURFACE_FRAME: &str = include_str!("surface_frame.wgsl");
 
 pub(crate) const SEA_RING_HALF_WIDTH: i32 = 32;
 // A joined chart uses the same half-metre lattice as the sea throughout
@@ -1966,6 +1969,7 @@ fn shader_source(
             + "}\n"
             + include_str!("crest_map.wgsl")
             + include_str!("crest.wgsl")
+            + SURFACE_FRAME
             + "struct VertexOut {\n    "
             // Mixed maps and sea depth draw the same geometry through
             // distinct pipelines. Keep raster positions invariant on Metal.

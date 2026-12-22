@@ -260,18 +260,31 @@ impl Fixture {
         wave: Option<thrum_sea_model::Component>,
         wind: [f32; 2],
     ) -> Option<Self> {
+        Self::foam_with_spectrum(map, Self::spectrum(wave), wind)
+    }
+
+    pub(super) fn spectrum(wave: Option<thrum_sea_model::Component>) -> Spectrum {
+        Spectrum {
+            long: wave.into_iter().collect(),
+            cascades: [160.0, 37.0, 9.0]
+                .map(|length| Cascade::new(length, &[]).expect("calm cascade")),
+            tail_slope_variance: 0.0,
+        }
+    }
+
+    pub(super) fn foam_with_spectrum(map: Map, spectrum: Spectrum, wind: [f32; 2]) -> Option<Self> {
         let limits = map.surf_profile().is_none().then_some(Limits {
             bodies: 0,
             impulses: 2,
             solves: 1,
         });
-        Self::with_fields(map, limits, Some((wave, wind)), false)
+        Self::with_fields(map, limits, Some((spectrum, wind)), false)
     }
 
     fn with_fields(
         map: Map,
         limits: Option<Limits>,
-        foam: Option<(Option<thrum_sea_model::Component>, [f32; 2])>,
+        foam: Option<(Spectrum, [f32; 2])>,
         fine_interaction: bool,
     ) -> Option<Self> {
         let device_slot = INTERACTION_DEVICE
@@ -318,11 +331,9 @@ impl Fixture {
         ))
         .expect("Metal host");
         host.set_timing_requested(false);
-        let spectrum = Spectrum {
-            long: foam.and_then(|(wave, _)| wave).into_iter().collect(),
-            cascades: [160.0, 37.0, 9.0]
-                .map(|length| Cascade::new(length, &[]).expect("calm cascade")),
-            tail_slope_variance: 0.0,
+        let (spectrum, wind) = match foam {
+            Some((spectrum, wind)) => (spectrum, Some(wind)),
+            None => (Self::spectrum(None), None),
         };
         let profile = thrum_water::Profile {
             interaction: limits,
@@ -337,13 +348,13 @@ impl Fixture {
             .body(0)
             .is_some_and(|body| matches!(body.kind, BodyKind::Sea));
         let map = Arc::new(Mutex::new(map));
-        let mut water = if sea && foam.is_none() {
+        let mut water = if sea && wind.is_none() {
             Water::new(Arc::clone(&map), 0, spectrum, profile)
         } else {
             Water::mapped(Arc::clone(&map), spectrum, profile)
         }
         .expect("interaction contribution");
-        let contacts = foam.map(|(_, wind)| water.enable_foam(wind).expect("foam fixture"));
+        let contacts = wind.map(|wind| water.enable_foam(wind).expect("foam fixture"));
         let foam = contacts.as_ref().map(|_| water.tap_foam());
         let mailbox = water.interaction_mailbox();
         let query = water.query_mailbox();

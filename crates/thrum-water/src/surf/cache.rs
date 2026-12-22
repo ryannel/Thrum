@@ -434,7 +434,7 @@ impl Cache {
             + include_str!("cache_moments.wgsl")
     }
 
-    fn ring_source(enabled: bool, tidal: bool) -> String {
+    pub(crate) fn ring_source(enabled: bool, tidal: bool) -> String {
         let [tidal_half, tidal_one, tidal_two, tidal_four] = crate::prepare::TIDAL_RING_HALF_WIDTHS;
         let radius = crate::prepare::SEA_RING_HALF_WIDTH;
         let fine_radius = crate::prepare::SURF_FINE_RING_HALF_WIDTH;

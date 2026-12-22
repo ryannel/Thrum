@@ -1,6 +1,61 @@
+// A moving line of contact samples the wind waves once per launch.
+// Resolve down to the spacing of the jet samples. Shorter ripples do
+// not set the direction of a whole parcel.
+fn strike_slope(hit: vec2<f32>, row: MapAnswer, age: f32) -> vec2<f32> {
+    let current = row.row.water.yz;
+    let track = map_wave_track(hit, row.body, current);
+    let motion = cascade_motion(hit, current, track, water.carriage.w - age, water.carriage.y);
+    let gains = limit_gains(row.row.gains, row.row.water.x - row.bed, water.heights,
+        map.swash.x, map.origin_spacing_margin.w);
+    let spacing = FOAM_SPACING[0] / f32(JET_SAMPLES);
+    var slope = vec2(0.);
+    for (var band = 0u; band < 3u; band++) {
+        let gain = gains[band + 1u];
+        let height = water.heights[band + 1u];
+        if gain * height <= 0. { continue; }
+        let extent = water.lengths[band];
+        let lod = clamp(round(log2(256. * spacing / extent)), 0., 8.);
+        let col = carried_column(motion, extent, band, lod,
+            CarriageGradient(COLUMN_IDENTITY, COLUMN_IDENTITY, vec2(0.)));
+        // A presentation can arrive after impact. Predict the slope at
+        // contact from its quadrature, the horizontal orbital velocity.
+        // Approximate each band by its RMS wave number (slope / height).
+        var rise = col.wave.slope;
+        let scaled_height = 0.25 * height * foam_settings.camera.w;
+        if scaled_height > 0. {
+            let k = sqrt(foam_settings.jacobian_variance[band + 1u]) / scaled_height;
+            let omega = sqrt(9.81 * k);
+            let turn = omega * (water.cache[5u + band].w - age);
+            rise = rise * cos(turn) + (omega / 9.81) * sin(turn) * col.wave.velocity.xz;
+        }
+        slope += cascade_world_slope(rise, col.differential, gain);
+    }
+    return slope;
+}
+
+fn strike_parcel(hit: vec2<f32>, row: MapAnswer, age: f32, seed: f32) -> SprayParcel {
+    let slope = strike_slope(hit, row, age);
+    let normal = normalize(vec3(-slope, 1.));
+    let incident = vec3(surf.transect.zw * surf.strike.w, -surf.jet.x);
+    let speed = length(incident);
+    let approach = max(0., -dot(incident, normal));
+    let tangent = incident.xy + approach * normal.xy;
+    let heading = select(surf.transect.zw, tangent / max(1e-6, length(tangent)), length(tangent) > 1e-6);
+    // The fan stores the normal speed in quarter metres per second.
+    // Allocate the remaining energy along the receiving surface.
+    let bins = min(round(4. * approach), min(62., floor(4. * speed)));
+    let kick = 0.25 * bins;
+    let travel = sqrt(max(0., speed * speed - kick * kick));
+    let forward = travel * heading + row.row.water.yz;
+    let strength = row.row.gains.x * approach / speed;
+    let h = row.row.water.x + surf.strike.z;
+    return SprayParcel(vec4(hit.x, h, hit.y, foam_settings.hold.y - age),
+        vec4(forward, strength, 384. + bins + seed));
+}
+
 // Resolve the narrow free edge that can pass between the coarser
-// whitecap samples. A rolling history on the section clock gives the
-// same releases after a skipped presentation. Each lane owns one slot.
+// whitecap samples. The section clock recovers release times after
+// a skipped presentation. Each lane owns one slot.
 fn emit_rim(id:vec2<u32>){
     let time=foam_settings.hold.y;
     let impact=id.y>=RIM_SAMPLES;
@@ -18,7 +73,12 @@ fn emit_rim(id:vec2<u32>){
     // and short waves move. A window spans at most FOAM_SIDE lanes.
     let slot=RIM_START+id.y*u32(FOAM_SIDE)+(bitcast<u32>(i32(lane)) & u32(FOAM_SIDE-1));
     let old=foam_stocks.spray[slot];
-    if !impact && old.origin_time.w==born && old.drift_cover_seed.w>=256.0 &&
+    // Even at the fastest inlet rate the next swell is farther away
+    // than a full flight. Retain the launch through its entire slot,
+    // including the tail after a low fan has fallen back.
+    let since=time-old.origin_time.w;
+    let held=select(old.origin_time.w==born,since>=0.0 && since<MAX_FAN_LIFE,impact);
+    if held && old.drift_cover_seed.w>=256.0 &&
        abs(dot(old.origin_time.xz-origin,along)-lane*cell)<0.5*cell*f32(FOAM_SIDE) {return;}
     foam_stocks.spray[slot]=SprayParcel(vec4(0.0),vec4(0.0));
     let sublane=f32(id.y)-f32(RIM_SAMPLES);
@@ -45,13 +105,12 @@ fn emit_rim(id:vec2<u32>){
         // metre-wide foam cells. A lane fires once per incident wave,
         // at the measured position, with the incident speed components.
         let elapsed=fract(phase-1.0-surf.strike.x/period)*period;
-        let code=384.0+round(4.0*clamp(surf.jet.x,0.25,15.5))+seed;
         var age=elapsed;
         if SURF_RUNUP_ENABLED && water.inlet[3].x>0. {
             // The crest clock can run at half to 1.5 times real time.
             // Recover contact time so spray already in flight follows
             // gravity even as the next crest speeds up or slows down.
-            let limit=spray_life(code);
+            let limit=MAX_FAN_LIFE;
             if elapsed>=1.5*limit {return;}
             age=min(limit,elapsed/(1.-period*change.z));
             for(var i=0u;i<2u;i++){
@@ -59,15 +118,12 @@ fn emit_rim(id:vec2<u32>){
                 age=clamp(age-(age-elapsed+period*(at.x-change.x))/(1.-period*at.z),0.,limit);
             }
         }
-        if age>=spray_life(code) {return;}
+        if age>=MAX_FAN_LIFE {return;}
         let hit=station+axis*surf.strike.y;
         let row=map_sample(hit);
         if !row.has_bed || row.body==NO_BODY {return;}
-        let h=row.row.water.x+surf.strike.z;
-        if h<=row.bed {return;}
-        let forward=axis*surf.strike.w+row.row.water.yz;
-        let strength=row.row.gains.x*surf.jet.x/length(vec2(surf.strike.w,surf.jet.x));
-        foam_stocks.spray[slot]=SprayParcel(vec4(hit.x,h,hit.y,time-age),vec4(forward,strength,code));
+        if row.row.water.x+surf.strike.z<=row.bed {return;}
+        foam_stocks.spray[slot]=strike_parcel(hit,row,age,seed);
         return;
     }
     let before=fract(surf.strike.x/period-(phase-1.0))*period;

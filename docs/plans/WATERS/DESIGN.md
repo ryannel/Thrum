@@ -268,6 +268,9 @@ Water just overhead began offshore. Centre those rings halfway back along the se
 horizontal reach, measured from the centre of the eye's metre-wide cell. Limit the shift
 so the outer of the two still covers that cell with half a metre to spare. Snap the
 centre to the quarter-metre grid. Its opening and the lens cut follow the same nodes.
+At each join the finer ring takes the coarser ring's tangents, normal and drift
+from the same nodes as its position. Interpolate these at the intervening vertex
+so both sides shade the fold continuously.
 The section tables, triangle count, offshore spacing and spray budget stay the same.
 
 The rim inherits short-wave displacement and speed at its material station. Wind relative to
@@ -283,9 +286,17 @@ mist spreads across its path as it takes up the wind, redistributing the project
 of each plume without increasing the number of parcels.
 
 A section with a resolved impact uses its rim as the sole source of airborne crest spray.
-The coarser sheet supplies the strike, vent and post-impact roller. Its one writer per four-by-four
-block is a deterministic function of the world block, so the grid no longer sprays a
-regular row of droplets as the break passes. The parcel budget stays fixed.
+At first contact the jet meets different faces of the short wind waves along its length.
+The speed normal to the receiving surface opens the spray fan. The remaining energy
+drives motion along the surface. If a frame arrives late, estimate the slope at contact
+from each band's slope and horizontal orbital velocity, using the band's RMS wave number.
+Hold that launch through the flight so later waves cannot steer airborne spray.
+Allow the three mist sizes to spread with the opening of the fan. Limit the
+projected area of each plume to twice its original area and reduce its density
+in proportion. The larger drops keep their individual paths.
+
+The coarser sheet supplies the vent and post-impact roller. Its one writer per four-by-four
+block is a deterministic function of the world block. The parcel budget stays fixed.
 
 A plunging section also reads the air still under the film. The simulated stock fixes column amount.
 One unit of collapse discharge corresponds to 12 cm of air. The depth distribution is an
@@ -3215,8 +3226,10 @@ carries the first two and one number the third.
 - **Reading it.** At a depth between two rungs the field is their mix in the logarithm of depth. Shallower
   than the first rung its departure from 1 scales with depth, so it is exactly 1 at the surface. Deeper
   than the last it is the last. Outside the window it is 1, reached across a border. The window follows the
-  lens, snapped to its cells so the net never swims, and lies ahead of the lens where its view meets the
-  water. The first profile has one window 18 m across with the finest cascade's cell, 3.5 cm. With the
+  unjittered view, snapped to its cells so the net never swims. Centre it where the view meets the
+  water, up to half a window ahead. As the view approaches the horizon from either side, ease the
+  centre out to that limit so a small tilt cannot switch off the light on the bed.
+  The first profile has one window 18 m across with the finest cascade's cell, 3.5 cm. With the
   field goes one texture of the water's level and its beam rate `(c − K)/μ` in each column of the window,
   from the map.
 - **On what lies under water.** The water registers a **Sun-path factor**, `1 + D(z) · (C − 1)`, for a

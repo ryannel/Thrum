@@ -438,7 +438,12 @@ impl Caustics {
         let level = map
             .and_then(|map| map.sample(eye_xz))
             .map_or(surface_level, |sample| sample.row.level);
-        let origin = window_origin(frame, level as f32, span);
+        let origin = window_origin(
+            Vec3::from_array(frame.camera),
+            Mat4::from_cols_array_2d(&frame.unjittered_view_proj),
+            level as f32,
+            span,
+        );
         let (column_bounds, outside_level) = map.map_or(([0.0; 4], Some(surface_level)), |map| {
             let (origin, spacing, size) = map.bed().lattice();
             let span = size
@@ -642,17 +647,21 @@ fn grid_scale(rung: u32, cell_scale: u32) -> u32 {
     rung_scale.max(cell_scale)
 }
 
-fn window_origin(frame: &ContributionFrame, level: f32, span: f32) -> [f32; 2] {
-    let eye = Vec3::from_array(frame.camera);
-    let inverse = Mat4::from_cols_array_2d(&frame.view_proj).inverse();
-    let clip = inverse * Vec4::new(0.0, 0.0, 1.0, 1.0);
-    let ray = (clip.truncate() / clip.w - eye).normalize_or_zero();
-    let rise = level - eye.y;
-    let ahead = if ray.y.abs() > 0.05 && rise * ray.y > 0.0 {
-        (rise / ray.y).min(span * 0.5)
+fn window_origin(eye: Vec3, view_proj: Mat4, level: f32, span: f32) -> [f32; 2] {
+    // The reverse-Z far point also gives a direction at infinite far (w = 0).
+    let far = view_proj.inverse() * Vec4::W;
+    let ray = (far.truncate() - eye * far.w).normalize_or_zero();
+    let reach = span * 0.5;
+    let hit = if ray.y == 0.0 {
+        reach
     } else {
-        0.0
+        ((level - eye.y) / ray.y).clamp(0.0, reach)
     };
+    // At grazing angles a tiny tilt can move the hit across the whole window.
+    // Keep looking ahead at the horizon. Ease back to the hit as the ray rises
+    // or falls by one border width (span / 8) over its reach.
+    let t = (4.0 * ray.y.abs()).min(1.0);
+    let ahead = reach + (hit - reach) * t * t * (3.0 - 2.0 * t);
     let focus = eye + ray * ahead;
     // An integral step of the coarsest grid preserves the nodes of all rungs.
     let step = 4.0 * span / 512.0;
@@ -781,7 +790,39 @@ impl Columns {
 
 #[cfg(test)]
 mod tests {
-    use super::CausticProjection;
+    use super::{CausticProjection, window_origin};
+    use glam::Vec3;
+
+    #[test]
+    fn caustic_window_tracks_a_tilt_through_the_horizon_from_either_side() {
+        let projection =
+            glam::camera::rh::proj::directx::perspective_infinite_reverse(1.0, 1.77, 0.07);
+        for span in [12.0, 18.0, 24.0] {
+            let step = span / 128.0;
+            let centre = |height, slope| {
+                let eye = Vec3::new(0.0, height, 0.0);
+                let ray = Vec3::new(0.0, slope, -1.0).normalize();
+                let view = glam::camera::rh::view::look_to_mat4(eye, ray, Vec3::Y);
+                window_origin(eye, projection * view, 0.0, span)[1] + span * 0.5
+            };
+            for height in [-3.0, -0.02, 0.0, 0.02, 3.0] {
+                let mut previous = centre(height, -0.3);
+                for i in -299_i16..=300 {
+                    let z = centre(height, f32::from(i) * 0.001);
+                    assert!(
+                        (z - previous).abs() <= step,
+                        "{span} {height} {i} {previous} {z}"
+                    );
+                    previous = z;
+                }
+                assert!((centre(height, 0.0) + span * 0.5).abs() <= step);
+            }
+            // A clear hit remains centred on the water three metres ahead.
+            assert!((centre(1.5, -0.5) + 3.0).abs() <= step);
+            assert!((centre(-1.5, 0.5) + 3.0).abs() <= step);
+        }
+    }
+
     #[test]
     fn caustic_projection_requires_support_even_for_an_explicit_request() {
         use CausticProjection::{Automatic, Cells, Sheets};

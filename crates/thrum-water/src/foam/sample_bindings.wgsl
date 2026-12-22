@@ -43,12 +43,13 @@ const BOW_FAN = 448.0;
 const BOW_CODE = 512.0;
 const BOW_STATIONS = 16u;
 const BOW_LIFE = 0.12;
+const MAX_FAN_LIFE = 1.08;
 
 fn spray_life(seed: f32) -> f32 {
     if seed >= BOW_CODE {return BOW_LIFE;}
     if seed >= 384.0 {
         let base = select(384., BOW_FAN, seed >= BOW_FAN);
-        return clamp(2. * (floor(seed) - base) * 0.25 / 9.81, 0.12, 1.08);
+        return clamp(2. * (floor(seed) - base) * 0.25 / 9.81, 0.12, MAX_FAN_LIFE);
     }
     if seed >= 256.0 {return 0.18;}
     if seed >= 192.0 {return 1.08;}
