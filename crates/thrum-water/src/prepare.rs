@@ -311,7 +311,8 @@ impl Prepared {
                 .unwrap_or_else(|| self.render_group()),
             &[],
         );
-        pass.draw(0..6, 0..Rain::STREAK_COUNT);
+        let instances = self.rain.as_ref().expect("prepared rain").instances();
+        pass.draw(0..6, 0..instances);
     }
 
     pub(super) fn draw_overlay(
@@ -671,6 +672,7 @@ pub(super) fn new(
     long_components: usize,
     (live_waves, static_crests, chart_reach): (bool, bool, Option<f32>),
     field_overlay: Option<&super::OverlaySelection>,
+    spatial_rain: Option<&super::SpatialRain>,
     mailbox: Option<QueryMailbox>,
     interaction: Option<interaction::Mailbox>,
     previous_interaction: Option<interaction::Report>,
@@ -790,6 +792,7 @@ pub(super) fn new(
                 device,
                 surface.queue,
                 model,
+                spatial_rain,
                 ambient.filtered_texture(0).expect("cascade array"),
                 wind_samplers
                     .as_ref()
@@ -1184,8 +1187,10 @@ pub(super) fn new(
             entries,
         })
     });
-    let rain_streaks_resources = (profile.rain_streaks && rain.is_some())
-        .then(|| Rain::streak_resources(device, &entries, &bindings));
+    let rain_streaks_resources = rain
+        .as_ref()
+        .filter(|_| profile.rain_streaks)
+        .map(|field| field.streak_resources(device));
     let first_caustic = profile.caustics.then(|| {
         ambient_passes
             + usize::from(interaction.is_some())
@@ -1749,7 +1754,12 @@ fn surface_pipelines(
         )
     });
     let rain_streaks = rain_streaks_layout.map(|streak_layout| {
-        let shader = module(source.clone() + UNUSED_UNDERSIDE + include_str!("rain_streaks.wgsl"));
+        let shader = module(
+            source.clone()
+                + UNUSED_UNDERSIDE
+                + include_str!("rain_intervals.wgsl")
+                + include_str!("rain_streaks.wgsl"),
+        );
         create_pipeline(
             surface,
             streak_layout,

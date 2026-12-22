@@ -24,6 +24,7 @@ mod prepare;
 pub mod quality;
 pub mod query;
 mod rain;
+pub use rain::SpatialRain;
 mod records;
 #[cfg(test)]
 mod sampling_tests;
@@ -314,6 +315,7 @@ pub struct Water {
     underwater: Option<underwater::Underwater>,
     prepared: Option<prepare::Prepared>,
     rain_quality: Option<QualitySettings>,
+    spatial_rain: Option<SpatialRain>,
     light_quality: Option<QualitySettings>,
     optics_quality: Option<QualitySettings>,
     mirror_quality: Option<QualitySettings>,
@@ -399,6 +401,27 @@ impl Water {
         }
         self.live_waves = Some(live_waves::LiveWaves::new(field));
         self.apply_quality();
+        Ok(self)
+    }
+
+    /// Connect a committed physical rain domain to the water map and
+    /// its view. Query exposure and the display read the same provider.
+    /// # Errors
+    /// Requires rain bands, ambient waves and a working map.
+    pub fn with_spatial_rain(mut self, field: SpatialRain) -> Result<Self, WaterError> {
+        let mut map = self.map.lock().map_err(|_| WaterError::UnavailableMap)?;
+        let Some(model) = map.rain().filter(|_| self.rain_quality.is_some()) else {
+            return Err(WaterError::UnsupportedMap(
+                "spatial rain requires rain bands",
+            ));
+        };
+        let model = model.clone().with_exposure(Arc::new(field.clone()));
+        map.set_rain(Some(model));
+        drop(map);
+        self.rain_quality = Some(rain::quality(true));
+        self.spatial_rain = Some(field);
+        self.profile.rain_streaks = true;
+        self.requested.rain_streaks = true;
         Ok(self)
     }
 
@@ -640,7 +663,8 @@ impl Water {
         } else {
             None
         };
-        let rain_quality = (!profile.omit_waves && guard.rain().is_some()).then(rain::quality);
+        let rain_quality =
+            (!profile.omit_waves && guard.rain().is_some()).then(|| rain::quality(false));
         let flow = (!profile.omit_waves && mapped && guard.flow_bands().is_some())
             .then(|| flow::Flow::new(&guard));
         let foam_source = if flow.is_some() {
@@ -771,6 +795,7 @@ impl Water {
             opaque: OpticsBodies::default(),
             prepared: None,
             rain_quality,
+            spatial_rain: None,
             light_quality: profile
                 .caustics
                 .then(|| caustics::quality::settings(profile.shafts)),
@@ -1208,6 +1233,7 @@ impl Water {
                 .then_some(self.offshore_base[0]),
             ),
             self.overlay.as_ref(),
+            self.spatial_rain.as_ref(),
             self.query.clone(),
             self.interaction.clone(),
             previous_report.interaction,
@@ -1725,15 +1751,12 @@ impl SceneContribution for Water {
             );
         }
         if let Some(rain) = &mut p.rain {
-            let cadence = self
-                .rain_quality
-                .as_ref()
-                .map_or(1, |settings| settings.knobs()[0].value);
             rain.record(
                 &p.queue,
-                map.rain(),
-                now,
-                cadence,
+                &map,
+                frame,
+                (now, previous),
+                self.rain_quality.as_ref().expect("prepared rain settings"),
                 self.invalid || frame.time.capture,
             );
         }

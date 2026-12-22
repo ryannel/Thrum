@@ -37,6 +37,18 @@ const EMPTY: Interval = Interval {
     first: usize::MAX,
 };
 
+/// One occupied slice of a column, for projected weather consumers. Two
+/// adjacent slices with the same id attenuate a given ray only once.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ShelterSlice {
+    /// Index in the original shelter product.
+    pub id: usize,
+    /// World height bounds after clipping to this column.
+    pub height: [f64; 2],
+    /// Transmitted fraction.
+    pub share: f64,
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Face {
     a: Point,
@@ -268,6 +280,19 @@ impl ShelterGrid {
     /// The vertical product, for consumers of the original profile.
     pub fn canopy(&self) -> &Canopy {
         &self.calm
+    }
+
+    /// Column slices in the same x-fastest order as the prepared canopy.
+    pub fn slices(&self) -> impl ExactSizeIterator<Item = [Option<ShelterSlice>; 2]> + '_ {
+        self.columns.iter().map(|column| {
+            column.map(|layer| {
+                (layer.id != EMPTY.id).then(|| ShelterSlice {
+                    id: layer.id,
+                    height: [layer.low, layer.high],
+                    share: self.faces[self.links[layer.first].face].share,
+                })
+            })
+        })
     }
 
     /// Follow a segment downwards. Keep the highest hit for each shelter

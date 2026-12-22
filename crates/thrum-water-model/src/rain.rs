@@ -512,6 +512,14 @@ impl RainBands {
         self.exposure.exposure(point)
     }
 
+    /// Use the same shelter and weather authority for the prepared view
+    /// and the map's physical queries. The rate history stays intact.
+    #[must_use]
+    pub fn with_exposure(mut self, exposure: Arc<dyn Exposure>) -> Self {
+        self.exposure = exposure;
+        self
+    }
+
     /// Weight of a scheduled drop with threshold `u` at a flux: none at no rain, all at
     /// full share, soft between.
     fn weight(&self, flux: f64, u: f64) -> f64 {

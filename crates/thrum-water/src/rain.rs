@@ -1,23 +1,36 @@
 //! The water surface's gain and filtering inputs for the optional rain bands.
+mod spatial;
+use spatial::Local;
+pub use spatial::SpatialRain;
 use thrum_render::{
     binding,
-    contribution::{QualityInvalidation, QualityKnob, QualitySettings},
+    contribution::{ContributionFrame, QualityInvalidation, QualityKnob, QualitySettings},
     runtime::DeviceSite,
 };
 use thrum_sea::rain::Bands;
-use thrum_water_model::RainBands;
+use thrum_water_model::{Map, RainBands};
 
 pub(super) const KNOB: &str = "water.rain_cadence";
-pub(super) fn quality() -> QualitySettings {
-    QualitySettings::new(vec![QualityKnob {
+pub(super) fn quality(spatial: bool) -> QualitySettings {
+    let mut knobs = vec![QualityKnob {
         name: KNOB.into(),
         effect: "Display frames between rain band evaluations",
         value: 1,
         range: 1..=4,
         invalidation: QualityInvalidation::EffectHistory,
         governor_steps: Some([1, 2, 4]),
-    }])
-    .expect("rain cadence declaration")
+    }];
+    if spatial {
+        knobs.push(QualityKnob {
+            name: "water.rain_impacts".into(),
+            effect: "Local streaks and impacts, from surface only (0) to Ultra (4)",
+            value: 3,
+            range: 0..=4,
+            invalidation: QualityInvalidation::EffectHistory,
+            governor_steps: Some([3, 2, 1]),
+        });
+    }
+    QualitySettings::new(knobs).expect("rain controls")
 }
 
 #[repr(C)]
@@ -28,6 +41,12 @@ struct RainSurface {
     grid: [f32; 4],
     footprint_scale: [f32; 4],
     streak: [f32; 4],
+    local_field: [f32; 4],
+    handover: [f32; 4],
+    region: [f32; 4],
+    tiles: [f32; 4],
+    wind: [f32; 4],
+    events: [f32; 4],
 }
 pub(super) struct Rain {
     pub(super) bands: Bands,
@@ -35,6 +54,8 @@ pub(super) struct Rain {
     canopy_bytes: u64,
     sampler: wgpu::Sampler,
     settings: RainSurface,
+    local: Option<Box<Local>>,
+    events: wgpu::Buffer,
     since_run: u32,
     last_time: Option<f64>,
     recorded_time: f64,
@@ -47,6 +68,10 @@ pub(super) struct Rain {
 
 impl Rain {
     pub(super) const STREAK_COUNT: u32 = 3200;
+
+    pub(super) fn instances(&self) -> u32 {
+        Self::STREAK_COUNT + self.local.as_deref().map_or(0, Local::instances)
+    }
 
     pub(super) fn height_bound(&self) -> f64 {
         // The schedule (including a held field) already knows whether the
@@ -68,6 +93,7 @@ impl Rain {
         device: &DeviceSite,
         queue: &wgpu::Queue,
         model: &RainBands,
+        spatial: Option<&SpatialRain>,
         cascades: &wgpu::Texture,
         sampler: wgpu::Sampler,
     ) -> Result<Self, String> {
@@ -104,9 +130,12 @@ impl Rain {
                 .iter()
                 .map(|&[depth, gain]| [depth as f32, gain as f32, 0.0, 0.0]),
         );
+        let width = width.max(16);
+        let local = spatial
+            .map(|spatial| Local::new(spatial, &mut records, width))
+            .transpose()?;
         // The last row is a small per-frame header. Static records keep
         // their original linear offsets, including sparse canopy chains.
-        let width = width.max(16);
         let rows = records.len().div_ceil(width) + 1;
         let limit = device.limits().max_texture_dimension_2d as usize;
         if width > limit || rows > limit {
@@ -156,8 +185,22 @@ impl Rain {
                 depth_start as f32,
             ],
             streak: [0.0; 4],
+            local_field: [0.0; 4],
+            handover: [0.0; 4],
+            region: [0.0; 4],
+            tiles: [0.0; 4],
+            wind: [0.0; 4],
+            events: [0.0; 4],
         };
+        let events = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("rain streak and impact events"),
+            size: Local::capacity(local.is_some()),
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         Ok(Self {
+            local,
+            events,
             bands: Bands::in_cascades(device, model, cascades)
                 .map_err(|error| error.to_string())?,
             canopy: canopy.create_view(&wgpu::TextureViewDescriptor::default()),
@@ -188,30 +231,32 @@ impl Rain {
         ]
     }
 
+    pub(super) fn streak_bindings() -> [wgpu::BindGroupLayoutEntry; 2] {
+        [
+            Self::bindings()[0],
+            binding::storage(19, wgpu::ShaderStages::VERTEX, true, 0),
+        ]
+    }
+
     pub(super) fn streak_resources(
+        &self,
         device: &DeviceSite,
-        entries: &[wgpu::BindGroupLayoutEntry],
-        bindings: &[wgpu::BindGroupEntry<'_>],
     ) -> (wgpu::BindGroupLayout, wgpu::BindGroup) {
-        let used = |binding| binding == 20;
-        let layout_entries: Vec<_> = entries
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .copied()
-            .collect();
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("rain streaks field"),
-            entries: &layout_entries,
+            entries: &Self::streak_bindings(),
         });
-        let streak_bindings: Vec<_> = bindings
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .cloned()
-            .collect();
+        let [canopy, _] = self.entries();
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("rain streaks field"),
             layout: &layout,
-            entries: &streak_bindings,
+            entries: &[
+                canopy,
+                wgpu::BindGroupEntry {
+                    binding: 19,
+                    resource: self.events.as_entire_binding(),
+                },
+            ],
         });
         (layout.into_raw(), group)
     }
@@ -236,44 +281,58 @@ impl Rain {
     pub(super) fn record(
         &mut self,
         queue: &wgpu::Queue,
-        rain: Option<&RainBands>,
-        time: f64,
-        cadence: u32,
+        map: &Map,
+        frame: &ContributionFrame,
+        (time, previous): (f64, f64),
+        quality: &QualitySettings,
         full: bool,
     ) {
+        let rain = map.rain();
+        let cadence = quality.knobs()[0].value;
         let live = rain.filter(|model| model.active(time));
-        let active = live.is_some();
-        self.pending = active
-            && (full
-                || self.last_time.is_none_or(|old| time <= old)
-                || self.since_run + 1 >= cadence);
-        if let Some(model) = live.filter(|_| self.pending) {
-            self.bands.record(queue, model, time);
-            self.recorded_drops = self.bands.drop_counts();
-        }
-        if !active {
-            self.recorded_drops = [0; 2];
-            self.invalidate();
-        }
-        self.active = active;
-        self.recorded_time = time;
+        let mut active = live.is_some();
+        let texture = self.canopy.texture();
         let current_flux = rain.map_or(0.0, |model| {
             let history = model.history();
             history.rate(history.last)
         });
         let reference_flux = 60.0 / 3600.0;
-        let streak_intensity = if current_flux > 0.0 {
-            ((current_flux / reference_flux) as f32).clamp(0.0, 2.0)
-        } else {
-            0.0
-        };
+        let streak_intensity = ((current_flux / reference_flux) as f32).clamp(0.0, 2.0);
         self.streak_intensity = streak_intensity;
+        self.settings.streak = [streak_intensity, time as f32, 1.4, 0.3];
+        let mut near = &[][..];
+        if let Some(local) = self.local.as_mut() {
+            let view = spatial::View {
+                frame,
+                time,
+                previous,
+                map,
+                quality: quality.knobs()[1].value,
+            };
+            self.streak_intensity =
+                local.record(&view, &mut self.settings, queue, texture, &self.events);
+            near = local.rings.as_slice();
+            active |= !near.is_empty();
+        }
+        self.pending = active
+            && (full
+                || self.settings.handover[2] > 0.0
+                || self.last_time.is_none_or(|old| time <= old)
+                || self.since_run + 1 >= cadence);
+        if let Some(model) = rain.filter(|_| self.pending) {
+            self.bands.record_with_near(queue, model, time, near);
+            self.recorded_drops = self.bands.drop_counts();
+        }
+        if !active {
+            self.recorded_drops = [0; 2];
+            self.last_time = None;
+        }
+        self.active = active;
+        self.recorded_time = time;
         self.settings.grid[3] = f32::from(active);
         self.settings.lengths[2] = live.map_or(0.0, |model| model.moments(time) as f32);
         self.settings.lengths[3] =
             live.map_or(0.0, |model| (4.0 * model.variance(time).sqrt()) as f32);
-        self.settings.streak = [streak_intensity, time as f32, 1.4, 0.3];
-        let texture = self.canopy.texture();
         let mut header = texture.as_image_copy();
         header.origin.y = texture.height() - 1;
         queue.write_texture(
@@ -304,7 +363,7 @@ impl Rain {
     }
 
     pub(super) fn bytes(&self) -> u64 {
-        self.bands.bytes() + self.canopy_bytes
+        self.bands.bytes() + self.canopy_bytes + self.events.size()
     }
 }
 
@@ -324,7 +383,13 @@ mod tests {
                 canopy,
                 grid,
                 footprint_scale,
-                streak
+                streak,
+                local_field,
+                handover,
+                region,
+                tiles,
+                wind,
+                events
             )],
         );
     }

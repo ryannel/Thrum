@@ -179,6 +179,12 @@ fn wet_front_surface_and_film_share_the_portable_limits() {
         0
     );
     assert_eq!(rain_resources.sampled_textures, 1);
+    let streaks = Rain::streak_bindings();
+    let inputs = super::super::rain_streaks_declaration().input_entries();
+    let fragment = check(&streaks, &inputs);
+    let vertex = StageBindings::count([streaks.as_slice()], ShaderStages::VERTEX);
+    assert_eq!(vertex.storage_buffers, 1);
+    assert_eq!(fragment.storage_buffers, 2, "only the two lighting charts");
     for foam in [false, true] {
         for lens in [false, true] {
             for mirror in [false, true] {

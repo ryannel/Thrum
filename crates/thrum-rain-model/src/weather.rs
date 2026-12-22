@@ -161,6 +161,11 @@ impl RainField {
     pub fn peak(&self) -> f64 {
         self.peak
     }
+
+    /// Horizontal velocity of the dominant shaft used to integrate drop paths.
+    pub fn drift_velocity(&self) -> [f64; 2] {
+        self.drift
+    }
     /// The cell mean at a world x/z location. Outside remains distinct from dry.
     pub fn at(&self, point: [f64; 2]) -> Option<Precipitation> {
         self.region.index(point).map(|i| self.cells[i])
