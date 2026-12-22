@@ -104,42 +104,72 @@ shows its retained metadata as unavailable with no substitute frame while keepin
 A take records how its frames were captured so three kinds stay apart and labelled in the store, tool
 and MCP outputs, sequence downloads and the browser UI:
 
-- **Sampled stills**: paused committed-tick checkpoints (`older_tick == newer_tick`, `fraction == 1.0`)
-  at selected offsets such as `experiment`'s `[0]` or `[0, 3, 6, 12]`, never shown as continuous motion.
-- **Fixed playback** (`fixed`): a deterministic one-frame-per-tick submitted sequence over a contiguous
-  committed-tick span (`T_start..=T_end`, `older_tick == newer_tick == T`, `fraction == 1.0`, zero
-  omitted ticks). Playback advances one frame per tick at the game's simulated tick rate and makes no
-  runtime pacing claim; a sequence missing an interior tick or carrying a non-unit fraction is refused
-  as `fixed` playback.
-- **Realtime capture** (`realtime`): an elapsed-time `T2-CAPTURE` submitted sequence (`mac-metal`
-  offscreen or `chrome-webgpu`) driven by monotonic host or browser elapsed time while the world runs
-  on its clock. Each frame record keeps its monotonic elapsed timestamp from the sequence start beside
-  `older_tick`, `newer_tick` and interpolation `fraction` in `[0, 1]`, and the sequence records its
-  total elapsed span, submitted frame count and omitted opportunities. Playback and scrubbing follow
-  those elapsed timestamps — holding the active frame across any real gap rather than re-timing frames
-  to uniform spacing — and the label states elapsed submission pacing without claiming physical display
-  swaps or panel refresh.
+- **[Sampled stills](../GLOSSARY.md#sampled-still)** (`sampled`): paused committed-tick checkpoints
+  (`older_tick == newer_tick`, `fraction == 1.0`) at selected offsets such as `experiment`'s `[0]` or
+  `[0, 3, 6, 12]`, never shown as continuous motion.
+- **[Fixed playback](../GLOSSARY.md#fixed-playback)** (`fixed`): a deterministic paused-step
+  `T2-CAPTURE` submitted sequence of one frame per committed tick over a contiguous span
+  (`T_start..=T_end` with `T_start >= 1`, turn offsets `0..=ticks`, `older_tick == newer_tick == T`,
+  `fraction == 1.0`, zero omitted ticks), captured by stepping a paused development session one tick
+  per `picture` (`costs: true`, `gpu: false`) so every frame carries its `T2-CAPTURE` session,
+  submission and camera descriptor. Unlike `T2-CAPTURE`'s unpaused `--capture-fixed` proof-harness
+  flag, `fixed` playback never runs an interpolating clock and never claims committed tick `0` (a fresh
+  paused session begins at committed tick `1` with [game's tick](../GLOSSARY.md#games-tick) `0`);
+  playback advances one frame per tick at the game's simulated tick rate with no runtime pacing claim,
+  and a sequence with `T_start == 0`, a missing interior tick, `older_tick != newer_tick` or a
+  non-unit fraction is refused as `fixed` playback.
+- **[Realtime capture](../GLOSSARY.md#realtime-capture)** (`realtime`): an elapsed-time `T2-CAPTURE`
+  submitted sequence (`offscreen` on `mac-metal` or `chrome-webgpu`) driven by monotonic host or
+  browser elapsed time while the world runs on its clock. Each frame record keeps its monotonic elapsed
+  timestamp from the sequence start beside `older_tick`, `newer_tick` and interpolation `fraction` in
+  `[0, 1]`, and the sequence records its total elapsed span, submitted frame count and omitted
+  opportunities. Playback and scrubbing follow those elapsed timestamps — holding the active frame
+  across any real gap rather than re-timing frames to uniform spacing — and the label states elapsed
+  submission pacing without claiming physical display swaps or panel refresh.
 
-Alongside its view slot name and pixel `extent`, a frame record carries an optional comparable **camera
-descriptor** for the submitted view (in 2D, the camera's world `centre` and `pixels_per_unit`; in 3D,
-the view's camera pose and projection once 3D scenes enter). Comparing two takes at a committed tick and
-fraction aligns their frames by tick and fraction: they are **Paired** and shown side by side at equal
-scale only when both takes supply that tick and fraction with known, matching camera descriptors (view
-slot, pose/centre, projection/scale and `extent`). When camera descriptors differ, when either frame
-lacks camera parameters, or when one take lacks that tick and fraction, the comparison marks them
-visibly **Unpaired** with the reason named and never pairs them as matched before-and-after stills.
+An agent records, compares and restores motion takes through `PLAY-REVIEW`'s entries in
+`tools/thrum-cli/src/review/` (`thrum takes` on the command line and `takes` in `thrum mcp`, documented
+in `docs/sdk/agent.md`):
+
+- **Record** (`thrum takes --record` / `takes` with `operation: "record"`): captures and retains a
+  motion take in the project's take store on `offscreen` (`mac-metal`, no display lease) or
+  `chrome-webgpu` in either `fixed` (`1..=120` stepped ticks, recording `ticks + 1` contiguous frames
+  at turn offsets `0..=ticks` over `T_start..=T_start + ticks` with `T_start >= 1`) or `realtime`
+  (`1..=600` submitted frames or up to `10_000 ms` of monotonic host or browser elapsed time), with
+  optional setting overrides, timed control actions (up to 32 actions), requested world readings, label
+  and pin (`fixed` in `thrum mcp` may also record from an attached paused session).
+- **Compare** (`thrum takes --compare` / `takes` with `operation: "compare"`): compares two retained
+  takes at a requested turn offset and fraction.
+- **Restore** (`thrum takes --restore` / `takes` with `operation: "restore"`): given a retained take
+  selector or a plain-text WP2 marker, resolves it offline, verifies that the game's current `rule_set`
+  matches the take's `rule_set` before stepping (refusing any mismatch with both rule-set identities
+  named), and replays from the retained start state, seed, settings and recording to the frame's
+  committed `newer_tick` paused on `offscreen` (`mac-metal`) or `chrome-webgpu`, returning the verified
+  committed tick, game tick, world digest, requested world readings and submitted `picture`. Because a
+  paused replay submits `fraction == 1.0`, restoring a marker from an interpolated `realtime` frame
+  (`fraction != 1.0`, `older_tick != newer_tick`) pauses at `newer_tick` and reports
+  `exact_fraction: false` alongside the marker's recorded `(older_tick, newer_tick, fraction)` so the
+  paused checkpoint is never mistaken for the marked mid-tick fraction, while offline marker resolution
+  returns the exact retained `FrameRecord` and picture.
+
+Alongside its view slot name and pixel `extent`, a frame record carries an optional comparable
+**[camera descriptor](../GLOSSARY.md#camera-descriptor)** for the submitted view (in 2D, the camera's
+world `centre` and `pixels_per_unit`; in 3D, the view's camera pose and projection once 3D scenes
+enter). Comparing two takes at a turn offset and fraction aligns their frames by turn tick offset from
+each take's `start_tick` (`older_tick - start_tick` and `newer_tick - start_tick`) and `fraction`, so
+two takes of the same turn align at step `k` even when a paused setting edit shifted `start_tick`: they
+are **[Paired](../GLOSSARY.md#paired-comparison)** and shown side by side at equal scale only when both
+takes supply that offset and fraction with known, matching camera descriptors (view slot, pose/centre,
+projection/scale and `extent`). When camera descriptors differ, when either frame lacks camera
+parameters, or when one take lacks that offset and fraction, the comparison marks them visibly
+**Unpaired** with the reason named and never pairs them as matched before-and-after stills.
 
 From the Review tab the designer copies the WP2 single-line marker for the frame on screen (whole-frame
 by default, or with relative point coordinates after clicking a spot on the frame) and downloads the
 take's recorded sequence as a self-contained archive (such as a stored `.zip`) holding the available
 lossless PNG frames in frame-index order and a JSON sequence manifest with the take identity, capture
 mode, frame records, camera descriptors, extents, picture hashes or unavailability, and `realtime`
-elapsed timestamps, span and omissions. Through `PLAY-REVIEW`'s CLI command and `thrum mcp` tool, a
-fresh session given a retained take or only a plain-text whole-frame marker resolves it offline, checks
-that the game's current `rule_set` matches the take's `rule_set` before stepping (refusing a mismatch
-with both rule-set identities named), and restores/replays from the retained start state, seed, settings
-and recording to the marker's committed tick on `offscreen` (`mac-metal`) or `chrome-webgpu`, returning
-the verified committed tick, world digest, requested world readings and submitted `picture`.
+elapsed timestamps, span and omissions.
 
 ### 4. Variants (WP4)
 
@@ -158,18 +188,22 @@ travel with the export.
 ## Range and proof
 
 The first range is [the vision's](../VISION.md#creative-development-after-v1): the six-tick steering turn
-of the 2D starter, then tick 12 of [`PLAYTEST`'s course](../PLAYTEST/DESIGN.md#the-course), recovered
-after a reconnect and after a failed edit. Store, marker, sequence-mode, camera-pairing, timeline-scrub
-and sequence-archive behaviour is proved by CPU tests in `thrum-review`. What crosses the tool is proved
-by a session that ends and another that starts: WP3 proves `T2-CAPTURE` `fixed` playback and `realtime`
-capture, paired versus unpaired camera comparison at tick 12 across two `helm.steering` values and a
-changed camera, and cross-session recovery of the tick-12 course overshoot, world digest and submitted
-`picture` from a copied whole-frame marker alone (with no screenshot or object pick, and across a refused
-save and a rule-set mismatch check) on both `mac-metal` (`offscreen`) and `chrome-webgpu` using isolated
-scratch copies of `examples/helm-course`. The browser Review tab is a user journey a reviewer walks in
-Chrome across empty store, missing picture, refused save, narrow (`760 px`) resize, play/pause/scrub,
-`Fixed playback` versus `Realtime capture`, `Paired` versus `Unpaired` stills, sequence download and
-marker copy. 3D diagnosis (WP8) waits for the observations `GAME-SDK` WP94 to WP96 need.
+of the 2D starter, then step 12 (turn offset `12`, [game's tick](../GLOSSARY.md#games-tick) `12`,
+`CourseState.tick == 12`, committed tick `T_start + 12`) of [`PLAYTEST`'s course](../PLAYTEST/DESIGN.md#the-course),
+recovered after a reconnect and after a failed edit. Store, marker, sequence-mode, camera-pairing,
+timeline-scrub, mid-tick restore metadata and sequence-archive behaviour is proved by CPU tests in
+`thrum-review`. What crosses the tool is proved by a session that ends and another that starts: WP3
+proves recording `fixed` playback and `realtime` capture takes through `thrum takes` and `thrum mcp`,
+paired versus unpaired camera comparison at turn offset `12` across baseline `helm.steering = 1.0`, a
+lower candidate setting (`0.8`) and a changed camera, and cross-session recovery of the step-12 course
+overshoot (matching `examples/helm-course`'s 12-step headless trial on `seed = 0`), world digest and
+submitted `picture` from a copied whole-frame marker alone (with no screenshot or object pick, and
+across a refused save, an interpolated-marker check and a rule-set mismatch check) on both `mac-metal`
+(`offscreen`) and `chrome-webgpu` using isolated scratch copies of `examples/helm-course`. The browser
+Review tab is a user journey a reviewer walks in Chrome across empty store, missing picture, refused
+save, narrow (`760 px`) resize, play/pause/scrub, `Fixed playback` versus `Realtime capture`, `Paired`
+versus `Unpaired` stills, sequence download and marker copy. 3D diagnosis (WP8) waits for the
+observations `GAME-SDK` WP94 to WP96 need.
 
 ## Interfaces
 
@@ -177,7 +211,7 @@ marker copy. 3D diagnosis (WP8) waits for the observations `GAME-SDK` WP94 to WP
 
 | Interface | To | What it is |
 |---|---|---|
-| **Takes, sequences, comparisons and restore** | `PLAYTEST`, `BENCHMARKS`, `LIGHTING`, designers, agents | Mechanisms 1 and 3: retained takes, `fixed` and `realtime` sequences, paired/unpaired still comparisons, sequence downloads, cross-session tick restore, and the browser Review tab |
+| **Takes, sequences, comparisons and restore** | `PLAYTEST`, `BENCHMARKS`, `LIGHTING`, designers, agents | Mechanisms 1 and 3: retained takes, agent-facing `fixed` and `realtime` recording, paired/unpaired still comparisons, sequence downloads, cross-session tick restore, and the browser Review tab |
 | **Markers** | Designers, agents, `PLAYTEST`, `BENCHMARKS` | Mechanism 2: the text, offline resolution, and marker-driven restore |
 | **Variants** | Agents, `PLAYTEST`, `BENCHMARKS` | Mechanism 4 |
 

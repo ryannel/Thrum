@@ -2425,3 +2425,63 @@ non-sensor pair whose total solved normal impulse across the pair exceeds the re
 - **Source** — the field's term (Box2D's contact events, Unity's collision and trigger callbacks).
 
 Proposed: the planner chose the name.
+
+### Sampled still
+
+One of the selected paused committed-tick pictures (`older_tick == newer_tick`, `fraction == 1.0`) kept by
+an experiment or [take](#take) at chosen offsets such as `[0, 3, 6, 12]`, shown as discrete checkpoints and
+never played back as continuous motion. Defined in
+[PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#3-seeing-it-wp3).
+
+- **Source** — the planner, distinguishing sparse experiment stills from recorded motion takes.
+
+Proposed: the planner chose the name.
+
+### Fixed playback
+
+A [take](#take)'s deterministic one-frame-per-tick motion sequence (`fixed`), recorded by stepping a paused
+development session one committed tick per submitted picture over a contiguous span `T_start..=T_end`
+(`T_start >= 1`, `older_tick == newer_tick == T`, `fraction == 1.0`, zero omitted ticks). It plays back at
+the game's simulated tick rate with no runtime pacing claim, and is distinct from `T2-CAPTURE`'s unpaused
+`--capture-fixed` proof-harness flag, which interpolates on an active clock. Defined in
+[PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#3-seeing-it-wp3).
+
+- **Source** — the brief's "fixed playback" (R3).
+
+Proposed: the planner took the brief's name and narrowed it to paused one-frame-per-tick turn capture.
+
+### Realtime capture
+
+A [take](#take)'s elapsed-time motion sequence (`realtime`), recorded from `T2-CAPTURE`'s submitted-output
+tap while the world runs on monotonic host or browser elapsed time, keeping each frame's elapsed timestamp,
+`older_tick`, `newer_tick` and interpolation `fraction` alongside the total elapsed span, submitted frame
+count and omitted opportunities. Playback holds across real gaps without claiming physical display swaps or
+panel refresh. Defined in [PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#3-seeing-it-wp3).
+
+- **Source** — `T2-CAPTURE` and the brief's "realtime capture" (R3).
+
+Proposed: the planner carried the name into `PLAY-REVIEW`.
+
+### Camera descriptor
+
+The comparable view parameters stored on a [take](#take)'s frame record beside the view slot name and pixel
+extent — in 2D, the camera's world `centre` and `pixels_per_unit`; in 3D, the camera's pose and projection
+— used to decide whether two frames share the same framing for a [paired comparison](#paired-comparison).
+Defined in [PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#3-seeing-it-wp3).
+
+- **Source** — the planner.
+
+Proposed: the planner chose the name.
+
+### Paired comparison
+
+The result of aligning two [takes](#take) at the same turn tick offset and fraction: **Paired** (shown side
+by side at equal scale) when both takes supply that offset and fraction with known, matching
+[camera descriptors](#camera-descriptor) and pixel extents, and **Unpaired** (never shown as matched
+before-and-after stills, with the reason named) whenever a camera parameter or extent differs, camera
+parameters are absent, or one take lacks that moment. Defined in
+[PLAY-REVIEW's design](PLAY-REVIEW/DESIGN.md#3-seeing-it-wp3).
+
+- **Source** — the brief's "compare matched stills" and "Keep mismatched cameras visibly unpaired" (R3).
+
+Proposed: the planner chose the names (`Paired` and `Unpaired`).
