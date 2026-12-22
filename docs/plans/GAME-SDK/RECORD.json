@@ -6827,12 +6827,12 @@
       }
     },
     "WP148": {
-      "definitions": "b8360884dbe27a590ef4a23bccd4379ad1789b5a7df3fefb4533a7e621063a76",
+      "definitions": "950fef1d1c7f32f6f72814210fda726533f756b65184574a249fd7e0d8608c6c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Plan one small work package, ahead of GAME-SDK's other waiting work, that finds and fixes an intermittent hang behind th",
-        "at": "2026-12-22T02:15:35Z"
+        "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix ",
+        "at": "2026-12-22T03:06:28Z"
       }
     }
   },
@@ -7165,11 +7165,15 @@
     {
       "task": "Plan one small work package, ahead of GAME-SDK's other waiting work, that finds and fixes an intermittent hang behind the test thrum-cli::it change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh (tools/thrum-cli/tests/change_and_see.rs).\n\nWhy: it is the test that most often stops the main-branch check `workspace-tests`, and the failure looks like a hang and not slowness. It finishes in 1 to 3.4 s when it passes. On 21 December (df8b17c77) and 22 December (2978451d7) it was stopped at 10 s beside other tests and then again at 30 s when run alone, with 10 to 14 runnable threads on 14 processors, and passed in 1.6 s and 3.4 s on the next attempt of the same commit. On 20 December it stopped at 10 s beside others twice (fcf334e3d, dc8b7adfd). The logs are in /Users/ryannel/Workspace/thrum/.git/orchestrate/main-checks/workspace-tests/logs. GAME-SDK WP92 and WP104 last changed the test.\n\nNot known: whether the wait that never ends is in the test's stand-in host and compiler, or in the change-and-see path a game maker uses. That decides how much it matters, so the work package has to establish it. If the product can hang, the fix belongs in the product, with a test that reproduces the order of events every time. Raising the time limit or retrying is not a fix.\n\nKeep it to one work package a low-effort builder can finish in one session, and leave the module's other work as it is.",
       "at": "2026-12-22T02:15:35Z"
+    },
+    {
+      "task": "The design review of GAME-SDK at .orchestrate/evidence/GAME-SDK/design-review.md asked for changes, with its 1 Must Fix findings.",
+      "at": "2026-12-22T03:06:28Z"
     }
   ],
   "planner": {
     "host": "antigravity",
-    "at": "2026-12-22T02:15:35Z"
+    "at": "2026-12-22T03:06:28Z"
   },
   "design_history": [
     {
