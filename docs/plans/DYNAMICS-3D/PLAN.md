@@ -26,11 +26,11 @@ Brief label H10. `SIM-2D` WP10's trial is the pattern: its two programs and sket
 
 ## WP3 Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass
 
-Brief label H4. WP1 left the selected rules-profile kernel in `crates/thrum-dynamics3d` (currently spheres and unturned/turned single cuboids without capsules, compound parts or damping, and with grown bounding spheres in `BodyStep`'s internal `ColliderIndex`), and `crates/thrum-dynamics3d/tests/trial.rs` remains in `./dev check`. Replace the bounding-sphere stand-in in the tick-start `ColliderIndex` with every body's exact placed `SIM-3D` part shapes under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), while leaving `Shape`, `Collider`, `ColliderIndex` and every existing retained vector in `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched (`SIM-3D` owns those files). Build `DYNAMICS-3D`'s own three-target runner and `scripts/dynamics3d_conformance.py` after `examples/deformables-run` and `scripts/sim3d_conformance.py`, taking `chrome` and `simulator` inside the script around execution alone and timing only the warmed step loop for cost rows.
+Brief label H4. WP1 left the selected rules-profile kernel in `crates/thrum-dynamics3d` (currently spheres and unturned/turned single cuboids without capsules, compound parts or damping, and with grown bounding spheres in `BodyStep`'s internal `ColliderIndex`), and `crates/thrum-dynamics3d/tests/trial.rs` remains in `./dev check`. Replace the bounding-sphere stand-in in the tick-start `ColliderIndex` with every body's exact placed `SIM-3D` part shapes under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), while leaving `Shape`, `Collider`, `ColliderIndex` and every existing retained vector in `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched (`SIM-3D` owns those files). Keep WP3.2's kinematic translation check near the origin so 32-bit `f32` position updates fit `2^-16` m. Build `DYNAMICS-3D`'s own three-target runner and `scripts/dynamics3d_conformance.py` after `examples/deformables-run` and `scripts/sim3d_conformance.py`, taking `chrome` and `simulator` inside the script around execution alone and timing only the warmed step loop for cost rows.
 
 ## WP4 Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went
 
-Brief label H5. Add the four-point local-frame contact manifold with deterministic `u32` feature keys to `crates/thrum-sim3d` additively under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), leaving `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched, and extend `scripts/dynamics3d_conformance.py` with the `manifold` vectors and `wp4` trace and cost cases. `crates/thrum-sim2d/src/bodies/` shows feature-keyed soft-step warm starts, sub-step point alternation and `Begin`, `Pressed` and `End` reporting, while `FixedLevel::visit_primitives` in `crates/thrum-sim3d/src/fixed.rs` visits fixed boxes, mesh triangles and heightfield cells. Keep sleeping islands for WP5 so WP4's ten-second rest is proved on awake bodies.
+Brief label H5. Add the four-point local-frame contact manifold with deterministic `u32` feature identities to `crates/thrum-sim3d` additively under [ruling 2](../ARCHITECTURE.md#seam-rulings-for-track-15), leaving `examples/sim3d-run` and `scripts/sim3d_conformance.py` untouched, and extend `scripts/dynamics3d_conformance.py` with the `manifold` vectors and `wp4` trace and cost cases. `crates/thrum-sim2d/src/bodies/` shows feature-matched soft-step warm starts, sub-step point alternation and `Begin`, `Pressed` and `End` reporting with `point`, `normal`, `speed` and `impulse`, while `FixedLevel::visit_primitives` in `crates/thrum-sim3d/src/fixed.rs` visits fixed boxes, mesh triangles and heightfield cells. Keep solver warm starts per part and level primitive in `Contacts`, while aggregating contact and sensor events per interacting pair `(body_a, Some(body_b))` or `(body_a, None)` for `FixedLevel`. Keep sleeping islands for WP5 so WP4's ten-second rest is proved on awake bodies.
 
 ## WP5 A stack of crates settles, sleeps, wakes on an impact and replays the same from a save taken in contact
 
@@ -42,11 +42,11 @@ Brief label H11. After `DYNAMICS-3D` WP5, `DYNAMICS-3D` WP2.
 
 ## WP7 A thin panel stops a fast ball and a turning blade, and the workshop replays a fast shot at the stack from a save
 
-Brief label H7. After `DYNAMICS-3D` WP4.
+Brief label H7. After `DYNAMICS-3D` WP6.
 
 ## WP8 Doors, hanging loads and motors turn on joints, a link breaks once and the workshop exposes live hinge limits to rules and inspection
 
-Brief label H8. After `DYNAMICS-3D` WP4.
+Brief label H8. After `DYNAMICS-3D` WP6.
 
 ## WP9 A character grabs a crate, carries it through a doorway and lets go with its momentum
 

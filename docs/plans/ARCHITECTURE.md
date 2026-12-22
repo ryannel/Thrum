@@ -5089,8 +5089,8 @@ lifts a hold, publishes content or changes [the V1 exit](VISION.md#the-milestone
 ### Where each candidate goes (track 15)
 
 All 132 draft labels of the brief, in its order. **Items**: the work package has done-when items now
-(19). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
-its items when its stretch comes (74). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
+(21). **Heading**: it is named in its module's plan with an ID that will not change, and a planner writes
+its items when its stretch comes (72). **Named in the design**: `GAME-SDK`'s plan file is at its size limit,
 so [its design's table](GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147) names these with IDs
 that will not change, and a planner adds each heading with its items (27). **Heading that stood**: an
 existing heading already covered it (5).
@@ -5242,11 +5242,11 @@ queue sets the order. When adding items, put cross-module prerequisites in `depe
 | H1 | A marked failure of the 2D stack is replayed with the friction changed | `GAME-SDK` WP124 | Named in the design | `SIM-2D` WP13, `PLAY-REVIEW` WP2 |
 | H2 | A character grabs a crate, carries it through a doorway and lets go with its momentum | `DYNAMICS-3D` WP9 | Heading | `SIM-3D` WP8, `DYNAMICS-3D` WP6 |
 | H3 | A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured | `DYNAMICS-3D` WP1 | Items | `SIM-3D` WP2 |
-| H4 | Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass | `DYNAMICS-3D` WP3 | Heading | `DYNAMICS-3D` WP1, `SIM-3D` WP3 |
-| H5 | Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went | `DYNAMICS-3D` WP4 | Heading | `DYNAMICS-3D` WP3 |
+| H4 | Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass | `DYNAMICS-3D` WP3 | Items | `DYNAMICS-3D` WP1, `SIM-3D` WP3 |
+| H5 | Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went | `DYNAMICS-3D` WP4 | Items | `DYNAMICS-3D` WP3 |
 | H6 | A stack of crates settles, sleeps, wakes on an impact and replays the same from a save taken in contact | `DYNAMICS-3D` WP5 | Heading | `DYNAMICS-3D` WP4 |
-| H7 | A fast ball and a swung blade are stopped by a thin panel | `DYNAMICS-3D` WP7 | Heading | `DYNAMICS-3D` WP4 |
-| H8 | Doors, hanging loads and motors turn on joints with limits, and a link breaks once | `DYNAMICS-3D` WP8 | Heading | `DYNAMICS-3D` WP4 |
+| H7 | A fast ball and a swung blade are stopped by a thin panel | `DYNAMICS-3D` WP7 | Heading | `DYNAMICS-3D` WP6 |
+| H8 | Doors, hanging loads and motors turn on joints with limits, and a link breaks once | `DYNAMICS-3D` WP8 | Heading | `DYNAMICS-3D` WP6 |
 | H9 | A character pushes a crate, rides a moving floor and steps off | `SIM-3D` WP8 | Heading | `DYNAMICS-3D` WP4, `SIM-3D` WP4 |
 | H10 | Two small programs try the proposed 3D body calls | `DYNAMICS-3D` WP2 | Items | `DYNAMICS-3D` WP1 |
 | H11 | A 3D workshop opens through the SDK: push a stack, read its contacts and replay the first fall, with no window, on the Mac and in Chrome | `DYNAMICS-3D` WP6 | Heading | `DYNAMICS-3D` WP5, `DYNAMICS-3D` WP2 |

@@ -2386,3 +2386,41 @@ stage, with the load on the machine beside it. Defined in
 - **Source** — the planner.
 
 Proposed: the planner chose the name.
+
+### Contact manifold
+
+The small set of shared contact points (up to two in 2D, up to four in 3D) and one outward normal between
+two touching shapes or a shape and a primitive of the [fixed collision](#fixed-collision), matched from
+tick to tick by feature identities so the solver can warm-start their impulses. A body with a
+[compound shape](#compound-shape) or a mesh of many triangles can hold several contact manifolds in world
+state while reporting one [contact event](#contact-event) for the interacting pair. Defined in
+[DYNAMICS-3D's design](DYNAMICS-3D/DESIGN.md#3-bodies-the-step-and-contacts-wp3-to-wp5).
+
+- **Source** — the field's standard term (Box2D, Jolt, PhysX).
+
+Proposed: the planner chose the field's term ("manifold" where collision is already the subject).
+
+### Compound shape
+
+A rigid body's collision shape made of several simple parts (spheres, capsules or cuboids), each carrying
+a stable part identity and a local offset and turn in the body's frame, moving together with one composite
+mass, centre of mass and inertia tensor. Defined in
+[DYNAMICS-3D's design](DYNAMICS-3D/DESIGN.md#3-bodies-the-step-and-contacts-wp3-to-wp5).
+
+- **Source** — the field's standard term (Jolt's `CompoundShape`, Bullet's `btCompoundShape`, Unity's compound collider).
+
+Proposed: the planner chose the field's term ("compound" or "compound body" for a body carrying one).
+
+### Contact event
+
+What the [physics step](#physics-step) reports to rules for an interacting pair — two bodies, or one body
+and the [fixed collision](#fixed-collision) — never for an individual part or triangle: `Begin` (`Began`
+in the game SDK) on the pair's first touching tick, `Pressed` on each touching tick of a non-sensor pair
+whose total solved normal impulse across the pair exceeds the report threshold, and `End` (`Ended`) when
+the pair's last touch separates or an endpoint is removed. Defined in
+[SIM-2D's design](SIM-2D/DESIGN.md#how-bodies-work) and
+[DYNAMICS-3D's design](DYNAMICS-3D/DESIGN.md#3-bodies-the-step-and-contacts-wp3-to-wp5).
+
+- **Source** — the field's term (Box2D's contact events, Unity's collision and trigger callbacks).
+
+Proposed: the planner chose the name.

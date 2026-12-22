@@ -134,16 +134,21 @@ Built in the `thrum-dynamics3d` rules-profile kernel selected by WP1, with addit
 contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15):
 
 - **A body** is static, kinematic or dynamic, with one shape (`Sphere`, `Capsule` or `Cuboid`) or a
-  compound of several parts, each carrying a stable `u32` part identity, a local offset and a local
-  unit turn in the body's frame. Under ruling 2, `thrum-sim3d` places a body's parts into world
-  `Shape`s in ascending part-identity order and maps ascending `ColliderIndex` slots back to
-  `(body, part)` without changing `Shape`, `Collider`, `ColliderIndex` or any existing retained
-  `SIM-3D` vector. A dynamic body has a mass, a centre of mass and a symmetric 3×3 inertia tensor
-  about that centre of mass — combined from its parts and a positive density by rotation and the
-  parallel-axis theorem, or given directly — together with linear and angular velocity, non-negative
-  linear and angular damping, non-negative friction, bounce (`restitution` in `[0, 1]`) and a share
-  of gravity. Invalid mass, density, inertia, damping, friction, bounce, shape sizes or pose are
-  refused by name on construction or before the step mutates state.
+  [compound shape](../GLOSSARY.md#compound-shape) of several parts, each carrying a stable `u32`
+  part identity, a local offset and a local unit turn in the body's frame. Under ruling 2,
+  `thrum-sim3d` places a body's parts into world `Shape`s in ascending part-identity order and maps
+  ascending `ColliderIndex` slots back to `(body, part)` without changing `Shape`, `Collider`,
+  `ColliderIndex` or any existing retained `SIM-3D` vector. A dynamic body has a mass, a centre of
+  mass and a symmetric 3×3 inertia tensor about that centre of mass — combined from its parts and a
+  positive density by rotation and the parallel-axis theorem, or given directly — together with
+  linear and angular velocity, non-negative linear and angular damping, non-negative friction,
+  bounce (`restitution` in `[0, 1]`) and a share of gravity. Torque-free spin omits the gyroscopic
+  `ω × (I ω)` term, as Jolt and PhysX do by default, keeping fast asymmetric spin unconditionally
+  stable across sub-steps. WP6 adds world-axis rotation locks on a validated dynamic body —
+  `upright` (pitch and roll locked, yaw about Y free) and `lock_rotation` (all three axes locked) —
+  applied by zeroing locked world angular components and inverse-inertia projections while `Mass`
+  still requires a positive-definite tensor. Invalid mass, density, inertia, damping, friction,
+  bounce, shape sizes or pose are refused by name on construction or before the step mutates state.
 - **The step is one function, placed by the game as a rule** in its written order, so forces applied before
   it act in the same tick and contacts are read after it ([C03](../../design/CONTRACTS.md#c03-authority-and-interaction-ordering--w1-and-p3p4p6)).
   It registers every body's exact placed `SIM-3D` part shapes in the tick-start `ColliderIndex` (so
@@ -151,30 +156,43 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   finds candidate body-body pairs by querying that index with motion- and margin-widened boxes clipped
   to the query domain, visits any supplied `FixedLevel` on the selected layers through
   `FixedLevel::visit_primitives`, and solves active constraints in canonical identity order.
-- **A touching pair's contact is world state**: up to four points from `thrum-sim3d`'s additive
-  local-frame manifold routine (`Sphere`, `Capsule` and `Cuboid` against each other and against
-  `Triangle` and `FixedPrimitive`), with the normal and tangent impulses the solver left on them,
-  matched from tick to tick by deterministic `u32` feature keys. Across coplanar or adjacent mesh and
-  heightfield triangles, internal edge normals are clamped so a sliding or rolling body crosses cell
-  and triangle seams without a spurious kick. `Contacts` encodes both body-body
-  `((StableId, part_a), (StableId, part_b))` and body-level `((StableId, part), (piece, triangle))`
-  entries in canonical fixed-width key order with no `usize`. The collider index stays derived.
+- **[Contact manifolds](../GLOSSARY.md#contact-manifold) in `Contacts` are world state**, kept per
+  touching or speculative sub-shape pair: `((StableId, part_a), (StableId, part_b))` with `a < b`
+  for two bodies (parts of one body never collide with each other), and
+  `((StableId, part), (piece, primitive))` for a body part against a `FixedLevel` box or triangle,
+  encoded in canonical fixed-width key order with no `usize`. Each entry holds up to four points
+  from `thrum-sim3d`'s additive local-frame manifold routine (`Sphere`, `Capsule` and `Cuboid`
+  against each other and against `Triangle` and `FixedPrimitive`), matched from tick to tick by
+  deterministic `u32` feature identities, with the cached normal and tangent impulses that
+  warm-start the next solve and the tick's solved normal impulse (read per struck part by WP12).
+  Across coplanar or adjacent mesh and heightfield triangles, internal edge normals are clamped so
+  a sliding or rolling body crosses cell and triangle seams without a spurious kick. The collider
+  index stays derived.
 - **Islands.** Bodies joined by contacts or joints form an island. Islands are independent, so they are the
   unit of sleep and the unit a parallel recipe may split by. An island sleeps whole and wakes whole, on a
   touch from an awake body, on a rule's call or when what it rests on moves. Any parallel or accelerated
   recipe is compared with the serial result and promoted only by a measured win, under
   [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
-- **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) against
-  non-static bodies, add no solver constraint and never push. Active sensor overlaps are kept in
-  `Contacts` so a restore while overlapping does not emit a second entry; a sensor emits `Begin` on
-  entry and `End` on exit or removal, and never `Pressed`.
-- **Contact events** are the tick's events, in canonical pair order (`Begin`, `Pressed`, `End` within
-  a pair): one when a pair begins to touch, one for each touching tick of a non-sensor pair whose
-  solved normal impulse exceeds the non-negative `report_threshold`, and one when touching ends or an
-  endpoint is removed. Each carries a deterministic identity derived from the tick, canonical endpoint
-  key and event kind, so a replay, a correction or a skipped frame emits it once.
-- **Capacity.** A world that would exceed a declared limit of bodies, pairs, contacts or events
-  refuses the step or addition by name and commits no partial state.
+- **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) across
+  part pairs against non-static bodies, add no solver constraint and never push. Active sensor
+  overlaps are kept in `Contacts` so a restore while overlapping does not emit a second entry.
+  Sensor events follow the body pair `(a, Some(b))` with `a < b`, never an individual part: `Begin`
+  on the first tick any part pair overlaps, `End` on the tick the last overlapping part pair
+  separates or an endpoint is removed, and never `Pressed`.
+- **[Contact events](../GLOSSARY.md#contact-event)** are reported per interacting pair — two bodies
+  `(a, Some(b))` with `a < b`, or one body and the fixed level `(a, None)` — never per part, level
+  piece or triangle. A pair is touching in a tick when at least one of its part-part or
+  part-primitive entries touches (or has exact `SIM-3D` overlap for a sensor pair). Events emit in
+  canonical `(a, b)` pair order, and `Begin`, `Pressed`, `End` within a pair: one `Begin` on the
+  first tick the pair touches, one `Pressed` on each touching tick of a non-sensor pair whose total
+  solved normal impulse summed across all touching entries of that pair exceeds the non-negative
+  `report_threshold`, and one `End` when the pair's last touch separates or an endpoint is removed.
+  Each event carries a deterministic identity derived from `(tick, (a, b), kind)` — so a replay, a
+  correction or a skipped frame emits it once — together with `a`, `b`, a world contact `point`,
+  the unit `normal` from `a` toward `b` (or into `FixedLevel`), the non-negative approach `speed`
+  along `normal`, and the pair's total normal `impulse` (`0` for sensors and `End`).
+- **Capacity.** A world that would exceed a declared limit of bodies, pairs, contacts, joints or
+  events refuses the step or addition by name and commits no partial state.
 - **A lower visual quality changes no contact.** Quality settings reach drawing only.
 
 ### 4. Fast bodies (WP7)
@@ -211,7 +229,10 @@ A joint is one more row of the solver between two bodies' local frames: fixed, b
 swing-and-twist with a cone and a twist range. A limit, a drive toward a position or a speed and a break
 threshold are values on the joint. A broken joint emits one event and is removed in the same tick.
 `ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16) names
-these kinds, so the names are fixed here: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`.
+these kinds, so the names are fixed here: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`. Jointed
+body pairs do not collide unless collision is enabled on the joint, and the world's joint state also
+holds explicit excluded `(StableId, StableId)` body pairs in canonical order for a ragdoll rig's
+non-colliding solids, skipped before contact and sensor generation.
 
 ### 6. Vehicles (WP10 and WP11)
 
@@ -228,13 +249,15 @@ part keeps its cooked piece identity, so each impact point names the piece it st
 names the pieces fixed to the world, such as the wall's foundation. These anchors and the broken bonds
 are world state.
 
-Sum the solved normal impact impulses per struck piece. Divide each sum among only its intact incident
+Sum the tick's solved normal impact impulses per struck piece from `Contacts`' part-level entries
+(not from the aggregated pair event). Divide each sum among only its intact incident
 bonds in proportion to their shared areas. Add contributions from both ends in identity order and break
 together the bonds whose load exceeds their strength. Use the graph before that impact for the division.
 After each break batch follow surviving bonds from the anchors. Pieces still connected to an anchor stay
 fixed. Each unsupported connected group becomes a dynamic body and can break again. Replace collision
-atomically in the step, emit one event per broken bond and preserve linear and angular momentum through
-the split. Account for the support reaction on a fixed wall.
+atomically in the step, emit one event per broken bond and preserve instantaneous linear and angular
+momentum across the split (between impacts, free fragments spin under §3's torque-free rule). Account
+for the support reaction on a fixed wall.
 
 On the same wall with equal bonds, a weak hit leaves it intact. Equal strong hits on matching left and
 right pieces in separate runs open holes at the respective strikes while the supported side stands.
@@ -245,12 +268,13 @@ A later hit severing the last path to the foundation drops the group above it.
 The names a game writes are `GAME-SDK`'s, and these work packages add them in `crates/thrum` under
 [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), as `SIM-2D` WP13 added the 2D ones.
 WP2 tries the calls first, in two small programs against a signature sketch, and a planner writes WP6's
-items from what it finds. The starting proposal is the 2D names with a 3: `Body3d`, the entity's
-`Collider3d` as its shape, `Physics3d` with `scene.physics3d(..)`, `Contact3d`, `Joint3d`, and the step as
-a rule the scene names. The rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry
-over: the SDK keeps no body state of its own, a body moves its entity, a rule's write to a transform moves
-the body, a scene that does not name the step does no body work, and in a match no dynamic body is run
-ahead until `SESSION`'s H27 qualifies it.
+items from what it finds. The starting proposal is the 2D names with a 3: `Body3d` (including WP6's
+`.upright()` and `.lock_rotation()`), the entity's `Collider3d` as its shape, `Physics3d` with
+`scene.physics3d(..)`, `Contact3d`, `Joint3d`, and `physics3d::step` as a rule the scene names. The
+rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no body
+state of its own, a body moves its entity, a rule's write to a transform moves the body, a scene that
+does not name the step does no body work, and in a match no dynamic body is run ahead until `SESSION`'s
+H27 qualifies it.
 
 **One workshop in three stages.** Keep primitive geometry, a fixed camera and the same SDK rules and
 inputs headlessly, on the Mac and in Chrome. Game code and the inspection tool read the same named tick.
