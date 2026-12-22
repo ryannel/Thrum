@@ -2583,7 +2583,7 @@
     {
       "id": "WP106",
       "name": "A frame function draws with a rule's numbers, and a colour is written as an art tool gives it",
-      "status": "in_progress",
+      "status": "done",
       "quality_bar": "Godot and Unity, where a script draws with the number its logic holds, and Bevy's Color::srgb and Srgba::hex. One call, with no arithmetic in the game. The story game's ENGINE-FEEDBACK entry 12, the systems game's entries 2, 5 and 9 and the swarm game's E1 say what was met.",
       "items": [
         {
