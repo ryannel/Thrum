@@ -22,6 +22,7 @@ BOXES = {
     "stem": (0.045, 1.45, 0.045),
     "cloth-post": (0.06, 2.15, 0.06),
     "cloth-bar": (1.36, 0.06, 0.06),
+    "lamp-post": (0.12, 2.42, 0.12),
 }
 
 
@@ -173,12 +174,42 @@ def leaf_cluster():
     write("leaf-cluster", positions, normals, uvs, indices)
 
 
+def sphere(name, radius=0.45, rings=20, sectors=32):
+    positions, normals, uvs, indices = [], [], [], []
+    for r in range(rings + 1):
+        v = r / rings
+        theta = v * math.pi
+        sin_t, cos_t = math.sin(theta), math.cos(theta)
+        for s in range(sectors + 1):
+            u = s / sectors
+            phi = u * 2.0 * math.pi
+            nx = sin_t * math.cos(phi)
+            ny = cos_t
+            nz = sin_t * math.sin(phi)
+            positions.append((nx * radius, ny * radius + radius, nz * radius))
+            normals.append((nx, ny, nz))
+            uvs.append((u, v))
+    stride = sectors + 1
+    for r in range(rings):
+        for s in range(sectors):
+            a = r * stride + s
+            b = a + 1
+            c = (r + 1) * stride + s
+            d = c + 1
+            if r != 0:
+                indices.extend([a, b, c])
+            if r != rings - 1:
+                indices.extend([b, d, c])
+    write(name, positions, normals, uvs, indices)
+
+
 def main():
     for name, size in BOXES.items():
         box(name, size)
     leaf_card()
     cloth_panel()
     leaf_cluster()
+    sphere("metal-sphere")
     write("ground", [(-400, 0, 400), (400, 0, 400), (400, 0, -400), (-400, 0, -400)],
           [(0, 1, 0)] * 4, [(0, 0), (1, 0), (1, 1), (0, 1)], [0, 1, 2, 0, 2, 3])
 

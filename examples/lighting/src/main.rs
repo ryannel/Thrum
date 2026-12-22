@@ -1,6 +1,8 @@
 //! Run the lighting example with `./dev scene examples/lighting`.
 
 #[cfg(target_os = "macos")]
+mod bloom_inspect;
+#[cfg(target_os = "macos")]
 mod inspection;
 
 #[cfg_attr(
@@ -11,6 +13,22 @@ mod inspection;
     )
 )]
 fn main() {
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_BLOOM_INSPECT") {
+        if let Err(error) = bloom_inspect::run_inspect(std::path::Path::new(&path)) {
+            eprintln!("bloom inspection: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_BLOOM_COST") {
+        if let Err(error) = bloom_inspect::run_cost(std::path::Path::new(&path)) {
+            eprintln!("bloom cost: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT") {
         if let Err(error) = inspection::run(std::path::Path::new(&path)) {
@@ -65,11 +83,19 @@ fn main() {
                     ));
                 }
             };
-            lighting_scene::build_with_options(lighting_scene::SceneOptions {
-                indirect: mode,
-                transmission,
-                stand: false,
-            })
+            #[cfg(target_arch = "wasm32")]
+            let bloom_val = thrum_app::sky::browser_query_param("bloom");
+            #[cfg(not(target_arch = "wasm32"))]
+            let bloom_val = std::env::var("THRUM_LIGHTING_BLOOM").ok();
+            let bloom = matches!(bloom_val.as_deref(), Some("1" | "on" | "true"));
+            lighting_scene::build_with_options_and_bloom(
+                lighting_scene::SceneOptions {
+                    indirect: mode,
+                    transmission,
+                    stand: false,
+                },
+                bloom,
+            )
             .map_err(thrum_app::sky::SkyBuildError::Scene)
         },
     );

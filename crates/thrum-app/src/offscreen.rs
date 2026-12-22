@@ -278,6 +278,12 @@ impl<G: Game> Offscreen<G> {
         self.origin
     }
 
+    /// The offscreen surface texture drawn by the presenter.
+    #[must_use]
+    pub fn surface_texture(&self) -> &wgpu::Texture {
+        &self.output
+    }
+
     /// The prepared game.
     pub fn game(&self) -> &G {
         &self.game

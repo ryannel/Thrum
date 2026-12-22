@@ -323,6 +323,8 @@ pub async fn create_browser_game(
                 thrum_app::sky::browser_query_param("gi").as_deref(),
             )
             .map_err(js_error)?,
+            camera_chain: browser_camera_bloom().map_err(js_error)?.0,
+            camera_effects: browser_camera_bloom().map_err(js_error)?.1,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
             } else {
@@ -873,6 +875,8 @@ pub async fn create_route_game(
                 thrum_app::sky::browser_query_param("gi").as_deref(),
             )
             .map_err(js_error)?,
+            camera_chain: browser_camera_bloom().map_err(js_error)?.0,
+            camera_effects: browser_camera_bloom().map_err(js_error)?.1,
             valley_stars,
             reconstruction: if reconstruction.unwrap_or(false) {
                 GameReconstruction::Taau
@@ -2673,4 +2677,38 @@ pub async fn qualify_lent_products(origin: String) -> Result<String, JsValue> {
     Box::pin(crate::lent::browser::run(origin))
         .await
         .map_err(js_error)
+}
+
+fn browser_camera_bloom() -> Result<
+    (
+        thrum_render::capabilities::CameraChainRequest,
+        thrum_render::capabilities::CameraEffects,
+    ),
+    String,
+> {
+    let Some(raw) = thrum_app::sky::browser_query_param("bloom") else {
+        return Ok((
+            thrum_render::capabilities::CameraChainRequest::NONE,
+            thrum_render::capabilities::CameraEffects::default(),
+        ));
+    };
+    if raw == "off" || raw == "0" {
+        return Ok((
+            thrum_render::capabilities::CameraChainRequest::NONE,
+            thrum_render::capabilities::CameraEffects::default(),
+        ));
+    }
+    let intensity: f32 = if raw == "on" || raw == "1" {
+        0.05
+    } else {
+        raw.parse()
+            .map_err(|_| format!("query param bloom must be off, on or a float, got {raw}"))?
+    };
+    let effects = thrum_render::capabilities::CameraEffects::default()
+        .with_bloom_intensity(intensity)
+        .map_err(|error| error.to_string())?;
+    Ok((
+        thrum_render::capabilities::CameraChainRequest::NONE.with_bloom(),
+        effects,
+    ))
 }

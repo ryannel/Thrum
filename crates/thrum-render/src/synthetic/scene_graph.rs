@@ -885,6 +885,22 @@ impl super::SyntheticTargetInputs {
             graph.dependency(pre_tone_last, reflection_pass)?;
             pre_tone_last = reflection_pass;
         }
+        let mut pre_tone = pre_tone;
+        let bloom = if self.bloom.is_some() {
+            let bloom = super::camera_bloom::BloomResources::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                &pre_tone.colour,
+                pre_tone_last,
+                pre_tone.extent,
+            )?;
+            pre_tone.colour = bloom.output.clone();
+            pre_tone_last = bloom.composite_pass;
+            Some(bloom)
+        } else {
+            None
+        };
         let edr_surface = profile.is_some_and(|p| p.format == wgpu::TextureFormat::Rgba16Float);
         // The float surface reads pre-tone colour directly. The SDR readback
         // retains the encode through its input; other variants can cull it.
@@ -1072,6 +1088,7 @@ impl super::SyntheticTargetInputs {
                 identity,
                 ambient_receiver: ambient_receiver.map(|(id, _)| id),
                 screen_occlusion: screen_occlusion.map(|(resources, _)| resources),
+                bloom,
                 output,
                 shadow,
                 air_shadow,
@@ -1928,6 +1945,9 @@ impl super::SyntheticTargetInputs {
             }),
             PassKey::ProbeVolume(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.probe_volume(stage, pass)
+            }),
+            PassKey::CameraBloom(stage) => B::new(id, PassKind::Render, move |frame, pass| {
+                frame.camera_bloom(stage, pass)
             }),
             PassKey::Ambient(stage) => B::new(id, PassKind::Compute, move |frame, pass| {
                 frame.ambient_visibility(stage, pass)

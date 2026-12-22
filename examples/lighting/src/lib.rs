@@ -12,9 +12,10 @@ mod mover;
 
 use std::{error::Error, time::Duration};
 use thrum_app::sky::{
-    AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, ContentStatus, Controls,
-    CookedMaterial, GlobalIlluminationRequest, MeshPlacement, SkyGame,
+    AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, CameraChainRequest, CameraEffects,
+    ContentStatus, Controls, CookedMaterial, GlobalIlluminationRequest, MeshPlacement, SkyGame,
 };
+use thrum_render::synthetic::SyntheticPointLight;
 
 const FOV: f32 = 60.0;
 /// The occlusion radius, and so the bounce's reach, in metres.
@@ -58,7 +59,7 @@ impl SceneOptions {
     }
 }
 
-/// Build the scene with `indirect` and thin translucent materials enabled.
+/// Build the scene with `indirect`, thin translucent materials enabled, and bloom disabled.
 ///
 /// # Errors
 /// Returns invalid control declarations, scene data or cooked placements.
@@ -66,11 +67,30 @@ pub fn build_with(indirect: Indirect) -> Result<SkyGame, Box<dyn Error>> {
     build_with_options(SceneOptions::new(indirect))
 }
 
-/// Build the scene with explicit indirect, transmission and stand options.
+/// Build the scene with `indirect` and optional bloom camera chain stage.
+///
+/// # Errors
+/// Returns invalid control declarations, scene data or cooked placements.
+pub fn build_with_bloom(indirect: Indirect, bloom: bool) -> Result<SkyGame, Box<dyn Error>> {
+    build_with_options_and_bloom(SceneOptions::new(indirect), bloom)
+}
+
+/// Build the scene with explicit indirect, transmission and stand options, and bloom disabled.
 ///
 /// # Errors
 /// Returns invalid control declarations, scene data or cooked placements.
 pub fn build_with_options(options: SceneOptions) -> Result<SkyGame, Box<dyn Error>> {
+    build_with_options_and_bloom(options, false)
+}
+
+/// Build the scene with explicit indirect, transmission, stand and bloom options.
+///
+/// # Errors
+/// Returns invalid control declarations, scene data or cooked placements.
+pub fn build_with_options_and_bloom(
+    options: SceneOptions,
+    bloom: bool,
+) -> Result<SkyGame, Box<dyn Error>> {
     let indirect = options.indirect;
     let mut controls = Controls::new();
     let x = controls
@@ -105,6 +125,10 @@ pub fn build_with_options(options: SceneOptions) -> Result<SkyGame, Box<dyn Erro
         .slider("block.distance", "Block travel", 0.0..=4.5)
         .default(4.5)
         .add()?;
+    let bloom_intensity = controls
+        .slider("bloom.intensity", "Bloom intensity", 0.0..=1.0)
+        .default(if bloom { 0.05 } else { 0.0 })
+        .add()?;
     let mover = mover::Mover::default();
     let travel = std::sync::Arc::clone(&mover.distance);
     let game = SkyGame::new(
@@ -133,7 +157,23 @@ pub fn build_with_options(options: SceneOptions) -> Result<SkyGame, Box<dyn Erro
         Indirect::Off => GlobalIlluminationRequest::Off,
         Indirect::Screen => GlobalIlluminationRequest::Screen { reach: REACH },
         Indirect::Probes => GlobalIlluminationRequest::Probes { reach: REACH },
-    })?;
+    })?
+    .with_camera_chain(if bloom {
+        CameraChainRequest::NONE.with_bloom()
+    } else {
+        CameraChainRequest::NONE
+    })?
+    .with_camera_effects(CameraEffects {
+        bloom_intensity: if bloom { 0.05 } else { 0.0 },
+    })?
+    .with_camera_effects_driver(move |c| CameraEffects {
+        bloom_intensity: if bloom { c.get(bloom_intensity) } else { 0.0 },
+    })
+    .with_local_lights(vec![SyntheticPointLight {
+        position: [-2.8, 2.57, -3.2],
+        radius: 14.0,
+        candela: [2200.0, 1150.0, 380.0],
+    }]);
     Ok(game
         .with_meshes(placements(options.transmission, options.stand))?
         .with_contribution(Box::new(mover), || ContentStatus::Drawn(1)))
@@ -171,6 +211,16 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
     let bark = paint([0.24, 0.17, 0.11], 0.88);
     let leaf = paint([0.22, 0.54, 0.14], 0.52);
     let cloth = paint([0.76, 0.30, 0.14], 0.85);
+    let iron = CookedMaterial {
+        base_colour: [0.10, 0.10, 0.11, 1.0],
+        roughness: 0.45,
+        metalness: 0.9,
+    };
+    let chrome = CookedMaterial {
+        base_colour: [0.95, 0.94, 0.92, 1.0],
+        roughness: 0.06,
+        metalness: 1.0,
+    };
     let place = |mesh: &str, at: [f32; 3], material: CookedMaterial| {
         MeshPlacement::new(format!("meshes/{mesh}"), "textures/white")
             .at(at)
@@ -227,6 +277,8 @@ fn placements(transmission: bool, stand: bool) -> Vec<MeshPlacement> {
         place("cloth-post", [2.18, 0.0, 14.0], wood),
         place("cloth-bar", [1.55, 2.08, 14.0], wood),
         cloth_placement,
+        place("lamp-post", [-2.8, 0.0, -3.2], iron),
+        place("metal-sphere", [-0.2, 0.0, 2.5], chrome),
     ];
     if stand {
         // WP3.5: 100 clusters x 200 leaf cards = 20,000 leaf cards filling the view.

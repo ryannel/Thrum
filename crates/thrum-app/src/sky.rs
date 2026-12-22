@@ -31,13 +31,16 @@
 //! ```
 
 mod ambient;
+mod camera_chain;
 mod global_illumination;
 pub use ambient::{AmbientOcclusionObserver, AmbientOcclusionReport, ambient_occlusion_gpu_ns};
+pub use camera_chain::CameraChainObserver;
 pub use global_illumination::GlobalIlluminationObserver;
 pub use thrum_render::capabilities::{
-    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
-    GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
-    GlobalIlluminationSelection, RayStructureSelection,
+    AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection, CameraChainRequest,
+    CameraChainSelection, CameraEffects, CameraStage, GlobalIlluminationFallback,
+    GlobalIlluminationMethod, GlobalIlluminationRequest, GlobalIlluminationSelection,
+    RayStructureSelection,
 };
 #[cfg(target_arch = "wasm32")]
 mod browser;
@@ -555,6 +558,7 @@ pub struct SkyScene {
     reconstruction: Reconstruction,
     overlay: DisplayOverlay,
     tone_map: SdrToneMap,
+    camera_effects: CameraEffects,
 }
 
 type StarBasis = dyn Fn(SourceTick, f32, [f32; 3]) -> [[f32; 3]; 3] + Send;
@@ -641,9 +645,9 @@ impl SceneSource<SourceTick> for SkyScene {
             .view(extent)?
             .with_sdr_tone_map(self.tone_map)
             .with_history_epoch(sky.camera_epoch)
-            .with_temporal_inputs(
-                sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
-            );
+            .with_temporal_inputs(sky.temporal_inputs || self.reconstruction != Reconstruction::Off)
+            .with_camera_effects(self.camera_effects)
+            .map_err(FrameError::Render)?;
         let view = match self.reconstruction {
             Reconstruction::MetalFx => view.with_metalfx().with_jitter_sequence(0, extent),
             Reconstruction::Taau => view
@@ -723,7 +727,12 @@ impl SkyScene {
 /// Changed sky and scene-control values carried to the render owner.
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 #[derive(Clone, Debug, Default)]
-pub struct SkyEdits(Option<Sky>, Option<f32>, Option<SceneControls>);
+pub struct SkyEdits(
+    Option<Sky>,
+    Option<f32>,
+    Option<SceneControls>,
+    Option<CameraEffects>,
+);
 
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 impl Edits for SkyEdits {
@@ -742,10 +751,15 @@ impl SkyEdits {
             (Some(previous), Some(next)) if previous.revision() > next.revision() => Some(previous),
             (previous, next) => next.or(previous),
         };
-        Self(newer.0.or(self.0), newer.1.or(self.1), snapshot)
+        Self(
+            newer.0.or(self.0),
+            newer.1.or(self.1),
+            snapshot,
+            newer.3.or(self.3),
+        )
     }
     fn no_changes(&self) -> bool {
-        self.0.is_none() && self.1.is_none() && self.2.is_none()
+        self.0.is_none() && self.1.is_none() && self.2.is_none() && self.3.is_none()
     }
 }
 
@@ -858,9 +872,62 @@ pub struct SkyGame {
     ambient_observer: AmbientOcclusionObserver,
     global_illumination: GlobalIlluminationRequest,
     global_illumination_observer: GlobalIlluminationObserver,
+    camera_chain: CameraChainRequest,
+    camera_chain_observer: CameraChainObserver,
+    camera_effects: CameraEffects,
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    camera_effects_driver: Option<Box<dyn FnMut(&Controls) -> CameraEffects>>,
 }
 
 impl SkyGame {
+    /// Ask for camera chain stages (e.g. bloom) when this scene is prepared. Off unless set.
+    ///
+    /// # Errors
+    /// [`GameError::InvalidScene`] if previously set camera effects name a stage absent here.
+    pub fn with_camera_chain(mut self, request: CameraChainRequest) -> Result<Self, GameError> {
+        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+        camera_chain::check_effects(request, &self.camera_effects)?;
+        self.camera_chain = request;
+        Ok(self)
+    }
+
+    /// The requested camera chain stages.
+    #[must_use]
+    pub fn camera_chain(&self) -> CameraChainRequest {
+        self.camera_chain
+    }
+
+    /// A handle reporting what the prepared scene's camera chain resolved to.
+    #[must_use]
+    pub fn observe_camera_chain(&self) -> CameraChainObserver {
+        self.camera_chain_observer.clone()
+    }
+
+    /// Set initial camera effects values for this view.
+    ///
+    /// # Errors
+    /// [`GameError::InvalidScene`] if any value is out of range or names an unprepared stage.
+    pub fn with_camera_effects(mut self, effects: CameraEffects) -> Result<Self, GameError> {
+        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+        camera_chain::check_effects(self.camera_chain, &effects)?;
+        self.camera_effects = effects;
+        Ok(self)
+    }
+
+    /// Drive per-picture camera effects from controls on each update.
+    #[must_use]
+    pub fn with_camera_effects_driver<F>(mut self, driver: F) -> Self
+    where
+        F: FnMut(&Controls) -> CameraEffects + 'static,
+    {
+        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+        {
+            self.camera_effects_driver = Some(Box::new(driver));
+        }
+        #[cfg(not(any(test, target_os = "macos", target_arch = "wasm32")))]
+        let _ = driver;
+        self
+    }
     /// Ask for ambient occlusion within `request`'s radius, by its preferred method. A
     /// [`AmbientOcclusionMethod::Traced`] preference asks Metal for optional ray queries and
     /// the Apple tile recipe; where either is missing (Chrome, for one) it resolves to
@@ -1097,6 +1164,11 @@ impl SkyGame {
             ambient_observer: AmbientOcclusionObserver::default(),
             global_illumination: GlobalIlluminationRequest::Off,
             global_illumination_observer: GlobalIlluminationObserver::default(),
+            camera_chain: CameraChainRequest::NONE,
+            camera_chain_observer: CameraChainObserver::default(),
+            camera_effects: CameraEffects::default(),
+            #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+            camera_effects_driver: None,
         }
     }
 
@@ -1708,7 +1780,20 @@ impl SkyGame {
             .scene_controls
             .as_mut()
             .and_then(|source| source.accept(&self.controls));
-        SkyEdits(edits, control_edit, snapshot)
+        let effects_edit = if let Some(driver) = self.camera_effects_driver.as_mut() {
+            let candidate = driver(&self.controls);
+            if candidate != self.camera_effects
+                && camera_chain::check_effects(self.camera_chain, &candidate).is_ok()
+            {
+                self.camera_effects = candidate;
+                Some(candidate)
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        SkyEdits(edits, control_edit, snapshot, effects_edit)
     }
 
     /// Latest content status polled by the native or browser shell.
@@ -1793,6 +1878,12 @@ impl SkyGame {
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
         scene.ambient_occlusion = self.ambient_occlusion;
         scene.global_illumination = self.global_illumination;
+        scene.camera_chain = self.camera_chain;
+        camera_chain::check_effects(self.camera_chain, &self.camera_effects)?;
+        scene.view = scene
+            .view
+            .with_camera_effects(self.camera_effects)
+            .map_err(|error| GameError::InvalidScene(error.to_string()))?;
         scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
@@ -1825,6 +1916,7 @@ impl SkyGame {
                 reconstruction,
                 overlay: self.overlay,
                 tone_map: self.tone_map,
+                camera_effects: self.camera_effects,
             },
             scene,
             FALLBACK_EXPOSURE,
@@ -1837,6 +1929,8 @@ impl SkyGame {
             .prepared(host.ambient_occlusion_selection());
         self.global_illumination_observer
             .prepared(host.global_illumination_selection());
+        self.camera_chain_observer
+            .prepared(host.camera_chain_selection());
         if governor
             && !host.enable_governor(thrum_render::governor::DisplayRecord {
                 interval: Duration::from_secs_f64(1.0 / 60.0),
@@ -1960,7 +2054,12 @@ impl Game for SkyGame {
             .scene_controls
             .as_ref()
             .and_then(|source| source.accepted.clone());
-        SkyEdits(Some(self.sky), self.render_control_value, snapshot)
+        SkyEdits(
+            Some(self.sky),
+            self.render_control_value,
+            snapshot,
+            Some(self.camera_effects),
+        )
     }
 
     fn apply(host: &mut FrameHost<StillWorld, SkyScene>, edits: SkyEdits) -> Result<(), GameError> {
@@ -1972,6 +2071,11 @@ impl Game for SkyGame {
             } else {
                 host.source_mut().sky = sky;
             }
+        }
+        if let Some(effects) = edits.3
+            && host.source().camera_effects != effects
+        {
+            host.continuous_source_mut().camera_effects = effects;
         }
         if !edits.no_changes() {
             let source = host.continuous_source_mut();

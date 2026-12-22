@@ -116,6 +116,8 @@ impl PreparedSynthetic {
             scene.ambient_occlusion,
             ray_structure_selection,
         )?;
+        let camera_chain = crate::capabilities::CameraChainSelection::resolve(scene.camera_chain);
+        camera_chain.validate_effects(&scene.view.camera_effects())?;
         let bounce = global_illumination.screen_bounce();
         let trace_sun = shadow_enabled && shadow_selection.sun == SunShadowMethod::Traced;
         let trace_lights = trace_sun || shadow_selection.lamps;
@@ -1041,6 +1043,9 @@ impl PreparedSynthetic {
         } else {
             None
         };
+        let bloom = camera_chain
+            .bloom
+            .then(|| super::camera_bloom::BloomPipelines::new(capabilities.site()));
         let mut pipeline_error = None;
         for scope in [Some(validation_scope), memory_scope, internal_scope]
             .into_iter()
@@ -1112,6 +1117,8 @@ impl PreparedSynthetic {
             ambient,
             ambient_selection,
             global_illumination,
+            camera_chain,
+            bloom,
             screen_occlusion,
             probe_volume,
             translucent,

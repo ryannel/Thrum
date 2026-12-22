@@ -40,9 +40,11 @@ mod cluster_gpu;
 mod cluster_probe;
 #[cfg(feature = "creation-counters")]
 pub use cluster_probe::LightListProbe;
+mod camera_bloom;
 mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
+pub(crate) use camera_bloom::BloomStage;
 mod forward;
 mod forward_observation;
 use forward_observation::{
@@ -192,6 +194,8 @@ pub struct SyntheticScene {
     pub ambient_occlusion: crate::capabilities::AmbientOcclusionRequest,
     /// Global illumination requested for this scene (LIGHTING).
     pub global_illumination: crate::capabilities::GlobalIlluminationRequest,
+    /// Camera chain stages requested for this scene (POST-PROCESS).
+    pub camera_chain: crate::capabilities::CameraChainRequest,
     /// Camera opaque draw: the direct oracle or GPU frustum compaction.
     pub camera_culling: CullMode,
     /// Optional immutable unit equatorial directions with incident lux in w.
@@ -301,6 +305,7 @@ impl SyntheticScene {
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
+            camera_chain: crate::capabilities::CameraChainRequest::NONE,
             sun_optical_depth: None,
             wetness: None,
             sun_path: None,
@@ -379,6 +384,7 @@ impl SyntheticScene {
             lamp_shadows: false,
             ambient_occlusion: crate::capabilities::AmbientOcclusionRequest::Off,
             global_illumination: crate::capabilities::GlobalIlluminationRequest::Off,
+            camera_chain: crate::capabilities::CameraChainRequest::NONE,
             camera_culling: CullMode::Direct,
             star_catalogue: None,
             meshes: None,
@@ -631,6 +637,8 @@ pub struct PreparedSynthetic {
     ambient: Option<raytrace::ambient::Ambient>,
     ambient_selection: crate::capabilities::AmbientOcclusionSelection,
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
+    camera_chain: crate::capabilities::CameraChainSelection,
+    bloom: Option<camera_bloom::BloomPipelines>,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     probe_volume: Option<Box<probe_volume::ProbeVolume>>,
     /// Whether any prepared material in this scene selects the thin translucent closure.
@@ -1046,6 +1054,33 @@ impl SceneContext<'_> {
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
         view.encode(self, pass)
+    }
+
+    fn camera_bloom(&mut self, stage: BloomStage, pass: &CompiledPass) -> Result<(), RenderError> {
+        let pipelines = self
+            .prepared
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let target = self
+            .target
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        let resources = self
+            .graph_ids
+            .bloom
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?;
+        target.encode(
+            pipelines,
+            resources,
+            stage,
+            self.encoder,
+            self.generation,
+            pass,
+            self.timings.as_deref_mut(),
+        )
     }
 
     fn tone(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -1690,6 +1725,7 @@ impl PreparedSynthetic {
         } else {
             scene.view
         };
+        self.camera_chain.validate_effects(&view.camera_effects())?;
         if self.atmosphere.is_some() != matches!(lighting, FrameLighting::Atmosphere(_))
             || scene.sky_overlay
                 != self
@@ -1832,6 +1868,9 @@ impl PreparedSynthetic {
         );
         if !self.secondary.is_empty() {
             self.secondary_sources.clone_from(&scene.local_lights);
+        }
+        if let Some(bloom) = &target.bloom {
+            bloom.update(queue, view.camera_effects().bloom_intensity);
         }
         self.pending_view = Some(view);
         self.frame_revision = next_revision;
@@ -2072,6 +2111,12 @@ impl PreparedSynthetic {
         )
     }
 
+    /// Camera chain selection resolved when this scene was prepared.
+    #[must_use]
+    pub const fn camera_chain_selection(&self) -> crate::capabilities::CameraChainSelection {
+        self.camera_chain
+    }
+
     pub(crate) fn pending_exposure_sample(&self) -> &wgpu::Buffer {
         &self.exposure.samples[self.history.write_side()]
     }
@@ -2305,6 +2350,7 @@ struct TargetResources {
     identity: Option<ResourceId>,
     ambient_receiver: Option<ResourceId>,
     screen_occlusion: Option<screen_occlusion::Resources>,
+    bloom: Option<camera_bloom::BloomResources>,
     output: ResourceId,
     shadow: Option<ResourceId>,
     air_shadow: Option<ResourceId>,
@@ -2326,6 +2372,7 @@ pub struct OffscreenTarget {
     soft_sun: Option<raytrace::soft::SoftTarget>,
     ambient: Option<raytrace::ambient::Target>,
     screen_occlusion: Option<screen_occlusion::Target>,
+    bloom: Option<camera_bloom::BloomTarget>,
     capture_source: CaptureSource,
     device: wgpu::Device,
     prepared_owner: Arc<()>,
@@ -2582,6 +2629,15 @@ impl OffscreenTarget {
             [&scene_view, &depth, &motion_view, &reactive_view],
             native.as_deref(),
         )?;
+        let bloom = prepared.prepare_bloom_target(
+            device,
+            &textures,
+            &ids,
+            &scene_view,
+            &temporal,
+            native.as_deref(),
+            taau.as_ref(),
+        )?;
         let display = prepared.prepare_target_display(
             device,
             &ids,
@@ -2590,6 +2646,7 @@ impl OffscreenTarget {
             &temporal,
             native.as_deref(),
             taau.as_ref(),
+            bloom.as_ref(),
         )?;
         let aux = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("synthetic target view aux"),
@@ -2700,6 +2757,7 @@ impl OffscreenTarget {
             soft_sun,
             ambient,
             screen_occlusion,
+            bloom,
             device: device.clone(),
             prepared_owner: Arc::clone(&prepared.owner),
             day_graphs,
@@ -2879,6 +2937,8 @@ impl OffscreenTarget {
 mod tests {
     use super::*;
 
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    pub(crate) mod camera_bloom_gpu;
     mod cloud;
     #[cfg(all(target_os = "macos", feature = "creation-counters"))]
     mod forward_observation_gpu;

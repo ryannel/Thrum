@@ -143,6 +143,10 @@ pub struct GameSetup {
     pub ambient_occlusion: thrum_render::capabilities::AmbientOcclusionRequest,
     /// LIGHTING: global illumination requested during scene preparation. Off by default.
     pub global_illumination: thrum_render::capabilities::GlobalIlluminationRequest,
+    /// POST-PROCESS: camera chain stages requested during scene preparation. Off by default.
+    pub camera_chain: thrum_render::capabilities::CameraChainRequest,
+    /// POST-PROCESS: per-view camera effects values. All off by default.
+    pub camera_effects: thrum_render::capabilities::CameraEffects,
     /// Opt-in analytic Sun-path optical depth, a diagnostic cloud-shade stand-in.
     #[cfg(feature = "proving")]
     pub diagnostic_clouds: bool,
@@ -227,6 +231,8 @@ impl Default for GameSetup {
             lamp_shadows: false,
             ambient_occlusion: thrum_render::capabilities::AmbientOcclusionRequest::Off,
             global_illumination: thrum_render::capabilities::GlobalIlluminationRequest::Off,
+            camera_chain: thrum_render::capabilities::CameraChainRequest::NONE,
+            camera_effects: thrum_render::capabilities::CameraEffects::default(),
             #[cfg(feature = "proving")]
             diagnostic_clouds: false,
             #[cfg(feature = "proving")]
@@ -633,6 +639,7 @@ impl GameSetup {
                 temporal_sampling,
                 culling: (setup.camera_culling != CullMode::Direct).then_some(setup.camera_culling),
                 reconstruction: setup.reconstruction,
+                camera_chain: self.camera_chain,
             },
         )
         .await?;

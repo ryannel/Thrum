@@ -203,6 +203,8 @@ pub(crate) enum PipelineRole {
     ScreenOcclusion(u32),
     /// One stage of the irradiance probe volume.
     ProbeVolume(u32),
+    /// One stage of camera chain bloom.
+    CameraBloom(u32),
     /// Raster positions used by the ambient trace.
     AmbientReceiver,
     /// Primary-ray diagnostic view shaded by radiance at a hit.
@@ -265,6 +267,7 @@ impl PipelineRole {
             Self::Ambient(stage) => 0x414f + stage,
             Self::ScreenOcclusion(stage) => 0x4143 + stage,
             Self::ProbeVolume(stage) => 0x5056 + stage,
+            Self::CameraBloom(stage) => 0x424c + stage,
             Self::AmbientReceiver => 0x4152,
             Self::RayReflectionView => 0x5256,
             Self::Surface => 0x5052,
@@ -378,6 +381,7 @@ pub(crate) enum PassKey {
     Ambient(crate::synthetic::AmbientStage),
     ScreenOcclusion(crate::synthetic::ScreenOcclusionStage),
     ProbeVolume(crate::synthetic::ProbeVolumeStage),
+    CameraBloom(crate::synthetic::BloomStage),
     /// The scene contribution's upload stage.
     ContributionUpload,
     /// The scene contribution's compute pass.
@@ -526,6 +530,7 @@ impl PassKey {
             Self::Ambient(stage) => stage.name(),
             Self::ScreenOcclusion(stage) => stage.name(),
             Self::ProbeVolume(stage) => stage.name(),
+            Self::CameraBloom(stage) => stage.name(),
             Self::AmbientReceiver => "ambient receiver raster",
             Self::ContributionUpload => "contribution upload",
             Self::ContributionCompute => "contribution compute",
@@ -624,6 +629,7 @@ impl PassKey {
             | Self::Ambient(_)
             | Self::ScreenOcclusion(_)
             | Self::ProbeVolume(_)
+            | Self::CameraBloom(_)
             | Self::AmbientReceiver
             | Self::CombinedVisibility
             | Self::RayReflectionView => TimingCategory::Effects,
@@ -674,6 +680,7 @@ impl PassKey {
             Self::Ambient(stage) => PipelineRole::Ambient(stage as u32),
             Self::ScreenOcclusion(stage) => PipelineRole::ScreenOcclusion(stage.slot()),
             Self::ProbeVolume(stage) => PipelineRole::ProbeVolume(stage.slot()),
+            Self::CameraBloom(stage) => PipelineRole::CameraBloom(stage.slot()),
             Self::AmbientReceiver => PipelineRole::AmbientReceiver,
             Self::RayReflectionView => PipelineRole::RayReflectionView,
             Self::ContributionCompute => PipelineRole::ContributionCompute,

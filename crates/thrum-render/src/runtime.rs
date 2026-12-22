@@ -236,6 +236,8 @@ pub struct SpriteSceneRequests {
     pub culling: Option<CullMode>,
     /// A requested reconstruction provider or explicitly disabled reconstruction.
     pub reconstruction: crate::synthetic::Reconstruction,
+    /// A requested camera chain stage, refused on 2D scenes.
+    pub camera_chain: crate::capabilities::CameraChainRequest,
 }
 
 /// One sampled camera/lighting input; resource updates belong to the executor.
@@ -272,6 +274,8 @@ pub enum FrameError {
     SpriteCulling(CullMode),
     /// 2D scenes do not support a 3D reconstructor.
     SpriteReconstruction(crate::synthetic::Reconstruction),
+    /// 2D scenes do not support camera chain stages.
+    SpriteCameraChain(crate::capabilities::CameraStage),
     /// A scene or sprite input was refused by the renderer.
     Render(RenderError),
     /// Timestamp completion failed, and discarding the failed batch also failed.
@@ -313,6 +317,12 @@ impl std::fmt::Display for FrameError {
             ),
             Self::SpriteReconstruction(mode) => {
                 write!(f, "frame scene: 2D scene refuses reconstructor {mode:?}")
+            }
+            Self::SpriteCameraChain(stage) => {
+                write!(
+                    f,
+                    "frame scene: 2D scene refuses camera chain stage '{stage}'"
+                )
             }
             Self::Render(error) => write!(f, "frame scene: {error}"),
             Self::TimingDiscard { finish, discard } => {
@@ -1368,6 +1378,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             return Err(FrameError::SpriteCulling(mode));
         }
         DeviceCapabilities::no_reconstructor(requests.reconstruction)?;
+        DeviceCapabilities::no_camera_chain(requests.camera_chain)?;
         let extent = config
             .surface
             .map_or(config.render_extent, |profile| profile.extent);
@@ -1784,6 +1795,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.prepared.three_d().map_or_else(
             crate::capabilities::GlobalIlluminationSelection::default,
             PreparedSynthetic::global_illumination_selection,
+        )
+    }
+
+    /// Camera chain selection resolved when the prepared 3D scene was created.
+    #[must_use]
+    pub fn camera_chain_selection(&self) -> crate::capabilities::CameraChainSelection {
+        self.prepared.three_d().map_or_else(
+            crate::capabilities::CameraChainSelection::default,
+            PreparedSynthetic::camera_chain_selection,
         )
     }
 

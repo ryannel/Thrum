@@ -526,6 +526,7 @@ pub struct GameScene {
     #[cfg(feature = "creation-counters")]
     pub(super) forced_storage_scale: Option<f32>,
     reconstruction: GameReconstruction,
+    camera_effects: thrum_render::capabilities::CameraEffects,
     sun_shadow_profile: Option<(u32, f32)>,
     #[cfg(feature = "proving")]
     temporal_pan: (u64, f32),
@@ -927,6 +928,7 @@ impl GameScene {
             temporal_inputs: temporal.is_some(),
             native_witness: native_witness_selection(),
             reconstruction: setup.reconstruction,
+            camera_effects: setup.camera_effects,
             sun_shadow_profile: setup.sun_shadow_profile,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,
@@ -1035,6 +1037,11 @@ impl GameScene {
         scene.lamp_shadows = setup.lamp_shadows;
         scene.ambient_occlusion = setup.ambient_occlusion;
         scene.global_illumination = setup.global_illumination;
+        scene.camera_chain = setup.camera_chain;
+        scene.view = scene
+            .view
+            .with_camera_effects(setup.camera_effects)
+            .map_err(FrameError::Render)?;
         scene.camera_culling = setup.camera_culling;
         #[cfg(feature = "proving")]
         if setup.test_bank {
@@ -1297,7 +1304,8 @@ impl SceneSource<PublishedPage> for GameScene {
         .with_native_witness(self.native_witness)
         .with_display_overlay(self.display_overlay)
         .with_jitter_sequence(0, [640, 360])
-        .with_reconstruction(self.reconstruction != GameReconstruction::Off);
+        .with_reconstruction(self.reconstruction != GameReconstruction::Off)
+        .with_camera_effects(self.camera_effects)?;
         #[cfg(all(target_os = "macos", feature = "proving"))]
         let chart_sweep = self.chart_sweep_sample(source.tick, alpha);
         #[cfg(all(target_os = "macos", feature = "proving"))]
@@ -1736,6 +1744,7 @@ mod tests {
             #[cfg(feature = "proving")]
             temporal_inputs: false,
             reconstruction: GameReconstruction::Off,
+            camera_effects: thrum_render::capabilities::CameraEffects::default(),
             sun_shadow_profile: None,
             #[cfg(feature = "creation-counters")]
             forced_storage_scale: None,

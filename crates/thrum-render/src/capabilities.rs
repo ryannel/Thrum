@@ -246,6 +246,156 @@ impl GlobalIlluminationSelection {
     }
 }
 
+/// One stage of the camera chain, named when a scene prepares it or a value is refused.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+pub enum CameraStage {
+    /// HDR lens bloom after reconstruction.
+    Bloom,
+}
+
+impl CameraStage {
+    /// Stable stage name used in refusal errors and diagnostics.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Bloom => "bloom",
+        }
+    }
+}
+
+impl std::fmt::Display for CameraStage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// Camera chain stages a scene asks for when it is prepared.
+/// All stages are off by default; a scene with none declares no pass of the chain.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CameraChainRequest {
+    /// Prepare HDR lens bloom after reconstruction.
+    pub bloom: bool,
+}
+
+impl CameraChainRequest {
+    /// Empty request: no camera chain stage is prepared.
+    pub const NONE: Self = Self { bloom: false };
+
+    /// Request bloom.
+    #[must_use]
+    pub const fn with_bloom(mut self) -> Self {
+        self.bloom = true;
+        self
+    }
+
+    /// Whether any stage is requested.
+    #[must_use]
+    pub const fn any(self) -> bool {
+        self.bloom
+    }
+
+    /// Whether no stage is requested.
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        !self.any()
+    }
+
+    /// First requested stage, in chain order, if any.
+    #[must_use]
+    pub const fn first_stage(self) -> Option<CameraStage> {
+        if self.bloom {
+            Some(CameraStage::Bloom)
+        } else {
+            None
+        }
+    }
+}
+
+/// Per-view camera effects values given with each picture.
+/// All effects are off at their defaults.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CameraEffects {
+    /// Bloom mix weight in `0.0..=1.0`. Zero leaves the picture unchanged.
+    pub bloom_intensity: f32,
+}
+
+impl CameraEffects {
+    /// Set bloom intensity after validating that it is finite and in `0.0..=1.0`.
+    ///
+    /// # Errors
+    /// Refuses non-finite values or values outside `0.0..=1.0`.
+    pub fn with_bloom_intensity(
+        mut self,
+        intensity: f32,
+    ) -> Result<Self, crate::error::RenderError> {
+        self.bloom_intensity = intensity;
+        self.validate()?;
+        Ok(self)
+    }
+
+    /// Check that all effect values are finite and within their valid ranges.
+    ///
+    /// # Errors
+    /// Refuses non-finite or out-of-range values.
+    pub fn validate(&self) -> Result<(), crate::error::RenderError> {
+        if !self.bloom_intensity.is_finite() || !(0.0..=1.0).contains(&self.bloom_intensity) {
+            return Err(crate::error::RenderError::InvalidCameraEffects(
+                "bloom intensity must be finite and in 0.0..=1.0",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Whether bloom has a non-zero intensity for this picture.
+    #[must_use]
+    pub fn bloom_active(&self) -> bool {
+        self.bloom_intensity > 0.0
+    }
+}
+
+/// The camera chain selection resolved for a prepared scene before allocation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CameraChainSelection {
+    /// The scene's original request.
+    pub requested: CameraChainRequest,
+    /// Whether bloom is prepared for presented views.
+    pub bloom: bool,
+}
+
+impl CameraChainSelection {
+    /// Resolve a camera chain request for a 3D scene before any candidate allocates.
+    #[must_use]
+    pub const fn resolve(requested: CameraChainRequest) -> Self {
+        Self {
+            requested,
+            bloom: requested.bloom,
+        }
+    }
+
+    /// Whether any stage of the camera chain is prepared.
+    #[must_use]
+    pub const fn any(self) -> bool {
+        self.bloom
+    }
+
+    /// Validate per-picture camera effects against the stages prepared for the scene.
+    ///
+    /// # Errors
+    /// Refuses invalid values or any active value for a stage the scene did not name.
+    pub fn validate_effects(
+        self,
+        effects: &CameraEffects,
+    ) -> Result<(), crate::error::RenderError> {
+        effects.validate()?;
+        if effects.bloom_active() && !self.bloom {
+            return Err(crate::error::RenderError::UnpreparedCameraStage(
+                CameraStage::Bloom,
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// Selection of the scene's direct-light shadow methods for one preparation.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ShadowSelection {
@@ -345,6 +495,20 @@ impl DeviceCapabilities {
             Ok(())
         } else {
             Err(crate::runtime::FrameError::SpriteReconstruction(requested))
+        }
+    }
+
+    /// Refuse any camera chain stage on a 2D scene at preparation.
+    ///
+    /// # Errors
+    /// Returns [`crate::runtime::FrameError::SpriteCameraChain`] naming the stage.
+    pub fn no_camera_chain(
+        requested: CameraChainRequest,
+    ) -> Result<(), crate::runtime::FrameError> {
+        if let Some(stage) = requested.first_stage() {
+            Err(crate::runtime::FrameError::SpriteCameraChain(stage))
+        } else {
+            Ok(())
         }
     }
 

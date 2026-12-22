@@ -25,9 +25,11 @@ fn capture(
 }
 
 #[test]
-fn pre_tone_rebind_and_reconstruction_copy_preserve_exact_bytes() {
+fn pre_tone_rebind_and_reconstruction_copy_preserve_exact_bytes_with_camera_bloom_gpu() {
     identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_foreign_reads();
     prepared_reconstruction_texture_uses_declared_copy_to_tone_hazard_and_same_sdr_pixels();
+    #[cfg(all(target_os = "macos", feature = "creation-counters"))]
+    crate::synthetic::tests::camera_bloom_gpu::verify();
 }
 
 fn identity_pre_tone_rebind_preserves_exact_linear_and_sdr_bytes_and_rejects_foreign_reads() {

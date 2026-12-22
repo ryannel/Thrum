@@ -626,6 +626,7 @@ shader_catalog! {
         wgsl!("synthetic/screen_occlusion.wgsl"),
         wgsl!("synthetic/screen_bounce.wgsl"),
     );
+    CameraBloom => wgsl!("synthetic/camera_bloom.wgsl");
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
     Pyramid => concat!(

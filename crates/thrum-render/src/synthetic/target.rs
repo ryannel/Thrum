@@ -32,29 +32,24 @@ impl OffscreenTarget {
                 &compiled.night.as_ref().unwrap_or(&compiled.day).readback,
             )
             .map_err(RenderError::Graph)?;
-        self.display = prepared.display.prepare_input(
+        self.bloom = prepared.prepare_bloom_target(
             &self.device,
-            compiled.ids.pre_tone.clone(),
-            PreToneViews {
-                colour: if compiled.ids.temporal.witness.as_ref()
-                    == Some(&compiled.ids.pre_tone.colour)
-                {
-                    &self
-                        .temporal
-                        .witness
-                        .as_ref()
-                        .ok_or(RenderError::GraphPassMismatch)?
-                        .0
-                } else if let Some(native) = &self.native {
-                    native.output_view()
-                } else if let Some(taau) = &self.taau {
-                    &taau.output
-                } else {
-                    &self.scene_view
-                },
-                motion: &self.motion_view,
-                exposure: &prepared.exposure_samples,
-            },
+            &self.textures,
+            &compiled.ids,
+            &self.scene_view,
+            &self.temporal,
+            self.native.as_deref(),
+            self.taau.as_ref(),
+        )?;
+        self.display = prepared.prepare_target_display(
+            &self.device,
+            &compiled.ids,
+            &self.scene_view,
+            &self.motion_view,
+            &self.temporal,
+            self.native.as_deref(),
+            self.taau.as_ref(),
+            self.bloom.as_ref(),
         )?;
         self.ids = compiled.ids;
         self.day_graphs = compiled.day.bind(prepared)?;
@@ -102,6 +97,54 @@ impl OffscreenTarget {
     }
 }
 impl super::SyntheticTargetInputs {
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "pre-tone input selects among the target's active colour producers"
+    )]
+    pub(super) fn prepare_bloom_target(
+        &self,
+        device: &wgpu::Device,
+        textures: &GraphTextures,
+        ids: &TargetResources,
+        scene: &wgpu::TextureView,
+        temporal: &temporal::TemporalTarget,
+        native: Option<&crate::apple_tile::NativeBinding>,
+        taau: Option<&super::taau::TaauTarget>,
+    ) -> Result<Option<super::camera_bloom::BloomTarget>, RenderError> {
+        match (&self.bloom, &ids.bloom) {
+            (Some(pipelines), Some(resources)) => {
+                let active_view = self.pending_view.unwrap_or(self.view_sample);
+                let input_view = if active_view.temporal_diagnostic() {
+                    &temporal
+                        .witness
+                        .as_ref()
+                        .ok_or(RenderError::GraphPassMismatch)?
+                        .0
+                } else if let Some(native) = native {
+                    native.output_view()
+                } else if let Some(taau) = taau {
+                    &taau.output
+                } else {
+                    scene
+                };
+                Ok(Some(super::camera_bloom::BloomTarget::new(
+                    device,
+                    pipelines,
+                    textures,
+                    resources,
+                    input_view,
+                    active_view.camera_effects().bloom_intensity,
+                )?))
+            }
+            (None, None) => Ok(None),
+            _ => Err(RenderError::GraphPassMismatch),
+        }
+    }
+
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "pre-tone input selects among the target's active colour producers"
+    )]
     pub(super) fn prepare_target_display(
         &self,
         device: &wgpu::Device,
@@ -111,12 +154,15 @@ impl super::SyntheticTargetInputs {
         temporal: &temporal::TemporalTarget,
         native: Option<&crate::apple_tile::NativeBinding>,
         taau: Option<&super::taau::TaauTarget>,
+        bloom: Option<&super::camera_bloom::BloomTarget>,
     ) -> Result<PreparedPreToneInput, RenderError> {
         self.display.prepare_input(
             device,
             ids.pre_tone.clone(),
             PreToneViews {
-                colour: if ids.temporal.witness.as_ref() == Some(&ids.pre_tone.colour) {
+                colour: if let Some(bloom) = bloom {
+                    bloom.output_view()
+                } else if ids.temporal.witness.as_ref() == Some(&ids.pre_tone.colour) {
                     &temporal
                         .witness
                         .as_ref()

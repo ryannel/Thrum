@@ -138,7 +138,7 @@ impl SceneContribution for Mover {
         if let (Some(pipeline), Some((group, _))) = (&self.main, &self.group) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(2, group, &[]);
-            pass.draw(0..36, 0..1);
+            pass.draw(0..72, 0..1);
         }
     }
 }

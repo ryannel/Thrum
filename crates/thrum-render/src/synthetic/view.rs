@@ -84,6 +84,7 @@ pub struct SyntheticView {
     output_extent: Option<[u32; 2]>,
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
+    camera_effects: crate::capabilities::CameraEffects,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
 }
@@ -121,6 +122,7 @@ impl Default for SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            camera_effects: crate::capabilities::CameraEffects::default(),
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         }
@@ -128,6 +130,24 @@ impl Default for SyntheticView {
 }
 
 impl SyntheticView {
+    /// Set per-picture camera effects values after validating their ranges.
+    ///
+    /// # Errors
+    /// Refuses non-finite or out-of-range effect values.
+    pub fn with_camera_effects(
+        mut self,
+        effects: crate::capabilities::CameraEffects,
+    ) -> Result<Self, RenderError> {
+        effects.validate()?;
+        self.camera_effects = effects;
+        Ok(self)
+    }
+
+    /// Per-picture camera effects values selected for this view.
+    #[must_use]
+    pub const fn camera_effects(&self) -> crate::capabilities::CameraEffects {
+        self.camera_effects
+    }
     pub(crate) fn is_perspective(&self) -> bool {
         matches!(self.projection, Projection::Perspective { .. })
     }
@@ -266,6 +286,7 @@ impl SyntheticView {
             output_extent: None,
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
+            camera_effects: crate::capabilities::CameraEffects::default(),
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         })

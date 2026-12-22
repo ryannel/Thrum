@@ -419,6 +419,29 @@ pub(crate) fn selected_setup_with_route(route: Option<&str>) -> Result<crate::Ga
             }
             .as_deref(),
         )?,
+        camera_chain: match launch_value("THRUM_CAMERA_BLOOM") {
+            Err(std::env::VarError::NotPresent) => {
+                thrum_render::capabilities::CameraChainRequest::NONE
+            }
+            Ok(v) if v == "off" => thrum_render::capabilities::CameraChainRequest::NONE,
+            Ok(_) => thrum_render::capabilities::CameraChainRequest::NONE.with_bloom(),
+            Err(error) => return Err(error.to_string()),
+        },
+        camera_effects: match launch_value("THRUM_CAMERA_BLOOM") {
+            Err(std::env::VarError::NotPresent) => {
+                thrum_render::capabilities::CameraEffects::default()
+            }
+            Ok(v) if v == "off" => thrum_render::capabilities::CameraEffects::default(),
+            Ok(v) => {
+                let intensity: f32 = v
+                    .parse()
+                    .map_err(|_| format!("THRUM_CAMERA_BLOOM must be 'off' or a float, got {v}"))?;
+                thrum_render::capabilities::CameraEffects::default()
+                    .with_bloom_intensity(intensity)
+                    .map_err(|e| e.to_string())?
+            }
+            Err(error) => return Err(error.to_string()),
+        },
         #[cfg(feature = "proving")]
         diagnostic_clouds: launch_value("THRUM_DIAGNOSTIC_CLOUDS").as_deref() == Ok("on"),
         #[cfg(feature = "proving")]

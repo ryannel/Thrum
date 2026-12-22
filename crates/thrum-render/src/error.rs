@@ -138,6 +138,10 @@ pub enum RenderError {
     UnsupportedRenderScale,
     /// Exposure gain is unrepresentable or the incident EV is unsupported.
     InvalidExposure,
+    /// A camera effect value was set for a stage the prepared scene did not name.
+    UnpreparedCameraStage(crate::capabilities::CameraStage),
+    /// A camera effect value is non-finite or outside its valid range.
+    InvalidCameraEffects(&'static str),
     /// Target or readback belongs to another generation, grid or exposure.
     StaleTarget,
     /// Target extent exceeds device or readback limits.
@@ -292,6 +296,12 @@ impl fmt::Display for RenderError {
             }
             Self::InvalidExposure => {
                 f.write_str("Exposure gain is unrepresentable or the incident EV is unsupported")
+            }
+            Self::UnpreparedCameraStage(stage) => {
+                write!(f, "Camera effect value set for unprepared stage '{stage}'")
+            }
+            Self::InvalidCameraEffects(detail) => {
+                write!(f, "Invalid camera effects: {detail}")
             }
             Self::StaleTarget => {
                 f.write_str("Target or readback belongs to another generation, grid or exposure")
