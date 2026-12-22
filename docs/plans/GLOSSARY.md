@@ -1523,11 +1523,12 @@ Proposed: the planner chose the name and the seven water settings.
 
 A named level that sets every quality setting of a module at once: Low, Medium, High or Ultra. Ultra holds
 every setting at its highest level and withholds nothing. Defined for water in
-[the water design](WATERS/DESIGN.md#quality-settings-and-presets-wp36).
+[the water design](WATERS/DESIGN.md#quality-settings-and-presets-wp36). A scene may have presets of its own that set several modules
+together, such as its water and its clouds, and it chooses their names. Those are what a [release page](#release-page) offers.
 
 - **Source** — the field's term.
 
-Proposed: the planner chose the four names.
+Proposed: the planner chose the four names, and widened the entry to a scene's presets, 2026-12-22.
 
 ### Thrown water
 
@@ -2637,10 +2638,21 @@ Proposed: the planner chose the name, 2026-12-22.
 
 ### Release folder
 
-The files of one scene and its [release page](#release-page), ready for any static host: the Wasm, the scripts, the products it will
-fetch, a poster, a film and the list of sizes. Defined in
+The files of one scene and its [release page](#release-page), ready for any static host: the Wasm, the scripts, the products and data files it
+can fetch, a poster, a film and the list of sizes. Defined in
 [PLATFORM-RUNTIME-WEB's design](PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-folder).
 
 - **Source** — coined for the first release.
 
 Proposed: the planner chose the name, 2026-12-22.
+
+### Start file
+
+A file of a [release folder](#release-folder) that the scene's first picture waits for: the Wasm, its scripts, the store's files and the data
+the scene's owner lists. The [release page](#release-page) states their total size and shows progress through them. A **later file** is one the
+scene may fetch as the visitor moves, such as a cell of ground cover. Defined in
+[PLATFORM-RUNTIME-WEB's design](PLATFORM-RUNTIME-WEB/DESIGN.md#what-the-visitor-sees).
+
+- **Source** — coined for the first release.
+
+Proposed: the planner chose the names, 2026-12-22.

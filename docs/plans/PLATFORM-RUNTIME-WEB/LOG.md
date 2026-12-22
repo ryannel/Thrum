@@ -144,3 +144,12 @@
   - 2: one typed control holds the qualities. The scene's description names it and the recommended choice.
   - 3: one command makes a static release folder whose store is read once. SDK games are out of WP5.
   - All seven suggestions taken. [Detail](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-revision-2026-12-22.md).
+
+- 2026-12-22 Planner: the second design review asked for changes, 1 Must Fix, in WP5: River Bend couldn't open in the page as designed.
+  - **How it opens.** The page also takes a scene's own `create_game_scene`, as the developer's page does. [The design](DESIGN.md#how-a-scene-opens)
+    says what that entry receives, what its page object answers and what River Bend changes.
+  - **Files after the first picture.** The size list keeps start files apart from later ones. Progress counts only the first, the page states
+    both, and a file that fails after the first picture ends nothing.
+  - **Proof.** WP5.1, WP5.2 and WP5.4 cover both. WP5.4 opens a test scene that starts the way River Bend does. WP5.3 is unchanged.
+  - All four suggestions taken: a place for a scene's own words, how launch parameters reach the scene, the page's files built into the command, and
+    the glossary's *quality preset*. The north star's list for River Bend links to its changes.

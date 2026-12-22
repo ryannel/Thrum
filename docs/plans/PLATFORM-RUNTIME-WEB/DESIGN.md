@@ -424,7 +424,9 @@ Added 22 December 2026 for [the north star](../NORTH-STAR.md) and revised the sa
 puts three scenes in front of visitors, in a [release page](../GLOSSARY.md#release-page).
 
 **Range.** Scenes built on the engine's own crates, which all three release scenes are, in Chrome with hardware WebGPU, at a desktop's
-and at a phone's width. A game made with the SDK keeps the page `thrum export --web` writes, with its sound, pointer lock and joining.
+and at a phone's width. The starter and the water scenes start through the kit. River Bend has [an entry of its own](#how-a-scene-opens),
+fetches data of its own and keeps fetching as the visitor walks, and the page takes both kinds. A game made with the SDK keeps the page
+`thrum export --web` writes, with its sound, pointer lock and joining.
 The first release may ship before the 3D SDK (decision 14), so carrying those into this page isn't part of it. The developer's page
 and `./dev scene <folder> --web` stay as they are.
 
@@ -432,11 +434,11 @@ and `./dev scene <folder> --web` stay as they are.
 
 | State | What is shown | How it is left |
 |---|---|---|
-| Ready | The poster, the download's size and a start button | The visitor presses start |
+| Ready | The poster, the size of the download, what may follow it if anything can, and a start button | The visitor presses start |
 | Loading | The poster and progress in bytes | The scene's first picture |
 | Running | The scene, with its quality choice if it has one | A fault |
 | Unavailable | The film and a sentence saying why: no WebGPU, no adapter, a software adapter or a refused device | It isn't. Trying again can't help |
-| Failed | The film, a sentence saying why and a way to try again: a file didn't arrive, the scene didn't start or the device was lost | Trying again |
+| Failed | The film, a sentence saying why and a way to try again: a start file didn't arrive, the scene threw an error or the device was lost | Trying again |
 
 There is no "too small to try". A phone with a usable device may start the scene.
 
@@ -445,49 +447,84 @@ There is no "too small to try". A phone with a usable device may start the scene
   page loads that script first, and the check runs the same file under Node.
 - **The device is checked first.** The page asks for an adapter and a device with WebGPU's default limits, which is what the portable
   recipe asks for (`DeviceProfile::Portable`), and lets it go again. A visitor whose check fails downloads nothing large.
-- **Progress** is counted by one `fetch` that the page puts in place before the scene's script loads. It counts each listed file's
-  bytes as they arrive. The Wasm, the store client's `BrowserFetch` and a scene's own requests all use the page's global `fetch`, so
-  no scene reports progress itself. The browser loads imported scripts and workers without that `fetch`, so those small files count when
-  their import finishes, or at the latest with the first picture.
+- **Progress** is counted by one `fetch` that the page puts in place before the scene's script loads. It counts the bytes of each
+  [start file](../GLOSSARY.md#start-file) as they arrive. The Wasm, the store client's `BrowserFetch` and a scene's own requests all use the
+  page's global `fetch`, so no scene reports progress itself. The browser loads imported scripts and workers without that `fetch`, so
+  those small files count when their import finishes, or at the latest with the first picture.
 - **The first picture.** The shell's page object gains one answer: whether a frame with the scene's content in it has been presented.
-  The poster stays until then.
+  The poster stays until then. A scene with data of its own holds the answer back until that data is drawn too.
+- **Files that come later.** Some scenes keep downloading as the visitor moves. Those files count in neither the start's size nor its
+  progress, whenever they arrive. The page states their sum beside the start's size, as the most that may follow.
+- **A file that doesn't arrive** is a failure of the page only if it is a start file and the first picture hasn't been shown. After that
+  no failed request ends the run. The scene goes on without the file, and may ask for it again. A scene that
+  throws has failed, whatever the cause, so it must not throw for a later file.
 - **Trying again.** After a lost device it is the shell's own recovery. After any other failure it loads the page again, and what had
   already arrived comes from the browser's cache.
+
+### How a scene opens
+
+The page loads the scene's script after the visitor presses start, and opens the scene by the rule the developer's page already has:
+by `create_game_scene` if the script exports it, and otherwise by the kit's entry. It never names a scene.
+
+- **Through the kit.** A scene that registers its builder with `thrum_app::sky::run` writes a description and no script. The page opens
+  it by a new entry that reads [the store once](#the-release-folder).
+- **Through its own entry.** `create_game_scene(canvas, store, files)` gets the canvas, the address of the store's publication and the
+  address of the folder with the scene's own data files. It fetches that data, builds the scene and returns its page object. The script may
+  be the one `wasm-bindgen` wrote or one the owner puts in front of it. It holds the canvas, so it can set the canvas's pixel size and
+  listen for a pointer.
+- **The page object** answers the calls that `export_page_methods!` writes, and the first-picture answer that joins them. A facade
+  over `PageGame` gets them all from that macro, and a script in front may answer one itself, such as `key`.
+
+**What River Bend changes,** in its own project, to open here:
+
+1. Its browser code exports `create_game_scene`. That entry fetches the plants, water, walk and floor files from `files`, and does what
+   `open_valley` does now.
+2. It reads its store through the shell's once-only read, in place of its own `Variant` client.
+3. `Valley` keeps its game in a `PageGame` and exports the engine's page methods, in place of its own `frame` and `key`. That gives it
+   controls, visibility and recovery. The walking keys still reach its motor.
+4. Its description lists the ground cells its first picture waits for as start files, and the rest as later files.
+5. A ground cell that fails after the first picture no longer fails the scene. Today it stops the ground cover and `frame` throws.
 
 ### The release folder
 
 One command turns a built scene into a [release folder](../GLOSSARY.md#release-folder). It takes three things:
 
 - **The scene's bound Wasm and scripts.** For a scene in this repository, `./dev scene` builds them as it does now. A project outside
-  it, such as River Bend, passes the ones its own build made.
+  it, such as River Bend, passes the ones its own build made, with its own entry among them.
 - **Its cooked store,** if it has one.
-- **A description,** a small file its owner writes: the title, the poster, the film, the scene's launch parameters, any file the scene
-  fetches for itself (the water's worker script is one), and the quality control below. It is all a scene writes to open in the page.
+- **A description,** a small file its owner writes: the title, the poster, the film, the scene's launch parameters, any script it loads
+  for itself (the water's worker is one), its own data files, and the quality control below. The data files are in two lists: those
+  the first picture waits for, and those that may follow. It may also name the [scene's own words](#the-scenes-own-words).
 
 **What goes in.** The command runs the store client itself (`thrum_asset::DevClient`) over the cooked store's files, with the
 preferences the page's scene will use, and copies the products the client asks for. So the folder, the size list and the browser's
 requests come from one selection. No release scene opts into compressed textures, so that is the Portable product of each name.
 
-**The size list** is written last, from the finished folder: the path and size of every file fetched after the visitor presses start.
-The stated size is their sum. The page's own scripts, the poster and the film are not in it. Sizes are those of the files as stored, and
-progress counts the same bytes, so the two agree on every host. A host that compresses sends less than the page says.
+**The size list** is written last, from the finished folder: the path and size of every file the scene can fetch after the visitor
+presses start. It keeps the start files (the Wasm, the scripts, the store's files and the data the first picture waits for) apart from the
+later ones. The stated size is the start files' sum. The page's own scripts, the poster, the film and the scene's own words are not in it.
+Sizes are those of the files as stored, and progress counts the same bytes, so the two agree on every host. A host that compresses sends
+less than the page says.
 
 **Names.** `index.html` is the only file whose content can change under the same name.
 - The Wasm and all the scripts sit together in one folder named by their content, so an old script can't meet a new Wasm, whatever
   lifetime a host sets. `index.html` makes that folder the base of its relative addresses, so a scene's own addresses, such as the water's worker
   script, still work.
-- The size list, the store's `head` record, the poster and the film each get a content name outside that folder, and products keep their
+- The scene's own data files sit together in a second folder named by their content, so the names they have inside it still work. A
+  change to one of them renames that folder and not the Wasm's.
+- The size list, the store's `head` record, the poster, the film and the files of the scene's own words each get a content name outside those folders, and products keep their
   `cas/<hash>` names. So new assets don't rename the Wasm. `index.html` names the size list, and the list names the `head` record.
 - Every address is relative, so the folder works under any path.
 
 **The store is read once.** `create_scene` keeps asking its store for the next publication, which suits the watcher and would make every
 visitor's page ask a static host without end. The shell gets a second way in for an exported store: it reads the publication once,
-from an address with a path in it, and never asks again. The SDK's `ExportedStore` does the same. The kit exports it for every
-`SkyGame` scene, and the release page uses no other.
+from an address with a path in it, and never asks again. The SDK's `ExportedStore` does the same. The kit's new entry
+uses it for every `SkyGame` scene, and it is public, so that a scene's own entry reads its store the same way.
 
 **Where it lives.** The page, its script and the once-only store read are in `thrum-app`. The folder command is a new one in
-`thrum-cook`, the authoring tool that River Bend already builds with, over `thrum-asset`'s public client. It changes no command that
-is there, and neither do the scene scripts.
+`thrum-cook`, the authoring tool that River Bend already builds with, over `thrum-asset`'s public client. The page's files are
+built into the command, so it runs from any project's folder with no Thrum checkout beside it. It changes no command that is there, and
+neither do the scene scripts.
 
 ### Quality
 
@@ -503,18 +540,26 @@ A scene offers its [quality presets](../GLOSSARY.md#quality-preset) through one 
 
 - **The first choice** is the one the address names (`quality=`), then the one remembered from the last visit, then the recommended one. The page
   passes over a name the control doesn't have. It makes the choice before it lifts the poster, and a later one without a reload.
-  The page reads `quality=` itself. The scene starts with the description's launch parameters and not the visitor's address, so a
-  mistyped name can't stop it.
+  The page reads `quality=` itself.
+- **The address.** Scenes read their launch parameters from the page's address, and the water scene stops on a `quality=` it doesn't know. So
+  before the scene's script loads, the page puts the description's launch parameters in its address in place of the visitor's. It puts the
+  visitor's back at the first picture or a failure. A quality the visitor then picks replaces a `quality=` that is there, so a reload
+  and a shared link open with the quality last seen.
 - **One control may drive several modules.** River Bend sets its water and its clouds from one choice. A scene that wants the governor
   or a render scale in a preset sets them behind its own control. The page never sees them.
 - **A scene that names no control** shows no quality choice. The starter scene is one. In `examples/water`, the scenes with
   `water.quality` can offer it. Its presets are `WATERS` WP36's and are already on `main`, so WP5 doesn't wait for that work package.
 - An SDK game has typed controls as well, so this can serve it later unchanged.
 
-**The film** is a file the scene's owner supplies. A demo's words and its other controls are `SHOWCASE` WP19's, through the same page
-object.
+**The film** is a file the scene's owner supplies.
 
-**Rejected**
+### The scene's own words
+
+A description may name one HTML file and one script to go with it. The page shows the HTML beneath the scene from its first load, and
+hands the script the page object at the first picture. A demo's sentences, its own controls, its moments and its licence notices go there, so
+`SHOWCASE` WP19 and WP20 fill that place and don't change the page.
+
+### Rejected
 
 - **Page logic in Rust, tested as `web_clock` is.** It would arrive inside the file it has to announce.
 - **A service worker for caching.** Content names already let a browser keep every file but `index.html`.
@@ -524,6 +569,9 @@ object.
 
 The browser proofs open built release folders from a plain static server, under a path, with no development server running. The
 server sends files and ignores queries, as a static host does.
+
+River Bend is outside this repository, so a small **test scene** stands in for it. It has an entry of its own, a data file its first picture
+waits for, later files it asks for after that, and words with one control. One of its later files can be made to fail.
 
 ## Follow-ups
 

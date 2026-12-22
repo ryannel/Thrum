@@ -177,6 +177,7 @@ This is a list for the owner and their agent. Thrum plans nothing in `/Users/rya
 5. **Add the paired timing exchange** to its measuring program, so its frames can be compared by `BENCHMARKS` WP9's command, with a clouds-off arm.
 6. **Smooth the close bank.** Its own notes call it too smooth in the texture and too flat underfoot.
 7. **Use the release page** of `PLATFORM-RUNTIME-WEB` WP5, with a film for browsers that can't run it.
+   [What that changes in the valley's browser code](PLATFORM-RUNTIME-WEB/DESIGN.md#how-a-scene-opens) is five steps.
 8. **List the source and licence of everything it ships,** and run `SHOWCASE` WP20's command on its folder.
 9. **Join the visual battery,** so the scene that is published is the scene that is tested. The battery session has been asked to add it.
 10. **Bring the memory down.** The process held 4.65 GiB in mid-December. `CONTENT-LOOP` WP13 is part of the answer.
