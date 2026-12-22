@@ -286,12 +286,12 @@
       }
     },
     "WP5": {
-      "definitions": "9c9518afe559068d1e928ef026519b02a5d387c1a5906956dbdce4840bdd2967",
+      "definitions": "bd1308da9cf47bd1ee17c0113338632407ea0f0abd36e184555139ffebf9ce35",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
-        "at": "2026-12-22T20:59:27Z"
+        "at": "2026-12-22T22:29:01Z"
       },
       "ends_stretch": true
     }
@@ -324,11 +324,15 @@
     {
       "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for changes, with its Must Fix findings.",
       "at": "2026-12-22T20:59:27Z"
+    },
+    {
+      "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for changes, with its Must Fix findings.",
+      "at": "2026-12-22T22:29:01Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T20:59:27Z"
+    "at": "2026-12-22T22:29:01Z"
   },
   "design_history": [
     {
