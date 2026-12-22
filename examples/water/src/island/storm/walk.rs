@@ -71,12 +71,19 @@ pub(super) fn camera(tick: u64, alpha: f32) -> Camera {
         .saturating_sub(1)
         .min(ROUTE.len() - 2);
     let [x, y, z, yaw, pitch] = std::array::from_fn(|k| sample(time, i, k));
-    let eye = [162.0 + x, 13.8 + y, 34.0 + z];
+    // Jump beside the end post to look over the eave. Keep the lip of
+    // the roof in view through takeoff and landing.
+    let lift = (0.94 - 4.905 * (time - 18.22).powi(2)).max(0.0);
+    let eye = [162.0 + x, 13.8 + y + lift, 34.0 + z];
     let (s, c) = yaw.to_radians().sin_cos();
     let (down, run) = pitch.to_radians().sin_cos();
     Camera::look_at(
         eye,
-        [eye[0] + s * run, eye[1] - down, eye[2] - c * run],
+        [
+            eye[0] + s * run,
+            eye[1] - down - lift / 1.55,
+            eye[2] - c * run,
+        ],
         60.0,
     )
 }
