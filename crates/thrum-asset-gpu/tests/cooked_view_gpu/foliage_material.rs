@@ -28,7 +28,7 @@ use thrum_render::{
     contribution::{
         AfterOpaqueImages, AfterOpaqueKind, AfterOpaquePass, ContributionFrame, ContributionPasses,
         EffectAccess, EffectCadence, EffectGraph, SceneContribution, SceneContributions,
-        SceneSurface, SecondaryViewRequest, SecondaryViewSlot, ViewAir,
+        SceneSurface, SecondaryView, SecondaryViewRequest, SecondaryViewSlot, ViewAir,
     },
     extract::{ExtractReport, RenderExtractor, SourceTick},
     graph::{AccessKind, ResourceDescriptor, ResourceScope},
@@ -39,31 +39,26 @@ use thrum_test_support::{Scratch, wait};
 
 const SIDE: u32 = 64;
 const LIMIT: Duration = Duration::from_secs(12);
+/// Rest between the frames submitted while a hook compiles, so they leave the compiler the machine.
+const COMPILE_FRAME: Duration = Duration::from_millis(8);
 const INVALID_MOTION: f32 = 65_504.0;
 /// Two points strictly inside triangle (0, 1, 2) of the white quad (x in [-0.5, 0.5], y in [0.2, 1.2]),
 /// clear of the edges and clear of the world-height split at y = 0.7.
 const LOWER_POINT: [f32; 3] = [0.25, 0.45, 0.0];
 const UPPER_POINT: [f32; 3] = [0.35, 0.85, 0.0];
 
-const DARK_ROUGH_HOOK: &str =
+/// Three changes in one hook, chosen by the stand a fragment belongs to (see [`Stand`]): a dark
+/// base with roughness 0.937, a lower roughness alone, and a split at a world height. One compile
+/// replaces every pipeline the three comparisons need.
+const STANDS_HOOK: &str =
     "fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
     var out = surface;
-    out.base_colour = vec4(0.15, 0.25, 0.10, 1.0);
-    out.roughness = 0.937;
-    return out;
-}";
-
-const ROUGHNESS_ONLY_HOOK: &str =
-    "fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
-    var out = surface;
-    out.roughness = 0.08;
-    return out;
-}";
-
-const HEIGHT_HOOK: &str =
-    "fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {
-    var out = surface;
-    if at.world.y < 0.7 {
+    if at.world.x < 40.0 {
+        out.base_colour = vec4(0.15, 0.25, 0.10, 1.0);
+        out.roughness = 0.937;
+    } else if at.world.x < 88.0 {
+        out.roughness = 0.08;
+    } else if at.world.y < 0.7 {
         out.base_colour = vec4(0.15, 0.15, 0.15, 1.0);
     }
     return out;
@@ -121,15 +116,41 @@ fn hook(name: &str, source: &str) -> MaterialHook {
     }
 }
 
-struct TickingWorld(Arc<AtomicU64>);
+/// The committed tick, and how often the world restarted from its first tick.
+#[derive(Default)]
+struct Clock {
+    tick: AtomicU64,
+    restarts: AtomicU64,
+}
+
+impl Clock {
+    fn set(&self, tick: u64) {
+        self.tick.store(tick, Ordering::Relaxed);
+    }
+
+    /// A new world from tick 1, whose history no earlier frame shares.
+    fn restart(&self) {
+        self.restarts.fetch_add(1, Ordering::Relaxed);
+        self.set(1);
+    }
+}
+
+struct TickingWorld(Arc<Clock>);
+
+impl TickingWorld {
+    fn page(&self) -> SourceTick {
+        SourceTick {
+            epoch: 1 + u128::from(self.0.restarts.load(Ordering::Relaxed)),
+            tick: self.0.tick.load(Ordering::Relaxed),
+            timeline: 1,
+        }
+    }
+}
+
 impl FrameWorld for TickingWorld {
     type Page = SourceTick;
     fn source(&self) -> SourceTick {
-        SourceTick {
-            epoch: 1,
-            tick: self.0.load(Ordering::Relaxed),
-            timeline: 1,
-        }
+        self.page()
     }
     fn has_current_page(&self) -> bool {
         true
@@ -139,7 +160,7 @@ impl FrameWorld for TickingWorld {
     }
     fn advance(&mut self, _: Duration) -> Result<WorldAdvance, FrameError> {
         Ok(WorldAdvance {
-            tick: self.0.load(Ordering::Relaxed),
+            tick: self.page().tick,
             overload: None,
             completed_ticks: 0,
             queued_ticks: 0,
@@ -151,18 +172,14 @@ impl FrameWorld for TickingWorld {
         })
     }
     fn publication(&mut self) -> Result<WorldPublication<Self::Page>, FrameError> {
-        let tick = self.0.load(Ordering::Relaxed);
+        let page = self.page();
         Ok(WorldPublication {
             id: SnapshotId {
-                epoch: WorldEpoch(1),
-                tick,
+                epoch: WorldEpoch(page.epoch),
+                tick: page.tick,
             },
-            timeline: 1,
-            page: SourceTick {
-                epoch: 1,
-                tick,
-                timeline: 1,
-            },
+            timeline: page.timeline,
+            page,
         })
     }
     fn presentation_alpha_at(&self, _: Duration) -> f32 {
@@ -202,19 +219,21 @@ impl SceneSource<SourceTick> for DynamicSource {
     }
 }
 
-/// Captures BOTH main view and secondary mirror view (`[r, g, b, a, depth, 0, 0, 0]`) in one pass.
+/// The mirror camera an arm asks for, and the pixels it drew.
+type Mirror = (
+    Arc<Mutex<SecondaryViewRequest>>,
+    Arc<Mutex<Option<wgpu::Buffer>>>,
+);
+
+/// Captures the main view and, where the scene has one, the secondary mirror view
+/// (`[r, g, b, a, depth, 0, 0, 0]`) in one pass.
 struct DualProbe {
     size: u32,
-    mirror: SecondaryViewRequest,
+    mirror: Option<Mirror>,
     main_out: Arc<Mutex<Option<wgpu::Buffer>>>,
-    mirror_out: Arc<Mutex<Option<wgpu::Buffer>>>,
-    prepared: Option<(
-        wgpu::ComputePipeline,
-        wgpu::ComputePipeline,
-        wgpu::BindGroup,
-        wgpu::BindGroup,
-        thrum_render::contribution::SecondaryView,
-    )>,
+    /// One probe per captured view, main first.
+    prepared: Vec<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    slot: Option<SecondaryView>,
 }
 
 impl DualProbe {
@@ -244,12 +263,15 @@ impl DualProbe {
 
 impl SceneContribution for DualProbe {
     fn secondary_view_slots(&self) -> Vec<SecondaryViewSlot> {
-        vec![SecondaryViewSlot::new(1.0).expect("slot")]
+        self.mirror
+            .iter()
+            .map(|_| SecondaryViewSlot::new(1.0).expect("slot"))
+            .collect()
     }
 
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
-            upload: true,
+            upload: self.mirror.is_some(),
             compute: false,
         }
     }
@@ -273,12 +295,10 @@ impl SceneContribution for DualProbe {
     }
 
     fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, _: &ContributionFrame) {
-        self.prepared
-            .as_ref()
-            .expect("probe")
-            .4
-            .request(&self.mirror)
-            .expect("mirror request");
+        if let (Some(slot), Some((request, _))) = (&self.slot, &self.mirror) {
+            slot.request(&request.lock().expect("mirror"))
+                .expect("mirror request");
+        }
     }
 
     fn encode_after_opaque(
@@ -287,25 +307,17 @@ impl SceneContribution for DualProbe {
         pass: &mut wgpu::ComputePass<'_>,
         _: &ContributionFrame,
     ) {
-        let (main_pipe, mirror_pipe, main_bg, mirror_bg, _) =
-            self.prepared.as_ref().expect("probe");
         let groups = self.size / 8;
-        pass.set_pipeline(main_pipe);
-        pass.set_bind_group(2, main_bg, &[]);
-        pass.dispatch_workgroups(groups, groups, 1);
-
-        pass.set_pipeline(mirror_pipe);
-        pass.set_bind_group(2, mirror_bg, &[]);
-        pass.dispatch_workgroups(groups, groups, 1);
+        for (pipeline, group) in &self.prepared {
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(2, group, &[]);
+            pass.dispatch_workgroups(groups, groups, 1);
+        }
     }
 
     fn rebuild(&mut self, surface: &SceneSurface<'_>) -> Result<(), FrameError> {
         let device = surface.device;
-        let slot = surface
-            .secondary_views
-            .first()
-            .cloned()
-            .expect("mirror slot");
+        let slot = surface.secondary_views.first().cloned();
         let input = self.declaration().input_layout(device);
 
         let main_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -389,28 +401,16 @@ struct Pixel {{ rgba: vec4<f32>, depth: vec4<f32> }}
             })
         };
 
-        let main_pipe = make_pipeline(
-            &main_layout,
-            "@group(1) @binding(0)",
-            "@group(1) @binding(1)",
-        );
-        let mirror_pipe = make_pipeline(
-            &mirror_layout,
-            "@group(2) @binding(1)",
-            "@group(2) @binding(2)",
-        );
-
+        let size = self.bytes();
         let mk_buf = |label| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
-                size: self.bytes(),
+                size,
                 usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
                 mapped_at_creation: false,
             })
         };
         let main_buf = mk_buf("wp12 main pixels");
-        let mirror_buf = mk_buf("wp12 mirror pixels");
-
         let main_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("wp12 main probe"),
             layout: &main_layout,
@@ -419,28 +419,43 @@ struct Pixel {{ rgba: vec4<f32>, depth: vec4<f32> }}
                 resource: main_buf.as_entire_binding(),
             }],
         });
-        let mirror_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("wp12 mirror probe"),
-            layout: &mirror_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: mirror_buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(slot.depth()),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(slot.colour()),
-                },
-            ],
-        });
-
+        let main_pipe = make_pipeline(
+            &main_layout,
+            "@group(1) @binding(0)",
+            "@group(1) @binding(1)",
+        );
         *self.main_out.lock().expect("main_out") = Some(main_buf);
-        *self.mirror_out.lock().expect("mirror_out") = Some(mirror_buf);
-        self.prepared = Some((main_pipe, mirror_pipe, main_bg, mirror_bg, slot));
+        self.prepared = vec![(main_pipe, main_bg)];
+
+        if let (Some(slot), Some((_, mirror_out))) = (&slot, &self.mirror) {
+            let mirror_buf = mk_buf("wp12 mirror pixels");
+            let mirror_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("wp12 mirror probe"),
+                layout: &mirror_layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: mirror_buf.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(slot.depth()),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(slot.colour()),
+                    },
+                ],
+            });
+            let mirror_pipe = make_pipeline(
+                &mirror_layout,
+                "@group(2) @binding(1)",
+                "@group(2) @binding(2)",
+            );
+            *mirror_out.lock().expect("mirror_out") = Some(mirror_buf);
+            self.prepared.push((mirror_pipe, mirror_bg));
+        }
+        self.slot = slot;
         Ok(())
     }
 }
@@ -690,12 +705,13 @@ impl ArmKind {
     }
 }
 
+/// The main and mirror view of one quad.
+type Views = [Vec<[f32; 8]>; 2];
+
+/// One arm's views of the dark, roughness and height stands, before the hook and under it.
 struct ArmFrames {
-    default_l1: (Vec<[f32; 8]>, Vec<[f32; 8]>),
-    dark_l1: (Vec<[f32; 8]>, Vec<[f32; 8]>),
-    default_l2: (Vec<[f32; 8]>, Vec<[f32; 8]>),
-    rough_l2: (Vec<[f32; 8]>, Vec<[f32; 8]>),
-    height_l1: (Vec<[f32; 8]>, Vec<[f32; 8]>),
+    before: [Views; 3],
+    after: [Views; 3],
 }
 
 fn promote_and_wait(
@@ -705,10 +721,14 @@ fn promote_and_wait(
 ) {
     let outcome = wait::until("wp12 material outcome", LIMIT, || {
         draw_endpoint(host).expect("submit");
-        material
+        let outcome = material
             .take_outcomes()
             .into_iter()
-            .find(|o| o.serial() == Some(serial))
+            .find(|o| o.serial() == Some(serial));
+        if outcome.is_none() {
+            std::thread::sleep(COMPILE_FRAME);
+        }
+        outcome
     });
     assert!(
         matches!(outcome, MaterialOutcome::Promoted { .. }),
@@ -716,70 +736,111 @@ fn promote_and_wait(
     );
 }
 
-fn run_still_arm(
+/// The group of three quads, one for each of [`ARMS`], on which [`STANDS_HOOK`] makes one change.
+#[derive(Clone, Copy)]
+enum Stand {
+    Dark,
+    Roughness,
+    Height,
+}
+
+const ARMS: [ArmKind; 3] = [ArmKind::Rigid, ArmKind::Solid, ArmKind::CutoutBanded];
+/// Far enough apart that a camera looking at one quad sees none of the others.
+const SPACING: f32 = 16.0;
+
+/// World X of one arm's quad in a stand; [`STANDS_HOOK`] splits the stands halfway between them.
+fn quad_x(stand: Stand, arm: usize) -> f32 {
+    SPACING * (arm + ARMS.len() * stand as usize) as f32
+}
+
+fn along(x: f32, [px, y, z]: [f32; 3]) -> [f32; 3] {
+    [px + x, y, z]
+}
+
+fn still_view(eye: [f32; 3], target: [f32; 3], x: f32) -> SyntheticView {
+    let (eye, target) = (along(x, eye), along(x, target));
+    SyntheticView::perspective(eye, target, [0.0, 1.0, 0.0], 0.92, 1.0, 0.1, 100.0)
+        .expect("still view")
+}
+
+fn still_mirror(eye: [f32; 3], target: [f32; 3], x: f32) -> SecondaryViewRequest {
+    SecondaryViewRequest::new(
+        &still_view(eye, target, x),
+        [SIDE; 2],
+        None,
+        ViewAir::Camera,
+    )
+    .expect("mirror request")
+}
+
+/// Each arm's frames, in the order of [`ARMS`]. The quads stand side by side in one scene on one
+/// host, and the main and mirror cameras visit each from the same relative eye. Each arm has its
+/// own reload, so a wait covers only that arm's pipelines.
+fn run_still_arms(
     caps: &DeviceCapabilities,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     store: &Path,
-    kind: ArmKind,
-    main_view: &SyntheticView,
-    mirror_view: &SyntheticView,
-) -> ArmFrames {
+    [main_eye, mirror_eye, target]: [[f32; 3]; 3],
+) -> [ArmFrames; 3] {
     let material = CookedMaterial {
         base_colour: [0.85, 0.85, 0.85, 1.0],
         roughness: 0.8,
         metalness: 0.0,
     };
-    let placement = match kind {
-        ArmKind::Rigid => MeshPlacement::new("meshes/card", "textures/white").material(material),
-        ArmKind::Solid => MeshPlacement::new("meshes/card", "textures/white")
-            .material(material)
-            .foliage(FoliageBatch {
-                wind_mask: "textures/still".into(),
-                wind: [0.0, 0.0],
-                cutout: false,
-                instances: vec![FoliageInstance {
-                    id: 0x12_0001,
-                    root: [0.0; 3],
-                    scale: 1.0,
-                    yaw_degrees: 0.0,
-                }],
-            }),
-        ArmKind::CutoutBanded => MeshPlacement::new("meshes/card", "textures/white")
-            .material(material)
-            .foliage(FoliageBatch {
-                wind_mask: "textures/still".into(),
-                wind: [0.0, 0.0],
-                cutout: true,
-                instances: vec![FoliageInstance {
-                    id: 0x12_0002,
-                    root: [0.0; 3],
-                    scale: 1.0,
-                    yaw_degrees: 0.0,
-                }],
+    let card = || MeshPlacement::new("meshes/card", "textures/white").material(material);
+    let stands = [Stand::Dark, Stand::Roughness, Stand::Height];
+    let plants = |arm: usize, cutout| FoliageBatch {
+        wind_mask: "textures/still".into(),
+        wind: [0.0, 0.0],
+        cutout,
+        instances: stands
+            .into_iter()
+            .map(|stand| FoliageInstance {
+                id: 0x12_0000 + 0x10 * arm as u64 + stand as u64,
+                root: [quad_x(stand, arm), 0.0, 0.0],
+                scale: 1.0,
+                yaw_degrees: 0.0,
             })
-            .foliage_detail(FoliageDetailBand {
-                crown_height_m: 1.0,
-                crown_pivot_y_m: 0.7,
-                min_proj_px: 0.0,
-                max_proj_px: f32::INFINITY,
-                hysteresis_px: 4.0,
-            }),
+            .collect(),
     };
+    let mut members: Vec<Box<dyn SceneContribution>> = Vec::new();
+    let mut arms = Vec::new();
+    for (arm, kind) in ARMS.into_iter().enumerate() {
+        let placements = match kind {
+            ArmKind::Rigid => stands
+                .map(|stand| card().at([quad_x(stand, arm), 0.0, 0.0]))
+                .into(),
+            ArmKind::Solid => vec![card().foliage(plants(arm, false))],
+            ArmKind::CutoutBanded => {
+                vec![
+                    card()
+                        .foliage(plants(arm, true))
+                        .foliage_detail(FoliageDetailBand {
+                            crown_height_m: 1.0,
+                            crown_pivot_y_m: 0.7,
+                            min_proj_px: 0.0,
+                            max_proj_px: f32::INFINITY,
+                            hysteresis_px: 4.0,
+                        }),
+                ]
+            }
+        };
+        let mut config = CookedConfig::new(store.to_path_buf(), placements);
+        config.draw_path = CookedDrawPath::Direct;
+        let cooked = CookedAssets::new(config).expect("cooked");
+        arms.push((cooked.stats(), cooked.material()));
+        members.push(Box::new(cooked));
+    }
 
-    let mut config = CookedConfig::new(store.to_path_buf(), vec![placement]);
-    config.draw_path = CookedDrawPath::Direct;
-    let cooked = CookedAssets::new(config).expect("cooked");
-    let stats = cooked.stats();
-    let reload = cooked.material();
-
+    let main_view = still_view(main_eye, target, 0.0);
     let mut scene = SyntheticScene::grid(1).expect("scene");
-    scene.view = *main_view;
+    scene.view = main_view;
     scene.instances[0].deactivate();
 
-    let shared_view = Arc::new(Mutex::new(*main_view));
+    let shared_view = Arc::new(Mutex::new(main_view));
+    let shared_mirror = Arc::new(Mutex::new(still_mirror(mirror_eye, target, 0.0)));
     let shared_light = Arc::new(Mutex::new(light_oblique()));
-    let tick = Arc::new(AtomicU64::new(0));
     let mut host = pollster::block_on(FrameHost::new(
         caps,
         queue,
@@ -787,7 +848,7 @@ fn run_still_arm(
             render_extent: [SIDE; 2],
             surface: None,
         },
-        TickingWorld(Arc::clone(&tick)),
+        TickingWorld(Arc::default()),
         DynamicSource {
             view: Arc::clone(&shared_view),
             lighting: Arc::clone(&shared_light),
@@ -799,88 +860,60 @@ fn run_still_arm(
 
     let main_out = Arc::new(Mutex::new(None));
     let mirror_out = Arc::new(Mutex::new(None));
-    let mirror_req = SecondaryViewRequest::new(mirror_view, [SIDE; 2], None, ViewAir::Camera)
-        .expect("mirror request");
-    host.set_scene_contribution(Box::new(SceneContributions::new(vec![
-        Box::new(cooked),
-        Box::new(DualProbe {
-            size: SIDE,
-            mirror: mirror_req,
-            main_out: Arc::clone(&main_out),
-            mirror_out: Arc::clone(&mirror_out),
-            prepared: None,
-        }),
-    ])))
-    .expect("attach");
+    members.push(Box::new(DualProbe {
+        size: SIDE,
+        mirror: Some((Arc::clone(&shared_mirror), Arc::clone(&mirror_out))),
+        main_out: Arc::clone(&main_out),
+        prepared: Vec::new(),
+        slot: None,
+    }));
+    host.set_scene_contribution(Box::new(SceneContributions::new(members)))
+        .expect("attach");
+    for (stats, _) in &arms {
+        await_drawn(&mut host, stats, Drawn::Any).expect("resident card");
+    }
 
-    await_drawn(&mut host, &stats, Drawn::Any).expect("resident card");
-
-    let sample = |host: &mut FrameHost<TickingWorld, DynamicSource>| {
+    let sample = |host: &mut FrameHost<TickingWorld, DynamicSource>, stand: Stand, arm: usize| {
+        let x = quad_x(stand, arm);
+        *shared_light.lock().expect("light") = match stand {
+            Stand::Dark | Stand::Height => light_oblique(),
+            Stand::Roughness => light_specular(),
+        };
+        *shared_view.lock().expect("view") = still_view(main_eye, target, x);
+        *shared_mirror.lock().expect("mirror") = still_mirror(mirror_eye, target, x);
         draw_endpoint(host).expect("draw");
-        let main_buf = main_out.lock().expect("main").clone().expect("main buf");
-        let mir_buf = mirror_out
-            .lock()
-            .expect("mirror")
-            .clone()
-            .expect("mirror buf");
-        (
-            read_pixels(device, queue, &main_buf),
-            read_pixels(device, queue, &mir_buf),
-        )
+        [&main_out, &mirror_out].map(|out| {
+            let buffer = out.lock().expect("output").clone().expect("pixels");
+            read_pixels(device, queue, &buffer)
+        })
     };
 
-    // 1. Default under oblique light.
-    let default_l1 = sample(&mut host);
-
-    // 2. Default under specular light (before any hook).
-    *shared_light.lock().expect("light") = light_specular();
-    let default_l2 = sample(&mut host);
-
-    // 3. Roughness-only hook under specular light.
-    let s_rough = reload.request(hook("wp12/roughness.wgsl", ROUGHNESS_ONLY_HOOK));
-    promote_and_wait(&mut host, &reload, s_rough);
-    let rough_l2 = sample(&mut host);
-
-    // 4. Dark base + roughness 0.937 under oblique light.
-    *shared_light.lock().expect("light") = light_oblique();
-    let s_dark = reload.request(hook("wp12/dark.wgsl", DARK_ROUGH_HOOK));
-    promote_and_wait(&mut host, &reload, s_dark);
-    let dark_l1 = sample(&mut host);
-
-    // 5. World-height hook under oblique light.
-    let s_height = reload.request(hook("wp12/height.wgsl", HEIGHT_HOOK));
-    promote_and_wait(&mut host, &reload, s_height);
-    let height_l1 = sample(&mut host);
-
-    ArmFrames {
-        default_l1,
-        dark_l1,
-        default_l2,
-        rough_l2,
-        height_l1,
+    // The placement material on every stand, then the same frames under the hook.
+    let defaults = [0, 1, 2].map(|arm| stands.map(|stand| sample(&mut host, stand, arm)));
+    for (_, reload) in &arms {
+        let serial = reload.request(hook("wp12/stands.wgsl", STANDS_HOOK));
+        promote_and_wait(&mut host, reload, serial);
     }
+    let hooked = [0, 1, 2].map(|arm| stands.map(|stand| sample(&mut host, stand, arm)));
+    let mut hooked = hooked.into_iter();
+    defaults.map(|before| ArmFrames {
+        before,
+        after: hooked.next().expect("three arms"),
+    })
 }
 
-#[expect(
-    clippy::too_many_arguments,
-    reason = "compares all five still-quad hooks against the rigid control"
-)]
 fn check_still_agreement(
     arm: ArmKind,
-    view_name: &str,
-    eye: [f32; 3],
+    (view_name, view, eye): (&str, usize, [f32; 3]),
     target: [f32; 3],
-    rigid_def1: &[[f32; 8]],
-    rigid_dark1: &[[f32; 8]],
-    rigid_def2: &[[f32; 8]],
-    rigid_rough2: &[[f32; 8]],
-    rigid_height1: &[[f32; 8]],
-    def1: &[[f32; 8]],
-    dark1: &[[f32; 8]],
-    def2: &[[f32; 8]],
-    rough2: &[[f32; 8]],
-    height1: &[[f32; 8]],
+    rigid: &ArmFrames,
+    frames: &ArmFrames,
 ) -> usize {
+    let [rigid_def1, rigid_def2, _] = rigid.before.each_ref().map(|views| &views[view]);
+    let [rigid_dark1, rigid_rough2, rigid_height1] =
+        rigid.after.each_ref().map(|views| &views[view]);
+    let [def1, def2, default_height] = frames.before.each_ref().map(|views| &views[view]);
+    let [dark1, rough2, height1] = frames.after.each_ref().map(|views| &views[view]);
     let mut occupied = 0usize;
     let mut peak_r_def2 = 0.0_f32;
     let mut peak_r_rough2 = 0.0_f32;
@@ -957,9 +990,9 @@ fn check_still_agreement(
     // Height hook: two covered points inside the SAME triangle (0, 1, 2).
     let (lx, ly) = project_pixel(eye, target, LOWER_POINT, SIDE);
     let (ux, uy) = project_pixel(eye, target, UPPER_POINT, SIDE);
-    let p_low_def = pixel_at(def1, SIDE, lx, ly);
+    let p_low_def = pixel_at(default_height, SIDE, lx, ly);
     let p_low_h = pixel_at(height1, SIDE, lx, ly);
-    let p_up_def = pixel_at(def1, SIDE, ux, uy);
+    let p_up_def = pixel_at(default_height, SIDE, ux, uy);
     let p_up_h = pixel_at(height1, SIDE, ux, uy);
     let r_low_h = pixel_at(rigid_height1, SIDE, lx, ly);
     let r_up_h = pixel_at(rigid_height1, SIDE, ux, uy);
@@ -1001,34 +1034,48 @@ fn check_still_agreement(
     occupied
 }
 
+/// Submit one presented frame and return its reconstruction motion input, or `None` while the
+/// host has no frame slot free.
+fn submit_motion_frame(host: &mut FrameHost<TickingWorld, DynamicSource>) -> Option<wgpu::Texture> {
+    let advanced = host.advance(Duration::from_secs(3)).expect("advance");
+    if !advanced.can_acquire_serial() {
+        return None;
+    }
+    let frame = advanced.encode_scene().expect("encode");
+    if !frame.can_acquire_surface() {
+        return None;
+    }
+    let texture = frame
+        .reconstruction_motion_witness()
+        .expect("real motion input")
+        .clone();
+    assert!(frame.submit(None).expect("submit").submitted);
+    Some(texture)
+}
+
 fn motion_pixels(
     host: &mut FrameHost<TickingWorld, DynamicSource>,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
 ) -> Vec<[f32; 2]> {
-    let (texture, buffer) = wait::until("wp12 motion frame", Duration::from_secs(4), || {
-        let advanced = host.advance(Duration::from_secs(3)).expect("advance");
-        if !advanced.can_acquire_serial() {
-            return None;
-        }
-        let frame = advanced.encode_scene().expect("encode");
-        if !frame.can_acquire_surface() {
-            return None;
-        }
-        let texture = frame
-            .reconstruction_motion_witness()
-            .expect("real motion input")
-            .clone();
-        assert!(frame.submit(None).expect("submit").submitted);
-        let buffer = thrum_test_support::readback::texture(
-            device,
-            queue,
-            &texture,
-            thrum_test_support::readback::Mip::level(0),
-            ..,
-        );
-        Some((texture, buffer))
+    let texture = wait::until("wp12 motion frame", Duration::from_secs(4), || {
+        submit_motion_frame(host)
     });
+    read_motion(device, queue, &texture)
+}
+
+fn read_motion(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+) -> Vec<[f32; 2]> {
+    let buffer = thrum_test_support::readback::texture(
+        device,
+        queue,
+        texture,
+        thrum_test_support::readback::Mip::level(0),
+        ..,
+    );
     let row = texture.width() as usize * 4;
     buffer
         .chunks_exact(row)
@@ -1048,12 +1095,44 @@ fn motion_pixels(
         .collect()
 }
 
+fn invalid(motion: &[[f32; 2]]) -> usize {
+    motion
+        .iter()
+        .filter(|m| (m[0] - INVALID_MOTION).abs() <= 1.0 || (m[1] - INVALID_MOTION).abs() <= 1.0)
+        .count()
+}
+
+/// Promote the tint hook and return the motion input of the frame that promoted it. Only that
+/// frame is read back; the frames before it only keep submitting while the hook compiles.
+fn promoting_frame(
+    host: &mut FrameHost<TickingWorld, DynamicSource>,
+    reload: &MaterialReload,
+) -> wgpu::Texture {
+    let serial = reload.request(hook("wp12/tint.wgsl", TINT_HOOK));
+    wait::until("wp12 windy promote", LIMIT, || {
+        let texture = submit_motion_frame(host)?;
+        let outcome = reload
+            .take_outcomes()
+            .into_iter()
+            .find(|outcome| outcome.serial() == Some(serial));
+        let Some(outcome) = outcome else {
+            std::thread::sleep(COMPILE_FRAME);
+            return None;
+        };
+        assert!(
+            matches!(outcome, MaterialOutcome::Promoted { .. }),
+            "expected Promoted, got {outcome}"
+        );
+        Some(texture)
+    })
+}
+
 fn check_windy_patterned_cutout(
     caps: &DeviceCapabilities,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     store: &Path,
-) -> (usize, usize, usize) {
+) -> (usize, usize, [usize; 2]) {
     let view = SyntheticView::perspective(
         [0.0, 1.4, 2.8],
         [-0.3, 0.5, -0.4],
@@ -1067,109 +1146,102 @@ fn check_windy_patterned_cutout(
     .with_sun_shadow_profile(1, 128.0)
     .expect("shadow profile");
 
-    let run = |with_hook: bool| {
-        let material = CookedMaterial {
-            base_colour: [0.85, 0.85, 0.85, 1.0],
-            roughness: 0.85,
-            metalness: 0.0,
-        };
-        let placements = vec![
-            MeshPlacement::new("meshes/ground", "textures/white").material(material),
-            MeshPlacement::new("meshes/card", "textures/white")
-                .at([-1.25, 0.0, 0.0])
-                .material(material),
-            MeshPlacement::new("meshes/card", "textures/pattern")
-                .material(material)
-                .foliage(FoliageBatch {
-                    wind_mask: "textures/wind_grad".into(),
-                    wind: [9.5, 2.5],
-                    cutout: true,
-                    instances: vec![FoliageInstance {
-                        id: 0x12_0010,
-                        root: [0.0; 3],
-                        scale: 1.0,
-                        yaw_degrees: 0.0,
-                    }],
-                }),
-        ];
+    let material = CookedMaterial {
+        base_colour: [0.85, 0.85, 0.85, 1.0],
+        roughness: 0.85,
+        metalness: 0.0,
+    };
+    let rigid = vec![
+        MeshPlacement::new("meshes/ground", "textures/white").material(material),
+        MeshPlacement::new("meshes/card", "textures/white")
+            .at([-1.25, 0.0, 0.0])
+            .material(material),
+    ];
+    let plant = vec![
+        MeshPlacement::new("meshes/card", "textures/pattern")
+            .material(material)
+            .foliage(FoliageBatch {
+                wind_mask: "textures/wind_grad".into(),
+                wind: [9.5, 2.5],
+                cutout: true,
+                instances: vec![FoliageInstance {
+                    id: 0x12_0010,
+                    root: [0.0; 3],
+                    scale: 1.0,
+                    yaw_degrees: 0.0,
+                }],
+            }),
+    ];
+    // The rigid meshes and the plant reload apart, so a wait covers one shadowed variant.
+    let mut members: Vec<Box<dyn SceneContribution>> = Vec::new();
+    let [rigid, plant] = [rigid, plant].map(|placements| {
         let mut config = CookedConfig::new(store.to_path_buf(), placements);
         config.draw_path = CookedDrawPath::Direct;
         let cooked = CookedAssets::new(config).expect("cooked");
-        let stats = cooked.stats();
-        let reload = cooked.material();
+        let handles = (cooked.stats(), cooked.material());
+        members.push(Box::new(cooked));
+        handles
+    });
 
-        let mut scene = SyntheticScene::grid(1).expect("scene");
-        scene.view = view;
-        scene.sun_shadows = true;
-        scene.instances[0].deactivate();
+    let mut scene = SyntheticScene::grid(1).expect("scene");
+    scene.view = view;
+    scene.sun_shadows = true;
+    scene.instances[0].deactivate();
 
-        let tick = Arc::new(AtomicU64::new(1));
-        let mut host = pollster::block_on(FrameHost::new(
-            caps,
-            queue,
-            FrameConfig {
-                render_extent: [SIDE; 2],
-                surface: Some(thrum_render::present::SurfaceProfile {
-                    format: wgpu::TextureFormat::Bgra8Unorm,
-                    extent: [SIDE; 2],
-                }),
-            },
-            TickingWorld(Arc::clone(&tick)),
-            DynamicSource {
-                view: Arc::new(Mutex::new(view)),
-                lighting: Arc::new(Mutex::new(light_shadow())),
-            },
-            scene,
-            1.0,
-        ))
-        .expect("host");
-
-        let main_out = Arc::new(Mutex::new(None));
-        let mirror_out = Arc::new(Mutex::new(None));
-        let mirror_req =
-            SecondaryViewRequest::new(&view, [SIDE; 2], None, ViewAir::Camera).expect("mirror");
-        host.set_scene_contribution(Box::new(SceneContributions::new(vec![
-            Box::new(cooked),
-            Box::new(DualProbe {
-                size: SIDE,
-                mirror: mirror_req,
-                main_out: Arc::clone(&main_out),
-                mirror_out: Arc::clone(&mirror_out),
-                prepared: None,
+    let clock = Arc::new(Clock::default());
+    clock.set(1);
+    let mut host = pollster::block_on(FrameHost::new(
+        caps,
+        queue,
+        FrameConfig {
+            render_extent: [SIDE; 2],
+            surface: Some(thrum_render::present::SurfaceProfile {
+                format: wgpu::TextureFormat::Bgra8Unorm,
+                extent: [SIDE; 2],
             }),
-        ])))
-        .expect("attach");
-        await_drawn(&mut host, &stats, Drawn::Any).expect("resident windy");
+        },
+        TickingWorld(Arc::clone(&clock)),
+        DynamicSource {
+            view: Arc::new(Mutex::new(view)),
+            lighting: Arc::new(Mutex::new(light_shadow())),
+        },
+        scene,
+        1.0,
+    ))
+    .expect("host");
 
+    let main_out = Arc::new(Mutex::new(None));
+    members.push(Box::new(DualProbe {
+        size: SIDE,
+        mirror: None,
+        main_out: Arc::clone(&main_out),
+        prepared: Vec::new(),
+        slot: None,
+    }));
+    host.set_scene_contribution(Box::new(SceneContributions::new(members)))
+        .expect("attach");
+    for (stats, _) in [&rigid, &plant] {
+        await_drawn(&mut host, stats, Drawn::Any).expect("resident windy");
+    }
+
+    // The world plays the same ticks twice: with the placement material, then restarted with
+    // the hook promoted at tick 21.
+    let mut run = |with_hook: bool| {
         for t in 2..=20_u64 {
-            tick.store(t, Ordering::Relaxed);
+            clock.set(t);
             draw_endpoint(&mut host).expect("warm");
         }
-        let mut promo_invalid = 0usize;
+        let mut promo_invalid = [0; 2];
+        clock.set(21);
         if with_hook {
-            let serial = reload.request(hook("wp12/tint.wgsl", TINT_HOOK));
-            tick.store(21, Ordering::Relaxed);
-            let motion_on_promo = wait::until("wp12 windy promote", LIMIT, || {
-                let m = motion_pixels(&mut host, device, queue);
-                reload
-                    .take_outcomes()
-                    .into_iter()
-                    .any(
-                        |o| matches!(o, MaterialOutcome::Promoted { serial: s, .. } if s == serial),
-                    )
-                    .then_some(m)
+            promo_invalid = [&rigid, &plant].map(|(_, reload)| {
+                let promoting = promoting_frame(&mut host, reload);
+                invalid(&read_motion(device, queue, &promoting))
             });
-            promo_invalid = motion_on_promo
-                .iter()
-                .filter(|m| {
-                    (m[0] - INVALID_MOTION).abs() <= 1.0 || (m[1] - INVALID_MOTION).abs() <= 1.0
-                })
-                .count();
         } else {
-            tick.store(21, Ordering::Relaxed);
             drop(motion_pixels(&mut host, device, queue));
         }
-        tick.store(22, Ordering::Relaxed);
+        clock.set(22);
         let motion_resumed = motion_pixels(&mut host, device, queue);
         let main_buf = main_out.lock().expect("main").clone().expect("main buf");
         let pixels = read_pixels(device, queue, &main_buf);
@@ -1177,6 +1249,7 @@ fn check_windy_patterned_cutout(
     };
 
     let (unhooked_px, unhooked_motion, _) = run(false);
+    clock.restart();
     let (hooked_px, hooked_motion, promo_invalid) = run(true);
 
     let mut depth_matches = 0usize;
@@ -1201,18 +1274,14 @@ fn check_windy_patterned_cutout(
         "hooked windy scene changed only {colour_changed} covered pixels"
     );
 
-    let resumed_invalid = hooked_motion
-        .iter()
-        .filter(|m| (m[0] - INVALID_MOTION).abs() <= 1.0 || (m[1] - INVALID_MOTION).abs() <= 1.0)
-        .count();
-    let unhooked_invalid = unhooked_motion
-        .iter()
-        .filter(|m| (m[0] - INVALID_MOTION).abs() <= 1.0 || (m[1] - INVALID_MOTION).abs() <= 1.0)
-        .count();
-    assert!(
-        promo_invalid > resumed_invalid,
-        "promotion must restart history ({promo_invalid} vs resumed {resumed_invalid})"
-    );
+    let resumed_invalid = invalid(&hooked_motion);
+    let unhooked_invalid = invalid(&unhooked_motion);
+    for (meshes, invalid) in ["rigid", "plant"].into_iter().zip(promo_invalid) {
+        assert!(
+            invalid > resumed_invalid,
+            "{meshes} promotion must restart history ({invalid} vs resumed {resumed_invalid})"
+        );
+    }
     assert_eq!(
         resumed_invalid, unhooked_invalid,
         "resumed motion after promotion must match unhooked validity"
@@ -1235,110 +1304,20 @@ pub(super) fn solid_and_cutout_plants_apply_hooks_in_main_and_mirror(
     let main_eye = [0.0, 0.7, 2.2];
     let mirror_eye = [0.0, 0.68, 2.2];
     let target = [0.0, 0.7, 0.0];
-    let main_view =
-        SyntheticView::perspective(main_eye, target, [0.0, 1.0, 0.0], 0.92, 1.0, 0.1, 100.0)
-            .expect("main view");
-    let mirror_view =
-        SyntheticView::perspective(mirror_eye, target, [0.0, 1.0, 0.0], 0.92, 1.0, 0.1, 100.0)
-            .expect("mirror view");
+    let [rigid, solid, cutout] =
+        run_still_arms(caps, device, queue, &store, [main_eye, mirror_eye, target]);
 
-    let rigid = run_still_arm(
-        caps,
-        device,
-        queue,
-        &store,
-        ArmKind::Rigid,
-        &main_view,
-        &mirror_view,
-    );
-    let solid = run_still_arm(
-        caps,
-        device,
-        queue,
-        &store,
-        ArmKind::Solid,
-        &main_view,
-        &mirror_view,
-    );
-    let cutout = run_still_arm(
-        caps,
-        device,
-        queue,
-        &store,
-        ArmKind::CutoutBanded,
-        &main_view,
-        &mirror_view,
-    );
-
-    let s_main = check_still_agreement(
-        ArmKind::Solid,
-        "main",
-        main_eye,
-        target,
-        &rigid.default_l1.0,
-        &rigid.dark_l1.0,
-        &rigid.default_l2.0,
-        &rigid.rough_l2.0,
-        &rigid.height_l1.0,
-        &solid.default_l1.0,
-        &solid.dark_l1.0,
-        &solid.default_l2.0,
-        &solid.rough_l2.0,
-        &solid.height_l1.0,
-    );
-    let s_mir = check_still_agreement(
-        ArmKind::Solid,
-        "mirror",
-        mirror_eye,
-        target,
-        &rigid.default_l1.1,
-        &rigid.dark_l1.1,
-        &rigid.default_l2.1,
-        &rigid.rough_l2.1,
-        &rigid.height_l1.1,
-        &solid.default_l1.1,
-        &solid.dark_l1.1,
-        &solid.default_l2.1,
-        &solid.rough_l2.1,
-        &solid.height_l1.1,
-    );
-    let c_main = check_still_agreement(
-        ArmKind::CutoutBanded,
-        "main",
-        main_eye,
-        target,
-        &rigid.default_l1.0,
-        &rigid.dark_l1.0,
-        &rigid.default_l2.0,
-        &rigid.rough_l2.0,
-        &rigid.height_l1.0,
-        &cutout.default_l1.0,
-        &cutout.dark_l1.0,
-        &cutout.default_l2.0,
-        &cutout.rough_l2.0,
-        &cutout.height_l1.0,
-    );
-    let c_mir = check_still_agreement(
-        ArmKind::CutoutBanded,
-        "mirror",
-        mirror_eye,
-        target,
-        &rigid.default_l1.1,
-        &rigid.dark_l1.1,
-        &rigid.default_l2.1,
-        &rigid.rough_l2.1,
-        &rigid.height_l1.1,
-        &cutout.default_l1.1,
-        &cutout.dark_l1.1,
-        &cutout.default_l2.1,
-        &cutout.rough_l2.1,
-        &cutout.height_l1.1,
-    );
+    let agree = |kind: ArmKind, frames: &ArmFrames| {
+        [("main", 0, main_eye), ("mirror", 1, mirror_eye)]
+            .map(|view| check_still_agreement(kind, view, target, &rigid, frames))
+    };
+    let [s_main, s_mir] = agree(ArmKind::Solid, &solid);
+    let [c_main, c_mir] = agree(ArmKind::CutoutBanded, &cutout);
 
     let (depth_matches, colour_changed, promo_invalid) =
         check_windy_patterned_cutout(caps, device, queue, &store);
 
     eprintln!(
-        "wp12 foliage_material: solid main={s_main} mirror={s_mir}; cutout main={c_main} mirror={c_mir}; windy depth_matches={depth_matches} colour_changed={colour_changed} promo_invalid={promo_invalid}"
+        "wp12 foliage_material: solid main={s_main} mirror={s_mir}; cutout main={c_main} mirror={c_mir}; windy depth_matches={depth_matches} colour_changed={colour_changed} promo_invalid={promo_invalid:?}"
     );
 }

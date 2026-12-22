@@ -13,7 +13,7 @@ use std::{
 use thrum_asset::{AssetStore, Profile};
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedMaterial, Drawn, MaterialHook,
-    MaterialOutcome, MeshPlacement, await_drawn, draw_endpoint,
+    MaterialOutcome, MaterialReload, MeshPlacement, await_drawn, draw_endpoint,
 };
 use thrum_cook::{CookConfig, Cooker, Durability, Quality, demo};
 use thrum_render::{
@@ -67,7 +67,10 @@ const LIGHTS: [(&str, f64, f64); 3] = [
     ("both", 50_000.0, 12_000.0),
 ];
 
-struct Lit(SyntheticView, Arc<Mutex<FrameLighting>>);
+/// The view and light the next frame draws.
+type Look = Arc<Mutex<(SyntheticView, FrameLighting)>>;
+
+struct Lit(Look);
 
 impl SceneSource<SourceTick> for Lit {
     fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
@@ -80,10 +83,8 @@ impl SceneSource<SourceTick> for Lit {
         _: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        Ok(SceneFrame {
-            view: self.0,
-            lighting: *self.1.lock().expect("lighting"),
-        })
+        let (view, lighting) = *self.0.lock().expect("look");
+        Ok(SceneFrame { view, lighting })
     }
 }
 
@@ -110,54 +111,85 @@ fn cook(scratch: &Scratch) -> std::path::PathBuf {
     store.root().to_path_buf()
 }
 
-/// Each light's pixels for one placement.
-fn render(
-    queue: &wgpu::Queue,
-    caps: &DeviceCapabilities,
-    store: &Path,
-    placement: MeshPlacement,
-    wet: bool,
-    hook: Option<&str>,
-) -> Vec<Vec<u8>> {
-    let view = camera([0.0, 1.6, 2.2], [0.0, 0.0, 0.0]);
-    let light = Arc::new(Mutex::new(lighting(LIGHTS[0].1, LIGHTS[0].2)));
-    let mut scene = SyntheticScene::grid(1).expect("scene");
-    scene.view = view;
-    scene.instances[0].deactivate();
-    if wet {
-        scene.wetness = Some(
-            WetnessProvider::new(WET, 1, vec![[1.0, 0.0, 0.0, 0.0]], Vec::new()).expect("wet"),
-        );
+/// Far enough apart that a camera looking at one rock sees none of the others.
+const SPACING: f32 = 16.0;
+
+fn spot(index: usize) -> f32 {
+    SPACING * index as f32
+}
+
+fn look_at(index: usize) -> SyntheticView {
+    let x = spot(index);
+    camera([x, 1.6, 2.2], [x, 0.0, 0.0])
+}
+
+/// One resident scene whose rocks stand side by side, each looked at from the same relative eye.
+/// Every rock draws through the one cooked mesh pipeline, so one host shows them all.
+struct Rocks {
+    host: FrameHost<World, Lit>,
+    look: Look,
+    material: MaterialReload,
+}
+
+impl Rocks {
+    fn new(
+        queue: &wgpu::Queue,
+        caps: &DeviceCapabilities,
+        store: &Path,
+        rocks: Vec<MeshPlacement>,
+        wet: bool,
+    ) -> Self {
+        let view = look_at(0);
+        let look = Arc::new(Mutex::new((view, lighting(LIGHTS[0].1, LIGHTS[0].2))));
+        let mut scene = SyntheticScene::grid(1).expect("scene");
+        scene.view = view;
+        scene.instances[0].deactivate();
+        if wet {
+            scene.wetness = Some(
+                WetnessProvider::new(WET, 1, vec![[1.0, 0.0, 0.0, 0.0]], Vec::new()).expect("wet"),
+            );
+        }
+        let mut host = pollster::block_on(FrameHost::new(
+            caps,
+            queue,
+            FrameConfig {
+                render_extent: [SIZE; 2],
+                surface: None,
+            },
+            World,
+            Lit(Arc::clone(&look)),
+            scene,
+            EXPOSURE,
+        ))
+        .expect("host");
+        let rocks = rocks
+            .into_iter()
+            .enumerate()
+            .map(|(index, rock)| rock.at([spot(index), 0.0, 0.0]).on_ground())
+            .collect();
+        let mut config = CookedConfig::new(store.to_path_buf(), rocks);
+        config.draw_path = CookedDrawPath::Direct;
+        let assets = CookedAssets::new(config).expect("cooked");
+        let material = assets.material();
+        let stats = assets.stats();
+        host.set_scene_contribution(Box::new(assets))
+            .expect("attach rocks");
+        await_drawn(&mut host, &stats, Drawn::Any).expect("resident rocks");
+        Self {
+            host,
+            look,
+            material,
+        }
     }
-    let mut host = pollster::block_on(FrameHost::new(
-        caps,
-        queue,
-        FrameConfig {
-            render_extent: [SIZE; 2],
-            surface: None,
-        },
-        World,
-        Lit(view, Arc::clone(&light)),
-        scene,
-        EXPOSURE,
-    ))
-    .expect("host");
-    let mut config = CookedConfig::new(store.to_path_buf(), vec![placement.on_ground()]);
-    config.draw_path = CookedDrawPath::Direct;
-    let assets = CookedAssets::new(config).expect("cooked");
-    let material = assets.material();
-    let stats = assets.stats();
-    host.set_scene_contribution(Box::new(assets))
-        .expect("attach rock");
-    await_drawn(&mut host, &stats, Drawn::Any).expect("resident rock");
-    if let Some(source) = hook {
-        let serial = material.request(MaterialHook {
+
+    fn promote(&mut self, source: &str) {
+        let serial = self.material.request(MaterialHook {
             name: "occluding.wgsl".into(),
             source: source.into(),
         });
         let outcome = wait::until("occluding hook", Duration::from_secs(8), || {
-            draw_endpoint(&mut host).expect("submit hook");
-            material
+            draw_endpoint(&mut self.host).expect("submit hook");
+            self.material
                 .take_outcomes()
                 .into_iter()
                 .find(|outcome| outcome.serial() == Some(serial))
@@ -167,17 +199,21 @@ fn render(
             "{outcome}"
         );
     }
-    LIGHTS
-        .iter()
-        .map(|&(_, sun, ambient)| {
-            *light.lock().expect("lighting") = lighting(sun, ambient);
-            let mut pixels = Vec::new();
-            for _ in 0..3 {
-                pixels = host.capture_pixels().expect("pixels");
-            }
-            pixels
-        })
-        .collect()
+
+    /// Each light's pixels for the rock at `index`.
+    fn shade(&mut self, index: usize) -> Vec<Vec<u8>> {
+        LIGHTS
+            .iter()
+            .map(|&(_, sun, ambient)| {
+                *self.look.lock().expect("look") = (look_at(index), lighting(sun, ambient));
+                let mut pixels = Vec::new();
+                for _ in 0..3 {
+                    pixels = self.host.capture_pixels().expect("pixels");
+                }
+                pixels
+            })
+            .collect()
+    }
 }
 
 /// Largest channel difference and the mean luminance-ish sum over the rock's pixels.
@@ -219,12 +255,20 @@ pub(super) fn an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone() {
     let scratch = Scratch::new("material-occlusion");
     let store = cook(&scratch);
     let rock = || MeshPlacement::new(ROCK, BASE).material(MATERIAL);
+    // The control: darkening the base colour dims sunlight as well, the painted ring.
+    let mut dark = MATERIAL;
+    dark.base_colour = [0.2, 0.2, 0.2, 1.0];
     for wet in [false, true] {
-        let shade = |placement, hook| render(&queue, &caps, &store, placement, wet, hook);
-        let plain = shade(rock(), None);
-        let mapped = shade(rock().occlusion_texture(AO), None);
-        let factor = shade(rock().occlusion(0.25), None);
-        let hooked = shade(rock(), Some(OCCLUDING_HOOK));
+        let rocks = vec![
+            rock(),
+            rock().occlusion_texture(AO),
+            rock().occlusion(0.25),
+            MeshPlacement::new(ROCK, BASE).material(dark),
+        ];
+        let mut rocks = Rocks::new(&queue, &caps, &store, rocks, wet);
+        let [plain, mapped, factor, albedo] = [0, 1, 2, 3].map(|index| rocks.shade(index));
+        rocks.promote(OCCLUDING_HOOK);
+        let hooked = rocks.shade(0);
         let state = if wet { "wet" } else { "dry" };
         assert!(mean(&plain[0]) > 20.0, "{state}: the Sun lights the rock");
         assert!(mean(&plain[1]) > 20.0, "{state}: the sky lights the rock");
@@ -247,36 +291,19 @@ pub(super) fn an_ordinary_greyscale_occlusion_map_dims_ambient_light_alone() {
                 "{state} {name}: ambient light dimmed by only {dimmed:.2}"
             );
         }
+        if wet {
+            continue;
+        }
+        let (_, sun_loss) = compare(&plain[0], &albedo[0]);
+        assert!(
+            sun_loss > 10.0,
+            "albedo darkening dims sunlight: {sun_loss:.2}"
+        );
+        assert!(
+            mean(&mapped[2]) > mean(&albedo[2]) + 10.0,
+            "material occlusion keeps sunlit contacts bright: {:.2} vs {:.2}",
+            mean(&mapped[2]),
+            mean(&albedo[2])
+        );
     }
-    // The control: darkening the base colour dims sunlight as well, the painted ring.
-    let mut dark = MATERIAL;
-    dark.base_colour = [0.2, 0.2, 0.2, 1.0];
-    let albedo = render(
-        &queue,
-        &caps,
-        &store,
-        MeshPlacement::new(ROCK, BASE).material(dark),
-        false,
-        None,
-    );
-    let plain = render(&queue, &caps, &store, rock(), false, None);
-    let mapped = render(
-        &queue,
-        &caps,
-        &store,
-        rock().occlusion_texture(AO),
-        false,
-        None,
-    );
-    let (_, sun_loss) = compare(&plain[0], &albedo[0]);
-    assert!(
-        sun_loss > 10.0,
-        "albedo darkening dims sunlight: {sun_loss:.2}"
-    );
-    assert!(
-        mean(&mapped[2]) > mean(&albedo[2]) + 10.0,
-        "material occlusion keeps sunlit contacts bright: {:.2} vs {:.2}",
-        mean(&mapped[2]),
-        mean(&albedo[2])
-    );
 }

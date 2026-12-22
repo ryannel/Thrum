@@ -209,8 +209,14 @@ impl Fixture<'_> {
         view: &SyntheticView,
         side: u32,
         witness: Witness,
-        scene_in: Scene<'_>,
+        scene: Scene<'_>,
     ) -> Observation {
+        self.stage(view, side, scene.light).observe(witness, scene)
+    }
+
+    /// One host looking through `view`, which can observe scene after scene without compiling
+    /// the renderer's own pipelines again.
+    pub(super) fn stage(&self, view: &SyntheticView, side: u32, light: FrameLighting) -> Stage<'_> {
         let mut scene = SyntheticScene::grid(1).expect("scene");
         scene.view = *view;
         scene.sun_shadows = true;
@@ -220,7 +226,8 @@ impl Fixture<'_> {
             radius: 5.0,
             candela: [180.0, 22.0, 5.0],
         });
-        let mut host = pollster::block_on(FrameHost::new(
+        let light = Arc::new(Mutex::new(light));
+        let host = pollster::block_on(FrameHost::new(
             self.caps,
             self.queue,
             FrameConfig {
@@ -228,11 +235,68 @@ impl Fixture<'_> {
                 surface: None,
             },
             World,
-            Source(*view, scene_in.light),
+            Relit(*view, Arc::clone(&light)),
             scene,
             1.0,
         ))
         .expect("host");
+        Stage {
+            fixture: self,
+            host,
+            side,
+            light,
+        }
+    }
+
+    fn read(&self, source: &wgpu::Buffer) -> Vec<[f32; 8]> {
+        let bytes = thrum_test_support::readback::buffer(self.device, self.queue, source, ..);
+        bytes
+            .as_chunks::<32>()
+            .0
+            .iter()
+            .map(|chunk| bytemuck::cast(*chunk))
+            .collect()
+    }
+}
+
+/// A fixed view whose light the owning [`Stage`] sets for each scene.
+struct Relit(SyntheticView, Arc<Mutex<FrameLighting>>);
+impl SceneSource<SourceTick> for Relit {
+    fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
+        into.extract(*page, [0.0; 3], |_| {})
+    }
+    fn frame(
+        &self,
+        _: SourceTick,
+        _: f32,
+        _: [u32; 2],
+        _: Option<FrameLighting>,
+    ) -> Result<SceneFrame, FrameError> {
+        Ok(SceneFrame {
+            view: self.0,
+            lighting: *self.1.lock().expect("light"),
+        })
+    }
+}
+
+/// A host that observes one scene after another; see [`Fixture::stage`].
+pub(super) struct Stage<'a> {
+    fixture: &'a Fixture<'a>,
+    host: FrameHost<World, Relit>,
+    side: u32,
+    light: Arc<Mutex<FrameLighting>>,
+}
+
+impl Stage<'_> {
+    /// Attach `scene`'s placements in place of the last scene's, and observe the witness.
+    pub(super) fn observe(&mut self, witness: Witness, scene_in: Scene<'_>) -> Observation {
+        let Self {
+            fixture,
+            host,
+            side,
+            light,
+        } = self;
+        *light.lock().expect("light") = scene_in.light;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
         let mut config = CookedConfig::new(path, scene_in.placements);
         (scene_in.configure)(&mut config);
@@ -246,7 +310,7 @@ impl Fixture<'_> {
                 size: if matches!(witness, Witness::View(_)) {
                     32
                 } else {
-                    side
+                    *side
                 },
                 witness,
                 output: Arc::clone(&output),
@@ -258,7 +322,7 @@ impl Fixture<'_> {
             .pipeline_creation_count()
             .zip(before)
             .map(|(count, before)| count - before);
-        if let Err(error) = await_drawn(&mut host, &stats, Drawn::Any) {
+        if let Err(error) = await_drawn(host, &stats, Drawn::Any) {
             panic!("cooked asset never drew: {error}");
         }
         host.capture_pixels().expect("resident frame");
@@ -270,7 +334,7 @@ impl Fixture<'_> {
             .expect("output")
             .clone()
             .expect("prepared output");
-        let pixels = self.read(&buffer);
+        let pixels = fixture.read(&buffer);
         let stats = stats.lock().expect("stats");
         Observation {
             pixels,
@@ -285,16 +349,6 @@ impl Fixture<'_> {
             foliage: stats.foliage_draws.clone(),
             coverage: stats.foliage_coverage,
         }
-    }
-
-    fn read(&self, source: &wgpu::Buffer) -> Vec<[f32; 8]> {
-        let bytes = thrum_test_support::readback::buffer(self.device, self.queue, source, ..);
-        bytes
-            .as_chunks::<32>()
-            .0
-            .iter()
-            .map(|chunk| bytemuck::cast(*chunk))
-            .collect()
     }
 }
 

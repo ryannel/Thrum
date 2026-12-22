@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use super::support::{Fixture, LIGHT, Scene, Witness, World, camera};
+use super::support::{Fixture, LIGHT, Scene, Stage, Witness, World, camera};
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedMaterial, CrownImpostorBatch, CrownView, CrownViewTable,
     Drawn, FoliageBatch, FoliageDetailBand, FoliageDraws, FoliageInstance, MeshPlacement,
@@ -186,10 +186,9 @@ fn complementary_pair(fixture: &Fixture<'_>) {
     let main_view = camera(EYE, TARGET);
     let mirror_view = camera(MIRROR_EYE, TARGET);
     let configure = |config: &mut CookedConfig| config.observe_foliage_coverage();
-    let draw = |placements: Vec<MeshPlacement>, witness: Witness| {
-        fixture.draw_with(
-            &main_view,
-            SIDE,
+    // Only the detail thresholds change between arms, so every arm shares one host per view.
+    let draw = |stage: &mut Stage<'_>, placements: Vec<MeshPlacement>, witness: Witness| {
+        stage.observe(
             witness,
             Scene {
                 placements,
@@ -228,10 +227,11 @@ fn complementary_pair(fixture: &Fixture<'_>) {
         // Each view measures its own projected size: place its weights on it.
         let p = projected_px(eye, 1.0);
         let side = side as usize;
-        let bare = draw(vec![ground()], witness()).pixels;
+        let mut stage = fixture.stage(&main_view, SIDE, SIDE_SUN);
+        let bare = draw(&mut stage, vec![ground()], witness()).pixels;
         let arms: Vec<_> = weights
             .iter()
-            .map(|&w| draw(pair(full_px(p, w), 0.4 * p), witness()))
+            .map(|&w| draw(&mut stage, pair(full_px(p, w), 0.4 * p), witness()))
             .collect();
         let pure_reduced = &arms[0].pixels;
         let pure_full = &arms[4].pixels;
@@ -378,16 +378,15 @@ fn coarse_sun_on_the_impostor(fixture: &Fixture<'_>) {
         }],
         ..plants(false)
     };
-    let draw = |impostor: Option<CrownImpostorBatch>| {
+    let mut stage = fixture.stage(&view, SIDE, LIGHT);
+    let mut draw = |impostor: Option<CrownImpostorBatch>| {
         let full = MeshPlacement::new("meshes/rock", "textures/white")
             .foliage(big())
             .foliage_detail(band(0.0, f32::INFINITY));
         let configure = move |config: &mut CookedConfig| {
             config.crown_impostors.extend(impostor.clone());
         };
-        let observed = fixture.draw_with(
-            &view,
-            SIDE,
+        let observed = stage.observe(
             Witness::Main,
             Scene {
                 placements: vec![full, ground()],
@@ -453,10 +452,9 @@ fn tuft(min_px: f32) -> MeshPlacement {
 fn terminal_root_sink(fixture: &Fixture<'_>) {
     let view = camera(EYE, TARGET);
     let p = projected_px(EYE, 1.0);
-    let draw = |placements: Vec<MeshPlacement>| {
-        fixture.draw_with(
-            &view,
-            SIDE,
+    let mut stage = fixture.stage(&view, SIDE, SIDE_SUN);
+    let mut draw = |placements: Vec<MeshPlacement>| {
+        stage.observe(
             Witness::Main,
             Scene {
                 placements,

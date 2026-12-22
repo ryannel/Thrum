@@ -536,7 +536,7 @@
     {
       "id": "WP23",
       "name": "Foliage material and caster GPU checks build only the pipelines their claims need",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "As crisp and dependable as the sibling single-host cases in `cooked_view_gpu::material_reload`: measured pipeline-compilation waste and unpromoted-frame readback polling are removed rather than masked by longer waits or retries, any real promotion stall in `MaterialReload` is fixed in the engine rather than the test, every draw-path, view, material, caster and dissolve assertion still runs on Metal, and both cases pass on the first attempt with wide margin on a busy Mac.",
       "items": [

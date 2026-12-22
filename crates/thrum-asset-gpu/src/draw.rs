@@ -51,7 +51,8 @@ pub(crate) struct Pipelines {
     stage_shadow: Option<wgpu::RenderPipeline>,
     secondary_shadows: Vec<Option<wgpu::RenderPipeline>>,
     secondary_cull: Option<SecondaryCull>,
-    volume: wgpu::RenderPipeline,
+    /// Compiled only when the configuration places a volume.
+    volume: Option<wgpu::RenderPipeline>,
     volume_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     rigid_material_layout: wgpu::BindGroupLayout,
@@ -626,29 +627,31 @@ impl Pipelines {
             .as_mut()
             .expect("scene colour target")
             .blend = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
-        let volume = device.render(&wgpu::RenderPipelineDescriptor {
-            label: Some("cooked volume"),
-            layout: Some(&volume_pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("cooked_volume_vertex"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Front),
-                ..Default::default()
-            },
-            depth_stencil: depth(false),
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("cooked_volume_fragment"),
-                compilation_options: wgpu::PipelineCompilationOptions::default(),
-                targets: &volume_targets,
-            }),
-            multiview_mask: None,
-            cache: None,
+        let volume = config.volume.is_some().then(|| {
+            device.render(&wgpu::RenderPipelineDescriptor {
+                label: Some("cooked volume"),
+                layout: Some(&volume_pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("cooked_volume_vertex"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: Some(wgpu::Face::Front),
+                    ..Default::default()
+                },
+                depth_stencil: depth(false),
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("cooked_volume_fragment"),
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                    targets: &volume_targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
         });
         let cull = (indexed_path == CookedDrawPath::Indirect).then(|| {
             let cull_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1756,8 +1759,8 @@ impl Pipelines {
         if draw_skinned && let Some(skin) = &self.skin {
             skin_draws = skin.draw(&bound.skins, pass, self.draws_dry());
         }
-        if let Some((group, _)) = &bound.volume {
-            pass.set_pipeline(&self.volume);
+        if let (Some((group, _)), Some(pipeline)) = (&bound.volume, &self.volume) {
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(2, group, &[]);
             pass.draw(0..36, 0..1);
         }

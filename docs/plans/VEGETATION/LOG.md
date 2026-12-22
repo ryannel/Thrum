@@ -188,3 +188,9 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
 - 2026-12-23 Planner task via the lead: "Move WP23 ahead of WP13 in the module's build order, so WP23 is the next work package to build."
   WP23 repairs the one repeatable failure in main's `gpu-tests` check, main can't be green until it lands, and it depends on nothing.
   This replaces 22 December's order for WP23 only. WP13, a release package, follows straight after it, then WP15. No item, check, dependency or design text changed.
+
+- 2026-12-22 — WP23 built. The foliage caster and hooked material GPU checks share hosts, and each reload wait covers one or two cold shader variants. `crates/thrum-asset-gpu/src/draw.rs` compiles the volume pipeline only for a contribution that places a volume.
+  - Verified (`.orchestrate/evidence/VEGETATION/WP23/README.md`, `record.json`): caster case 1,892 → 341 pipelines (18%), 111 → 8 hosts, 65.4 → 19.0 s side by side with a cold Metal cache; material case 328 → 132 pipelines (40%), 21 → 9 hosts, 21.3 → 14.4 s. Dropping the hook's foliage replacement, or casting only camera-visible plants, fails the matching case.
+  - Verified: a promotion does not stall a game. Frames submitted while a hook compiled took 1.16 ms median against 1.45 ms otherwise, and promotion follows validation by a frame. The 12 s failure was four cold shadowed variants in one wait, two for a mirror the check never read.
+  - Not covered: removing the wind margin from the culling boxes does not fail the new caster case. I did not run that control on the old one.
+  - Probably true, not verified: a foliage-only contribution could skip the hooked rigid variant it never draws.
