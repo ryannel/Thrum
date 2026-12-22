@@ -153,7 +153,11 @@ impl BreakerRun {
     /// Bound on absolute surface elevation about the datum, in metres.
     /// Includes the transverse response of the broken water.
     pub fn vertical_reach(&self) -> f64 {
-        self.vertical
+        if self.impact.is_some() && self.runup.is_none() {
+            self.vertical + 0.125 * self.wave.amplitude
+        } else {
+            self.vertical
+        }
     }
     /// Interval averages of cavity discharge. Each row gives the air
     /// volume per second and metre of crest (m²/s), centre and standard
@@ -241,6 +245,14 @@ impl BreakerRun {
             (1.0 - b) * read(m) + b * read(m + 1)
         });
         if VERTICAL && !self.roller.is_empty() {
+            if self.runup.is_none()
+                && let Some((_, hit)) = self.impact
+            {
+                let clear = sample[1] - hit.y.max(0.);
+                let [rise, lift] = agitation::crest(l, phase, clear, sample[2], self.wave);
+                sample[1] += rise;
+                sample[3] += lift;
+            }
             let [rise, lift] = self.agitation(s + sample[0], l, m, b);
             sample[1] += rise;
             sample[3] += lift;

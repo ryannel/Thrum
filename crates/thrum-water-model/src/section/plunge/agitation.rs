@@ -1,7 +1,49 @@
-//! Transverse response to the unresolved motion of a hydraulic jump.
-//! This is an energy-constrained closure, not a second water level.
-//! The four modes average to zero at every cross-shore station and age.
+//! Transverse motion of an exposed crest and the ensuing hydraulic jump.
+//! Both responses have zero mean at fixed cross-shore station and age.
 use super::{BreakerRun, G, PANELS, TAU};
+
+// Four short gravity waves travelling across the exposed sheet. Integral
+// harmonics close with the incident train. Alternate their directions and
+// stagger the phases so they do not all peak at the survey origin.
+// Match crest_ripple in surf.wgsl, including the speed and slope bounds.
+pub(super) fn crest(
+    along: f64,
+    phase: f64,
+    clear: f64,
+    forward: f64,
+    wave: super::Component,
+) -> [f64; 2] {
+    if clear <= 0. || forward <= 0. {
+        return [0.; 2];
+    }
+    let frequency = wave.frequency();
+    let mut rise = 0.;
+    let mut lift = 0.;
+    let mut peak = 0.;
+    let mut slope = 0.;
+    for (n, direction, offset) in [
+        (8., 1., 0.),
+        (13., -1., 0.25),
+        (17., 1., 0.5),
+        (21., -1., 0.75),
+    ] {
+        let w = n * frequency;
+        let k = w * w / G;
+        let (sin, cos) = (direction * k * along + TAU * (offset - n * phase)).sin_cos();
+        rise += cos / w;
+        lift += sin;
+        peak += w.recip();
+        slope += k / w;
+    }
+    // Still air gives a scale for the energy available to the sheet.
+    // Four equal-speed modes have twice one mode's squared speed as
+    // their total velocity variance. Bound a coherent peak separately.
+    let spread = (1.225_f64 / (2. * 1000.)).sqrt() * forward;
+    let t = (clear / wave.amplitude).min(1.);
+    let speed =
+        t * t * (3. - 2. * t) * spread.min(slope.recip()).min(0.125 * wave.amplitude / peak);
+    [speed * rise, speed * lift]
+}
 
 impl BreakerRun {
     #[expect(

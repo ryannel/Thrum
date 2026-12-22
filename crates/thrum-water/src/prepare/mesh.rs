@@ -255,24 +255,34 @@ impl TileGrid {
 mod tests {
     use super::*;
     use crate::prepare::{
-        REDUCED_SURF_HALF_WIDTH, SURF_FINE_RING_HALF_WIDTH, SURF_HALF_METRE_RING_HALF_WIDTH,
-        SURF_METRE_RING_HALF_WIDTH,
+        PLUNGE_RING_HALF_WIDTH, REDUCED_SURF_HALF_WIDTH, SURF_FINE_RING_HALF_WIDTH,
+        SURF_HALF_METRE_RING_HALF_WIDTH, SURF_METRE_RING_HALF_WIDTH,
     };
 
     #[test]
     fn both_densities_cover_every_ring_cell_once_and_match_on_the_seam() {
         let mut geometry = Geometry::default();
+        let lip = PLUNGE_RING_HALF_WIDTH;
         let fine = SURF_FINE_RING_HALF_WIDTH;
         let half = SURF_HALF_METRE_RING_HALF_WIDTH;
         let full = SURF_METRE_RING_HALF_WIDTH;
+        geometry.sea_ring(-2, lip, 0, true, false, None);
+        geometry.sea_ring(-1, lip, lip / 2, true, false, None);
+        geometry.sea_ring(0, fine, lip / 2, true, false, None);
         geometry.sea_ring(1, half, fine / 2, true, false, None);
         geometry.sea_ring(2, full, half / 2, true, false, None);
         geometry.join_indices();
         for (reduced, edge) in [(true, REDUCED_SURF_HALF_WIDTH), (false, half)] {
             let mut first = 0;
-            for (i, (allocated, outer, inner)) in [(half, edge, fine / 2), (full, full, edge / 2)]
-                .into_iter()
-                .enumerate()
+            for (i, (allocated, outer, inner)) in [
+                (lip, lip, 0),
+                (lip, lip, lip / 2),
+                (fine, fine, lip / 2),
+                (half, edge, fine / 2),
+                (full, full, edge / 2),
+            ]
+            .into_iter()
+            .enumerate()
             {
                 let at = geometry.draws[i].indices(reduced);
                 let width = u32::try_from(2 * allocated + 1).unwrap();

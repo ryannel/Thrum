@@ -1,5 +1,6 @@
 //! Split outcrops grade into cobbles and pebble bars at the river bends.
 use super::{Bed, Mesh, Seed, Site, Vec3, above, base, direction};
+use glam::Vec4;
 
 impl Mesh {
     // The coarsest fraction of the gravel stands proud of the bed.
@@ -66,48 +67,101 @@ impl Mesh {
         colour *= seed.between(0.42, 1.93);
         colour.x = -colour.x;
         let offset = seed.angle();
-        let k = if r < 0.11 { 5u32 } else { 8 };
-        let peak = p + Vec3::Y * (r * rise) + seed.radial() * (r * 0.17);
-        let tip = self.point(peak, Vec3::Y, colour * 1.14);
-        let levels = if r < 0.11 { 1 } else { 3 };
-        let mut prev = 0;
-        for layer in 0..levels {
-            let (y, scale, up) = match (levels, layer) {
-                (1, _) => (0.0, 1.0, 0.33),
-                (_, 0) => (0.81, 0.67, 0.8),
-                (_, 1) => (0.26, 1.0, 0.18),
-                _ => (-0.64, 0.84, -0.46),
-            };
-            let start = self.vertices.len() as u32;
-            for j in 0..k {
-                let unit = direction(
-                    offset
-                        + std::f32::consts::TAU * (j as f32 + seed.between(-0.19, 0.19)) / k as f32,
-                );
-                let mut v = unit * (r * scale * seed.between(0.79, 1.20));
+        let tip = seed.radial() * (r * 0.17) + Vec3::Y * (r * rise);
+        // Keep the placement stream independent of the number of segments.
+        // Each control stores a local offset and a multiplier for the tint.
+        let small = r < 0.11;
+        let sides = if small { 5 } else { 8 };
+        let mut rings = [[Vec4::ZERO; 8]; 3];
+        for (layer, ring) in rings.iter_mut().enumerate().take(if small { 1 } else { 3 }) {
+            let (y, radius) = [(0.97, 0.76), (0.32, 1.19), (-0.62, 0.87)][layer];
+            for (j, point) in ring[..sides].iter_mut().enumerate() {
+                let angle = offset
+                    + std::f32::consts::TAU * (j as f32 + seed.between(-0.15, 0.15)) / sides as f32;
+                let mut v = direction(angle) * (r * radius * seed.between(0.77, 1.23));
                 v.z *= wide;
-                v.y = (y + seed.between(-0.21, 0.17)) * r * rise;
-                // Extend the buried skirt down the slope. A rigid
-                // horizontal base can otherwise hang in front of a cliff.
-                if layer + 1 == levels
-                    && let Some(q) = base(bed, p.x + v.x, p.z + v.z)
-                {
-                    v.y = v.y.min(q.y - p.y - 0.13 * r);
-                }
-                let axis = Vec3::new(unit.x, up * 2.15, unit.z / wide).normalize();
-                self.point(
-                    p + v,
-                    axis,
-                    colour * (0.66 + 0.38 * y) * seed.between(0.86, 1.12),
-                );
-                let next = (j + 1) % k;
-                if layer == 0 {
-                    self.indices.extend([tip, start + next, start + j]);
+                v.y = (y + seed.between(-0.17, 0.13)) * r * rise;
+                *point = v.extend((0.66 + 0.38 * y) * seed.between(0.86, 1.12));
+            }
+        }
+        if small {
+            rings[1] = rings[0].map(|v| v * Vec4::new(1.86, 0.35, 1.86, 0.76));
+            rings[2] = rings[0].map(|v| v * Vec4::new(1.58, -0.5, 1.58, 0.49));
+        }
+        // Spend extra segments where the shoulders and their shadows
+        // span the largest arcs. Small chips keep two rows.
+        let (count, rows) = if small {
+            (6, 2)
+        } else if r < 0.16 {
+            (10, 3)
+        } else if r < 0.30 {
+            (14, 4)
+        } else if r < 0.48 {
+            (18, 5)
+        } else {
+            (24, 8)
+        };
+        // Vary the exposed bedding plane. Round the edge of a sheared cap
+        // over a small fraction of the stone's height.
+        let slope = direction(offset) * (0.32 * rise);
+        let height = (0.74 + 0.15 * (offset * 3.0).sin()) * r * rise;
+        let seam = direction(offset + 1.8);
+        let worn = |v: Vec3| {
+            let d = v.y - (height + v.dot(slope));
+            let loss = 0.45 * (d + (d * d + (0.08 * r * rise).powi(2)).sqrt());
+            let cut = v.dot(seam) - 0.73 * r + 0.22 * v.y;
+            v - Vec3::Y * loss - seam * (0.32 * (cut + (cut * cut + (0.16 * r).powi(2)).sqrt()))
+        };
+        let crown = p + worn(tip);
+        let peak = self.point(crown, (Vec3::Y - slope).normalize(), colour * 1.08);
+        // A periodic quadratic spline around the stone and two quadratic
+        // arcs with a shared tangent down each side. Each arc ends at the
+        // midpoint between neighbouring controls, except at the tip and foot.
+        for j in 0..count {
+            let k = j * sides / count;
+            let t = (j * sides % count) as f32 / count as f32;
+            let [shoulder, rim, foot] = rings.each_ref().map(|ring| {
+                let a = ring[(k + sides - 1) % sides];
+                let b = ring[k];
+                let c = ring[(k + 1) % sides];
+                b + 0.5 * ((a - b) * (1.0 - t).powi(2) + (c - b) * t.powi(2))
+            });
+            let middle = (shoulder + rim) * 0.5;
+            let next = peak + 1 + (((j + 1) % count) * rows) as u32;
+            for i in 0..rows {
+                let t = (2 * (i + 1)) as f32 / rows as f32;
+                let (a, b, c, u) = if t <= 1.0 {
+                    (tip.extend(1.14), shoulder, middle, t)
                 } else {
-                    self.quad(prev + j, prev + next, start + next, start + j);
+                    (middle, rim, foot, t - 1.0)
+                };
+                let v = a.lerp(b, u).lerp(b.lerp(c, u), u);
+                let mut pos = p + worn(v.truncate());
+                // Only stretch the final skirt. A low side on a steep bank
+                // should not pull the exposed crown downhill.
+                if i + 1 == rows
+                    && let Some(q) = base(bed, pos.x, pos.z)
+                {
+                    pos.y = pos.y.min(q.y - 0.13 * r);
+                }
+                let here = self.point(pos, Vec3::Y, colour * v.w);
+                let there = next + i as u32;
+                if i == 0 {
+                    self.indices.extend([peak, there, here]);
+                } else {
+                    self.quad(here - 1, there - 1, there, here);
                 }
             }
-            prev = start;
+        }
+        let skin = &mut self.vertices[first + 1..];
+        for j in 0..count {
+            for i in 0..rows {
+                let at = |col: usize, row: usize| Vec3::from_array(skin[col * rows + row].position);
+                let across = at((j + 1) % count, i) - at((j + count - 1) % count, i);
+                let above = if i == 0 { crown } else { at(j, i - 1) };
+                let down = at(j, (i + 1).min(rows - 1)) - above;
+                skin[j * rows + i].normal = across.cross(down).normalize_or(Vec3::Y).to_array();
+            }
         }
         let mut min = p;
         let mut max = p;
@@ -169,8 +223,71 @@ impl Mesh {
                 if let Some(foot) = base(bed, q.x, q.z) {
                     let size = r * seed.between(0.115, 0.43);
                     if size > 0.021 {
-                        self.stone(bed, &mut seed, foot, size);
+                        self.stone(bed, &mut seed, foot - Vec3::Y * (0.14 * size), size);
                     }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::Clearance;
+    use super::{Mesh, Seed, Site, Vec3, base};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn shore_stones_share_their_clearance_and_worn_contours() {
+        let bed = crate::shore::bed::terrain(Site::River).unwrap();
+        let mut seed = Seed(67);
+        for (x, z) in [(8.3, -1.3), (-0.98, 2.65)] {
+            let origin = base(&bed, x, z).unwrap();
+            for r in [0.07, 0.13, 0.18, 0.34, 0.59, 1.1] {
+                let mut mesh = Mesh::default();
+                mesh.stone(&bed, &mut seed, origin, r);
+                let clearance = Clearance(mesh.cover);
+                let at = |i: u32| Vec3::from_array(mesh.vertices[i as usize].position);
+                let mut edges = BTreeMap::new();
+                let (faces, tail) = mesh.indices.as_chunks::<3>();
+                assert_eq!(tail.len(), 0);
+                for &[i, j, k] in faces {
+                    let face = (at(j) - at(i)).cross(at(k) - at(i));
+                    let normal = [i, j, k]
+                        .map(|index| Vec3::from_array(mesh.vertices[index as usize].normal));
+                    assert!(normal.iter().all(|n| n.is_normalized()));
+                    assert!(face.dot(normal.iter().sum()) > 0.0);
+                    for (a, b) in [(i, j), (j, k), (k, i)] {
+                        *edges.entry((a.min(b), a.max(b))).or_insert(0_u8) += 1;
+                    }
+                }
+                // The only open edges belong to the buried skirt. Check the
+                // middle as well as both ends where the bed slopes away.
+                let mut opening = 0;
+                for ((i, j), uses) in edges {
+                    let (a, b) = (at(i), at(j));
+                    if uses == 1 {
+                        opening += 1;
+                        for p in [a, a.midpoint(b), b] {
+                            assert!(p.y < base(&bed, p.x, p.z).unwrap().y);
+                        }
+                    } else {
+                        assert_eq!(uses, 2);
+                    }
+                }
+                assert!(
+                    opening
+                        >= if r >= 0.48 {
+                            20
+                        } else if r >= 0.16 {
+                            12
+                        } else {
+                            5
+                        }
+                );
+                for v in &mesh.vertices {
+                    let [x, y, z] = v.position;
+                    assert!(clearance.eye(x, z, y) >= y + 0.2);
                 }
             }
         }

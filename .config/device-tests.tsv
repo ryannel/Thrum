@@ -4119,6 +4119,7 @@ thrum-water-model	section::plunge::bore::tests::hydrostatic_pressure_holds_a_lak
 thrum-water-model	section::plunge::tests::a_replayed_train_closes_without_resetting_the_trough	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::airys_solution_gives_the_normal_speed_of_a_flat_free_boundary	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::dispersion_matches_gravity_and_bad_transects_are_rejected	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
+thrum-water-model	section::plunge::tests::the_airborne_crest_moves_across_the_sheet_with_bounded_energy	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water-model	section::plunge::tests::the_bed_and_incident_swell_determine_overturning	cpu	workspace	crates/thrum-water-model/src/section/plunge/tests.rs
 thrum-water	interaction::regions::schedule::window_labels::window_labels_constant_sea_never_rewrites_the_layer_after_loading	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs
 thrum-water	interaction::regions::schedule::window_labels::window_labels_strait_rising	cpu	workspace	crates/thrum-water/src/interaction/regions/schedule/window_labels.rs
@@ -4199,6 +4200,7 @@ thrum-water	surf::drift::tests::bubbles_follow_the_trough_until_the_falling_jet_
 thrum-water	prepare::support::chart::tests::every_owned_hit_keeps_both_triangles_at_all_gauges	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
 thrum-water	prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_rectangle	cpu	workspace	crates/thrum-water/src/prepare/support/chart/tests.rs
 water-scene	shore::valley::tests::valley_replay_has_identical_wet_support_and_flux_in_each_arm	cpu	workspace	examples/water/src/shore/valley/tests.rs
+water-scene	floating::draw::landscape::mesh::hills::tests::the_point_keeps_the_reef_clear_and_the_landward_silhouette_intact	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/hills.rs
 water-scene	floating::draw::landscape::mesh::hills::tests::the_survey_spurs_stay_below_freezing_height_and_use_the_measured_vertices	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/hills.rs
 water-scene	floating::draw::landscape::mesh::stand::tests::clustered_trees_retain_every_caster_and_its_rotated_crown	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stand.rs
 water-scene	floating::draw::landscape::sedge::tests::river_sedge_follows_the_wet_part_and_keeps_only_submitted_bends	cpu	workspace	examples/water/src/floating/draw/landscape/sedge.rs
@@ -4474,3 +4476,4 @@ thrum-bench::it	record::engine_model_and_person_times_are_three_separate_columns
 thrum-bench::it	record::report_groups_distributions_separately_and_marks_unjudged_under_load	cpu	workspace	crates/thrum-bench/tests/record.rs
 thrum-bench::it	record::stage_partition_handles_overlap_gaps_and_not_measured_reasons	cpu	workspace	crates/thrum-bench/tests/record.rs
 thrum-bench::it	record::surrounding_loop_rows_are_distinct_and_validate_diagnosis_and_recovery	cpu	workspace	crates/thrum-bench/tests/record.rs
+water-scene	floating::draw::landscape::mesh::stones::tests::shore_stones_share_their_clearance_and_worn_contours	cpu	workspace	examples/water/src/floating/draw/landscape/mesh/stones.rs

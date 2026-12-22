@@ -59,7 +59,10 @@ fn emit_rim(id:vec2<u32>){
     let a=textureLoad(breaker_section,at,0);
     let b=textureLoad(breaker_section,at+vec2(0,1),0);
     if min(a.z,b.z)<=0.0 {return;}
-    let rim=mix(a,b,fract(t));
+    var rim=mix(a,b,fract(t));
+    let ripple=crest_ripple(station,phase-1.0,rim);
+    rim.y+=ripple.x;
+    rim.w+=ripple.y;
     let label=mix(textureLoad(breaker_section,at+vec2(1,0),0).x,
                   textureLoad(breaker_section,at+vec2(1,1),0).x,fract(t));
     let rest=station+axis*label;
