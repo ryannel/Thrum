@@ -3097,7 +3097,7 @@
       "depends_on": [
         "PUDDLES:WP10"
       ],
-      "quality_bar": "Red Dead Redemption 2 for the way a passing storm breaks up a lake's reflected hills and leaves moving water behind, and The Last of Us Part II for readable rain impacts beside quiet shelter. Judge the whole at 1× as a player would in a shipped high-end game. Plausibility and speed decide. Costly optical detail stays selectable.",
+      "quality_bar": "Red Dead Redemption 2 for the way a passing storm breaks up a lake's reflected hills and leaves moving water behind, and The Last of Us Part II for readable rain impacts beside quiet shelter. Judge the whole at 1\u00d7 as a player would in a shipped high-end game. Plausibility and speed decide. Costly optical detail stays selectable.",
       "items": [
         {
           "id": "WP56.1",
@@ -3134,7 +3134,7 @@
         {
           "id": "WP56.4",
           "statement": "On Mac Metal the lake follows the shower while sheltered puddles stay quiet and near rings remain readable. Record: High T2 realtime shelter walk and held bank view through the same wind sequence, with the fixed-wind control and matching T2 fixed frames.",
-          "inspect": "Watch both T2 realtime takes in full at 1× at player size before stepping matched fixed frames. 1. Seen whole, would the lake and shower pass together in Red Dead Redemption 2? Name what gives them away if not. 2. In the held bank view, does the open water pick up short travelling waves with the shifting wind, then keep moving as the wind eases and gradually settle without a jump or phase restart? 3. On the walk at 24–26 s, do moving ripples break the reflected hills across the open lake while the bank stays legible, without a flat blur, shimmer or sliding pattern? 4. Under the eave and by the rut at 22–23 s, do sheltered puddles stay free of wind chop while exposed drops still make rings? 5. At the clearing margin at 27–32 s, can you follow individual nearby impacts into expanding rings without a visible handover seam?",
+          "inspect": "Watch both T2 realtime takes in full at 1\u00d7 at player size before stepping matched fixed frames. 1. Seen whole, would the lake and shower pass together in Red Dead Redemption 2? Name what gives them away if not. 2. In the held bank view, does the open water pick up short travelling waves with the shifting wind, then keep moving as the wind eases and gradually settle without a jump or phase restart? 3. On the walk at 24\u201326 s, do moving ripples break the reflected hills across the open lake while the bank stays legible, without a flat blur, shimmer or sliding pattern? 4. Under the eave and by the rut at 22\u201323 s, do sheltered puddles stay free of wind chop while exposed drops still make rings? 5. At the clearing margin at 27\u201332 s, can you follow individual nearby impacts into expanding rings without a visible handover seam?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -3146,7 +3146,7 @@
           "statement": "Hardware Chrome WebGPU submits the same gust and recovery with live powers, rain and hollows inside the Portable limits, and the same query agreement at the four stations in WP56.3. Record: browser check of submitted field and query at gust and easing, High T2 realtime walk and held view, fixed-wind control and matched T2 fixed frames.",
           "check": "node scripts/check_water_browser.mjs --case live-lake-rain",
           "lock": "chrome",
-          "inspect": "Watch both T2 realtime takes in full at 1× at player size before stepping matched fixed frames. 1. Seen whole, would the lake and shower pass together in Red Dead Redemption 2? Name what gives them away if not. 2. In the held bank view, does the open water pick up short travelling waves with the shifting wind, then keep moving as the wind eases and gradually settle without a jump or phase restart? 3. On the walk at 24–26 s, do moving ripples break the reflected hills across the open lake while the bank stays legible, without a flat blur, shimmer or sliding pattern? 4. Under the eave and by the rut at 22–23 s, do sheltered puddles stay free of wind chop while exposed drops still make rings? 5. At the clearing margin at 27–32 s, can you follow individual nearby impacts into expanding rings without a visible handover seam? 6. Compared with Metal at the same ticks, do the wind turn, recovery and sheltered water read the same?",
+          "inspect": "Watch both T2 realtime takes in full at 1\u00d7 at player size before stepping matched fixed frames. 1. Seen whole, would the lake and shower pass together in Red Dead Redemption 2? Name what gives them away if not. 2. In the held bank view, does the open water pick up short travelling waves with the shifting wind, then keep moving as the wind eases and gradually settle without a jump or phase restart? 3. On the walk at 24\u201326 s, do moving ripples break the reflected hills across the open lake while the bank stays legible, without a flat blur, shimmer or sliding pattern? 4. Under the eave and by the rut at 22\u201323 s, do sheltered puddles stay free of wind chop while exposed drops still make rings? 5. At the clearing margin at 27\u201332 s, can you follow individual nearby impacts into expanding rings without a visible handover seam? 6. Compared with Metal at the same ticks, do the wind turn, recovery and sheltered water read the same?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
@@ -3155,7 +3155,7 @@
         },
         {
           "id": "WP56.6",
-          "statement": "Paired fixed and live runs of the shelter walk at High separate steady frames from retargets. No endpoint powers upload on unchanged frames. Fixed calm rain and dry controls add zero passes, buffers, upload bytes or weather-driven wave updates over their original paths. The record covers CPU tick and frame, GPU water and frame spans, cadence, publication counts, bytes and tripwire investigations under load. Record: paired Metal cost runs at 2560 × 1440. Timings are tripwires.",
+          "statement": "Paired fixed and live runs of the shelter walk at High separate steady frames from retargets. No endpoint powers upload on unchanged frames. Fixed calm rain and dry controls add zero passes, buffers, upload bytes or weather-driven wave updates over their original paths. The record covers CPU tick and frame, GPU water and frame spans, cadence, publication counts, bytes and tripwire investigations under load. Record: paired Metal cost runs at 2560 \u00d7 1440. Timings are tripwires.",
           "check": "test -f \"$ORCHESTRATE_SCRIPT\" && rg -q 'live-lake-rain' scripts/water_cost.py && python3 \"$ORCHESTRATE_SCRIPT\" lock --worktree . gpu -- python3 scripts/water_cost.py check --scene live-lake-rain",
           "target": "mac-metal",
           "builder_result": "open",
