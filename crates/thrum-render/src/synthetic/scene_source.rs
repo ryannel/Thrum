@@ -58,7 +58,7 @@ impl MappedSunFilter {
 pub(super) fn prepare(
     device: &crate::runtime::DeviceSite,
     atmosphere: crate::shaders::AtmosphereVariant,
-    cloud: Option<&crate::atmosphere::SunOpticalDepth>,
+    weather: super::forward::Weather,
     wetness: Option<&'static str>,
     sun_path: Option<&'static str>,
     shadowed: SunShadows,
@@ -85,7 +85,8 @@ pub(super) fn prepare(
             crate::atmosphere::AtmospherePrepared::overlay_lighting,
         ),
         atmosphere,
-        cloud: crate::shaders::CloudVariant::from_provider(cloud),
+        cloud: weather.cloud,
+        charts: weather.charts,
         wetness,
         sun_path,
         shadows: shadowed,
@@ -637,7 +638,7 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     let source = if variant.lighting == Lighting::Clear {
         source
     } else {
-        overlay::ChartBindings::for_ground(variant.cloud.ground()).source(&source, 1)
+        variant.charts.source(&source, 1)
     };
     let source = traced(
         source,
@@ -876,6 +877,7 @@ mod ambient_occlusion_selection {
                 lighting: Lighting::Clear,
                 atmosphere,
                 cloud: CloudVariant::Absent,
+                charts: overlay::ChartBindings::Uniform,
                 wetness: None,
                 sun_path: None,
                 shadows: SunShadows::Disabled,
@@ -956,6 +958,7 @@ mod ambient_occlusion_selection {
                     lighting,
                     atmosphere: AtmosphereVariant::Clear,
                     cloud: CloudVariant::Absent,
+                    charts: overlay::ChartBindings::Uniform,
                     wetness: None,
                     sun_path: None,
                     shadows: SunShadows::Enabled,

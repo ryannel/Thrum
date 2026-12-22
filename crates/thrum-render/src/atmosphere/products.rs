@@ -89,6 +89,8 @@ pub(crate) struct ProductSelection<'a> {
     pub(crate) surface_sky: bool,
     /// Whether the cloud's Ground band, when it has one, is bound.
     pub(crate) ground_band: GroundBand,
+    /// Prefer the same chart records in storage under receiver uniform pressure.
+    pub(crate) charts: ChartBindings,
 }
 
 /// A receiver binds the Ground band, or omits it when its own bindings with the band's
@@ -113,6 +115,7 @@ pub(crate) fn create(
         reflection,
         surface_sky,
         ground_band,
+        charts,
     } = selection;
     let field_band = cloud.is_some_and(|cloud| cloud.band.is_some());
     let band = cloud
@@ -167,7 +170,11 @@ pub(crate) fn create(
     // Ground readers lend them as storage to fit WebGPU's uniform budget.
     // Keyed on the field's band, bound or not: the chart records stay storage for every
     // Ground weather reader, which is what keeps a band-less receiver inside the budget.
-    let charts = ChartBindings::for_ground(field_band);
+    let charts = if field_band {
+        ChartBindings::Storage
+    } else {
+        charts
+    };
     if atmosphere.has_overlay() {
         entries.extend(charts.layout(visibility));
     }

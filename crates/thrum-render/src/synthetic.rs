@@ -611,6 +611,7 @@ pub struct PreparedSynthetic {
     temporal: temporal::TemporalInputs,
     taau: Option<taau::Taau>,
     cloud: Option<CloudPrepared>,
+    forward_weather: forward::Weather,
     wetness: Option<crate::wetness::PreparedWetness>,
     sun_path: Option<crate::sun_path::SunPathTarget>,
     capabilities: DeviceCapabilities,

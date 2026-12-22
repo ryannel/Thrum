@@ -11,6 +11,15 @@ use super::{
 };
 pub(super) use light::{AerialBindings, LightBindings};
 
+/// One layout decision for primary, dry, and mirrored forward draws.
+/// The full prepared cloud field stays available to the sky and exposure.
+#[derive(Clone, Copy)]
+pub(super) struct Weather {
+    pub(super) cloud: crate::shaders::CloudVariant,
+    pub(super) charts: crate::atmosphere::overlay::ChartBindings,
+    pub(super) mapped: binding::StageBindings,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum CameraDraw {
     Forward,

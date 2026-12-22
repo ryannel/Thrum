@@ -522,6 +522,7 @@ impl AtmosphereVariant {
 #[derive(Clone, Copy)]
 pub(crate) struct SceneVariant {
     pub(crate) lighting: crate::atmosphere::overlay::Lighting,
+    pub(crate) charts: crate::atmosphere::overlay::ChartBindings,
     pub(crate) atmosphere: AtmosphereVariant,
     pub(crate) cloud: CloudVariant,
     pub(crate) wetness: Option<&'static str>,
@@ -998,6 +999,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
             for shadows in [SunShadows::Disabled, SunShadows::Enabled] {
                 let variant = SceneVariant {
                     lighting: crate::atmosphere::overlay::Lighting::Clear,
+                    charts: crate::atmosphere::overlay::ChartBindings::for_ground(cloud.ground()),
                     atmosphere,
                     cloud,
                     wetness: None,
@@ -1087,6 +1089,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
     }";
     let base = SceneVariant {
         lighting: Lighting::Clear,
+        charts: crate::atmosphere::overlay::ChartBindings::Uniform,
         atmosphere: AtmosphereVariant::Shadowed,
         cloud: CloudVariant::Gpu,
         wetness: None,
@@ -1122,6 +1125,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         SceneVariant {
             lighting: Lighting::OverlayAndHaze,
             cloud: CloudVariant::GpuGround,
+            charts: crate::atmosphere::overlay::ChartBindings::Storage,
             wetness: Some(WET),
             sun_path: Some(PATH),
             ..base

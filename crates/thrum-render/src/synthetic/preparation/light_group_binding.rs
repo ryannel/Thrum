@@ -55,20 +55,23 @@ fn layout_and_shaders_match_table() {
         lamp_shadow_quality unshadowed_lamp_references bounce_history bounce_frame
         probe_config probe_states probe_irradiance_atlas probe_distance_atlas probe_sampler
         reflection_frame reflection_image reflection_exposure";
-    let (layout, mapped) = super::light_layout_entries(super::LightFeatures {
-        atmosphere: true,
-        overlay: true,
-        cloud: shaders::CloudVariant::GpuGround,
-        sun_path: true,
-        wetness: true,
-        trace_lights: true,
-        ambient_enabled: true,
-        soft_sun: true,
-        lamp_shadows: true,
-        bounce: Some(true),
-        probes: true,
-        reflections: true,
-    });
+    let (layout, mapped) = super::light_layout_entries(
+        super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud: shaders::CloudVariant::GpuGround,
+            sun_path: true,
+            wetness: true,
+            trace_lights: true,
+            ambient_enabled: true,
+            soft_sun: true,
+            lamp_shadows: true,
+            bounce: Some(true),
+            probes: true,
+            reflections: true,
+        },
+        crate::atmosphere::overlay::ChartBindings::Storage,
+    );
     assert_eq!(layout.len(), CLAIMS.len());
     assert_eq!(layout.len(), order.split_whitespace().count());
     let entries: Vec<_> = order
@@ -119,26 +122,29 @@ fn layout_and_shaders_match_table() {
 fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     use crate::{
         atmosphere::overlay::Lighting,
-        capabilities::{AmbientOcclusionSelection, SunShadowMethod},
+        capabilities::SunShadowMethod,
         shaders::{AtmosphereVariant, CloudVariant},
         synthetic::scene_source::{MappedSunFilter, SunShadows},
     };
     const WEBGPU_MAX_SAMPLED_TEXTURES: u32 = 16;
 
-    let (layout, mapped) = super::light_layout_entries(super::LightFeatures {
-        atmosphere: true,
-        overlay: true,
-        cloud: CloudVariant::GpuGround,
-        sun_path: true,
-        wetness: true,
-        trace_lights: false,
-        ambient_enabled: false,
-        soft_sun: false,
-        lamp_shadows: false,
-        bounce: None,
-        probes: false,
-        reflections: false,
-    });
+    let (layout, mapped) = super::light_layout_entries(
+        super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud: CloudVariant::GpuGround,
+            sun_path: true,
+            wetness: true,
+            trace_lights: false,
+            ambient_enabled: false,
+            soft_sun: false,
+            lamp_shadows: false,
+            bounce: None,
+            probes: false,
+            reflections: false,
+        },
+        crate::atmosphere::overlay::ChartBindings::Storage,
+    );
     assert_eq!(layout.len(), mapped);
 
     let mut variant = shaders::light_variants()[4];
@@ -210,7 +216,114 @@ fn view_volume_with_all_providers_stays_within_webgpu_texture_limit() {
     let admitted = 9 + 2 + 1 + 1 + 1 + 2;
     assert_eq!(admitted, WEBGPU_MAX_SAMPLED_TEXTURES);
     assert!(
-        super::admit_forward_textures(&limits, admitted, AmbientOcclusionSelection::default())
-            .is_ok()
+        super::admit_forward_textures(
+            &limits,
+            6,
+            crate::binding::StageBindings::count([layout.as_slice()], wgpu::ShaderStages::FRAGMENT)
+        )
+        .is_ok()
     );
+}
+
+#[test]
+fn connected_front_fits_the_same_layout_on_wet_dry_and_mirror_draws() {
+    use crate::{
+        atmosphere::overlay::ChartBindings,
+        binding::{self, StageBindings},
+        capabilities::AmbientOcclusionMethod,
+        shaders::CloudVariant,
+        synthetic::{CullMode, forward},
+    };
+    use wgpu::ShaderStages as Stages;
+    let portable = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 16,
+        max_uniform_buffers_per_shader_stage: 12,
+        max_storage_buffers_per_shader_stage: 8,
+        ..wgpu::Limits::default()
+    };
+    let roomy = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 32,
+        max_uniform_buffers_per_shader_stage: 24,
+        ..portable
+    };
+    let mut surface = binding::scene_material_entries().to_vec();
+    // Two fragment uniforms on foliage, one on rigid cooked meshes.
+    surface.push(binding::uniform(6, Stages::VERTEX_FRAGMENT, 16));
+    surface.push(binding::uniform(8, Stages::FRAGMENT, 16));
+    let view = forward::view_entries(false, CullMode::Direct, Some(Stages::FRAGMENT), true);
+    let mut mirror = view.clone();
+    mirror.push(binding::uniform(6, Stages::FRAGMENT, 16));
+    mirror.push(binding::texture(
+        7,
+        Stages::FRAGMENT,
+        wgpu::TextureSampleType::Depth,
+        wgpu::TextureViewDimension::D2Array,
+    ));
+    for cloud in [
+        CloudVariant::GpuGround,
+        CloudVariant::SampledGround,
+        CloudVariant::Gpu,
+    ] {
+        let f = super::LightFeatures {
+            atmosphere: true,
+            overlay: true,
+            cloud,
+            sun_path: true,
+            wetness: true,
+            trace_lights: false,
+            ambient_enabled: true,
+            soft_sun: false,
+            lamp_shadows: false,
+            bounce: None,
+            probes: false,
+            reflections: false,
+        };
+        let (weather, light, cut) =
+            super::forward_layout(&portable, true, true, f).expect("Portable");
+        assert!(weather.cloud.present() && !weather.cloud.ground());
+        assert_eq!(weather.cloud.gpu(), cloud.gpu());
+        assert!(matches!(weather.charts, ChartBindings::Storage));
+        assert_eq!(
+            weather.mapped,
+            StageBindings::count([&light[..cut]], Stages::FRAGMENT)
+        );
+        for (lights, camera) in [(light.as_slice(), &view), (&light[..cut], &mirror)] {
+            let groups = [camera.as_slice(), lights, surface.as_slice()];
+            let counts = StageBindings::count(groups, Stages::FRAGMENT);
+            assert_eq!(counts.sampled_textures, 16);
+            assert!(counts.fits(&portable), "{counts:?}");
+            assert!(counts.uniform_buffers + counts.storage_buffers <= 20);
+            assert!(StageBindings::fit_every_stage(&groups, &portable));
+        }
+        let (native, _, _) = super::forward_layout(&roomy, true, true, f).expect("native");
+        assert_eq!(native.cloud.ground(), cloud.ground());
+        let mut scene = shaders::light_variants()[4];
+        scene.cloud = weather.cloud;
+        scene.charts = weather.charts;
+        scene.occlusion = Some(AmbientOcclusionMethod::ScreenSpace);
+        for shader in [
+            Shader::Scene(scene),
+            Shader::Scene(shaders::SceneVariant {
+                wetness: None,
+                ..scene
+            }),
+            Shader::SecondaryScene(shaders::SceneVariant {
+                occlusion: None,
+                ..scene
+            }),
+        ] {
+            let source = shader.source();
+            let module = wgpu::naga::front::wgsl::parse_str(&source)
+                .unwrap_or_else(|e| panic!("{}", e.emit_to_string(&source)));
+            wgpu::naga::valid::Validator::new(
+                wgpu::naga::valid::ValidationFlags::all(),
+                // Core WGSL pack2x16float in the occlusion output.
+                wgpu::naga::valid::Capabilities::SHADER_FLOAT16_IN_FLOAT32,
+            )
+            .validate(&module)
+            .expect("portable shader");
+            assert!(source.contains("var<storage, read> chart_lighting:"));
+            assert!(!source.contains("var ground_band:"));
+        }
+    }
 }

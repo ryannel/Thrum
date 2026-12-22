@@ -30,16 +30,16 @@ mod lighting;
 mod sun;
 
 fn shader_input_counts(
-    atmosphere: bool,
     shadows: bool,
-    cloud: crate::shaders::CloudVariant,
+    air_shadow: bool,
+    lights: binding::StageBindings,
 ) -> [u32; 2] {
-    let atmosphere = u32::from(atmosphere);
     let shadows = u32::from(shadows);
-    let cloud = u32::from(cloud.present()) + u32::from(cloud.ground());
+    // View, auxiliary and clip uniforms, material arrays and shadow inputs
+    // plus the actual mapped light group, including wetness and Sun path.
     [
-        6 + shadows + atmosphere + cloud,
-        4 + 5 * atmosphere + shadows * (2 + atmosphere) + cloud,
+        3 + shadows + lights.uniform_buffers,
+        4 + shadows * (2 + u32::from(air_shadow)) + lights.sampled_textures,
     ]
 }
 
@@ -186,12 +186,11 @@ impl PreparedSynthetic {
         {
             return Err(SecondaryViewError::RecordLimit);
         }
-        let cloud = self.cloud.as_ref().map_or(
-            crate::shaders::CloudVariant::Absent,
-            crate::atmosphere::CloudPrepared::variant,
+        let [uniforms, textures] = shader_input_counts(
+            self.shadow.is_some(),
+            self.air_shadow.is_some(),
+            self.forward_weather.mapped,
         );
-        let [uniforms, textures] =
-            shader_input_counts(self.atmosphere.is_some(), self.shadow.is_some(), cloud);
         if !slots.is_empty()
             && self
                 .capabilities
@@ -394,10 +393,8 @@ impl SecondaryPrepared {
                 prepared.atmosphere.is_some(),
                 prepared.air_shadow.is_some(),
             ),
-            cloud: prepared.cloud.as_ref().map_or(
-                crate::shaders::CloudVariant::Absent,
-                crate::atmosphere::CloudPrepared::variant,
-            ),
+            cloud: prepared.forward_weather.cloud,
+            charts: prepared.forward_weather.charts,
             wetness: prepared
                 .wetness
                 .as_ref()
@@ -1089,8 +1086,7 @@ pub(crate) fn composed_source(variant: crate::shaders::SceneVariant) -> String {
     let source = if variant.lighting == crate::atmosphere::overlay::Lighting::Clear {
         source
     } else {
-        crate::atmosphere::overlay::ChartBindings::for_ground(variant.cloud.ground())
-            .source(&source, 1)
+        variant.charts.source(&source, 1)
     };
     if variant.translucent {
         super::translucent::compose_translucent(source)

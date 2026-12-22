@@ -196,6 +196,7 @@ pub(super) fn with_exposure(
             reflection: true,
             surface_sky: false,
             ground_band: super::super::GroundBand::Omitted,
+            charts: crate::atmosphere::overlay::ChartBindings::Uniform,
         },
     )
 }

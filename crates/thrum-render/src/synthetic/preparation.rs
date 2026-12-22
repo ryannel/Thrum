@@ -7,10 +7,10 @@ use super::{
     DeviceCapabilities, ExposureResolve, FrameLighting, InstanceUpload, MOTION_FORMAT,
     MeshSelection, NativeWitness, PackedInstances, PreparedSynthetic, REACTIVE_FORMAT,
     RayStructureSelection, RenderError, RetainedRayMeshes, SCENE_FORMAT, SYNTHETIC_REVISION,
-    SdrToneStage, ShadowPrepared, ShadowSelection, StarPrepared, SunOpticalDepth, SunShadowMethod,
-    SurfaceParts, SyntheticScene, TextureClasses, TransformHistory, VIEW_BYTES, VIEW_SLOTS, abi,
-    admit_meshes, camera_culling, caster_box, checked_display_gain, cluster, draw_witness_usage,
-    forward, history_gpu, mesh_arena, mesh_rows, native_witness, pack_frame_lighting,
+    SdrToneStage, ShadowPrepared, ShadowSelection, StarPrepared, SunShadowMethod, SurfaceParts,
+    SyntheticScene, TextureClasses, TransformHistory, VIEW_BYTES, VIEW_SLOTS, abi, admit_meshes,
+    camera_culling, caster_box, checked_display_gain, cluster, draw_witness_usage, forward,
+    history_gpu, mesh_arena, mesh_rows, native_witness, pack_frame_lighting,
     packed_light_direction, raytrace, scene_source, shadow, storage_buffer, taau, temporal,
 };
 use crate::abi::AbiError;
@@ -139,10 +139,6 @@ impl PreparedSynthetic {
         if scene.sun_optical_depth.is_some() && !matches!(lighting, FrameLighting::Atmosphere(_)) {
             return Err(RenderError::InvalidLighting);
         }
-        let has_ground_band = scene
-            .sun_optical_depth
-            .as_ref()
-            .is_some_and(SunOpticalDepth::has_ground_band);
         let receiver = scene
             .sun_path
             .and_then(crate::sun_path::SunPathProvider::active);
@@ -150,23 +146,30 @@ impl PreparedSynthetic {
         if refraction.is_some_and(|index| !index.is_finite() || index < 1.0) {
             return Err(RenderError::InvalidLighting);
         }
-        let (light_entries, mapped) = light_layout_entries(LightFeatures {
-            atmosphere: atmosphere_lit,
-            overlay: scene.sky_overlay,
-            cloud: crate::shaders::CloudVariant::from_provider(scene.sun_optical_depth.as_ref()),
-            sun_path: receiver.is_some(),
-            wetness: scene.wetness.is_some(),
-            trace_lights,
-            ambient_enabled,
-            soft_sun: soft_sun_enabled,
-            lamp_shadows: shadow_selection.lamps,
-            bounce: bounce.then_some(
-                ambient_selection.method
-                    != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
-            ),
-            probes: probes_enabled,
-            reflections: reflections_enabled,
-        });
+        let (forward_weather, light_entries, mapped) = forward_layout(
+            limits,
+            shadow_enabled,
+            atmosphere_lit && !view_volume,
+            LightFeatures {
+                atmosphere: atmosphere_lit,
+                overlay: scene.sky_overlay,
+                cloud: crate::shaders::CloudVariant::from_provider(
+                    scene.sun_optical_depth.as_ref(),
+                ),
+                sun_path: receiver.is_some(),
+                wetness: scene.wetness.is_some(),
+                trace_lights,
+                ambient_enabled,
+                soft_sun: soft_sun_enabled,
+                lamp_shadows: shadow_selection.lamps,
+                bounce: bounce.then_some(
+                    ambient_selection.method
+                        != Some(crate::capabilities::AmbientOcclusionMethod::ScreenSpace),
+                ),
+                probes: probes_enabled,
+                reflections: reflections_enabled,
+            },
+        )?;
         if light_entries
             .iter()
             .any(|entry| entry.binding >= limits.max_bindings_per_bind_group)
@@ -178,20 +181,6 @@ impl PreparedSynthetic {
         {
             return Err(AbiError::DeviceLimits.into());
         }
-        let forward_textures = if atmosphere_lit { 9 } else { 4 }
-            + 2 * u32::from(shadow_enabled)
-            + u32::from(scene.sun_optical_depth.is_some())
-            + u32::from(has_ground_band)
-            + u32::from(scene.wetness.is_some())
-            + 2 * u32::from(receiver.is_some())
-            + 2 * u32::from(soft_sun_enabled)
-            + 2 * u32::from(probes_enabled)
-            + u32::from(reflections_enabled);
-        admit_forward_textures(
-            limits,
-            forward_textures + u32::from(bounce),
-            ambient_selection,
-        )?;
         let sun_path = receiver
             .map(|provider| crate::sun_path::SunPathTarget::new(device, provider))
             .transpose()?;
@@ -501,6 +490,7 @@ impl PreparedSynthetic {
             indices: &cluster_indices,
             atmosphere: atmosphere.as_ref(),
             cloud: cloud.as_ref(),
+            weather: forward_weather,
             wetness: wetness.as_ref(),
             sun_path: sun_path.as_ref(),
             aerial: None,
@@ -690,7 +680,7 @@ impl PreparedSynthetic {
                         air_shadow.is_some(),
                     )
                 },
-                scene.sun_optical_depth.as_ref(),
+                forward_weather,
                 wetness,
                 sun_path
                     .as_ref()
@@ -1018,6 +1008,7 @@ impl PreparedSynthetic {
                     reflection: true,
                     surface_sky: true,
                     ground_band: crate::atmosphere::products::GroundBand::Bound,
+                    charts: crate::atmosphere::overlay::ChartBindings::Uniform,
                 },
             );
             Some(Box::new(raytrace::TracedReflectionView::new(
@@ -1044,6 +1035,7 @@ impl PreparedSynthetic {
                     reflection: true,
                     surface_sky: true,
                     ground_band: crate::atmosphere::products::GroundBand::Bound,
+                    charts: crate::atmosphere::overlay::ChartBindings::Uniform,
                 },
             );
             Some(Box::new(super::probe_volume::ProbeVolume::new(
@@ -1152,6 +1144,7 @@ impl PreparedSynthetic {
             pending_view: None,
             frame_revision: 0,
             cloud,
+            forward_weather,
             wetness,
             sun_path,
             directional_buffer: directional,
@@ -1257,9 +1250,9 @@ fn run_pipeline_worker<T>(
 fn admit_forward_textures(
     limits: &wgpu::Limits,
     base: u32,
-    ambient: crate::capabilities::AmbientOcclusionSelection,
+    lighting: binding::StageBindings,
 ) -> Result<(), RenderError> {
-    if limits.max_sampled_textures_per_shader_stage < base + u32::from(ambient.method.is_some()) {
+    if limits.max_sampled_textures_per_shader_stage < base + lighting.sampled_textures {
         return Err(AbiError::DeviceLimits.into());
     }
     Ok(())
@@ -1308,6 +1301,7 @@ pub(super) fn material_group(
     clippy::struct_excessive_bools,
     reason = "independent optional light resources"
 )]
+#[derive(Clone, Copy)]
 struct LightFeatures {
     atmosphere: bool,
     overlay: bool,
@@ -1326,6 +1320,61 @@ struct LightFeatures {
     reflections: bool,
 }
 
+// Four material arrays and the two shadow fields are shared with cooked
+// forward draws. The secondary view trades the AO input for a height map.
+// Count the actual light group so adding an effect also updates admission.
+fn forward_layout(
+    limits: &wgpu::Limits,
+    shadows: bool,
+    air_shadow: bool,
+    mut features: LightFeatures,
+) -> Result<(forward::Weather, Vec<wgpu::BindGroupLayoutEntry>, usize), RenderError> {
+    use crate::atmosphere::overlay::ChartBindings;
+    let mut charts = ChartBindings::for_ground(features.cloud.ground());
+    let (mut entries, mut mapped) = light_layout_entries(features, charts);
+    let count = |entries: &[wgpu::BindGroupLayoutEntry]| {
+        binding::StageBindings::count([entries], wgpu::ShaderStages::FRAGMENT)
+    };
+    let textures = |entries: &[wgpu::BindGroupLayoutEntry], mapped: usize| {
+        let shared = 4 + u32::from(shadows) * (1 + u32::from(air_shadow));
+        admit_forward_textures(limits, shared, count(entries))?;
+        admit_forward_textures(
+            limits,
+            shared + u32::from(shadows),
+            count(&entries[..mapped]),
+        )
+    };
+    if features.cloud.ground() && textures(&entries, mapped).is_err() {
+        features.cloud = features.cloud.without_ground();
+        charts = ChartBindings::Uniform;
+        (entries, mapped) = light_layout_entries(features, charts);
+    }
+    textures(&entries, mapped)?;
+    // View and auxiliary record, optional shadow, and up to two cooked
+    // material records (foliage sample and clock). The mapped layout used
+    // by mirrors also has a per-view clip record.
+    let shared = 4 + u32::from(shadows);
+    let uniforms = count(&entries)
+        .uniform_buffers
+        .max(count(&entries[..mapped]).uniform_buffers + 1);
+    if features.overlay
+        && matches!(charts, ChartBindings::Uniform)
+        && shared + uniforms > limits.max_uniform_buffers_per_shader_stage
+    {
+        charts = ChartBindings::Storage;
+        (entries, mapped) = light_layout_entries(features, charts);
+    }
+    Ok((
+        forward::Weather {
+            cloud: features.cloud,
+            charts,
+            mapped: count(&entries[..mapped]),
+        },
+        entries,
+        mapped,
+    ))
+}
+
 // Secondary views use the mapped prefix. Primary views may append traced effects.
 fn light_layout_entries(
     LightFeatures {
@@ -1342,6 +1391,7 @@ fn light_layout_entries(
         probes,
         reflections,
     }: LightFeatures,
+    charts: crate::atmosphere::overlay::ChartBindings,
 ) -> (Vec<wgpu::BindGroupLayoutEntry>, usize) {
     use crate::light_group as slots;
     let mut light_entries = vec![
@@ -1376,10 +1426,7 @@ fn light_layout_entries(
     ];
     if atmosphere {
         if overlay {
-            light_entries.extend(
-                crate::atmosphere::overlay::ChartBindings::for_ground(cloud.ground())
-                    .layout(wgpu::ShaderStages::FRAGMENT),
-            );
+            light_entries.extend(charts.layout(wgpu::ShaderStages::FRAGMENT));
         }
         for (binding, dimension) in [
             (slots::AERIAL_SCATTER, wgpu::TextureViewDimension::D2Array),
@@ -1485,7 +1532,7 @@ mod ambient_occlusion_selection {
             max_sampled_textures_per_shader_stage: 9,
             ..Default::default()
         };
-        assert!(admit_forward_textures(&limits, 9, AmbientOcclusionSelection::default()).is_ok());
+        assert!(admit_forward_textures(&limits, 9, binding::StageBindings::default()).is_ok());
         for preferred in [
             AmbientOcclusionMethod::ScreenSpace,
             AmbientOcclusionMethod::Traced,
@@ -1498,11 +1545,16 @@ mod ambient_occlusion_selection {
                 RayStructureSelection::Enabled,
             )
             .unwrap();
+            assert!(selection.method.is_some());
+            let inputs = binding::StageBindings::count(
+                [raytrace::ambient::Ambient::light_entries().as_slice()],
+                wgpu::ShaderStages::FRAGMENT,
+            );
             assert!(matches!(
-                admit_forward_textures(&limits, 9, selection),
+                admit_forward_textures(&limits, 9, inputs),
                 Err(RenderError::Abi(AbiError::DeviceLimits))
             ));
-            assert!(admit_forward_textures(&limits, 8, selection).is_ok());
+            assert!(admit_forward_textures(&limits, 8, inputs).is_ok());
         }
     }
 }

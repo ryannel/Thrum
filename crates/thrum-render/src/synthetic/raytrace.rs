@@ -558,6 +558,7 @@ impl PreparedSynthetic {
             indices: &self.cluster_index_buffer,
             atmosphere: self.atmosphere.as_ref(),
             cloud: self.cloud.as_ref(),
+            weather: self.forward_weather,
             wetness: self.wetness.as_ref(),
             sun_path: self.sun_path.as_ref(),
             aerial: None,

@@ -1106,6 +1106,9 @@ mod tests {
                         },
                         atmosphere: AtmosphereVariant::ViewVolume(DepthGrid::Logarithmic),
                         cloud,
+                        charts: crate::atmosphere::overlay::ChartBindings::for_ground(
+                            cloud.ground(),
+                        ),
                         wetness: None,
                         sun_path: None,
                         shadows,

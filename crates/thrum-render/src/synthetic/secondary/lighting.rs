@@ -77,6 +77,7 @@ impl Lighting {
             indices: &indices,
             atmosphere: prepared.atmosphere.as_ref(),
             cloud: prepared.cloud.as_ref(),
+            weather: prepared.forward_weather,
             wetness: prepared.wetness.as_ref(),
             sun_path: prepared.sun_path.as_ref(),
             aerial,

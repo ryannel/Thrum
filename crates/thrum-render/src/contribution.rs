@@ -447,6 +447,7 @@ impl SceneSurface<'_> {
             true,
             false,
             crate::atmosphere::products::GroundBand::Omitted,
+            crate::atmosphere::overlay::ChartBindings::Uniform,
         )
     }
 
@@ -464,6 +465,7 @@ impl SceneSurface<'_> {
             true,
             true,
             crate::atmosphere::products::GroundBand::Bound,
+            crate::atmosphere::overlay::ChartBindings::Uniform,
         )
     }
 
@@ -473,21 +475,32 @@ impl SceneSurface<'_> {
     /// with it; otherwise they omit the band, and `cloud_factor` gives the field's attenuation
     /// above it. [`crate::atmosphere::EnvironmentProducts::reads_ground_band`] says which.
     /// Each item of `receiver_groups` is one pipeline's groups other than view and environment.
+    /// When a receiver needs the uniform slots, the two overlay charts use their
+    /// existing storage bindings, including on fronts without a Ground band.
     #[must_use]
     pub fn environment_products_for_receiver(
         &self,
         receiver_groups: &[&[&[wgpu::BindGroupLayoutEntry]]],
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
         let products = self.environment_products_with_cloud()?;
-        if products.reads_ground_band() != Some(true) {
-            return Some(products);
-        }
-        let fits = receiver_groups.iter().all(|groups| {
+        let mut uniform_pressure = false;
+        let mut fits = true;
+        for groups in receiver_groups {
             let mut layout = vec![self.view_entries, products.layout_entries()];
             layout.extend_from_slice(groups);
-            crate::binding::StageBindings::fit_every_stage(&layout, &self.limits)
-        });
-        if fits {
+            let fragment = crate::binding::StageBindings::count(
+                layout.iter().copied(),
+                wgpu::ShaderStages::FRAGMENT,
+            );
+            uniform_pressure |=
+                fragment.uniform_buffers > self.limits.max_uniform_buffers_per_shader_stage;
+            fits &= crate::binding::StageBindings::fit_every_stage(&layout, &self.limits);
+        }
+        let lend_charts = uniform_pressure
+            && self
+                .environment
+                .is_some_and(crate::atmosphere::AtmospherePrepared::has_overlay);
+        if fits || (products.reads_ground_band() != Some(true) && !lend_charts) {
             Some(products)
         } else {
             self.environment_products_impl(
@@ -495,6 +508,7 @@ impl SceneSurface<'_> {
                 true,
                 true,
                 crate::atmosphere::products::GroundBand::Omitted,
+                crate::atmosphere::overlay::ChartBindings::Storage,
             )
         }
     }
@@ -537,6 +551,7 @@ impl SceneSurface<'_> {
             false,
             false,
             crate::atmosphere::products::GroundBand::Omitted,
+            crate::atmosphere::overlay::ChartBindings::Uniform,
         )
     }
 
@@ -546,6 +561,7 @@ impl SceneSurface<'_> {
         reflection: bool,
         surface_sky: bool,
         ground_band: crate::atmosphere::products::GroundBand,
+        charts: crate::atmosphere::overlay::ChartBindings,
     ) -> Option<crate::atmosphere::EnvironmentProducts> {
         self.environment.map(|environment| {
             crate::atmosphere::products::create(
@@ -560,6 +576,7 @@ impl SceneSurface<'_> {
                     reflection,
                     surface_sky,
                     ground_band,
+                    charts,
                 },
             )
         })
