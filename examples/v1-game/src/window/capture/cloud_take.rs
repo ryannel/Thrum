@@ -44,6 +44,8 @@ pub(super) enum Take {
         scale: String,
     },
     VegetationRidgeWalk,
+    /// VEGETATION WP5: generated forest route (held, travelling, off-trail, return).
+    VegetationStagingForest,
     VegetationGroundWalk,
     VegetationOverlookEdit,
     Lapse {
@@ -159,6 +161,8 @@ impl Take {
             Self::VegetationHold => (12.5, 12.0, 0.0),
             // Retreat, hold, approach and orbit.
             Self::VegetationRidgeWalk => (20.5, 20.0, 20.0),
+            // Held, travelling, off-trail turn and return.
+            Self::VegetationStagingForest => (12.5, 12.0, 12.0),
             // Long walks and lapses keep the short takes' bounds when
             // they finish inside them.
             Self::Walk { seconds, .. } | Self::Lapse { seconds } if *seconds > 6.0 => {
@@ -304,7 +308,39 @@ impl Take {
                 crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
                 driver.host_mut().set_camera_pitch(pitch)?;
                 driver.host_mut().set_camera_yaw(yaw)?;
-                Ok(Some(json!({"eye":eye, "pitch":pitch, "yaw":yaw})))
+                let staging = driver
+                    .game()
+                    .0
+                    .vegetation_content
+                    .as_ref()
+                    .and_then(|stats| {
+                        Some(crate::vegetation::staging_forest::summary(
+                            stats.lock().ok()?.foliage_draws.as_ref()?,
+                        ))
+                    });
+                Ok(Some(
+                    json!({"eye":eye, "pitch":pitch, "yaw":yaw, "staging":staging}),
+                ))
+            }
+            Self::VegetationStagingForest => {
+                let (eye, pitch, yaw) = crate::vegetation::staging_forest::route(elapsed);
+                let phase = crate::vegetation::staging_forest::phase_name(elapsed);
+                crate::host::set_haze_eye(driver.host_mut(), eye, false)?;
+                driver.host_mut().set_camera_pitch(pitch)?;
+                driver.host_mut().set_camera_yaw(yaw)?;
+                let staging = driver
+                    .game()
+                    .0
+                    .vegetation_content
+                    .as_ref()
+                    .and_then(|stats| {
+                        Some(crate::vegetation::staging_forest::summary(
+                            stats.lock().ok()?.foliage_draws.as_ref()?,
+                        ))
+                    });
+                Ok(Some(
+                    json!({"eye":eye, "pitch":pitch, "yaw":yaw, "phase":phase, "staging":staging}),
+                ))
             }
             Self::VegetationOverlookEdit => {
                 // Reverse committed wind at t = 2.5 s, then shift sunset (17.9) to morning (7.36) at t = 5.0 s.

@@ -199,10 +199,14 @@ impl Track {
         (0..PARTS.len())
             .map(|part| {
                 let mut pending = PlantHistory::new(stand.plants.len());
-                let s =
-                    stand
-                        .part(part, tier)
-                        .select_main(v, true, true, &self.0[part], &mut pending);
+                let s = stand.part(part, tier).select_main(
+                    v,
+                    true,
+                    true,
+                    &self.0[part],
+                    &mut pending,
+                    &mut crate::FoliageStagingStats::default(),
+                );
                 self.0[part] = pending;
                 (s.instances.len(), s.visible)
             })
@@ -285,7 +289,14 @@ fn foliage_radial_canopy_casters_hold_across_centimetre_steps_through_the_latera
             assert_eq!(count, 1, "depth {depth}: part {part} staged count");
             let casters = &stand.part(part, FULL);
             let mut pending = PlantHistory::new(stand.plants.len());
-            let s = casters.select_main(v, true, false, &track.0[part], &mut pending);
+            let s = casters.select_main(
+                v,
+                true,
+                false,
+                &track.0[part],
+                &mut pending,
+                &mut crate::FoliageStagingStats::default(),
+            );
             sun += sun_pass_runs(
                 &s.casters,
                 u32::try_from(s.instances.len()).expect("count"),

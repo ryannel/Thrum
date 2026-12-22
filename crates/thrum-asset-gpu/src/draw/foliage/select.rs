@@ -188,8 +188,16 @@ impl BandedPlants<'_> {
         history: bool,
         retained: &PlantHistory,
         pending: &mut PlantHistory,
+        stats: &mut crate::FoliageStagingStats,
     ) -> MainSelection {
+        let count = self.plants.len() as u64;
         pending.clear();
+        stats.history_entry_visits += count;
+        stats.plants_tested += count;
+        stats.groups_visited += 1;
+        stats.distinct_entries_visited += count;
+        stats.main_entry_visits += count;
+        stats.plants_tested += count;
         let mut instances = Vec::with_capacity(self.plants.len());
         let mut casters = Vec::new();
         let mut sun_only = Vec::new();
@@ -220,6 +228,7 @@ impl BandedPlants<'_> {
                 cover.sink
             };
             let instance = Instance::new(plant, corresponds, cover, previous_sink);
+            stats.placements_derived += 1;
             let caster = Caster::new(plant_box, view.tiers.index.crown_m(self.tiers[i]));
             if in_view {
                 pending.draw(i, cover);
@@ -227,10 +236,14 @@ impl BandedPlants<'_> {
                 instances.push(instance);
                 casters.push(caster);
             } else {
+                stats.sun_entry_visits += 1;
                 sun_only.push(instance);
                 sun_only_casters.push(caster);
             }
         }
+        let scratch = (instances.capacity() + sun_only.capacity()) * size_of::<Instance>()
+            + (casters.capacity() + sun_only_casters.capacity()) * size_of::<Caster>();
+        stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
         let visible = u32::try_from(instances.len()).unwrap_or(0);
         instances.extend(sun_only);
         casters.extend(sun_only_casters);
@@ -251,8 +264,15 @@ impl BandedPlants<'_> {
         cell_visible: bool,
         retained: &[bool],
         pending: &mut [bool],
+        stats: &mut crate::FoliageStagingStats,
     ) -> Vec<Instance> {
+        let count = self.plants.len() as u64;
         pending.fill(false);
+        stats.history_entry_visits += count;
+        stats.plants_tested += count;
+        stats.groups_visited += 1;
+        stats.secondary_entry_visits += count;
+        stats.plants_tested += count;
         let mut instances = Vec::with_capacity(self.plants.len());
         for (i, plant) in self.plants.iter().enumerate() {
             let cover = view.tiers.cover(self.tiers[i], retained[i]);
@@ -262,8 +282,11 @@ impl BandedPlants<'_> {
             pending[i] = true;
             if cell_visible && view.sees(self.padded_box(i, view.pad)) {
                 instances.push(Instance::new(plant, false, cover, cover.sink));
+                stats.placements_derived += 1;
             }
         }
+        let scratch = instances.capacity() * size_of::<Instance>();
+        stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
         instances
     }
 }

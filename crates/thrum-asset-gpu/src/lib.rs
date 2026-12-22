@@ -119,8 +119,8 @@ pub use foliage::{
     CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError,
     DEFAULT_CROSSOVER_FRACTION, DEFAULT_DISPERSION, DerivedPlant, DerivedStand, DetailThresholds,
     ExclusionBand, FOLIAGE_REFERENCE_HEIGHT_PX, FoliageBatch, FoliageBatchDraws, FoliageCoverage,
-    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageViewDraws, FoliageWind,
-    MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample,
+    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageStagingStats, FoliageViewDraws,
+    FoliageWind, MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind, PlantingSample,
     SeededStandConfig, TERMINAL_FADE, derive_placements, plant_phase, projected_height_px,
     select_detail, select_octahedral_triangle, wind_displacement_bound,
 };

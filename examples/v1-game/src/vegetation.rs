@@ -4,6 +4,7 @@ pub(crate) mod batch_material;
 pub(crate) mod canopy;
 pub(crate) mod ground_kit;
 pub(crate) mod ridge;
+pub(crate) mod staging_forest;
 pub(crate) mod two_sided;
 pub(crate) mod walk;
 
@@ -393,11 +394,34 @@ pub(crate) fn report_with_extras(
                 "impostor_draws": v.impostor_draws,
                 "transition_overlap": v.transition_overlap,
             })).collect::<Vec<_>>(),
+            "staging": staging_json(draws.staging),
         })),
         "walk": stats.foliage_draws.as_ref().and_then(walk::summary),
         "coverage": stats.foliage_coverage.map(|coverage| serde_json::json!({
             "extent": coverage.extent, "unique_pixels": coverage.covered_pixels,
             "raster_fragments": coverage.candidate_fragments, "shaded_fragments": coverage.covered_fragments,
         })),
+    })
+}
+
+fn staging_json(s: thrum_asset_gpu::FoliageStagingStats) -> serde_json::Value {
+    serde_json::json!({
+        "plants_tested": s.plants_tested,
+        "placements_derived": s.placements_derived,
+        "instance_buffer_writes": s.instance_buffer_writes,
+        "instance_bytes_written": s.instance_bytes_written,
+        "staging_cpu_ns": s.staging_cpu_ns,
+        "groups_visited": s.groups_visited,
+        "distinct_entries_visited": s.distinct_entries_visited,
+        "main_entry_visits": s.main_entry_visits,
+        "secondary_entry_visits": s.secondary_entry_visits,
+        "sun_entry_visits": s.sun_entry_visits,
+        "history_entry_visits": s.history_entry_visits,
+        "comparison_entry_visits": s.comparison_entry_visits,
+        "bind_cpu_ns": s.bind_cpu_ns,
+        "prepared_bytes": s.prepared_bytes,
+        "index_bytes": s.index_bytes,
+        "peak_scratch_bytes": s.peak_scratch_bytes,
+        "gpu_instance_buffer_bytes": s.gpu_instance_buffer_bytes,
     })
 }

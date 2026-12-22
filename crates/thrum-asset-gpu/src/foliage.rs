@@ -108,6 +108,48 @@ pub struct FoliageDraws {
     pub sun_double_casts: u64,
     /// What each banded geometry batch and crown impostor batch staged, in bind order (WP20).
     pub batches: Vec<FoliageBatchDraws>,
+    /// Per-frame staging counts, buffer writes and resident staging memory (WP5).
+    pub staging: FoliageStagingStats,
+}
+
+/// Per-frame staging work and resident staging memory across foliage and crown impostor batches (WP5).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FoliageStagingStats {
+    /// Total per-plant entry visits this frame across admission, projection, staging,
+    /// history maintenance (clears, copies and exit scans) and buffer comparisons.
+    pub plants_tested: u64,
+    /// Plant model matrices derived from root, scale and yaw during staging this frame.
+    pub placements_derived: u64,
+    /// Number of `queue.write_buffer` calls to foliage/impostor instance buffers this frame.
+    pub instance_buffer_writes: u64,
+    /// Total bytes written to foliage/impostor instance buffers this frame.
+    pub instance_bytes_written: u64,
+    /// Elapsed CPU time spent in foliage and impostor staging this frame, in nanoseconds.
+    pub staging_cpu_ns: u64,
+    /// Spatial groups visited during candidate discovery this frame.
+    pub groups_visited: u64,
+    /// Distinct batch entries visited across admission and staging this frame.
+    pub distinct_entries_visited: u64,
+    /// Entry visits attributable to main-view admission, projection and staging.
+    pub main_entry_visits: u64,
+    /// Entry visits attributable to secondary-view admission, projection and staging.
+    pub secondary_entry_visits: u64,
+    /// Entry visits attributable to Sun-caster staging.
+    pub sun_entry_visits: u64,
+    /// Entry visits in history clears, copies and exit scans.
+    pub history_entry_visits: u64,
+    /// Entry visits in buffer equality comparisons.
+    pub comparison_entry_visits: u64,
+    /// One-time bind and spatial index build time for this bound publication, in nanoseconds.
+    pub bind_cpu_ns: u64,
+    /// Resident CPU bytes for prepared per-entry placement data.
+    pub prepared_bytes: u64,
+    /// Resident CPU bytes for spatial group indices.
+    pub index_bytes: u64,
+    /// Peak staging scratch buffer bytes retained/allocated.
+    pub peak_scratch_bytes: u64,
+    /// Total GPU instance buffer bytes allocated for foliage and impostor batches.
+    pub gpu_instance_buffer_bytes: u64,
 }
 
 /// Rasterized sample counts from a diagnostic forward replay without depth rejection.

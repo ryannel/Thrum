@@ -206,7 +206,14 @@ impl Track {
         cell: Option<ShadowBounds>,
     ) -> (Vec<Instance>, u32) {
         let mut pending = PlantHistory::new(self.retained.admitted.len());
-        let s = plants.select_main(v, v.sees_cell(cell), true, &self.retained, &mut pending);
+        let s = plants.select_main(
+            v,
+            v.sees_cell(cell),
+            true,
+            &self.retained,
+            &mut pending,
+            &mut crate::FoliageStagingStats::default(),
+        );
         self.retained = pending;
         (s.instances, s.visible)
     }
@@ -218,8 +225,13 @@ impl Track {
         cell: Option<ShadowBounds>,
     ) -> Vec<Instance> {
         let mut pending = vec![false; self.retained.admitted.len()];
-        let s =
-            plants.select_secondary(v, v.sees_cell(cell), &self.retained.admitted, &mut pending);
+        let s = plants.select_secondary(
+            v,
+            v.sees_cell(cell),
+            &self.retained.admitted,
+            &mut pending,
+            &mut crate::FoliageStagingStats::default(),
+        );
         self.retained.admitted = pending;
         s
     }
@@ -544,6 +556,7 @@ fn foliage_near_plane_casters_add_only_the_restored_plant() {
                 false,
                 &PlantHistory::new(stand.plants.len()),
                 &mut pending,
+                &mut crate::FoliageStagingStats::default(),
             )
         };
         let (a, b) = (pick(&with), pick(&without));

@@ -744,6 +744,16 @@ impl BoundImpostorBatch {
         )
     }
 
+    pub(in crate::draw) fn gpu_instance_buffer_bytes(&self) -> u64 {
+        self.main_instances.size()
+            + self.shadow_instances.size()
+            + self
+                .secondary_instances
+                .iter()
+                .map(wgpu::Buffer::size)
+                .sum::<u64>()
+    }
+
     pub(in crate::draw) fn stage(
         &self,
         queue: &wgpu::Queue,
@@ -751,6 +761,7 @@ impl BoundImpostorBatch {
         tiers: super::TierFrame<'_>,
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
+        stats: &mut crate::FoliageStagingStats,
     ) {
         let wind = live_wind.unwrap_or(self.fallback_wind);
         let pad = wind_displacement_bound(wind);
@@ -777,9 +788,16 @@ impl BoundImpostorBatch {
             bypass_culling || expanded_cell.is_none_or(|bounds| bounds.overlaps_clip(cull));
         let eye = Vec3::from_array(frame.camera);
 
+        let count = self.plants.len() as u64;
         let retained = self.main_retained_active.borrow();
         let mut pending = self.main_pending_active.borrow_mut();
         pending.clear();
+        stats.history_entry_visits += count;
+        stats.plants_tested += count;
+        stats.groups_visited += 1;
+        stats.distinct_entries_visited += count;
+        stats.main_entry_visits += count;
+        stats.plants_tested += count;
 
         let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
         let mut transition_count = 0_u64;
@@ -812,6 +830,7 @@ impl BoundImpostorBatch {
                 .expanded([pad, 0.0, pad])
                 .unwrap_or(self.plant_boxes[i]);
             if role.casts {
+                stats.sun_entry_visits += 1;
                 casters.push(ImpostorCaster {
                     caster: super::Caster::new(Some(p_box), tiers.index.crown_m(self.tiers[i]))
                         .with_receivers(receivers),
@@ -819,6 +838,7 @@ impl BoundImpostorBatch {
                     partner: self.geometry_casts_plant.get(i).copied().unwrap_or(false),
                 });
                 shadow_staging.push(self.instance(plant, toward_sun, false, cover));
+                stats.placements_derived += 1;
             }
             let in_view = cell_visible && (bypass_culling || p_box.overlaps_clip(cull));
             if !(role.admitted && in_view) {
@@ -838,10 +858,18 @@ impl BoundImpostorBatch {
                 retained.drawn[i] && previous.is_some(),
                 cover,
             ));
+            stats.placements_derived += 1;
         }
+        let scratch = (staging.capacity() + shadow_staging.capacity())
+            * size_of::<ImpostorInstanceGpu>()
+            + casters.capacity() * size_of::<ImpostorCaster>();
+        stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
 
         if !staging.is_empty() {
-            queue.write_buffer(&self.main_instances, 0, bytemuck::cast_slice(&staging));
+            let bytes = bytemuck::cast_slice(&staging);
+            queue.write_buffer(&self.main_instances, 0, bytes);
+            stats.instance_buffer_writes += 1;
+            stats.instance_bytes_written += bytes.len() as u64;
         }
         self.main_count
             .set(u32::try_from(staging.len()).unwrap_or(0));
@@ -851,11 +879,10 @@ impl BoundImpostorBatch {
         self.pending_history.set(Some(current));
 
         if !shadow_staging.is_empty() {
-            queue.write_buffer(
-                &self.shadow_instances,
-                0,
-                bytemuck::cast_slice(&shadow_staging),
-            );
+            let bytes = bytemuck::cast_slice(&shadow_staging);
+            queue.write_buffer(&self.shadow_instances, 0, bytes);
+            stats.instance_buffer_writes += 1;
+            stats.instance_bytes_written += bytes.len() as u64;
         }
         self.shadow_count
             .set(u32::try_from(shadow_staging.len()).unwrap_or(0));
@@ -869,6 +896,7 @@ impl BoundImpostorBatch {
         tiers: &[super::TierFrame<'_>],
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
+        stats: &mut crate::FoliageStagingStats,
     ) {
         let wind = live_wind.unwrap_or(self.fallback_wind);
         let pad = wind_displacement_bound(wind);
@@ -895,7 +923,13 @@ impl BoundImpostorBatch {
             let cull = super::select::secondary_cull(&view.record);
             let cell_visible =
                 bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(cull));
+            let count = self.plants.len() as u64;
             pending_all[slot].fill(false);
+            stats.history_entry_visits += count;
+            stats.plants_tested += count;
+            stats.groups_visited += 1;
+            stats.secondary_entry_visits += count;
+            stats.plants_tested += count;
             let eye = Vec3::new(
                 view.record.camera[0],
                 view.record.camera[1],
@@ -921,32 +955,40 @@ impl BoundImpostorBatch {
                 }
                 let to_eye = (eye - self.world_pivot(plant)).normalize_or_zero();
                 staging.push(self.instance(plant, to_eye.to_array(), false, cover));
+                stats.placements_derived += 1;
             }
+            let scratch = staging.capacity() * size_of::<ImpostorInstanceGpu>();
+            stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
 
             if !staging.is_empty() {
-                queue.write_buffer(
-                    &self.secondary_instances[slot],
-                    0,
-                    bytemuck::cast_slice(&staging),
-                );
+                let bytes = bytemuck::cast_slice(&staging);
+                queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
+                stats.instance_buffer_writes += 1;
+                stats.instance_bytes_written += bytes.len() as u64;
             }
             self.secondary_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
             self.secondary_transitions[slot].set(transition_count);
         }
     }
 
-    pub(in crate::draw) fn submitted(&self) {
+    pub(in crate::draw) fn submitted(&self, stats: &mut crate::FoliageStagingStats) {
         if let Some(history) = self.pending_history.take() {
             self.retained_history.set(Some(history));
         }
         self.main_retained_active
             .borrow_mut()
             .commit(&self.main_pending_active.borrow());
+        let main_len = self.plants.len() as u64;
+        stats.history_entry_visits += main_len;
+        stats.plants_tested += main_len;
 
         let mut sec_retained = self.secondary_retained_active.borrow_mut();
         let sec_pending = self.secondary_pending_active.borrow();
         for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
             dst.copy_from_slice(src);
+            let n = dst.len() as u64;
+            stats.history_entry_visits += n;
+            stats.plants_tested += n;
         }
     }
 

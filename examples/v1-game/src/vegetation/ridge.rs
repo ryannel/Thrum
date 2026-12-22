@@ -318,6 +318,7 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
     if super::canopy::pose_of_mode(base).is_some()
         || super::walk::is_mode(base)
         || super::batch_material::is_mode(base)
+        || super::staging_forest::is_mode(base)
     {
         return true;
     }
@@ -422,6 +423,9 @@ pub(crate) fn prepare(
         .map_or((mode, false), |m| (m, true));
     if super::batch_material::is_mode(base_mode) {
         return super::batch_material::prepare(source, mode, wind_name);
+    }
+    if super::staging_forest::is_mode(base_mode) {
+        return super::staging_forest::prepare(source, base_mode, wind_name);
     }
     let initial_wind = match wind_name {
         "still" => [0.0, 0.0],

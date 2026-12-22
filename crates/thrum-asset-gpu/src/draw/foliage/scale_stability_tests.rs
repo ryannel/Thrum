@@ -231,7 +231,8 @@ fn stage_main(
     frame: &ContributionFrame,
     retained: &[PlantHistory],
 ) -> Staged {
-    tiers.project_main(frame, FOLIAGE_REFERENCE_HEIGHT_PX);
+    let mut stats = crate::FoliageStagingStats::default();
+    tiers.project_main(frame, FOLIAGE_REFERENCE_HEIGHT_PX, &mut stats);
     tiers.with_main(|t| {
         let view = StageView {
             cull: main_cull(frame),
@@ -250,7 +251,14 @@ fn stage_main(
         for (k, &batch) in GEOMETRY.iter().enumerate() {
             let plants = stand.batch(batch, true);
             let mut pending = PlantHistory::new(plants.plants.len());
-            let s = plants.select_main(view, true, true, &retained[k], &mut pending);
+            let s = plants.select_main(
+                view,
+                true,
+                true,
+                &retained[k],
+                &mut pending,
+                &mut crate::FoliageStagingStats::default(),
+            );
             staged.instances.push(s.instances);
             staged.visible.push(s.visible);
             staged.fading.push(s.fading);
@@ -339,7 +347,12 @@ fn foliage_scale_stability_mirror_staging_is_identical_down_to_160_by_90() {
     let eye = Vec3::new(0.0, -1.7, 0.0);
     let m = camera(eye, -0.3);
     let stage = |view: &SecondaryViewFrame| {
-        tiers.project_secondary(std::slice::from_ref(view), FOLIAGE_REFERENCE_HEIGHT_PX);
+        let mut stats = crate::FoliageStagingStats::default();
+        tiers.project_secondary(
+            std::slice::from_ref(view),
+            FOLIAGE_REFERENCE_HEIGHT_PX,
+            &mut stats,
+        );
         tiers.with_secondary(|frames| {
             let v = StageView {
                 cull: secondary_cull(&view.record),
@@ -353,7 +366,13 @@ fn foliage_scale_stability_mirror_staging_is_identical_down_to_160_by_90() {
                     let plants = stand.batch(b, false);
                     let retained = vec![true; plants.plants.len()];
                     let mut pending = vec![false; plants.plants.len()];
-                    let staged = plants.select_secondary(v, true, &retained, &mut pending);
+                    let staged = plants.select_secondary(
+                        v,
+                        true,
+                        &retained,
+                        &mut pending,
+                        &mut crate::FoliageStagingStats::default(),
+                    );
                     (staged, pending)
                 })
                 .collect::<Vec<_>>()
@@ -662,11 +681,17 @@ fn foliage_scale_stability_detail_scale_moves_the_reference_and_the_knob_is_ungo
     let stand = Stand::new();
     let tiers = stand.tiers();
     let m = camera(EYE, 0.0);
-    tiers.project_main(&frame(m, EYE, [1280, 720], 0), FOLIAGE_REFERENCE_HEIGHT_PX);
+    let mut stats = crate::FoliageStagingStats::default();
+    tiers.project_main(
+        &frame(m, EYE, [1280, 720], 0),
+        FOLIAGE_REFERENCE_HEIGHT_PX,
+        &mut stats,
+    );
     let base = tiers.main.borrow().clone();
     tiers.project_main(
         &frame(m, EYE, [640, 360], 9),
         1.5 * FOLIAGE_REFERENCE_HEIGHT_PX,
+        &mut stats,
     );
     assert_eq!(tiers.reference_height_px(), 1080.0);
     for (a, b) in base.iter().zip(tiers.main.borrow().iter()) {

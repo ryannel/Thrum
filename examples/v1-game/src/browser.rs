@@ -1959,6 +1959,19 @@ impl BrowserGame {
         self.set_camera_yaw(yaw)
     }
 
+    /// Sample the WP5 generated forest staging route (held, travelling, off-trail, return).
+    ///
+    /// # Errors
+    /// Refuses a missing authored camera or a conflicting route.
+    #[cfg(feature = "proving")]
+    pub fn vegetation_staging_forest(&mut self, seconds: f64) -> Result<String, JsValue> {
+        let (eye, pitch, yaw) = crate::vegetation::staging_forest::route(seconds);
+        game::set_haze_eye(&mut self.page.shell, eye, false).map_err(js_error)?;
+        self.set_camera_pitch(pitch)?;
+        self.set_camera_yaw(yaw)?;
+        Ok(crate::vegetation::staging_forest::phase_name(seconds).into())
+    }
+
     /// Sample the FOREST-ASSETS WP7 walk across the ground-kit patch with the regular camera.
     ///
     /// # Errors

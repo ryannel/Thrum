@@ -6,6 +6,10 @@ use thrum_render::contribution::{
 };
 
 use std::cell::{Cell, RefCell};
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 use crate::load::ResidentSet;
 use crate::material::{MeshPipelines, Target};
@@ -77,6 +81,7 @@ pub(crate) struct Bound {
     foliage: Vec<foliage::Batch>,
     impostors: Vec<foliage::impostor::BoundImpostorBatch>,
     tiers: foliage::Tiers,
+    foliage_staging: Cell<crate::FoliageStagingStats>,
     resident_atlas_bytes: u64,
     pub(crate) shadow_bounds: Option<ShadowBounds>,
     volume: Option<(wgpu::BindGroup, wgpu::Buffer)>,
@@ -293,12 +298,18 @@ impl Bound {
     }
 
     pub(crate) fn commit_foliage(&self) {
+        let start = Instant::now();
+        let mut stats = self.foliage_staging.get();
         for batch in &self.foliage {
-            batch.submitted();
+            batch.submitted(&mut stats);
         }
         for batch in &self.impostors {
-            batch.submitted();
+            batch.submitted(&mut stats);
         }
+        stats.staging_cpu_ns = stats
+            .staging_cpu_ns
+            .saturating_add(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        self.foliage_staging.set(stats);
     }
 
     pub(crate) fn reset_foliage_history(&self) {
@@ -1073,9 +1084,23 @@ impl Pipelines {
             .as_ref()
             .zip(volume)
             .map(|((_, texture), placement)| self.bind_volume(texture, placement));
+        let bind_start = Instant::now();
         let (mut impostors, resident_atlas_bytes) =
             self.bind_impostors(set, config, &foliage, &mut shadow_bounds);
         let tiers = foliage::Tiers::bind(&mut foliage, &mut impostors);
+        let gpu_instance_buffer_bytes: u64 = foliage
+            .iter()
+            .map(foliage::Batch::gpu_instance_buffer_bytes)
+            .sum::<u64>()
+            + impostors
+                .iter()
+                .map(foliage::impostor::BoundImpostorBatch::gpu_instance_buffer_bytes)
+                .sum::<u64>();
+        let foliage_staging = Cell::new(crate::FoliageStagingStats {
+            bind_cpu_ns: u64::try_from(bind_start.elapsed().as_nanos()).unwrap_or(u64::MAX),
+            gpu_instance_buffer_bytes,
+            ..Default::default()
+        });
         Bound {
             skins: self.bind_skins(set, skinned),
             meshes,
@@ -1089,6 +1114,7 @@ impl Pipelines {
             foliage,
             impostors,
             tiers,
+            foliage_staging,
             resident_atlas_bytes,
             shadow_bounds,
             volume,
@@ -1368,17 +1394,33 @@ impl Pipelines {
         encoder: &mut wgpu::CommandEncoder,
         reference_height_px: f32,
     ) {
+        let start = Instant::now();
+        let prev = bound.foliage_staging.get();
+        let mut stats = crate::FoliageStagingStats {
+            bind_cpu_ns: prev.bind_cpu_ns,
+            prepared_bytes: prev.prepared_bytes,
+            index_bytes: prev.index_bytes,
+            peak_scratch_bytes: prev.peak_scratch_bytes,
+            gpu_instance_buffer_bytes: prev.gpu_instance_buffer_bytes,
+            ..Default::default()
+        };
         let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
         let bypass = self.foliage_culling_bypassed;
-        bound.tiers.project_main(frame, reference_height_px);
+        bound
+            .tiers
+            .project_main(frame, reference_height_px, &mut stats);
         bound.tiers.with_main(|tiers| {
             for batch in &bound.foliage {
-                batch.stage(&self.queue, frame, tiers, live_wind, bypass);
+                batch.stage(&self.queue, frame, tiers, live_wind, bypass, &mut stats);
             }
             for batch in &bound.impostors {
-                batch.stage(&self.queue, frame, tiers, live_wind, bypass);
+                batch.stage(&self.queue, frame, tiers, live_wind, bypass, &mut stats);
             }
         });
+        stats.staging_cpu_ns = stats
+            .staging_cpu_ns
+            .saturating_add(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        bound.foliage_staging.set(stats);
         if let Some(pipelines) = &self.foliage {
             pipelines.stage_coverage(
                 encoder,
@@ -1397,17 +1439,25 @@ impl Pipelines {
         views: &[thrum_render::contribution::SecondaryViewFrame],
         reference_height_px: f32,
     ) {
+        let start = Instant::now();
+        let mut stats = bound.foliage_staging.get();
         let live_wind = self.foliage_wind.as_ref().map(crate::FoliageWind::get);
         let bypass = self.foliage_culling_bypassed;
-        bound.tiers.project_secondary(views, reference_height_px);
+        bound
+            .tiers
+            .project_secondary(views, reference_height_px, &mut stats);
         bound.tiers.with_secondary(|tiers| {
             for batch in &bound.foliage {
-                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass);
+                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass, &mut stats);
             }
             for batch in &bound.impostors {
-                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass);
+                batch.stage_secondary(&self.queue, views, tiers, live_wind, bypass, &mut stats);
             }
         });
+        stats.staging_cpu_ns = stats
+            .staging_cpu_ns
+            .saturating_add(u64::try_from(start.elapsed().as_nanos()).unwrap_or(u64::MAX));
+        bound.foliage_staging.set(stats);
     }
 
     pub(crate) fn foliage_observation(
@@ -1424,6 +1474,7 @@ impl Pipelines {
             impostor_sun: imp_sun,
             resident_atlas_bytes: bound.resident_atlas_bytes,
             reference_height_px: bound.tiers.reference_height_px(),
+            staging: bound.foliage_staging.get(),
             ..Default::default()
         };
         for batch in &bound.foliage {

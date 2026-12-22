@@ -935,20 +935,34 @@ impl Tiers {
 
     /// Evaluate one projected height per plant for the main view, from its eye, its
     /// unjittered vertical focal scale and the reference height.
-    pub(super) fn project_main(&self, frame: &ContributionFrame, reference_height_px: f32) {
+    pub(super) fn project_main(
+        &self,
+        frame: &ContributionFrame,
+        reference_height_px: f32,
+        stats: &mut crate::FoliageStagingStats,
+    ) {
         self.reference_height_px.set(reference_height_px);
+        let mut out = self.main.borrow_mut();
         self.index.project(
             RadialView::new(
                 frame.unjittered_view_proj,
                 reference_height_px,
                 frame.camera,
             ),
-            &mut self.main.borrow_mut(),
+            &mut out,
         );
+        let slots = out.len() as u64;
+        stats.main_entry_visits += slots;
+        stats.plants_tested += slots;
     }
 
     /// Evaluate one projected height per plant for each secondary view, by slot.
-    pub(super) fn project_secondary(&self, views: &[SecondaryViewFrame], reference_height_px: f32) {
+    pub(super) fn project_secondary(
+        &self,
+        views: &[SecondaryViewFrame],
+        reference_height_px: f32,
+        stats: &mut crate::FoliageStagingStats,
+    ) {
         let mut all = self.secondary.borrow_mut();
         let slots = views.iter().map(|view| view.index + 1).max().unwrap_or(0);
         let len = slots.max(all.len());
@@ -966,6 +980,9 @@ impl Tiers {
                 ),
                 &mut all[view.index],
             );
+            let n = all[view.index].len() as u64;
+            stats.secondary_entry_visits += n;
+            stats.plants_tested += n;
         }
     }
 
@@ -1118,6 +1135,15 @@ impl Batch {
         self.active_bounds.get().filter(|_| self.casts_shadows)
     }
 
+    pub(super) fn gpu_instance_buffer_bytes(&self) -> u64 {
+        self.instances.size()
+            + self
+                .secondary_instances
+                .iter()
+                .map(wgpu::Buffer::size)
+                .sum::<u64>()
+    }
+
     pub(super) fn stage(
         &self,
         queue: &wgpu::Queue,
@@ -1125,6 +1151,7 @@ impl Batch {
         tiers: TierFrame<'_>,
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
+        stats: &mut crate::FoliageStagingStats,
     ) {
         let wind = live_wind.unwrap_or(self.wind);
         let pad = wind_displacement_bound(wind);
@@ -1165,13 +1192,13 @@ impl Batch {
                 previous.is_some(),
                 &self.main_retained_active.borrow(),
                 &mut self.main_pending_active.borrow_mut(),
+                stats,
             );
             if !selection.instances.is_empty() {
-                queue.write_buffer(
-                    &self.instances,
-                    0,
-                    bytemuck::cast_slice(&selection.instances),
-                );
+                let bytes = bytemuck::cast_slice(&selection.instances);
+                queue.write_buffer(&self.instances, 0, bytes);
+                stats.instance_buffer_writes += 1;
+                stats.instance_bytes_written += bytes.len() as u64;
             }
             self.fading.set(selection.fading);
             self.whole_drops.set(selection.whole_drops);
@@ -1205,6 +1232,7 @@ impl Batch {
         tiers: &[TierFrame<'_>],
         live_wind: Option<[f32; 2]>,
         bypass_culling: bool,
+        stats: &mut crate::FoliageStagingStats,
     ) {
         let wind = live_wind.unwrap_or(self.wind);
         let pad = wind_displacement_bound(wind);
@@ -1241,13 +1269,13 @@ impl Batch {
                     cell_visible,
                     &retained_all[slot],
                     &mut pending_all[slot],
+                    stats,
                 );
                 if !staging.is_empty() {
-                    queue.write_buffer(
-                        &self.secondary_instances[slot],
-                        0,
-                        bytemuck::cast_slice(&staging),
-                    );
+                    let bytes = bytemuck::cast_slice(&staging);
+                    queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
+                    stats.instance_buffer_writes += 1;
+                    stats.instance_bytes_written += bytes.len() as u64;
                 }
                 self.secondary_active_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
             } else if cell_visible {
@@ -1256,16 +1284,26 @@ impl Batch {
         }
     }
 
-    pub(super) fn submitted(&self) {
+    pub(super) fn submitted(&self, stats: &mut crate::FoliageStagingStats) {
         self.retained.set(self.pending.take());
         self.main_retained_active
             .borrow_mut()
             .commit(&self.main_pending_active.borrow());
+        let main_len = self.plants.len() as u64;
+        if self.detail.is_some() {
+            stats.history_entry_visits += main_len;
+            stats.plants_tested += main_len;
+        }
 
         let mut sec_retained = self.secondary_retained_active.borrow_mut();
         let sec_pending = self.secondary_pending_active.borrow();
         for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
             dst.copy_from_slice(src);
+            if self.detail.is_some() {
+                let n = dst.len() as u64;
+                stats.history_entry_visits += n;
+                stats.plants_tested += n;
+            }
         }
     }
 
