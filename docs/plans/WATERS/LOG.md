@@ -3032,3 +3032,14 @@ unobserved cadence, against 8.33 and 33.33 ms. Leave visual and device claims op
   Checked against main: WP53's per-pixel distances and WP49's graded mirrors are built, so both need captures and review. WP50's and
   WP51's mechanisms are built and share one record, so WP51's items join WP50. WP43, WP47 and WP48 are on main with their tests:
   the release has their gain, and their closing proof is later. The plan's water comparisons moved to the design.
+
+- 2026-12-22 The visual battery and an independent reviewer saw glassy hills in the lake during the shower
+  at 24–26 s on Metal and Chrome (`proof17`, `e6d6d2f7b`). [WP56](DESIGN.md#wind-on-a-lake-in-rain-wp56)
+  admits rain and hollows with live wind, combines the two ambient capabilities and keeps levels, rain and
+  wave powers together for drawing and queries. Added cost controls and whole-walk inspections on both targets.
+  The owner's battery Codex session builds it after `PUDDLES` WP10, outside the 40 places. Neither the boat
+  nor the release waits for it. No existing package or item changed.
+
+- 2026-12-22 Moved the three-speed Metal comparison from the plan to the design. WP31's calm equilibrium
+  and CPU swell checks alone missed the loss of keel contact in a 15 m/s head sea. For WP55 the battery
+  session landed a narrower river lens and a bed that fades toward the horizon before the waterline retake.

@@ -1328,6 +1328,111 @@ wake, foam and temporal history. Cuts, epoch changes and profile rebuilds follow
   from the publication, with the full field's band energies for the depth limit. Its normal omission of
   short-wave and wake displacement and the mailbox's timeline and age rules still apply.
 
+### Wind on a lake in rain (WP56)
+
+**What gives it away.** In the shelter walk at 24–26 s a gust carries the shower across nearly unbroken
+reflections of the hills. The battery and an independent reviewer found it on Metal and hardware Chrome WebGPU
+(`e6d6d2f7b`, `/Users/ryannel/Workspace/thrum/tmp/player-battery/proof17/watch.html`). That take uses the
+clearing wind and the last bank patch's 2.5 m fetch for the entire walk. The hills should break into moving
+streaks on open water. Their image should gather again gradually after the wind drops. Individual impacts
+should still open into rings at the player's feet. A puddle under the roof should never take the lake's chop.
+
+**One package.** Admission, the tick publication, the draw and the game query must change together. Use
+[WP10's live wind](#live-wind-and-swell-wp10) and the existing [PUDDLES rulings](../ARCHITECTURE.md#seam-rulings-for-puddles)
+1, 3 and 8–11. The owner's visual battery Codex session builds WP56 outside the first release. No release
+place, dependency or date moves.
+
+- `PUDDLES` WP10 finishes independently, including what its present settings can achieve. It owns the front,
+  slanted shelter, wetting, drop schedule and rain rings. WP56 consumes its committed weather and finished
+  `slanted-shelter` route in `examples/water`. Keep its camera, weather, rain receipts and drop timing for comparison.
+- `PUDDLES` WP11 owns moving decks, the turning cabin lee and hull interception. It can use the same field on
+  a lake with a queried craft. Drive the lake with world wind even when the craft runs downwind. Only the
+  deck uses relative velocity. A hull shadow screens drops and leaves existing wind waves travelling through it.
+  WP11 needs no new dependency. A launch with interaction waves enabled keeps its existing ambient path.
+
+**Admission at `Water::with_live_waves`.** Preserve map-lock errors and the existing sea, basin and authored
+chart cases. The following decisions apply independently, including when both newly admitted features occur.
+
+| Input | Decision and reason |
+|---|---|
+| Rain bands, including spatial rain | Admit. Their own layers and clocked impacts can coexist with live wind in one wave array. Either order of the spatial rain and live wave setters works. |
+| A hollows body on the map | Admit. Its levels are independent and its four wind gains stay zero. Exclude it from basin energy targets and wind roughness, including the unresolved slope tail. Keep its own rain exposure, levels and mirror bands. |
+| `omit_waves` | Refuse. The profile has no ambient field to update. |
+| Prepared surf | Refuse. Its shore transform and breaker depend on prepared incident modes. Retargeting those and their query cuts needs separate proof. |
+| Flow bands | Refuse. They have their own evolution, carriage and current-dependent gains. The combined live field and river query are outside this lake case. |
+| Interaction waves | Refuse. Retaining wake history and composing its carried heights through retargets needs a separate wake and body proof. A query alone and rain impacts require no interaction solver. |
+
+**One wind.** At the fixed tick take the horizontal drift of the same committed weather sample that drives
+the falling drops (`RainField::drift_velocity` in the recorded walk). Use it as the representative lake wind
+in world metres per second. Rain rate controls impacts only. Hold rate steady and turn the wind to expose a
+coupling to intensity. Changing the camera or the rain quality setting cannot steer the water. Use the existing
+weather validity rule. A failed tick publishes nothing.
+
+Seed `LiveForcing` at tick zero. Prepare a small bounded set of no-swell `wind_chop` targets for the route's
+wind ranges on one phase lattice before play. Select by speed and heading with hysteresis so small changes
+within a range reuse the target. Include easing and the change of direction. Use open-water fetch for the
+exposed field and the upwind water reach for the basin in each wind direction. Keep the short clearing
+fetch near the bank. Compute local and exposed band powers on the same basis and apply shelter once.
+Commit a changed target and its basin energies together at the weather endpoint. Retarget from the power
+already reached, even midway through a gust. For elapsed world time t and positive response time τ the
+remaining fraction of the old power is exp(−t/τ). Tune τ against the walk. Weather acceleration never
+speeds up wave phase or decay. Preserve the last chop through clearing, then return to the background field.
+Record accepted revisions for replay. No separate animation, camera mask or prop in the reflection drives it.
+
+**One sampled surface.** Prepare `thrum-sea`'s ambient field with both live powers and the reserved rain
+planes. Today's rain-first choice in water preparation leaves `upload_forcing` without its buffer. Keep
+the wind mip offset, periodic and near rain layers and their histories disjoint through preparation and
+device rebuild. Blend in the existing evolution pass. Feed the resulting heights, gains, resolved slopes
+and remaining slope variance to displacement, depth limiting and reflection filtering. Preserve the
+near impacts and the handover to the periodic bands exactly once. Keep the Portable binding limits of
+ruling 10 with no extra fragment binding.
+
+Publish after applying the tick's hollow levels, exposure and rate history, before draining queries.
+Keep the existing lock order (field, map, tiles when nested). Retain bounded, shared endpoint data for
+the display and query windows. `LiveForcing::record_map` currently keys on spatial revision alone.
+Use `Map::query_revision()` for levels as well, and select rain history and exposure by source tick and
+timeline even when **neither** map revision changed. A shared pointer to the latest tiles cannot identify
+a past sample. Resolve current and prior display time under C02, interpolating hollow levels once. Pausing,
+repeating or discarding a view never commits a tick. Restore drops future endpoints.
+
+At the game's use tick compose the same physical bands with that tick's levels, exposure and rain gain.
+Replace the startup variances in the live rain calculation with that sample's force-band energies, including
+on a held answer. Preserve WP10's footprint, age, correction and counted analytic fallback rules. Compare
+at matched source times and footprints, excluding display-only detail, optical slopes and cosmetic splashes.
+The near visual impact schedule adds no second physical ring to a query. Probe open water, a shallow margin
+where the depth cap matters, an exposed hollow and a sheltered one. Test a hollow-level-only step and
+a rain-only step between wind revisions. Use a fresh and a held query crossing a retarget.
+
+**Cost over the existing rain walk.** Count by publication as well as by frame.
+
+- A tick selects one target from the existing sample. On a change, the current field materialises a start
+  spectrum and computes endpoint moments over the modes. Bound the retained revisions by the existing history
+  window. Keep spectrum generation off the tick and frame, coalesce changes and measure the retarget spike.
+  Share bed, labels and rain history. A changed level table needs 8 bytes per hollow for its CPU levels.
+  A rain-only tick does no reflood, spectrum preparation or level upload.
+- For three 256² cascades the existing live path keeps two f32 powers per bin, 1,572,864 bytes on the GPU
+  and the same staging capacity on the CPU. Upload that pair on a newly selected publication or device restore,
+  zero power bytes on ordinary frames. Reuse the phase lattice. Per active view sample the long modes and
+  four energies per basin, blend the pair per evolved bin and reuse the same transforms, rain passes and
+  mirror views. No extra pass, full-screen copy, GPU wait or readback. Reuse the resolved energies per query
+  time with constant additional work per station.
+- A fixed calm scene, a dry scene and a scene that leaves this combination out add zero work or storage
+  over their respective paths. An already live dry sea keeps its ordinary costs. During a lull finish the
+  response and outstanding rings. Once settled, stop issuing updates and bypass the extra blend. A prepared
+  changing scene can retain its buffers for the next gust. Keep costly optical detail on the existing water
+  settings. Changing detail must leave wave response, query bands and the physical rain schedule intact.
+- Compare fixed and live with the same weather, camera, extent and settings, including a retarget and a
+  steady interval. Record CPU tick and frame times, GPU water and frame spans where available, cadence,
+  medians and tails, upload bytes and publication counts under load. Investigate hitches, unexpected scaling
+  and comparable regressions around 25% under [vision decision 3](../VISION.md#decisions).
+
+**Inspection views.** Use High and T2 `realtime` at player size on Mac Metal and hardware Chrome WebGPU.
+Watch the full 32 s walk at 1× first. Also hold the bank view across the same wind sequence so the turn
+away from the lake cannot hide the build and decay. Then compare T2 `fixed` views at matching ticks,
+including the eave gust, rut at 22–23 s, hill reflection at 24–26 s and clearing margin at 27–32 s.
+Keep the best fixed-wind control beside the result. Judge plausibility in motion under vision decision 4.
+The old take locates the defect and is never an input to a check.
+
 ### Above-water inspection views (WP10)
 
 For the 1 m views on both hosts, place the eye one vertical metre above the drawn surface at the camera's
@@ -5691,6 +5796,8 @@ Moved here from the plan on 22 December 2026. Use [Water in play](#water-in-play
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
    [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
    The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
+   Keep the [three-speed Metal check](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)
+   with the immersed-volume model. Run the 15 m/s head sea past tick 12,556 to check keel contact.
    Thrust carries and aerates the [wake](#optics). The pressure trough now
    turns surface water back toward a wetted transom. Compare its foam, bubble scatter
    and spray in sun and shadow and when the transom clears the water. [Short wind waves](#wind-and-light-on-the-walks)

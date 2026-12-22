@@ -5,13 +5,13 @@
 
 ## Current delivery and remaining work
 
-The first release takes WP36, WP53, WP49, WP50 and WP55, in that order. The rest of the queue is later, by [the north star](../NORTH-STAR.md).
-WP43, WP47 and WP48 have their code and tests on `main` already, and their closing proof waits.
+[First release](../NORTH-STAR.md) in order: WP36, WP53, WP49, WP50 and WP55.
 
-The checks a water session makes on hulls, taps, walks and surf are in
-[what to compare on the water](DESIGN.md#what-to-compare-on-the-water). Use [the scene controls](../../../examples/water/README.md#walks-and-the-dock).
+See [water comparisons](DESIGN.md#what-to-compare-on-the-water) and [scene controls](../../../examples/water/README.md#walks-and-the-dock).
 
-## Open for the human
+<a id="open-for-the-human"></a>
+
+## Open for the user
 
 - Assume about two quiet seconds per fast test. Keep travelling fronts, attached hull
   sheets, rising gas clouds, building shelter and submerged lamps outside this review.
@@ -22,6 +22,8 @@ The checks a water session makes on hulls, taps, walks and surf are in
   ground and sky.
 - Preserve the [cost account](DESIGN.md#cost-account) and WP20's unloaded 67% comparison
   after visual acceptance on both targets.
+
+- Assumption: WP56 uses one changing lake wind. Travelling gusts and live wind combined with wakes are out of scope.
 
 ## WP1 The CPU works out where water lies: done
 
@@ -77,9 +79,7 @@ The checks a water session makes on hulls, taps, walks and surf are in
 
 ## WP31 The powered craft stays in contact with the open sea through a ten-minute gale
 
-Keep the [three-speed Metal check](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)
-with the immersed-volume model. In particular run the 15 m/s head sea past tick 12,556.
-The calm equilibrium and the CPU swell alone missed the loss of contact there.
+[Proof](../../../.orchestrate/evidence/WATERS/WP31/README.md)
 
 ## WP14 Still water mirrors what the camera cannot see: done
 
@@ -100,8 +100,7 @@ Apply the [candidate and stop rule](DESIGN.md#gale-crests-and-whitewater-wp30) b
 
 ## WP54 The water scene's tests wait for the island by the clock
 
-Ahead of WP36. Change only the wait in `examples/water`.
-[Design](DESIGN.md#the-scene-tests-wait-for-the-cooked-island-by-the-clock-wp54)
+[Proof](../../../.orchestrate/evidence/WATERS/WP54/summary.md)
 
 ## WP36 Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one
 
@@ -121,13 +120,17 @@ Give RIVERS WP17 the replay and off-screen interval.
 
 ## WP50 A river costs less to draw, by refining less depth and skipping dry ground, and you still see the current
 
-WP51 joined this package on 22 December 2026. Both mechanisms are on `main`; the matched records, the takes and the
-public setting are left. [Design](DESIGN.md#surveyed-surface-cost-wp50-and-wp51)
+Finish the matched records, takes and [public setting](DESIGN.md#surveyed-surface-cost-wp50-and-wp51).
 
 ## WP55 The river no longer shows a straight cut when your eye dips to the surface
 
-For the first release, after `PUDDLES` WP10, which still edits the same files. A focused river lens and a bed that fades at the
-horizon landed on 22 December. Judge what is left of the cut first. [Design](DESIGN.md#the-eye-passing-through-a-river-wp55)
+After `PUDDLES` WP10, [recheck the cut](DESIGN.md#the-eye-passing-through-a-river-wp55) before changing the lens.
+
+## WP56 The shower roughens the open lake and the ripples outlast the gust on Mac and in Chrome
+
+Reserved for the owner's visual battery Codex session, outside orchestrate's builders and the
+[40 places](../NORTH-STAR.md#the-40-places). Compare [the walk](DESIGN.md#wind-on-a-lake-in-rain-wp56)
+with `PUDDLES` WP10's best fixed settings. Neither WP10 nor its WP11 boat waits here.
 
 ## WP42 The water's window grows and goes full screen with the camera under water or the field overlay on
 
