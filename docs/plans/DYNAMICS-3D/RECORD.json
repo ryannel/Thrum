@@ -179,7 +179,31 @@
           "output": 60984,
           "turns": 1
         }
-      }
+      },
+      "uncounted_reviews": [
+        {
+          "verdict": "pass",
+          "commit": "1feb74856406e2e1612bf50cd5e13609f8aa8fb5",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP2-review.md",
+          "not_counted": "the current design needs approval; this package review cannot accept work under it",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 147264,
+            "cached": 925026,
+            "output": 14923,
+            "cost_usd": 1.661497,
+            "turns": 1
+          },
+          "at": "2026-12-22T03:12:36Z"
+        }
+      ]
     },
     "WP3": {
       "definitions": "f30636ac50fae01e0875474b06e202933d9c637a12646863274fc26712cf9c3d",
