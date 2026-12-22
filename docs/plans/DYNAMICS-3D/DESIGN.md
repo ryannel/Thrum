@@ -159,11 +159,13 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
 - **[Contact manifolds](../GLOSSARY.md#contact-manifold) in `Contacts` are world state**, kept per
   touching or speculative sub-shape pair: `((StableId, part_a), (StableId, part_b))` with `a < b`
   for two bodies (parts of one body never collide with each other), and
-  `((StableId, part), (piece, primitive))` for a body part against a `FixedLevel` box or triangle,
-  encoded in canonical fixed-width key order with no `usize`. Each entry holds up to four points
-  from `thrum-sim3d`'s additive local-frame manifold routine (`Sphere`, `Capsule` and `Cuboid`
-  against each other and against `Triangle` and `FixedPrimitive`), matched from tick to tick by
-  deterministic `u32` feature identities, with the cached normal and tangent impulses that
+  `((StableId, part), (piece, primitive))` for a body part against a `FixedLevel` box, mesh
+  triangle or heightfield cell, encoded in canonical fixed-width key order (`u64` piece identity —
+  defaulting to the `FixedLevel` piece's zero-based ordinal when no authoritative piece-ID slice is
+  supplied — and `u32` part and primitive identities, with no `usize`). Each entry holds up to four
+  points from `thrum-sim3d`'s additive local-frame manifold routine (`Sphere`, `Capsule` and
+  `Cuboid` against each other and against `Triangle` and `FixedPrimitive`), matched from tick to
+  tick by deterministic `u32` feature identities, with the cached normal and tangent impulses that
   warm-start the next solve and the tick's solved normal impulse (read per struck part by WP12).
   Across coplanar or adjacent mesh and heightfield triangles, internal edge normals are clamped so
   a sliding or rolling body crosses cell and triangle seams without a spurious kick. The collider
@@ -176,21 +178,70 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
 - **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) across
   part pairs against non-static bodies, add no solver constraint and never push. Active sensor
   overlaps are kept in `Contacts` so a restore while overlapping does not emit a second entry.
-  Sensor events follow the body pair `(a, Some(b))` with `a < b`, never an individual part: `Begin`
+  Sensor events follow the body pair `(a, Body(b))` with `a < b`, never an individual part: `Begin`
   on the first tick any part pair overlaps, `End` on the tick the last overlapping part pair
-  separates or an endpoint is removed, and never `Pressed`.
-- **[Contact events](../GLOSSARY.md#contact-event)** are reported per interacting pair — two bodies
-  `(a, Some(b))` with `a < b`, or one body and the fixed level `(a, None)` — never per part, level
-  piece or triangle. A pair is touching in a tick when at least one of its part-part or
-  part-primitive entries touches (or has exact `SIM-3D` overlap for a sensor pair). Events emit in
-  canonical `(a, b)` pair order, and `Begin`, `Pressed`, `End` within a pair: one `Begin` on the
-  first tick the pair touches, one `Pressed` on each touching tick of a non-sensor pair whose total
-  solved normal impulse summed across all touching entries of that pair exceeds the non-negative
-  `report_threshold`, and one `End` when the pair's last touch separates or an endpoint is removed.
-  Each event carries a deterministic identity derived from `(tick, (a, b), kind)` — so a replay, a
-  correction or a skipped frame emits it once — together with `a`, `b`, a world contact `point`,
-  the unit `normal` from `a` toward `b` (or into `FixedLevel`), the non-negative approach `speed`
-  along `normal`, and the pair's total normal `impulse` (`0` for sensors and `End`).
+  separates or an endpoint is removed, and never `Pressed`, with zero `point`, `normal`, `speed`
+  and `impulse` (nested overlaps have no unique outward normal).
+- **[Contact events](../GLOSSARY.md#contact-event) group by partner, as shipped gameplay engines do.**
+  Low-level solver callbacks (Jolt's `SubShapeID` manifolds, Box2D 3's per-shape touch events) fire per
+  sub-shape or triangle, forcing callers to filter triangle seams, while grouping the entire static
+  level as one partner hides a wall hit whenever the body already touches the floor. Shipped game
+  engines — Unity/PhysX (`OnCollisionEnter`/`Stay`/`Exit` with summed `Collision.impulse`), Godot 4
+  (`body_entered`/`body_exited`), Rapier (`CollisionEvent` per collider plus thresholded
+  `ContactForceEvent` summing force magnitudes with dominant force direction) and Thrum's 2D bodies
+  (`level_bodies` in `crates/thrum/src/physics.rs`) — group `Begin`/`End` transitions by **partner**:
+  two bodies `(a, Body(b))` with `a < b` (merging compound parts), or one body and one `FixedLevel`
+  piece `(a, LevelPiece(piece))` (merging all triangles and cells of that piece, and mapped in the
+  SDK's `Contact3d` to `b = None` just as `Contact2d` maps 2D level pieces). A pair is touching in a
+  tick when at least one of its part-part or part-primitive entries touches (`total_impulse > 0` or
+  `min_separation <= SLOP`), or has exact `SIM-3D` overlap for a sensor pair. Events emit in
+  canonical `(a, partner)` order (`Body(b)` by `b` before `LevelPiece(piece)` by `piece`), and
+  `Begin`, `Pressed`, `End` within a pair: one `Begin` on the first tick the pair touches, one
+  `Pressed` on each touching tick of a non-sensor pair whose total solved normal impulse summed
+  across all touching entries of that pair exceeds the non-negative `report_threshold`, and one
+  `End` when the pair's last touch separates or either endpoint is removed. Each event carries a
+  deterministic identity derived from `(tick, a, partner, kind)` — including `piece` for
+  `LevelPiece(piece)`, so touching two level pieces in one tick yields distinct identities and a
+  replay, correction or skipped frame emits each once.
+  - **Fields.** Every sensor event (`Begin`, `End`) and every `End` event carries
+    `point = (0, 0, 0)`, `normal = (0, 0, 0)`, `speed = 0` and `impulse = 0`, so `Contacts` retains
+    no dead event geometry for removed or restored pairs. Every non-sensor `Begin` and `Pressed`
+    carries `impulse` equal to the sum of the tick's solved normal impulses $J_e$ across all
+    touching entries of the pair, while `point`, the unit `normal` (from `a` toward `b`, or from `a`
+    into `LevelPiece(piece)`) and the non-negative approach `speed` along `normal` come from the
+    pair's **dominant touching entry** $e^*$: the touching entry maximising directional normal
+    impulse $D_e = \sum_{f:\, n_f \cdot n_e > 0} (n_f \cdot n_e)\, J_f$ over the pair's touching
+    entries (so subdividing a flat wall or floor into coplanar triangles never dilutes its rank
+    against an unsubdivided surface), breaking ties by entry impulse $J_e$, then entry approach
+    speed, then canonical entry key. From $e^*$, `point` is the arithmetic mean of $e^*$'s touching
+    points (`point.total_impulse > 0` or `point.separation <= SLOP`, always on $e^*$'s contact
+    surface rather than in empty air between separated compound parts), and `speed` is the maximum
+    non-negative approach speed along `normal` across $e^*$'s touching points (tick-start relative
+    speed along `normal`, quickened by gravity across any remaining positive gap).
+
+  | Case | Partner key(s) (`Contact3d.b`) | Events a game rule gets | `point`, `normal`, `speed` and `impulse` |
+  |---|---|---|---|
+  | **1. Rolling across a triangle or heightfield-cell seam** (one piece `p`) | `(ball, LevelPiece(p))` (`None`) | `Begin` once on touchdown (plus `Pressed` on touchdown if touchdown impulse `> report_threshold`); **none** at any triangle or cell seam; `End` once on lift-off | Touchdown: bottom contact `point` on `p`, floor unit `normal` into `p`, downward touchdown `speed`, touchdown `impulse`. Seam ticks: no event (or if `report_threshold < m g dt`, one `Pressed` with seam `point`, floor `normal`, near-zero `speed`, `impulse ≈ m g dt`). `End`: all `0` |
+  | **2. Rolling across a seam between two level pieces** (`p0` to `p1`) | `(ball, LevelPiece(p0))` and `(ball, LevelPiece(p1))` (both `None`, distinct event IDs) | `Begin` for `p1` on first touch of `p1`; **no `Pressed`** when `report_threshold >= m g dt`; `End` for `p0` once clear of `p0` | `Begin` on `p1`: seam `point` on `p1`, `p1`'s unit `normal`, tangential-roll normal `speed` (near zero; cycloidal rim descent only on a speculative boundary edge), resting share `impulse <= m g dt`. `End` on `p0`: all `0` |
+  | **3. Landing across a mesh diagonal** (one piece `p`, two coplanar floor triangles) | `(body, LevelPiece(p))` (`None`) | **One `Begin`** on impact, and **one `Pressed`** when combined impulse `J_0 + J_1 > report_threshold` | `point` = mean of touching points on dominant triangle $e^*$ (on the landing footprint), `normal` = shared floor unit normal into `p`, `speed` = downward landing speed, `impulse = J_0 + J_1` (the whole landing impulse) |
+  | **4. Sliding on a floor into a wall — separate pieces** (`p_floor`, `p_wall`) | `(body, LevelPiece(p_floor))` and `(body, LevelPiece(p_wall))` (both `None`) | Nothing new for `p_floor` (when `report_threshold >= m g dt` or unset); **one `Begin`** for `p_wall` even with no threshold set, plus **`Pressed`** for `p_wall` on each stop tick with `J_wall > report_threshold` | `Begin` and `Pressed` on `p_wall`: wall contact `point`, **wall unit `normal`**, wall approach `speed` (`v_wall` on first impact tick), `impulse = J_wall` alone (no floor weight mixed in) |
+  | **5. Sliding on a floor into a wall — one mesh piece** (`p_room`) | `(body, LevelPiece(p_room))` (`None`, already touching via floor) | **No `Begin`** on wall strike; with `report_threshold` set between `J_floor` (`m g dt`) and `J_wall + J_floor`, **`Pressed`** on the wall stop; with no threshold set, **no event** | When `J_wall > J_floor`, $D_{\text{wall}} > D_{\text{floor}}$ picks a wall triangle $e^*$ regardless of wall triangulation: `Pressed` carries wall `point`, **wall unit `normal`**, wall approach `speed` (`v_wall` on first impact tick), and `impulse = J_wall + J_floor` |
+  | **6. Compound body whose two parts touch the same thing** (body `b` or piece `p`) | `(a, Body(b))` (`Some(b)`) or `(a, LevelPiece(p))` (`None`) | **One `Begin`** when the first (or both) parts touch; **no extra `Begin` or `End`** while any part stays touching (solid or sensor); **one `Pressed`** when summed part impulses exceed `report_threshold`; **one `End`** when the last part separates | Solid `Begin`/`Pressed`: `point`, `normal` and `speed` from dominant part entry $e^*$ (on an actual touching part's surface, never in empty air between parts; wall-striking part wins on an L-compound wall hit with `J_wall > J_floor`), `impulse` = sum over all touching part entries. Sensor or `End`: all `0` |
+  | **7. Resting contact** (awake or sleeping) | `(a, Body(b))` or `(a, LevelPiece(p))` | **No `Begin` and no `End`** across resting ticks, sleep, wake, rewind or mid-contact restore; **no `Pressed`** when `report_threshold` is unset or `>= m g dt` (one `Pressed` per awake tick only if `report_threshold < m g dt`, and none while asleep) | Ordinary threshold (`>= m g dt` or unset): no event. If `report_threshold < m g dt` while awake: support `point` on $e^*$, support unit `normal`, `speed ≈ 0`, `impulse ≈ m g dt` |
+  | **8. Two bodies touching at several points** (e.g. four-point face-on-face or two-point edge) | `(a, Body(b))` (`Some(b)`, `a < b`) | **One `Begin`** on first touch, **one `Pressed`** when sum of point impulses exceeds `report_threshold`, **one `End`** on separation or removal | `Begin`/`Pressed`: `point` = mean of $e^*$'s touching points (face centre for flat four-corner touch, edge midpoint for two-point touch, touching corner when tilted), unit `normal` from `a` toward `b`, max point approach `speed` along `normal`, `impulse` = sum over all touching points. `End`: all `0` |
+
+  - **Where this rule does not guess intent.** Two boundaries follow directly from partner grouping and
+    match Unity, Godot and Rapier: (1) in **row 2**, two separate `FixedLevel` floor pieces are two
+    partners, so rolling across their seam emits a low-impulse `Begin`/`End` pair with `b = None`; rules
+    that trigger impact effects use `Pressed` (`report_above`) or check `speed` / `impulse` on `Begin`,
+    and continuous ground that wants no seam transitions is built as one mesh or heightfield piece; (2)
+    in **row 5** (and the matching L-compound case in row 6), striking a second surface of a partner the
+    body already touches emits **no `Begin`**, so a scene leaving `report_above` unset (`None`, the SDK
+    default) gets no event for that wall hit, and when `report_above` is set above resting weight `m g dt`
+    the `Pressed` event's `impulse` includes that tick's `J_floor` beside `J_wall` (while a graze gentler
+    than `J_floor` keeps the floor normal). Games that read wall impacts inside a single room mesh set
+    `report_above`, and walls or triggers that need their own `Begin` without a threshold are placed as
+    separate pieces or bodies.
 - **Capacity.** A world that would exceed a declared limit of bodies, pairs, contacts, joints or
   events refuses the step or addition by name and commits no partial state.
 - **A lower visual quality changes no contact.** Quality settings reach drawing only.
