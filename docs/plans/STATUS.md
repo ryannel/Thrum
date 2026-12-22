@@ -386,8 +386,9 @@ A planner or the lead chose each of these where your words left it open. Each st
 - PARTICLES assumes: the iPhone simulator is not a target, as it is not for `WATERS`. ([plan](PARTICLES/PLAN.md))
 - PLATFORM-RUNTIME-WEB assumes: no page opts into compressed textures in WP4. The V1 page, the proving ground's existing scenes and SDK games keep today's uncompressed Chrome request until GAME-SDK exposes the option, so no Chrome picture changes. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - PLATFORM-RUNTIME-WEB assumes: the owner's "a device replacement may change that choice, and the game finds out" is planned for Chrome only. The Mac and iPhone shells always request compression and give no notice in WP4. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
-- PLATFORM-RUNTIME-WEB assumes: the release page opens scenes built on the engine's own crates, as all three release scenes are. A game made with the SDK keeps the page `thrum export --web` writes, with no stated size, quality choice or film around it. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: the release page opens scenes built on the engine's own crates, as all three release scenes are, through the kit's entry or one of the scene's own. A game made with the SDK keeps the page `thrum export --web` writes, with no stated size, quality choice or film around it. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - PLATFORM-RUNTIME-WEB assumes: nothing large downloads until the visitor presses start, and a phone that can run the scene may try it. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
+- PLATFORM-RUNTIME-WEB assumes: a scene that keeps downloading as the visitor moves, as River Bend does, states two sizes: what the start needs, and the most that may follow. ([plan](PLATFORM-RUNTIME-WEB/PLAN.md))
 - LIGHTING assumes: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record. ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light. ([plan](LIGHTING/PLAN.md))
 - LIGHTING assumes: lighting is dynamic by default and never waits for a bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step. Baked and hybrid lighting are optional products of `LIGHT-BAKING` that a scene asks for (WP10 to WP13), from the owner's decision of 20 December 2026. WP1 to WP6 do not depend on them. ([plan](LIGHTING/PLAN.md))
@@ -563,7 +564,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Display identity (the planner chose the name)
 - A name in the glossary waits for your agreement: Display creation budget (the planner chose the name)
 - A name in the glossary waits for your agreement: Quality setting (the planner chose the name and the seven water settings)
-- A name in the glossary waits for your agreement: Quality preset (the planner chose the four names)
+- A name in the glossary waits for your agreement: Quality preset (the planner chose the four names, and widened the entry to a scene's presets, 2026-12-22)
 - A name in the glossary waits for your agreement: Thrown water (the planner chose the name)
 - A name in the glossary waits for your agreement: Particle kind (the planner chose the name)
 - A name in the glossary waits for your agreement: Particle birth (the planner chose the name)
@@ -665,6 +666,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Ground colour (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Release page (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Release folder (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Start file (the planner chose the names, 2026-12-22)
 
 ### Now and next
 
