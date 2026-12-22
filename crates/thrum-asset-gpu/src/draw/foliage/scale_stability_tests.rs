@@ -304,7 +304,9 @@ fn foliage_scale_stability_main_staging_is_identical_across_scales_extents_and_j
     let retained = first.pending;
     let reference = stage_main(&stand, &tiers, &frame(m, EYE, [1280, 720], 0), &retained);
     let mut reference_proj = Vec::new();
-    tiers.index.project(tiers.main_view.get(), &mut reference_proj);
+    tiers
+        .index
+        .project(tiers.main_view.get(), &mut reference_proj);
     let mut variants = 0;
     for display in DISPLAYS {
         for scale in SCALES {
@@ -312,7 +314,9 @@ fn foliage_scale_stability_main_staging_is_identical_across_scales_extents_and_j
             for phase in 0..32 {
                 let staged = stage_main(&stand, &tiers, &frame(m, EYE, extent, phase), &retained);
                 let mut current_proj = Vec::new();
-                tiers.index.project(tiers.main_view.get(), &mut current_proj);
+                tiers
+                    .index
+                    .project(tiers.main_view.get(), &mut current_proj);
                 assert!(
                     current_proj == reference_proj,
                     "{extent:?} phase {phase}: projected heights moved"

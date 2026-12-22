@@ -173,12 +173,7 @@ impl Stand {
     ) -> super::impostor::ImpostorRole {
         let plant = self.ladder.tiers[2 * 3 + IMPOSTOR][i];
         let (px, cover) = v.tiers.cover_and_px(plant, was_active);
-        impostor_role(
-            (!px.is_nan()).then_some(cover),
-            true,
-            coarse,
-        )
-        .expect("valid size")
+        impostor_role((!px.is_nan()).then_some(cover), true, coarse).expect("valid size")
     }
 
     fn pivot(&self, i: usize, part: usize) -> Vec3 {

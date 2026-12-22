@@ -11,10 +11,11 @@
 use std::sync::Arc;
 
 use thrum_asset::Profile;
+#[cfg(not(target_arch = "wasm32"))]
+use thrum_asset_gpu::FoliageDraws;
 use thrum_asset_gpu::{
     CookedAssets, CookedConfig, CookedDrawPath, CookedMaterial, CookedSource, CrownImpostorBatch,
-    DetailThresholds, FoliageBatch, FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageWind,
-    MeshPlacement,
+    DetailThresholds, FoliageBatch, FoliageDetailBand, FoliageInstance, FoliageWind, MeshPlacement,
 };
 
 use super::ridge::{PreparedRidge, build_basin_water, earth_height, load_crown_table};
@@ -149,18 +150,10 @@ fn cover_bands() -> [FoliageDetailBand; 3] {
         crown_height_m: 0.65,
         crown_pivot_y_m: 0.30,
     };
-    [
-        make(45.0, f32::INFINITY),
-        make(18.0, 45.0),
-        make(8.0, 18.0),
-    ]
+    [make(45.0, f32::INFINITY), make(18.0, 45.0), make(8.0, 18.0)]
 }
 
-fn push_cover_tiers(
-    draws: &mut Vec<MeshPlacement>,
-    instances: &[FoliageInstance],
-    wind: [f32; 2],
-) {
+fn push_cover_tiers(draws: &mut Vec<MeshPlacement>, instances: &[FoliageInstance], wind: [f32; 2]) {
     let material = CookedMaterial {
         base_colour: [1.18, 1.38, 0.78, 1.0],
         roughness: 0.85,
@@ -263,10 +256,7 @@ fn generate_local_cover() -> Vec<FoliageInstance> {
     out
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "remote grid indices fit f32"
-)]
+#[expect(clippy::cast_precision_loss, reason = "remote grid indices fit f32")]
 fn generate_remote_chunk(chunk: usize) -> Vec<FoliageInstance> {
     let mut out = Vec::with_capacity(REMOTE_PER_CHUNK);
     let base_id = SITE_ID_REMOTE_COVER + (chunk * REMOTE_PER_CHUNK) as u64;

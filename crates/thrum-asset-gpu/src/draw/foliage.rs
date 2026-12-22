@@ -37,8 +37,8 @@ mod staging_tests;
 #[cfg(test)]
 mod tier_fixture;
 
-use select::{CasterVolume, StageView};
 pub(super) use select::TierFrame;
+use select::{CasterVolume, StageView};
 
 pub(crate) const WIND: &str = include_str!("foliage/wind.wgsl");
 pub(crate) const FORWARD: &str = include_str!("foliage/forward.wgsl");
@@ -90,6 +90,7 @@ impl Instance {
         }
     }
 
+    #[cfg(test)]
     fn new(plant: &FoliageInstance, corresponds: bool, cover: Cover, previous_sink: f32) -> Self {
         Self {
             model: plant.placement().transform,

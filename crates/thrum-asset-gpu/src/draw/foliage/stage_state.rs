@@ -9,11 +9,11 @@ use std::sync::Arc;
 use glam::Vec3;
 use thrum_render::contribution::SunCasterVolume;
 
+use crate::FoliageStagingStats;
 use crate::foliage::{
     Cover, CrownViewTable, FoliageDetailBand, PlantTier, RadialView, TierIndex,
     select_octahedral_triangle,
 };
-use crate::FoliageStagingStats;
 
 use super::impostor::{ImpostorCaster, ImpostorInstanceGpu, impostor_role};
 use super::select::{StageView, TierFrame};
@@ -338,7 +338,8 @@ impl GeometryStageState {
         let visible_count = u32::try_from(self.scratch_instances.len()).unwrap_or(0);
         self.scratch_instances
             .extend_from_slice(&self.scratch_sun_only);
-        self.scratch_casters.extend_from_slice(&self.scratch_sun_only_casters);
+        self.scratch_casters
+            .extend_from_slice(&self.scratch_sun_only_casters);
         let caster_count = u32::try_from(self.scratch_instances.len()).unwrap_or(0);
 
         let scratch_bytes = self.scratch_candidates.capacity() * size_of::<u32>()
@@ -386,12 +387,12 @@ impl GeometryStageState {
         }
     }
 
-    /// Mark secondary slot `slot` absent this frame (zero active count, clear staged key while
-    /// retaining what is already uploaded in the GPU buffer).
+    /// Mark secondary slot `slot` absent this frame (zero active count while retaining both
+    /// `staged_key` and `uploaded_key` so a half-rate mirror returning at the exact same view
+    /// reuses its buffer with zero visits).
     pub(in crate::draw) fn mark_secondary_absent(&mut self, slot: usize) {
         if let Some(s) = self.secondary.get_mut(slot) {
             s.active_count = 0;
-            s.staged_key = None;
             s.staged_dirty = false;
         }
     }
@@ -415,6 +416,7 @@ impl GeometryStageState {
             retained_gen: sec.retained.generation(),
         };
         if sec.staged_key == Some(key) && sec.uploaded_key == Some(key) {
+            sec.active_count = u32::try_from(sec.uploaded.len()).unwrap_or(0);
             return (false, sec.active_count);
         }
 
@@ -501,7 +503,8 @@ impl GeometryStageState {
         }
         if self.main_staged_dirty {
             let mut visits = 0_u64;
-            self.main_retained.commit_from(&self.main_pending, &mut visits);
+            self.main_retained
+                .commit_from(&self.main_pending, &mut visits);
             stats.history_entry_visits += visits;
             stats.plants_tested += visits;
             self.main_staged_dirty = false;
@@ -935,8 +938,6 @@ impl ImpostorStageState {
     pub(in crate::draw) fn mark_secondary_absent(&mut self, slot: usize) {
         if let Some(s) = self.secondary.get_mut(slot) {
             s.active_count = 0;
-            s.transition_count = 0;
-            s.staged_key = None;
             s.staged_dirty = false;
         }
     }
@@ -968,6 +969,7 @@ impl ImpostorStageState {
             retained_gen: sec.retained.generation(),
         };
         if sec.staged_key == Some(key) && sec.uploaded_key == Some(key) {
+            sec.active_count = u32::try_from(sec.uploaded.len()).unwrap_or(0);
             return (false, sec.active_count, sec.transition_count);
         }
 
@@ -1057,7 +1059,8 @@ impl ImpostorStageState {
     pub(in crate::draw) fn submitted(&mut self, stats: &mut FoliageStagingStats) {
         if self.main_staged_dirty {
             let mut visits = 0_u64;
-            self.main_retained.commit_from(&self.main_pending, &mut visits);
+            self.main_retained
+                .commit_from(&self.main_pending, &mut visits);
             stats.history_entry_visits += visits;
             stats.plants_tested += visits;
             self.main_staged_dirty = false;

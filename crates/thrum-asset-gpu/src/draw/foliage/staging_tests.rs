@@ -209,8 +209,7 @@ impl ReferenceOracle {
         history_valid: bool,
         cover: Cover,
     ) -> ImpostorInstanceGpu {
-        let (tri, weights) =
-            select_octahedral_triangle(&self.table, toward, plant.yaw_degrees);
+        let (tri, weights) = select_octahedral_triangle(&self.table, toward, plant.yaw_degrees);
         let model = Mat4::from_cols_array_2d(&plant.placement().transform);
         let u = |v: f32| (v.clamp(0.0, 1.0) * 65535.0).round() as u32;
         let packed = u(cover.lo) | (u(cover.hi) << 16);
@@ -230,7 +229,10 @@ impl ReferenceOracle {
         }
     }
 
-    #[expect(clippy::too_many_arguments, reason = "reference oracle mirrors staging inputs")]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "reference oracle mirrors staging inputs"
+    )]
     fn stage_main(
         &mut self,
         eye: Vec3,
@@ -495,7 +497,8 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
     let mut imp = ImpostorStageState::new(imp_prepared, Arc::clone(&table), true, 1);
     imp.set_tiers(imp_tiers.clone(), &index, vec![true; plants.len()]);
 
-    let mut oracle = ReferenceOracle::new(plants.clone(), table, index.clone(), geom_tiers, imp_tiers);
+    let mut oracle =
+        ReferenceOracle::new(plants.clone(), table, index.clone(), geom_tiers, imp_tiers);
     let geom_cell = oracle.geom_cell;
     let imp_cell = oracle.imp_cell;
 
@@ -741,8 +744,16 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
                         .and_then(|b| b.expanded([pad, 0.0, pad]))
                         .is_none_or(|b| b.overlaps_clip(scull));
                 let (gw, gc) = geom.stage_secondary_slot(0, ssv, gs_vis, &mut stats);
-                let (iw, ic, _) =
-                    imp.stage_secondary_slot(0, sec_eye, scull, is_vis, pad, step.bypass, stf, &mut stats);
+                let (iw, ic, _) = imp.stage_secondary_slot(
+                    0,
+                    sec_eye,
+                    scull,
+                    is_vis,
+                    pad,
+                    step.bypass,
+                    stf,
+                    &mut stats,
+                );
                 (gw, gc, iw, ic)
             } else {
                 geom.mark_secondary_absent(0);
@@ -797,10 +808,12 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
             match (a, b) {
                 (None, None) => true,
                 (Some(a), Some(b)) => (0..3).all(|axis| {
-                    [-120.0_f32, -40.0, -10.0, 0.0, 10.0, 40.0].into_iter().all(|c| {
-                        let slab = probe_clip(axis, c, c + 15.0);
-                        a.overlaps_clip(slab) == b.overlaps_clip(slab)
-                    })
+                    [-120.0_f32, -40.0, -10.0, 0.0, 10.0, 40.0]
+                        .into_iter()
+                        .all(|c| {
+                            let slab = probe_clip(axis, c, c + 15.0);
+                            a.overlaps_clip(slab) == b.overlaps_clip(slab)
+                        })
                 }),
                 _ => false,
             }
@@ -840,7 +853,8 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
 
         if let Some(sec_eye) = step.sec_eye {
             let svp = camera_vp(sec_eye, step.sec_yaw, -0.05);
-            let (ref_g_sec, ref_i_sec) = oracle.stage_secondary(sec_eye, svp, step.wind, step.bypass);
+            let (ref_g_sec, ref_i_sec) =
+                oracle.stage_secondary(sec_eye, svp, step.wind, step.bypass);
             assert_eq!(
                 geom.secondary_uploaded_slice(0),
                 ref_g_sec.as_slice(),
@@ -876,11 +890,26 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
                 assert!(i_sec_write, "first frame must write impostor secondary");
             }
             "2b-settled" => {
-                assert!(!g_out.write_buffer, "settled frame must not write geometry main");
-                assert!(!i_out.write_main, "settled frame must not write impostor main");
-                assert!(!i_out.write_shadow, "settled frame must not write impostor shadow");
-                assert!(!g_sec_write, "settled frame must not write geometry secondary");
-                assert!(!i_sec_write, "settled frame must not write impostor secondary");
+                assert!(
+                    !g_out.write_buffer,
+                    "settled frame must not write geometry main"
+                );
+                assert!(
+                    !i_out.write_main,
+                    "settled frame must not write impostor main"
+                );
+                assert!(
+                    !i_out.write_shadow,
+                    "settled frame must not write impostor shadow"
+                );
+                assert!(
+                    !g_sec_write,
+                    "settled frame must not write geometry secondary"
+                );
+                assert!(
+                    !i_sec_write,
+                    "settled frame must not write impostor secondary"
+                );
                 assert_eq!(stats.plants_tested, 0, "settled frame must visit 0 entries");
                 assert_eq!(stats.groups_visited, 0, "settled frame must visit 0 groups");
             }
@@ -994,7 +1023,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             let k = i % 100;
             let gx = (k % 10) as f32;
             let gz = (k / 10) as f32;
-            let x = if off_trail { 16.0 + gx * 1.8 } else { -8.0 + gx * 1.8 };
+            let x = if off_trail {
+                16.0 + gx * 1.8
+            } else {
+                -8.0 + gx * 1.8
+            };
             let z = -14.0 + gz * 1.5;
             FoliageInstance {
                 id: 0x0510_0000 + i as u64,
@@ -1011,7 +1044,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         (0..42_000)
             .map(|i| FoliageInstance {
                 id: base_id + i as u64,
-                root: [x0 + (i % 200) as f32 * 0.85, 0.0, -900.0 + (i / 200) as f32 * 2.1],
+                root: [
+                    x0 + (i % 200) as f32 * 0.85,
+                    0.0,
+                    -900.0 + (i / 200) as f32 * 2.1,
+                ],
                 scale: 1.0,
                 yaw_degrees: ((i * 29) % 360) as f32,
             })
@@ -1082,7 +1119,11 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
                     .map(|plant| {
                         let bx = ShadowBounds::new(
                             [plant.root[0] - 0.5, plant.root[1], plant.root[2] - 0.5],
-                            [plant.root[0] + 0.5, plant.root[1] + 0.7, plant.root[2] + 0.5],
+                            [
+                                plant.root[0] + 0.5,
+                                plant.root[1] + 0.7,
+                                plant.root[2] + 0.5,
+                            ],
                         );
                         PreparedPlant::geometry(plant, bx)
                     })
@@ -1098,7 +1139,10 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
 
     let (red_idx, mut red_states, red_entries) = build_arm(false);
     let (full_idx, mut full_states, full_entries) = build_arm(true);
-    assert!(full_entries >= 355_630, "full arm entries {full_entries} < 355,630");
+    assert!(
+        full_entries >= 355_630,
+        "full arm entries {full_entries} < 355,630"
+    );
     assert!(red_entries < full_entries);
 
     // Route: held (3 frames to settle), travelling, off-trail (revealing off-trail cover!), return + settle.
@@ -1128,7 +1172,14 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         };
         let mut red_drawn = Vec::new();
         for st in &mut red_states {
-            st.stage_main(red_sv, true, has_history, [0.0, 1.0, 0.0], None, &mut red_stats);
+            st.stage_main(
+                red_sv,
+                true,
+                has_history,
+                [0.0, 1.0, 0.0],
+                None,
+                &mut red_stats,
+            );
             red_drawn.extend_from_slice(st.main_uploaded_slice());
             st.submitted(&mut red_stats);
         }
@@ -1143,13 +1194,23 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
         };
         let mut full_drawn = Vec::new();
         for st in &mut full_states {
-            st.stage_main(full_sv, true, has_history, [0.0, 1.0, 0.0], None, &mut full_stats);
+            st.stage_main(
+                full_sv,
+                true,
+                has_history,
+                [0.0, 1.0, 0.0],
+                None,
+                &mut full_stats,
+            );
             full_drawn.extend_from_slice(st.main_uploaded_slice());
             st.submitted(&mut full_stats);
         }
 
         // Exact ordered output parity between full and reduced (and off-trail actually draws near cover!)
-        assert_eq!(full_drawn, red_drawn, "{label}: full vs reduced staged output mismatch");
+        assert_eq!(
+            full_drawn, red_drawn,
+            "{label}: full vs reduced staged output mismatch"
+        );
         assert_eq!(full_stats.placements_derived, 0);
         if label == "off-trail" {
             assert!(
@@ -1158,7 +1219,10 @@ fn foliage_staging_forest_remote_cells_add_zero_visits_and_match_exhaustive_orac
             );
         }
         if label == "held-settled" || label == "return-settled" {
-            assert_eq!(full_stats.plants_tested, 0, "{label}: settled frame must visit 0 entries");
+            assert_eq!(
+                full_stats.plants_tested, 0,
+                "{label}: settled frame must visit 0 entries"
+            );
             assert_eq!(full_stats.distinct_entries_visited, 0);
             assert_eq!(full_stats.groups_visited, 0);
         } else {

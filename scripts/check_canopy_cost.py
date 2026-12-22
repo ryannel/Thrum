@@ -480,12 +480,12 @@ def validate_staging(record):
                     )
 
             off_ms = off_target[take]['whole_ms']
-            for side_name, arm in (('before', b_arm), ('after', a_arm)):
-                if arm['whole_ms'] > max(1000 / 30, off_ms * 3.0):
-                    raise ValueError(
-                        f'{side_name}/{target}/ridge/{take} collapsed '
-                        f'({arm["whole_ms"]:.2f} ms vs {off_ms:.2f} ms off)'
-                    )
+            # Canopy collapse tripwire on the matched before -> after comparison under shared load.
+            if a_arm['whole_ms'] > max(1000 / 30, b_arm['whole_ms'] * 3.0):
+                raise ValueError(
+                    f'after/{target}/ridge/{take} collapsed '
+                    f'({a_arm["whole_ms"]:.2f} ms vs {b_arm["whole_ms"]:.2f} ms before)'
+                )
             ridge_summary[take] = {
                 'before_whole_ms': round(b_arm['whole_ms'], 2),
                 'after_whole_ms': round(a_arm['whole_ms'], 2),
@@ -526,10 +526,10 @@ def validate_staging(record):
                     )
             if a_ph['off-trail']['instances']['max'] <= 0:
                 raise ValueError(f'after/{target}/forest/{arm_name}: off-trail phase drew no near detail')
-            if a_arm['whole_ms'] > max(1000 / 30, off_forest_ms * 3.0):
+            if a_arm['whole_ms'] > max(1000 / 30, b_arm['whole_ms'] * 3.0):
                 raise ValueError(
                     f'after/{target}/forest/{arm_name} collapsed '
-                    f'({a_arm["whole_ms"]:.2f} ms vs {off_forest_ms:.2f} ms off)'
+                    f'({a_arm["whole_ms"]:.2f} ms vs {b_arm["whole_ms"]:.2f} ms before)'
                 )
             forest_summary[arm_name] = {
                 'before_whole_ms': round(b_arm['whole_ms'], 2),

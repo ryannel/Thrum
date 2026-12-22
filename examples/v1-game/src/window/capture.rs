@@ -846,10 +846,7 @@ fn prepare_parameters(
         host.set_camera_pitch(pitch)?;
         host.set_camera_yaw(yaw)?;
     }
-    if matches!(
-        &cloud_take,
-        Some(cloud_take::Take::VegetationStagingForest)
-    ) {
+    if matches!(&cloud_take, Some(cloud_take::Take::VegetationStagingForest)) {
         let (eye, pitch, yaw) = crate::vegetation::staging_forest::route(0.0);
         let host = driver.host_mut();
         crate::host::set_haze_eye(host, eye, true)?;

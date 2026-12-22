@@ -1096,7 +1096,10 @@ impl Pipelines {
                 .iter()
                 .map(foliage::impostor::BoundImpostorBatch::gpu_instance_buffer_bytes)
                 .sum::<u64>();
-        let prepared_bytes: u64 = foliage.iter().map(foliage::Batch::prepared_bytes).sum::<u64>()
+        let prepared_bytes: u64 = foliage
+            .iter()
+            .map(foliage::Batch::prepared_bytes)
+            .sum::<u64>()
             + impostors
                 .iter()
                 .map(foliage::impostor::BoundImpostorBatch::prepared_bytes)

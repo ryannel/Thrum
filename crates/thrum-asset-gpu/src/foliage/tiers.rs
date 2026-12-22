@@ -402,6 +402,7 @@ impl TierIndex {
     }
 
     /// One projected height per plant ID for `view` (`NaN` where invalid, which no tier admits).
+    #[cfg(test)]
     pub(crate) fn project(&self, view: Option<RadialView>, out: &mut Vec<f32>) {
         out.clear();
         out.extend(self.slots.iter().map(|canon| {
@@ -482,6 +483,7 @@ impl TierIndex {
     }
 
     /// What `plant`'s tier does at this frame's projected heights `proj` (from [`Self::project`]).
+    #[cfg(test)]
     pub(crate) fn cover(&self, proj: &[f32], plant: PlantTier, was_active: bool) -> Cover {
         let canon = &self.slots[plant.slot as usize];
         let ladder = &self.ladders[canon.ladder as usize];

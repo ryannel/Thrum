@@ -4,7 +4,9 @@
 use glam::Vec3;
 use thrum_render::contribution::ShadowBounds;
 
-use crate::foliage::{Cover, FoliageInstance, NEAR_RADIUS_M, PlantTier, RadialView, TierIndex, plant_phase};
+use crate::foliage::{
+    Cover, FoliageInstance, NEAR_RADIUS_M, PlantTier, RadialView, TierIndex, plant_phase,
+};
 
 use super::select::WHOLE_SHARE;
 
@@ -26,6 +28,7 @@ pub(in crate::draw) struct PreparedPlant {
 
 impl PreparedPlant {
     /// Prepare a geometry plant once at bind.
+    #[cfg(test)]
     pub(in crate::draw) fn geometry(
         plant: &FoliageInstance,
         rest_box: Option<ShadowBounds>,
@@ -431,7 +434,11 @@ impl SparseBoolSet {
 
     /// Commit `pending` into `self` in O(|pending.active|). Returns true if the active set
     /// changed. Counts every compared or copied active entry in `history_visits`.
-    pub(in crate::draw) fn commit_from(&mut self, pending: &Self, history_visits: &mut u64) -> bool {
+    pub(in crate::draw) fn commit_from(
+        &mut self,
+        pending: &Self,
+        history_visits: &mut u64,
+    ) -> bool {
         let same = self.active.len() == pending.active.len() && {
             let mut eq = true;
             for (&a, &b) in self.active.iter().zip(&pending.active) {
@@ -542,7 +549,11 @@ impl SparsePlantHistory {
 
     /// Commit `pending` into `self` in O(|pending.active|). Returns true if any active entry's
     /// admission, drawn state, sink weight or share changed.
-    pub(in crate::draw) fn commit_from(&mut self, pending: &Self, history_visits: &mut u64) -> bool {
+    pub(in crate::draw) fn commit_from(
+        &mut self,
+        pending: &Self,
+        history_visits: &mut u64,
+    ) -> bool {
         let same = self.active.len() == pending.active.len() && {
             let mut eq = true;
             for (&a, &b) in self.active.iter().zip(&pending.active) {
@@ -551,7 +562,8 @@ impl SparsePlantHistory {
                 if a != b
                     || self.drawn(idx) != pending.drawn(idx)
                     || self.sink[idx].to_bits() != pending.sink[idx].to_bits()
-                    || (self.drawn(idx) && self.share[idx].to_bits() != pending.share[idx].to_bits())
+                    || (self.drawn(idx)
+                        && self.share[idx].to_bits() != pending.share[idx].to_bits())
                 {
                     eq = false;
                     break;

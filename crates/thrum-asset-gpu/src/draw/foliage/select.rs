@@ -13,8 +13,12 @@ use thrum_render::contribution::{
     ContributionFrame, SecondaryShadowCascade, SecondaryViewRecord, ShadowBounds, SunLayerKey,
 };
 
-use super::{Caster, Instance, caster_runs, geometry_casts};
-use crate::foliage::{Cover, FoliageInstance, PlantTier, RadialView, TierIndex, foliage_cull_volume};
+#[cfg(test)]
+use super::Instance;
+use super::{Caster, caster_runs, geometry_casts};
+#[cfg(test)]
+use crate::foliage::FoliageInstance;
+use crate::foliage::{Cover, PlantTier, RadialView, TierIndex, foliage_cull_volume};
 
 /// The main view's culling volume: its unjittered clip volume, padded for its render extent.
 pub(in crate::draw) fn main_cull(frame: &ContributionFrame) -> [[f32; 4]; 4] {
@@ -57,6 +61,7 @@ impl CasterVolume for SecondaryShadowCascade {
 }
 
 /// The plants of one geometry batch as staging reads them.
+#[cfg(test)]
 #[derive(Clone, Copy)]
 pub(super) struct BandedPlants<'a> {
     pub(super) plants: &'a [FoliageInstance],
@@ -72,7 +77,10 @@ pub(super) struct BandedPlants<'a> {
 #[derive(Clone, Copy)]
 pub(in crate::draw) enum TierProj<'a> {
     View(Option<RadialView>),
+    #[cfg(test)]
     Slice(&'a [f32]),
+    #[cfg(not(test))]
+    _Marker(std::marker::PhantomData<&'a ()>),
 }
 
 /// This frame's projected heights of every tiered plant in one view.
@@ -94,24 +102,46 @@ impl<'a> TierFrame<'a> {
     pub(in crate::draw) fn radial_view(self) -> Option<RadialView> {
         match self.proj {
             TierProj::View(view) => view,
+            #[cfg(test)]
             TierProj::Slice(_) => None,
+            #[cfg(not(test))]
+            TierProj::_Marker(_) => None,
         }
     }
 
     pub(in crate::draw) fn cover(self, plant: PlantTier, was_active: bool) -> Cover {
         match self.proj {
             TierProj::View(view) => self.index.cover_for_view(view, plant, was_active).1,
+            #[cfg(test)]
             TierProj::Slice(slice) => self.index.cover(slice, plant, was_active),
+            #[cfg(not(test))]
+            TierProj::_Marker(_) => Cover {
+                admitted: false,
+                lo: 0.0,
+                hi: 0.0,
+                sink: 0.0,
+            },
         }
     }
 
     pub(in crate::draw) fn cover_and_px(self, plant: PlantTier, was_active: bool) -> (f32, Cover) {
         match self.proj {
             TierProj::View(view) => self.index.cover_for_view(view, plant, was_active),
+            #[cfg(test)]
             TierProj::Slice(slice) => {
                 let px = slice.get(plant.slot as usize).copied().unwrap_or(f32::NAN);
                 (px, self.index.cover(slice, plant, was_active))
             }
+            #[cfg(not(test))]
+            TierProj::_Marker(_) => (
+                f32::NAN,
+                Cover {
+                    admitted: false,
+                    lo: 0.0,
+                    hi: 0.0,
+                    sink: 0.0,
+                },
+            ),
         }
     }
 }
@@ -129,6 +159,7 @@ pub(in crate::draw) struct StageView<'a> {
 }
 
 /// Per-plant state of one view, retained between submitted frames.
+#[cfg(test)]
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(in crate::draw) struct PlantHistory {
     /// The band admitted the plant, camera-visible, as a Sun-only caster or outside the
@@ -142,6 +173,7 @@ pub(in crate::draw) struct PlantHistory {
     pub(in crate::draw) share: Vec<f32>,
 }
 
+#[cfg(test)]
 impl PlantHistory {
     pub(in crate::draw) fn new(plants: usize) -> Self {
         Self {
@@ -185,6 +217,7 @@ pub(in crate::draw) const WHOLE_SHARE: f32 = 0.5;
 
 /// Instances a banded batch stages for the main view: camera-visible plants first, then
 /// Sun-only casters, with one caster box for each.
+#[cfg(test)]
 pub(super) struct MainSelection {
     pub(super) instances: Vec<Instance>,
     pub(super) casters: Vec<Caster>,
@@ -207,6 +240,7 @@ impl StageView<'_> {
     }
 }
 
+#[cfg(test)]
 impl BandedPlants<'_> {
     fn padded_box(&self, i: usize, pad: f32) -> Option<ShadowBounds> {
         self.boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]))
