@@ -106,6 +106,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 - SHOWCASE assumes: all three rows share the publication, layout, route and controls. The exit record identifies each row's texture variant, reconstructor and display range. Apply the [row comparison criteria](SHOWCASE/DESIGN.md#what-the-three-rows-are-held-to-wp75). ([plan](SHOWCASE/PLAN.md))
 - SHOWCASE assumes: WP8 judges real-time stutter at 1× in the quiet sitting and resolves the identifiable late frames carried from WP7. ([plan](SHOWCASE/PLAN.md))
 - SHOWCASE assumes: the exit record takes the iPhone simulator's status from the modules that proved it. ([plan](SHOWCASE/PLAN.md))
+- SHOWCASE assumes: on the Mac the two demos open from this repository with one command, in a window with the control panel beside it. A signed app to download isn't part of this release. ([plan](SHOWCASE/PLAN.md))
+- SHOWCASE assumes: the boat demo is on the open sea and not the lake, which is too small and shallow to show how a wake changes with speed. ([plan](SHOWCASE/PLAN.md))
 - SEA assumes: after the owner's words of 14 November, "thinking about water as a whole ... built cohesively", this module is the wave field alone and ends at WP2. Its old M3 to M10 (the surface, floating bodies, wake, foam, optics, controls and the close) moved to `WATERS`, generalised to every body of water. WP1 and WP2 are unchanged. ([plan](SEA/PLAN.md))
 - SEA assumes: the owner's words of 14 November about clouds, "it should start from first principles", govern the sea too. The 13 November design, the brief and the port decision were judged as inputs. ([plan](SEA/PLAN.md))
 - SEA assumes: "you can copy that code out and reuse as is if it's useful" is the owner's licence for what Broadsides' authors wrote, so it enters this repository on this repository's terms. Material that came into Broadsides from elsewhere keeps its own licence, and none that is GPL or share-alike is copied. Licensing is the owner's decision; builders work to this reading. ([plan](SEA/PLAN.md))
@@ -666,6 +668,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Ground colour (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Release page (the planner chose the name, 2026-12-22)
 - A name in the glossary waits for your agreement: Release folder (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Teaching demo (the planner chose the entry, 2026-12-22)
+- A name in the glossary waits for your agreement: Fallback film (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Working-loop film (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Source record (the planner chose the name, 2026-12-22)
+- A name in the glossary waits for your agreement: Build list and cook list (the planner chose the names, 2026-12-22)
 - A name in the glossary waits for your agreement: Start file (the planner chose the names, 2026-12-22)
 
 ### Now and next
