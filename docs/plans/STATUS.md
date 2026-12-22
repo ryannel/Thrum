@@ -637,6 +637,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Deformable (the planner chose "deformable" for all three, and keeps "soft body" for the one with volume)
 - A name in the glossary waits for your agreement: Shape weight (the planner chose "shape weight", which says what a game sets, over two names that mean the same)
 - A name in the glossary waits for your agreement: Corrective (the planner chose the name)
+- A name in the glossary waits for your agreement: Face rig (the builder of ANIMATION WP14 chose "face rig", beside "ragdoll rig")
 - A name in the glossary waits for your agreement: Take (the planner chose "take" over "retained turn")
 - A name in the glossary waits for your agreement: Marker (the planner took "marker" from the vision and scope document)
 - A name in the glossary waits for your agreement: Variant (the planner chose the name)
@@ -686,7 +687,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - Plants in one batch keep individual colours across detail changes (VEGETATION WP13): Not Started · [plan](VEGETATION/PLAN.md)
 - See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light (FOREST-ASSETS WP6): Not Started · [plan](FOREST-ASSETS/PLAN.md)
-- A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says (ANIMATION WP14): Not Started · [plan](ANIMATION/PLAN.md)
+- A small animated head is cooked with its joints, named shape weights, correctives and clip channels, and evaluates as its source says (ANIMATION WP14): In Progress · [plan](ANIMATION/PLAN.md)
 - A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run (PLATFORM-RUNTIME-WEB WP5): Not Started · [plan](PLATFORM-RUNTIME-WEB/PLAN.md)
 - Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome (LIGHTING WP4): In Progress · [plan](LIGHTING/PLAN.md) · [latest review](../../.orchestrate/evidence/LIGHTING/WP4-review.md)
 - Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome (POST-PROCESS WP1): In Progress · [plan](POST-PROCESS/PLAN.md) · [latest review](../../.orchestrate/evidence/POST-PROCESS/WP1-review.md)
@@ -815,7 +816,6 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A random reachable point is drawn from the corrected draw, and the folded draw is gone (SIM-2D WP9), 16 Dec · review `.orchestrate/evidence/SIM-2D/WP9-review.md` (cleared)
 - Herds, flocks and crowds wander from the corrected draw, and their digests hold on the three devices (SIM-2D WP8), 16 Dec · review `.orchestrate/evidence/SIM-2D/WP8-review.md` (cleared)
 - Each device skins the way that measured fastest for it (ANIMATION WP4), 16 Dec · review `.orchestrate/evidence/ANIMATION/WP4-review.md` (cleared)
-- Moving the camera no longer refills the Sun path under placed clouds (CLOUDS WP49), 15 Dec · review `.orchestrate/evidence/CLOUDS/WP49-review.md` (cleared)
 
 ## All modules
 
@@ -869,7 +869,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | Waiting: On Dependency, CONTENT-LOOP:WP10 |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | Waiting: On Dependency, SIM-3D:WP6 |
-| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP14 of 22 · Not Started |
+| 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 | WP14 of 22 · In Progress |
 | 51 | PARTICLES | One 3D particle system for spray, splashes, directional sparks and lit blast smoke, with a scene flash on impact | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start, DYNAMICS-3D WP3 for the first strike, DYNAMICS-3D WP4 and WP5 for the stack | WP1 of 5 · Waiting: Held On Purpose |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse, and a visitor's page loads a scene, offers a quality and shows a film where it can't run | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4; nothing for WP5 | WP5 of 4 · Not Started |
 | 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17; BENCHMARKS WP9 for WP18 | WP4 of 19 · In Progress |
