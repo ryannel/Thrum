@@ -393,10 +393,11 @@ A planner or the lead chose each of these where your words left it open. Each st
 - POST-PROCESS assumes: lens dirt, flares, film grain, sharpening, lens distortion and a game's own full-screen stage are not planned, because nobody asked. ([plan](POST-PROCESS/PLAN.md))
 - POST-PROCESS assumes: a 2D scene gets bloom, the grade and the lens stage when a 2D game asks, through `RENDER-2D`. ([plan](POST-PROCESS/PLAN.md))
 - POST-PROCESS assumes: a grade is given as named controls or a table of numbers. Authored LUT files through the cooker wait for a game to ask. ([plan](POST-PROCESS/PLAN.md))
-- DYNAMICS-3D assumes: the solver is chosen by WP1's trial against the design's five gates, as the owner's brief asks. A kernel in the rules profile, the kind `SIM-2D` built, is the result the design expects, and Rapier and Jolt are measured beside it. ([plan](DYNAMICS-3D/PLAN.md))
+- DYNAMICS-3D assumes: the solver is chosen by WP1's trial against the design's five gates, as the owner's brief asks. WP1 selected the portable rules-profile kernel in `thrum-dynamics3d`. ([plan](DYNAMICS-3D/PLAN.md))
 - DYNAMICS-3D assumes: a body's shape is one or more of `SIM-3D`'s spheres, capsules and cuboids. A convex hull from a model is not in the first stretch. ([plan](DYNAMICS-3D/PLAN.md))
-- DYNAMICS-3D assumes: in a match a 3D body is confirmed state and is not run ahead, as in 2D, until `SESSION` qualifies a coupled state. ([plan](DYNAMICS-3D/PLAN.md))
-- DYNAMICS-3D assumes: WP5 gets its items once WP3 and WP4 land, and WP6 to WP12 get theirs after WP2's call trial reports. ([plan](DYNAMICS-3D/PLAN.md))
+- DYNAMICS-3D assumes: in a match a 3D body is confirmed state and is not run ahead, as in 2D, until `SESSION` WP11 qualifies coupled state. ([plan](DYNAMICS-3D/PLAN.md))
+- DYNAMICS-3D assumes: public SDK `Joint3d` angular limits, cone half-angles, `angle_now()` and angular drive speeds use signed degrees (`Num`), while `thrum-dynamics3d` and `ANIMATION`'s cooked `RagdollJoint` use radians (`Number`). ([plan](DYNAMICS-3D/PLAN.md))
+- DYNAMICS-3D assumes: WP9 to WP12 get their items once WP6 to WP8 and their external prerequisites (`SIM-3D` WP7 and WP8, `CONTENT-LOOP` WP25) are near landing. ([plan](DYNAMICS-3D/PLAN.md))
 - DEFORMABLES assumes: a deformable that a rule reads is stepped in the tick in the rules profile, and one that no rule reads (a cape, a banner, hair) is advanced between ticks and may be thinned or dropped by a quality setting. ([plan](DEFORMABLES/PLAN.md))
 - DEFORMABLES assumes: the only change of shape by cutting is a rope cut at a point a rule names. Cloth does not tear. ([plan](DEFORMABLES/PLAN.md))
 - DEFORMABLES assumes: rigid bodies receive reactions from authoritative pins and contacts one tick after the particle solve that produced them, including rope tension. ([plan](DEFORMABLES/PLAN.md))
@@ -648,6 +649,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Overland runoff (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
 - A name in the glossary waits for your agreement: Moving receiver (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
 - A name in the glossary waits for your agreement: Wet footfall (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
+- A name in the glossary waits for your agreement: Sleeping island (the planner chose the field's term ("island" where sleep or partitioning is already the subject), 2026-12-22)
 
 ### Now and next
 
@@ -661,7 +663,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - ANIMATION's design: Design Ready for Review · [design](ANIMATION/DESIGN.md) · [plan](ANIMATION/PLAN.md)
 - Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome (LIGHTING WP4): Not Started · [plan](LIGHTING/PLAN.md)
 - Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome (POST-PROCESS WP1): Not Started · [plan](POST-PROCESS/PLAN.md)
-- Bodies slide, roll, bounce and rest on boxes, slopes and terrain, and a sensor says who came and went (DYNAMICS-3D WP4): Not Started · [plan](DYNAMICS-3D/PLAN.md)
+- DYNAMICS-3D's design: Design Ready for Review · [design](DYNAMICS-3D/DESIGN.md) · [plan](DYNAMICS-3D/PLAN.md)
 - A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room (LIGHT-BAKING WP2): Not Started · [plan](LIGHT-BAKING/PLAN.md)
 - A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget (PLAY-REVIEW WP1): Not Started · [plan](PLAY-REVIEW/PLAN.md)
 
@@ -845,7 +847,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](ARCHITECTURE.md#river-bend-priority); CONTENT-LOOP WP24 for WP4 | Done 19 Dec |
 | 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 | WP4 of 17 · Not Started |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 | WP1 of 6 · Not Started |
-| 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | WP4 of 12 · Not Started |
+| 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking | Design Ready for Review |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies | Waiting: On Dependency, DYNAMICS-3D:WP8 |
 | 57 | LIGHT-BAKING | An agent bakes the lighting that does not change, apart from the game, and nothing a person does waits for it | CONTENT-LOOP WP12 to start; CONTENT-LOOP WP26 and RAY-TRACING WP11 for lightmaps; GAME-SDK WP119 for its commands | WP2 of 6 · Not Started |
 | 58 | PLAY-REVIEW | A designer and an agent look at the same turn of play: kept, pointed into with a pasted marker, compared and shared | GAME-SDK WP119 to start; PLAYTEST WP1 for the course | WP1 of 8 · Not Started |
