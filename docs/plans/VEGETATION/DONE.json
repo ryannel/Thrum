@@ -585,7 +585,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py binding"
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py binding",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP15.2",
@@ -604,7 +606,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py cost"
+          "check": "python3 .orchestrate/evidence/VEGETATION/WP15/verify.py cost",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP15.4",
