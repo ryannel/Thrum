@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A crate is dropped, struck off-centre and hit by another under each solver that could carry 3D bodies, and one is chosen from what was measured",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "SIM-3D:WP2"
       ],
@@ -28,7 +28,7 @@
           ],
           "builder_result": "pass",
           "evidence": "crates/thrum-dynamics3d/tests/trial.rs and .orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json (all three WP1.1 cases including both offset-COM and turned impulse subcases and bounce-1/bounce-0 spheres verified against closed-form references for kernel, rapier and deterministic jolt; invalid and overflow-subnormal masses refused by name)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
         {
@@ -38,7 +38,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-mac-metal.json and .orchestrate/evidence/DYNAMICS-3D/WP1/digests/ (600-tick Mac digests compared by build_key without overwriting on mismatch, fresh-process zero-bounce restore with live contact cache, and body/contact perturbation controls pass for kernel, rapier and cross-platform-deterministic jolt)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
         {
@@ -49,7 +49,7 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP1/report-chrome-webgpu.json (HeadlessChrome 159 bit-equal to Mac across 3x600 ticks and fresh-instance zero-bounce restore with live contact state pass for kernel, rapier and cross-platform-deterministic jolt)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         },
         {
@@ -71,39 +71,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": "docs/plans/DYNAMICS-3D/LOG.md, .orchestrate/evidence/DYNAMICS-3D/WP1/decision.md and .orchestrate/evidence/DYNAMICS-3D/WP1/decision.json (kernel selected as sole G1-G5 pass; rapier fails G5 with 441,518 B / 4,376,985 B per-tick rewind state; deterministic jolt passes Mac+Chrome G1/G2 with 13,433 B / 134,033 B rewind state and fails G3 ios-sim and G5)",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Jolt trial omits cross-platform-deterministic and stubs StateRecorder contact state and restore",
-          "item": "WP1.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome trial builds Jolt without cross-platform-deterministic and stubs Jolt contact state and restore",
-          "item": "WP1.3",
-          "repeat": false
-        },
-        {
-          "name": "Solver decision log and table misreport Jolt G1, G2 and rewind state as missing from oxijolt-sys",
-          "item": "WP1.5",
-          "repeat": false
-        },
-        {
-          "name": "Crate candidate trials omit off-centre impulse and Jolt bounce-1 reference checks",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Mac trial skips retained-digest comparison across commits and overwrites retained digests unconditionally",
-          "item": "WP1.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

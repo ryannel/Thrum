@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "f5e628abcae26640cfa778742d1a51fd28dba6b4",
-          "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail",
@@ -79,6 +79,35 @@
             "turns": 1
           },
           "at": "2026-12-21T18:53:09Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "2e351ab34228c22b9ed2ce6b129ff17b7d3a6697",
+          "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "pass",
+            "WP1.4": "pass",
+            "WP1.5": "pass"
+          },
+          "summary": "WP1 passes: all five Must Fixes from review 1 are resolved, and my own builds of the three candidates reproduce the results. The kernel and Rapier are bit-equal on Mac, HeadlessChrome 159 and the iPhone 18 Pro simulator. Jolt, now built with `cross-platform-deterministic`, is bit-equal on Mac and Chrome and restores a live contact cache in a fresh process. The kernel (`thrum-dynamics3d`) is the only candidate passing G1\u2013G5, so the choice follows from the trial. The main remaining weakness is that the published step times include setup and serialisation. That changes no gate, and it is a Suggestion.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 191743,
+            "cached": 2170156,
+            "output": 23512,
+            "cost_usd": 2.438087,
+            "turns": 1
+          },
+          "at": "2026-12-22T02:38:21Z"
         }
       ],
       "authorised": {
@@ -107,6 +136,13 @@
           "output": 530167,
           "turns": 6
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "2e351ab34228c22b9ed2ce6b129ff17b7d3a6697",
+        "review": ".orchestrate/evidence/DYNAMICS-3D/WP1-review.md",
+        "checked": "16a5cc9755bda4047dcdf7a513cbf12e43d46d09",
+        "at": "2026-12-22T02:38:21Z"
       }
     },
     "WP2": {
