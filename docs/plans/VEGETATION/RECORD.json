@@ -330,7 +330,64 @@
     },
     "WP5": {
       "definitions": "d2e2da1a04e4de2e324eee40ae56337954f4504ec51f2a9e4e7e7250aeef1b2d",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "d90a11e1ea31e973e0d4ed96efa6dde118f19179",
+          "review": ".orchestrate/evidence/VEGETATION/WP5-review.md",
+          "items": {
+            "WP5.1": "fail",
+            "WP5.2": "fail",
+            "WP5.3": "fail"
+          },
+          "findings": [
+            {
+              "name": "Settled held views with an active water mirror still run per-plant staging on most frames while min-visit checking and omitted secondary distinct counts mask it",
+              "item": "WP5.3",
+              "repeat": false
+            },
+            {
+              "name": "Held reflected-basin view misses SecondaryViewKey on 25% of Halton jitter phases while single-frame extraction masks per-plant staging",
+              "item": "WP5.2",
+              "repeat": false
+            },
+            {
+              "name": "Staging checker and forest test omit exhaustive-selection output parity and allow +15%+64 added remote-cell visits",
+              "item": "WP5.3",
+              "repeat": false
+            },
+            {
+              "name": "SpatialIndex::query drops off-frustum impostor hysteresis, diverging from exhaustive selection when a view enters the upper hysteresis band",
+              "item": "WP5.1",
+              "repeat": false
+            },
+            {
+              "name": "ReceiversKey hardcodes toward_sun when frame.environment is None, keeping stale caster.receives flags and dropping Sun shadows",
+              "item": "WP5.1",
+              "repeat": false
+            },
+            {
+              "name": "mark_secondary_absent after a discarded secondary stage clears staged_dirty while retaining uncommitted staged_key, skipping retained hysteresis commit",
+              "item": "WP5.1",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails review across `WP5.1`, `WP5.2` and `WP5.3`. Settled held views with an active water mirror still execute per-plant secondary staging on 25\u201372% of frames (`plants_tested` median `2,369` in `held_settled` and `2,450` in `return_settled` on both Mac Metal and Chrome WebGPU in `staging.json`, masked by `check_canopy_cost.py` checking `min == 0` and `stage_secondary_slot` omitting `distinct_entries_visited`), neither the staging checker nor the forest test verifies ordered output against an exhaustive-selection oracle, and three caching/rejection paths in `spatial.rs` and `stage_state.rs` diverge from pre-WP5 selection and shadow-receiver admission.",
+          "host": "antigravity",
+          "model": "gemini-4-carbon",
+          "effort": "high",
+          "observed": {},
+          "cli": null,
+          "path": "headless",
+          "usage": {
+            "input": 0,
+            "cached": 24185661,
+            "output": 176861,
+            "turns": 1
+          },
+          "at": "2026-12-22T07:13:31Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Two additions from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round on",
