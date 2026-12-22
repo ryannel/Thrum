@@ -20,7 +20,7 @@ fn ring_sample(klass: u32, radius: f32, age: f32) -> vec3<f32> {
 
 @compute @workgroup_size(8, 8)
 fn rain_bands(@builtin(global_invocation_id) id: vec3<u32>) {
-    let side = frame.lengths_reach[id.z];
+    let side = select(frame.lengths_reach[id.z], frame.lengths_reach.w, id.z == 2u);
     let p = (vec2<f32>(id.xy) + 0.5) * (side / f32(RAIN_SIZE));
     let cells = id.xy / (RAIN_SIZE / RAIN_TILES);
     let tile = (id.z * RAIN_TILES + cells.y) * RAIN_TILES + cells.x;

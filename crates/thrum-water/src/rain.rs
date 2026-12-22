@@ -51,8 +51,9 @@ impl Rain {
     pub(super) fn height_bound(&self) -> f64 {
         // The schedule (including a held field) already knows whether the
         // previous rain can still be present. The instantaneous flux does not.
+        let [a, b] = self.bands.peak_tile_drops();
         self.ceiling
-            .height(self.active, self.bands.peak_tile_drops())
+            .height(self.active, [a.saturating_add(self.bands.near_peak()), b])
     }
 
     pub(super) fn streak_intensity(&self) -> f32 {

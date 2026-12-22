@@ -12,9 +12,9 @@ use wgpu::util::DeviceExt;
 pub(super) const SIZE: u32 = 512;
 const TILES: i32 = 64;
 const TILES_PER_PATCH: usize = (TILES * TILES) as usize;
-const HEADS: usize = 2 * TILES_PER_PATCH + 1;
-pub(super) const LAYERS: u32 = 4;
-/// First of the four rain planes in the ambient cascade array.
+const HEADS: usize = 3 * TILES_PER_PATCH + 1;
+pub(super) const LAYERS: u32 = 6;
+/// First of the three rain field and moment pairs in the ambient cascade array.
 pub const FIRST_LAYER: u32 = super::filtered::CASCADE_PLANES;
 /// Total layers of the cascade array with rain enabled.
 pub const SHARED_LAYERS: u32 = FIRST_LAYER + LAYERS;
@@ -22,7 +22,7 @@ pub const SHARED_LAYERS: u32 = FIRST_LAYER + LAYERS;
 pub const WIND_BASE_MIP: u8 = 1;
 const MIPS: u32 = SIZE.ilog2() + 1;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
-/// Timing name for evaluating the two ring fields.
+/// Timing name for evaluating the ring fields.
 pub const PASS: &str = "rain bands";
 /// Number of compute passes for the field and its filtered moments.
 pub const PASS_COUNT: usize = MIPS as usize;
@@ -53,7 +53,8 @@ struct Dispatch {
     groups: [u32; 3],
 }
 
-/// Two periodic textures and two moment layers in one mipmapped wave field.
+/// Two periodic fields and one local field with corresponding moment
+/// layers in the same mipmapped wave array.
 pub struct Bands {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
@@ -68,10 +69,15 @@ pub struct Bands {
     tile_lists: Vec<Vec<u32>>,
     tile_records: Vec<u32>,
     counts: [usize; 2],
-    peak: [usize; 2],
+    peak: [usize; 3],
 }
 
 impl Bands {
+    /// Capacity for non-periodic impacts. Ultra delivers up to 128
+    /// arrivals per square metre per second over the 6.4 m patch. Leave
+    /// room for three such seconds of clustered arrivals in a one-second life.
+    pub const NEAR_LIMIT: usize = 16_384;
+
     /// Prepare the immutable ring table and the frame's working storage.
     ///
     /// # Errors
@@ -80,7 +86,7 @@ impl Bands {
         Self::prepare(device, rain, None)
     }
 
-    /// Prepare rain in the four reserved layers after the wind cascades.
+    /// Prepare rain in the reserved layers after the wind cascades.
     /// # Errors
     /// Refuses an incompatible array or a profile beyond the device's limits.
     pub fn in_cascades(
@@ -144,8 +150,12 @@ impl Bands {
             max_drops += drops;
             max_indices += drops * span.powi(2);
         }
-        // A source near a corner can supply up to four periodic images.
-        let images_bytes = max_drops * 4.0 * 16.0;
+        // A periodic source near a corner can supply four images. Local
+        // impacts never wrap, even when a ring crosses the view boundary.
+        let span =
+            (2.0 * (ring.reach() + 1e-6) * f64::from(TILES) / RainBands::NEAR_SIDE).ceil() + 1.0;
+        max_indices += Self::NEAR_LIMIT as f64 * span.min(f64::from(TILES)).powi(2);
+        let images_bytes = (max_drops * 4.0 + Self::NEAR_LIMIT as f64) * 16.0;
         if images_bytes > bytes_limit as f64 || max_indices * 4.0 > bytes_limit as f64 {
             return Err(super::AmbientError::DeviceLimit {
                 resource: "rain bands".into(),
@@ -206,7 +216,12 @@ impl Bands {
             ..Default::default()
         });
         let coordinates = BandFrame {
-            lengths_reach: [lengths[0], lengths[1], ring.reach() as f32, 0.0],
+            lengths_reach: [
+                lengths[0],
+                lengths[1],
+                ring.reach() as f32,
+                RainBands::NEAR_SIDE as f32,
+            ],
             table: [ring.radii as u32, ring.ages as u32, 0, 0],
             steps: [ring.radius_step as f32, ring.age_step as f32, 0.0, 0.0],
             scales,
@@ -347,7 +362,7 @@ impl Bands {
             tile_lists: vec![Vec::new(); HEADS - 1],
             tile_records: Vec::new(),
             counts: [0; 2],
-            peak: [0; 2],
+            peak: [0; 3],
         })
     }
 
@@ -355,11 +370,29 @@ impl Bands {
     ///
     /// # Panics
     /// Panics if an input exceeds the working capacity admitted at preparation.
+    pub fn record(&mut self, queue: &wgpu::Queue, rain: &RainBands, time: f64) {
+        self.record_with_near(queue, rain, time, &[]);
+    }
+
+    /// As well as periodic drops, bin already-admitted local impacts in
+    /// metres from the snapped window corner. Their weights include depth
+    /// and the radial transition. The local field does not repeat.
+    ///
+    /// # Panics
+    /// Panics if more than [`Self::NEAR_LIMIT`] local impacts are supplied,
+    /// or the profile exceeds the working capacity admitted at preparation.
     #[expect(
         clippy::cast_possible_truncation,
         reason = "validated tile bounds and GPU world metres"
     )]
-    pub fn record(&mut self, queue: &wgpu::Queue, rain: &RainBands, time: f64) {
+    pub fn record_with_near(
+        &mut self,
+        queue: &wgpu::Queue,
+        rain: &RainBands,
+        time: f64,
+        near: &[Drop],
+    ) {
+        assert!(near.len() <= Self::NEAR_LIMIT);
         self.table.upload(queue);
         self.counts = [0; 2];
         self.drop_records.clear();
@@ -401,9 +434,24 @@ impl Bands {
                 }
             }
         }
+        let lists = &mut self.tile_lists[2 * TILES_PER_PATCH..];
+        for drop in near {
+            let data = [
+                (time - drop.time) as f32,
+                drop.class as f32 + 0.5 * drop.weight as f32,
+            ];
+            bin_image(
+                &mut self.drop_records,
+                lists,
+                drop.place,
+                data,
+                f64::from(TILES) / RainBands::NEAR_SIDE,
+                rain.table().reach() + 1e-6,
+            );
+        }
         self.tile_records.clear();
         self.tile_records.resize(HEADS, 0);
-        self.peak = [0; 2];
+        self.peak = [0; 3];
         for (tile, list) in self.tile_lists.iter().enumerate() {
             let band = tile / TILES_PER_PATCH;
             self.peak[band] = self.peak[band].max(list.len());
@@ -428,10 +476,15 @@ impl Bands {
     /// This includes periodic images at patch boundaries. A sample or a mip
     /// average can never see more than this many unit ring responses.
     pub fn peak_tile_drops(&self) -> [usize; 2] {
-        self.peak
+        [self.peak[0], self.peak[1]]
     }
 
-    /// The four sample layers (height/slope/rate and moments per patch).
+    /// Largest number of local ring contributions in any one tile.
+    pub fn near_peak(&self) -> usize {
+        self.peak[2]
+    }
+
+    /// Sample layers (height/slope/rate and moments per patch).
     pub fn view(&self) -> &wgpu::TextureView {
         &self.view
     }
@@ -442,7 +495,16 @@ impl Bands {
         pass.set_pipeline(&dispatch.pipeline);
         pass.set_bind_group(0, &dispatch.group, &[]);
         let [x, y, z] = dispatch.groups;
-        pass.dispatch_workgroups(x, y, z);
+        let layers = if self.near_peak() == 0 { 4 } else { LAYERS };
+        pass.dispatch_workgroups(
+            x,
+            y,
+            if index == 0 {
+                layers / 2
+            } else {
+                z.min(layers)
+            },
+        );
     }
 
     /// Append the rain passes and return the field's surface reads.

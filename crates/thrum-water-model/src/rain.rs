@@ -415,6 +415,10 @@ fn bits(v: i64) -> u64 {
 }
 
 impl RainBands {
+    /// World width of the non-repeating impact patch, in metres. The
+    /// centre snaps to this spacing divided by the cascade resolution.
+    pub const NEAR_SIDE: f64 = 6.4;
+
     /// Rain bands over a history, sheltered by an exposure.
     /// # Errors
     /// Refuses a malformed table or profile, a ring that reaches past half a patch or a

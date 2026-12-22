@@ -58,7 +58,7 @@ pub struct RainWindow {
 
 impl RainWindow {
     /// Metres across one near-field cascade.
-    pub const SIDE: f64 = 6.4;
+    pub const SIDE: f64 = RainBands::NEAR_SIDE;
     /// Coupled through this radius.
     pub const INNER: f64 = 2.15;
     /// Back to periodic bands at this radius.

@@ -100,6 +100,45 @@ fn periodic_fields_match_committed_rate_history() {
     assert!(read(&mut bands, 1.4).iter().any(|byte| *byte != 0), "the present rate alone would clear the field");
     assert!(!model.active(2.0));
     assert!(read(&mut bands, 2.0).iter().all(|byte| *byte == 0));
+
+    // The local patch is not periodic. An arrival near its left edge
+    // cannot reappear at its right edge. Hold the periodic bands dry to
+    // ensure a retreating shelter cannot erase the local contribution.
+    let impact = thrum_water_model::Drop {
+        band: 2, place: [0.031, 3.257], time: 2.0, tick: 120,
+        class: table.classes.len() - 1, weight: 0.75,
+    };
+    for age in [0.04, 0.22, 0.65] {
+        bands.record_with_near(&queue, &model, impact.time + age, &[impact]);
+        assert_eq!(bands.near_peak(), 1);
+        assert_eq!(bands.drop_counts(), [0; 2]);
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        for index in 0..PASS_COUNT {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            bands.encode(index, &mut pass);
+        }
+        let witness = thrum_test_support::readback::Readback::texture(&device, &mut encoder,
+            bands.texture(), thrum_test_support::readback::Mip::layer(0, FIRST_LAYER + 4), ..);
+        let raw = witness.wait(&device, queue.submit([encoder.finish()]));
+        let mut signal = 0.0_f64;
+        for x in 0..512_u32 {
+            let offset = (260 * 512 + x as usize) * 8;
+            let [dx, dz] = [x, 260].map(|i| (f64::from(i) + 0.5) * RainBands::NEAR_SIDE / 512.0);
+            let r = (dx - impact.place[0]).hypot(dz - impact.place[1]);
+            let [h, slope, dt] = table.ring(impact.class, r, age);
+            let sample = [h, slope * (dx - impact.place[0]) / r, slope * (dz - impact.place[1]) / r, dt];
+            for j in 0..4 {
+                let i = offset + 2 * j;
+                let actual = f64::from(support::half_value(u16::from_le_bytes([raw[i], raw[i+1]])));
+                assert!((actual - sample[j] * impact.weight).abs() <= tolerance[j],
+                    "near age {age} x {x} channel {j}: GPU {actual} model {}", sample[j] * impact.weight);
+                if x > 470 { assert_eq!(actual, 0.0, "wrapped local impact"); }
+                signal = signal.max(actual.abs());
+            }
+        }
+        assert!(signal > 0.0, "lost a live local ring of age {age}");
+        println!("Local impact at age {age:.3}s, peak component {signal:e}, no wrapped image");
+    }
 }
 }
 
