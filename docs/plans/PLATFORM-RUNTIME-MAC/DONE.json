@@ -702,6 +702,34 @@
       "failed_reviews_with_repeat": 1
     },
     {
+      "id": "WP23",
+      "name": "A game's window keeps its frame rate while compilers fill the Mac",
+      "status": "not_started",
+      "quality_bar": "As steady as Chrome's own drawing on this Mac beside a full build: the game someone is watching keeps its pace, and nobody can tell from their own apps that an agent's window is open.",
+      "items": [
+        {
+          "id": "WP23.1",
+          "statement": "On the Mac, the render, world and query threads run at the class the window's choice asks for, read back from macOS on each thread inside its own work: (1) an attended visible window gives user-interactive to all three, whether or not it is the frontmost app; (2) wholly covered, minimised or hidden, each is back at the class it started with from its next frame, tick or query share, and showing the window raises each again before its next one; (3) a change between window and full screen leaves the choice as it was; (4) an unattended window, visible or covered, and a process where no window made a choice leave all three at the class they started with; (5) a refused call is reported once and the frame, tick or query still completes; (6) extent preparation keeps its class while the choice is raised. The tests start the real render worker, world lane and query workers on small CPU work, with the window's state supplied, and open no window. Guard: tests whose names contain `frame_thread_class`, in `./dev check`.",
+          "check": "cargo nextest run --locked --offline -p thrum-core -p thrum-render -p thrum-app --lib --no-tests=fail -E 'test(frame_thread_class)'",
+          "target": "mac-metal",
+          "ask": "In the shipping window, does every visibility change and the unattended decision reach the one process-wide choice, and does each of the three kinds of thread apply it to itself as its own work starts? Can any path raise a thread for an unattended window, or for a process with no window, without the check's launch setting, and does anything but the check use that setting? Does thrum-core stay free of any dependency on the app?",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP23.2",
+          "statement": "The `busy` arm of `scripts/check_background_windows.py` shows the gain in a real leased game window, under a load of its own: one process with two default-class spinning threads for each logical core. The game draws a light scene, does a fixed 8 ms of processor time a frame on its render thread, and runs its world on the world thread. After a launch without the setting that makes a leased window count as attended, macOS reports the render and world threads at the default class. Then at least three pairs of stretches of at least five seconds each, alternately unraised and raised, run under the load. (1) In every raised stretch the 95th percentile of wait (a frame's fixed work in wall time less its processor time) is at most 4 ms and the median time between presented frames is within half a refresh period of one period. (2) In every unraised stretch the 95th percentile of wait is at least 16.7 ms; if not, the arm exits 75 and says the load did not bite. (3) Covering the raised window with the arm's own window inside the leased area puts the render and world threads at the default class for all work that starts a second or more later, and uncovering raises them by the first frame presented afterwards. (4) The load runs for at most 90 seconds in all, and none of its threads is left after a pass, a failure or the arm being killed. The result file gives each stretch's figures, the classes macOS reported and the Mac's load average. Record: one run's result file in the work package's evidence.",
+          "check": "python3 scripts/check_background_windows.py busy",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP13",
       "name": "A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting",
       "status": "blocked",

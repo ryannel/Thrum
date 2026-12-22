@@ -24,8 +24,6 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   that owns the hold or the window, nothing else of that run.
 - Assumption: WP14 does not rerun the attended commands whose hold it removes; a reviewer reads each change,
   and the command's first run is its module's next sitting.
-- Assumption: WP18 judged a covered window by 90% of the built-in screen's refresh rate and of a leased
-  window's pacing, and only on the Space the owner is on.
 - Assumption: a pointer that reaches the shared display is back on the owner's screen within one second, and
   WP19's live proof may move the owner's pointer once, for about a second.
 - Assumption: the owner is "idle" once their last input is older than the Mac's own display-sleep time, ten
@@ -33,6 +31,8 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
   darken it. A per-user setting can shorten it.
 - Assumption: the display sleeps 30 seconds after the last hold ends, a lease that has to wake the panel
   waits up to 60 seconds for others to join, and with Screen Sharing connected the sleeper does nothing.
+- Assumption: a game window the owner opened keeps its raised priority while any of it shows, even behind the app they are
+  using, and gives it up when covered, minimised or hidden. A window an agent's run opens never gets it.
 - Assumption: "off except while a run needs it" means no stretch over a minute lit with nothing holding the
   display. A leased run's own time counts as needed.
 
@@ -78,24 +78,22 @@ and [the bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md) ·
 ## WP18 A record shows whether a game window behind the owner's windows still presents and measures as a leased one does: done
 [review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP18-review.md)
 
-## WP20 The display goes back to sleep as soon as no run needs it and the owner is away
+## WP20 The display goes back to sleep as soon as no run needs it and the owner is away: done
+[review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-review.md)
 
-Build [the display sleeper, the wake gate's lock and the night report](DESIGN.md#the-display-goes-back-to-sleep-when-no-run-needs-it-wp20-to-wp22),
-and leave alone the files that section lists as held.
-[What planning measured](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP20-request.md) has the night's
-power log. Measure early, inside a lease, whether a wake of the sleeping panel moves the reading used for the
-owner's input. Take WP20.3's retained run when the owner is away, and never sleep the display to make the case.
+## WP21 A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake: done
+[review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP21-review.md)
 
-## WP21 A run that needs a window wakes the display itself, and runs that find it asleep start together on one wake
+## WP19 The owner's pointer stays on their own screens while leased runs go on: done
+[review](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19-review.md)
 
-Build the lease's wake and gathering on WP20's gate; the same files are held. If a caller's own timeout is
-shorter than the gather time plus its run, note it in the log for that module's planner.
+## WP23 A game's window keeps its frame rate while compilers fill the Mac
 
-## WP19 The owner's pointer stays on their own screens while leased runs go on
+Build [the frame threads' class](DESIGN.md#the-windows-frame-rate-on-a-busy-mac-wp23). It needs nothing from WP13 to WP22. It is not
+one of the release's 40 places: start it as later work, or once the owner has swapped it in.
 
-[The pointer guard](DESIGN.md#whether-the-shared-display-is-needed-and-the-owners-pointer-wp18-and-wp19) is a
-script of its own; `scripts/display_host.py` stays as it is. The running host is an older checkout's and holds
-other builders' leases, so stop nothing.
+The world and query threads start in `thrum-core`. Change only how they take their class there. River Gun's own `tools::hurry`
+is harmless beside this, and removing it is that project's choice.
 
 ## WP13 A builder's or reviewer's run cannot open a window on the built-in panel unless the lead or owner opened or granted a panel sitting
 

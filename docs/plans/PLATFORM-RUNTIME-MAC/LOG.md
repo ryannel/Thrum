@@ -549,15 +549,12 @@ loss after the present call. Times are relative to the measured arm's start.
   0.03 s CPU a minute, front app unchanged, no new display creation. The arm now compares the put-back pointer
   within one point, because a warp lands on whole points, and retakes the front app when the panel slept at the
   start. Not verified: a live Screen Sharing session. [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
-- 2026-12-19 WP19 builder, after the failed review (the guard went blind after its own placement). Verified live:
-  a process that has completed a display configuration keeps reading its own placement from `CGDisplayBounds`,
-  even with its run loop run; a process that never configured sees each move at once. The guard now places only
-  from a short-lived child, records a version so newer code replaces an older running guard, and retries an error
-  refusal after a minute. The faked world freezes a configuring process's view: the new re-placement case fails
-  with in-process placement and passes now. Live `pointer` arm on 4a6713c9b: another process moved the display to
-  the built-in's right edge, then its bottom edge, and the guard placed it back each time (0.65 s, 4.92 s);
-  `native` and `match` passed. Not verified: Screen Sharing, an external display, the cause inside CoreGraphics.
-  [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-19 WP19 builder, after the failed review (the guard went blind after its own placement). A process that has
+  configured a display keeps reading its own placement, so the guard now places only from a short-lived child, and
+  newer code replaces an older running guard. The new faked case and the live `pointer` arm on 4a6713c9b pass. Not
+  verified: Screen Sharing, an external display, the cause inside CoreGraphics.
+  [Full entry](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/log-entries.md#entry-3) ·
+  [evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
 - 2026-12-19 WP19 builder, after the second review (a guard whose checkout is removed could not place). The
   placement child now runs the guard's loaded source from `/`, not the checkout's file. Version 3 replaces running
   version-2 guards. Verified: a new faked case (guard's checkout deleted, two re-placements) fails on the reviewed
@@ -569,3 +566,9 @@ loss after the present call. Times are relative to the measured arm's start.
   part (7)'s case now wait for the guard's own record. Verified: 12 runs in a row, three runs at once, the whole
   test file, and the item check on 8287e494e (both items pass, live arms included).
   [Evidence](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP19/README.md)
+- 2026-12-23 Planner, at the lead's request: added WP23, a game's window keeps its frame rate on a busy Mac. No Must Fix was
+  open. River Gun's report holds, and planning reproduced the fault and its cure outside Thrum. **Size:** small, one builder
+  session and one review, waiting for no other package. **River Bend:** not needed for the release target, measured on a
+  quiet Mac, nor for Chrome; its Mac window would stall on a busy one. Swap it in only if the native walk is judged or
+  shown on a busy Mac. `NORTH-STAR.md` is unchanged. Done packages in the plan file shrank to a heading and a link.
+  [Measurements, size and the swap](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP23-planning/README.md)

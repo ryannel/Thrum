@@ -2714,3 +2714,15 @@ scene may fetch as the visitor moves, such as a cell of ground cover. Defined in
 - **Source** — coined for the first release.
 
 Proposed: the planner chose the names, 2026-12-22.
+
+### Frame thread
+
+A thread the next picture or tick waits on: on the Mac, the main thread, the render thread, the world thread and the query workers a tick
+shares its work with. macOS runs each thread at a **class** (its quality of service), and a visible attended window
+raises its frame threads' class. Defined in
+[the Mac runtime's design](PLATFORM-RUNTIME-MAC/DESIGN.md#the-windows-frame-rate-on-a-busy-mac-wp23).
+
+- **Source** — the planner's name; "class" is Apple's quality-of-service class.
+- **Avoid** — "hot thread", "priority thread".
+
+Proposed: the planner chose the name, 2026-12-23.

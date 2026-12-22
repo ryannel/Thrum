@@ -1063,6 +1063,70 @@ as well. Wall time bounds waiting for acknowledgement or GPU completion. Keep th
 coverage, including builds outside the Mac proving configuration. If the owner cannot commit the admitted
 tick independently with this clock, trace and repair the actual dependency before accepting the proof.
 
+## The window's frame rate on a busy Mac (WP23)
+
+River Gun, a game on Thrum, ran at about 5 fps beside compilers. Its render thread was at macOS's default class, the
+class compilers run at. When every core is wanted macOS lowers the priority of default-class threads the longer
+they run, so a costly frame waits behind the compilers. Planning reproduced it
+([measurements and sources](../../../.orchestrate/evidence/PLATFORM-RUNTIME-MAC/WP23-planning/README.md)): under 28 spinning
+threads, 8 ms of work due each 60 Hz frame was done 19.7 ms after it was due at the median and 194 ms at the 95th percentile. At user-interactive
+it was 9.2 and 10.0 ms. Off-screen capture already asks for that class, and the window never does.
+
+**The frame threads.** A **frame thread** is one the next picture or tick waits on:
+
+| Thread | Starts at | While a visible, attended window is open |
+|---|---|---|
+| Main (AppKit events, display link, sending each frame) | user-interactive, from macOS | left alone |
+| Render (`thrum-render`, or the game's name for it) | default | user-interactive |
+| World (`thrum-world`), whose tick the picture shows | default | user-interactive |
+| Query workers (`thrum query N`), which a tick shares its work with and waits for | default | user-interactive |
+
+A new thread doesn't inherit its creator's class, and a thread that waits on a condition variable lends no priority
+to the one it waits for. So raising the render thread alone would leave late ticks. Every other thread keeps the class
+it has: extent preparation (the old picture keeps drawing meanwhile), file watching, stores, capture writers, the network,
+sound (macOS runs the audio callback itself) and Metal's own. The iPhone, headless worlds and off-screen runs do not change.
+
+**How a class is set.** The window publishes one process-wide choice, raised or not. Each frame thread compares it with
+what it last applied as it starts a frame, a tick or a share of a query, and sets only its own class, through the call
+`offscreen/thread_policy.rs` already wraps. A process where no window publishes a choice makes no such call. The state sits
+low enough for `thrum-core`'s threads to read it, with no new dependency on the app. A refused call is reported once and the
+game goes on. Applying an unchanged choice costs one atomic read.
+
+**When it is raised.**
+
+| Window | Render, world and query threads |
+|---|---|
+| Attended, and any of it visible, in front or not | user-interactive |
+| Attended, but wholly covered, minimised or hidden | the class they started at, from the next frame or tick, and raised again before the first frame after it shows |
+| Changing between window and full screen | unchanged through the change |
+| Unattended ([WP6](#background-windows-for-automated-runs-wp6)'s decision), visible or not | never touched |
+
+A visible window behind the app in use stays raised because its owner can still see it, and macOS already puts the
+frontmost app's user-interactive threads just above every other app's. An unattended window stays as it is today, so an
+agent's window takes nothing more from the owner's work. Builds are not touched either: this package neither raises nor lowers them.
+
+**What others do.** Apple names the main and render threads as a game's critical ones. Godot gives every thread it creates a class,
+with user-interactive as its high priority. Chromium runs presentation threads at user-interactive. Ghostty raises its renderer
+thread and lowers it when its window is covered, which is the shape taken here. SDL uses round-robin scheduling for high priority.
+Unity's and Unreal's choices are not public. Round-robin is left out: it gives up quality of service for good, so
+the thread could not be lowered again, and it can starve everything else. User-initiated held as well as user-interactive under a
+default-class load, but many of the owner's apps run threads there, and a frame thread would compete with them.
+
+**Proving it on a Mac that is always busy.** The proof brings its own load and its own frame, and compares the two choices
+in one run, so other builders' work falls on both alike:
+
+- The load is one process of default-class spinning threads, two for each logical core. That fills the Mac even when it is
+  otherwise idle. It ends with the check, or if the check dies.
+- The frame is a fixed 8 ms of processor time on the render thread, with a light scene, because the harm grows with the
+  frame's cost: at 1 ms it barely shows.
+- The figure is **wait**: a frame's fixed work in wall time less its processor time. It excludes the GPU and the scene.
+- The unraised arm is the control. If it doesn't suffer, the run says nothing and exits 75.
+
+Three traps. A process with no app role gets no benefit from a raised class, so an ordinary test
+can check the class asked for but never the gain. Joining a thread lends it the caller's priority and hides the fault. And a
+leased window is unattended, so the live arm needs a launch setting that makes the window count as attended. The window's report
+names that setting when it is used, and only the check uses it.
+
 ## Numbered admission in the ordinary Mac window (WP5)
 
 Select APPLE-PRESENTATION WP21’s three-report policy in the shipping governed 3D numbered window.
