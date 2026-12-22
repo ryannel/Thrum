@@ -777,19 +777,6 @@ impl Camera2d {
         self.view_half = Some(half);
     }
 
-    #[cfg(test)]
-    pub(crate) fn settle(
-        &mut self,
-        extent: Option<[f32; 2]>,
-        followed: Option<Followed>,
-        level: Option<Rect>,
-        dt: f32,
-        clock: f32,
-    ) {
-        self.settle_rig(extent, followed, level, dt);
-        self.apply_shake(extent, clock);
-    }
-
     pub(crate) fn bounds(self, extent: [f32; 2]) -> (f32, Option<[f32; 2]>) {
         let (density, clip) = match self.ease {
             None => self.fit.bounds(extent),
@@ -873,6 +860,18 @@ impl Ease {
 mod tests {
     use super::*;
 
+    fn settle(
+        camera: &mut Camera2d,
+        extent: Option<[f32; 2]>,
+        followed: Option<Followed>,
+        level: Option<Rect>,
+        dt: f32,
+        clock: f32,
+    ) {
+        camera.settle_rig(extent, followed, level, dt);
+        camera.apply_shake(extent, clock);
+    }
+
     #[test]
     fn easing_height_at_a_fixed_centre_visits_intermediate_views() {
         let extent = [640.0, 360.0];
@@ -941,10 +940,18 @@ mod tests {
             velocity: [0.0; 2],
             snap,
         };
-        camera.settle(None, Some(follow(destination, true)), None, 1.0 / 60.0, 0.0);
+        settle(
+            &mut camera,
+            None,
+            Some(follow(destination, true)),
+            None,
+            1.0 / 60.0,
+            0.0,
+        );
         assert_eq!(camera.centre, destination);
 
-        camera.settle(
+        settle(
+            &mut camera,
             None,
             Some(follow([2.5, -2.5], false)),
             None,
@@ -965,7 +972,7 @@ mod tests {
             velocity: [0.0; 2],
             snap: true,
         };
-        camera.settle(None, Some(at_edge), None, 1.0 / 60.0, 0.0);
+        settle(&mut camera, None, Some(at_edge), None, 1.0 / 60.0, 0.0);
         let rest = camera.shown();
         camera.shake(0.5);
         let mut displaced = 0;
@@ -975,7 +982,7 @@ mod tests {
                 ..at_edge
             };
             let clock = f32::from(picture) / 60.0;
-            camera.settle(None, Some(followed), None, 1.0 / 60.0, clock);
+            settle(&mut camera, None, Some(followed), None, 1.0 / 60.0, clock);
             let shown = camera.shown();
             assert!(shown[0] >= rest[0], "the shake left the level: {shown:?}");
             if shown[0] - rest[0] > 1e-3 {
