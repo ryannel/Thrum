@@ -9,8 +9,52 @@ use std::time::{Duration, Instant};
 use thrum_asset::ContentHash;
 use thrum_lightbake::{
     BakeConfig, BakeError, BakeRequest, BakeService, ExitOutcome, FailureReason, JobRef, JobState,
-    JobStatus, SceneInput, WorkerMode, directory_bytes,
+    JobStatus, SceneInput, SceneQueueState, WorkerMode, directory_bytes,
 };
+
+/// Wrapper around [`thrum_test_support::Scratch`] that waits for detached test supervisors
+/// to finish writing their final `latest.json` before removing the temporary bake store.
+struct JobScratch(thrum_test_support::Scratch);
+
+impl JobScratch {
+    fn new(prefix: &str) -> Self {
+        Self(thrum_test_support::Scratch::new(prefix))
+    }
+
+    fn path(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl Drop for JobScratch {
+    fn drop(&mut self) {
+        let scenes_dir = self.0.path().join("bake-store").join("scenes");
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            let Ok(entries) = fs::read_dir(&scenes_dir) else {
+                break;
+            };
+            let mut active = false;
+            for entry in entries.flatten() {
+                let latest = entry.path().join("latest.json");
+                let Ok(raw) = fs::read_to_string(&latest) else {
+                    continue;
+                };
+                if let Ok(queue) = serde_json::from_str::<SceneQueueState>(&raw)
+                    && let Some(running) = queue.running
+                    && running.worker_pid.is_none_or(is_pid_alive)
+                {
+                    active = true;
+                    break;
+                }
+            }
+            if !active {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
 
 fn worker_bin() -> PathBuf {
     PathBuf::from(env!("CARGO_BIN_EXE_thrum-lightbake-worker"))
@@ -79,7 +123,7 @@ fn is_pid_alive(_pid: u32) -> bool {
 
 #[test]
 fn request_returns_reference_immediately_without_waiting_for_worker() {
-    let dir = thrum_test_support::Scratch::new("lightbake-req-imm");
+    let dir = JobScratch::new("lightbake-req-imm");
     let service = test_service(dir.path());
     let gate = dir.path().join("release.gate");
 
@@ -127,7 +171,7 @@ fn request_returns_reference_immediately_without_waiting_for_worker() {
 
 #[test]
 fn stalled_worker_reports_heartbeat_age_and_cancel_removes_worker_within_five_seconds() {
-    let dir = thrum_test_support::Scratch::new("lightbake-stall");
+    let dir = JobScratch::new("lightbake-stall");
     let service = test_service(dir.path());
 
     let job = service
@@ -171,7 +215,7 @@ fn stalled_worker_reports_heartbeat_age_and_cancel_removes_worker_within_five_se
 
 #[test]
 fn out_of_process_cancel_escalates_to_sigkill_on_wedged_worker_after_caller_exits() {
-    let dir = thrum_test_support::Scratch::new("lightbake-cancel-esc");
+    let dir = JobScratch::new("lightbake-cancel-esc");
     let store = dir.path().join("bake-store");
     let service = test_service(dir.path());
 
@@ -248,7 +292,7 @@ fn out_of_process_cancel_escalates_to_sigkill_on_wedged_worker_after_caller_exit
 
 #[test]
 fn crashed_worker_reports_failure_with_exit_and_exposes_no_product() {
-    let dir = thrum_test_support::Scratch::new("lightbake-crash");
+    let dir = JobScratch::new("lightbake-crash");
     let service = test_service(dir.path());
 
     let job = service
@@ -293,7 +337,7 @@ fn crashed_worker_reports_failure_with_exit_and_exposes_no_product() {
 
 #[test]
 fn crashed_worker_exit_status_persists_across_repeated_reordered_and_out_of_process_queries() {
-    let dir = thrum_test_support::Scratch::new("lightbake-crash-persist");
+    let dir = JobScratch::new("lightbake-crash-persist");
     let store = dir.path().join("bake-store");
     let service = test_service(dir.path());
 
@@ -437,7 +481,7 @@ fn crashed_worker_exit_status_persists_across_repeated_reordered_and_out_of_proc
 
 #[test]
 fn scratch_allowance_exhaustion_fails_with_reason_and_bounds_scratch_size() {
-    let dir = thrum_test_support::Scratch::new("lightbake-scratch");
+    let dir = JobScratch::new("lightbake-scratch");
     let service = test_service(dir.path());
     let allowance = 10_000_u64;
     let chunk_bytes = 4_096_usize;
@@ -482,7 +526,7 @@ fn scratch_allowance_exhaustion_fails_with_reason_and_bounds_scratch_size() {
 
 #[test]
 fn superseded_revision_is_not_published_as_current_and_refused_at_activation() {
-    let dir = thrum_test_support::Scratch::new("lightbake-superseded");
+    let dir = JobScratch::new("lightbake-superseded");
     let service = test_service(dir.path());
     let gate = dir.path().join("job1.gate");
 
@@ -580,7 +624,7 @@ fn superseded_revision_is_not_published_as_current_and_refused_at_activation() {
 
 #[test]
 fn pending_job_starts_and_publishes_after_running_job_finishes_and_can_be_cancelled() {
-    let dir = thrum_test_support::Scratch::new("lightbake-pending");
+    let dir = JobScratch::new("lightbake-pending");
     let service = test_service(dir.path());
     let gate = dir.path().join("run.gate");
 
@@ -642,7 +686,7 @@ fn pending_job_starts_and_publishes_after_running_job_finishes_and_can_be_cancel
 
 #[test]
 fn five_requests_while_running_leave_one_running_and_one_pending_newest() {
-    let dir = thrum_test_support::Scratch::new("lightbake-queue-five");
+    let dir = JobScratch::new("lightbake-queue-five");
     let service = test_service(dir.path());
     let gate = dir.path().join("running.gate");
 
@@ -718,7 +762,7 @@ fn five_requests_while_running_leave_one_running_and_one_pending_newest() {
 
 #[test]
 fn worker_reads_snapshot_bytes_after_source_files_are_edited() {
-    let dir = thrum_test_support::Scratch::new("lightbake-snapshot");
+    let dir = JobScratch::new("lightbake-snapshot");
     let service = test_service(dir.path());
     let src = dir.path().join("scene-src");
     fs::create_dir_all(&src).expect("create scene source dir");

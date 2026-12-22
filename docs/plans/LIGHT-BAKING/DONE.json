@@ -60,7 +60,7 @@
     {
       "id": "WP2",
       "name": "A scene says which lamps and surfaces a bake may cover, and each lamp has a reference share of the light in a small room",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "CONTENT-LOOP:WP6"
       ],
@@ -71,8 +71,8 @@
           "statement": "In a room with a fixed lamp, a fixed emissive panel and a static wall, the default and explicit dynamic modes cover nothing. With direct diffuse explicitly safe, baked mode covers both sources' direct and indirect diffuse light on the wall. Withdraw that permission and direct light stays live. Hybrid covers only their stable indirect diffuse light even with permission. A moving lamp held still, a scripted change of emission, a moving Sun, a movable receiver and a receiver of unknown mobility are each excluded from the affected lightmap terms with a reason. No mode claims highlights or reflections. Guard: CPU eligibility cases.",
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^eligibility::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP2/wp2-1-eligibility-tests.txt",
           "verdict": "",
           "review": ""
         },
@@ -81,8 +81,8 @@
           "statement": "The coverage record round-trips with the scene and lighting revision, receiver, source, direct or indirect diffuse term and covered transport paths. Test a fixed lamp reaching a wall directly and by bounce. In separate cases put an openable door across the direct path, a breakable surface on the bounce and a procedurally changing surface on the bounce. Before any change, each affected term is already excluded and the independent term remains covered. An independent stable receiver keeps its coverage. An unknown dependency stays live, and a receiver whose live and covered terms cannot be separated has no coverage. Guard: CPU tests of the record and path exclusions.",
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^coverage::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP2/wp2-2-coverage-tests.txt",
           "verdict": "",
           "review": ""
         },
@@ -91,8 +91,8 @@
           "statement": "LIGHTING can reuse the small room as tracked test data without linking the baker. At fixed points on the receivers the CPU reference gives each lamp's direct and indirect diffuse contributions separately, including a fixed lamp, a moving lamp at distinct positions and a disabled lamp. At a point lit by both overlapping lamps, each alone gives nonzero direct and bounced light. Their shares sum to the joint result for each term. Moving the movable lamp changes its share. Moving a blocker across one lamp's sight line removes its direct share there and leaves the other visible. The disabled lamp contributes zero and all lights off gives zero. Guard: regenerate the reference from the room and check the shared data, including the lamp identities and coverage for each case.",
           "check": "cargo nextest run --locked --offline -p thrum-lightbake --test it -E 'test(/^room::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP2/wp2-3-room-tests.txt",
           "verdict": "",
           "review": ""
         }

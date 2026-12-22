@@ -197,6 +197,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         package: "xtask",
         reader: "xtask reads the shared GPU short-check mapping",
     },
+    Edge {
+        path: "tests/fixtures/light-baking/",
+        package: "thrum-lightbake",
+        reader: "the reference room tests verify the tracked shared room fixture",
+    },
 ];
 
 /// One normal or build workspace dependency edge of a package, from `cargo metadata --no-deps`.

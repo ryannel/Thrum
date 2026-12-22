@@ -134,7 +134,7 @@
 
 {"id": "screen_bounce", "name": "Shade takes colour from nearby sunlit surfaces", "responsibility": "V3", "modules": ["LIGHTING"], "implementation": "feature_complete", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "under_load"}, "rests_on": ["LIGHTING:WP1"]},
 
-{"id": "light_baking", "name": "Optional baked and hybrid lighting made apart from the game without blocking foreground work", "responsibility": "V3", "modules": ["LIGHT-BAKING"], "implementation": "partial", "correctness": "partial", "visuals": "not_reviewed", "device": {"mac-metal": "function_only"}, "rests_on": ["LIGHT-BAKING:WP1"], "waits_on": ["LIGHT-BAKING:WP2 eligibility, coverage record and reference room", "LIGHT-BAKING:WP3 directional lightmaps"]},
+{"id": "light_baking", "name": "Optional baked and hybrid lighting made apart from the game without blocking foreground work", "responsibility": "V3", "modules": ["LIGHT-BAKING"], "implementation": "partial", "correctness": "partial", "visuals": "not_reviewed", "device": {"mac-metal": "function_only"}, "rests_on": ["LIGHT-BAKING:WP1", "LIGHT-BAKING:WP2"], "waits_on": ["LIGHT-BAKING:WP3 directional lightmaps"]},
 
 {"id": "ambient_occlusion", "name": "Things in shade look grounded by screen-space ambient occlusion", "responsibility": "V3", "modules": ["ATMOSPHERE", "CREATOR"], "implementation": "feature_complete", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP14", "CREATOR:WP7"]},
 

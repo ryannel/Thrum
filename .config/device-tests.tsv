@@ -4553,3 +4553,16 @@ thrum-lightbake::it	job::worker_reads_snapshot_bytes_after_source_files_are_edit
 thrum-lightbake::it	job::crashed_worker_exit_status_persists_across_repeated_reordered_and_out_of_process_queries	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::out_of_process_cancel_escalates_to_sigkill_on_wedged_worker_after_caller_exits	cpu	workspace	crates/thrum-lightbake/tests/job.rs
 thrum-lightbake::it	job::pending_job_starts_and_publishes_after_running_job_finishes_and_can_be_cancelled	cpu	workspace	crates/thrum-lightbake/tests/job.rs
+thrum-lightbake::it	coverage::breakable_surface_on_bounce_excludes_only_indirect_before_breaking	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
+thrum-lightbake::it	coverage::coverage_record_round_trips_scene_revision_terms_and_paths	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
+thrum-lightbake::it	coverage::openable_door_on_direct_path_excludes_only_direct_before_any_change	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
+thrum-lightbake::it	coverage::procedural_surface_on_bounce_excludes_only_indirect_before_change	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
+thrum-lightbake::it	coverage::unknown_dependency_stays_live_and_non_separable_receiver_has_no_coverage	cpu	workspace	crates/thrum-lightbake/tests/coverage.rs
+thrum-lightbake::it	eligibility::baked_mode_requires_explicit_direct_diffuse_permission	cpu	workspace	crates/thrum-lightbake/tests/eligibility.rs
+thrum-lightbake::it	eligibility::default_and_explicit_dynamic_modes_cover_nothing	cpu	workspace	crates/thrum-lightbake/tests/eligibility.rs
+thrum-lightbake::it	eligibility::dynamic_sources_and_receivers_are_excluded_with_reasons	cpu	workspace	crates/thrum-lightbake/tests/eligibility.rs
+thrum-lightbake::it	eligibility::hybrid_mode_covers_only_stable_indirect_even_with_direct_permission	cpu	workspace	crates/thrum-lightbake/tests/eligibility.rs
+thrum-lightbake::it	eligibility::no_mode_claims_highlights_or_reflections	cpu	workspace	crates/thrum-lightbake/tests/eligibility.rs
+thrum-lightbake::it	room::moving_lamp_blocker_and_all_lights_off_cases	cpu	workspace	crates/thrum-lightbake/tests/room.rs
+thrum-lightbake::it	room::overlapping_lamps_sum_to_joint_and_disabled_is_zero	cpu	workspace	crates/thrum-lightbake/tests/room.rs
+thrum-lightbake::it	room::regenerated_reference_matches_tracked_shared_fixture	cpu	workspace	crates/thrum-lightbake/tests/room.rs
