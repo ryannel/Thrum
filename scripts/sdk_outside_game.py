@@ -86,10 +86,43 @@ def isolated_path(folder):
     return env
 
 
+def mirror_revision(log, mirror, revision):
+    """Add one commit of this checkout, without its history, to the mirror games fetch the engine from.
+
+    Cargo copies everything the mirror's branches reach while it holds the machine's package cache
+    lock, so a mirror of the whole history stops every other build for minutes. Each commit gets a
+    branch, because Cargo looks for a pinned revision among the branches.
+    """
+    if not mirror.is_dir():
+        run(log, ["git", "init", "--bare", "--initial-branch", revision, mirror], mirror.parent)
+    run(log, ["git", "fetch", "--depth=1", "--no-tags", ROOT.as_uri(),
+              f"{revision}:refs/heads/{revision}"], mirror)
+
+
+def fetch_engine(log, folder, env, source, revision):
+    """Copy the engine's source into this run's Cargo home before the home shares the machine's locks.
+
+    The copy takes Cargo tens of seconds on a busy Mac and touches nothing shared, so it runs under
+    the home's own locks. Depending on a crate with no dependencies fetches the repository alone.
+    """
+    probe = folder / "fetch-engine"
+    (probe / "src").mkdir(parents=True)
+    (probe / "src/lib.rs").write_text("")
+    (probe / "Cargo.toml").write_text(
+        '[package]\nname = "fetch-engine"\nversion = "0.0.0"\nedition = "2024"\n[workspace]\n'
+        f'[dependencies]\nthrum-audio-format = {{ git = "{source}", rev = "{revision}" }}\n')
+    run(log, ["cargo", "generate-lockfile"], probe, env)
+    shutil.rmtree(probe)
+    if (Path(env["CARGO_HOME"]) / "registry").exists():
+        raise RuntimeError("thrum-audio-format now needs the registry: name a crate with no dependencies")
+    for lock in (".package-cache", ".package-cache-mutate"):
+        (Path(env["CARGO_HOME"]) / lock).unlink(missing_ok=True)
+
+
 def installed(folder, log):
     revision = run(log, ["git", "rev-parse", "HEAD"], ROOT).strip()
     mirror = folder / "engine.git"
-    run(log, ["git", "clone", "--bare", "--shared", ROOT, mirror], folder)
+    mirror_revision(log, mirror, revision)
     source = mirror.as_uri()
     home = folder / "installed"
     home.mkdir()
@@ -99,6 +132,7 @@ def installed(folder, log):
     # reach the shared Git cache. Only reuse the registry and its locks.
     cargo_home = folder / "cargo-home"
     cargo_home.mkdir()
+    fetch_engine(log, folder, dict(env, CARGO_HOME=str(cargo_home)), source, revision)
     shared = Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")).resolve()
     if (shared / "registry").is_dir():
         (cargo_home / "registry").symlink_to(shared / "registry", target_is_directory=True)
@@ -270,6 +304,7 @@ def repin_fixture(folder, log, game, env, revision, rules):
     alternate = folder / "alternate-sdk"
     shutil.copytree(game, alternate)
     old_revision = run(log, ["git", "rev-parse", revision + "^"], ROOT).strip()
+    mirror_revision(log, folder / "engine.git", old_revision)
     files = ("Cargo.toml", "ship-rules/Cargo.toml", "Cargo.lock")
     for relative in files[:-1]:
         manifest = alternate / relative
@@ -855,6 +890,7 @@ def prove_review_commands(folder, log):
         assert record["world"][-1]["pose"][0] > record["world"][0]["pose"][0]
     # With real Cargo, repin all three Git declarations without touching the old lock.
     old_revision = subprocess.check_output(["git", "rev-parse", revision + "^"], cwd=ROOT, text=True).strip()
+    mirror_revision(log, folder / "engine.git", old_revision)
     edit(game / "Cargo.toml", f'rev = "{revision}"', f'rev = "{old_revision}"')
     build = game / "build-proof"
     build.mkdir()
