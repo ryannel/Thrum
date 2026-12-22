@@ -6,7 +6,7 @@ use glam::{Mat4, Quat, Vec3};
 use thrum_asset::animation::{LoopRole, MAX_FEET};
 
 use crate::ground::{self, GroundHit, Shared};
-use crate::inertial::{Decay, Transition};
+use crate::inertial::{Decay, LONGEST_TRANSITION_SECONDS, Transition};
 use crate::{
     Ground, Locomotion, ONCE_END, Pose, Published, Support, leg, look, sample::sample, wrap,
 };
@@ -48,6 +48,13 @@ pub const OVERREACH_SLACK: f32 = 0.01;
 pub const STEP_SECONDS: f32 = 0.2;
 /// How high an overreaching foot is lifted midway through its step, in metres at unit scale.
 pub const STEP_HEIGHT: f32 = 0.03;
+/// How high a foot steps that a change of gait finds on the ground partway through its swing, in
+/// metres at unit scale.
+const FIRST_STEP_HEIGHT: f32 = 0.05;
+/// How much longer than at the gait's own speed a standing body's first step takes.
+const SETTING_OFF: f32 = 1.7;
+/// The shortest time a change's difference takes to leave a leg that is about to land, in seconds.
+const SHORTEST_LEG_SECONDS: f32 = 0.1;
 /// A foot waiting after a change of loop lands, while its contact is down, once it is drawn this
 /// close above the height its loop gives it, in metres at unit scale.
 pub const LAND_HEIGHT: f32 = 5e-3;
@@ -107,7 +114,8 @@ impl Release {
     fn at(&self, since: f32) -> Option<(Vec3, f32)> {
         let u = since / self.seconds;
         (u < 1.0).then(|| {
-            let arc = self.lift * (std::f32::consts::PI * u.max(0.0)).sin();
+            // From rest and back to it, so neither end jerks.
+            let arc = self.lift * (std::f32::consts::PI * u.max(0.0)).sin().powi(2);
             (self.offset.at(since) + Vec3::Y * arc, 1.0 - smooth(u))
         })
     }
@@ -702,8 +710,25 @@ impl Body {
                     phase - RATE_SHARE * advance,
                     new_before,
                 );
+                // A swinging leg has shed its difference by the time the new gait lands it, so its
+                // foot comes down with its clip instead of being set down from mid-air.
+                let landing = |joint: usize| {
+                    let leg = set
+                        .legs()
+                        .iter()
+                        .position(|l| l.chain().contains(&(joint as u32)))?;
+                    let contact = set.contact(playing, leg);
+                    if set.loops()[playing].role() != LoopRole::Travel
+                        || advance <= 0.0
+                        || contact.down(phase)
+                    {
+                        return None;
+                    }
+                    let left = (contact.start - phase).rem_euclid(1.0);
+                    Some((left / advance * self.dt).max(SHORTEST_LEG_SECONDS))
+                };
                 transition = Some(Arc::new(Transition::record(
-                    tick, dt, old, old_before, new, new_before,
+                    tick, dt, old, old_before, new, new_before, landing,
                 )));
             }
             phase
@@ -900,7 +925,22 @@ impl Body {
                 (Some((position, rotation)), false) => {
                     state.held = None;
                     state.left_ground = left_ground(position);
-                    state.release = release(position, rotation, RELEASE_SECONDS, 0.0);
+                    // A foot the new gait has partway through its swing is still on the ground:
+                    // it steps up and over to where the gait lands it, rather than skimming there.
+                    let contact = set.contact(at.playing, i);
+                    let left = (contact.start - at.phase).rem_euclid(1.0)
+                        * set.loops()[at.playing].duration;
+                    let travels = set.loops()[at.playing].role() == LoopRole::Travel;
+                    state.release = if changed && travels && left > RELEASE_SECONDS {
+                        // A standing body is still gathering speed, so its first step is slower.
+                        let standing = self.current.pace.value < at.pace.value
+                            && set.loops()[self.current.playing].role() != LoopRole::Travel;
+                        let seconds = if standing { left * SETTING_OFF } else { left }
+                            .min(LONGEST_TRANSITION_SECONDS);
+                        release(position, rotation, seconds, FIRST_STEP_HEIGHT * self.scale)
+                    } else {
+                        release(position, rotation, RELEASE_SECONDS, 0.0)
+                    };
                 }
                 (None, true) => {
                     // A foot lands on the floor its loop gives it, not where a change's decaying
@@ -1312,7 +1352,7 @@ impl Body {
             // A change's decaying difference or a release may carry a swinging foot under the
             // ground its clips stand on: it is drawn on the ground instead. On the ground, a
             // swinging foot is solved to the clip's foot moved onto the ground under it.
-            let floor = locomotion.grounds()[i] + offset;
+            let floor = locomotion.floor(from.playing, i) + offset;
             let target = target.or_else(|| {
                 if meets {
                     Some((swing, swing_rotation, false))

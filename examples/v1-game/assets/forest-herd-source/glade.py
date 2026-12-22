@@ -157,7 +157,7 @@ def spruce(folder, name, seed, tall=11.0):
             length = reach * draw.uniform(0.72, 1.12)
             droop = 0.16 + 0.34 * share + draw.uniform(-0.08, 0.08)
             ca, sa = math.cos(a), math.sin(a)
-            steps = max(3, int(length / 0.24))
+            steps = max(3, int(length / 0.19))
             for q in range(1, steps + 1):
                 u = q / steps
                 at = (ca * length * u, y - length * droop * u + 0.24 * length * u ** 3, sa * length * u)
@@ -167,7 +167,7 @@ def spruce(folder, name, seed, tall=11.0):
                     dx, dz = ca * sweep - sa * s, sa * sweep + ca * s
                     d = math.hypot(dx, dz)
                     dx, dz = dx / d, dz / d
-                    w = 0.075 + 0.05 * draw.random()
+                    w = 0.105 + 0.06 * draw.random()
                     tip = (at[0] + dx * span, at[1] - span * 0.42, at[2] + dz * span)
                     mid = (at[0] + dx * span * 0.45, at[1] - span * 0.06, at[2] + dz * span * 0.45)
                     side = (-dz * w, 0.0, dx * w)
@@ -210,12 +210,12 @@ def snag(folder):
                 uvs.append((s / sides * max(1, round(sides / 14)), far * 1.3))
         w = sides + 1
         tri = [t for i in range(len(path) - 1) for s in range(sides) for t in
-               ((i * w + s, i * w + s + 1, (i + 1) * w + s), (i * w + s + 1, (i + 1) * w + s + 1, (i + 1) * w + s))]
+               ((i * w + s, (i + 1) * w + s, i * w + s + 1), (i * w + s + 1, (i + 1) * w + s, (i + 1) * w + s + 1))]
         if cap:
             points.append(path[-1][0])
             normals.append(d)
             uvs.append((0.5, far))
-            tri += [((len(path) - 1) * w + s, (len(path) - 1) * w + s + 1, len(points) - 1) for s in range(sides)]
+            tri += [((len(path) - 1) * w + s, len(points) - 1, (len(path) - 1) * w + s + 1) for s in range(sides)]
         mesh.add(points, normals, uvs, tri)
 
     top = -0.16
@@ -255,14 +255,14 @@ def paint(folder):
 
     mix = lambda a, b, w: np.asarray(a) * (1 - w[..., None]) + np.asarray(b) * w[..., None]
     broad, fine = tiled(1024, 2.0, 3), tiled(1024, 14.0, 9, 4)
-    c = mix((0.155, 0.150, 0.075), (0.235, 0.215, 0.105), np.clip(broad * 1.4 - 0.2, 0, 1))
-    c = mix(c, (0.165, 0.125, 0.085), np.clip((0.42 - broad) * 5, 0, 0.8))
+    c = mix((0.250, 0.255, 0.115), (0.375, 0.345, 0.170), np.clip(broad * 1.4 - 0.2, 0, 1))
+    c = mix(c, (0.270, 0.210, 0.145), np.clip((0.42 - broad) * 5, 0, 0.8))
     save("glade-ground.png", c * (0.55 + 0.9 * fine)[..., None])
     u, v = np.meshgrid((np.arange(64) + 0.5) / 64, (np.arange(64) + 0.5) / 64)
-    blade = mix((0.215, 0.255, 0.085), (0.42, 0.36, 0.17), np.clip((u - 0.45) * 2.2, 0, 1))
+    blade = mix((0.320, 0.380, 0.125), (0.60, 0.52, 0.26), np.clip((u - 0.45) * 2.2, 0, 1))
     save("glade-grass.png", blade * (0.42 + 0.72 * (1 - v))[..., None])
-    needle = mix((0.085, 0.130, 0.075), (0.125, 0.155, 0.075), u)
-    needle = np.where((u > 0.93)[..., None], np.array((0.17, 0.13, 0.10)), needle * (0.35 + 0.95 * (1 - v))[..., None])
+    needle = mix((0.150, 0.215, 0.115), (0.225, 0.265, 0.125), u)
+    needle = np.where((u > 0.93)[..., None], np.array((0.27, 0.21, 0.165)), needle * (0.35 + 0.95 * (1 - v))[..., None])
     save("glade-needles.png", needle)
     x, y = np.meshgrid(np.arange(512) / 512, np.arange(512) / 512)
     ring = np.stack([np.cos(x * math.tau) * 2.2, y * 0.0 + np.sin(y * math.tau) * 0.8, np.sin(x * math.tau) * 2.2 + np.cos(y * math.tau) * 0.8], -1).reshape(-1, 3)
@@ -275,7 +275,7 @@ def build(folder):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     ground(folder)
-    grass(folder, "turf", 520, 0.055, 0.0032, 0)
+    grass(folder, "turf", 760, 0.070, 0.0030, 0)
     grass(folder, "sward", 380, 0.42, 0.0045, 0, seed=2)
     spruce(folder, "spruce", 3)
     spruce(folder, "spruce_young", 8, 6.0)

@@ -63,6 +63,7 @@ pub(super) fn build(measure: bool, skinning: SkinningRequest) -> Result<Built, B
         let view = c.get(shot).round() as u32;
         // A low, warm sun: beside or ahead of the camera, and behind the animals when backlit.
         (sky.sun_elevation_degrees, sky.sun_azimuth_degrees) = light(view);
+        sky.exposure_compensation_ev = 0.4;
         control.shot.store(view, Ordering::Relaxed);
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
     })
@@ -87,7 +88,9 @@ pub(super) fn build(measure: bool, skinning: SkinningRequest) -> Result<Built, B
         let (path, state) = (path.clone(), Arc::clone(&state));
         skins.push(
             SkinnedPlacement::new(
-                MeshPlacement::new(skin, coat).material(matte(0.86)).scale(scale),
+                MeshPlacement::new(skin, coat)
+                    .material(matte(0.86))
+                    .scale(scale),
                 "herd/deer/skeleton",
                 "herd/deer/clip",
             )
@@ -129,8 +132,10 @@ pub(super) fn build(measure: bool, skinning: SkinningRequest) -> Result<Built, B
 /// Sun elevation and azimuth of a view.
 fn light(view: u32) -> (f32, f32) {
     match view {
-        // Backlit: the sun low behind the animals.
-        2 | 7 | 11 => (11.0, 12.0),
+        // Backlit: the camera looks south, into a sun low behind the animals.
+        2 | 7 | 11 => (15.0, 172.0),
+        // The drinkers face north, so their near flank takes a western sun.
+        6 | 8 => (19.0, 232.0),
         _ => (19.0, 142.0),
     }
 }
@@ -175,18 +180,22 @@ fn camera(view: u32, herd: &[Path; 3], hawk: &Path, seconds: f32) -> Camera {
     match view {
         0 => near(HIND, [0.6, 1.25, 6.6], [0.6, 0.72, 0.0], 38.0),
         1 => near(BUCK, [4.6, 1.35, 4.2], [0.1, 0.78, 0.3], 38.0),
-        2 => near(HIND, [0.9, 0.95, 6.8], [0.5, 0.80, 0.0], 36.0),
-        3 => near(BUCK, [0.5, 0.42, 3.0], [0.1, 0.34, 0.0], 40.0),
+        2 => near(HIND, [0.9, 0.95, -6.8], [0.5, 0.80, 0.0], 36.0),
+        3 => near(BUCK, [0.4, 0.40, 2.7], [0.1, 0.36, 0.0], 40.0),
         4 => near(FAWN, [0.3, 0.75, 3.3], [0.1, 0.42, 0.0], 38.0),
         5 => near(FAWN, [1.9, 0.38, 1.7], [0.0, 0.28, 0.0], 38.0),
         6 => stood(BUCK, [-4.6, 1.15, 0.4], [0.3, 0.62, -0.25], 38.0),
-        7 => stood(HIND, [3.4, 1.15, 5.0], [-0.6, 0.62, -0.3], 40.0),
+        7 => stood(HIND, [1.7, 0.95, -6.2], [0.0, 0.60, 0.0], 36.0),
         8 => stood(BUCK, [-1.9, 0.45, -0.35], [0.0, 0.26, -0.5], 40.0),
         9 => bedded(HIND, [0.2, 1.2, 5.0], [0.0, 0.52, 0.0], 38.0),
         10 => bedded(FAWN, [2.0, 0.75, 2.1], [0.0, 0.32, 0.0], 38.0),
-        11 => bedded(BUCK, [3.0, 0.9, 3.4], [0.0, 0.45, 0.0], 40.0),
+        11 => bedded(BUCK, [2.2, 0.85, -3.6], [0.0, 0.45, 0.0], 40.0),
         12 => Camera::look_at(
-            [HAWK_PERCH[0] + 0.95, HAWK_PERCH[1] + 0.45, HAWK_PERCH[2] + 1.15],
+            [
+                HAWK_PERCH[0] + 0.95,
+                HAWK_PERCH[1] + 0.45,
+                HAWK_PERCH[2] + 1.15,
+            ],
             [HAWK_PERCH[0] + 0.02, HAWK_PERCH[1] + 0.20, HAWK_PERCH[2]],
             38.0,
         ),
@@ -194,7 +203,7 @@ fn camera(view: u32, herd: &[Path; 3], hawk: &Path, seconds: f32) -> Camera {
         _ => {
             let to = paths::HAWK_LANDING;
             Camera::look_at(
-                [to[0] + 1.7, to[1] + 0.55, to[2] + 2.1],
+                [to[0] + 1.35, to[1] + 0.45, to[2] + 1.65],
                 [to[0] - 0.12, to[1] + 0.20, to[2]],
                 42.0,
             )
@@ -252,7 +261,7 @@ fn glade() -> Vec<MeshPlacement> {
             if paths::inside_pool(x, z) > -1.05 {
                 continue;
             }
-            let open = (-3.6..3.4).contains(&z) || (x > 13.0 && z.abs() < 5.5);
+            let open = (-8.0..8.5).contains(&z);
             let place = |name| {
                 MeshPlacement::new(name, "glade/glade-grass")
                     .yaw_degrees(scatter(i, j, 3) * 360.0)
@@ -266,17 +275,22 @@ fn glade() -> Vec<MeshPlacement> {
         }
     }
     // A wood all round, thickest behind.
-    for i in -13..14 {
-        for j in -9..12 {
+    for i in -13..18 {
+        for j in -9..15 {
             let (x, z) = (i as f32 * 6.5, j as f32 * 6.0);
             let (x, z) = (x + scatter(i, j, 7) * 5.0, z + scatter(i, j, 8) * 5.0);
-            if (-17.0..20.0).contains(&z) && x.abs() < 50.0 {
+            // None on the sunny side, where it would shade the glade.
+            if (-17.0..58.0).contains(&z) && (-52.0..80.0).contains(&x) {
                 continue;
             }
             let young = scatter(i, j, 9) < 0.35;
             scene.push(
                 MeshPlacement::new(
-                    if young { "glade/spruce_young" } else { "glade/spruce" },
+                    if young {
+                        "glade/spruce_young"
+                    } else {
+                        "glade/spruce"
+                    },
                     "glade/glade-needles",
                 )
                 .scale(0.75 + 0.6 * scatter(i, j, 10))

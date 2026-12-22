@@ -88,6 +88,8 @@ impl Decay {
 struct JointOffset {
     rotation: [Quintic; 3],
     translation: [Quintic; 3],
+    /// Seconds this joint's difference takes to decay: at most the change's.
+    seconds: f32,
 }
 
 /// The recorded difference of one change, for every joint.
@@ -123,7 +125,8 @@ fn exp(v: Vec3) -> Quat {
 impl Transition {
     /// Record the change at tick `start` from the shown pose `old` (with `old_before`, the shown
     /// pose one tick of `dt` seconds earlier) to the new pose `new` (with `new_before`, where the
-    /// new gait would have been one tick earlier under the same motion).
+    /// new gait would have been one tick earlier under the same motion). `sooner` gives the
+    /// seconds by which a joint's difference must be gone when that is before the change's end.
     pub(crate) fn record(
         start: u64,
         dt: f32,
@@ -131,6 +134,7 @@ impl Transition {
         old_before: &Pose,
         new: &Pose,
         new_before: &Pose,
+        sooner: impl Fn(usize) -> Option<f32>,
     ) -> Self {
         let angle = (0..new.rotations.len())
             .map(|j| log(old.rotations[j] * new.rotations[j].inverse()).length())
@@ -147,7 +151,9 @@ impl Transition {
                     - old_before.translations[j]
                     - (new.translations[j] - new_before.translations[j]))
                     / dt;
+                let seconds = sooner(j).map_or(seconds, |s| s.min(seconds));
                 JointOffset {
+                    seconds,
                     rotation: [0, 1, 2].map(|i| Quintic::new(x_rot[i], v_rot[i], seconds)),
                     translation: [0, 1, 2].map(|i| Quintic::new(x_pos[i], v_pos[i], seconds)),
                 }
@@ -178,8 +184,10 @@ impl Transition {
         }
         self.joints
             .iter()
-            .flat_map(|o| o.rotation.iter().chain(&o.translation))
-            .map(|q| q.at(seconds, self.seconds).abs())
+            .flat_map(|o| {
+                let joint = o.rotation.iter().chain(&o.translation);
+                joint.map(|q| q.at(seconds, o.seconds).abs())
+            })
             .fold(0.0, f32::max)
     }
 
@@ -189,10 +197,33 @@ impl Transition {
             return;
         }
         for (j, offset) in self.joints.iter().enumerate() {
-            let r = Vec3::from(offset.rotation.map(|q| q.at(seconds, self.seconds)));
-            let p = Vec3::from(offset.translation.map(|q| q.at(seconds, self.seconds)));
+            let r = Vec3::from(offset.rotation.map(|q| q.at(seconds, offset.seconds)));
+            let p = Vec3::from(offset.translation.map(|q| q.at(seconds, offset.seconds)));
             pose.rotations[j] = (exp(r) * pose.rotations[j]).normalize();
             pose.translations[j] += p;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_joint_due_sooner_sheds_its_difference_sooner() {
+        let pose = |angle: f32| Pose {
+            rotations: vec![Quat::from_rotation_z(angle); 2],
+            translations: vec![Vec3::ZERO; 2],
+            ..Pose::default()
+        };
+        // A large change, so the whole takes longest; the second joint is due in a tenth of a second.
+        let (old, new) = (pose(1.4), pose(0.0));
+        let sooner = |joint: usize| (joint == 1).then_some(0.1);
+        let change = Transition::record(0, 0.01, &old, &old, &new, &new, sooner);
+        assert_eq!(change.seconds(), LONGEST_TRANSITION_SECONDS);
+        let mut shown = new.clone();
+        change.apply(0.1, &mut shown);
+        assert!(shown.rotations[0].angle_between(Quat::IDENTITY) > 0.5);
+        assert!(shown.rotations[1].angle_between(Quat::IDENTITY) < 1e-5);
     }
 }

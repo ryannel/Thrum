@@ -143,3 +143,41 @@ fn a_change_records_a_difference_that_was_not_already_there() {
     );
     assert!(late < 0.5 * first, "it decays: {first} then {late}");
 }
+
+#[test]
+fn a_standing_body_steps_off_rather_than_skimming_its_first_foot() {
+    let route = Route::new(hold(1.0, 0.0, 0.0).chain(hold(2.0, 0.5, 0.0)));
+    let mut stepped = 0;
+    // Each body starts its walk at its own phase; most find a foot partway through its swing.
+    for entity in 1..12 {
+        let mut animator = rig::animator(&route, entity);
+        let start = (1..route.ticks())
+            .find(|&t| animator.at(t).playing() == WALK_LOOP)
+            .expect("the body walks");
+        let mut pose = Pose::default();
+        for leg in 0..4 {
+            if animator.at(start).held(leg).is_some() {
+                continue;
+            }
+            let (mut top, mut air) = (0.0_f32, 0);
+            let mut tick = start;
+            while animator.at(tick).held(leg).is_none() {
+                let (at, _) = animator.sample(tick - 1, 1.0, &mut pose);
+                top = top.max(rig::world(at, &pose, rig::foot(leg)).y);
+                (tick, air) = (tick + 1, air + 1);
+            }
+            let (at, _) = animator.sample(tick, 1.0, &mut pose);
+            let ground = rig::world(at, &pose, rig::foot(leg)).y;
+            // A foot due down within a few ticks has no time for a step.
+            if air > 12 {
+                stepped += 1;
+                assert!(
+                    top - ground > 0.02,
+                    "entity {entity} leg {leg} rises {}",
+                    top - ground
+                );
+            }
+        }
+    }
+    assert!(stepped > 4, "only {stepped} first steps seen");
+}

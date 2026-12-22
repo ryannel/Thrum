@@ -116,7 +116,11 @@ fn deer(animal: usize, scale: f32) -> Path {
         }
     }
     // Something in the trees, first on one side and then on the other.
-    for (from, side) in [(drink + 7.6, 1.0_f32), (drink + 9.7, -1.0), (bed + 4.6, 1.0)] {
+    for (from, side) in [
+        (drink + 7.6, 1.0_f32),
+        (drink + 9.7, -1.0),
+        (bed + 4.6, 1.0),
+    ] {
         for p in &mut path[ticks(from)..ticks(from + 2.0)] {
             let a = p.yaw + side * 1.15;
             let target = [
@@ -165,9 +169,7 @@ pub(super) fn hawk() -> Path {
                 // And the landing into the perch.
                 _ => (LAND, Support::Held),
             };
-            Published::at(at, yaw)
-                .doing(Some(doing))
-                .supported(support)
+            Published::at(at, yaw).doing(Some(doing)).supported(support)
         })
         .collect();
     Path(path.into())
@@ -200,7 +202,11 @@ fn climb(t: f32) -> f32 {
         (5.6, -0.55, -0.25),
         (FLIGHT, 0.0, 0.0),
     ];
-    let next = KEYS.iter().position(|k| t < k.0).unwrap_or(KEYS.len() - 1).max(1);
+    let next = KEYS
+        .iter()
+        .position(|k| t < k.0)
+        .unwrap_or(KEYS.len() - 1)
+        .max(1);
     let (a, b) = (KEYS[next - 1], KEYS[next]);
     let span = b.0 - a.0;
     let u = ((t - a.0) / span).clamp(0.0, 1.0);

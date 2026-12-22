@@ -199,6 +199,8 @@ pub struct Locomotion {
     parents: Vec<Option<usize>>,
     forward: Vec3,
     grounds: Vec<f32>,
+    /// Each foot's lowest height in each loop, loop by loop in leg order.
+    lows: Vec<f32>,
     stance: ground::Stance,
     reach: f32,
     landings: Vec<Vec3>,
@@ -234,6 +236,7 @@ impl Locomotion {
                 .collect(),
             forward,
             grounds: Vec::new(),
+            lows: Vec::new(),
             stance: ground::Stance::default(),
             reach: 0.0,
             landings: Vec::new(),
@@ -253,6 +256,7 @@ impl Locomotion {
             .iter()
             .map(|a| Label::new(a.name()))
             .collect();
+        locomotion.lows = locomotion.find_lows();
         locomotion.grounds = locomotion.find_grounds();
         locomotion.hinges = locomotion.find_hinges();
         locomotion.stance = locomotion.find_stance();
@@ -305,10 +309,38 @@ impl Locomotion {
         &self.hinges
     }
 
-    /// Each foot's lowest height over every loop: where the clips have it stand on flat ground.
+    /// Each foot's lowest height over the loops a body stands and travels in: where the clips have
+    /// it stand on flat ground. An activity may fold a leg lower than it stands, as a deer lying
+    /// down does, so it counts only in a rig with nothing else.
     fn find_grounds(&self) -> Vec<f32> {
+        let legs = self.set.legs().len();
+        let standing: Vec<usize> = (0..self.set.loops().len())
+            .filter(|&i| !self.set.loops()[i].role().is_activity())
+            .collect();
+        let loops = if standing.is_empty() {
+            (0..self.set.loops().len()).collect()
+        } else {
+            standing
+        };
+        (0..legs)
+            .map(|leg| {
+                loops
+                    .iter()
+                    .map(|&l| self.lows[l * legs + leg])
+                    .fold(f32::INFINITY, f32::min)
+            })
+            .collect()
+    }
+
+    /// The lowest loop `index` may carry `leg`'s foot over flat ground: where it stands, or lower
+    /// in an activity that folds it lower.
+    pub(crate) fn floor(&self, index: usize, leg: usize) -> f32 {
+        self.grounds[leg].min(self.lows[index * self.set.legs().len() + leg])
+    }
+
+    fn find_lows(&self) -> Vec<f32> {
         let legs = self.set.legs();
-        let mut grounds = vec![f32::INFINITY; legs.len()];
+        let mut lows = vec![f32::INFINITY; self.set.loops().len() * legs.len()];
         let mut pose = Pose::default();
         for index in 0..self.set.loops().len() {
             for k in 0..GROUND_SAMPLES {
@@ -319,12 +351,12 @@ impl Locomotion {
                     &mut pose,
                 );
                 pose.globals(&self.parents);
-                for (ground, leg) in grounds.iter_mut().zip(legs) {
-                    *ground = ground.min(pose.model_position(leg.foot() as usize).y);
+                for (low, leg) in lows[index * legs.len()..].iter_mut().zip(legs) {
+                    *low = low.min(pose.model_position(leg.foot() as usize).y);
                 }
             }
         }
-        grounds
+        lows
     }
 
     /// Where each foot stands in the idle's first frame (or the first loop's), and the longest
