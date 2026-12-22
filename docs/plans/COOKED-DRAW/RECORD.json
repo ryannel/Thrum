@@ -2,10 +2,10 @@
   "module": "COOKED-DRAW",
   "adopted": true,
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/COOKED-DRAW/design-review.md",
-    "commit": "2ef0f7fd6a871e81a8a71f5a7f074fca5651d9f1",
-    "hash": "065f391fde99c3d9dbbb986eae122889953ae75c032a76685011ed1b435eeb7e",
+    "commit": "6f04cbfcdd98e3e778e3c2efe18a54e1285a340c",
+    "hash": "fd17e166b8b819ed57bf5c9735c653582ddd8df0447f364940e9639462a8c206",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-6",
@@ -16,13 +16,13 @@
     "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 184725,
-      "cached": 2387352,
-      "output": 19741,
-      "cost_usd": 2.349946,
+      "input": 151926,
+      "cached": 1575484,
+      "output": 14715,
+      "cost_usd": 1.824685,
       "turns": 1
     },
-    "at": "2026-12-22T21:27:01Z"
+    "at": "2026-12-22T22:03:04Z"
   },
   "work_packages": {
     "WP1": {
@@ -1230,6 +1230,29 @@
         "turns": 1
       },
       "at": "2026-12-22T20:14:32Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/COOKED-DRAW/design-review-14.md",
+      "commit": "2ef0f7fd6a871e81a8a71f5a7f074fca5651d9f1",
+      "hash": "065f391fde99c3d9dbbb986eae122889953ae75c032a76685011ed1b435eeb7e",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 184725,
+        "cached": 2387352,
+        "output": 19741,
+        "cost_usd": 2.349946,
+        "turns": 1
+      },
+      "at": "2026-12-22T21:27:01Z"
     }
   ]
 }
