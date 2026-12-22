@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-18 of 60 modules done · 38 in progress · 4 to come
+17 of 60 modules done · 39 in progress · 4 to come
 
 ### Needs you now
 
@@ -127,22 +127,16 @@ A planner or the lead chose each of these where your words left it open. Each st
 - RIVERS assumes: aim for about two seconds per fast test when run alone on a quiet Mac. ([plan](RIVERS/PLAN.md))
 - RIVERS assumes: keep the island's river selection opt-in until `WATERS` closes. ([plan](RIVERS/PLAN.md))
 - RIVERS assumes: RIVERS' river slice can close with the flow-band cadence control declared for the governor while waterfall rendering (WP6 and WP11) is parked; governor and MetalFX integration can follow. ([plan](RIVERS/PLAN.md))
-- PUDDLES assumes: rain is not drawn falling. There are no streaks in the air, no splashes, no drops on the lens and no sound; rain is seen by what it does to the ground and the water. Shipped rainy scenes have all four; here they need an owner for particles and a seam with the weather, which nothing plans. It is the largest thing this plan leaves out. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: rain is one rate the game sets for the whole scene, falling straight down, and nothing ties it to the clouds. Wind does not slant it, so the ground under an open-sided roof is dry to the roof's edge. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: drying is one rate the game sets, and a demo turns it up, since real puddles last hours. Shaded ground dries as fast as sunlit ground. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: "built cohesively" reaches every water, so rain rings the lake, the sea and the rivers as it rings a puddle. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: puddles stand only on stretches of ground a game marks out, up to about 100 m across, where the ground's own dips are modelled at 2.5 to 10 cm. Everywhere else the ground darkens and shines and holds no puddle, and reflects the sky but not the scenery. Scenery that is off the screen is mirrored only in the water at the two heights that fill most of the view; the rest mirrors what is on screen. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: rain does not feed lakes or rivers, water that runs off a marked stretch is lost, and no pool is left by the tide: a marked stretch may not touch other water. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: wet ground keeps no memory of what crossed it. There are no footprints or tyre tracks, no mud, no dry patch where a parked thing stood, and no water seen running down a slope or dripping from a roof. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: "ripple under feet" is met by rings from a footfall the game reports. No game here has a character, so the island shows a marker that walks and a dropped stone. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: shelter is at most two things over any spot, such as a tree under a roof; a third is refused when the scene is prepared. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: every surface the forward pass draws gets wet by one rule, props and rocks included, with how much each darkens read from its roughness and metalness unless its material says. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: in the V1 valley rain sits behind a selection that is off by default, so the exit scene is unchanged, and it waits for the populated valley (`SHOWCASE` WP5). ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: this module builds inside `WATERS`' crates and the forward shader under eight rulings, and four of them replace what `WATERS`' design expected: a puddle is not a lake with a seed point, a raindrop is not an impulse record, the shore's film is also drawn on wet paving, and a yard of puddles is mirrored at several heights. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: the module closes only after `WATERS` has its mirror view, its look in motion and its light under water (WP14, WP10 and WP16), because a puddle that mirrors only what is on screen is below the bar, and after its held gale frames repeat (WP33), because WP7 draws the yard in a gale. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: the owner's bar of 17 November applies as in `WATERS`: puddles, rain bands and wetness stay tested against the model, and the wet look and rings are judged by eye. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: what rain adds to the water query is designed and timed for the island's craft and eight floats, 54 points a tick. How many more points a game may ask for in rain before its tick suffers is not claimed. ([plan](PUDDLES/PLAN.md))
-- PUDDLES assumes: cost is recorded on the Mac only, at 2560×1440 on the island and the showcase's extent in the valley, and no timing figure decides an item (brief decision 3). ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: drying is one rate the game or weather sets (turned up in demos); outside canopy and eave drip zones (`WP13`), shaded ground dries as fast as sunlit ground. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: rain rings and splashes every exposed water body, including puddles, lakes, rivers and the sea. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: puddles stand only inside marked hollows bodies (up to ~100 m across at 2.5 to 10 cm cells), where dips and overland runoff routes are modelled; ground elsewhere darkens and shines without holding puddles, and off-screen scenery is mirrored at the two dominant water heights. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: rain, overland outflow and overboard deck runoff record C09 `external-reservoir` receipts on prescribed lakes, rivers and the sea without raising lake or river stage, unless the owner overturns decision 29 and authorises a C09 domain-edge extension with `WATERS` and `RIVERS`. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: wet footfalls (`WP14`) model walker sole moisture and shallow soft-soil tread relief; deep mud ruts, vehicle tyre tracks, dry outlines under moved vehicles, lens drops and rain sound stay out. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: streaks, surface splashes and falling canopy drips use stateless world- or receiver-anchored hash schedules thinned by a quality knob (`Off` to `Ultra`), keeping `PARTICLES` WP1 on its creative hold. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: shelter is at most two 2.5D intervals per column (a third is refused at preparation), and all forward/film data packs into the single `wetness_field` texture with zero added sampled texture bindings. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: in the V1 valley rain stays behind an off-by-default selection so the exit scene is unchanged. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: `WP10` to `WP15` are built by the owner's visual battery Codex session, not by orchestrate's builders, and held by the lead for that session. ([plan](PUDDLES/PLAN.md))
+- PUDDLES assumes: CPU model invariants (mass balance, slanted rays, routing, interception, sole decay) are guarded in `thrum-rain-model`, whole-look visual quality is judged first in motion with no target images, water-query cost is proved at the island's 54 stations, and Mac 2560×1440 timings under load are tripwires rather than pass/fail gates. ([plan](PUDDLES/PLAN.md))
 - SIM-2D assumes: "thousands" is proved at 2,000, 5,000 and 10,000 bodies, and 10,000 is the largest crowd claimed. ([plan](SIM-2D/PLAN.md))
 - SIM-2D assumes: the devices are the Mac, Chrome and the iPhone simulator. The simulator shares the Mac's processor, so it proves only that the rules build and run there. A physical iPhone, an x86 PC, Android and other browsers are designed for and not run. ([plan](SIM-2D/PLAN.md))
 - SIM-2D assumes: a crowd's bodies are circles, and boxes and capsules are shapes a game can ask about. A rigid body (WP10 to WP13) is a circle, a box, a capsule or a convex polygon of up to eight points. ([plan](SIM-2D/PLAN.md))
@@ -650,11 +644,16 @@ A planner or the lead chose each of these where your words left it open. Each st
 - A name in the glossary waits for your agreement: Realtime capture (the planner carried the name into `PLAY-REVIEW`)
 - A name in the glossary waits for your agreement: Camera descriptor (the planner chose the name)
 - A name in the glossary waits for your agreement: Paired comparison (the planner chose the names (`Paired` and `Unpaired`))
+- A name in the glossary waits for your agreement: Canopy drip (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
+- A name in the glossary waits for your agreement: Overland runoff (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
+- A name in the glossary waits for your agreement: Moving receiver (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
+- A name in the glossary waits for your agreement: Wet footfall (the planner chose the name for connected weather in PUDDLES, 2026-12-22)
 
 ### Now and next
 
 - Keep depth and identity with the submitted view across resize, discard and loss (T2-CAPTURE WP6): Not Started · [plan](T2-CAPTURE/PLAN.md)
 - Solid and cutout plants share the rigid material clock (COOKED-DRAW WP6): Not Started · [plan](COOKED-DRAW/PLAN.md)
+- PUDDLES's design: Design Ready for Review · [design](PUDDLES/DESIGN.md) · [plan](PUDDLES/PLAN.md)
 - A game plays particle effects from files of its own: rain, sparks and a tail behind a fast mover, the same at any frame rate, on the Mac and in Chrome (RENDER-2D WP17): Not Started · [plan](RENDER-2D/PLAN.md)
 - Where a device cannot trace rays in hardware, a compute tracer answers a module's batch of rays with the same lit colour at each hit, in Chrome and on any Mac recipe (RAY-TRACING WP11): Not Started · [plan](RAY-TRACING/PLAN.md)
 - A 2D camera stays inside its level, lets the player move in a dead zone, leads the way they run, shakes on a hit, zooms and takes an offset (GAME-SDK WP99): Not Started · [plan](GAME-SDK/PLAN.md)
@@ -809,7 +808,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 16 | SCENE-VIEWS | The scene is drawn a second time from another viewpoint, so water can mirror hills and trees the camera cannot see | CULLING WP1, ATMOSPHERE WP5 and EFFECT-GRAPH WP3; T2-CAPTURE WP6 for WP6 | Waiting: On Dependency, T2-CAPTURE:WP6 |
 | 17 | CLOUDS | Clouds, mist and fog shade and light the world from a clear sky to overcast | Nothing to start; EFFECT-GRAPH WP2 and WP4 and ATMOSPHERE WP5 for its shade; EFFECT-GRAPH WP3 for its first frame; CONTENT-LOOP WP1 for placed volumes, and DEAD-TOOLS WP5 for the record of the library it copies; APPLE-PRESENTATION WP3 and CREATOR WP1 for controls and motion; ATMOSPHERE WP8 for mist and fog; ENVIRONMENT WP3 for the WP42 dusk replay; WATERS WP8 for the sea; APPLE-PRESENTATION's governor and MetalFX work packages to close | WP54 of 54 · Waiting: Held On Purpose |
 | 18 | RIVERS | Rivers, streams and waterfalls that run down the land, swell with the lake that feeds them, carry what floats and foam where they fall | WATERS WP1 for its flow on the CPU; WATERS WP9 for its first running stream; WATERS WP10 and WP16 to close the original slice, WP41 before surveyed registration and WP49 for River Bend, WATERS WP51, ATMOSPHERE WP24 after WP27–28 and CLOUDS WP51 for WP19, after [round one](ARCHITECTURE.md#river-bend-priority) | WP16 of 20 · Waiting: Held On Purpose |
-| 19 | PUDDLES | Rain wets the ground and fills its hollows with puddles that ripple, reflect the sky and dry out | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close | Done 6 Dec |
+| 19 | PUDDLES | Wind-driven rain slants past shelter, splashes, darkens ground and moving boat decks, runs down slopes into rippling puddles, drips from trees and eaves after a shower, and leaves wet footfalls that change as surfaces wet or dry | WATERS WP1 for its puddles and wet ground on the CPU; WATERS WP8 for its first puddle; SHOWCASE WP5 for the valley; WATERS WP10, WP14, WP16 and WP33 to close the first slice; ENVIRONMENT WP2 for connected weather in WP10; WATERS WP36 and GAME-SDK-3D WP9 for WP15 | Design Ready for Review |
 | 20 | SIM-2D | Thousands of 2D bodies step identically on every device, and find neighbours and hits cheaply; 2D rigid bodies fall, collide, stack and rest | NPC WP13 for WP8’s bank replay | Done 21 Dec |
 | 21 | TRANSPORT | Two processes exchange messages over real internet protocols, one of them a browser |  | Done 5 Dec |
 | 22 | RENDER-2D | Thousands of crisp sprites, drawn without paying for anything 3D, a dark 2D scene lit by its lamps, and shapes and particle effects a game draws with one call | EFFECT-GRAPH WP3 and APPLE-PRESENTATION WP3 to start; SIM-2D WP1 for its fifth work package; APPLE-PRESENTATION WP6 for its sixth; GAME-SDK WP3 for its ninth | WP17 of 18 · Not Started |
