@@ -103,7 +103,7 @@
     {
       "id": "WP3",
       "name": "A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "CONTENT-LOOP:WP26"
       ],
