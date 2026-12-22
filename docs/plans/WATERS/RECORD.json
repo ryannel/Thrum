@@ -21,7 +21,10 @@
       "cost_usd": 0.578824,
       "turns": 1
     },
-    "at": "2026-12-20T04:32:55Z"
+    "at": "2026-12-20T04:32:55Z",
+    "items_owed": [
+      "WP55"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -5405,30 +5408,21 @@
       }
     },
     "WP49": {
-      "definitions": "6026744ca26c24975d5e588c81713fc3070f632cb604817e3645652ad780da60",
+      "definitions": "0ee009e6b5534e41e06cdd8f59d76d2b3d75832a4b6fe672d7ad4945b69496c8",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with 1 Must Fix finding.",
-        "at": "2026-12-13T22:41:52Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     },
     "WP50": {
-      "definitions": "c16a59c50f557284746dcf7c249c91f04be39cf1c4c0c43e403d3f1ca6289a87",
+      "definitions": "ce6db37923395b9dd228166458b374ca632595721fd8dfc39f0742ab4a86042d",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
-        "at": "2026-12-14T10:13:06Z"
-      }
-    },
-    "WP51": {
-      "definitions": "8b6b191df451c4222331b829c0797aff2220b835db8751bb7a9d9d6b1556f03e",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
-        "at": "2026-12-14T10:13:06Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     },
     "WP52": {
@@ -5568,6 +5562,15 @@
         "review": ".orchestrate/evidence/WATERS/WP54-review.md",
         "checked": "dc2b988ae8ea4af1f7ab7be756cea475f2a07ec4",
         "at": "2026-12-20T05:55:31Z"
+      }
+    },
+    "WP55": {
+      "definitions": "7331c4649e5d18aba8de9606560e91a8dee045f5c62d1e08e6133f943ea9f5cd",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     }
   },
@@ -5987,11 +5990,15 @@
     {
       "task": "The owner authorised on 20 Dec 2026, in chat, a fix to the water tests in examples/water, which are the owner's code: 'Yes, fix the wait'. The diagnosis is in .orchestrate/evidence/COOKED-DRAW/cooked-island-flake-diagnosis.md and the COOKED-DRAW log line of 19 Dec: the gpu-tests main check's water-scene tests (rain_controls_gpu, foam_scene_gpu) fail with 'cooked island did not draw' on the first run of a new commit, because their fixed 120-frame wait races the initial material hook that Creator WP7 made Drawn wait for. Add one small fix work package, in the module that owns examples/water, that makes those tests wait for the island by a deadline rather than a frame count. Its item: the tests pass on several cold first runs. Change nothing else in examples/water. Leave your work uncommitted.",
       "at": "2026-12-20T04:30:25Z"
+    },
+    {
+      "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
+      "at": "2026-12-22T19:58:08Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-20T04:30:25Z"
+    "at": "2026-12-22T19:58:08Z"
   },
   "design_history": [
     {

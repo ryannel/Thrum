@@ -2957,7 +2957,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 scripts/valley_cost.py guard river-depth"
+          "check": "python3 scripts/valley_cost.py guard river-depth",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP50.2",
@@ -2965,7 +2967,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal"
+          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP50.3",
@@ -2993,7 +2997,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 scripts/valley_cost.py guard chart-support"
+          "check": "python3 scripts/valley_cost.py guard chart-support",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP50.6",
@@ -3001,7 +3007,9 @@
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
-          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal"
+          "check": "python3 scripts/valley_cost.py verify WATERS WP50 mac-metal",
+          "verdict": "",
+          "review": ""
         },
         {
           "id": "WP50.7",
@@ -3078,7 +3086,9 @@
           "verdict": "",
           "review": ""
         }
-      ]
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP42",

@@ -18,7 +18,10 @@
       "output": 82575,
       "turns": 1
     },
-    "at": "2026-12-16T19:45:56Z"
+    "at": "2026-12-16T19:45:56Z",
+    "items_owed": [
+      "WP56"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -2719,12 +2722,12 @@
       }
     },
     "WP17": {
-      "definitions": "181bacfe3e06215d4e2bb737289939a53ea39e71bb0d5d05685856decbd398b9",
+      "definitions": "092d23ad12d77a30f239aa86bb0597a9672d41dc5db82f8b2b74a72b85018d0e",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:07Z"
       }
     },
     "WP18": {
@@ -3272,15 +3275,6 @@
         "at": "2026-11-28T18:01:31Z"
       }
     },
-    "WP25": {
-      "definitions": "4ba67e40ec93615ca3d517d7748cdaa2dc073040da3ebf770438b2766b265e0b",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-12-01T14:31:44Z"
-      }
-    },
     "WP26": {
       "definitions": "0c527b7b19931bd4f027cf6cd9b3195537f7c70a0fc6464932ae811fd04b4f2a",
       "reviews": [
@@ -3473,12 +3467,12 @@
       }
     },
     "WP27": {
-      "definitions": "9c2b13cb6c96f88195c4a183c6a0fed57cf6f41fe1d9ddaeb96dc967dd45f5b7",
+      "definitions": "1b96e475bf09c78d5bcfd289e309a6a10896254fa3cfaa7fe89bfd9f52405f24",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:07Z"
       }
     },
     "WP28": {
@@ -3598,75 +3592,21 @@
       }
     },
     "WP29": {
-      "definitions": "740f10c2e0b2c59a6f39e77269d98c155cb64fd3fadd52bf50304b7bac98ae0a",
+      "definitions": "ee266bac3c468cde248e4b3f7be6dbb4eb4a9fbeee90e7bd5171752021ac7b26",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Unblock CLOUDS WP29. The builder wrote: WP29.1's repeated 2 m capture-off Metal screen on integrated WP43\u201353 (`afbaf8ab2",
-        "at": "2026-12-16T19:31:47Z"
-      }
-    },
-    "WP30": {
-      "definitions": "c6b5b431ca755bf6555a57673ce75bba082428a86817f1c7fd54b20dbceb811f",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
-      }
-    },
-    "WP31": {
-      "definitions": "758aa94d74428f66d340d39461e9c80746f3012e7a0df0620ad27924ac32e12c",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:07Z"
       }
     },
     "WP32": {
-      "definitions": "441a35cbb07f700437d670530a54a954947de3c8f945271a8653355440da4b97",
+      "definitions": "947067228e1ffe779ed7806d71e5719ee465782499d809b93109a28f0c1990cd",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-12-05T13:38:27Z"
-      }
-    },
-    "WP33": {
-      "definitions": "3d5f50de610d9c8ac9297689eb0462b75c89d0fda681b035a3addedeceb9615c",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
-      }
-    },
-    "WP34": {
-      "definitions": "092e063f5514d1a16a97340053e26ce7e4a71e98f7de2cc1c9dc766e54003001",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
-      }
-    },
-    "WP35": {
-      "definitions": "60ead86fa89e57b046a31481138169431d3c649dbf4cbcae3b633c932d5f2bac",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "CLOUDS WP29 (\"the stable, detailed valley sky runs at gameplay cost\") is blocked after several sessions: the clouds cost",
-        "at": "2026-12-10T07:24:44Z"
-      }
-    },
-    "WP36": {
-      "definitions": "23ed4a916d5a3e69016c74e3d383cb5023500097b0462a181e2bbb3ea489362f",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "The design review of CLOUDS at .orchestrate/evidence/CLOUDS/design-review.md asked for changes, with its 1 Must Fix find",
-        "at": "2026-12-01T14:39:35Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:07Z"
       }
     },
     "WP37": {
@@ -5442,6 +5382,15 @@
         "task": "Unblock CLOUDS WP29. The builder wrote: WP29.1's repeated 2 m capture-off Metal screen on integrated WP43\u201353 (`afbaf8ab2",
         "at": "2026-12-16T19:31:47Z"
       }
+    },
+    "WP56": {
+      "definitions": "7dc80185c1568e7b07c2308e8bfa3a94935219513b2e413f78a6eec0b2311770",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:07Z"
+      }
     }
   },
   "tasks": [
@@ -5816,11 +5765,15 @@
     {
       "task": "Unblock CLOUDS WP29. The builder wrote: WP29.1's repeated 2 m capture-off Metal screen on integrated WP43\u201353 (`afbaf8ab2`) misses the 8.33 ms whole-frame median limit (`22.425 ms` and `35.018 ms`, cloud cost `+12.98`\u2013`+16.24 ms` mean); in-run attribution shows ray-march traversal and stepping (`6.348 ms`, 57.2% of the `11.091 ms` trace) plus lighting (`2.131 ms`), density/page reads (`1.326 ms`), erosion reads (`0.838 ms`), and per-frame `cloud weather volume` (`~1.0\u20131.5 ms`) need planner-scheduled reduction work packages before WP29 can pass. The builder's handoff, .orchestrate/evidence/CLOUDS/WP29-handoff.md, says what is finished, what was tried and what to do first. Its work is on branch build/clouds-ba218dcb at afbaf8ab226c, which isn't merged; read it with `git show`. A plan you keep ends with `KEEP CLOUDS WP29: builder: <where the plan provides it>`.",
       "at": "2026-12-16T19:31:47Z"
+    },
+    {
+      "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
+      "at": "2026-12-22T19:58:07Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-16T19:31:47Z"
+    "host": "claude",
+    "at": "2026-12-22T19:58:07Z"
   },
   "design_history": [
     {

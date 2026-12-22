@@ -1054,164 +1054,6 @@
         "at": "2026-11-27T07:23:54Z"
       }
     },
-    "WP6": {
-      "definitions": "5f40bbf3f9eedecd0bdd22650f3bbe361f5983d8903ed16b11f8463bbbc07ac1",
-      "reviews": [
-        {
-          "verdict": "fail",
-          "commit": "7174664491797b83b94b8b00945ab7dfe091bec8",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review-1.md",
-          "items": {
-            "WP6.1": "fail",
-            "WP6.2": "fail",
-            "WP6.3": "pass",
-            "WP6.4": "fail",
-            "WP6.5": "fail",
-            "WP6.6": "pass",
-            "WP6.7": "pass",
-            "WP6.8": "pass",
-            "WP6.10": "pass",
-            "WP6.11": "pass",
-            "WP6.12": "pass"
-          },
-          "findings": [
-            {
-              "name": "Translucent waterfall streaks leave the background motion unchanged",
-              "item": "WP6.2",
-              "repeat": false
-            },
-            {
-              "name": "Sheet above one-half presence can leave the rock\u2019s depth",
-              "item": "WP6.2",
-              "repeat": false
-            },
-            {
-              "name": "The clear crest reads as a flat strip at the lowest running gauge",
-              "item": "WP6.4",
-              "repeat": false
-            },
-            {
-              "name": "The falling water separates into isolated marks below the crest",
-              "item": "WP6.4",
-              "repeat": false
-            },
-            {
-              "name": "The on-screen fall is missing from the calmer pool reflection",
-              "item": "WP6.5",
-              "repeat": false
-            },
-            {
-              "name": "A uniform river with falls disabled gains a shader variant and 6 MiB of storage",
-              "item": "WP6.1",
-              "repeat": false
-            }
-          ],
-          "summary": "WP6 fails four of its eleven items. The translucent waterfall changes the visible image without writing its movement, and parts of the sheet above one-half presence leave the rock\u2019s depth in the frame. At the two running gauges judged here the crest reads as a flat band above detached streaks, the fall is missing from the calmer pool reflection, and a river with falls disabled acquires shader and storage costs.",
-          "host": "codex",
-          "model": "gpt-6.2-astra",
-          "effort": "high",
-          "observed": {
-            "model": "gpt-6.2-astra",
-            "effort": "high"
-          },
-          "cli": "codex-cli 0.171.0-alpha.13.2",
-          "path": "headless",
-          "usage": {
-            "input": 332112,
-            "cached": 16906624,
-            "output": 44776,
-            "turns": 1
-          },
-          "at": "2026-11-28T06:27:28Z"
-        },
-        {
-          "verdict": "fail",
-          "commit": "27ee05f928a0607c445c82a1e9697919598e2a0a",
-          "review": ".orchestrate/evidence/RIVERS/WP6-review.md",
-          "items": {
-            "WP6.1": "fail",
-            "WP6.2": "pass",
-            "WP6.3": "pass",
-            "WP6.4": "fail",
-            "WP6.5": "fail",
-            "WP6.6": "pass",
-            "WP6.7": "pass",
-            "WP6.8": "pass",
-            "WP6.10": "pass",
-            "WP6.11": "pass",
-            "WP6.12": "fail",
-            "WP6.13": "pass"
-          },
-          "findings": [
-            {
-              "name": "Preparation accepts a drowned fall between two recorded foot positions",
-              "item": "WP6.12",
-              "repeat": false
-            },
-            {
-              "name": "Translucent parts of the sheet are absent from the water gather",
-              "item": "WP6.1",
-              "different": "The previous defect allocated carriage storage with falls disabled on a uniform river. That case is fixed. This defect affects the order of visible sheet draws with falls enabled.",
-              "repeat": false
-            },
-            {
-              "name": "The clear crest reads as a flat strip at the lowest running gauge",
-              "item": "WP6.4",
-              "repeat": false
-            },
-            {
-              "name": "Middle-gauge strands show hard-edged patches from the side",
-              "item": "WP6.4",
-              "different": "The previous isolated marks have joined into strands. Several connected strands now show abrupt, straight-edged shading patches within their lengths.",
-              "repeat": false
-            },
-            {
-              "name": "Downstream foam changes abruptly across a straight line in the plunge pool",
-              "item": "WP6.5",
-              "different": "The fall now reflects in calmer water. This finding is about foam streaks several metres downstream in the running pool.",
-              "repeat": false
-            },
-            {
-              "name": "The no-falls shader and storage promise includes the variable-current ladder",
-              "item": "WP6.1",
-              "different": "The uniform no-falls case from the previous review now matches its control. This is the separate case of a fall-free river whose current varies across a region.",
-              "planner": "WP6.1 promises the pre-WP6 shaders, passes and storage for every profile without falls. Ruling 5 and the WP6.10 proof require the new carriage behavior on the same fall-free variable-current river. Specify the baseline for that profile and whether independent carriage resources are covered, so that a builder can verify both items against the intended contract.",
-              "repeat": false
-            }
-          ],
-          "summary": "WP6 fails four of its twelve items. Map preparation accepts a fall that drowns halfway between two valid gauge samples, and the water gather misses the translucent parts of the sheet. The lowest running crest still looks flat, the middle-gauge strands have visible hard-edged patches, and downstream foam changes abruptly across the high-gauge pool.",
-          "host": "codex",
-          "model": "gpt-6.2-astra",
-          "effort": "high",
-          "observed": {
-            "model": "gpt-6.2-astra",
-            "effort": "high"
-          },
-          "cli": "codex-cli 0.171.0-alpha.13.2",
-          "path": "headless",
-          "usage": {
-            "input": 304220,
-            "cached": 11384064,
-            "output": 30004,
-            "turns": 1
-          },
-          "at": "2026-11-28T18:36:23Z"
-        }
-      ],
-      "authorised": {
-        "by": "plan",
-        "task": "RIVERS WP6 (the waterfall rolls over the rock into white water) is blocked needs_context since 1 Dec: WP13's diagnostic ",
-        "at": "2026-12-07T17:43:20Z"
-      },
-      "human_feedback": [
-        {
-          "asked": "The heavy-flood waterfall still reads as a curtain after three attempts (lighting, profile tuning, separating strands). Park the flood look in Rivers WP11 so WP6 can merge, or keep trying?",
-          "said": "keep trying, pass it to a planner and see if they can help.",
-          "items": [],
-          "at": "2026-11-27T20:49:45Z"
-        }
-      ]
-    },
     "WP7": {
       "definitions": "1e6a79ff7c1dd8230e113427a0134a3511ba106eba18b1eb45b47b5c8f79aeab",
       "reviews": [
@@ -1603,15 +1445,6 @@
         "at": "2026-11-26T15:50:14Z"
       }
     },
-    "WP11": {
-      "definitions": "f72af76cd6c41648a657cf7975207812ca1f093d675a46ead6369fc7106b2ed1",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "The design review of RIVERS at .orchestrate/evidence/RIVERS/design-review.md asked for changes, with its 2 Must Fix find",
-        "at": "2026-11-29T02:03:06Z"
-      }
-    },
     "WP12": {
       "definitions": "3a1cfd83f76c41fc1f3bceeea00aa73a78e7db45a7726386169ce940412c1eb6",
       "reviews": [
@@ -1927,15 +1760,6 @@
         "at": "2026-12-10T06:26:44Z"
       }
     },
-    "WP16": {
-      "definitions": "df782494d72018f234030acb269a147d48003be38686c7ff162265c6247d97e8",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "The external valley showcase (owner, 13 Dec: its needs come first among feature work, behind round one) raised a visual ",
-        "at": "2026-12-13T21:32:36Z"
-      }
-    },
     "WP17": {
       "definitions": "0699833237025f65d59853fe537b2ecfb4891fc52349177963d12c6b612f35b9",
       "reviews": [],
@@ -1946,21 +1770,21 @@
       }
     },
     "WP18": {
-      "definitions": "55141b05cc97e3ef9e3b71153a06621187459f9c7bf6702e5b023e3885d97ce8",
+      "definitions": "029413b5681060120f9b48cd395f4691b66336ae89e5f3e94cf69654ad0763d2",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
-        "at": "2026-12-14T10:13:06Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     },
     "WP19": {
-      "definitions": "2444220e4f41ebb14ca70e6d824a23c9eaf9e5b39efd3028ed93f367ae6fe611",
+      "definitions": "ab4dfd66741eb72a057af6cce01d6b07f4f318f870cb7ce041827779d8d8586a",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "A performance case from the external valley showcase (owner, 13 Dec: its needs come first among feature work, behind rou",
-        "at": "2026-12-14T10:13:06Z"
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     },
     "WP20": {
@@ -2211,11 +2035,15 @@
     {
       "task": "The main-branch check gpu-tests has failed on main for days, with the same tests each time. They are not one-off flakes: across the retained runs, these failed 30 to 50 times each:\n- thrum-water foam_gpu::resizing_active_foam_recovers_both_endpoint_banks\n- water-scene flow_bands_gpu map_without_flow_keeps_the_pre_wp5_graph_and_storage\n- v1-game clouds_directed_gpu low_deck_keeps_placed_extinction_in_the_trace_and_overlay\n- v1-game clouds_depth_contract_gpu metal_directed_cloud_keeps_its_far_stop_with_clear_ground_rows\n- v1-game sprite_scene_3d_control v1_game_3d_graphs_match_before_sprite_preparation\n\nThe bisect named CLOUDS WP46 (f3b8b2b97a1e), a clouds-only change, which can't explain the water failures, so treat that as unconfirmed. The run records and logs are in .git/orchestrate/main-checks/gpu-tests/.\n\nOutcome: main's gpu-tests passes. For each failing test, find whether it is a real regression (and which commit), a test whose expectation went stale, or a test that fails only under machine load. Then plan a fix work package for each cause in the module that owns that test. Where a fix needs a judgement about how something should look, make the test correct without changing the look.",
       "at": "2026-12-14T19:07:40Z"
+    },
+    {
+      "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
+      "at": "2026-12-22T19:58:08Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-14T19:07:40Z"
+    "host": "claude",
+    "at": "2026-12-22T19:58:08Z"
   },
   "design_history": [
     {

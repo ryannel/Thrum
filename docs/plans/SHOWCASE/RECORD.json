@@ -21,7 +21,12 @@
       "output": 1744,
       "turns": 1
     },
-    "at": "2026-12-13T14:50:51Z"
+    "at": "2026-12-13T14:50:51Z",
+    "items_owed": [
+      "WP19",
+      "WP20",
+      "WP21"
+    ]
   },
   "work_packages": {
     "WP5": {
@@ -1135,53 +1140,6 @@
         "at": "2026-12-02T23:04:46Z"
       }
     },
-    "WP12": {
-      "definitions": "b96298bb4be3597e61dfad7c06c8ce204b595189f829ce68f2694f096f3c2916",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 3 Must Fix ",
-        "at": "2026-12-02T22:20:36Z"
-      }
-    },
-    "WP13": {
-      "definitions": "37e0b8d6dd554c6f7a9bfe67bb94e5415a52acd0037ff9065e37247ed9aeae56",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "SHOWCASE WP11 has failed three reviews on the look of the west rock: WP11.1 (cliff caps read as thin polygonal plates at",
-        "at": "2026-12-02T22:09:12Z"
-      },
-      "ends_stretch": true
-    },
-    "WP14": {
-      "definitions": "140345a1ad59b196449b92c4d158754e9e345469d6e4b5cabacda4c549632a12",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "SHOWCASE WP10's final soil trial fell short of the whole ordinary departure, so apply the fallback the approved WP10 rul",
-        "at": "2026-12-03T19:04:48Z"
-      },
-      "ends_stretch": true
-    },
-    "WP15": {
-      "definitions": "720e06303ec0a9e50ba22a591e808a064bfa9c5e5671be2e4b9f7319bb888fed",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "SHOWCASE WP15 needs something no plan provides yet. The builder wrote: WP15.1 and WP15.2 need a TERRAIN/RIVERS river sol",
-        "at": "2026-12-10T22:29:29Z"
-      }
-    },
-    "WP16": {
-      "definitions": "8e6674a91363e32c769686eb7d333c736bb555afead2cb31c7c1054cbacec9f5",
-      "reviews": [],
-      "authorised": {
-        "by": "plan",
-        "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
-        "at": "2026-12-05T08:13:57Z"
-      }
-    },
     "WP17": {
       "definitions": "9744dee7060c62764d71d6af8720410e95277c3dfa74fc69a8c00723c5cec0ae",
       "reviews": [],
@@ -1189,7 +1147,8 @@
         "by": "plan",
         "task": "Plan the owner's new next goal, the forest valley showcase, into Thrum's module list. Read docs/design/NEXT-GOAL-FOREST-",
         "at": "2026-12-05T08:06:27Z"
-      }
+      },
+      "ends_stretch": true
     },
     "WP18": {
       "definitions": "f2d63a42d6bc34c150a0faf3f7e8c7f9b49a85b6993ab89df18cb1e461d7ed81",
@@ -1235,6 +1194,33 @@
         "commit": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
         "checked": "b1670d730068811f7cd93be16f5c68a5b9d80c41",
         "at": "2026-12-10T19:02:34Z"
+      }
+    },
+    "WP19": {
+      "definitions": "ca5a629eff5c651219b3d9c24c87123dce8a4f2fe047bf43c331489bcbf0ffe9",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
+      }
+    },
+    "WP20": {
+      "definitions": "d6ea5b11f00d4b40fb4523dba6eff921ffec08bd865cec4f56ecf226c7b758f3",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
+      }
+    },
+    "WP21": {
+      "definitions": "e41832b886b07bedc5e47cd4547908eef2400886b9b5f2f940e3150c4f029454",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
+        "at": "2026-12-22T19:58:08Z"
       }
     }
   },
@@ -1406,11 +1392,15 @@
     {
       "task": "The design review of SHOWCASE at .orchestrate/evidence/SHOWCASE/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-13T14:48:07Z"
+    },
+    {
+      "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the plan. Their words, 22 December 2026: \"Adopt both\", answering \"adopt the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes\".\n\nWhat they agreed to:\n- The first release is River Bend, two teaching demos and a short film, aiming for 22 January 2027, with the racer next. It may ship before the 3D game SDK. The speed target is a steady 60 frames a second on this Mac, natively and in Chrome, never below 30.\n- Lifting the holds the draft's section 4 names, for ordinary builders, except where a point below changes that. Reopening FOREST-ASSETS WP6 and FAUNA WP3, with the draft's limit of two failed reviews.\n- Dropping the 19 packages the draft lists, with the rewording it says CLOUDS WP17 and WP27 and REPO-RULES WP3 need.\n- The rule for new requests: 40 places, and something new comes in only when something of its size moves to later.\n\nChanged since the draft: the owner lifted the hold on PARTICLES WP1 for their visual battery Codex session, which builds it beside the release. Publishing is not approved: hosting, spending and licence terms stay open decisions for the owner.\n\nThe review is at /Users/ryannel/Workspace/thrum/tmp/leverage-review-2026-12-22/ASSESSMENT.md, with evidence in notes/ beside it. Add these from it:\n- Item 19 first: a standard command that times two versions in pairs. Measuring River Bend needs it too.\n- Items 1 to 4, the speed fixes.\n- Items 5, 6, 8 and 9, the lighting and picture fixes, judged together on River Bend at 1440p because they move the same balance. Item 6 touches the POST-PROCESS packages; settle what the release needs of them.\n- CLOUDS WP54 and WP55 leave the release until the review's two cloud trials (its bet E) report. Plan those trials small. Say whether the release still needs the clouds to be cheaper.\nThe review's savings are mostly estimates from a loaded machine, and they overlap. Where it names a cheap trial that can kill an item, make that trial the first item. The review's other items and larger bets stay out of the release, unless a short trial shows River Bend can't reach its look or speed without one; name any such trial. Items 21 and waterfall mist touch the owner's own rulings and are not approved.\n\nBefore confirming a RIVERS, WATERS, CLOUDS or ATMOSPHERE package, check it against main, including what Codex has landed since it was written. Say for each: ready to start as written, changed (and make the change), or no longer needed. I lift the holds from that list, so give it plainly in your summary, with the order in which they can start and which touch files the battery session is working on. Its list is /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/player-files.md, about 130 files on local branches codex/player-experiences and codex/puddles-wp10 that aren't on main. Read those branches as well as main, since they may already have done part of a package. Mark each package, the review's additions included, as safe to start beside that work or better after it lands.\n\nDeliver:\n1. The adopted north star as docs/plans/NORTH-STAR.md in place of the draft: the release's named places and kept places, their order, the date rechecked, and the decisions still open. The additions don't fit in the eight kept places, so choose what moves to later and give a reason for each move. If the date moves, say so plainly and why.\n2. The vision document, module list and affected plans brought into line, so release work comes first and dropped and reopened packages show as such.\n3. Work packages with full items for the additions, in the modules that own them, and for the draft's five unplanned jobs that Thrum owns. River Bend itself lives in /Users/ryannel/Workspace/valley-showcase, which the owner and their agent build: list what it needs to do there and plan nothing in that repository.\n\nLeave packages that are being built or reviewed as they are. Plan no later work. Don't re-order more than the release needs.",
+      "at": "2026-12-22T19:58:08Z"
     }
   ],
   "planner": {
-    "host": "codex",
-    "at": "2026-12-13T14:48:07Z"
+    "host": "claude",
+    "at": "2026-12-22T19:58:08Z"
   },
   "design_history": [
     {
