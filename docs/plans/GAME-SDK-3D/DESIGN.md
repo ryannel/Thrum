@@ -244,9 +244,11 @@ Each starter is a small, complete game template or example written solely agains
   drives a fixture adventurer up a ladder, through water and onto a ledge with support transitions, hand
   targets and blocked-exit handling in game rules.
 - **One-shot footfall, hit and explosion effects (`WP18`, `E5`).** Connects `GAME-SDK` WP35 and
-  `ANIMATION` WP7 clip marks plus `DYNAMICS-3D` contact/break events to `PARTICLES` (held E3, E4) and
+  `ANIMATION` WP7 clip marks plus `DYNAMICS-3D` contact/break events to `PARTICLES` and
   `AUDIO`, proving each committed event fires its burst and sound once across correction, replay and
-  dropped pictures.
+  dropped pictures. Use [WP3 and WP4](../PARTICLES/DESIGN.md#who-supplies-the-hit) for the visual
+  hit and blast, forwarding the committed identity and geometry unchanged. The rule already applied the
+  impulse. The full SDK package still waits on E3 and E4. The battery uses the engine path directly.
 - **Ragdoll get-up (`WP19`, `H14`) and broken-wall routing (`WP20`, `H25`).** On `ANIMATION` WP16,
   `SIM-3D` WP8 and `DYNAMICS-3D` WP6 and WP12: face-up and face-down recovery gated on support and
   overhead clearance (blocked under a low beam until moved), and breaking a wall so a character walks
@@ -303,7 +305,7 @@ every within-module dependency points earlier in the list, and the five proving 
 | `WP15` | U7 | `WP138` | A game picks a graphics preset the device can afford and shows the choice | `BENCHMARKS:WP6`, `GAME-SDK:WP27` |
 | `WP16` | A4 | `WP133` | An adventurer climbs a ladder, swims and gets back onto a ledge | `ANIMATION:WP20`, `SIM-3D:WP4`, `NAVIGATION:WP4` |
 | `WP17` | G4 | `WP129` | A third-person starter climbs, reaches and turns in a tight place | `WP4`, `WP3`, `ANIMATION:WP20` |
-| `WP18` | E5 | `WP134` | A footfall, a hit and an explosion each fire their effect and sound once | Held `PARTICLES` E3 and E4, `ANIMATION:WP7`, `GAME-SDK:WP35` |
+| `WP18` | E5 | `WP134` | A footfall, a hit and an explosion each fire their effect and sound once | `PARTICLES:WP3`, `PARTICLES:WP4`, later E3 and E4, `ANIMATION:WP7`, `GAME-SDK:WP35` |
 | `WP19` | H14 | `WP139` | A fallen character gets up, face up or face down, once it has room | `ANIMATION:WP16`, `SIM-3D:WP8`, `DYNAMICS-3D:WP6` |
 | `WP20` | H25 | `WP140` | A character walks through a broken wall and round its rubble, and a reloaded save blocks the same way | `DYNAMICS-3D:WP12`, `DYNAMICS-3D:WP6` |
 | `WP21` | I14 | `WP141` | The fixed parts of a small settlement are baked while its trees, sky and weather stay live | `LIGHT-BAKING:WP6`, `BENCHMARKS:WP7`, `WP8` |

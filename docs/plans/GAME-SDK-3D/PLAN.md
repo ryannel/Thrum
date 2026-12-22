@@ -79,7 +79,7 @@ Brief label G4 (was `GAME-SDK` WP129). After `WP4`, `WP3`, `ANIMATION` WP20.
 
 ## WP18 A footfall, a hit and an explosion each fire their effect and sound once
 
-Brief label E5 (was `GAME-SDK` WP134). After held `PARTICLES` E3 and E4, `ANIMATION` WP7, `GAME-SDK` WP35.
+Brief label E5 (was `GAME-SDK` WP134). After `PARTICLES` WP3 and WP4 and later E3 and E4, `ANIMATION` WP7, `GAME-SDK` WP35.
 
 ## WP19 A fallen character gets up, face up or face down, once it has room
 

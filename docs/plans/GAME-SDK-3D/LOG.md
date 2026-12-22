@@ -6,3 +6,4 @@
   2. Added `first_person_template` (`thrum-cli::it`) and a generated-template `thrum check` / `cargo test` run to `WP3.1.check`.
   3. Added `GAME-SDK:WP50` to `WP2.depends_on` and allowed dependency-gated hooks in `save.rs` / `content.rs` (after `WP48`, `WP50`), `Camera3d` / view settlement (after `WP17`) and `template.rs` (after `WP4`).
   4. Took all five suggestions: `WP48` set-aside backup wording (`WP2.1(3)`, `WP2.2`), `C07` cut latching across dropped pictures (`WP4.1(3)`), split `WP1.2`/`WP1.3` with `thrum mcp` `fixed` capture, chapter-append rule in Collision Rule 3, and `ContactKind::Began` / "non-player characters" naming.
+- 2026-12-22 WP18 consumes the visual battery's PARTICLES WP3 and WP4 for hits and blasts. E5 still owns exactly-once SDK delivery with sound. Later E3 and E4 remain prerequisites.

@@ -76,7 +76,7 @@ still consume WP10. Their own schedules are unchanged.
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course |
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
-| 51 | PARTICLES | Spray, splashes and other short-lived particles that water or a game throws into the air, lit by the same sky as everything else and thinned by a quality setting | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start |
+| 51 | PARTICLES | One 3D particle system for spray, splashes, directional sparks and lit blast smoke, with a scene flash on impact | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start, DYNAMICS-3D WP3 for the first strike, DYNAMICS-3D WP4 and WP5 for the stack |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](#river-bend-priority); CONTENT-LOOP WP24 for WP4 |
 | 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17 |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; the lead's lifting of the hold for the adapting exposure and the grade (WP4 to WP6); LIGHTING WP2 for WP6 |
@@ -4467,7 +4467,11 @@ above the default preset, and making it a default is [the owner's](#owner-decisi
 
 ### Build order (track 11)
 
-`PARTICLES` WP1 and `RAY-TRACING` WP8 can start at once, in different crates, beside `WATERS` WP36. Then:
+`PARTICLES` WP1 and `RAY-TRACING` WP8 can start at once, in different crates, beside `WATERS` WP36.
+Within `PARTICLES` the order is **WP1 → WP3 → WP4 → WP2 → WP5**. The visual battery Codex session
+builds WP1, WP3, WP4 and WP5. WP2 is unheld for orchestrate's builders. The two early responses use
+records only, so the session can build both without waiting on the field. Only the final journey needs the
+shared budget. WATERS WP38 can still follow WP1 immediately. WP40 waits for WP2.
 
 | Step | Work package | The owner can see |
 |---|---|---|
@@ -4475,7 +4479,9 @@ above the default preset, and making it a default is [the owner's](#owner-decisi
 | 1 | `PARTICLES` WP1 | A fountain of lit spray on the Mac and in Chrome |
 | 1 | `RAY-TRACING` WP8 | The valley as a reflected ray sees it |
 | 1 | `RAY-TRACING` WP9, beside WP8 | A water scene that can trace rays, with its craft and floats in the structure |
-| 2 | `PARTICLES` WP2 | Spray born from a field, thinned by a budget |
+| 2 | `PARTICLES` WP3 after WP1 and `DYNAMICS-3D` WP3, then WP4 | A struck corner lights its surroundings and throws sparks, then a larger blast leaves lit smoke the camera can enter |
+| 2 | `PARTICLES` WP2 after WP4 | Spray born from a field, thinned by a budget |
+| 3 | `PARTICLES` WP5 after WP2 and `DYNAMICS-3D` WP4 and WP5 | The complete loading ledge journey at different budgets |
 | 2 | `WATERS` WP38, after `PARTICLES` WP1 | A craft that throws spray and a stone that splashes |
 | 3 | `WATERS` WP40, after `PARTICLES` WP2 | Spray off breaking crests and the beach's breaker |
 | 3 | `WATERS` WP39, after `RAY-TRACING` WP8 and WP9 and `PARTICLES` WP1 | Water that reflects by ray on this Mac |
@@ -4511,6 +4517,14 @@ owning module changes and no exact comparison is loosened.
    particles draw that spray at least as well, by WP40's inspection, and not otherwise.
 7. **Reflection by ray** is ruled in track 5: [rulings 14, 15 and 16](#seam-rulings-for-track-5). Ruling 16
    says who gives each contribution of a water scene candidate preparation, without which no ray runs there.
+8. **[The loading ledge](PARTICLES/DESIGN.md#the-loading-ledge)** (22 December). A rule owns the
+   hit, damage, impulse and choice of response. `DYNAMICS-3D` supplies bodies and later the solved
+   contacts. `PARTICLES` WP3 and WP4 turn the committed cause into WP1 records and a bounded flash
+   sampled by the scene source through `SceneSource::sample_local_lights`. Ordinary scene lighting
+   shades nearby surfaces. Smoke reads the same admitted flash. The one after-opaque particle pass
+   handles emission, smoke and depth. No change to C02, C07 or C08. WP5 integrates the solved stack
+   and budget. `GAME-SDK-3D` WP18 owns later delivery with sound across corrections. The 2D
+   equivalents stay in `RENDER-2D`. The two renderers share no particle state.
 
 <a id="interfaces-track-11"></a>
 
@@ -4519,6 +4533,7 @@ owning module changes and no exact comparison is loosened.
 | Interface | Provider → consumers | Defined in |
 |---|---|---|
 | **Particle kinds and births**: a module or a game declares a kind as data when the scene is prepared (how a particle of it moves, looks and takes light, and its capacity), and posts births with the tick: a kind, a stable cause ID, a tick, a place, a velocity, their spreads, a count and an ending level. A provider may instead lend a birth field, a texture of rate and velocity with its mapping to the world, which is sampled on the GPU with nothing read back. A particle's whole life is a function of its birth and its age, so the same births give the same particles on every device. Births over a kind's capacity are refused and counted. Nothing a game reads comes from a particle. A scene that declares no kind is unchanged | `PARTICLES:WP1` (records), `PARTICLES:WP2` (fields) → `WATERS:WP38` and `WP40`; games; later `RIVERS`, `PUDDLES` and the racer. The particle contribution supports candidate preparation ([ruling 16 of track 5](#seam-rulings-for-track-5)) | C02, C06, C07, C08, [PARTICLES](PARTICLES/DESIGN.md#kinds-and-births) |
+| **3D hits and blasts** use an authored selection of kinds and a flash envelope. A committed cause gives identity, tick, world contact, outward normal, blow direction and strength. One scene source samples the flash and posts the births. A game reads neither back | `PARTICLES:WP3` and `WP4` → engine ledge fixture, later `GAME-SDK-3D:WP18` | C02, C07, C08, [PARTICLES](PARTICLES/DESIGN.md#one-cause-through-submission) |
 | **Particle budget**: one quality knob for a scene, from none to full. A lower budget draws a subset of the particles drawn at full and moves no birth; at none no pass is recorded; changing it creates nothing | `PARTICLES:WP2` → the governor, `WATERS`' Thrown water setting, games | C04, [PARTICLES](PARTICLES/DESIGN.md#the-budget) |
 | **Radiance at a hit** | `RAY-TRACING:WP8`, with `RAY-TRACING:WP9` and `PARTICLES:WP1` for candidate preparation in a water scene → `WATERS:WP39` | [Interfaces (track 5)](#interfaces-track-5) |
 
@@ -4530,9 +4545,9 @@ Waiting, each with the module that will own it:
 
 | Piece | Owner when it is planned |
 |---|---|
-| Rain falling in the air and its splashes | Planned in `PUDDLES` `WP10` to `WP13` as stateless sheltered streaks, surface splashes and post-shower canopy drips thinned by a quality knob, keeping `PARTICLES` WP1 on hold ([decisions 27 and 102](#owner-decisions)) |
+| Rain falling in the air and its splashes | Planned in `PUDDLES` `WP10` to `WP13` as stateless sheltered streaks, surface splashes and post-shower canopy drips thinned by a quality knob, independent of `PARTICLES` WP1 ([decisions 27 and 102](#owner-decisions)) |
 | The spray at a waterfall's foot moved onto `PARTICLES`, and mist drifting off a fall | `RIVERS` for the foot; the mist is the weather's ([decision 24](#owner-decisions)) |
-| Dust, sparks and tyre or skid spray | The racer's plan, on `PARTICLES` |
+| Racing dust, sparks and tyre or skid spray | The racer's plan, on `PARTICLES` |
 | Reeds parted by a hull, as an airboat does | `VEGETATION`, reading water's body records |
 | Particles that react after birth: bouncing, pushed by a hull, following a current | `PARTICLES`, as a stepped pool beside its own |
 | Decals, trails and ribbons, the rest of V5 Effects | `PARTICLES` |
@@ -5269,11 +5284,11 @@ queue sets the order. When adding items, put cross-module prerequisites in `depe
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| E1 | Seeded bursts, rates and lifetime curves for sparks, smoke and a fire plume | `PARTICLES` | Left | `PARTICLES` WP1, `PARTICLES` WP2 |
+| E1 | Seeded bursts, rates and lifetime curves for sparks, smoke and a fire plume | `PARTICLES` WP3–WP5 for the hit and blast bursts | Left for general rates, curves and fire | WP1 for bursts, WP2 for the shared budget and full E1 |
 | E2 | Bounded turbulence and vector fields move leaves, dust and insects | `PARTICLES` | Left | E1 (`PARTICLES`, left) |
-| E3 | An impact spawns bounded debris and secondary sparks | `PARTICLES` | Left | E1 (`PARTICLES`, left) |
+| E3 | An impact spawns bounded debris and secondary sparks | `PARTICLES` | Left for reactive children. WP3–WP5 give primary sparks | E1 (`PARTICLES`, left) |
 | E4 | Projectile trails, ribbons and beams | `PARTICLES` | Left | E1 (`PARTICLES`, left) |
-| E5 | A footfall, a hit and an explosion each fire their effect and sound once | `GAME-SDK-3D` WP18 | Heading | E3 (`PARTICLES`, left), E4 (`PARTICLES`, left), `ANIMATION` WP7, `GAME-SDK` WP35 |
+| E5 | A footfall, a hit and an explosion each fire their effect and sound once | `GAME-SDK-3D` WP18 | Heading | `PARTICLES` WP3 and WP4 for hit and blast visuals, E3 (`PARTICLES`, left), E4 (`PARTICLES`, left), `ANIMATION` WP7, `GAME-SDK` WP35 |
 
 **Sound in space.**
 
@@ -5546,14 +5561,14 @@ and each stage is the owner's to start.
 
 ### Left for a later planner (track 15)
 
-Seven outcomes still lack an ID under [ruling 6](#seam-rulings-for-track-15). The lead must
+Seven outcomes still lack an ID for their full scope under [ruling 6](#seam-rulings-for-track-15). The lead must
 clear the affected work with the water, air and weather session before a planner allocates IDs.
 The prerequisites below alone cannot lift a hold.
 
 | Owner | Labels without IDs | Trigger after clearance |
 |---|---|---|
 | `WATERS` | D5, H29 | Attach wet coverage and reflection to T2-CAPTURE WP6. Plan buoyancy after DYNAMICS-3D WP4 and WATERS WP5 |
-| `PARTICLES` | E1–E4 | Plan E1 on WP1 and WP2, then E2, E3 and E4 against that emitter |
+| `PARTICLES` | E1–E4 | Finish E1 on WP1–WP5, reusing the authored bursts. E2, E3 and E4 follow E1. The ledge uses no reactive debris, trails or general event delivery |
 | `ATMOSPHERE` | D7 | Agree the Sun path files and attach caster and depth to T2-CAPTURE WP6's main submission |
 
 L3 already has the held `ATMOSPHERE` WP32 heading. It and `POST-PROCESS` WP4–WP6 still require
@@ -5653,7 +5668,7 @@ For `PUDDLES`, each recorded as an assumption in [its plan](PUDDLES/PLAN.md#open
     left out streaks, splashes, drops on the lens and sound. On 22 December 2026 ("And yes plan the rain work",
     for the visual battery Codex session), `PUDDLES` `WP10` to `WP13` plan unified wind-slanted sheltered
     streaks, surface drop splashes and post-shower canopy and eave drips through stateless schedules thinned
-    by a quality knob (`Off` to `Ultra`), keeping `PARTICLES` WP1 on its creative hold ([decision 102](#owner-decisions)).
+    by a quality knob (`Off` to `Ultra`), independent of `PARTICLES` WP1 ([decision 102](#owner-decisions)).
     Drops on the camera lens and rain sound stay out of `PUDDLES`.
 28. **Connected wind-driven weather: overturned in part on 22 December 2026.** Rain is no longer restricted
     to one uniform vertical rate: `PUDDLES` `WP10` and `WP11` link spatial precipitation flux and 3D drop
@@ -5969,12 +5984,11 @@ For [track 15](#track-15-creative-development-and-first-class-3d-physics), each 
      (waiting on `WATERS:WP36` and `GAME-SDK-3D:WP9`). All six IDs (`PUDDLES:WP10`, `PUDDLES:WP11`,
      `PUDDLES:WP12`, `PUDDLES:WP13`, `PUDDLES:WP14`, `PUDDLES:WP15`) are built by the owner's visual battery
      Codex session, not by orchestrate's builders, and held by the lead for that session.
-102. **`PARTICLES` WP1 creative hold stands for rain streaks, splashes and drips.** Open-air rain streaks,
+102. **Rain streaks, splashes and drips stay independent of particles.** Open-air rain streaks,
      surface drop splashes and falling post-shower canopy/eave drips in `PUDDLES` `WP10` to `WP13` run on
      deterministic world- and moving-receiver-anchored stateless hash schedules thinned by a quality knob
-     (`Off` to `Ultra`), requiring nothing from `PARTICLES`. Only if the owner later wants persistent
-     wind-drifted collision mist or multi-bounce splash spray on `PARTICLES` would lifting the creative hold
-     on `PARTICLES` WP1 be requested.
+     (`Off` to `Ultra`), requiring nothing from `PARTICLES`. Decision 104 supersedes the earlier hold wherever the
+     rain plan mentions it. The rain schedules stay as designed.
 103. **No shared contract change (C02, C08, C09) for connected rain; finite lake and river stage rise stays a
      separate owner call.** True-patch vector flux, 2.5D slanted world and moving-receiver shelter, overland
      kinematic routing (`h_runoff`), conserving canopy interception (`C`) and `step_store`-driven wet footfalls
@@ -5984,6 +5998,11 @@ For [track 15](#track-15-creative-development-and-first-class-3d-physics), each 
      runoff raise finite lake stage and swell downstream rivers, C09 would gain an additive conservative
      heterogeneous domain-edge profile co-planned with `WATERS` and `RIVERS`; no work package in `PUDDLES`
      `WP10` to `WP15` waits on it.
+104. **The owner released PARTICLES WP1 for the visual battery Codex session** on 22 December 2026,
+     “Lift it, for Codex”. That session builds `PARTICLES:WP1` from its approved design and
+     `PARTICLES:WP3`, `PARTICLES:WP4` and `PARTICLES:WP5` for [journey 3](PARTICLES/DESIGN.md#the-loading-ledge).
+     The lead reserves those IDs for the session. `PARTICLES:WP2` remains unheld for orchestrate.
+     This exception to the earlier holds in tracks 14 and 15 covers only this work.
 
 For [track 3](#track-3-2d-and-online-play):
 
@@ -6676,3 +6695,5 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 - 2026-12-22 On the owner's answer "Second module", moved `GAME-SDK`'s twenty-seven later 3D starters, cameras, workflow trials and five proving scenes (former `GAME-SDK` WP121 to WP147) into [`GAME-SDK-3D`](GAME-SDK-3D/DESIGN.md) (row 61, `WP1` to `WP27`), with full items for `WP1` (`H1`), `WP2` (`U3`), `WP3` (`G1`) and `WP4` (`K1`), headings for `WP5` to `WP27`, updated cross-module references in `BENCHMARKS`, `CONTENT-LOOP`, `AUDIO`, `GAME-UI`, `ANIMATION` and track 15's tables, and [seam ruling 9](#seam-rulings-for-track-15) for concurrent `GAME-SDK` and `GAME-SDK-3D` builders sharing `crates/thrum`, `tools/thrum-cli` and `docs/sdk/`. Gave `GAME-SDK` WP35 its items (`WP35.1` to `WP35.7`) in place after WP82, including `Shown<Model>`'s clip-mark words for `ANIMATION` WP7. Ready-for-review `GAME-SDK` WP106, every running builder's work package (`COOKED-DRAW` WP6, `DYNAMICS-3D` WP3, `GAME-SDK` WP99, `LIGHT-BAKING` WP1, `LIGHTING` WP3, `PLAY-REVIEW` WP1, `POST-PROCESS` WP1, `VEGETATION` WP5) and the V1 game's priority are unchanged.
 - 2026-12-22 Planned connected wind-driven weather, moving-boat deck wetting, overland slope runoff, post-shower canopy/eave drips and evolving wet footfalls in [`PUDDLES`](PUDDLES/DESIGN.md) (`WP10` to `WP14` with items, `WP15` as a heading waiting on `WATERS:WP36` and `GAME-SDK-3D:WP9`) from the owner's 22 December commission ("And yes plan the rain work") for the visual test battery's Codex session. All six new work packages (`PUDDLES:WP10` to `PUDDLES:WP15`) are built by that Codex session and held out of orchestrate's builders ([decision 101](#owner-decisions)); `WP11` to `WP14` proceed independently once `WP10` lands. Added [seam rulings 9 to 13 for `PUDDLES`](#seam-rulings-for-puddles), four proposed glossary terms (`canopy drip`, `overland runoff`, `moving receiver`, `wet footfall`), amended owner decisions 27 to 29 and added decisions 101 to 103. Zero shared contracts (`C02`, `C08`, `C09`), zero held modules (`PARTICLES` WP1, `WATERS`, `RIVERS`) and zero running work packages (`COOKED-DRAW` WP6, `DYNAMICS-3D` WP3, `GAME-SDK` WP47, `LIGHT-BAKING` WP2, `LIGHTING` WP3, `PLAY-REVIEW` WP1, `PLAYTEST` WP2, `POST-PROCESS` WP1, `TEST-SUPPORT` WP10, `VEGETATION` WP5, `WATERS` WP36) changed.
 - 2026-12-22 Revised [`DYNAMICS-3D`](DYNAMICS-3D/DESIGN.md) (`WP6`, `WP8`) and [`GAME-SDK`](GAME-SDK/DESIGN.md) (`WP16`) after [`DYNAMICS-3D`'s design review](../../.orchestrate/evidence/DYNAMICS-3D/design-review.md): unified `Body3d` control-prediction refusal on `T0241`, scoped `DYNAMICS-3D` WP6's public-SDK floor contact proof to `Body3d::fixed()` with unit-tested `ContactPartner::LevelPiece` -> `Contact3d { b: None }` translation, sequenced `GAME-SDK` WP16 after `DYNAMICS-3D:WP6` to reuse `Collider3d` (`.turned`, `::compound`, `.sensor()`) and wire `Level3d`'s `FixedLevel` and stable `LevelPiece` IDs (plus `LevelMut3d::remove` sleeping-island wake) into `physics3d::step`, and settled `Copy` inline caps on `Collider3d::compound` and `Body3d::applied_forces()`, five-kind `Joint3d` limit readers/mutators, and `#[derive(Settings)]` on `examples/workshop-3d`. Every running builder's work package (`ANIMATION` WP13, `GAME-SDK` WP100, `LIGHT-BAKING` WP3, `LIGHTING` WP4, `PLAY-REVIEW` WP1, `POST-PROCESS` WP1, `RENDER-2D` WP17, `VEGETATION` WP5) is untouched.
+
+- 2026-12-22 [Decision 104](#owner-decisions) assigns the approved PARTICLES WP1 and the new [ledge responses](PARTICLES/DESIGN.md#the-loading-ledge) to the visual battery Codex session. WP3 and WP4 precede the unheld WP2. WP5 joins the real stack to the budget. The remaining E1 and E3 scope and GAME-SDK-3D WP18 stay in track 15.
