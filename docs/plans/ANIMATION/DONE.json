@@ -778,8 +778,8 @@
           "statement": "In the clearing, on the Mac, the rig rises from a chair, takes two steps and looks at a marker, with the source's joint samples drawn as points in the same frames.",
           "inspect": "From a T2 `fixed` sequence of the rise, the two steps and the gaze, seen from the side and from three-quarters front, with the sample points on: 1. Seen whole, is it one body doing what the points do, with no limb, hand or head out of place at any frame? 2. Do the points sit on their joints through the rise and both steps? 3. Does each foot stay where it was put down until it lifts? 4. Does the body cover the ground the feet step over, once? 5. Does the head turn to the marker without the neck twisting past what the source shows? 6. Is the skin free of collapsed or spiking vertices at the shoulders, hips and knees?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ANIMATION/WP13/WP13.3.md; .orchestrate/evidence/ANIMATION/WP13/joint-and-foot-probe.log; .orchestrate/evidence/ANIMATION/WP13/mac-metal/ (3b7ecd27c)",
           "verdict": "fail",
           "review": ".orchestrate/evidence/ANIMATION/WP13-review.md"
         }
