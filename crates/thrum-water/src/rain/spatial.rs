@@ -137,8 +137,8 @@ const SHUTTER: f64 = 1.0 / 60.0;
 const SPLASH_SEGMENTS: u32 = 5;
 const EVENT_LIMIT: usize = 2 * Bands::NEAR_LIMIT;
 
-// Each bin supplies two samples in the inner air volume and one in the
-// distant sheet. Keep the bins fixed as intensity changes so a stronger
+// Each bin supplies two samples in the inner air volume, one in the
+// distant sheet and one on the surface. Keep bins fixed so a stronger
 // shower adds drops without relocating those already falling. Only
 // coarsen for schedules beyond the normal 256 drops per m² per second.
 #[expect(
@@ -149,20 +149,22 @@ const EVENT_LIMIT: usize = 2 * Bands::NEAR_LIMIT;
 fn residual_bins(peak: f32) -> (u32, f32) {
     let bins = (peak * 64.0).ceil().min(16_384.0);
     let step = (peak / 16_384.0).max(1.0 / 64.0);
-    (3 * bins as u32, step)
+    (4 * bins as u32, step)
 }
 
 #[test]
-fn air_bins_cover_the_peak_once_from_onset_to_saturation() {
+fn rain_bins_cover_air_and_surface_from_onset_to_saturation() {
     for peak in [0.0, 0.0001, 0.9, 8.0, 64.0, 145.8, 256.0, 512.0] {
         let (instances, step) = residual_bins(peak);
-        assert_eq!(instances % 3, 0);
+        assert_eq!(instances % 4, 0);
         assert_eq!(instances == 0, peak == 0.0);
-        let bins = f32::from(u16::try_from(instances / 3).unwrap());
+        let bins = f32::from(u16::try_from(instances / 4).unwrap());
         assert!(bins <= 16_384.0);
         assert!((bins - 1.0) * step < peak && peak <= bins * step);
         if peak <= 256.0 {
             assert!((step - 1.0 / 64.0).abs() < f32::EPSILON);
+            // Sixteen contacts per second per bin spread over 32 × 32 m.
+            assert!((bins * 16.0 / (32.0 * 32.0) - peak).abs() < step);
         }
     }
 }

@@ -124,6 +124,46 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     return bead_vertex;
 }
 
+// Distant streaks sparsely sample the volume. Count their contacts on
+// the receiving surface instead, where foreshortening concentrates many
+// more hits per pixel. One 1/64-rate bin supplies sixteen births per second
+// over 1024 m². Stagger them, anchor them to the world and fade before wrap.
+fn rain_surface_spray(rain: RainSurface, vertex: u32, bin: u32) -> RainStreakVertex {
+    let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
+    let phase = rain.streak.y * 16.0 + streak_hash(bin * 5u + 17u);
+    let age = fract(phase) * 0.0625;
+    let seed = bin * 1597u + u32(floor(phase)) * 8663u;
+    let cell = 32.0;
+    let place = vec2(streak_hash(seed), streak_hash(seed + 1u));
+    let centre = rain.local_field.xy + 0.5 * rain.local_field.z;
+    let p = cell * (place + round(centre / cell - place));
+    let fade = 1.0 - smoothstep(9.0, 15.95, length(p - centre));
+    if fade <= 0.001 { return blank; }
+    let tile = rain_tile(rain, p);
+    let rate = (f32(bin) + streak_hash(seed + 2u)) * rain.streak.x;
+    if rate >= rain_remaining(rain, p, tile.x * tile.y) { return blank; }
+    let base = vec3(p.x, tile.z, p.y);
+    let clip = view.view_proj * vec4(base, 1.0);
+    if clip.w <= 0.1 || any(abs(clip.xy) > vec2(clip.w * 1.05 + 0.18)) { return blank; }
+
+    // One unresolved jet on the same short arc as the close spray.
+    let size = streak_hash(seed + 3u);
+    let lift = mix(0.48, 1.08, size);
+    let along = rain.streak.zw * (0.25 / max(0.1, rain.wind.z));
+    let angle = 6.2831853 * streak_hash(seed + 4u);
+    let side = along + 0.22 * vec2(cos(angle), sin(angle));
+    let launch = vec3(side.x, lift, side.y);
+    let g = vec3(0.0, -4.905, 0.0);
+    let t0 = max(0.0, age - 0.014);
+    let tip = base + (launch + g * age) * age;
+    let tail = base + (launch + g * t0) * t0;
+    let opacity = fade * mix(0.38, 0.94, size) * (1.0 - smoothstep(0.028, 0.0625, age));
+    var jet = streak_segment(rain.weather_size.zw, vertex, tip, tail, opacity,
+        mix(0.0065, 0.015, size), rain.wind.w * 0.32);
+    jet.lip = -1.0;
+    return jet;
+}
+
 @vertex fn rain_streak_vertex(
     @builtin(vertex_index) vertex: u32,
     @builtin(instance_index) instance: u32,
@@ -134,6 +174,10 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
         return rain_contact(rain, vertex, instance - u32(rain.events.y));
     }
     let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0), 0.0);
+    if spatial {
+        let start = 3u * (u32(rain.events.y) / 4u);
+        if instance >= start { return rain_surface_spray(rain, vertex, instance - start); }
+    }
     let intensity = rain.streak.x;
     if !spatial && intensity <= 0.0 {
         return blank;
