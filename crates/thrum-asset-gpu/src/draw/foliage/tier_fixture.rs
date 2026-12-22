@@ -19,14 +19,9 @@ impl Ladder {
         Self { index, tiers }
     }
 
-    /// One view's frame. The projected heights live as long as the test.
+    /// One view's frame, evaluated on demand from `radial`.
     pub(super) fn frame(&self, radial: Option<RadialView>) -> TierFrame<'_> {
-        let mut proj = Vec::new();
-        self.index.project(radial, &mut proj);
-        TierFrame {
-            index: &self.index,
-            proj: Vec::leak(proj),
-        }
+        TierFrame::from_view(&self.index, radial)
     }
 }
 

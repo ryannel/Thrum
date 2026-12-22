@@ -172,9 +172,9 @@ impl Stand {
         coarse: bool,
     ) -> super::impostor::ImpostorRole {
         let plant = self.ladder.tiers[2 * 3 + IMPOSTOR][i];
-        let cover = v.tiers.cover(plant, was_active);
+        let (px, cover) = v.tiers.cover_and_px(plant, was_active);
         impostor_role(
-            (!v.tiers.proj[plant.slot as usize].is_nan()).then_some(cover),
+            (!px.is_nan()).then_some(cover),
             true,
             coarse,
         )
@@ -543,7 +543,7 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
         let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
         let frame = TierFrame {
             index: &tiers.ladder.index,
-            proj: &[px; 3],
+            proj: super::select::TierProj::Slice(&[px; 3]),
         };
         for was in [false, true] {
             let admitted = |tier: usize| frame.cover(tiers.ladder.tiers[tier][0], was).admitted;
@@ -583,7 +583,7 @@ fn foliage_radial_canopy_casters_refuse_invalid_inputs_and_admit_the_eye_sphere_
     let tiers = Stand::new(vec![tree(1, [0.0; 3])]);
     let frame = TierFrame {
         index: &tiers.ladder.index,
-        proj: &[f32::NAN; 3],
+        proj: super::select::TierProj::Slice(&[f32::NAN; 3]),
     };
     for tier in [FULL, REDUCED, IMPOSTOR] {
         assert!(!frame.cover(tiers.ladder.tiers[tier][0], true).admitted);

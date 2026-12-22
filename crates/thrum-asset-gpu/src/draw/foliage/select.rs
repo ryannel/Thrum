@@ -14,7 +14,7 @@ use thrum_render::contribution::{
 };
 
 use super::{Caster, Instance, caster_runs, geometry_casts};
-use crate::foliage::{Cover, FoliageInstance, PlantTier, TierIndex, foliage_cull_volume};
+use crate::foliage::{Cover, FoliageInstance, PlantTier, RadialView, TierIndex, foliage_cull_volume};
 
 /// The main view's culling volume: its unjittered clip volume, padded for its render extent.
 pub(in crate::draw) fn main_cull(frame: &ContributionFrame) -> [[f32; 4]; 4] {
@@ -67,23 +67,58 @@ pub(super) struct BandedPlants<'a> {
     pub(super) casts_shadows: bool,
 }
 
+/// Source of projected heights for one view: either on-demand from a [`RadialView`] (O(1) per
+/// visited plant, zero full-stand scan) or a precomputed slice (for existing unit tests).
+#[derive(Clone, Copy)]
+pub(in crate::draw) enum TierProj<'a> {
+    View(Option<RadialView>),
+    Slice(&'a [f32]),
+}
+
 /// This frame's projected heights of every tiered plant in one view.
 #[derive(Clone, Copy)]
 pub(in crate::draw) struct TierFrame<'a> {
     pub(in crate::draw) index: &'a TierIndex,
-    /// One projected height per plant ID, from [`TierIndex::project`].
-    pub(in crate::draw) proj: &'a [f32],
+    /// Projected height source for this view.
+    pub(in crate::draw) proj: TierProj<'a>,
 }
 
-impl TierFrame<'_> {
+impl<'a> TierFrame<'a> {
+    pub(in crate::draw) fn from_view(index: &'a TierIndex, view: Option<RadialView>) -> Self {
+        Self {
+            index,
+            proj: TierProj::View(view),
+        }
+    }
+
+    pub(in crate::draw) fn radial_view(self) -> Option<RadialView> {
+        match self.proj {
+            TierProj::View(view) => view,
+            TierProj::Slice(_) => None,
+        }
+    }
+
     pub(in crate::draw) fn cover(self, plant: PlantTier, was_active: bool) -> Cover {
-        self.index.cover(self.proj, plant, was_active)
+        match self.proj {
+            TierProj::View(view) => self.index.cover_for_view(view, plant, was_active).1,
+            TierProj::Slice(slice) => self.index.cover(slice, plant, was_active),
+        }
+    }
+
+    pub(in crate::draw) fn cover_and_px(self, plant: PlantTier, was_active: bool) -> (f32, Cover) {
+        match self.proj {
+            TierProj::View(view) => self.index.cover_for_view(view, plant, was_active),
+            TierProj::Slice(slice) => {
+                let px = slice.get(plant.slot as usize).copied().unwrap_or(f32::NAN);
+                (px, self.index.cover(slice, plant, was_active))
+            }
+        }
     }
 }
 
 /// One requested view as staging sees it.
 #[derive(Clone, Copy)]
-pub(super) struct StageView<'a> {
+pub(in crate::draw) struct StageView<'a> {
     /// The padded unjittered culling volume ([`foliage_cull_volume`]).
     pub(super) cull: [[f32; 4]; 4],
     /// Projected sizes for admission, coverage and root-sink.
@@ -167,7 +202,7 @@ impl StageView<'_> {
         self.bypass_culling || cell.is_none_or(|bounds| bounds.overlaps_clip(self.cull))
     }
 
-    fn sees(self, plant_box: Option<ShadowBounds>) -> bool {
+    pub(super) fn sees(self, plant_box: Option<ShadowBounds>) -> bool {
         self.bypass_culling || plant_box.is_none_or(|b| b.overlaps_clip(self.cull))
     }
 }

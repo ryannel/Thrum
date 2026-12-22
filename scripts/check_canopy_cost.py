@@ -15,7 +15,18 @@ FAMILY_PIN = f'{ASSETS}/forest-family-source/family-pins.json'
 PLANTINGS = f'{ASSETS}/vegetation/plantings.json'
 EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP1/production-stand/stand.json')
 RIDGE_EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP2/ridge.json')
+STAGING_EVIDENCE = Path('.orchestrate/evidence/VEGETATION/WP5/staging.json')
 RIDGE_WORKLOADS = ('inside-stand', 'crossover', 'grazing-ridge', 'reflected-basin')
+STAGING_RIDGE_TAKES = (*RIDGE_WORKLOADS, 'ridge-walk')
+STAGING_FOREST_ARMS = ('forest-reduced', 'forest-full')
+STAGING_PHASES = ('held', 'travelling', 'off-trail', 'return')
+STAGING_REQUIRED_KEYS = (
+    'plants_tested', 'placements_derived', 'instance_buffer_writes', 'instance_bytes_written',
+    'staging_cpu_ns', 'groups_visited', 'distinct_entries_visited', 'main_entry_visits',
+    'secondary_entry_visits', 'sun_entry_visits', 'history_entry_visits',
+    'comparison_entry_visits', 'bind_cpu_ns', 'prepared_bytes', 'index_bytes',
+    'peak_scratch_bytes', 'gpu_instance_buffer_bytes',
+)
 BASIN_LEVEL_M = 1.44
 # The walking fixture records the full ten-cascade Sun graph, with three extra
 # outline samples on each of the first three cascades and both height passes.
@@ -347,17 +358,217 @@ def validate_ridge(record):
         print(json.dumps({'target': target, 'ridge': summary}))
 
 
+def _check_staging_arm(arm, target, expected_root, label):
+    if not isinstance(arm, dict):
+        raise ValueError(f'{label}: missing arm record')
+    hardware(arm['adapter'], target)
+    if (arm.get('viewport') != [1280, 720]
+            or not digest(arm.get('source_revision'), 40)
+            or not digest(arm.get('binary_sha256'), 64)
+            or arm.get('cooked_root') != expected_root
+            or arm.get('capture_enabled') is not False
+            or not isinstance(arm.get('load_1m'), list)
+            or len(arm['load_1m']) != 2
+            or any(not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0
+                   for v in arm['load_1m'])
+            or not isinstance(arm.get('frames'), int) or arm['frames'] < 20
+            or not isinstance(arm.get('whole_ms'), (int, float))
+            or not math.isfinite(arm['whole_ms']) or arm['whole_ms'] <= 0):
+        raise ValueError(f'{label}: invalid capture-off metadata, load or timing')
+    draws = arm.get('draws')
+    if not isinstance(draws, dict):
+        raise ValueError(f'{label}: missing draws')
+    staging = draws.get('staging')
+    if not isinstance(staging, dict):
+        raise ValueError(f'{label}: missing draws.staging')
+    for k in STAGING_REQUIRED_KEYS:
+        val = staging.get(k)
+        if not isinstance(val, int) or val < 0:
+            raise ValueError(f'{label}: missing or invalid staging field {k}')
+    if not isinstance(draws.get('secondary_views'), list):
+        raise ValueError(f'{label}: missing secondary_views')
+    return staging
+
+
+def _sec_instances(draws):
+    return sum(v.get('instances', 0) for v in draws.get('secondary_views', []))
+
+
+def validate_staging(record):
+    if record.get('viewport') != [1280, 720]:
+        raise ValueError('staging record must be 1280x720')
+    sides = record.get('sides')
+    off_all = record.get('off')
+    if not isinstance(sides, dict) or set(sides) != {'before', 'after'}:
+        raise ValueError('staging record must contain both before and after sides')
+    if not isinstance(off_all, dict) or set(off_all) != set(TARGETS):
+        raise ValueError('staging record must contain off controls for both targets')
+    family_pins = pinned_family_publications()
+
+    forest_meta = record.get('forest_meta')
+    if (not isinstance(forest_meta, dict)
+            or not isinstance(forest_meta.get('full_distinct_sites'), int)
+            or forest_meta['full_distinct_sites'] < 126_041
+            or not isinstance(forest_meta.get('full_tier_entries'), int)
+            or forest_meta['full_tier_entries'] < 355_630):
+        raise ValueError('forest_meta must record >= 126,041 distinct sites and >= 355,630 tier entries')
+
+    for side in ('before', 'after'):
+        if not isinstance(sides[side], dict) or set(sides[side]) != set(TARGETS):
+            raise ValueError(f'side {side} must cover both targets')
+
+    for target in TARGETS:
+        expected_root = family_pins[target]
+        off_target = off_all[target]
+        required_off = set(STAGING_RIDGE_TAKES) | {'forest'}
+        if not isinstance(off_target, dict) or not required_off.issubset(off_target):
+            raise ValueError(f'{target}: missing off timing controls')
+        for k in required_off:
+            off_arm = off_target[k]
+            if not isinstance(off_arm.get('whole_ms'), (int, float)) or off_arm['whole_ms'] <= 0:
+                raise ValueError(f'{target}/off/{k}: invalid whole_ms')
+
+        before_t = sides['before'][target]
+        after_t = sides['after'][target]
+        if before_t.get('revision') == after_t.get('revision'):
+            raise ValueError(f'{target}: before and after must name distinct revisions')
+
+        # WP5.2: five ridge takes (four held + moving ridge-walk)
+        ridge_summary = {}
+        for take in STAGING_RIDGE_TAKES:
+            b_arm = before_t.get('ridge', {}).get(take)
+            a_arm = after_t.get('ridge', {}).get(take)
+            b_st = _check_staging_arm(b_arm, target, expected_root, f'before/{target}/ridge/{take}')
+            a_st = _check_staging_arm(a_arm, target, expected_root, f'after/{target}/ridge/{take}')
+
+            if a_st['placements_derived'] != 0:
+                raise ValueError(f'after/{target}/ridge/{take}: derived {a_st["placements_derived"]} placements')
+
+            if take == 'ridge-walk':
+                b_mv = b_arm.get('moving_summary')
+                a_mv = a_arm.get('moving_summary')
+                if not isinstance(b_mv, dict) or not isinstance(a_mv, dict):
+                    raise ValueError(f'{target}/ridge-walk: missing moving_summary')
+                if a_mv['placements_derived']['max'] != 0:
+                    raise ValueError(f'after/{target}/ridge-walk: derived placements in moving take')
+                if a_mv['instance_bytes_written']['mean'] > b_mv['instance_bytes_written']['mean']:
+                    raise ValueError(
+                        f'after/{target}/ridge-walk wrote more bytes/frame than before '
+                        f'({a_mv["instance_bytes_written"]["mean"]:.1f} > {b_mv["instance_bytes_written"]["mean"]:.1f})'
+                    )
+            else:
+                if a_st['instance_bytes_written'] > b_st['instance_bytes_written']:
+                    raise ValueError(
+                        f'after/{target}/ridge/{take} wrote more bytes than before '
+                        f'({a_st["instance_bytes_written"]} > {b_st["instance_bytes_written"]})'
+                    )
+                if a_st['instance_bytes_written'] != 0 or a_st['plants_tested'] != 0:
+                    raise ValueError(
+                        f'after/{target}/ridge/{take} settled held view must do 0 writes and 0 visits '
+                        f'(writes={a_st["instance_buffer_writes"]}, visits={a_st["plants_tested"]})'
+                    )
+                for field in ('instances', 'impostor_instances', 'sun_casters'):
+                    if a_arm['draws'].get(field) != b_arm['draws'].get(field):
+                        raise ValueError(
+                            f'{target}/ridge/{take}: held {field} changed '
+                            f'({b_arm["draws"].get(field)} -> {a_arm["draws"].get(field)})'
+                        )
+                if _sec_instances(a_arm['draws']) != _sec_instances(b_arm['draws']):
+                    raise ValueError(
+                        f'{target}/ridge/{take}: held secondary instances changed '
+                        f'({_sec_instances(b_arm["draws"])} -> {_sec_instances(a_arm["draws"])})'
+                    )
+
+            off_ms = off_target[take]['whole_ms']
+            for side_name, arm in (('before', b_arm), ('after', a_arm)):
+                if arm['whole_ms'] > max(1000 / 30, off_ms * 3.0):
+                    raise ValueError(
+                        f'{side_name}/{target}/ridge/{take} collapsed '
+                        f'({arm["whole_ms"]:.2f} ms vs {off_ms:.2f} ms off)'
+                    )
+            ridge_summary[take] = {
+                'before_whole_ms': round(b_arm['whole_ms'], 2),
+                'after_whole_ms': round(a_arm['whole_ms'], 2),
+                'off_whole_ms': round(off_ms, 2),
+                'before_bytes': b_st['instance_bytes_written'],
+                'after_bytes': a_st['instance_bytes_written'],
+                'before_visits': b_st['plants_tested'],
+                'after_visits': a_st['plants_tested'],
+            }
+
+        # WP5.3: generated forest (reduced vs full)
+        forest_summary = {}
+        off_forest_ms = off_target['forest']['whole_ms']
+        for arm_name in STAGING_FOREST_ARMS:
+            b_arm = before_t.get('forest', {}).get(arm_name)
+            a_arm = after_t.get('forest', {}).get(arm_name)
+            _check_staging_arm(b_arm, target, expected_root, f'before/{target}/forest/{arm_name}')
+            _check_staging_arm(a_arm, target, expected_root, f'after/{target}/forest/{arm_name}')
+            b_ph = b_arm.get('phases')
+            a_ph = a_arm.get('phases')
+            if not isinstance(b_ph, dict) or not isinstance(a_ph, dict):
+                raise ValueError(f'{target}/forest/{arm_name}: missing phases')
+            for ph in STAGING_PHASES:
+                if ph not in b_ph or ph not in a_ph:
+                    raise ValueError(f'{target}/forest/{arm_name}: missing phase {ph}')
+            if a_arm['moving_summary']['placements_derived']['max'] != 0:
+                raise ValueError(f'after/{target}/forest/{arm_name}: derived placements')
+            if a_arm['moving_summary']['instance_bytes_written']['mean'] > b_arm['moving_summary']['instance_bytes_written']['mean']:
+                raise ValueError(f'after/{target}/forest/{arm_name}: extra uploads over baseline')
+            for settled_key in ('held_settled', 'return_settled'):
+                st_phase = a_ph.get(settled_key)
+                if not isinstance(st_phase, dict):
+                    raise ValueError(f'after/{target}/forest/{arm_name}: missing {settled_key}')
+                if st_phase['plants_tested']['min'] != 0 or st_phase['distinct_entries_visited']['min'] != 0:
+                    raise ValueError(
+                        f'after/{target}/forest/{arm_name}/{settled_key}: settled repeated frame visited entries '
+                        f'(min plants_tested={st_phase["plants_tested"]["min"]})'
+                    )
+            if a_ph['off-trail']['instances']['max'] <= 0:
+                raise ValueError(f'after/{target}/forest/{arm_name}: off-trail phase drew no near detail')
+            if a_arm['whole_ms'] > max(1000 / 30, off_forest_ms * 3.0):
+                raise ValueError(
+                    f'after/{target}/forest/{arm_name} collapsed '
+                    f'({a_arm["whole_ms"]:.2f} ms vs {off_forest_ms:.2f} ms off)'
+                )
+            forest_summary[arm_name] = {
+                'before_whole_ms': round(b_arm['whole_ms'], 2),
+                'after_whole_ms': round(a_arm['whole_ms'], 2),
+                'off_whole_ms': round(off_forest_ms, 2),
+                'before_travelling_visits': round(b_ph['travelling']['distinct_entries_visited']['median'], 1),
+                'after_travelling_visits': round(a_ph['travelling']['distinct_entries_visited']['median'], 1),
+                'after_held_settled_min_visits': a_ph['held_settled']['plants_tested']['min'],
+            }
+
+        # Full case must visit strictly fewer distinct entries than the stand contains, and
+        # remote cells must not inflate visits during local motion.
+        a_red_trav = after_t['forest']['forest-reduced']['phases']['travelling']['distinct_entries_visited']['median']
+        a_full_trav = after_t['forest']['forest-full']['phases']['travelling']['distinct_entries_visited']['median']
+        if a_full_trav >= forest_meta['full_tier_entries']:
+            raise ValueError(f'after/{target}/forest-full visited all stand entries ({a_full_trav})')
+        if a_full_trav > a_red_trav * 1.15 + 64:
+            raise ValueError(
+                f'after/{target}/forest-full remote cells inflated travelling visits '
+                f'({a_full_trav:.1f} vs reduced {a_red_trav:.1f})'
+            )
+
+        print(json.dumps({'target': target, 'ridge': ridge_summary, 'forest': forest_summary}))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=['stand', 'ridge'])
+    parser.add_argument('case', choices=['stand', 'ridge', 'staging'])
     parser.add_argument('--record', type=Path, default=None)
     args = parser.parse_args()
-    record_path = args.record or (EVIDENCE if args.case == 'stand' else RIDGE_EVIDENCE)
+    default_map = {'stand': EVIDENCE, 'ridge': RIDGE_EVIDENCE, 'staging': STAGING_EVIDENCE}
+    record_path = args.record or default_map[args.case]
     try:
         data = json.loads(record_path.read_text())
         if args.case == 'stand':
             validate(data, record_path.parent)
-        else:
+        elif args.case == 'ridge':
             validate_ridge(data)
+        else:
+            validate_staging(data)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         parser.exit(1, f'{args.case} comparison refused: {error}\n')

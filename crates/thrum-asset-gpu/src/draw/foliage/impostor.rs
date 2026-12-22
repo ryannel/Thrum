@@ -17,7 +17,7 @@ use super::History;
 use crate::draw::{Pipelines as CookedPipelines, caster_depth};
 use crate::foliage::{
     Cover, CrownImpostorBatch, CrownViewTable, FoliageInstance, FoliageViewDraws, MAX_CROWN_VIEWS,
-    PlantTier, TierIndex, plant_phase, select_octahedral_triangle, wind_displacement_bound,
+    PlantTier, TierIndex, wind_displacement_bound,
 };
 
 const IMPOSTOR_WGSL: &str = include_str!("impostor.wgsl");
@@ -77,15 +77,40 @@ struct ImpostorTableGpu {
 }
 
 #[repr(C)]
-#[derive(Clone, Copy, Pod, Zeroable)]
-struct ImpostorInstanceGpu {
-    model0: [f32; 4],
-    model1: [f32; 4],
-    model2: [f32; 4],
-    model3: [f32; 4],
-    phase_flags: [f32; 4],
-    view_indices: [u32; 4],
-    view_weights: [f32; 4],
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
+pub(in crate::draw) struct ImpostorInstanceGpu {
+    pub(in crate::draw) model0: [f32; 4],
+    pub(in crate::draw) model1: [f32; 4],
+    pub(in crate::draw) model2: [f32; 4],
+    pub(in crate::draw) model3: [f32; 4],
+    pub(in crate::draw) phase_flags: [f32; 4],
+    pub(in crate::draw) view_indices: [u32; 4],
+    pub(in crate::draw) view_weights: [f32; 4],
+}
+
+impl ImpostorInstanceGpu {
+    pub(in crate::draw) fn from_prepared(
+        plant: &super::spatial::PreparedPlant,
+        tri: [u32; 3],
+        weights: [f32; 3],
+        history_valid: bool,
+        cover: Cover,
+    ) -> Self {
+        Self {
+            model0: plant.model[0],
+            model1: plant.model[1],
+            model2: plant.model[2],
+            model3: plant.model[3],
+            phase_flags: [
+                plant.phase,
+                f32::from(u8::from(history_valid)),
+                ALPHA_CUTOFF,
+                plant.scale,
+            ],
+            view_indices: [tri[0], tri[1], tri[2], pack_cover(cover)],
+            view_weights: [weights[0], weights[1], weights[2], 0.0],
+        }
+    }
 }
 
 const INSTANCE_STRIDE: u64 = size_of::<ImpostorInstanceGpu>() as u64;
@@ -399,16 +424,25 @@ impl ImpostorPipelines {
 
         let half_extent = batch.view_table.max_half_extent_m();
         let mut rest_bounds: Option<ShadowBounds> = None;
-        let mut plant_boxes = Vec::with_capacity(batch.instances.len());
+        let mut prepared = Vec::with_capacity(batch.instances.len());
         for plant in &batch.instances {
             let b = impostor_rest_box(plant, batch.view_table.pivot_m, half_extent)
                 .expect("finite impostor bounds");
             rest_bounds = Some(rest_bounds.map_or(b, |cur| cur.union(b)));
-            plant_boxes.push(b);
+            prepared.push(super::spatial::PreparedPlant::impostor(
+                plant,
+                batch.view_table.pivot_m,
+                b,
+            ));
         }
 
-        let count = batch.instances.len();
         let sec_len = self.secondary.len();
+        let stage = super::stage_state::ImpostorStageState::new(
+            prepared,
+            Arc::clone(&batch.view_table),
+            batch.casts_shadows,
+            sec_len,
+        );
 
         BoundImpostorBatch {
             forward,
@@ -419,9 +453,7 @@ impl ImpostorPipelines {
             secondary_instances: secondary_buffers,
             view_table: Arc::clone(&batch.view_table),
             plants: batch.instances.clone(),
-            tiers: Vec::new(),
-            geometry_casts_plant: Vec::new(),
-            plant_boxes,
+            stage: RefCell::new(stage),
             rest_bounds,
             max_proj_px: batch.max_proj_px,
             hysteresis_px: batch.hysteresis_px,
@@ -435,16 +467,11 @@ impl ImpostorPipelines {
             main_whole_drops: Cell::new(0),
             sun_double_casts: Cell::new(0),
             shadow_count: Cell::new(0),
-            shadow_boxes: RefCell::new(Vec::new()),
             coarse_for_geometry: Cell::new(false),
             secondary_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
             secondary_transitions: (0..sec_len).map(|_| Cell::new(0)).collect(),
             pending_history: Cell::new(None),
             retained_history: Cell::new(None),
-            main_retained_active: RefCell::new(super::PlantHistory::new(count)),
-            main_pending_active: RefCell::new(super::PlantHistory::new(count)),
-            secondary_retained_active: RefCell::new(vec![vec![false; count]; sec_len]),
-            secondary_pending_active: RefCell::new(vec![vec![false; count]; sec_len]),
             active_bounds: Cell::new(rest_bounds),
         }
     }
@@ -506,9 +533,10 @@ impl ImpostorPipelines {
         // A geometry-band crown casts here only in a main Sun layer too coarse for its geometry.
         // Where its geometry also casts into this layer, the impostor dissolves with it.
         let main = cascade.filter(|_| secondary.is_none());
-        let casters = batch.shadow_boxes.borrow();
+        let stage = batch.stage.borrow();
+        let casters = &stage.shadow_boxes;
         let runs = [false, true].map(|dissolving| {
-            super::caster_runs(&casters, count, |caster: ImpostorCaster| {
+            super::caster_runs(casters, count, |caster: ImpostorCaster| {
                 let drawn = main.map_or(!caster.coarse, |cascade| {
                     caster.caster.reaches(&cascade)
                         && (!caster.coarse
@@ -571,11 +599,11 @@ impl ImpostorPipelines {
 /// One staged impostor Sun caster.
 #[derive(Clone, Copy)]
 pub(in crate::draw) struct ImpostorCaster {
-    caster: super::Caster,
+    pub(in crate::draw) caster: super::Caster,
     /// Stands in for a geometry-band crown in the coarse Sun layers only.
-    coarse: bool,
+    pub(in crate::draw) coarse: bool,
     /// A shadow-casting geometry tier of the plant dissolves with this impostor.
-    partner: bool,
+    pub(in crate::draw) partner: bool,
 }
 
 /// What an impostor batch does with one plant in one main-view frame.
@@ -638,11 +666,8 @@ pub(in crate::draw) struct BoundImpostorBatch {
     secondary_instances: Vec<wgpu::Buffer>,
     view_table: Arc<CrownViewTable>,
     plants: Vec<FoliageInstance>,
-    /// Each plant's tier in the publication's [`TierIndex`].
-    tiers: Vec<PlantTier>,
-    /// A shadow-casting geometry tier of this plant dissolves with it in the Sun layers.
-    geometry_casts_plant: Vec<bool>,
-    plant_boxes: Vec<ShadowBounds>,
+    /// Prepared placements, spatial index, sparse history and buffer dirty-check state (WP5).
+    stage: RefCell<super::stage_state::ImpostorStageState>,
     rest_bounds: Option<ShadowBounds>,
     max_proj_px: f32,
     hysteresis_px: f32,
@@ -659,18 +684,12 @@ pub(in crate::draw) struct BoundImpostorBatch {
     /// layer rule also casts the plant: a double cast, zero by construction (WP20 audit).
     sun_double_casts: Cell<u64>,
     shadow_count: Cell<u32>,
-    /// Each staged Sun caster, parallel to `shadow_instances`.
-    shadow_boxes: RefCell<Vec<ImpostorCaster>>,
     /// Geometry batches over these same plants hand their coarse Sun layers to this batch.
     coarse_for_geometry: Cell<bool>,
     secondary_counts: Vec<Cell<u32>>,
     secondary_transitions: Vec<Cell<u64>>,
     pending_history: Cell<Option<History>>,
     retained_history: Cell<Option<History>>,
-    main_retained_active: RefCell<super::PlantHistory>,
-    main_pending_active: RefCell<super::PlantHistory>,
-    secondary_retained_active: RefCell<Vec<Vec<bool>>>,
-    secondary_pending_active: RefCell<Vec<Vec<bool>>>,
     active_bounds: Cell<Option<ShadowBounds>>,
 }
 
@@ -697,51 +716,27 @@ impl BoundImpostorBatch {
         index: &TierIndex,
         geometry_casters: &std::collections::HashSet<u64>,
     ) {
-        self.geometry_casts_plant = self
+        let geometry_casts_plant = self
             .plants
             .iter()
             .zip(&tiers)
             .map(|(plant, &tier)| index.shared(tier) && geometry_casters.contains(&plant.id))
             .collect();
-        self.tiers = tiers;
+        self.stage
+            .get_mut()
+            .set_tiers(tiers, index, geometry_casts_plant);
+    }
+
+    pub(in crate::draw) fn prepared_bytes(&self) -> u64 {
+        self.stage.borrow().prepared_bytes()
+    }
+
+    pub(in crate::draw) fn index_bytes(&self) -> u64 {
+        self.stage.borrow().index_bytes()
     }
 
     pub(in crate::draw) fn caster_bounds(&self) -> Option<ShadowBounds> {
         self.active_bounds.get().filter(|_| self.casts_shadows)
-    }
-
-    fn instance(
-        &self,
-        plant: &FoliageInstance,
-        toward: [f32; 3],
-        history_valid: bool,
-        cover: Cover,
-    ) -> ImpostorInstanceGpu {
-        let (tri, weights) =
-            select_octahedral_triangle(&self.view_table, toward, plant.yaw_degrees);
-        let model = Mat4::from_cols_array_2d(&plant.placement().transform);
-        ImpostorInstanceGpu {
-            model0: model.x_axis.to_array(),
-            model1: model.y_axis.to_array(),
-            model2: model.z_axis.to_array(),
-            model3: model.w_axis.to_array(),
-            phase_flags: [
-                plant_phase(plant.id),
-                f32::from(u8::from(history_valid)),
-                ALPHA_CUTOFF,
-                plant.scale,
-            ],
-            view_indices: [tri[0], tri[1], tri[2], pack_cover(cover)],
-            view_weights: [weights[0], weights[1], weights[2], 0.0],
-        }
-    }
-
-    fn world_pivot(&self, plant: &FoliageInstance) -> Vec3 {
-        Vec3::new(
-            plant.root[0],
-            plant.root[1] + self.view_table.pivot_m[1] * plant.scale,
-            plant.root[2],
-        )
     }
 
     pub(in crate::draw) fn gpu_instance_buffer_bytes(&self) -> u64 {
@@ -787,106 +782,43 @@ impl BoundImpostorBatch {
         let cell_visible =
             bypass_culling || expanded_cell.is_none_or(|bounds| bounds.overlaps_clip(cull));
         let eye = Vec3::from_array(frame.camera);
-
-        let count = self.plants.len() as u64;
-        let retained = self.main_retained_active.borrow();
-        let mut pending = self.main_pending_active.borrow_mut();
-        pending.clear();
-        stats.history_entry_visits += count;
-        stats.plants_tested += count;
-        stats.groups_visited += 1;
-        stats.distinct_entries_visited += count;
-        stats.main_entry_visits += count;
-        stats.plants_tested += count;
-
-        let mut staging = Vec::with_capacity(if cell_visible { self.plants.len() } else { 0 });
-        let mut transition_count = 0_u64;
-        let mut whole_drops = 0_u32;
-        // Sun casters follow projected size alone, so a crown outside the camera frustum still
-        // casts; each cascade then tests the cell against its own caster volume. A crown above
-        // the impostor band casts as an impostor in the coarse layers only.
-        let mut casters = Vec::new();
-        let mut shadow_staging = Vec::new();
         let toward_sun = frame
             .environment
             .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
-        let receivers = frame.sun_casters.as_ref();
 
-        for (i, plant) in self.plants.iter().enumerate() {
-            let cover = tiers.cover(self.tiers[i], retained.admitted[i]);
-            let sized = tiers
-                .proj
-                .get(self.tiers[i].slot as usize)
-                .is_some_and(|px| !px.is_nan());
-            let Some(role) = impostor_role(
-                sized.then_some(cover),
-                self.casts_shadows,
-                self.coarse_for_geometry.get(),
-            ) else {
-                continue;
-            };
-            pending.admitted[i] = role.admitted;
-            let p_box = self.plant_boxes[i]
-                .expanded([pad, 0.0, pad])
-                .unwrap_or(self.plant_boxes[i]);
-            if role.casts {
-                stats.sun_entry_visits += 1;
-                casters.push(ImpostorCaster {
-                    caster: super::Caster::new(Some(p_box), tiers.index.crown_m(self.tiers[i]))
-                        .with_receivers(receivers),
-                    coarse: role.coarse,
-                    partner: self.geometry_casts_plant.get(i).copied().unwrap_or(false),
-                });
-                shadow_staging.push(self.instance(plant, toward_sun, false, cover));
-                stats.placements_derived += 1;
-            }
-            let in_view = cell_visible && (bypass_culling || p_box.overlaps_clip(cull));
-            if !(role.admitted && in_view) {
-                whole_drops += u32::from(!role.admitted && in_view && retained.was_whole(i));
-                continue;
-            }
-            pending.draw(i, cover);
-            if cover.lo > 0.0 {
-                transition_count += 1;
-            }
-            let to_eye = (eye - self.world_pivot(plant)).normalize_or_zero();
-            // C07 correspondence is valid only when this plant was already rendered as an
-            // impostor in the retained submitted image for this view.
-            staging.push(self.instance(
-                plant,
-                to_eye.to_array(),
-                retained.drawn[i] && previous.is_some(),
-                cover,
-            ));
-            stats.placements_derived += 1;
-        }
-        let scratch = (staging.capacity() + shadow_staging.capacity())
-            * size_of::<ImpostorInstanceGpu>()
-            + casters.capacity() * size_of::<ImpostorCaster>();
-        stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
-
-        if !staging.is_empty() {
-            let bytes = bytemuck::cast_slice(&staging);
+        let mut stage = self.stage.borrow_mut();
+        let out = stage.stage_main(
+            eye,
+            cull,
+            cell_visible,
+            pad,
+            bypass_culling,
+            previous.is_some(),
+            self.coarse_for_geometry.get(),
+            toward_sun,
+            frame.sun_casters.as_ref(),
+            tiers,
+            stats,
+        );
+        if out.write_main {
+            let bytes = bytemuck::cast_slice(stage.main_uploaded_slice());
             queue.write_buffer(&self.main_instances, 0, bytes);
             stats.instance_buffer_writes += 1;
             stats.instance_bytes_written += bytes.len() as u64;
         }
-        self.main_count
-            .set(u32::try_from(staging.len()).unwrap_or(0));
-        self.main_transition.set(transition_count);
-        self.main_whole_drops.set(whole_drops);
-        self.sun_double_casts.set(0);
-        self.pending_history.set(Some(current));
-
-        if !shadow_staging.is_empty() {
-            let bytes = bytemuck::cast_slice(&shadow_staging);
+        if out.write_shadow {
+            let bytes = bytemuck::cast_slice(stage.shadow_uploaded_slice());
             queue.write_buffer(&self.shadow_instances, 0, bytes);
             stats.instance_buffer_writes += 1;
             stats.instance_bytes_written += bytes.len() as u64;
         }
-        self.shadow_count
-            .set(u32::try_from(shadow_staging.len()).unwrap_or(0));
-        *self.shadow_boxes.borrow_mut() = casters;
+
+        self.main_count.set(out.main_count);
+        self.main_transition.set(out.transition_count);
+        self.main_whole_drops.set(out.whole_drops);
+        self.sun_double_casts.set(0);
+        self.pending_history.set(Some(current));
+        self.shadow_count.set(out.shadow_count);
     }
 
     pub(in crate::draw) fn stage_secondary(
@@ -909,8 +841,12 @@ impl BoundImpostorBatch {
             tr.set(0);
         }
 
-        let retained_all = self.secondary_retained_active.borrow();
-        let mut pending_all = self.secondary_pending_active.borrow_mut();
+        let mut stage = self.stage.borrow_mut();
+        for slot in 0..self.secondary_instances.len() {
+            if !views.iter().any(|v| v.index == slot) {
+                stage.mark_secondary_absent(slot);
+            }
+        }
 
         for view in views {
             let slot = view.index;
@@ -923,50 +859,28 @@ impl BoundImpostorBatch {
             let cull = super::select::secondary_cull(&view.record);
             let cell_visible =
                 bypass_culling || expanded_cell.is_none_or(|b| b.overlaps_clip(cull));
-            let count = self.plants.len() as u64;
-            pending_all[slot].fill(false);
-            stats.history_entry_visits += count;
-            stats.plants_tested += count;
-            stats.groups_visited += 1;
-            stats.secondary_entry_visits += count;
-            stats.plants_tested += count;
             let eye = Vec3::new(
                 view.record.camera[0],
                 view.record.camera[1],
                 view.record.camera[2],
             );
-            let mut staging = Vec::with_capacity(self.plants.len());
-            let mut transition_count = 0_u64;
-
-            for (i, plant) in self.plants.iter().enumerate() {
-                let cover = view_tiers.cover(self.tiers[i], retained_all[slot][i]);
-                if !cover.admitted {
-                    continue;
-                }
-                pending_all[slot][i] = true;
-                let p_box = self.plant_boxes[i]
-                    .expanded([pad, 0.0, pad])
-                    .unwrap_or(self.plant_boxes[i]);
-                if !(cell_visible && (bypass_culling || p_box.overlaps_clip(cull))) {
-                    continue;
-                }
-                if cover.lo > 0.0 {
-                    transition_count += 1;
-                }
-                let to_eye = (eye - self.world_pivot(plant)).normalize_or_zero();
-                staging.push(self.instance(plant, to_eye.to_array(), false, cover));
-                stats.placements_derived += 1;
-            }
-            let scratch = staging.capacity() * size_of::<ImpostorInstanceGpu>();
-            stats.peak_scratch_bytes = stats.peak_scratch_bytes.max(scratch as u64);
-
-            if !staging.is_empty() {
-                let bytes = bytemuck::cast_slice(&staging);
+            let (write, active_count, transition_count) = stage.stage_secondary_slot(
+                slot,
+                eye,
+                cull,
+                cell_visible,
+                pad,
+                bypass_culling,
+                view_tiers,
+                stats,
+            );
+            if write {
+                let bytes = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
                 queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
                 stats.instance_buffer_writes += 1;
                 stats.instance_bytes_written += bytes.len() as u64;
             }
-            self.secondary_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
+            self.secondary_counts[slot].set(active_count);
             self.secondary_transitions[slot].set(transition_count);
         }
     }
@@ -975,21 +889,7 @@ impl BoundImpostorBatch {
         if let Some(history) = self.pending_history.take() {
             self.retained_history.set(Some(history));
         }
-        self.main_retained_active
-            .borrow_mut()
-            .commit(&self.main_pending_active.borrow());
-        let main_len = self.plants.len() as u64;
-        stats.history_entry_visits += main_len;
-        stats.plants_tested += main_len;
-
-        let mut sec_retained = self.secondary_retained_active.borrow_mut();
-        let sec_pending = self.secondary_pending_active.borrow();
-        for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
-            dst.copy_from_slice(src);
-            let n = dst.len() as u64;
-            stats.history_entry_visits += n;
-            stats.plants_tested += n;
-        }
+        self.stage.borrow_mut().submitted(stats);
     }
 
     pub(in crate::draw) fn count(&self, draws: &mut crate::FoliageDraws, source: usize) {

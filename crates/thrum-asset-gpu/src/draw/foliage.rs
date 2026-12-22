@@ -30,11 +30,15 @@ mod radial_canopy_tests;
 #[cfg(test)]
 mod scale_stability_tests;
 mod select;
+pub(in crate::draw) mod spatial;
+pub(in crate::draw) mod stage_state;
+#[cfg(test)]
+mod staging_tests;
 #[cfg(test)]
 mod tier_fixture;
 
-use select::{BandedPlants, CasterVolume, StageView};
-pub(super) use select::{PlantHistory, TierFrame};
+use select::{CasterVolume, StageView};
+pub(super) use select::TierFrame;
 
 pub(crate) const WIND: &str = include_str!("foliage/wind.wgsl");
 pub(crate) const FORWARD: &str = include_str!("foliage/forward.wgsl");
@@ -46,13 +50,13 @@ const STRIDE: u64 = size_of::<Instance>() as u64;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
-struct Instance {
-    model: [[f32; 4]; 4],
-    phase: f32,
-    history_flag: f32,
+pub(in crate::draw) struct Instance {
+    pub(in crate::draw) model: [[f32; 4]; 4],
+    pub(in crate::draw) phase: f32,
+    pub(in crate::draw) history_flag: f32,
     /// Unorm16 `[lo, hi, sink, previous sink]`: the tier's coverage interval and its current and
     /// retained terminal root-sink weights. Two 32-bit words.
-    cover: [u16; 4],
+    pub(in crate::draw) cover: [u16; 4],
 }
 
 fn unorm16(value: f32) -> u16 {
@@ -66,9 +70,24 @@ fn unorm16(value: f32) -> u16 {
 }
 
 impl Instance {
-    /// A plant drawn whole and standing, as an untiered batch draws every plant.
-    fn whole(plant: &FoliageInstance) -> Self {
-        Self::new(plant, true, Cover::WHOLE, 1.0)
+    /// Build an instance from a bind-time prepared placement without deriving any transform.
+    pub(in crate::draw) fn from_prepared(
+        plant: &spatial::PreparedPlant,
+        corresponds: bool,
+        cover: Cover,
+        previous_sink: f32,
+    ) -> Self {
+        Self {
+            model: plant.model,
+            phase: plant.phase,
+            history_flag: if corresponds { 1.0 } else { 0.0 },
+            cover: [
+                unorm16(cover.lo),
+                unorm16(cover.hi),
+                unorm16(cover.sink),
+                unorm16(previous_sink),
+            ],
+        }
     }
 
     fn new(plant: &FoliageInstance, corresponds: bool, cover: Cover, previous_sink: f32) -> Self {
@@ -159,16 +178,13 @@ pub(super) struct Batch {
     /// prefix `0..main_active_count` followed by size-admitted plants outside the camera
     /// frustum, whose cells each cascade then tests against its own caster volume.
     caster_active_count: Cell<u32>,
-    /// Wind-expanded box of each staged caster, parallel to `0..caster_active_count`, so a
-    /// fitted Sun cascade draws only the instance runs that reach its volume.
-    caster_boxes: RefCell<Vec<Caster>>,
     /// A shadow-casting impostor batch over the same plants stands in for this geometry in
     /// the Sun layers too coarse for it (see [`geometry_casts`]).
     coarse_by_impostor: Cell<bool>,
     secondary_active_counts: Vec<Cell<u32>>,
     plants: Vec<FoliageInstance>,
-    /// Each plant's tier in the publication's [`TierIndex`]; empty for an untiered batch.
-    tiers: Vec<PlantTier>,
+    /// Prepared placements, spatial index, sparse history and buffer dirty-check state (WP5).
+    stage: RefCell<stage_state::GeometryStageState>,
     /// Some plant of this batch dissolves across a crossover with another tier.
     dissolves: bool,
     crossover_px: Option<f32>,
@@ -179,7 +195,6 @@ pub(super) struct Batch {
     whole_drops: Cell<u32>,
     /// Index of this batch's placement in the config's meshes.
     source: usize,
-    plant_boxes: Vec<Option<ShadowBounds>>,
     rest_bounds: Option<ShadowBounds>,
     active_bounds: Cell<Option<ShadowBounds>>,
     detail: Option<FoliageDetailBand>,
@@ -190,10 +205,6 @@ pub(super) struct Batch {
     visible: Cell<bool>,
     pending: Cell<Option<History>>,
     retained: Cell<Option<History>>,
-    main_retained_active: RefCell<PlantHistory>,
-    main_pending_active: RefCell<PlantHistory>,
-    secondary_retained_active: RefCell<Vec<Vec<bool>>>,
-    secondary_pending_active: RefCell<Vec<Vec<bool>>>,
 }
 
 /// Which Sun caster pipeline a batch draws with.
@@ -649,7 +660,7 @@ impl Pipelines {
             entries: &entries,
         });
         let mut rest_bounds: Option<ShadowBounds> = None;
-        let mut plant_boxes = Vec::with_capacity(foliage.instances.len());
+        let mut prepared = Vec::with_capacity(foliage.instances.len());
         let instances: Vec<_> = foliage
             .instances
             .iter()
@@ -661,8 +672,16 @@ impl Pipelines {
                 if let Some(b) = plant_bounds {
                     rest_bounds = Some(rest_bounds.map_or(b, |current| current.union(b)));
                 }
-                plant_boxes.push(plant_bounds);
-                Instance::whole(plant)
+                let prep = spatial::PreparedPlant {
+                    model,
+                    phase: plant_phase(plant.id),
+                    scale: plant.scale,
+                    yaw_degrees: plant.yaw_degrees,
+                    pivot: plant.root,
+                    rest_box: plant_bounds,
+                };
+                prepared.push(prep);
+                Instance::from_prepared(&prep, true, Cover::WHOLE, 1.0)
             })
             .collect();
         let pad = wind_displacement_bound(foliage.wind);
@@ -678,6 +697,12 @@ impl Pipelines {
                 })
             })
             .collect();
+        let stage = stage_state::GeometryStageState::new(
+            prepared,
+            placement.foliage_detail,
+            placement.casts_shadows,
+            sec_len,
+        );
         Batch {
             coverage: self
                 .coverage
@@ -697,18 +722,16 @@ impl Pipelines {
             total_instances: total,
             main_active_count: Cell::new(total),
             caster_active_count: Cell::new(total),
-            caster_boxes: RefCell::new(Vec::new()),
             coarse_by_impostor: Cell::new(false),
             secondary_active_counts: (0..sec_len).map(|_| Cell::new(0)).collect(),
             plants: foliage.instances.clone(),
-            tiers: Vec::new(),
+            stage: RefCell::new(stage),
             dissolves: false,
             crossover_px: placement.foliage_crossover_px,
             dispersion: placement.foliage_dispersion,
             fading: Cell::new(0),
             whole_drops: Cell::new(0),
             source: 0,
-            plant_boxes,
             rest_bounds,
             active_bounds: Cell::new(initial_bounds),
             detail: placement.foliage_detail,
@@ -719,16 +742,6 @@ impl Pipelines {
             visible: Cell::new(false),
             pending: Cell::new(None),
             retained: Cell::new(None),
-            main_retained_active: RefCell::new(PlantHistory::new(foliage.instances.len())),
-            main_pending_active: RefCell::new(PlantHistory::new(foliage.instances.len())),
-            secondary_retained_active: RefCell::new(vec![
-                vec![false; foliage.instances.len()];
-                sec_len
-            ]),
-            secondary_pending_active: RefCell::new(vec![
-                vec![false; foliage.instances.len()];
-                sec_len
-            ]),
         }
     }
 
@@ -829,12 +842,14 @@ impl Pipelines {
         } else {
             batch.total_instances
         };
+        let stage = batch.stage.borrow();
         let runs = select::sun_pass_runs(
-            &batch.caster_boxes.borrow(),
+            &stage.caster_boxes,
             count,
             batch.coarse_by_impostor.get(),
             cascade.filter(|_| batch.detail.is_some()).as_ref(),
         );
+        drop(stage);
         if runs.is_empty() {
             return false;
         }
@@ -881,11 +896,11 @@ impl Pipelines {
     }
 }
 
-/// The publication's tier index and this frame's projected heights in each view.
+/// The publication's tier index and this frame's views for on-demand projected height evaluation.
 pub(super) struct Tiers {
     index: TierIndex,
-    main: RefCell<Vec<f32>>,
-    secondary: RefCell<Vec<Vec<f32>>>,
+    main_view: Cell<Option<RadialView>>,
+    secondary_views: RefCell<Vec<Option<RadialView>>>,
     reference_height_px: Cell<f32>,
 }
 
@@ -927,83 +942,61 @@ impl Tiers {
         }
         Self {
             index,
-            main: RefCell::default(),
-            secondary: RefCell::default(),
+            main_view: Cell::new(None),
+            secondary_views: RefCell::default(),
             reference_height_px: Cell::new(crate::FOLIAGE_REFERENCE_HEIGHT_PX),
         }
     }
 
-    /// Evaluate one projected height per plant for the main view, from its eye, its
-    /// unjittered vertical focal scale and the reference height.
+    /// Record the main view's radial projection inputs in O(1); individual plants evaluate
+    /// their canonical projected height on demand only when visited (WP5).
     pub(super) fn project_main(
         &self,
         frame: &ContributionFrame,
         reference_height_px: f32,
-        stats: &mut crate::FoliageStagingStats,
+        _stats: &mut crate::FoliageStagingStats,
     ) {
         self.reference_height_px.set(reference_height_px);
-        let mut out = self.main.borrow_mut();
-        self.index.project(
-            RadialView::new(
-                frame.unjittered_view_proj,
-                reference_height_px,
-                frame.camera,
-            ),
-            &mut out,
-        );
-        let slots = out.len() as u64;
-        stats.main_entry_visits += slots;
-        stats.plants_tested += slots;
+        self.main_view.set(RadialView::new(
+            frame.unjittered_view_proj,
+            reference_height_px,
+            frame.camera,
+        ));
     }
 
-    /// Evaluate one projected height per plant for each secondary view, by slot.
+    /// Record each secondary view's radial projection inputs by slot in O(views).
     pub(super) fn project_secondary(
         &self,
         views: &[SecondaryViewFrame],
         reference_height_px: f32,
-        stats: &mut crate::FoliageStagingStats,
+        _stats: &mut crate::FoliageStagingStats,
     ) {
-        let mut all = self.secondary.borrow_mut();
+        let mut all = self.secondary_views.borrow_mut();
         let slots = views.iter().map(|view| view.index + 1).max().unwrap_or(0);
         let len = slots.max(all.len());
-        all.resize_with(len, Vec::new);
-        for proj in all.iter_mut() {
-            proj.clear();
-        }
+        all.resize(len, None);
+        all.fill(None);
         for view in views {
             let [x, y, z, _] = view.record.camera;
-            self.index.project(
-                RadialView::new(
-                    view.record.unjittered_view_proj,
-                    reference_height_px,
-                    [x, y, z],
-                ),
-                &mut all[view.index],
+            all[view.index] = RadialView::new(
+                view.record.unjittered_view_proj,
+                reference_height_px,
+                [x, y, z],
             );
-            let n = all[view.index].len() as u64;
-            stats.secondary_entry_visits += n;
-            stats.plants_tested += n;
         }
     }
 
     /// The main view's frame, for staging.
     pub(super) fn with_main<R>(&self, f: impl FnOnce(TierFrame<'_>) -> R) -> R {
-        let proj = self.main.borrow();
-        f(TierFrame {
-            index: &self.index,
-            proj: &proj,
-        })
+        f(TierFrame::from_view(&self.index, self.main_view.get()))
     }
 
     /// Each secondary slot's frame, for staging.
     pub(super) fn with_secondary<R>(&self, f: impl FnOnce(&[TierFrame<'_>]) -> R) -> R {
-        let all = self.secondary.borrow();
+        let all = self.secondary_views.borrow();
         let frames: Vec<_> = all
             .iter()
-            .map(|proj| TierFrame {
-                index: &self.index,
-                proj,
-            })
+            .map(|&view| TierFrame::from_view(&self.index, view))
             .collect();
         f(&frames)
     }
@@ -1087,15 +1080,6 @@ fn caster_runs<T: Copy>(
 }
 
 impl Batch {
-    fn plants(&self) -> BandedPlants<'_> {
-        BandedPlants {
-            plants: &self.plants,
-            boxes: &self.plant_boxes,
-            tiers: &self.tiers,
-            casts_shadows: self.casts_shadows,
-        }
-    }
-
     /// Plants and tier source, when the batch is banded: what the tier index reads.
     pub(super) fn tier_input(&self) -> Option<(&[FoliageInstance], TierSource)> {
         self.detail.map(|band| {
@@ -1110,10 +1094,18 @@ impl Batch {
         })
     }
 
-    /// Place each plant in the publication's tier index.
+    /// Place each plant in the publication's tier index and build its spatial group index.
     pub(super) fn set_tiers(&mut self, tiers: Vec<PlantTier>, index: &TierIndex) {
         self.dissolves = tiers.iter().any(|&plant| index.shared(plant));
-        self.tiers = tiers;
+        self.stage.get_mut().set_tiers(tiers, index);
+    }
+
+    pub(super) fn prepared_bytes(&self) -> u64 {
+        self.stage.borrow().prepared_bytes()
+    }
+
+    pub(super) fn index_bytes(&self) -> u64 {
+        self.stage.borrow().index_bytes()
     }
 
     fn caster_kind(&self) -> CasterKind {
@@ -1186,32 +1178,27 @@ impl Batch {
         self.fading.set(0);
         self.whole_drops.set(0);
         let (active_count, caster_count) = if self.detail.is_some() {
-            let selection = self.plants().select_main(
+            let toward_sun = frame
+                .environment
+                .map_or([0.0, 1.0, 0.0], |env| env.surface_sun.toward_sun);
+            let mut stage = self.stage.borrow_mut();
+            let out = stage.stage_main(
                 view,
                 cell_visible,
                 previous.is_some(),
-                &self.main_retained_active.borrow(),
-                &mut self.main_pending_active.borrow_mut(),
+                toward_sun,
+                frame.sun_casters.as_ref(),
                 stats,
             );
-            if !selection.instances.is_empty() {
-                let bytes = bytemuck::cast_slice(&selection.instances);
+            if out.write_buffer {
+                let bytes = bytemuck::cast_slice(stage.main_uploaded_slice());
                 queue.write_buffer(&self.instances, 0, bytes);
                 stats.instance_buffer_writes += 1;
                 stats.instance_bytes_written += bytes.len() as u64;
             }
-            self.fading.set(selection.fading);
-            self.whole_drops.set(selection.whole_drops);
-            let receivers = frame.sun_casters.as_ref();
-            *self.caster_boxes.borrow_mut() = selection
-                .casters
-                .into_iter()
-                .map(|caster| caster.with_receivers(receivers))
-                .collect();
-            (
-                selection.visible,
-                u32::try_from(selection.instances.len()).unwrap_or(0),
-            )
+            self.fading.set(out.fading);
+            self.whole_drops.set(out.whole_drops);
+            (out.visible_count, out.caster_count)
         } else if cell_visible {
             (self.total_instances, self.total_instances)
         } else {
@@ -1244,8 +1231,12 @@ impl Batch {
             count.set(0);
         }
 
-        let retained_all = self.secondary_retained_active.borrow();
-        let mut pending_all = self.secondary_pending_active.borrow_mut();
+        let mut stage = self.stage.borrow_mut();
+        for slot in 0..self.secondary_instances.len() {
+            if !views.iter().any(|v| v.index == slot) {
+                stage.mark_secondary_absent(slot);
+            }
+        }
 
         for view in views {
             let slot = view.index;
@@ -1261,23 +1252,17 @@ impl Batch {
                 bypass_culling,
                 pad,
             };
-            pending_all[slot].fill(false);
             let cell_visible = selection_view.sees_cell(expanded_bounds);
             if self.detail.is_some() {
-                let staging = self.plants().select_secondary(
-                    selection_view,
-                    cell_visible,
-                    &retained_all[slot],
-                    &mut pending_all[slot],
-                    stats,
-                );
-                if !staging.is_empty() {
-                    let bytes = bytemuck::cast_slice(&staging);
+                let (write, active_count) =
+                    stage.stage_secondary_slot(slot, selection_view, cell_visible, stats);
+                if write {
+                    let bytes = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
                     queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
                     stats.instance_buffer_writes += 1;
                     stats.instance_bytes_written += bytes.len() as u64;
                 }
-                self.secondary_active_counts[slot].set(u32::try_from(staging.len()).unwrap_or(0));
+                self.secondary_active_counts[slot].set(active_count);
             } else if cell_visible {
                 self.secondary_active_counts[slot].set(self.total_instances);
             }
@@ -1286,25 +1271,7 @@ impl Batch {
 
     pub(super) fn submitted(&self, stats: &mut crate::FoliageStagingStats) {
         self.retained.set(self.pending.take());
-        self.main_retained_active
-            .borrow_mut()
-            .commit(&self.main_pending_active.borrow());
-        let main_len = self.plants.len() as u64;
-        if self.detail.is_some() {
-            stats.history_entry_visits += main_len;
-            stats.plants_tested += main_len;
-        }
-
-        let mut sec_retained = self.secondary_retained_active.borrow_mut();
-        let sec_pending = self.secondary_pending_active.borrow();
-        for (dst, src) in sec_retained.iter_mut().zip(sec_pending.iter()) {
-            dst.copy_from_slice(src);
-            if self.detail.is_some() {
-                let n = dst.len() as u64;
-                stats.history_entry_visits += n;
-                stats.plants_tested += n;
-            }
-        }
+        self.stage.borrow_mut().submitted(stats);
     }
 
     pub(super) fn reset_history(&self) {

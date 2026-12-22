@@ -422,6 +422,65 @@ impl TierIndex {
         canon.crown_height_m * canon.scale
     }
 
+    /// Canonical world pivot of `plant`.
+    pub(crate) fn canonical_pivot(&self, plant: PlantTier) -> [f32; 3] {
+        self.slots[plant.slot as usize].pivot
+    }
+
+    /// Widest possible `[min_admit_px, max_admit_px]` for `plant`'s tier, including hysteresis,
+    /// dispersion and terminal fade. Any projected height strictly outside this interval is
+    /// guaranteed to return `admitted == false` regardless of `was_active`.
+    pub(crate) fn admit_px_bounds(&self, plant: PlantTier) -> (f32, f32) {
+        let canon = &self.slots[plant.slot as usize];
+        let ladder = &self.ladders[canon.ladder as usize];
+        let k = usize::from(plant.tier);
+        let tier = ladder.tiers[k];
+        let h = tier.hysteresis_px;
+        let last = k + 1 == ladder.tiers.len();
+        let max_admit = if k > 0 {
+            ladder.ramps[k - 1].1 + h
+        } else if tier.max_px.is_infinite() {
+            f32::INFINITY
+        } else {
+            tier.max_px + h
+        };
+        let cutoff = tier.min_px * (1.0 + canon.dispersion);
+        let min_admit = if !last {
+            (ladder.ramps[k].0 - h).max(0.0)
+        } else if ladder.terminal {
+            let start = cutoff * (1.0 - TERMINAL_FADE);
+            (start - h).max(0.0)
+        } else if tier.impostor.is_some() {
+            0.0
+        } else {
+            (tier.min_px - h).max(0.0)
+        };
+        (min_admit, max_admit)
+    }
+
+    /// Evaluate projected height and cover for one plant on demand, bit-for-bit identical to
+    /// [`Self::project`] followed by [`Self::cover`], without scanning any other plant.
+    pub(crate) fn cover_for_view(
+        &self,
+        view: Option<RadialView>,
+        plant: PlantTier,
+        was_active: bool,
+    ) -> (f32, Cover) {
+        let canon = &self.slots[plant.slot as usize];
+        let px = view
+            .and_then(|v| v.projected_px(canon.pivot, canon.crown_height_m, canon.scale))
+            .unwrap_or(f32::NAN);
+        let ladder = &self.ladders[canon.ladder as usize];
+        let cover = cover_at(
+            ladder,
+            usize::from(plant.tier),
+            px,
+            canon.dispersion,
+            was_active,
+        );
+        (px, cover)
+    }
+
     /// What `plant`'s tier does at this frame's projected heights `proj` (from [`Self::project`]).
     pub(crate) fn cover(&self, proj: &[f32], plant: PlantTier, was_active: bool) -> Cover {
         let canon = &self.slots[plant.slot as usize];

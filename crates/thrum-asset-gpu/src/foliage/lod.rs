@@ -216,6 +216,14 @@ impl RadialView {
         )
     }
 
+    pub(crate) fn eye(self) -> Vec3 {
+        self.eye
+    }
+
+    pub(crate) fn focal_px(self) -> f32 {
+        self.focal_px
+    }
+
     /// Projected crown height in viewport pixels: infinite within [`NEAR_RADIUS_M`] of the eye,
     /// `None` for a non-finite pivot or a non-positive or non-finite crown height or scale.
     #[must_use]

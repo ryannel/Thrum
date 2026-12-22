@@ -190,8 +190,8 @@ impl Stand {
     fn tiers(&self) -> Tiers {
         Tiers {
             index: self.ladder.index.clone(),
-            main: RefCell::default(),
-            secondary: RefCell::default(),
+            main_view: Cell::new(None),
+            secondary_views: RefCell::default(),
             reference_height_px: Cell::new(FOLIAGE_REFERENCE_HEIGHT_PX),
         }
     }
@@ -303,15 +303,18 @@ fn foliage_scale_stability_main_staging_is_identical_across_scales_extents_and_j
     );
     let retained = first.pending;
     let reference = stage_main(&stand, &tiers, &frame(m, EYE, [1280, 720], 0), &retained);
-    let reference_proj = tiers.main.borrow().clone();
+    let mut reference_proj = Vec::new();
+    tiers.index.project(tiers.main_view.get(), &mut reference_proj);
     let mut variants = 0;
     for display in DISPLAYS {
         for scale in SCALES {
             let extent = scaled(display, scale);
             for phase in 0..32 {
                 let staged = stage_main(&stand, &tiers, &frame(m, EYE, extent, phase), &retained);
+                let mut current_proj = Vec::new();
+                tiers.index.project(tiers.main_view.get(), &mut current_proj);
                 assert!(
-                    *tiers.main.borrow() == reference_proj,
+                    current_proj == reference_proj,
                     "{extent:?} phase {phase}: projected heights moved"
                 );
                 assert!(
@@ -513,7 +516,10 @@ fn foliage_scale_stability_a_tuft_stays_active_past_seven_metres_at_640_by_360()
     let staged = stage_main(&stand, &tiers, &frame(m, EYE, [640, 360], 5), &warm(&stand));
     assert_eq!(staged.visible[2], 64, "every tuft stays active at 7 m");
     // The old extent-relative size: the same tuft measured against 360 rows.
-    let px = tiers.main.borrow()[stand.ladder.tiers[TUFTS][0].slot as usize];
+    let px = tiers
+        .index
+        .cover_for_view(tiers.main_view.get(), stand.ladder.tiers[TUFTS][0], false)
+        .0;
     let extent_px = px * 360.0 / FOLIAGE_REFERENCE_HEIGHT_PX;
     println!("tuft at 7 m: {px:.2} px of the 720-row reference ({extent_px:.2} px of 360 rows)");
     assert!(px > TUFT.min_proj_px && extent_px < TUFT.min_proj_px * 0.7);
@@ -687,14 +693,17 @@ fn foliage_scale_stability_detail_scale_moves_the_reference_and_the_knob_is_ungo
         FOLIAGE_REFERENCE_HEIGHT_PX,
         &mut stats,
     );
-    let base = tiers.main.borrow().clone();
+    let mut base = Vec::new();
+    tiers.index.project(tiers.main_view.get(), &mut base);
     tiers.project_main(
         &frame(m, EYE, [640, 360], 9),
         1.5 * FOLIAGE_REFERENCE_HEIGHT_PX,
         &mut stats,
     );
     assert_eq!(tiers.reference_height_px(), 1080.0);
-    for (a, b) in base.iter().zip(tiers.main.borrow().iter()) {
+    let mut scaled_proj = Vec::new();
+    tiers.index.project(tiers.main_view.get(), &mut scaled_proj);
+    for (a, b) in base.iter().zip(scaled_proj.iter()) {
         assert!((b - 1.5 * a).abs() <= 1e-4 * a.abs(), "{a} -> {b}");
     }
 

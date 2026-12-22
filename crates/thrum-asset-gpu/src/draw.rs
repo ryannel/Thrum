@@ -1096,8 +1096,20 @@ impl Pipelines {
                 .iter()
                 .map(foliage::impostor::BoundImpostorBatch::gpu_instance_buffer_bytes)
                 .sum::<u64>();
+        let prepared_bytes: u64 = foliage.iter().map(foliage::Batch::prepared_bytes).sum::<u64>()
+            + impostors
+                .iter()
+                .map(foliage::impostor::BoundImpostorBatch::prepared_bytes)
+                .sum::<u64>();
+        let index_bytes: u64 = foliage.iter().map(foliage::Batch::index_bytes).sum::<u64>()
+            + impostors
+                .iter()
+                .map(foliage::impostor::BoundImpostorBatch::index_bytes)
+                .sum::<u64>();
         let foliage_staging = Cell::new(crate::FoliageStagingStats {
             bind_cpu_ns: u64::try_from(bind_start.elapsed().as_nanos()).unwrap_or(u64::MAX),
+            prepared_bytes,
+            index_bytes,
             gpu_instance_buffer_bytes,
             ..Default::default()
         });

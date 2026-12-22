@@ -116,6 +116,7 @@ pub(crate) fn phase_name(seconds: f64) -> &'static str {
 }
 
 /// Compact per-frame staging summary for WP5.2 / WP5.3 logs.
+#[cfg(not(target_arch = "wasm32"))]
 pub(crate) fn summary(draws: &FoliageDraws) -> serde_json::Value {
     let s = draws.staging;
     serde_json::json!({
