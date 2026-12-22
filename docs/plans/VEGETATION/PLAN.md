@@ -1,69 +1,32 @@
 # VEGETATION plan
 
-The [design](DESIGN.md) goes through independent design review before WP1. WP1 and WP2 end in the running scene on native Mac and hardware Chrome.
+[Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md)
 
-## WP3 Reject incomplete shadow timings and substituted wind takes
+## WP3 Reject incomplete shadow timings and substituted wind takes: done
 
-While FOREST-ASSETS builds the fir, land the checker and capture-receipt repairs from `f14e6a816` and their device-free regression tests from `115bb9c5e`. Carry the checker, receipt writer and tests from those commits independently of the planting trials. The [historical replay](../../../.orchestrate/evidence/VEGETATION/WP1/review-repair/historical-replay-controls.log) exercises both target formats. The retained grove and store at `34c61cd0c62e` are available to rehearse the fixed and elapsed still-air and crosswind runs on both targets while WP5 is in production. WP1 owns the fresh visual takes and reserved measurements.
+## WP1 Walk around a wind-bent conifer and through its understory: done
 
-## WP1 Walk around a wind-bent conifer and through its understory
+## WP2 Travel from the forest floor to an unbroken distant canopy: done
 
-Resume from `build/vegetation-75c760b1` at `34c61cd0c62e`. Keep the grove, rooted placements, wind and caster paths and both targets’ capture setup. The [handoff](../../../.orchestrate/evidence/VEGETATION/WP1-handoff.md) locates those artifacts and the receipt controls.
+## WP9 Leaves stay lit as the viewer turns past either side: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP9-review.md)
 
-Once FOREST-ASSETS WP5 passes, bind its accepted walking publication for each target, including the WP4 spruce and revised shoulder fir. Use that target’s exact pin in the capture and cost checker. Reinspect the turn and held view, root motion and ground shadows. Freeze the accepted publication, compiled plantings and target builds for all four takes per target. Measure the prepared geometry, cutout and off arms sequentially under the short foreground `lock quiet` reservation. WP1.3 reads the fresh matched production record. Keep the prior measurements as history.
+## WP11 Branches stay in view as the eye passes the plant: done
 
-## WP2 Travel from the forest floor to an unbroken distant canopy
+## WP21 Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP21-review.md)
 
-## WP9 Leaves stay lit as the viewer turns past either side
+## WP19 Plants keep their range across render-scale changes and blend detail continuously: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP19-review.md)
 
-Take the [lighting repair](DESIGN.md#two-sided-foliage-at-walking-height-wp9) first after
-track 12 round one, ahead of unstarted features. It has no bank input or SDK prerequisite.
-Reproduce on the generated card before changing the forward path.
+## WP20 A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP20-review.md)
 
-## WP11 Branches stay in view as the eye passes the plant
+## WP12 Authored materials appear on solid and cutout plants: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP12-review.md)
 
-Take the [near-plane repair](DESIGN.md#walking-past-a-plant-wp11) alongside WP9 in priority,
-immediately after it behind track 12 round one and before WP5 or other unstarted features.
-Keep selection separate from lighting. Show the banded failure and unbanded control before
-the repair. Use only generated geometry and camera poses. Keep private valley inputs out of
-qualification, fixtures and source control.
-
-## WP21 Dappled sunlight under a canopy stays continuous across centimetre steps and turns on Mac and Chrome
-
-Take [3D radial canopy distance and persistent Sun-caster hysteresis](DESIGN.md#canopy-shadow-continuity-across-small-steps-and-turns-wp21)
-immediately after WP11 and ahead of WP19 behind track 12 round one. Extend `cooked_view_gpu::foliage_casters`
-without adding a workspace device-test entry, and prove centimetre steps and camera turns under a
-Thrum-owned canopy on Mac Metal and hardware Chrome WebGPU. Keep private valley inputs out of
-qualification, fixtures and source control.
-
-## WP19 Plants keep their range across render-scale changes and blend detail continuously
-
-Take [scale-invariant selection and continuous transitions](DESIGN.md#stable-stand-across-render-scale-and-movement-wp19wp20)
-immediately after WP11 behind track 12 round one, ahead of WP12, WP14, WP5 and all unstarted
-features, keeping WP9 and the planned shading work intact. Extend the existing
-`cooked_view_gpu` Metal test without adding a new device-test entry. Keep private valley
-inputs out of qualification, fixtures and source control.
-
-## WP20 A walking view keeps a stable stand across detail changes and half render scale on Mac and Chrome
-
-Run the [paired before-and-after walk and cost proof](DESIGN.md#frame-budget-immediate-sdk-hooks-and-two-target-walk-proof-wp19wp20)
-immediately after WP19 on a Thrum-owned meadow-and-canopy walk on Mac Metal and hardware
-Chrome WebGPU. Record the `before` takes and cost receipts by running the same walk harness
-against the pre-WP19 `thrum-asset-gpu` revision rather than retaining a legacy `render_extent`
-selection branch on `main`. Return the before/after moving captures, target frame costs,
-public hooks and verified replay revision to the lead for the valley handoff.
-
-## WP12 Authored materials appear on solid and cutout plants
-
-Take the [material repair](DESIGN.md#batch-materials-wp12) after WP11 in the same River Bend
-repair group behind track 12 round one, before WP5 and all unstarted features. Reproduce the
-silent failure before changing promotion. Use generated inputs only.
-
-## WP14 Batch setup names and refuses unsupported detail normals
-
-Take the [setup repair](DESIGN.md#batch-detail-normals-wp14) after WP12 behind track 12
-round one, before WP5 and all unstarted features. Return the diagnostic and a supported
-mixed placement example to the lead for the valley handoff.
+## WP14 Batch setup names and refuses unsupported detail normals: done
+[review](../../../.orchestrate/evidence/VEGETATION/WP14-review.md)
 
 ## WP5 A forest view that has not changed costs no work for each plant
 
@@ -74,6 +37,19 @@ ridge walk on both targets, and `FoliageDraws` already reaches its records. The 
 beside other builders and are a tripwire; the counts are what the check holds. Include the generated forest walk and its reduced
 control in the baseline before changing admission. Keep the off-trail sites resident in
 both. Return the visit counts and costs by target to the lead.
+
+## WP23 Foliage material and caster GPU checks build only the pipelines their claims need
+
+Measure where wall and processor time go, how many `DeviceSite` pipelines (`--features draw-probe`)
+each sub-section builds and which configurations each claim needs before editing code, following
+[Fast foliage material and caster GPU checks](DESIGN.md#fast-foliage-material-and-caster-gpu-checks-wp23).
+Check whether a real `MaterialReload` promotion in a game can stall the same way, and fix
+`crates/thrum-asset-gpu/src/` if so rather than working around it in the test. Keep the exact
+registered test names and `.config/device-tests.tsv` rows (`LIGHTING` WP3.2's check selects
+`/translucent_closure_gpu/`, so leave `translucent_closure.rs` untouched while `LIGHTING` WP3 is
+in progress; `COOKED-DRAW` WP6 builds foliage clock tests in `scripts/cooked_material_time.py` and
+`examples/cooked-scroll`), keep every assertion across both draw paths and views, and raise no wait
+limit, timeout or retry.
 
 ## Open for the user
 

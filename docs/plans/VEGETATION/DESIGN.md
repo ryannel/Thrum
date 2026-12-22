@@ -856,3 +856,116 @@ occlude the pinned one and switch detail. Verify the winner and distinguish hidd
 on reuse of a slot. Keep the original record readable for the pin's bounded lifetime. No external
 bank input, new wind format or change to WP20.
 Use the [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages).
+
+## Fast foliage material and caster GPU checks (WP23)
+
+Two Metal device cases in `crates/thrum-asset-gpu/tests/cooked_view_gpu/` fail intermittently or hit
+Nextest's 60 s `gpu-tests` guard when `main` runs `gpu-tests` beside active builders:
+
+1. `cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu`
+   (named `..._on_each_path` before `LIGHTING` WP3, `b2e6fb7b5`, prepended
+   `translucent_closure::verify()`) failed in `gpu-tests` on `a2292c9c5` (`49.27 s`, before
+   `LIGHTING` WP3 merged; also stopped at 60 s on `366830cf1` attempt 1), `700ef0ce1` (`58.35 s`)
+   and `76061d869` (`41.75 s`) on 22 December, passing on each isolated rerun (`12.32–23.91 s`).
+   Every failure panicked at `crates/thrum-test-support/src/wait.rs:22` with
+   `"wp12 windy promote: not reached within 12s"` — the 12 s promotion wait at
+   `crates/thrum-asset-gpu/tests/cooked_view_gpu/foliage_material.rs:1152` inside WP12's
+   `check_windy_patterned_cutout`. Because `.config/device-tests.tsv` ratchets the workspace
+   device-test count downward, `CREATOR` WP7 (`material_occlusion`), `VEGETATION` WP12
+   (`foliage_material`) and `LIGHTING` WP3 (`translucent_closure`) were all stacked onto the
+   original non-finite-factors case: one `#[test]` opens five Metal devices, cooks three scratch
+   stores, builds 21 full `FrameHost`s (five in `foliage_material` with `DualProbe`'s
+   `SecondaryViewSlot`, plus 11 in `material_occlusion`, two of which duplicate the dry `plain`
+   and `mapped` renders) and runs 15 `MaterialReload` requests before reaching
+   `check_windy_patterned_cutout`, where `scene.sun_shadows = true` and an unused
+   `SecondaryViewSlot` double the shadowed `TINT_HOOK` reload to four full scene shader modules
+   and four pipelines while the `wait::until` loop spins every millisecond submitting full
+   multi-pass frames and synchronous staging-buffer texture readbacks (`motion_pixels`) even on
+   frames that have not promoted yet.
+2. `cooked_view_gpu::foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips`
+   (`crates/thrum-asset-gpu/tests/cooked_view_gpu/foliage_casters.rs` and `tier_dissolve.rs`,
+   stacking WP2.3, WP21 and WP19 into one device entry) timed out at 60 s in seven of the eight
+   surrounding 22 December `gpu-tests` runs (including 60 s serial-retry timeouts on `c34433ba0`
+   and `366830cf1` that left `gpu-tests` unjudged with exit 75, and `58.37 s` on `76061d869`,
+   taking `18.95–46.13 s` even alone) from the same structural cause: every pose, boundary-search
+   step and tier weight calls `FrameHost::new` + `set_scene_contribution` from scratch (~80–110
+   full shadowed renderer and cooked/foliage pipeline compilations in one test).
+
+### Measure first and check real promotion in a game
+
+Waiting on shader pipeline compilation is a hypothesis until measured. Before changing code,
+measure both cases in the `[profile.test]` build `./dev gpu-tests` runs and with `--features
+draw-probe` (so `DeviceSite` / `host.pipeline_creation_count()` counts every render and compute
+pipeline created across threads), and record in `.orchestrate/evidence/VEGETATION/WP23/record.json`
+(with a readable summary in `README.md`):
+
+- `cases.material_reload` and `cases.foliage_casters`:
+  - `before` (and `after` once fixed): `wall_s`, `processor_s` (user + system), `load`
+    (concurrent Mac load), `pipelines_built` (`DeviceSite` pipeline creations under
+    `--features draw-probe`), and `stages` (per-section / per-stage breakdown across device open,
+    scratch store cooking, `FrameHost` and `SceneContribution` setup, `MaterialReload`
+    `ReloadTiming` (`call`, `prepare`, `eligible`, `drawn`), and frame submission / readback /
+    wait loops);
+  - `pipelines_needed` (`int`) and `needed_configurations` (non-empty list naming the distinct
+    pipeline configurations each case's claims actually require);
+- `game_promotion_audit`:
+  - `can_stall_in_game` (`bool`), `finding` (`str`) and, when `can_stall_in_game` is `true`,
+    `engine_fix` (`str`): audit `crates/thrum-asset-gpu/src/material.rs`, `src/lib.rs` and
+    `src/draw.rs` to determine whether a real `MaterialReload` promotion in a game can stall or
+    fail to promote the same way (or compiles dead hooked variants for mesh/foliage paths a
+    contribution never binds). On native Mac, `MaterialReload::request` spawns
+    `"thrum-cooked-material"` without blocking frame submission and `CookedAssets::submitted`
+    promotes on the first submitted frame with `Bound::has_meshes()` after `Candidate::resolved()`.
+    If measurement or code audit exposes any real game promotion stall, deadlock or starvation,
+    say so (`can_stall_in_game: true`) and fix `MaterialReload` / `CookedAssets` in the engine
+    (keeping `material::tests` and `scripts/cooked_material_time.py cpu` green) rather than
+    editing the test around it.
+
+### Fixing the measured bottleneck while keeping every claim
+
+Where `can_stall_in_game` is `false` and pipeline compilation plus unthrottled readback polling
+are the measured bottleneck, eliminate the redundant compilations and wasted readbacks while
+keeping every assertion intact:
+
+- **Build only the pipeline configurations the claims require, and read back motion only on the
+  frames that matter.** Keep `Direct` and `Indirect` capability masks distinct for `non_finite`,
+  and leave `translucent_closure.rs` untouched while `LIGHTING` WP3 is in progress. In
+  `foliage_material`, avoid building three separate dual-view `FrameHost`s and running nine
+  separate reloads for the still `Rigid`, `Solid` and `CutoutBanded` comparisons (for example by
+  re-attaching contributions to one dual-view `FrameHost` or comparing non-overlapping placements
+  under one reload per hook), drop the unused `SecondaryViewSlot` from
+  `check_windy_patterned_cutout` (which never reads `mirror_out`), share one shadowed surface
+  `FrameHost` across the unhooked and hooked windy checks where possible, and check
+  `reload.take_outcomes()` right after `frame.submit(None)` (sleeping briefly while empty and
+  calling `readback::texture` only on the promotion frame and the resumed frame) instead of
+  allocating staging buffers and synchronously reading back textures every millisecond while
+  `"thrum-cooked-material"` compiles. In `material_occlusion`, drop the duplicate dry `plain` and
+  `mapped` renders at the bottom of the test and reuse one dry and one wet `FrameHost` (via
+  `set_scene_contribution` or shared placements) rather than building 11 `FrameHost`s. In
+  `foliage_casters` and `tier_dissolve`, drive dynamic camera poses, Sun directions and live
+  `FoliageWind` (`FoliageWind::set`) on reused `FrameHost`s (including one shared `Bare`
+  ground-only scene across poses), and where placement thresholds change at a fixed eye (as in
+  `tier_dissolve`'s pixel-exact silhouette/dissolve checks), re-attach `CookedAssets` via
+  `FrameHost::set_scene_contribution` on a reused `FrameHost` (capturing main and mirror on one
+  host where helpful) rather than moving the eye or calling `FrameHost::new` ~80–110 times. Cut
+  `--features draw-probe` `DeviceSite` `pipelines_built` to `<= 50%` of pre-fix in the
+  `material_reload` case (when `can_stall_in_game` is `false`) and `<= 34%` of pre-fix in
+  `foliage_casters`, with both cases finishing in `<= 25.0 s` wall time in the recorded proof.
+- **No longer wait, retry or tier move, and no lost coverage.** Keep both exact test names and
+  `.config/device-tests.tsv` rows (`device-tests` count unchanged, zero new test binaries, zero
+  `.config/long-tests.txt` moves or `#[ignore]`, zero raised wait deadlines, `DRAWN_DEADLINE` or
+  `.config/nextest.toml` timeouts or retries). Keep proving: (1) a hook writing runtime
+  non-finite (`NaN` and `±inf`) factors draws the exact placement material on both
+  `CookedDrawPath::Direct` and `CookedDrawPath::Indirect`; (2) `translucent_closure`'s opaque
+  control, placement transmission and hook transmission (`LIGHTING` WP3.2); (3)
+  `material_occlusion`'s dry and wet × Sun, ambient and combined lighting across plain, greyscale
+  map, factor, hook and darkened-albedo control (`CREATOR` WP7); (4) `foliage_material`'s `Solid`
+  and `CutoutBanded` parity with `Rigid` in main and mirror across dark+roughness `0.937`,
+  specular roughness highlight and same-triangle world-height split, windy patterned-cutout
+  depth/hole parity, colour change, promotion-frame C07 motion reset and resumed motion validity,
+  and WP12's silent-failure refusal; and (5) `foliage_casters` and `tier_dissolve`'s WP2.3
+  off-screen shadow, camera-edge bent tip and caster-edge bent shadow vs `Bypassed` and `Bare`,
+  WP21's six 2 cm `clip.w` steps and three fixed-eye yaw turns, and WP19's five-weight
+  `Full`/`Reduced` dissolve in main (with coverage replay and invariant shadow) and mirror,
+  coarse-Sun impostor handoff, five-step terminal root-sink to `(0, 0)`, single
+  `material_hook_point` and C07 arrival/rise/sink motion.
