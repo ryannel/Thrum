@@ -81,7 +81,7 @@
     {
       "id": "WP2",
       "name": "Two small programs try the proposed 3D body calls",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Godot's RigidBody3D with its joints, Unity's Rigidbody and Rapier's bodies in Bevy: a body is one component, a force is one call, a joint is one line between two things and a contact is one event. This work package proves call shape only, as SIM-2D WP10 did for 2D.",
       "items": [
         {
@@ -90,8 +90,8 @@
           "check": "python3 .orchestrate/evidence/DYNAMICS-3D/WP2/trial.py",
           "ask": "Can both programs give a thing a body and a shape, push it at a point, join two things with a limited joint, read how hard two things met and remove a body, keeping the step in their own rule order, without naming a solver type, an index or an engine crate? Do the 3D names follow the 2D ones a game already writes, differing only where 3D needs it? Does a game with no body write anything new? The last answer must be no.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/DYNAMICS-3D/WP2/WP2.1.md, .orchestrate/evidence/DYNAMICS-3D/WP2/trial-result.json and .orchestrate/evidence/DYNAMICS-3D/WP2/friction.md (crate_drop, pendulum and no-body plain control compile and step under thrum::prelude::* with no engine change; no solver, index or engine crate named)",
           "verdict": "",
           "review": ""
         }
