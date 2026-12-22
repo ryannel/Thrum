@@ -26,7 +26,74 @@
   "work_packages": {
     "WP1": {
       "definitions": "a84cd9fd55a0f1ef83b129f3f4b0dd60c95c0d052b849cba8e1418f4e4527c4c",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "88f01595ba26e674382df4a36bd99e47c2396e9d",
+          "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md",
+          "items": {
+            "WP1.1": "fail",
+            "WP1.2": "pass",
+            "WP1.3": "fail",
+            "WP1.4": "fail",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "iPhone lint of thrum-app fails on main",
+              "repeat": false
+            },
+            {
+              "name": "Mac bloom pulses as a small highlight crosses pixels",
+              "item": "WP1.3",
+              "repeat": false
+            },
+            {
+              "name": "Chrome bloom pulses as a small highlight crosses pixels",
+              "item": "WP1.4",
+              "repeat": false
+            },
+            {
+              "name": "Mac bloom turns a high Sun into a hard white disc",
+              "item": "WP1.3",
+              "repeat": false
+            },
+            {
+              "name": "Chrome bloom turns a high Sun into a hard white disc",
+              "item": "WP1.4",
+              "repeat": false
+            },
+            {
+              "name": "Sky kit driver drops a refused camera effect without naming the stage",
+              "item": "WP1.1",
+              "repeat": false
+            },
+            {
+              "name": "EDR lamp crop and figure show the metal sphere",
+              "item": "WP1.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails. Its code breaks the iPhone lint on main. Bloom also pulses on a small highlight as the camera pans in the lighting example, and turns a daylight Sun into a hard-edged white disc about 170 pixels across, the same on the Mac and in Chrome. The chain's place in the frame, its energy behaviour, its absence when not asked for and its cost records are sound, and the lamp, the near sphere and the low Sun glow well.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 345166,
+            "cached": 11712022,
+            "output": 54705,
+            "cost_usd": 6.197456,
+            "turns": 1
+          },
+          "at": "2026-12-22T18:49:52Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
