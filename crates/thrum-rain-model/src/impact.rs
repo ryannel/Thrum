@@ -214,6 +214,13 @@ pub struct DropScratch {
 }
 
 impl Impact {
+    /// Incident world velocity immediately before contact, in metres
+    /// per second. A later gust cannot redirect an existing splash.
+    pub fn velocity(self, history: &DropHistory) -> Option<[f64; 3]> {
+        let [x, z] = history.incoming(self.time)?;
+        Some([x, -self.drop.fall, z])
+    }
+
     /// Read all phases from the same event. No current exposure mask may
     /// erase an in-flight drop or a spreading ring after a wind change.
     pub fn phases(self, history: &DropHistory, now: f64, shutter: f64) -> DropPhases {

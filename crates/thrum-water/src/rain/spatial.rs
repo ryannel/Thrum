@@ -127,7 +127,9 @@ impl View<'_> {
 struct Event {
     head_size: [f32; 4],
     tail_weight: [f32; 4],
-    age_seed: [f32; 4],
+    // Streaks carry shutter coverage in z. Splashes use age, incoming
+    // x slope, water depth and incoming z slope at the instant of impact.
+    phase: [f32; 4],
 }
 
 const SHUTTER: f64 = 1.0 / 60.0;
@@ -142,7 +144,7 @@ fn contact_vertices_read_the_submitted_event_layout() {
     records::named(
         "rain impact event",
         &records::declarations(include_str!("../rain_streaks.wgsl")),
-        &[record!(Event as "RainEvent", head_size, tail_weight, age_seed)],
+        &[record!(Event as "RainEvent", head_size, tail_weight, phase)],
     );
 }
 
@@ -183,32 +185,32 @@ impl Contacts {
         {
             let drop = impact.drop;
             let size = (model.table().classes[drop.class].diameter * 1000.0) as f32;
-            let seed = drop.shelter as f32;
             let xyz = |p: [f64; 3], w| [p[0] as f32, p[1] as f32, p[2] as f32, w];
             if let Some([head, tail]) = phases.streak {
                 self.events.push(Event {
                     head_size: xyz(head, size),
                     tail_weight: xyz(tail, weight as f32),
-                    age_seed: [
+                    phase: [
                         -1.0,
-                        seed,
+                        0.0,
                         ((view.time - drop.time) / SHUTTER).clamp(0.0, 1.0) as f32,
                         0.0,
                     ],
                 });
             }
             if let Some(age) = phases.splash {
+                let [vx, _, vz] = impact.velocity(tiles.history()).expect("retained impact");
                 self.spray.push(Event {
                     head_size: xyz(impact.point, size),
                     tail_weight: xyz(impact.normal, weight as f32),
-                    age_seed: [
+                    phase: [
                         age as f32,
-                        seed,
+                        (vx / drop.fall) as f32,
                         match impact.receiver {
                             Receiver::Water(depth) => depth as f32,
                             _ => 0.0,
                         },
-                        0.0,
+                        (vz / drop.fall) as f32,
                     ],
                 });
             }

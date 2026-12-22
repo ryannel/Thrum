@@ -330,6 +330,9 @@ fn a_drop_rounds_the_wind_step_and_never_teleports_or_passes_a_solid() {
     assert!((hit.time - 2.175).abs() < 1e-12);
     assert!((hit.point[0] + 1.0).abs() < 1e-12);
     assert_eq!(hit.normal, [1.0, 0.0, 0.0]);
+    assert_eq!(hit.velocity(&wind), Some([-8.0, -8.0, 0.0]));
+    let vertical = ray(&wind, &shelter, 0.5, 2.0, 0.5, Receiver::Ground);
+    assert_eq!(vertical.velocity(&wind), Some([0.0, -8.0, 0.0]));
     let at_step = hit.drop.point(&wind, 2.0).expect("wind step");
     assert!((at_step[0] - 0.4).abs() < 1e-12);
     assert_eq!(

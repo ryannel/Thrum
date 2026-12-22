@@ -325,14 +325,27 @@ impl DropHistory {
         }))
     }
 
-    /// Time of the previous bend. A step at the upper endpoint belongs
-    /// to the next segment, even on a tick exactly representable in f64.
-    pub(crate) fn previous_change(&self, end: f64) -> Option<f64> {
-        let knot = if end > self.end()? {
-            self.knots.back()?
+    // A step at the upper endpoint belongs to the next segment, even
+    // on a tick exactly representable in f64.
+    fn before(&self, end: f64) -> Option<&Knot> {
+        if end > self.end()? {
+            self.knots.back()
         } else {
-            self.knot(end.next_down())?
-        };
+            self.knot(end.next_down())
+        }
+    }
+
+    pub(crate) fn incoming(&self, end: f64) -> Option<[f64; 2]> {
+        let first = self.start()?;
+        if !end.is_finite() || end < first {
+            return None;
+        }
+        Some(self.before(end.max(first.next_up()))?.field.drift)
+    }
+
+    /// Time of the previous bend.
+    pub(crate) fn previous_change(&self, end: f64) -> Option<f64> {
+        let knot = self.before(end)?;
         Some((knot.run_start as f64 * self.dt).max(self.start()?))
     }
 }
