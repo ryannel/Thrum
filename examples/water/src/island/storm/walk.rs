@@ -1,6 +1,9 @@
 //! Player eye, heading and pitch on the same world clock as the rain.
 use thrum_app::sky::Camera;
 
+// Start of the crouch. Lean back another three centimetres at a time.
+const CROUCH_Z: f32 = 6.25;
+
 // Seconds, then metres relative to the paving corner (east, up, south)
 // and gaze in degrees east of north and below the horizontal.
 const ROUTE: &[(f32, [f32; 5])] = &[
@@ -8,9 +11,9 @@ const ROUTE: &[(f32, [f32; 5])] = &[
     (2.0, [6.1, 1.54, 5.91, -6.0, 16.0]),
     // Step back and crouch to follow the rain crossing the open edge.
     (4.4, [6.11, 1.26, 6.13, 7.0, 45.0]),
-    (6.0, [6.10, 0.62, 6.25, 16.0, 39.0]),
-    (8.4, [6.05, 0.52, 6.28, 12.0, 31.0]),
-    (10.4, [6.08, 0.56, 6.31, -15.0, 29.0]),
+    (6.0, [6.10, 0.62, CROUCH_Z, 16.0, 39.0]),
+    (8.4, [6.05, 0.52, CROUCH_Z + 0.03, 12.0, 31.0]),
+    (10.4, [6.08, 0.56, CROUCH_Z + 0.06, -15.0, 29.0]),
     (12.2, [6.06, 1.33, 6.18, 8.0, 42.0]),
     // See the windward face, lean past the end for the lee, then
     // look back up at the open edge of the roof.
