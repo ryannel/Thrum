@@ -471,7 +471,7 @@ impl Interaction {
             device,
             "interaction sample settings",
             size_of::<SampleSettings>() as u64,
-            Usage::UNIFORM | Usage::COPY_DST,
+            Usage::UNIFORM | Usage::STORAGE | Usage::COPY_DST,
         );
         let cells = buffer(
             device,

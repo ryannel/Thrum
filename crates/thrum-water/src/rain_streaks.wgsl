@@ -19,6 +19,7 @@ fn streak_hash(n: u32) -> f32 {
     @builtin(vertex_index) vertex: u32,
     @builtin(instance_index) instance: u32,
 ) -> RainStreakVertex {
+    let rain = rain_settings();
     let blank = RainStreakVertex(vec4(2.0, 2.0, 0.0, 1.0), vec2(0.0), 0.0, vec3(0.0));
     let intensity = rain.streak.x;
     if intensity <= 0.0 {

@@ -25,13 +25,12 @@ pub(super) fn quality() -> QualitySettings {
 struct RainSurface {
     lengths: [f32; 4],
     canopy: [f32; 4],
-    grid: [u32; 4],
+    grid: [f32; 4],
     footprint_scale: [f32; 4],
     streak: [f32; 4],
 }
 pub(super) struct Rain {
     pub(super) bands: Bands,
-    surface: wgpu::Buffer,
     canopy: wgpu::TextureView,
     canopy_bytes: u64,
     sampler: wgpu::Sampler,
@@ -104,7 +103,10 @@ impl Rain {
                 .iter()
                 .map(|&[depth, gain]| [depth as f32, gain as f32, 0.0, 0.0]),
         );
-        let rows = records.len().div_ceil(width);
+        // The last row is a small per-frame header. Static records keep
+        // their original linear offsets, including sparse canopy chains.
+        let width = width.max(16);
+        let rows = records.len().div_ceil(width) + 1;
         let limit = device.limits().max_texture_dimension_2d as usize;
         if width > limit || rows > limit {
             return Err("rain canopy exceeds the device texture dimension limit".into());
@@ -135,12 +137,6 @@ impl Rain {
             },
             extent,
         );
-        let surface = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("rain surface settings"),
-            size: size_of::<RainSurface>() as u64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         let [a, b] = model.profile().patches;
         let settings = RainSurface {
             lengths: [a as f32, b as f32, 0.0, 0.0],
@@ -150,7 +146,7 @@ impl Rain {
                 grid.cell as f32,
                 grid.edge_width as f32,
             ],
-            grid: [columns as u32, height as u32, response.len() as u32, 0],
+            grid: [columns as f32, height as f32, response.len() as f32, 0.0],
             // Preserve the physical filtering range used by the two bands.
             footprint_scale: [
                 (a / 1.28) as f32,
@@ -163,7 +159,6 @@ impl Rain {
         Ok(Self {
             bands: Bands::in_cascades(device, model, cascades)
                 .map_err(|error| error.to_string())?,
-            surface,
             canopy: canopy.create_view(&wgpu::TextureViewDescriptor::default()),
             canopy_bytes: size_of_val(records.as_slice()) as u64,
             sampler,
@@ -179,10 +174,9 @@ impl Rain {
         })
     }
 
-    pub(super) fn bindings() -> [wgpu::BindGroupLayoutEntry; 3] {
+    pub(super) fn bindings() -> [wgpu::BindGroupLayoutEntry; 2] {
         let stages = wgpu::ShaderStages::VERTEX_FRAGMENT;
         [
-            binding::storage(19, stages, true, 0),
             binding::texture(
                 20,
                 stages,
@@ -198,7 +192,7 @@ impl Rain {
         entries: &[wgpu::BindGroupLayoutEntry],
         bindings: &[wgpu::BindGroupEntry<'_>],
     ) -> (wgpu::BindGroupLayout, wgpu::BindGroup) {
-        let used = |binding| matches!(binding, 19..=20);
+        let used = |binding| binding == 20;
         let layout_entries: Vec<_> = entries
             .iter()
             .filter(|entry| used(entry.binding))
@@ -221,12 +215,8 @@ impl Rain {
         (layout.into_raw(), group)
     }
 
-    pub(super) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
+    pub(super) fn entries(&self) -> [wgpu::BindGroupEntry<'_>; 2] {
         [
-            wgpu::BindGroupEntry {
-                binding: 19,
-                resource: self.surface.as_entire_binding(),
-            },
             wgpu::BindGroupEntry {
                 binding: 20,
                 resource: wgpu::BindingResource::TextureView(&self.canopy),
@@ -277,12 +267,24 @@ impl Rain {
             0.0
         };
         self.streak_intensity = streak_intensity;
-        self.settings.grid[3] = u32::from(active);
+        self.settings.grid[3] = f32::from(active);
         self.settings.lengths[2] = live.map_or(0.0, |model| model.moments(time) as f32);
         self.settings.lengths[3] =
             live.map_or(0.0, |model| (4.0 * model.variance(time).sqrt()) as f32);
         self.settings.streak = [streak_intensity, time as f32, 1.4, 0.3];
-        queue.write_buffer(&self.surface, 0, bytemuck::bytes_of(&self.settings));
+        let texture = self.canopy.texture();
+        let mut header = texture.as_image_copy();
+        header.origin.y = texture.height() - 1;
+        queue.write_texture(
+            header,
+            bytemuck::bytes_of(&self.settings),
+            wgpu::TexelCopyBufferLayout::default(),
+            wgpu::Extent3d {
+                width: (size_of::<RainSurface>() / 16) as u32,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 
     pub(super) fn invalidate(&mut self) {
@@ -301,7 +303,7 @@ impl Rain {
     }
 
     pub(super) fn bytes(&self) -> u64 {
-        self.bands.bytes() + self.surface.size() + self.canopy_bytes
+        self.bands.bytes() + self.canopy_bytes
     }
 }
 

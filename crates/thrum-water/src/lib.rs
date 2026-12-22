@@ -2290,7 +2290,7 @@ impl SceneContribution for Water {
                 &[],
             );
             let field = film
-                .and(p.film_group.as_ref())
+                .and(p.standing_group())
                 .unwrap_or_else(|| p.render_group());
             pass.set_bind_group(3, field, &[]);
             if film.is_some() {

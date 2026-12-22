@@ -142,10 +142,16 @@ struct SurfacePipelines {
 struct Pattern {
     device: DeviceSite,
     layout: wgpu::BindGroupLayout,
+    film_layout: Option<wgpu::BindGroupLayout>,
     samplers: FieldSamplers,
     shaft_image: Option<shafts::Image>,
-    bound: Option<(u64, wgpu::BindGroup)>,
+    bound: Option<BoundPattern>,
     submitted: Option<u64>,
+}
+struct BoundPattern {
+    serial: u64,
+    surface: wgpu::BindGroup,
+    film: Option<wgpu::BindGroup>,
 }
 fn declaration(gather: bool) -> AfterOpaquePass {
     AfterOpaquePass {
@@ -350,7 +356,15 @@ impl Prepared {
         self.pattern
             .as_ref()
             .and_then(|pattern| pattern.bound.as_ref())
-            .map_or(&self.group, |(_, group)| group)
+            .map_or(&self.group, |bound| &bound.surface)
+    }
+
+    pub(super) fn standing_group(&self) -> Option<&wgpu::BindGroup> {
+        self.pattern
+            .as_ref()
+            .and_then(|p| p.bound.as_ref())
+            .and_then(|bound| bound.film.as_ref())
+            .or(self.film_group.as_ref())
     }
 
     pub(super) fn record_pattern(
@@ -367,7 +381,7 @@ impl Prepared {
             .and_then(|set| set.products.first())
             .filter(|product| product.device_generation == generation);
         let serial = product.map(|product| product.serial);
-        if pattern.bound.as_ref().map(|(serial, _)| *serial) != serial {
+        if pattern.bound.as_ref().map(|bound| bound.serial) != serial {
             pattern.bound = product.map(|product| {
                 let view = self.map.as_ref().map(MapGpu::view);
                 let mut entries = field_entries(
@@ -388,7 +402,7 @@ impl Prepared {
                 if let Some(gather) = &self.gather {
                     entries.push(optics::entry(&gather.buffer));
                 }
-                if let Some(wet) = &self.wet_ground {
+                if let Some(wet) = self.wet_ground.as_ref().filter(|_| !self.standing_film) {
                     entries.push(wet.entry(WET_GROUND_BINDING));
                 }
                 if let Some(cut) = &self.lens_cut {
@@ -412,16 +426,33 @@ impl Prepared {
                 if let Some(mirrors) = &self.mirrors {
                     entries.extend(mirrors.entries());
                 }
-                (
-                    product.serial,
-                    pattern
-                        .device
-                        .create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("water field with foam pattern"),
-                            layout: &pattern.layout,
-                            entries: &entries,
-                        }),
-                )
+                let surface = pattern
+                    .device
+                    .create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("water field with foam pattern"),
+                        layout: &pattern.layout,
+                        entries: &entries,
+                    });
+                let film = pattern
+                    .film_layout
+                    .as_ref()
+                    .zip(self.wet_ground.as_ref())
+                    .map(|(layout, wet)| {
+                        entries.retain(|entry| portable::film_uses(entry.binding, true));
+                        entries.push(wet.entry(WET_GROUND_BINDING));
+                        pattern
+                            .device
+                            .create_bind_group(&wgpu::BindGroupDescriptor {
+                                label: Some("standing film with foam pattern"),
+                                layout,
+                                entries: &entries,
+                            })
+                    });
+                BoundPattern {
+                    serial: product.serial,
+                    surface,
+                    film,
+                }
             });
         }
         serial != pattern.submitted
@@ -429,7 +460,7 @@ impl Prepared {
 
     pub(super) fn submit_pattern(&mut self) -> (Option<u64>, bool) {
         self.pattern.as_mut().map_or((None, false), |pattern| {
-            let serial = pattern.bound.as_ref().map(|(serial, _)| *serial);
+            let serial = pattern.bound.as_ref().map(|bound| bound.serial);
             let changed = serial != pattern.submitted;
             pattern.submitted = serial;
             (serial, changed)
@@ -947,7 +978,7 @@ pub(super) fn new(
     if gathers {
         entries.push(optics::uniform(wgpu::ShaderStages::FRAGMENT));
     }
-    let separate_film = standing_film && foam.is_none();
+    let separate_film = standing_film;
     if let Some(wet) = wet_ground.filter(|_| !separate_film) {
         entries.push(thrum_render::wetness::PreparedWetness::layout(
             WET_GROUND_BINDING,
@@ -1020,11 +1051,7 @@ pub(super) fn new(
     }
     // Even when Low disables scene mirrors, a cloud-lit surface and shore
     // film can still exceed the fragment uniform budget.
-    let can_repack = mapped
-        && lens_buffers.is_some()
-        && profile.optics.is_some()
-        && rain.is_none()
-        && !standing_film;
+    let can_repack = mapped || rain.is_some();
     let fallback_only = !lent_pattern && foam.is_some();
     let lens_entries = portable::fit_receiver(
         &mut entries,
@@ -1114,31 +1141,42 @@ pub(super) fn new(
     });
     // The standing film reads the shared rain slopes, its ground field and
     // reflection. Omitting surface-only textures keeps both draws portable.
-    let film_resources = wet_ground.filter(|_| separate_film).map(|wet| {
-        let used = |binding| {
-            matches!(binding, 1 | 14 | 19..=21)
-                || (optics::mirror::FIRST_BINDING..river_work::BINDING).contains(&binding)
-        };
-        let mut layout_entries: Vec<_> = entries
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .copied()
-            .collect();
-        layout_entries.push(thrum_render::wetness::PreparedWetness::layout(
-            WET_GROUND_BINDING,
-        ));
-        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("standing film field"),
-            entries: &layout_entries,
-        });
-        let mut bindings: Vec<_> = bindings
-            .iter()
-            .filter(|entry| used(entry.binding))
-            .cloned()
-            .collect();
-        bindings.push(wet.entry(WET_GROUND_BINDING));
-        (layout.into_raw(), bindings)
-    });
+    let film_resources = wet_ground
+        .filter(|_| separate_film)
+        .map(|wet| {
+            let used = |binding| portable::film_uses(binding, foam.is_some());
+            let mut layout_entries: Vec<_> = entries
+                .iter()
+                .filter(|entry| used(entry.binding))
+                .copied()
+                .collect();
+            layout_entries.push(thrum_render::wetness::PreparedWetness::layout(
+                WET_GROUND_BINDING,
+            ));
+            if !binding::StageBindings::fit_every_stage(
+                &[
+                    surface.view_entries,
+                    environment.layout_entries(),
+                    &film_declaration(true).input_entries(),
+                    &layout_entries,
+                ],
+                &surface.limits,
+            ) {
+                return Err("standing film exceeds the device's binding budget".to_owned());
+            }
+            let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some("standing film field"),
+                entries: &layout_entries,
+            });
+            let mut bindings: Vec<_> = bindings
+                .iter()
+                .filter(|entry| used(entry.binding))
+                .cloned()
+                .collect();
+            bindings.push(wet.entry(WET_GROUND_BINDING));
+            Ok((layout.into_raw(), bindings))
+        })
+        .transpose()?;
     let film_group = film_resources.as_ref().map(|(layout, entries)| {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("standing film field"),
@@ -1229,12 +1267,14 @@ pub(super) fn new(
     let film_mirror_bindings = film_resources
         .as_ref()
         .map(|(layout, entries)| Bindings::new(device, layout, entries));
+    let film_layout = film_resources.map(|(layout, _)| layout);
     let pattern = foam
         .as_ref()
         .filter(|_| entries.iter().any(|e| e.binding == 12))
         .map(|_| Pattern {
             device: device.clone(),
             layout: layout.into_raw(),
+            film_layout,
             samplers: samplers.expect("foam sampler").clone(),
             shaft_image,
             bound: None,
@@ -1723,7 +1763,7 @@ fn surface_pipelines(
             let film_source = if surface_gather.is_some() {
                 source.clone()
             } else {
-                assemble(ShaderOptics::Film, false) + &suffix
+                portable::draw_shader(assemble(ShaderOptics::Film, false) + &suffix, entries)
             };
             compose_rain_film(film_source, wet, foam.is_some(), rain)
         } else {

@@ -91,9 +91,10 @@ fn cloud_lit_shore_fits_the_fragment_budget_even_without_a_mirror() {
     ];
     let environment: [_; 10] =
         std::array::from_fn(|i| binding::uniform(u32::try_from(i).unwrap(), fragment, 0));
-    let mut field = RECORDS
-        .map(|(i, _)| binding::uniform(i, fragment, 0))
-        .to_vec();
+    let mut field: Vec<_> = RECORDS[..3]
+        .iter()
+        .map(|&(i, _)| binding::uniform(i, fragment, 0))
+        .collect();
     field.extend(cut_gpu::Buffers::render_bindings());
     field.extend(History::layout());
     field.extend((30..34).map(|i| binding::storage(i, fragment, true, 0)));
@@ -128,4 +129,113 @@ fn cloud_lit_shore_fits_the_fragment_budget_even_without_a_mirror() {
             .is_none()
     );
     assert_eq!(wide, original);
+}
+
+#[test]
+fn wet_front_surface_and_film_share_the_portable_limits() {
+    use super::super::{WET_GROUND_BINDING, declaration, film_declaration};
+    use crate::{
+        foam::Foam, interaction::Interaction, map_gpu, optics::mirror::Mirrors, rain::Rain,
+    };
+    let f = ShaderStages::FRAGMENT;
+    let both = ShaderStages::VERTEX_FRAGMENT;
+    let limits = wgpu::Limits {
+        max_sampled_textures_per_shader_stage: 16,
+        max_uniform_buffers_per_shader_stage: 12,
+        max_storage_buffers_per_shader_stage: 8,
+        ..Default::default()
+    };
+    let texture = |binding, stages| {
+        binding::texture(
+            binding,
+            stages,
+            wgpu::TextureSampleType::Float { filterable: true },
+            wgpu::TextureViewDimension::D2Array,
+        )
+    };
+    // View volume, Sun shadows, and a front with five lighting uniforms
+    // and two charts lent as storage. Film also samples the existing depth.
+    let mut view: Vec<_> = (0..3).map(|i| binding::uniform(i, f, 0)).collect();
+    view.push(texture(3, f));
+    let mut environment: Vec<_> = (0..5).map(|i| binding::uniform(i, f, 0)).collect();
+    environment.extend((5..12).map(|i| texture(i, f)));
+    environment.extend((12..14).map(|i| binding::storage(i, f, true, 0)));
+    let water = declaration(true).input_entries();
+    let film = film_declaration(true).input_entries();
+    let check = |field: &[BindGroupLayoutEntry], inputs: &[BindGroupLayoutEntry]| {
+        let groups = [view.as_slice(), environment.as_slice(), inputs, field];
+        let count = StageBindings::count(groups, f);
+        assert!(
+            StageBindings::fit_every_stage(&groups, &limits),
+            "{count:?}"
+        );
+        assert!(count.uniform_buffers + count.storage_buffers <= 20);
+        count
+    };
+    let rain = Rain::bindings();
+    let rain_resources = StageBindings::count([rain.as_slice()], f);
+    assert_eq!(
+        rain_resources.storage_buffers + rain_resources.uniform_buffers,
+        0
+    );
+    assert_eq!(rain_resources.sampled_textures, 1);
+    for foam in [false, true] {
+        for lens in [false, true] {
+            for mirror in [false, true] {
+                let mut field = vec![
+                    binding::uniform(0, both, 0),
+                    texture(1, both),
+                    texture(2, both),
+                    binding::sampler(3, both, wgpu::SamplerBindingType::Filtering),
+                    binding::sampler(4, both, wgpu::SamplerBindingType::Filtering),
+                ];
+                field.extend(map_gpu::bindings(both));
+                field.push(binding::storage(18, both, true, 0));
+                field.extend(Interaction::sample_layout(7, both));
+                field.push(crate::optics::uniform(f));
+                if foam {
+                    field.extend(Foam::sample_layout());
+                    field.push(texture(12, f));
+                }
+                field.extend(rain);
+                if lens {
+                    field.extend(cut_gpu::Buffers::render_bindings());
+                    field.extend(History::layout());
+                }
+                let groups: [&[_]; 3] = [&view, &environment, &water];
+                if mirror {
+                    field.extend(Mirrors::layout());
+                    let count =
+                        StageBindings::count(groups.into_iter().chain([field.as_slice()]), f);
+                    if count.sampled_textures > 16 {
+                        Mirrors::pack_depth(&mut field);
+                    }
+                }
+                let lens_field =
+                    fit_receiver(&mut field, groups, &limits, true, foam).expect("connected draw");
+                let surface_counts = check(&field, &water);
+                if let Some(full) = lens_field.filter(|_| lens) {
+                    assert!(
+                        cut_gpu::Buffers::render_bindings()
+                            .iter()
+                            .all(|e| full.contains(e))
+                    );
+                }
+                let mut tiles: Vec<_> = field
+                    .iter()
+                    .filter(|e| super::film_uses(e.binding, foam))
+                    .copied()
+                    .collect();
+                tiles.push(thrum_render::wetness::PreparedWetness::layout(
+                    WET_GROUND_BINDING,
+                ));
+                let film_counts = check(&tiles, &film);
+                assert!(!field.iter().any(|e| e.binding == WET_GROUND_BINDING));
+                assert!(!tiles.iter().any(|e| matches!(e.binding, 2 | 36 | 37)));
+                eprintln!(
+                    "shore {foam} lens {lens} mirror {mirror} surface {surface_counts:?} film {film_counts:?}"
+                );
+            }
+        }
+    }
 }

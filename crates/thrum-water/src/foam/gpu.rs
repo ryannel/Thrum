@@ -350,7 +350,7 @@ impl Foam {
             device,
             "foam settings",
             size_of::<Settings>() as u64,
-            Usage::UNIFORM | Usage::COPY_DST,
+            Usage::UNIFORM | Usage::STORAGE | Usage::COPY_DST,
         );
         let scratch = buffer(
             device,

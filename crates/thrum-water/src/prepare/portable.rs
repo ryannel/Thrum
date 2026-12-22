@@ -3,7 +3,21 @@
 use thrum_render::binding::StageBindings;
 use wgpu::{BindGroupLayoutEntry, BindingType, BufferBindingType, ShaderStages};
 
-const RECORDS: [(u32, &str); 3] = [(0, "water"), (6, "map"), (14, "optics")];
+const RECORDS: [(u32, &str); 5] = [
+    (0, "water"),
+    (6, "map"),
+    (14, "optics"),
+    (8, "wake_settings"),
+    (10, "foam_settings"),
+];
+
+/// Keep the same subset when borrowing a new pattern or rebuilding a
+/// mirror. Standing film itself reads no wave history or lens mesh.
+pub(super) fn film_uses(binding: u32, shore: bool) -> bool {
+    matches!(binding, 1 | 14 | 20 | 21)
+        || (super::optics::mirror::FIRST_BINDING..super::river_work::BINDING).contains(&binding)
+        || (shore && matches!(binding, 0 | 3 | 5..=10 | 12 | 13 | 18))
+}
 
 /// Fit the final field beside the actual view, environment and pass inputs.
 /// Save the original records for lens compute only when drawing needs a

@@ -1,4 +1,5 @@
 fn film_rings(ground: vec3<f32>, normal: vec3<f32>, footprint: f32) -> vec2<f32> {
+    let rain = rain_settings();
     if rain.grid.w == 0u { return vec2(0.0); }
     let exposure = rain_exposure(ground.xz, ground.y);
     if exposure <= 0.0 { return vec2(0.0); }

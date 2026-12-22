@@ -1,6 +1,7 @@
 @group(3) @binding(21) var rain_periodic: sampler;
 
 fn rain_geometry(point: vec2<f32>, spacing: f32, row: SurfaceRow, motion: CascadeMotion) -> vec2<f32> {
+    let rain = rain_settings();
     let gain = rain_gain(point, row);
     if gain <= 0.0 { return vec2(0.0); }
     var result = vec2(0.0);
@@ -42,6 +43,7 @@ fn filtered_rain(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, layer: i32, footpr
 fn rain_normal(point: vec2<f32>, row: SurfaceRow, motion: CascadeMotion,
     dx: vec2<f32>, dy: vec2<f32>, second_dx: vec2<f32>, second_dy: vec2<f32>,
     slope: ptr<function, vec2<f32>>, covariance: ptr<function, vec3<f32>>) {
+    let rain = rain_settings();
     let gain = rain_gain(point, row);
     if gain <= 0.0 { return; }
     let background = 0.5 * rain.lengths.z;

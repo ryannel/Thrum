@@ -152,7 +152,6 @@ fn rain_dispatches_in_the_yard_and_expires_on_the_same_surface() {
 
 thrum_test_support::macos_gpu_test! {
 fn surface_gain_uses_depth_and_the_soft_roof_edge() {
-    use wgpu::util::DeviceExt;
     let Some(gpu) = thrum_test_support::gpu("rain gain", Some(wgpu::Backend::Metal)) else { return; };
     let (device, queue, _) = support::device(&gpu);
     let profile = thrum_rain_model::RingProfile::default();
@@ -165,17 +164,15 @@ fn surface_gain_uses_depth_and_the_soft_roof_edge() {
         let pair = [d as f32, g as f32, 0.0, 0.0];
         pair
     }));
-    let height = u32::try_from(columns.len()).unwrap();
-    let responses = height - 1;
-    let mut settings = bytemuck::cast_slice(&[1.28_f32, 2.1, 0.0, 0.001, 0.0, 0.0, 1.0, 0.2]).to_vec();
-    settings.extend_from_slice(bytemuck::cast_slice(&[1u32, 1, responses, 1]));
-    settings.extend_from_slice(bytemuck::cast_slice(&[1.0_f32, 1.0, 0.0, 0.0]));
-    settings.extend_from_slice(bytemuck::cast_slice(&[0.0_f32, 0.0, 0.0, 0.0]));
-    let buffer = |label, contents, usage| device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some(label), contents, usage,
-    });
-    let uniform = buffer("rain gain settings", &settings, wgpu::BufferUsages::STORAGE);
-    let extent = wgpu::Extent3d { width: 1, height, depth_or_array_layers: 1 };
+    let responses = u16::try_from(columns.len()-1).unwrap();
+    let header = 16 * columns.len().div_ceil(16);
+    columns.resize(header+16,[0.0;4]);
+    columns[header] = [1.28, 2.1, 0.0, 0.001];
+    columns[header+1] = [0.0, 0.0, 1.0, 0.2];
+    columns[header+2] = [1.0, 1.0, f32::from(responses), 1.0];
+    columns[header+3] = [1.0, 1.0, 0.0, 0.0];
+    let height = u32::try_from(columns.len()/16).unwrap();
+    let extent = wgpu::Extent3d { width: 16, height, depth_or_array_layers: 1 };
     let canopy = device.create_texture(&wgpu::TextureDescriptor {
         label: Some("rain gain columns"), size: extent,
         mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2,
@@ -185,7 +182,7 @@ fn surface_gain_uses_depth_and_the_soft_roof_edge() {
     });
     queue.write_texture(
         canopy.as_image_copy(), bytemuck::cast_slice(&columns),
-        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(16), rows_per_image: None },
+        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(256), rows_per_image: None },
         extent,
     );
     let columns = canopy.create_view(&wgpu::TextureViewDescriptor::default());
@@ -219,7 +216,6 @@ fn surface_gain_uses_depth_and_the_soft_roof_edge() {
     let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("rain gain witness"), layout: &layout,
         entries: &[
-            wgpu::BindGroupEntry { binding:19, resource:uniform.as_entire_binding() },
             wgpu::BindGroupEntry { binding:20, resource:wgpu::BindingResource::TextureView(&columns) },
             wgpu::BindGroupEntry { binding:22, resource:result.as_entire_binding() },
         ],
