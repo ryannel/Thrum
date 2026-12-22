@@ -875,9 +875,9 @@
         "at": "2026-12-20T16:55:29Z"
       },
       "ready_for_review": {
-        "commit": "c4d00657ee13880cbc37a678eeea8a70d48175ec",
-        "checked": "c4d00657ee13880cbc37a678eeea8a70d48175ec",
-        "at": "2026-12-21T23:55:16Z",
+        "commit": "1b05ae234a855de0e17d1e80736527e93cea0b1a",
+        "checked": "1b05ae234a855de0e17d1e80736527e93cea0b1a",
+        "at": "2026-12-22T01:21:36Z",
         "reused": [
           "WP13.1",
           "WP13.2"
@@ -889,15 +889,15 @@
         "cli": null,
         "path": "headless",
         "usage": {
-          "cached": 36136734,
-          "output": 212018,
+          "cached": 9565416,
+          "output": 50177,
           "turns": 1
         },
         "session_usage": {
           "input": 0,
-          "cached": 102746039,
-          "output": 665713,
-          "turns": 4
+          "cached": 9565416,
+          "output": 50177,
+          "turns": 1
         }
       }
     },
