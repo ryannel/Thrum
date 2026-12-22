@@ -692,11 +692,14 @@ mod retention {
     fn a_turn_replays_from_its_own_start_at_a_root_and_across_a_rotation() -> crate::Result {
         use crate::{Game, Recording, RulesModule, Scene, game::assets::Assets};
         fn room() -> Game {
+            under("room")
+        }
+        fn under(rules: &'static str) -> Game {
             Game::new("Turn")
                 .add(RulesModule::declared(
                     module_path!(),
                     "crate::game::recording::live::retention",
-                    Some("room"),
+                    Some(rules),
                     None,
                     (None, None, "thrum", None),
                 ))
@@ -721,6 +724,21 @@ mod retention {
         assert!(game.recording_fragment(2, 0, None).is_err());
         let run = export(&mut game, 2, 2)?.__starting_from(&still)?;
         assert_eq!(run.digests().count(), 1);
+        let text = serde_json::to_vec(&run.0).expect("recording");
+        let mut changed = under("changed").open_recording(Recording::from_bytes(&text)?)?;
+        let refused = digests(&mut changed, 2)
+            .expect_err("other rules")
+            .to_string();
+        assert!(
+            refused.contains("recorded under the rule set room"),
+            "{refused}"
+        );
+        assert_eq!(
+            room()
+                .play_run(Recording::from_bytes(&text)?)?
+                .committed_tick(),
+            2
+        );
         let mut replay = room().open_recording(run)?;
         assert_eq!(digests(&mut replay, 2)?, 1);
         assert_eq!(replay.digest(), game.digest());

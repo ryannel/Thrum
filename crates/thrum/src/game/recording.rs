@@ -815,18 +815,15 @@ impl Game {
         let first = run.initial_tick();
         let last = run.ticks.last().map_or(first, |entry| entry.tick);
         let mut game = self.recording_root(run.start, run.image, compare, run.initial_digest)?;
-        let mut remaining = run.ticks.into_iter().peekable();
-        if remaining.peek().is_some() {
-            game.playback = Some(Playback {
-                compare,
-                rules: run.rules,
-                first,
-                last,
-                remaining,
-            });
-        } else {
-            game.replay_finished = true;
-        }
+        // A recording with no commit is a playback too, so a trace of its root still knows which
+        // rules made it.
+        game.playback = Some(Playback {
+            compare,
+            rules: run.rules,
+            first,
+            last,
+            remaining: run.ticks.into_iter().peekable(),
+        });
         Ok(game)
     }
 
@@ -901,8 +898,9 @@ impl TestGame {
         let Some(mut replay) = self.playback.take() else {
             return Ok(());
         };
-        let entry = replay.remaining.next().expect("next replay commit");
-        self.replay_entry(entry, replay.compare)?;
+        if let Some(entry) = replay.remaining.next() {
+            self.replay_entry(entry, replay.compare)?;
+        }
         if replay.remaining.peek().is_some() {
             self.playback = Some(replay);
         } else {

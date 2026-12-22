@@ -664,10 +664,14 @@ impl TestGame {
         self.trace_session = Some(Session::Frozen(None));
         let (replay, assets) = *waiting;
         let mut computed = digests.then(|| vec![reached(self)]);
-        let Some(replay) = replay else {
-            // A recording with no commit holds one picture, the world at its root.
-            if tick != self.committed_tick() || input.is_some() {
-                return Err(invalid_tick(tick));
+        let mut replay = replay.ok_or_else(|| invalid_tick(tick))?;
+        // A recording with no commit holds one picture, the world at its root.
+        if replay.remaining.peek().is_none() && tick == replay.first && input.is_none() {
+            if !replay.compare {
+                return Err(other_rules(
+                    &replay.rules,
+                    self.rules_digest.unwrap_or("unchecked"),
+                ));
             }
             let mut screen = Screen::new(viewport, assets)?;
             screen.endpoint = Some(viewport);
@@ -677,7 +681,7 @@ impl TestGame {
                 screen.submitted.map(|frame| Box::new(frame.list)),
             ));
             return Ok(prepared_reply(self, computed));
-        };
+        }
         let mut link = self.dev_link.take();
         let prepared = Prepared::new(
             self,
