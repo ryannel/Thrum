@@ -241,6 +241,28 @@
         "by": "plan",
         "task": "Plan the next work packages of module DYNAMICS-3D, up to WP4: write their items in its done-when file. Its plan names th",
         "at": "2026-12-22T03:12:17Z"
+      },
+      "ready_for_review": {
+        "commit": "d8151f7e5c266cddebb7e858fd3fcd41d1ca0870",
+        "checked": "d8151f7e5c266cddebb7e858fd3fcd41d1ca0870",
+        "at": "2026-12-22T12:27:37Z",
+        "host": "antigravity",
+        "model": "gemini-4-neon",
+        "effort": "medium",
+        "observed": {},
+        "cli": null,
+        "path": "headless",
+        "usage": {
+          "cached": 63101692,
+          "output": 522338,
+          "turns": 4
+        },
+        "session_usage": {
+          "input": 0,
+          "cached": 63101692,
+          "output": 522338,
+          "turns": 4
+        }
       }
     },
     "WP4": {

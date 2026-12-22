@@ -102,7 +102,7 @@
     {
       "id": "WP3",
       "name": "Static, kinematic and dynamic bodies fall, turn and answer forces, torques and impulses by their mass",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "SIM-3D:WP3"
       ],
