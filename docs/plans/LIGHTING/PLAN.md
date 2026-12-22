@@ -61,14 +61,17 @@ Wet the ground through the renderer's existing wetness provider, read only. Noth
 or `examples/water` is edited: those files are held by the Codex session. A reflection hit takes no occlusion
 loss.
 
-## WP18 A surface turned away from the Sun costs nothing in Sun shadow
+## WP18 A surface turned away from the Sun costs nothing in Sun shadow, or a trial shows that nothing is gained
 
-For the first release, ahead of WP5, once WP4's review ends. [Design](DESIGN.md#fragments-that-face-away-wp18)
+For the first release, ahead of WP5, once WP4's review ends. Take the trial before touching the other Sun paths, and follow
+[the one rule](DESIGN.md#fragments-that-face-away-wp18) from there: every outcome it names passes. The guard lands in all of them.
 
-## WP19 Grass, soil and leaves keep their own colour when you look toward a low Sun
+## WP19 Grass, soil and leaves keep their own colour when you look toward a low Sun, or a trial shows that their reflection is not what takes it
 
-For the first release. Trial before code. The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
-WP7's: hand it the setting that restores the old reflection. [Design](DESIGN.md#porous-ground-and-leaves-wp19)
+For the first release. Take the trial before writing the factor, and follow [the one rule](DESIGN.md#porous-ground-and-leaves-wp19):
+either answer passes, and the guard lands with both. The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
+WP7's: hand it the setting that restores the old reflection. If the trial stops the work there is no such setting, so say in the log
+that WP7 has one change fewer to judge.
 
 ## WP5 The room is lit through its door in Chrome too
 

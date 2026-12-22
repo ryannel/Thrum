@@ -32,3 +32,12 @@
 - 2026-12-22 Owner on the north star draft, asked which parts to adopt: "Adopt both". The task: adopt "the north star, including the five points from my earlier message, and have a planner add these speed and lighting fixes".
   WP18 (the review's item 2) and WP19 (item 5) go ahead of WP5. WP19 begins with the trial that can end it.
   WP4 is in review and unchanged. WP5 and WP6 keep their items and are marked later.
+
+- 2026-12-22 WP18 and WP19 can now finish on either answer of their trials, by [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release). The fault was the one that
+  [`CULLING`'s design review](../../../.orchestrate/evidence/CULLING/design-review.md) found there: WP18.1's and WP19.2's checks named tests that a "no" would never have written.
+  WP18: the timing is the first item, on the paths the walks draw, and one rule in the design decides. The guard tests the light on both sides of the edge where a surface
+  turns away, so it holds with the lookup or the skip. The old WP18.2 is WP18.1. The skip changes Chrome's drawing too, so new WP18.3 looks there.
+  WP19: the design states the trial's rule, which now counts the hills or the pines. WP19.2's guard is that wet ground and smooth leaves still glint, true today, and gains the
+  factor's cases if the work goes on. WP19.3 and WP19.4 say that they pass on a stop.
+  Measurements: neither work package counted fragments, and WP18 now rules out a counter in the shader. WP19.3 read frame times beside `realtime` takes, whose capture costs time.
+  It now times two walks in turns with capture off.

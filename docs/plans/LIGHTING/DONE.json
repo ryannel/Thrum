@@ -324,18 +324,28 @@
     },
     {
       "id": "WP18",
-      "name": "A surface turned away from the Sun costs nothing in Sun shadow",
+      "name": "A surface turned away from the Sun costs nothing in Sun shadow, or a trial shows that nothing is gained",
       "status": "not_started",
       "depends_on": [
         "BENCHMARKS:WP9"
       ],
-      "quality_bar": "The unmarked parent frame, byte for byte. The gain is what the paired report shows.",
+      "quality_bar": "The unmarked parent frame, byte for byte. The gain is what the paired reports show. A clear no from the trial is a finished work package, as the first release's ruling on trials says.",
       "items": [
         {
           "id": "WP18.1",
-          "statement": "A fragment that faces away from the Sun looks up no Sun shadow, on every Sun path: the default, the mapped, the wet and the ray-traced one, and both sides of a thin leaf, whose far side still finds the Sun it passes on. Fixed frames of the forest, the river bend and the lighting example compare equal by byte with their parent at noon and at low Sun, in the main view and the mirror. Guard: Metal cases in `thrum-render`.",
+          "statement": "A trial decides whether to go on. With the Sun shadow lookup skipped where a surface faces away, on the Sun paths the two walks draw, the forest walk and the river walk are timed in turns against the parent by `BENCHMARKS` WP9's command, at noon and at low Sun, on both Mac recipes. If at least one of the eight pairs is faster and none is slower, the work goes on. Otherwise it stops and `main` keeps its lookup. \"Cannot tell\" is neither faster nor slower. Either answer passes. Record: the eight reports, and the decision in the log.",
+          "ask": "1. Do the reports identify both builds, and does the decision follow from them by the rule? 2. Was the skip the only difference between the two builds? 3. Are the figures times, with no counter added to a shader? 4. If the skip is on `main`, is it, on the paths the walks draw, the one that was timed?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP18.2",
+          "statement": "The Sun's light is right on both sides of the edge where a surface turns away, whichever form `main` ends with. On Metal, on the default, the mapped, the wet and the ray-traced Sun path: a surface turned away draws the same bytes with a caster between it and the Sun as without, a surface still turned a little toward the Sun is lit and the caster darkens it, and a thin leaf's far side still finds the Sun it passes on and the caster's shadow. These cases land in every outcome. If the skip lands, a fragment that faces away looks up no Sun shadow on any of those paths, and fixed frames of the forest, the river bend and the lighting example equal their parent byte for byte at noon and at low Sun, in the main view and the mirror. Guard: the `unlit_side_gpu` cases in `thrum-render`. Record, if it lands: the frame comparison.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/unlit_side_gpu/)' --no-tests=fail",
-          "ask": "1. Does each composed variant skip the lookup, rather than multiply its answer by zero? 2. Is the test on the same normal the light is computed with, so no lit pixel is skipped? 3. Does WebGPU accept the shader, with any derivative or implicit mip read kept out of the new branch?",
+          "ask": "If the skip isn't on `main`, answer only whether the guard is there and the lookup is as it was. If it is: 1. Does each composed variant skip the lookup, rather than multiply its answer by zero? 2. Is the test on the same normal and light direction the light is computed with, so no lit pixel is skipped? 3. Is each side of a thin leaf skipped on its own? 4. Does the frame comparison cover every view the item names?",
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
@@ -344,10 +354,10 @@
           "review": ""
         },
         {
-          "id": "WP18.2",
-          "statement": "The saving is on record. In turns against its parent, by `BENCHMARKS` WP9's command, the forest walk and the river walk are timed at noon and at low Sun on both Mac recipes, and none is slower. If no walk is faster beyond what the command can resolve, `main` keeps its parent and the record says so. Record: the eight reports.",
-          "ask": "Do the reports identify both builds, and does the decision follow from them?",
-          "target": "mac-metal",
+          "id": "WP18.3",
+          "statement": "If the skip lands, Chrome draws the picture it drew. Fixed frames of the forest, the river bend and the lighting example in hardware Chrome equal their parent byte for byte at noon and at low Sun, or two runs of the parent differ in the same way. With capture off, the forest walk at low Sun is run twice with each build, taking turns, and the skip isn't slower in both of its runs by a fifth of the completed frames or more. If either fails and can't be put right, `main` keeps its lookup. If the skip isn't on `main`, this item passes on that finding. Record: the comparison, the four runs, and one `realtime` take of the forest walk at low Sun from each build.",
+          "inspect": "If the skip isn't on `main`, confirm only that. If it is, open the pages in hardware Chrome. 1. Seen whole, is the forest walk at low Sun the same picture as its parent's, in motion? 2. Do hillsides, trunks and leaves show no dark or bright seam where they turn from the Sun? 3. Do backlit leaves still glow, and do shadows still fall across them? 4. Does the page run with no shader error? 5. Do the comparison and the four runs meet the item's rule?",
+          "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
           "verdict": "",
@@ -359,15 +369,15 @@
     },
     {
       "id": "WP19",
-      "name": "Grass, soil and leaves keep their own colour when you look toward a low Sun",
+      "name": "Grass, soil and leaves keep their own colour when you look toward a low Sun, or a trial shows that their reflection is not what takes it",
       "status": "not_started",
       "depends_on": [],
-      "quality_bar": "Red Dead Redemption 2's hills and pine slopes with the Sun low ahead: green stays green and litter stays brown, with gloss only where the ground is wet or the leaf is waxy.",
+      "quality_bar": "Red Dead Redemption 2's hills and pine slopes with the Sun low ahead: green stays green and litter stays brown, with gloss only where the ground is wet or the leaf is waxy. A clear no from the trial is a finished work package, as the first release's ruling on trials says.",
       "items": [
         {
           "id": "WP19.1",
-          "statement": "The trial comes first. With direct reflection switched off for ground and leaves, the two launches and the rain yard are retaken at the ticks the battery used. The pair shows whether that reflection is what turns green hills to sand and pines to white. If the hills stay pale without it, the work package ends here with `main` unchanged, the log names what is left, and the items below pass on that finding.",
-          "inspect": "Compare each pair at full size, looking toward the Sun and away from it. 1. Seen whole, do the hills and pines keep their colour in the trial as the camera turns toward the Sun? 2. Is the change in the ground and leaves, and not in the water, the mist or the exposure?",
+          "statement": "A trial decides whether to go on. With direct reflection switched off for ground and leaves and nothing else changed, the battery's passages with the two launches (Ride out the shower) and the rain yard (Out of shelter) are retaken at the ticks the battery used, beside the same passages with it on. If the green hills or the pines plainly keep more of their own colour toward the Sun with it off, in the launches' passage, the work goes on. If neither does, it stops with the picture on `main` unchanged, and the log names what is left to explain the pale hills. Either answer passes. Record: both pairs, and the decision in the log.",
+          "inspect": "Compare each pair at full size, looking toward the Sun and away from it. 1. Seen whole, does the decision follow from the pairs by the item's rule? 2. Is any change in the ground and leaves, and not in the water, the mist or the exposure? 3. If the work stopped, does the log name what is left to explain?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -376,9 +386,9 @@
         },
         {
           "id": "WP19.2",
-          "statement": "A surface may say how porous it is. Direct Sun and lamp reflection from porous ground and leaves is weakened by the shadow its own small parts cast, more at a grazing angle, and sky reflection and the shading of a ray's hit use the same factor. Wetting the surface gives its gloss back. A surface that says nothing, and one that says zero, draws the bytes it drew before. Diffuse colour is unchanged and no surface gains light. Guard: CPU cases for the factor and Metal cases for the composed variants in `thrum-render`.",
-          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/porous_surface/)' --no-tests=fail",
-          "ask": "1. Is there one factor, read by direct light, sky reflection and ray hits alike? 2. Do the engine's own ground and foliage helpers ask for it by default, with a named way to turn it off? 3. Do the registered exact scenes name the old value, so that no reference moved?",
+          "statement": "Gloss stays where it belongs, whichever way the trial ended. On Metal, looking toward a low Sun, wet ground reflects more of the Sun than the same ground dry, and a smooth leaf more than a rough one. These cases land in every outcome. If the work went on, a surface may also say how porous it is. Direct Sun and lamp reflection from porous ground and leaves is weakened by the shadow its own small parts cast, more at a grazing angle, and sky reflection and the shading of a ray's hit use the same factor. Wetting the surface gives its gloss back. A surface that says nothing, and one that says zero, draws the bytes it drew before. Diffuse colour is unchanged and no surface gains light. Guard: the `ground_gloss` cases in `thrum-render`. If the work went on they also hold CPU cases for the factor and Metal cases for the composed variants.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --test-threads 1 -E 'test(/ground_gloss/)' --no-tests=fail",
+          "ask": "If the trial stopped the work, answer only whether the guard is on `main` and the drawing is as it was. If it went on: 1. Is there one factor, read by direct light, sky reflection and ray hits alike? 2. Do the engine's own ground and foliage helpers ask for it by default, with a named way to turn it off? 3. Do the registered exact scenes name the old value, so that no reference moved?",
           "target": "mac-metal",
           "lock": "gpu",
           "builder_result": "open",
@@ -388,8 +398,8 @@
         },
         {
           "id": "WP19.3",
-          "statement": "On the Mac the forest walk, the river bend, the two launches and the rain yard keep their ground and leaf colour into a low Sun. Record: `realtime` takes at 2560 \u00d7 1440 through a slow turn toward the Sun and away, beside the parent, dry and after rain, with each scene's frame time.",
-          "inspect": "Watch each take whole at 1x beside its parent. 1. Seen whole, would the hills and trees pass beside Red Dead Redemption 2 with the Sun low ahead? 2. Do grass, soil and litter keep their hue as the camera turns? 3. Do wet ground, wet leaves and waxy leaves still glint, and does the glint fade as they dry? 4. Do backlit leaves still glow? 5. Has nothing gone flat or chalky with the Sun behind you?",
+          "statement": "If the work went on, on the Mac the forest walk, the river bend, the two launches and the rain yard keep their ground and leaf colour into a low Sun. If the trial stopped it, this item passes on that finding. Record: `realtime` takes at 2560 \u00d7 1440 through a slow turn toward the Sun and away, beside the parent, dry and after rain. The cost is not read from the takes, because capture costs time itself. With capture off, the forest walk and the river walk at low Sun take turns with the parent by `BENCHMARKS` WP9's command, and the record gives both reports.",
+          "inspect": "If the trial stopped the work, confirm only that. If it went on: Watch each take whole at 1x beside its parent. 1. Seen whole, would the hills and trees pass beside Red Dead Redemption 2 with the Sun low ahead? 2. Do grass, soil and litter keep their hue as the camera turns? 3. Do wet ground, wet leaves and waxy leaves still glint, and does the glint fade as they dry? 4. Do backlit leaves still glow? 5. Has nothing gone flat or chalky with the Sun behind you?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -398,8 +408,8 @@
         },
         {
           "id": "WP19.4",
-          "statement": "The same in hardware Chrome.",
-          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, do the hills and trees keep their colour toward a low Sun? 2. Do wet surfaces still glint? 3. Beside the Mac's takes, is it the same picture?",
+          "statement": "The same in hardware Chrome. If the trial stopped the work, this item passes on that finding.",
+          "inspect": "If the trial stopped the work, confirm only that. If it went on: Watch the same takes in hardware Chrome. 1. Seen whole, do the hills and trees keep their colour toward a low Sun? 2. Do wet surfaces still glint? 3. Beside the Mac's takes, is it the same picture?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",

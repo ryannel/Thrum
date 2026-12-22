@@ -472,11 +472,45 @@ the same bytes, so the parent frame is the oracle.
 A thin leaf reads the Sun on its far side (WP3), so each side is skipped on its own. The branch must leave derivatives and
 implicit mip reads outside it, or WebGPU refuses the shader.
 
+**One rule decides.** The eight pairs are the forest walk and the river walk, each at noon and at low Sun, on the Apple tile and
+the portable recipe, timed by [`BENCHMARKS` WP9's command](../BENCHMARKS/DESIGN.md#6-two-versions-in-turns-wp9). Faster and slower mean by
+more than that command can resolve.
+
+| Step | Goes on when | Otherwise |
+|---|---|---|
+| Trial: the skip, only on the Sun paths the two walks draw, against its parent | At least one pair is faster and none is slower | `main` keeps its lookup |
+| The skip on every Sun path | The fixed frames equal the parent's on Metal and in Chrome, and Chrome shows no collapse | `main` keeps its lookup |
+
+If what the walks draw changes after the trial, the eight pairs are taken again and the first row decides again. Every row is a finished work package.
+Where the lookup stays, `main` gains only the guard, and the log keeps the figures and the reason.
+
+- **A run that resolves little.** If a run couldn't resolve half a millisecond, repeat it once. If it still can't, write what it
+  could resolve beside the decision.
+- **What the river walk can show.** Its land finds the Sun through the water example's own shader (`examples/water/src/floating/`), which
+  [this track doesn't edit](../ARCHITECTURE.md#seam-rulings-for-track-14). A skip in the engine's light step doesn't reach that land, so the
+  river pairs mainly show whether anything got slower.
+- **Times, not counts.** No counter goes into a fragment shader. [One there](../../../.orchestrate/evidence/CULLING/design-review.md) switches the GPU's hidden surface
+  removal off, and a plain fragment then costs many times what it did.
+- **The guard.** It tests the light on both sides of the edge where a surface turns away, which holds with the lookup or the skip. It
+  fails for a skip that tests the wrong normal and loses lit pixels or a leaf's far side.
+- **Chrome.** It draws the same light step with its own shadow filter, which no Mac pair times, and paired timing can't run there. So its frames
+  are compared, and its completed frames are read only to catch a collapse. The Mac's pairs decide the gain.
+
 ## Porous ground and leaves (WP19)
 
 Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 5. Every dielectric reflects 4% at normal incidence and far more at a grazing
 angle. On dark rough ground looking toward a low Sun that is 4 to 13 times stronger than the ground's own colour, by the
 review's calculation. Real litter and grass hide most of it among their own parts.
+
+**One rule decides.** The trial switches direct reflection off for ground and leaves and retakes the launches and the rain yard. The work goes
+on if the green hills or the pines plainly keep more of their colour toward the Sun in the launches' passage. If neither does, the reflection isn't the cause: the
+work package is finished, the picture on `main` stays as it was, and the log names what is left to explain. The trial's switch isn't merged. Nothing after the trial
+decides this again.
+
+**The guard** lands either way: wet ground and smooth leaves glint toward a low Sun more than dry ground and rough leaves. That is true today,
+and dulling them is the likeliest way for the factor to go wrong.
+
+If the work goes on:
 
 - **The factor.** One number from 0 to 1 on the material says how porous it is. It lowers the specular term by a fitted
   self-shadowing curve of the Sun's and the eye's angles. Zero is today's arithmetic. Wetness (`PUDDLES`) scales it toward zero,
@@ -487,6 +521,8 @@ review's calculation. Real litter and grass hide most of it among their own part
 - **Compared.** Unreal's foliage and landscape materials lower the specular input by hand, and Frostbite and Unity's HDRP offer specular
   occlusion from ambient occlusion. A named porosity gives the same control with one meaning. Lowering roughness or the 4% base
   in each asset was rejected: it can't return when the surface is wet.
+- **Its cost** is timed with capture off, in turns with the parent, on the forest walk and the river walk. Capture adds its own time, so no
+  frame time is read from a take.
 
 ## Baked and hybrid lighting (WP10 to WP13)
 
