@@ -1,0 +1,257 @@
+//! Contact constraints between the shapes that come close enough to touch.
+use thrum_core::profile::Number as N;
+use thrum_sim3d::{ContactManifold, FixedPrimitive, Shape, Vector3, contact_manifold};
+
+use super::{
+    BodyEntry, BodyStep, LevelInput, SPECULATIVE, Settings, StepError,
+    seams::{Surface, SurfaceId, settle_on_surface},
+    solver::{Constraint, ContactInput, Rates},
+};
+use crate::{
+    BodyKind,
+    contacts::{ContactKey, Contacts},
+};
+
+/// Sentinel primitive ID for a `FixedPrimitive::Box`.
+const BOX_PRIMITIVE_ID: u32 = u32::MAX;
+
+fn roundness(shape: Shape) -> N {
+    match shape {
+        Shape::Sphere { radius, .. } | Shape::Capsule { radius, .. } => radius,
+        Shape::Cuboid { .. } | Shape::Triangle { .. } => N::ZERO,
+    }
+}
+
+/// What a tick's contacts are made from.
+pub(super) struct Given<'a> {
+    pub(super) settings: &'a Settings,
+    pub(super) rates: &'a Rates,
+    pub(super) bodies: &'a [BodyEntry],
+    pub(super) level: Option<LevelInput<'a>>,
+}
+
+/// Two shapes that touch, `a` before `b`, as [`BodyStep::touch`] needs them.
+struct Touch {
+    key: ContactKey,
+    ranks: (usize, usize),
+    shapes: (Shape, Shape),
+    manifold: ContactManifold,
+}
+
+impl BodyStep {
+    /// Build this tick's contact constraints in canonical key order, each starting from the
+    /// impulses its points kept.
+    pub(super) fn find_contacts(
+        &mut self,
+        given: &Given<'_>,
+        contacts: &Contacts,
+    ) -> Result<(), StepError> {
+        self.constraints.clear();
+        for at in 0..self.pairs.len() {
+            let (a, b) = self.pairs[at];
+            let ranks = (self.placement.slot_ranks[a], self.placement.slot_ranks[b]);
+            let shapes = (
+                self.placement.colliders[a].shape,
+                self.placement.colliders[b].shape,
+            );
+            let margin = SPECULATIVE + self.margins[ranks.0] + self.margins[ranks.1];
+            self.stats.pairs += 1;
+            self.stats.manifold_tests += 1;
+            if let Ok(manifold) = contact_manifold(shapes.0, shapes.1, margin) {
+                let touch = Touch {
+                    key: self.slot_key(a, b),
+                    ranks,
+                    shapes,
+                    manifold,
+                };
+                self.touch(given, &touch);
+            }
+        }
+        self.touch_surfaces(given);
+
+        let count = u32::try_from(self.constraints.len()).expect("constraint count fits u32");
+        if count > given.settings.max_contact_pairs {
+            return Err(StepError::ContactPairCapacity {
+                count,
+                limit: given.settings.max_contact_pairs,
+            });
+        }
+        self.constraints.sort_unstable_by_key(|c| c.key);
+        self.carry_impulses(contacts);
+        Ok(())
+    }
+
+    /// Contacts with what does not give way: level pieces, and static and kinematic bodies.
+    ///
+    /// Every surface near a body part is gathered before any is judged, so a part crosses the
+    /// join between two of them as if they were one, whichever kinds they are.
+    fn touch_surfaces(&mut self, given: &Given<'_>) {
+        let mut near = std::mem::take(&mut self.near);
+        let mut next_support = 0;
+        for rank in 0..self.order.len() {
+            let entry = &given.bodies[self.order[rank]];
+            if self.waves[rank] == 0 || entry.body.kind() != BodyKind::Dynamic {
+                continue;
+            }
+            for slot in self.part_range(rank) {
+                let part = self.placement.colliders[slot].shape;
+                near.clear();
+                if let Some(level) = given.level.filter(|_| !entry.body.sensor) {
+                    surfaces_near(&level, part, SPECULATIVE + self.margins[rank], &mut near);
+                }
+                while let Some(&(part_slot, support)) = self.supports.get(next_support)
+                    && part_slot <= slot
+                {
+                    if part_slot == slot {
+                        near.push(Surface {
+                            id: SurfaceId::Body { slot: support },
+                            shape: self.placement.colliders[support].shape,
+                        });
+                    }
+                    next_support += 1;
+                }
+                for at in 0..near.len() {
+                    self.touch_surface(given, (slot, part), at, &near);
+                }
+            }
+        }
+        self.near = near;
+    }
+
+    fn touch_surface(
+        &mut self,
+        given: &Given<'_>,
+        (slot, part): (usize, Shape),
+        at: usize,
+        near: &[Surface],
+    ) {
+        let rank = self.placement.slot_ranks[slot];
+        let surface = near[at];
+        self.stats.pairs += 1;
+        self.stats.manifold_tests += 1;
+        let travel = match surface.id {
+            SurfaceId::Level { .. } => N::ZERO,
+            SurfaceId::Body { slot } => self.margins[self.placement.slot_ranks[slot]],
+        };
+        let margin = SPECULATIVE + self.margins[rank] + travel;
+        let Ok(manifold) = contact_manifold(part, surface.shape, margin) else {
+            return;
+        };
+        let manifold = settle_on_surface(manifold, part, at, near, margin);
+        let touch = match surface.id {
+            SurfaceId::Level { piece, primitive } => {
+                let owner = self.placement.slots[slot];
+                Touch {
+                    key: ContactKey::level_primitive(
+                        owner.body_id,
+                        owner.part_id,
+                        piece,
+                        primitive,
+                    ),
+                    ranks: (rank, self.order.len()),
+                    shapes: (part, surface.shape),
+                    manifold,
+                }
+            }
+            SurfaceId::Body { slot: support } if slot < support => Touch {
+                key: self.slot_key(slot, support),
+                ranks: (rank, self.placement.slot_ranks[support]),
+                shapes: (part, surface.shape),
+                manifold,
+            },
+            SurfaceId::Body { slot: support } => Touch {
+                key: self.slot_key(support, slot),
+                ranks: (self.placement.slot_ranks[support], rank),
+                shapes: (surface.shape, part),
+                manifold: manifold.flipped(),
+            },
+        };
+        self.touch(given, &touch);
+    }
+
+    fn slot_key(&self, a: usize, b: usize) -> ContactKey {
+        let (a, b) = (self.placement.slots[a], self.placement.slots[b]);
+        ContactKey::body_part(a.body_id, a.part_id, b.body_id, b.part_id)
+    }
+
+    fn touch(&mut self, given: &Given<'_>, touch: &Touch) {
+        if touch.manifold.is_empty() {
+            return;
+        }
+        // Centre, fall, friction and bounce of each side. The level is the rank past the last.
+        let side = |rank: usize| {
+            let Some(&index) = self.order.get(rank) else {
+                let level = given.level.expect("a level contact comes from the level");
+                return (
+                    Vector3::ZERO,
+                    Vector3::ZERO,
+                    level.friction,
+                    level.restitution,
+                );
+            };
+            let body = &given.bodies[index].body;
+            let fall = if body.kind() == BodyKind::Dynamic {
+                given.settings.gravity * body.gravity_scale
+            } else {
+                Vector3::ZERO
+            };
+            (body.centre(), fall, body.friction, body.restitution)
+        };
+        let (a, b) = (side(touch.ranks.0), side(touch.ranks.1));
+        let input = ContactInput {
+            key: touch.key,
+            ranks: touch.ranks,
+            centres: (a.0, b.0),
+            falls: (a.1, b.1),
+            skins: (roundness(touch.shapes.0), roundness(touch.shapes.1)),
+            manifold: touch.manifold,
+            friction: (a.2 * b.2).sqrt(),
+            restitution: a.3.max(b.3),
+        };
+        self.constraints
+            .push(Constraint::new(&input, &self.motions, given.rates));
+    }
+
+    /// Start each contact point from the impulses the same features ended the last tick with.
+    fn carry_impulses(&mut self, contacts: &Contacts) {
+        let mut kept = contacts.entries.iter().peekable();
+        for contact in &mut self.constraints {
+            while kept.next_if(|entry| entry.key < contact.key).is_some() {}
+            let Some(entry) = kept.next_if(|entry| entry.key == contact.key) else {
+                continue;
+            };
+            contact.carry(entry.kept());
+        }
+    }
+}
+
+/// Gather the level primitives within `margin` of `part`, in piece and primitive order.
+fn surfaces_near(level: &LevelInput<'_>, part: Shape, margin: N, near: &mut Vec<Surface>) {
+    let (min, max) = part.bounds();
+    let widen = Vector3::new(margin, margin, margin);
+    level
+        .level
+        .visit_primitives(min - widen, max + widen, level.layers, |id, primitive| {
+            let piece = level.piece_id(id.piece);
+            let first = u32::try_from(id.triangle.unwrap_or(0)).expect("triangle id fits u32");
+            let mut add = |primitive, shape| {
+                near.push(Surface {
+                    id: SurfaceId::Level { piece, primitive },
+                    shape,
+                });
+            };
+            match primitive {
+                FixedPrimitive::Box { center, half_edges } => {
+                    add(BOX_PRIMITIVE_ID, Shape::Cuboid { center, half_edges });
+                }
+                FixedPrimitive::Triangle(corners) => add(first, Shape::Triangle { corners }),
+                FixedPrimitive::TerrainCell([c00, c01, c11, c10]) => {
+                    for (id, corners) in [(first, [c00, c01, c11]), (first + 1, [c00, c11, c10])] {
+                        add(id, Shape::Triangle { corners });
+                    }
+                }
+            }
+        });
+    near.sort_unstable_by_key(|surface| surface.id);
+    near.dedup_by_key(|surface| surface.id);
+}

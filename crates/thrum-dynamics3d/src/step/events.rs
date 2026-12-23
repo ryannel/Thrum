@@ -2,9 +2,10 @@
 use thrum_core::{StableId, profile::Number as N};
 use thrum_sim3d::Vector3;
 
+use super::solver::Constraint;
 use crate::contacts::{
-    ContactEntry, ContactEvent, ContactEventKind, ContactKey, ContactPartner, Contacts,
-    SensorOverlap, event_id,
+    ContactEntry, ContactEvent, ContactEventKind, ContactKey, ContactPartner, SensorOverlap,
+    event_id,
 };
 
 /// Summary of one touching sub-shape constraint entry for partner-level aggregation.
@@ -15,6 +16,26 @@ pub(super) struct TouchingEntry {
     pub(super) normal: Vector3,
     pub(super) speed: N,
     pub(super) impulse: N,
+}
+
+/// Summarise a touching contact for its partner's events: the middle of the points that touch,
+/// and the fastest of them.
+pub(super) fn touching_entry(contact: &Constraint, entry: &ContactEntry) -> TouchingEntry {
+    let mut middle = Vector3::ZERO;
+    let mut count = 0_i32;
+    let mut speed = N::ZERO;
+    for point in contact.points().iter().filter(|point| point.touches()) {
+        middle = middle + point.position;
+        count += 1;
+        speed = speed.max(-point.relative_velocity);
+    }
+    TouchingEntry {
+        key: contact.key,
+        point: middle / N::from_i32(count.max(1)),
+        normal: contact.normal,
+        speed,
+        impulse: entry.solved_impulse,
+    }
 }
 
 /// Aggregated partner-level contact data for one `(a, partner)` group.
@@ -34,7 +55,8 @@ struct PartnerContact {
 pub(super) fn emit_partner_events(
     tick: u64,
     report_threshold: N,
-    prev_contacts: &Contacts,
+    touching_before: &[ContactKey],
+    prev_sensors: &[SensorOverlap],
     touching_entries: &[TouchingEntry],
     curr_sensors: &[SensorOverlap],
     out: &mut Vec<ContactEvent>,
@@ -42,12 +64,8 @@ pub(super) fn emit_partner_events(
     out.clear();
 
     // 1. Collect sorted unique previously touching solid partners.
-    let mut prev_solid: Vec<(StableId, ContactPartner)> = prev_contacts
-        .entries
-        .iter()
-        .filter(|e| e.touching)
-        .map(|e| e.key.partner())
-        .collect();
+    let mut prev_solid: Vec<(StableId, ContactPartner)> =
+        touching_before.iter().map(|key| key.partner()).collect();
     prev_solid.dedup();
 
     // 2. Group currently touching solid entries by `(a, partner)` (already sorted by key).
@@ -65,7 +83,7 @@ pub(super) fn emit_partner_events(
 
     // 3. Emit solid events and sensor events into `out`, then sort by canonical `(a, partner, kind)`.
     emit_solid_transitions(tick, report_threshold, &prev_solid, &curr_solid, out);
-    emit_sensor_transitions(tick, &prev_contacts.sensors, curr_sensors, out);
+    emit_sensor_transitions(tick, prev_sensors, curr_sensors, out);
 
     // Canonical order: `(a, partner)` ascending (`Body(b)` before `LevelPiece(piece)`),
     // and `Begin`, `Pressed`, `End` within a pair.
@@ -247,22 +265,5 @@ fn zero_event(
         normal: Vector3::ZERO,
         speed: N::ZERO,
         impulse: N::ZERO,
-    }
-}
-
-/// Helper to build a [`ContactEntry`] from a solved constraint's kept points.
-pub(super) fn build_contact_entry(
-    key: ContactKey,
-    touching: bool,
-    solved_impulse: N,
-    count: u8,
-    points: [crate::contacts::ContactPoint; 4],
-) -> ContactEntry {
-    ContactEntry {
-        key,
-        touching,
-        solved_impulse,
-        count,
-        points,
     }
 }
