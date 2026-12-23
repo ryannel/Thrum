@@ -2150,11 +2150,10 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.follow_meshes();
         self.last_extracted = frame.extracted;
         let lighting = frame_scene.lighting;
-        let lamp_reset = self.prepared.commit_lamp_quality(&self.queue);
+        self.prepared.commit_lamp_quality();
         if let Some(scene) = self.prepared.three_d_mut() {
             scene.commit_hit_radiance_quality();
         }
-        self.request_history_reset(lamp_reset);
         if let Some(scene) = self.prepared.three_d_mut() {
             scene.commit_atmosphere_quality();
             scene.commit_sun_penumbra_quality();

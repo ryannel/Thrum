@@ -259,12 +259,6 @@ pub fn compose_translucent(mut source: String) -> String {
             "screen_position: vec4<f32>, geometric_normal: vec3<f32>, transmission: vec4<f32>)",
             "traced local_radiance signature",
         );
-        source = splice_once(
-            &source,
-            "        if dot(n,l) > 0.0 && distance_squared > 1e-12 {\n            if lamp_rays < lamp_shadow_quality.ray_limit {\n                lamp_rays += 1u;\n                if lamp_blocked(world_position, geometric_normal, source) { continue; }",
-            "        let lamp_near = dot(n,l) > 0.0;\n        let lamp_far = transmission.w > 0.0 && dot(-n,l) > 0.0;\n        if (lamp_near || lamp_far) && distance_squared > 1e-12 {\n            if lamp_rays < lamp_shadow_quality.ray_limit {\n                lamp_rays += 1u;\n                let lamp_normal = select(-geometric_normal, geometric_normal, lamp_near);\n                if lamp_blocked(world_position, lamp_normal, source) { continue; }",
-            "traced lamp shadow branch",
-        );
     } else {
         source = splice_once(
             &source,

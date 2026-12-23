@@ -1330,10 +1330,10 @@ impl PreparedSynthetic {
             .map(|lamps| lamps.settings.set(name, value))
     }
 
-    pub(crate) fn commit_lamp_quality(&mut self, queue: &wgpu::Queue) -> bool {
-        self.lamp_shadows.as_mut().is_some_and(|lamps| {
-            lamps.commit(queue) == crate::contribution::QualityInvalidation::ViewHistory
-        })
+    pub(crate) fn commit_lamp_quality(&mut self) {
+        if let Some(lamps) = self.lamp_shadows.as_mut() {
+            let _ = lamps.commit();
+        }
     }
 
     pub(crate) fn hit_radiance_quality(&self) -> &[crate::contribution::QualityKnob] {
@@ -1357,16 +1357,6 @@ impl PreparedSynthetic {
         if let Some(hr) = self.hit_radiance.as_mut() {
             let _ = hr.commit();
         }
-    }
-
-    /// The counter written by the last encoded forward pass, or absent when
-    /// lamp shadows are off. A diagnostic consumer may copy it after encode.
-    #[cfg(feature = "creation-counters")]
-    #[must_use]
-    pub fn unshadowed_lamp_counter(&self) -> Option<&wgpu::Buffer> {
-        self.lamp_shadows
-            .as_ref()
-            .map(raytrace::LampShadows::unshadowed)
     }
 
     /// Report whether the last submitted frame retained view, soft-Sun and ambient histories.
@@ -1462,20 +1452,6 @@ impl PreparedSynthetic {
             .map(AtmospherePrepared::pending_aerial_age)
     }
 
-    /// Set and commit the production lamp quality knob for an offscreen probe.
-    /// # Errors
-    /// The scene must trace lamps and the limit must fit the cluster capacity.
-    #[cfg(feature = "creation-counters")]
-    pub fn set_lamp_ray_limit_for_probe(
-        &mut self,
-        queue: &wgpu::Queue,
-        limit: u32,
-    ) -> Result<(), crate::contribution::QualityError> {
-        self.set_lamp_quality(raytrace::LampShadows::KNOB, limit)
-            .ok_or(crate::contribution::QualityError::NoContribution)??;
-        self.commit_lamp_quality(queue);
-        Ok(())
-    }
     /// Whether this prepared scene builds selective local-light lists on GPU.
     pub fn gpu_clustered(&self) -> bool {
         self.cluster_compute.is_some()
@@ -1696,6 +1672,9 @@ impl PreparedSynthetic {
                 self.atmosphere.is_some(),
             ),
         );
+        if let Some(lamps) = &mut self.lamp_shadows {
+            lamps.update(queue, &scene.local_lights, view.eye());
+        }
         if let Some(hits) = &mut self.hit_radiance {
             hits.lamps = cluster::hit_lamps(&scene.local_lights, view.eye());
         }

@@ -342,9 +342,11 @@ impl PreparedSynthetic {
             label: Some("synthetic directional and clustered sources"),
             entries: &light_entries[..mapped],
         });
-        let lamp_shadows = shadow_selection
-            .lamps
-            .then(|| raytrace::LampShadows::new(device, queue));
+        let lamp_shadows = shadow_selection.lamps.then(|| {
+            let mut lamps = raytrace::LampShadows::new(device);
+            lamps.update(queue, &scene.local_lights, scene.view.eye());
+            lamps
+        });
         let ambient = ambient_selection
             .traced_radius()
             .map(|radius| raytrace::ambient::Ambient::new(device, radius));

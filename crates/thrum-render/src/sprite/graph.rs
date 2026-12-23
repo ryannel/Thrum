@@ -971,6 +971,7 @@ fn bind(plan: CompiledGraph) -> Result<ExecutableGraph<SpriteGraph>, RenderError
                 | PassKey::ProbeVolume(_)
                 | PassKey::CameraBloom(_)
                 | PassKey::CameraEye
+                | PassKey::LampMaps
                 | PassKey::ScreenReflectionCopy
                 | PassKey::ForwardIdentity
                 | PassKey::ForwardObservationCopy

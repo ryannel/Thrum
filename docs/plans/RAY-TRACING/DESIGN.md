@@ -409,14 +409,20 @@ volume, `WATERS`' lent Sun visibility), the cascades are drawn for it under eith
 **A hard shadow has no partial Sun.** The centre ray gives a hard edge everywhere, and at sunset a receiver's
 Sun goes out when the disc's centre meets the ridge. That is WP3's stated limit. WP4 removes it.
 
-**Lamps.** A scene may ask for lamp shadows. Then, in `local_radiance`, each lamp in the fragment's cluster
-list that is in range and that the surface faces traces one any-hit ray to the lamp's position, stopping short
-of it. A lamp may name the radius of the body its light leaves, and the ray ends at that body, so the body casts no shadow of its own light. The shadow is hard. The count of rays a fragment may trace for
-lamps is a runtime quality value whose default is the cluster list's capacity; a lamp beyond it is unshadowed
-at that fragment, and counted.
+**Lamps.** A scene may ask for lamp shadows. Then a compute pass before the forward pass traces a map round each of
+the 32 lamps that matter most from the camera (`synthetic/raytrace/lamps.rs`): 256 texels square, every direction from the
+lamp folded on to it, each texel the distance to the first caster within the lamp's reach. `local_radiance` reads the
+map, filtered over three texels, and compares each texel with the plane of the surface it lights, so an edge is soft and
+no surface shades itself. A lamp may name the radius of the body its light leaves, and the rays start there, so the body
+casts no shadow of its own light. A lamp past the 32 is unshadowed.
 
-The lamp origin lift uses the transformed authored normal oriented toward the lamp. Mirrored transforms
-reverse raster winding while leaving the transformed normal pointed out of the lit face.
+A new lamp's map is traced before its first picture. Then a quality value, eight by default, says how many maps are
+traced again for each picture: the two nearest lamps every time, then lamps that moved, then the oldest. A map is read
+from where it was traced, so a lamp that waits its turn keeps the shadow it had.
+
+The first form asked one ray per lamp in the forward shader. On an M3 Max at 1920x1080 it cost a street of twelve
+lamps 20 ms, and nearly half of that with a limit of no rays at all: a large fragment shader that holds a ray query is
+slow before it asks one. The maps cost the same scene about 1 ms, and nothing more at a larger size but their filter.
 
 A lamp's ray tests the cast bit of [the mask](#the-structure-wp1-wp2) and nothing else. It needs no Sun shadow,
 no cascade and no shadow pipeline, so a room lit only by lamps, in a scene with Sun shadows off, is shadowed
@@ -773,7 +779,7 @@ shading, so the water frame can be compared byte for byte with the same scene wi
 - **Everything is prepared.** Pipelines for the resolved methods are created on a device generation before
   the scene is ready on it, and none is created while that generation draws. A replacement device creates its
   own before its first ready frame. The method stays fixed between accepted scene preparations.
-- **Quality values.** Penumbra, lamp-ray count, ambient occlusion and its resolution, the two settle
+- **Quality values.** Penumbra, lamp maps for each picture, ambient occlusion and its resolution, the two settle
   lengths and the dive limit are runtime values declared through the contribution seam's quality knobs, each
   with the history it invalidates, for the governor. From WP10
   [the governor steps three of them](#the-ray-effects-under-the-governor-wp10).
@@ -874,11 +880,9 @@ values, in its own files, and changes neither the registry nor the policy.
 - **Rim rays at the second tier.** Two, half the default. If two let the edge a fast shadow has left read as
   a second edge on WP4's fast caster, the second tier keeps four and the evidence says so.
 - **What is not stepped.** The two settle lengths and the dive limit change the look and not the cost. The
-  lamp-ray count is left out for three reasons: the registry refuses a governed value that resets the
-  view's history, which this one declares because lowering it lets a lamp's light through a wall in one
-  frame; it is the smallest cost on record, about 1 ms; and a limit by count drops whichever lamps a
-  fragment meets last, which is not a degradation anyone would choose. A lamp-heavy night scene is
-  therefore not relieved by the governor beyond its render scale, and the plan states it as an assumption.
+  count of lamp maps for each picture is left out: it is about 0.1 ms a map, and fewer let a moving caster's shadow
+  lag. A lamp-heavy night scene is therefore not relieved by the governor beyond its render scale, and the plan states
+  it as an assumption.
 - **Only what a scene asked for.** A value exists only where the scene's request prepared its effect, so
   no tier turns on an effect the scene did not ask for. With the governor on, a governed value set by hand
   is the tier's again at the next tier change, as for every governed value.

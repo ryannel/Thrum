@@ -252,7 +252,10 @@ records! {
     }
     ExposureSample { values: [f32; 4], metadata: [u32; 4] }
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
-    LampShadowQuality { ray_limit: u32 }
+    // One lane for each local light: where its map was traced from, and the map, or -1 for none.
+    LampMaps { lamps: [[f32; 4]; 256] }
+    // `count.x` maps, each a place and reach, then the lamp's own radius and the map's layer.
+    LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 2]; 32] }
     RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], padding: u32 }
     // `flags.y` counts the lamps, each the three lanes of a `LocalSource`.
     RayHitConfig { view_proj: Matrix, flags: [u32; 4], lamps: [[f32; 4]; 48] }

@@ -8,7 +8,6 @@
 // Per-updated-probe staging record:
 //   probe_idx (u32), 36 irradiance vec4s (6x6), 100 distance vec2s (10x10).
 // Stored in two flat arrays for compact alignment.
-const PROBE_STATE_NEW: u32 = 0u;
 const PROBE_STATE_ACTIVE: u32 = 1u;
 const PROBE_STATE_INACTIVE: u32 = 2u;
 const IRR_INTERIOR: u32 = 6u;
@@ -84,8 +83,10 @@ fn main(
     if tid == 0u {
         var st = probe_states[probe_idx];
         let prev_kind = st.state & 0xffu;
-        let was_new = prev_kind == PROBE_STATE_NEW;
-        let prev_age = select((st.state >> 8u) & 0xffu, 0u, was_new);
+        // What a probe read inside a wall says nothing of the place it has moved out to, so its
+        // mean starts again there. Kept, it left dark patches on the walls round it.
+        let starts = prev_kind != PROBE_STATE_ACTIVE;
+        let prev_age = select((st.state >> 8u) & 0xffu, 0u, starts);
 
         var backfaces = 0u;
         var closest_back_dist = 1e9;

@@ -290,7 +290,7 @@ fn screen_reflection(
     // speck there. The lamp's own highlight already shows its light, so only a smooth surface
     // mirrors a body far above the exposure's white.
     let mirror = roughness * roughness;
-    let brightest = max(1.0, 0.04 / max(mirror * mirror, 1e-6)) * max(reflection_exposure.y, 1e-30);
+    let brightest = max(0.3, 0.012 / max(mirror * mirror, 1e-6)) * max(reflection_exposure.y, 1e-30);
     let luminance = dot(radiance, vec3<f32>(0.2126, 0.7152, 0.0722));
     return vec4<f32>(radiance * min(1.0, brightest / max(luminance, 1e-30)), fade * stored.a);
 }

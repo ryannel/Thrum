@@ -511,6 +511,15 @@ impl super::SyntheticTargetInputs {
         let secondary_shared = self.secondary_inputs(&accesses, &route);
         if let Some(structure) = ray_structure.as_ref().filter(|_| self.uses_shadow_rays) {
             accesses.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
+            if self.lamp_maps {
+                super::raytrace::append_lamp_maps(
+                    &mut graph,
+                    &mut prepared_keys,
+                    self.key,
+                    structure,
+                    &mut accesses,
+                )?;
+            }
         }
         let [depth, scene, motion, reactive] = self.forward_attachments(
             &mut graph,
@@ -1993,6 +2002,7 @@ impl super::SyntheticTargetInputs {
             PassKey::CameraEye => {
                 B::new(id, PassKind::Compute, |frame, pass| frame.camera_eye(pass))
             }
+            PassKey::LampMaps => B::new(id, PassKind::Compute, |frame, pass| frame.lamp_maps(pass)),
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

@@ -844,6 +844,16 @@ pub(crate) fn compile_ray_reflection_view(
     compile(device, "traced reflection view", source.into())
 }
 
+pub(crate) fn compile_lamp_maps(device: &impl ShaderDevice) -> PipelineInput<wgpu::ShaderModule> {
+    let source = format!(
+        "{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
+        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
+    );
+    compile(device, "lamp maps", source.into())
+}
+
 pub(crate) fn compile_ray_batch(
     device: &impl ShaderDevice,
     environment_source: &str,
