@@ -15,6 +15,9 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+#[cfg(live_shaders)]
+use thrum_render::live_shaders;
+
 /// Interval between metadata reads. A save is delivered after its bytes hold for one tick.
 #[cfg(not(live_shaders))]
 pub(crate) const TICK: Duration = Duration::from_millis(100);
@@ -144,6 +147,13 @@ impl Watched {
         }
     }
 
+    /// Baseline the file as the program read it earlier, so a save made since then is delivered too.
+    #[cfg(any(live_shaders, test))]
+    fn since(mut self, read: String) -> Self {
+        self.delivered = Some(read.into_bytes());
+        self
+    }
+
     /// Whether the file settled on bytes other than those last delivered.
     fn poll(&mut self, now: Instant) -> bool {
         let stamp = stamp(&self.path);
@@ -189,7 +199,17 @@ impl FileWatch {
         let now = Instant::now();
         let mut watched: Vec<Watched> = files
             .into_iter()
-            .map(|(path, kind)| Watched::new(path, kind, now))
+            .map(|(path, kind)| {
+                // The program reads the engine's shaders as it starts, and may prepare its scene for
+                // seconds before it watches them.
+                #[cfg(live_shaders)]
+                if kind.shaders()
+                    && let Some(read) = live_shaders::last_read(&path)
+                {
+                    return Watched::new(path, kind, now).since(read);
+                }
+                Watched::new(path, kind, now)
+            })
             .collect();
         let pending = Arc::new(AtomicU8::new(0));
         let shared = Arc::clone(&pending);

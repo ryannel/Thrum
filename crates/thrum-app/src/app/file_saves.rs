@@ -24,7 +24,7 @@ impl<G: WindowGame + 'static> App<G> {
                     .map(|path| (path, Kinds::GAME)),
             );
         #[cfg(live_shaders)]
-        let files = files.chain(crate::engine_shaders::files(&[]));
+        let files = files.chain(crate::engine_shaders::files(&self.game.reload_files()));
         let files = files.collect();
         let wake = wake.clone();
         #[cfg(live_shaders)]

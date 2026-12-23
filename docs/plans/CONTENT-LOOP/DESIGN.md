@@ -902,9 +902,15 @@ pipelines are wgpu's own types.
 
 **The save is carried into the joined text.** The engine's shaders are joined and rewritten by Rust from hundreds of files,
 so reading the files again would mean running that Rust again. Instead `DeviceSite::create_shader_module` keeps the joined
-text of each shader, and a save exchanges the changed lines in every text that holds them. Lines that the Rust code
-rewrites while it joins can't be found again. Such a save is refused by name and needs a build, as do preludes generated from
-Rust constants, a new file, and a change to the bindings that Rust declares.
+text of each shader, and a save exchanges the changed lines in every text that was joined from the file. Unrelated shaders
+share many lines, so a text counts as joined from a file only when it holds at least half of the lines that no other shader
+file has. Lines that the Rust code rewrites while it joins can't be found again. Such a save is refused by name and needs a
+build, as do preludes generated from Rust constants, a new file, and a change to the bindings that Rust declares.
+
+**A save counts from launch.** The program reads the files first, before it prepares the scene, and takes them for what it was
+built from. Watching starts later and compares with what was read, so a save made in between is shown too. A save between the
+end of the build and that first read is named on the terminal, because only a new build can show it. One made while the build
+was still running isn't noticed.
 
 **Only the pipelines change.** `DeviceSite::{render, compute, mesh}` return `RenderPipeline` and `ComputePipeline`, which in
 these builds follow their shaders. The file watch that reloads parameters and the material hook compiles the new shaders

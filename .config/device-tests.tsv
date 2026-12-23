@@ -116,6 +116,7 @@ thrum-app	capture_writer::tests::write_flush_and_output_limit_failures_cannot_fi
 thrum-app	file_watch::tests::a_burst_of_writes_is_delivered_once	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
 thrum-app	file_watch::tests::a_delete_then_create_save_is_delivered_once_and_a_lasting_absence_is_delivered	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
 thrum-app	file_watch::tests::a_file_missing_at_start_is_delivered_when_created	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
+thrum-app	file_watch::tests::a_file_saved_after_the_program_read_it_and_before_the_watch_started_is_delivered_once	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
 thrum-app	file_watch::tests::a_parameter_save_never_reloads_the_game_and_l_reloads_both_in_order	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
 thrum-app	file_watch::tests::a_rename_save_is_delivered_once	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
 thrum-app	file_watch::tests::a_save_landing_during_shutdown_is_dropped	cpu	workspace	crates/thrum-app/src/file_watch/tests.rs
