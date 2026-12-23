@@ -325,6 +325,7 @@ impl super::State {
             offers,
             held,
             next_entity,
+            tree_before: None,
             tree,
             seed,
             random_runs,

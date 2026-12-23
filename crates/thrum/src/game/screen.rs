@@ -4,7 +4,10 @@ use super::{
     TestGame,
     screen_events::{Contact, ScreenEvent as Raw},
 };
-use crate::frame::ui::{Interface, TestActivation, TestTarget};
+use crate::frame::{
+    standing::{Placed, Stood},
+    ui::{Interface, TestActivation, TestTarget},
+};
 
 #[derive(Clone, Copy)]
 pub(super) struct SceneView {
@@ -487,6 +490,7 @@ impl TestGame {
             committed,
             frame,
             &page,
+            &self.runtime,
             alpha,
             (
                 &self.storage,
@@ -525,7 +529,7 @@ impl TestGame {
             report_flat_drawing(&mut self.screen, self.hosted);
         }
         self.screen.drawn_alpha = Some(alpha);
-        finish_sound(&mut self.screen, state, &page);
+        finish_sound(&mut self.screen, state, &self.runtime, &page, alpha);
         self.gather_lights(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
@@ -1588,17 +1592,16 @@ impl TestGame {
             .value::<crate::Lighting2d>()
             .unwrap_or_default()
             .ambient;
-        #[cfg(feature = "multiplayer")]
-        let prediction = &screen.prediction;
-        let pose = |entity: crate::Entity, at, previous| {
-            #[cfg(feature = "multiplayer")]
-            if let Some(pose) = prediction.pose2d(entity) {
-                return pose;
-            }
-            crate::Pose2d::sample(at, previous, alpha, state.cuts.contains(&entity), false)
+        let mut lights = std::mem::take(&mut screen.looks.get_mut().lights);
+        let looks = screen.looks.borrow();
+        let standing = screen.standing(state, &self.runtime, page);
+        let pose = |handle, entity| {
+            let stood =
+                standing.place::<crate::Transform2d>(handle, entity, alpha, Some(&looks))?;
+            (!stood.hidden).then_some(stood.pose)
         };
         let mut diagnostics = Vec::new();
-        screen.looks.get_mut().lights.gather(
+        lights.gather(
             &crate::frame::light::LightScene {
                 scene: state.scene,
                 label: view.label,
@@ -1609,6 +1612,8 @@ impl TestGame {
             },
             &mut diagnostics,
         );
+        drop(looks);
+        screen.looks.get_mut().lights = lights;
         for message in diagnostics {
             if self.hosted {
                 eprintln!("{message}");
@@ -1620,77 +1625,83 @@ impl TestGame {
     fn gather_sprite_poses(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
         let screen = &mut self.screen;
-        #[cfg(feature = "multiplayer")]
-        let prediction = &screen.prediction;
-        let looks = screen.looks.get_mut();
-        looks.entity_poses.clear();
-        for slot in 0..u32::try_from(page.slot_capacity()).unwrap_or(u32::MAX) {
-            let Some(handle) = page.handle(slot) else {
-                continue;
-            };
-            let Some(stable) = page.stable_id(slot) else {
-                continue;
-            };
+        let mut poses = std::mem::take(&mut screen.looks.get_mut().entity_poses);
+        poses.clear();
+        let looks = screen.looks.borrow();
+        let standing = screen.standing(state, &self.runtime, page);
+        page.visit(|handle, stable| {
             let entity = crate::Entity(stable.0);
-            if state.tree.is_disabled(entity) {
-                continue;
-            }
-            let has_sprite = page
+            let draws = page
                 .component::<crate::data::Stored<crate::Sprite>>(handle)
-                .is_some();
-            let has_shape = page
-                .component::<crate::data::Stored<crate::Shape2d>>(handle)
-                .is_some();
-            if !has_sprite && !has_shape {
-                continue;
+                .is_some()
+                || page
+                    .component::<crate::data::Stored<crate::Shape2d>>(handle)
+                    .is_some();
+            if !draws || state.tree.is_disabled(entity) {
+                return;
             }
-            let Some(at) = page.component::<crate::data::Stored<crate::Transform2d>>(handle) else {
-                continue;
+            let Some(stood) =
+                standing.place::<crate::Transform2d>(handle, entity, alpha, Some(&looks))
+            else {
+                return;
             };
-            let previous = if state.cuts.contains(&entity) {
-                None
-            } else {
-                page.previous_component::<crate::data::Stored<crate::Transform2d>>(handle)
-                    .map(|at| at.0)
-            };
-            let mut pose = {
-                #[cfg(feature = "multiplayer")]
-                {
-                    prediction.pose2d(entity).unwrap_or_else(|| {
-                        crate::Pose2d::sample(
-                            at.0,
-                            previous,
-                            alpha,
-                            state.cuts.contains(&entity),
-                            false,
-                        )
-                    })
-                }
-                #[cfg(not(feature = "multiplayer"))]
-                {
-                    crate::Pose2d::sample(
-                        at.0,
-                        previous,
-                        alpha,
-                        state.cuts.contains(&entity),
-                        false,
-                    )
-                }
-            };
+            let mut pose = stood.pose;
+            let mut hidden = stood.hidden;
             if let Some(dressing) = looks.dressing.get(&entity) {
-                if dressing.hidden {
-                    continue;
-                }
-                if let Some(offset) = dressing.offset {
-                    pose.position[0] += offset[0];
-                    pose.position[1] += offset[1];
-                }
-                if let Some(turn) = dressing.turn {
-                    pose.turn += turn;
-                }
+                hidden |= dressing.hidden;
+                let [x, y] = dressing.offset.unwrap_or_default();
+                pose.position = [pose.position[0] + x, pose.position[1] + y];
+                pose.turn += dressing.turn.unwrap_or(0.0);
             }
-            looks.entity_poses.insert(entity, pose);
+            if !hidden {
+                poses.insert(entity, pose);
+            }
+        });
+        drop(looks);
+        screen.looks.get_mut().entity_poses = poses;
+    }
+}
+
+impl TestGame {
+    /// Where the world has an entity now, through everything it is attached to.
+    pub(super) fn stands_at<T: Placed>(&self, entity: crate::Entity) -> Option<T> {
+        let own = self.get::<T>(entity).ok()?;
+        let tree = &self.authority.state.tree;
+        Some(tree.parent(entity).map_or(own, |parent| {
+            tree.world(parent, |entity| self.get::<T>(entity).ok())
+                .compose(own)
+        }))
+    }
+
+    /// Where this screen shows an entity at the end of the last tick, with what it is attached to
+    /// as `looks` has dressed that.
+    #[cfg(any(
+        feature = "multiplayer",
+        all(
+            feature = "dev",
+            feature = "ui",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
+    ))]
+    pub(super) fn shown_at<T: Placed>(
+        &self,
+        entity: crate::Entity,
+        looks: Option<&crate::frame::look::Looks>,
+    ) -> Stood<T> {
+        let own = || T::sample(self.get(entity).unwrap_or(T::ORIGIN), None, 1.0);
+        #[cfg(feature = "multiplayer")]
+        let own = T::predicted(&self.screen.prediction, entity).unwrap_or_else(own);
+        #[cfg(not(feature = "multiplayer"))]
+        let own = own();
+        let own = T::stood(own);
+        let Some(parent) = self.authority.state.tree.parent(entity) else {
+            return own;
+        };
+        let mut stood = self.shown_at::<T>(parent, looks);
+        if let Some(looks) = looks {
+            stood = T::dress(looks, parent, stood);
         }
+        T::under(stood, own)
     }
 }
 
@@ -1716,17 +1727,26 @@ fn settle_drawing(
 fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
+    runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
     page: &thrum_core::sim::PublicationPage,
+    alpha: f32,
 ) {
     let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
     let surroundings = screen.with_value::<crate::Mix, _>(|mix| {
         crate::sound::surroundings(camera, &mix.cloned().unwrap_or_default())
     });
     let music = screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
+    let looks = screen.looks.borrow();
+    let standing = screen.standing(state, runtime, page);
+    // Where this picture shows each entity, and through that what it is heard from.
+    let place = |handle, entity| {
+        let stood = standing.place::<crate::Transform2d>(handle, entity, alpha, Some(&looks))?;
+        Some(stood.pose.position)
+    };
     screen
         .speaker
-        .get_mut()
-        .finish(state, page, &music, surroundings);
+        .borrow_mut()
+        .finish(state, page, &place, &music, surroundings);
 }
 
 /// Say once that a 3D scene shows none of what `Draw2d` drew.

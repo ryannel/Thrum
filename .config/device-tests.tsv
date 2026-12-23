@@ -92,6 +92,7 @@ thrum-clouds::weather_range_gpu	the_visible_trace_reads_the_deck	workspace
 thrum-clouds::weather_range_gpu	weather_maps_follow_presets_ramps_and_integrated_wind	workspace
 thrum-cook::it	edit_to_visible::texture_and_mesh_edits_become_visible_without_reuploading_unchanged_products	workspace
 thrum-engine	game::play::hosted::appearance_tests::retained_sprite_appearance	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
+thrum-engine	game::play::hosted::attached_tests::parts_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::draw_shapes_tests::draw_shapes_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace

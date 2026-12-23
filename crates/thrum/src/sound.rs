@@ -836,6 +836,7 @@ impl Speaker {
         &mut self,
         world: &crate::runtime::State,
         page: &thrum_core::sim::PublicationPage,
+        place: &dyn Fn(thrum_core::Handle, Entity) -> Option<[f32; 2]>,
         music: &Music,
         surroundings: Surroundings,
     ) {
@@ -843,7 +844,7 @@ impl Speaker {
         let shown = &self.shown;
         let mut entities = BTreeMap::new();
         page.visit2::<crate::data::Stored<Sound>, crate::data::Stored<crate::Transform2d>>(
-            |_, id, sound, at| {
+            |handle, id, sound, at| {
                 let Some(sound) = sound.map(|sound| &sound.0) else {
                     return;
                 };
@@ -852,13 +853,10 @@ impl Speaker {
                     return;
                 }
                 let over = shown.get(&entity).copied().unwrap_or_default();
-                let place = at.filter(|_| sound.placed).map(|at| {
-                    let at = at.0.position;
-                    (
-                        [at.x.float(), at.y.float()],
-                        sound.radius.map_or(HEARD_WITHIN, Num::float),
-                    )
-                });
+                let place = at
+                    .filter(|_| sound.placed)
+                    .and_then(|_| place(handle, entity))
+                    .map(|at| (at, sound.radius.map_or(HEARD_WITHIN, Num::float)));
                 entities.insert(
                     entity,
                     EntityVoice {

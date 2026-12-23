@@ -291,7 +291,8 @@ place in the order.
 A drawn sprite is drawn in the same draw as the world's sprites and ordered as they are: a lower
 `layer` under a higher one, and within a layer by its place, as entity sprites are. Its layer
 defaults to a `Sprite`'s. Put a ring or a decal on a layer under the bodies and a mark that must
-cover a body on a layer over them. Drawn sprites at one place and layer keep the order they were
+cover a body on a layer over them. A child of a sprite is drawn over its parent, wherever it hangs
+([families of parts](prefabs.md#build-a-thing-from-named-parts)). Drawn sprites at one place and layer keep the order they were
 drawn in.
 
 ### Past the scene's limit

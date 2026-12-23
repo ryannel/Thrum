@@ -9,7 +9,6 @@
 //! a rule never reads a camera and the digest never depends on one.
 use crate::{
     Camera2d, Entity, Player, Rect, Transform2d,
-    data::Stored,
     frame::{
         ScreenState,
         camera::{Followed, RigSnapshot, Target},
@@ -57,28 +56,27 @@ fn sample_followed(
     screen.drawn_camera_character = target.and_then(|(entity, mine)| mine.then_some(entity));
     let (target, mine) = target?;
     let handle = runtime.handle(target.stable())?;
-    let at = page.component::<Stored<Transform2d>>(handle)?;
-    let previous = page.previous_component::<Stored<Transform2d>>(handle);
-    let cut = state.cuts.contains(&target);
-    let pose = || crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
-    #[cfg(feature = "multiplayer")]
-    let pose = screen.prediction.pose2d(target).unwrap_or_else(pose);
-    #[cfg(not(feature = "multiplayer"))]
-    let pose = pose();
+    let standing = screen.standing(state, runtime, page);
+    let at = standing.now::<Transform2d>(handle, target)?;
+    let before = standing.before::<Transform2d>(handle, target);
+    // The rig settles before frame functions dress anything, so it follows the world.
+    let pose = standing
+        .place::<Transform2d>(handle, target, alpha, None)?
+        .pose;
+    let jumped = standing.any_carrier(target, |entity| {
+        screen.pending_camera_cuts.contains(&entity)
+    });
     let replaced = mine && screen.submitted_camera_character != Some(target);
     #[expect(clippy::cast_precision_loss, reason = "tick rates are small integers")]
     let rate = rate as f32;
-    let velocity = match previous {
-        Some(before) if !cut => [
-            (at.0.position.x - before.0.position.x).float() * rate,
-            (at.0.position.y - before.0.position.y).float() * rate,
-        ],
-        _ => [0.0; 2],
-    };
+    let velocity = before.map_or([0.0; 2], |before| {
+        let step = at.position - before.position;
+        [step.x.float() * rate, step.y.float() * rate]
+    });
     Some(Followed {
         position: pose.position,
         velocity,
-        snap: snap || replaced || screen.pending_camera_cuts.contains(&target),
+        snap: snap || replaced || jumped,
     })
 }
 

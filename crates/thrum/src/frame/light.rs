@@ -19,13 +19,16 @@ use std::{
     hash::BuildHasherDefault,
 };
 
-use thrum_core::sim::{PublicationPage, SnapshotId};
+use thrum_core::{
+    Handle,
+    sim::{PublicationPage, SnapshotId},
+};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
     look::{Color, IdentityHasher, Looks, Shown},
 };
-use crate::{Angle, Entity, Num, Seconds, Transform2d, Vec2, data::Stored};
+use crate::{Angle, Entity, Num, Seconds, Vec2, data::Stored};
 
 /// The most lights one picture may hold unless the scene's [`Lighting2d::lights`] says otherwise.
 const DEFAULT_LIGHTS: u32 = 256;
@@ -398,8 +401,9 @@ pub(crate) struct LightScene<'a> {
     /// This screen's ambient colour.
     pub(crate) ambient: Color,
     pub(crate) page: &'a PublicationPage,
-    /// The pose this picture shows for an entity's transform.
-    pub(crate) pose: &'a dyn Fn(Entity, Transform2d, Option<Transform2d>) -> crate::Pose2d,
+    /// Where this picture shows an entity, or `None` when it has no place or is hidden with what
+    /// it is attached to.
+    pub(crate) pose: &'a dyn Fn(Handle, Entity) -> Option<crate::Pose2d>,
 }
 
 impl ScreenLights {
@@ -429,24 +433,20 @@ impl ScreenLights {
             let Some(entity) = page.stable_id(slot).map(|id| Entity(id.0)) else {
                 continue;
             };
-            let (Some(light), Some(at)) = (
-                page.component::<Stored<Light2d>>(handle),
-                page.component::<Stored<Transform2d>>(handle),
-            ) else {
+            let Some(light) = page.component::<Stored<Light2d>>(handle) else {
                 continue;
             };
             let dressing = self.dressing.get(&entity).copied().unwrap_or_default();
             if dressing.hidden {
                 continue;
             }
+            let Some(pose) = (scene.pose)(handle, entity) else {
+                continue;
+            };
             if self.lights.len() >= self.limit {
                 dropped = dropped.saturating_add(1);
                 continue;
             }
-            let previous = page
-                .previous_component::<Stored<Transform2d>>(handle)
-                .map(|at| at.0);
-            let pose = (scene.pose)(entity, at.0, previous);
             let mut look = LightLook::of(&light.0, Some(entity), pose.position, pose.turn);
             if let Some(strength) = dressing.strength {
                 look.strength = strength;

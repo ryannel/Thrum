@@ -12,7 +12,7 @@ use super::{
 use crate::{
     ClipAsset, Vec2,
     entity::family::Tree,
-    frame::look::Looks,
+    frame::{look::Looks, standing::Standing},
     level::{DrawnLayer, LevelPiece, Recipe},
 };
 
@@ -20,7 +20,12 @@ pub(super) struct Retained {
     endpoint: Option<(SnapshotId, u64)>,
     tree: Arc<Tree>,
     cuts: Vec<Entity>,
+    /// Entities attached or let go in the last extracted tick, whose last place now settles.
+    moved: Vec<Entity>,
     changed: Vec<u32>,
+    /// World slots already in `changed`, by the extraction that put them there.
+    seen: Vec<u32>,
+    pass: u32,
     sprites: Vec<Option<PictureSprite>>,
     clips: BTreeSet<u32>,
     sprite_slot_start: u32,
@@ -47,7 +52,10 @@ impl Retained {
             endpoint: None,
             tree: Arc::default(),
             cuts: Vec::new(),
+            moved: Vec::new(),
             changed: Vec::new(),
+            seen: Vec::new(),
+            pass: 0,
             sprites: vec![None; sprites as usize],
             clips: BTreeSet::new(),
             sprite_slot_start: shapes,
@@ -75,6 +83,7 @@ impl Retained {
                 })
         });
         let state = &game.authority.state;
+        let standing = game.screen.standing(state, &game.runtime, page);
         let mut changed = std::mem::take(&mut self.changed);
         changed.clear();
         if patch {
@@ -108,15 +117,24 @@ impl Retained {
                     .handle(entity.stable())
                     .map(|handle| handle.slot)
             }));
+            if standing.families() {
+                self.add_attached(page, game, &mut changed);
+            }
             changed.sort_unstable();
             changed.dedup();
             for &slot in &changed {
-                self.update_slot(sink, page, game, assets, slot);
+                self.update_slot(sink, page, game, assets, standing, slot);
             }
         } else {
+            self.moved.clear();
+            state
+                .tree
+                .moved_since(state.tree_before(), |entity| self.moved.push(entity));
             self.sprites.fill(None);
             self.clips.clear();
-            page.visit(|handle, _| self.update_slot(sink, page, game, assets, handle.slot));
+            page.visit(|handle, _| {
+                self.update_slot(sink, page, game, assets, standing, handle.slot);
+            });
         }
         self.changed = changed;
         self.tree = Arc::clone(&state.tree);
@@ -138,28 +156,64 @@ impl Retained {
         }
     }
 
+    /// Add what is attached to anything that changed, and what was just attached or let go.
+    fn add_attached(&mut self, page: &PublicationPage, game: &TestGame, changed: &mut Vec<u32>) {
+        let state = &game.authority.state;
+        let slot = |entity: Entity| Some(game.runtime.handle(entity.stable())?.slot);
+        // A thing's last place is told by the tree of the last tick, so it also changes in the
+        // tick after the tree did.
+        changed.extend(self.moved.drain(..).filter_map(slot));
+        if !Arc::ptr_eq(&self.tree, &state.tree) {
+            state
+                .tree
+                .moved_since(&self.tree, |entity| self.moved.push(entity));
+            changed.extend(self.moved.iter().copied().filter_map(slot));
+        }
+        self.seen.resize(page.slot_capacity(), 0);
+        self.pass = self.pass.checked_add(1).unwrap_or_else(|| {
+            self.seen.fill(0);
+            1
+        });
+        for &slot in &*changed {
+            self.seen[slot as usize] = self.pass;
+        }
+        let mut next = 0;
+        while let Some(&carrier) = changed.get(next) {
+            next += 1;
+            let Some(carrier) = page.stable_id(carrier) else {
+                continue;
+            };
+            for slot in state
+                .tree
+                .children(Entity(carrier.0))
+                .iter()
+                .copied()
+                .filter_map(slot)
+            {
+                if std::mem::replace(&mut self.seen[slot as usize], self.pass) != self.pass {
+                    changed.push(slot);
+                }
+            }
+        }
+    }
+
     fn update_slot(
         &mut self,
         sink: &mut SpriteSink<'_>,
         page: &PublicationPage,
         game: &TestGame,
         assets: &AssetReader,
+        standing: Standing<'_>,
         slot: u32,
     ) {
         let state = &game.authority.state;
         let sample = page.handle(slot).and_then(|handle| {
             let entity = Entity(page.stable_id(slot)?.0);
-            let at = page.component::<Stored<Transform2d>>(handle)?.0;
             if state.tree.is_disabled(entity) {
                 return None;
             }
-            let previous = if state.cuts.contains(&entity) {
-                None
-            } else {
-                page.previous_component::<Stored<Transform2d>>(handle)
-                    .map(|at| at.0)
-            };
-            Some((handle, entity, at, previous))
+            let at = standing.now::<Transform2d>(handle, entity)?;
+            Some((handle, entity, at, standing.before(handle, entity)))
         });
         let shape = sample.and_then(|(handle, entity, at, previous)| {
             let shape = page.component::<Stored<Shape2d>>(handle)?.0;
@@ -170,8 +224,15 @@ impl Retained {
                 shape_row(shape, at),
                 previous.map(|at| SpritePose::from(shape_row(shape, at))),
             );
+            if let Some((whole, sort, depth)) = part_of(page, game, standing, entity, SHAPES) {
+                sink.draw_as_part(slot, whole.0, sort, depth);
+            }
+            // A picture can move what an attached shape is attached to.
+            let attached = state.tree.parent(entity).is_some();
             #[cfg(feature = "multiplayer")]
-            if game.my_character().ok() == Some(entity) && game.match_screen.is_some() {
+            let attached =
+                attached || game.my_character().ok() == Some(entity) && game.match_screen.is_some();
+            if attached {
                 sink.allow_picture_transform(slot);
             }
             Some(())
@@ -193,6 +254,10 @@ impl Retained {
                 row,
                 previous.map(sprite_pose),
             );
+            if let Some((whole, sort, depth)) = part_of(page, game, standing, entity, sprite.layer)
+            {
+                sink.draw_as_part(draw_slot, whole.0, sort, depth);
+            }
             sink.allow_picture_transform(draw_slot);
             Some(PictureSprite {
                 slot: draw_slot,
@@ -212,17 +277,24 @@ impl Retained {
         }
     }
 
+    /// The sprites this picture draws other than as extracted: those that play a clip or are
+    /// dressed, this screen's character, and the attached things `carried` along with them.
     pub(super) fn picture_sprites<'a>(
         &'a self,
         game: &'a TestGame,
         looks: &'a Looks,
+        carried: &'a [Entity],
     ) -> impl Iterator<Item = PictureSprite> + 'a {
         #[cfg(feature = "multiplayer")]
         let local = game.my_character().ok().filter(|entity| {
             game.screen.prediction.pose2d(*entity).is_some() && !looks.dressing.contains_key(entity)
         });
         #[cfg(not(feature = "multiplayer"))]
-        let local = None;
+        let local: Option<Entity> = None;
+        let carried = carried
+            .iter()
+            .copied()
+            .filter(move |entity| !looks.dressing.contains_key(entity) && local != Some(*entity));
         self.clips
             .iter()
             .filter_map(|&slot| self.sprites[slot as usize])
@@ -232,6 +304,7 @@ impl Retained {
                     .keys()
                     .copied()
                     .chain(local)
+                    .chain(carried)
                     .filter_map(|entity| {
                         let handle = game.runtime.handle(entity.stable())?;
                         self.sprites
@@ -242,6 +315,38 @@ impl Retained {
                     }),
             )
     }
+}
+
+/// The layer entity shapes are drawn on.
+const SHAPES: i32 = 0;
+
+/// What an attached thing on a layer is drawn as part of: the topmost thing it hangs from that is
+/// drawn on that layer, that one's place in the order, and how many attachments lie between them.
+/// Under a parent that draws nothing there, children sort by their own places.
+fn part_of(
+    page: &PublicationPage,
+    game: &TestGame,
+    standing: Standing<'_>,
+    entity: Entity,
+    layer: i32,
+) -> Option<(Entity, f64, u32)> {
+    if !standing.families() {
+        return None;
+    }
+    let mut part = None;
+    for (depth, ancestor) in (1..).zip(game.authority.state.tree.ancestors(entity)) {
+        let handle = game.runtime.handle(ancestor.stable())?;
+        let shape = page.component::<Stored<Shape2d>>(handle);
+        let sprite = page.component::<Stored<Sprite>>(handle);
+        if shape.is_some_and(|_| layer == SHAPES)
+            || sprite.is_some_and(|sprite| sprite.0.layer == layer)
+        {
+            part = Some((handle, ancestor, depth));
+        }
+    }
+    let (handle, whole, depth) = part?;
+    let at = standing.now::<Transform2d>(handle, whole)?;
+    Some((whole, -f64::from(at.position.y.float()), depth))
 }
 
 struct TileRows {

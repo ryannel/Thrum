@@ -348,7 +348,7 @@ impl super::TestGame {
         let players = self.players();
         let roster = players.iter().map(|player| {
             let hero = players.character(player);
-            let pose = hero.and_then(|hero| self.get::<crate::Transform2d>(hero).ok());
+            let pose = hero.and_then(|hero| self.stands_at::<crate::Transform2d>(hero));
             serde_json::json!({"seat": player.index(), "player": format!("{player:?}"),
                 "status": format!("{:?}", players.status(player)), "hero": hero.map(|hero| format!("{hero:?}")),
                 "position": pose.map(|pose| [pose.position.x.float(), pose.position.y.float()])})

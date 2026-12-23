@@ -145,10 +145,14 @@ impl Screen {
             if state.tree.is_disabled(entity) {
                 continue;
             }
-            let Ok(at) = game.get::<Transform2d>(entity) else {
+            if game.get::<Transform2d>(entity).is_err() {
                 continue;
-            };
-            let pose = Pose2d::sample(at, None, 1.0, false, false);
+            }
+            let stood = game.shown_at::<Transform2d>(entity, Some(&looks));
+            if stood.hidden {
+                continue;
+            }
+            let pose = stood.pose;
             let prefab = super::solids::prefab(game, &world, handle);
             let id = format!("{:032x}", entity.0);
             if let Ok(shape) = game.get::<Shape2d>(entity) {

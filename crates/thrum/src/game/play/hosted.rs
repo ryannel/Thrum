@@ -1321,15 +1321,18 @@ impl World {
             .latest()
             .and_then(|page| page.previous_id().map(|id| id.tick));
         let character = game.character(Player::FIRST).ok();
-        let pose = character.and_then(|entity| game.get::<Transform2d>(entity).ok());
-        let previous_pose = character
-            .and_then(|entity| game.runtime.handle(entity.stable()))
-            .and_then(|handle| {
-                game.runtime
-                    .latest()?
-                    .previous_component::<Stored<Transform2d>>(handle)
-                    .map(|at| at.0)
-            });
+        let page = game.runtime.latest();
+        let stands = character.zip(page.as_ref()).and_then(|(entity, page)| {
+            let handle = game.runtime.handle(entity.stable())?;
+            Some((
+                game.screen.standing(state, &game.runtime, page),
+                handle,
+                entity,
+            ))
+        });
+        let pose = character.and_then(|entity| game.stands_at::<Transform2d>(entity));
+        let previous_pose = stands
+            .and_then(|(standing, handle, entity)| standing.earlier::<Transform2d>(handle, entity));
         let active = character.and_then(|entity| {
             game.screen
                 .looks
@@ -1429,7 +1432,7 @@ impl World {
             "previous_tick": previous,
             "game_tick": state.tick_number(tick),
             "paused": state.paused(),
-            "cut": character.is_some_and(|entity| state.cuts.contains(&entity)),
+            "cut": stands.is_some_and(|(standing, _, entity)| standing.cut(entity)),
             "pose": pose.map(|at| [at.position.x.float(), at.position.y.float()]),
             "previous_pose": previous_pose.map(|at| [at.position.x.float(), at.position.y.float()]),
             "clip": active.map(|playing| playing.clip.label.unwrap_or("clip")),
@@ -2158,13 +2161,35 @@ impl Source {
         .num()
         .float();
         let mut changes = std::mem::take(&mut self.changes);
+        let standing = game.screen.standing(state, &game.runtime, &page);
+        let place = |entity: Entity| {
+            let handle = game.runtime.handle(entity.stable())?;
+            standing.place::<Transform2d>(handle, entity, alpha, Some(&looks))
+        };
         #[cfg(feature = "multiplayer")]
-        if let Ok(entity) = game.my_character()
-            && let Some(pose) = game.screen.prediction.pose2d(entity)
-            && !state.tree.is_disabled(entity)
-            && let Some(handle) = game.runtime.handle(entity.stable())
-            && let Some(shape) = page.component::<Stored<Shape2d>>(handle)
+        let local = game
+            .my_character()
+            .ok()
+            .filter(|entity| standing.predicts::<Transform2d>(*entity));
+        #[cfg(not(feature = "multiplayer"))]
+        let local: Option<Entity> = None;
+        let carried = carried(state, &looks, local);
+        for entity in local
+            .into_iter()
+            .filter(|entity| carried.binary_search(entity).is_err())
+            .chain(carried.iter().copied())
         {
+            let Some((handle, shape, stood)) = game
+                .runtime
+                .handle(entity.stable())
+                .filter(|_| !state.tree.is_disabled(entity))
+                .and_then(|handle| {
+                    let shape = page.component::<Stored<Shape2d>>(handle)?;
+                    Some((handle, shape, place(entity)?))
+                })
+            else {
+                continue;
+            };
             changes.push(SpriteAppearanceChange {
                 slot: handle.slot,
                 generation: handle.generation,
@@ -2173,11 +2198,11 @@ impl Source {
                 tint: None,
                 flash: None,
                 pose: Some(SpritePose {
-                    position: pose.position.map(f64::from),
-                    rotation: pose.turn,
+                    position: stood.pose.position.map(f64::from),
+                    rotation: stood.pose.turn,
                     scale: [
-                        shape.0.size.x.float() * pose.scale,
-                        shape.0.size.y.float() * pose.scale,
+                        shape.0.size.x.float() * stood.scale[0],
+                        shape.0.size.y.float() * stood.scale[1],
                     ],
                 }),
                 scale_multiplier: None,
@@ -2185,23 +2210,24 @@ impl Source {
                 turn: None,
                 flip_x: false,
                 flip_y: false,
-                hidden: false,
+                hidden: stood.hidden,
             });
         }
-        for sprite in self.retained.borrow().picture_sprites(&game, &looks) {
+        for sprite in self
+            .retained
+            .borrow()
+            .picture_sprites(&game, &looks, &carried)
+        {
             let dressing = looks.dressing.get(&sprite.entity);
-            #[cfg(feature = "multiplayer")]
-            let pose = game
-                .screen
-                .prediction
-                .pose2d(sprite.entity)
-                .map(|pose| SpritePose {
-                    position: pose.position.map(f64::from),
-                    rotation: pose.turn,
-                    scale: [pose.scale; 2],
-                });
-            #[cfg(not(feature = "multiplayer"))]
-            let pose = None;
+            let stood = (local == Some(sprite.entity)
+                || carried.binary_search(&sprite.entity).is_ok())
+            .then(|| place(sprite.entity))
+            .flatten();
+            let pose = stood.map(|stood| SpritePose {
+                position: stood.pose.position.map(f64::from),
+                rotation: stood.pose.turn,
+                scale: stood.scale,
+            });
             if pose.is_none() && dressing.is_none() && sprite.clip.is_none() {
                 continue;
             }
@@ -2231,7 +2257,8 @@ impl Source {
                 turn: dressing.and_then(|value| value.turn),
                 flip_x: dressing.is_some_and(|value| value.flip),
                 flip_y: dressing.is_some_and(|value| value.flip_y),
-                hidden: dressing.is_some_and(|value| value.hidden),
+                hidden: dressing.is_some_and(|value| value.hidden)
+                    || stood.is_some_and(|stood| stood.hidden),
             });
         }
         self.dropped_drawn +=
@@ -2262,6 +2289,47 @@ impl Source {
             shader_values: shader_inputs::fill(&game, &mut self.shader_values),
         })
     }
+}
+
+/// Everything attached to what a picture shows somewhere else than the world has it, in order.
+fn carried(
+    state: &crate::runtime::State,
+    looks: &crate::frame::look::Looks,
+    local: Option<Entity>,
+) -> Vec<Entity> {
+    if !state.tree.attached() {
+        return Vec::new();
+    }
+    let mut found: Vec<Entity> = looks
+        .dressing
+        .keys()
+        .copied()
+        .filter(|entity| {
+            looks
+                .dressing
+                .get(entity)
+                .is_some_and(crate::frame::look::Dressing::carries)
+        })
+        .chain(local)
+        .flat_map(|entity| state.tree.children(entity).iter().copied())
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    let mut seen: std::collections::BTreeSet<Entity> = found.iter().copied().collect();
+    let mut next = 0;
+    while let Some(&entity) = found.get(next) {
+        next += 1;
+        found.extend(
+            state
+                .tree
+                .children(entity)
+                .iter()
+                .copied()
+                .filter(|child| seen.insert(*child)),
+        );
+    }
+    found.sort_unstable();
+    found
 }
 
 /// Append frame rows for drawn sprites and bursts of this picture.
@@ -2469,6 +2537,8 @@ fn key_code(key: Key) -> Option<thrum_app::KeyCode> {
 
 #[cfg(test)]
 mod appearance_tests;
+#[cfg(all(test, target_os = "macos"))]
+mod attached_tests;
 #[cfg(test)]
 mod draw_shapes_tests;
 #[cfg(test)]

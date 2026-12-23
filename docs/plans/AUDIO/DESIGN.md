@@ -255,8 +255,7 @@ would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run`, o
 - **The SDK reaches only the small form.** It uses `Config::default()`, so buses, rooms, headphones, crowds and
   progressive music need `thrum-audio` directly. It can't stop a one-shot, and reports only `started` and `limit`.
 - **The SDK's listener is the 2D camera.** `PlaySound::at` takes a `Vec2`, and a `Sound` on an entity with no
-  `Transform2d`, as in a 3D scene, is heard everywhere at full volume. A child's sound is placed by its own transform
-  alone, which is relative to its parent, so it is heard near the world's origin (`Speaker::finish`).
+  `Transform2d`, as in a 3D scene, is heard everywhere at full volume.
 - **A play is judged against the last picture's listener**, because plays are sent first. After a camera cut, a sound at
   the new place can be dropped as out of range.
 - **A play whose sound has not loaded is dropped without a word.** A loop or a track is tried again each picture.

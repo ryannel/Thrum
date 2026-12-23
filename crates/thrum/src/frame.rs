@@ -12,6 +12,7 @@ mod request;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sky;
+pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
@@ -355,11 +356,11 @@ pub struct FrameContext<'a> {
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
+    /// Where the picture's entities stand.
+    pub(crate) standing: standing::Standing<'a>,
     pub(crate) alpha: f32,
     #[cfg(feature = "multiplayer")]
     pub(crate) predicted_events: &'a crate::game::multiplayer::prediction::ScreenEmissions,
-    #[cfg(feature = "multiplayer")]
-    pub(crate) prediction: &'a crate::game::multiplayer::prediction::Presentation,
     pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
@@ -379,7 +380,7 @@ pub struct FrameContext<'a> {
     #[cfg(feature = "multiplayer")]
     pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
     input: &'a input::ScreenInput,
-    looks: &'a RefCell<look::Looks>,
+    pub(crate) looks: &'a RefCell<look::Looks>,
     pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
 }
 
@@ -968,6 +969,26 @@ pub(crate) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Where the entities of a picture of `page` stand on this screen.
+    #[cfg_attr(
+        not(feature = "multiplayer"),
+        expect(clippy::unused_self, reason = "only a match screen predicts")
+    )]
+    pub(crate) fn standing<'a>(
+        &'a self,
+        world: &'a State,
+        runtime: &'a thrum_core::sim::GameRuntime<crate::runtime::Authority>,
+        page: &'a thrum_core::sim::PublicationPage,
+    ) -> standing::Standing<'a> {
+        standing::Standing::new(
+            world,
+            runtime,
+            page,
+            #[cfg(feature = "multiplayer")]
+            &self.prediction,
+        )
+    }
+
     pub(crate) fn reset_pose_cuts(&mut self) {
         self.pending_pose_cuts.clear();
         self.pending_camera_cuts.clear();
@@ -1070,6 +1091,7 @@ impl ScreenState {
         tick: u64,
         frame: Frame,
         page: &thrum_core::sim::PublicationPage,
+        runtime: &thrum_core::sim::GameRuntime<crate::runtime::Authority>,
         alpha: f32,
         saves: (
             &crate::game::save::Storage,
@@ -1104,11 +1126,10 @@ impl ScreenState {
                 events,
                 committed_tick: tick,
                 page,
+                standing: self.standing(world, runtime, page),
                 alpha,
                 #[cfg(feature = "multiplayer")]
                 predicted_events: &self.predicted_events,
-                #[cfg(feature = "multiplayer")]
-                prediction: &self.prediction,
                 pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,

@@ -127,6 +127,38 @@ impl Tree {
         self.parents.get(&child).copied()
     }
 
+    /// Whether any entity is attached to another.
+    pub(crate) fn attached(&self) -> bool {
+        !self.parents.is_empty()
+    }
+
+    /// Everything the entity is attached to, nearest first.
+    pub(crate) fn ancestors(&self, entity: Entity) -> impl Iterator<Item = Entity> + '_ {
+        std::iter::successors(self.parent(entity), |&entity| self.parent(entity))
+    }
+
+    /// The entities whose parent differs between two trees, among those attached in either.
+    pub(crate) fn moved_since(&self, before: &Self, mut visit: impl FnMut(Entity)) {
+        use std::cmp::Ordering;
+        let mut now = self.parents.iter().peekable();
+        let mut then = before.parents.iter().peekable();
+        loop {
+            let order = match (now.peek(), then.peek()) {
+                (Some((a, _)), Some((b, _))) => a.cmp(b),
+                (Some(_), None) => Ordering::Less,
+                (None, Some(_)) => Ordering::Greater,
+                (None, None) => return,
+            };
+            let from_now = order.is_le().then(|| now.next()).flatten();
+            let from_then = order.is_ge().then(|| then.next()).flatten();
+            if from_now != from_then
+                && let Some((&entity, _)) = from_now.or(from_then)
+            {
+                visit(entity);
+            }
+        }
+    }
+
     pub(crate) fn children(&self, parent: Entity) -> &[Entity] {
         self.children
             .get(&parent)
@@ -396,6 +428,10 @@ impl FamilyTransforms {
         })
     }
 
+    fn local2d(&self, rows: &FamilyRows, entity: Entity) -> Option<Transform2d> {
+        entry(&self.two, self.physical(rows, entity)?)
+    }
+
     pub(super) fn world3d(&self, rows: &FamilyRows, entity: Entity) -> Transform3d {
         rows.tree.world(entity, |entity| {
             self.physical(rows, entity)
@@ -468,6 +504,28 @@ impl Family<'_> {
     /// ```
     pub fn world2d(&self, entity: Entity) -> Transform2d {
         self.1.world2d(self.0, entity)
+    }
+
+    /// Whether any entity is attached to another.
+    pub(crate) fn any(&self) -> bool {
+        self.0.tree.attached()
+    }
+
+    /// Compose an entity's place through its parents, taking each one's own transform from
+    /// `local` where it gives one.
+    pub(crate) fn world2d_with(
+        &self,
+        entity: Entity,
+        local: impl Fn(Entity) -> Option<Transform2d>,
+    ) -> Transform2d {
+        self.0.tree.world(entity, |entity| {
+            local(entity).or_else(|| self.1.local2d(self.0, entity))
+        })
+    }
+
+    /// How many entities this one hangs from.
+    pub(crate) fn depth(&self, entity: Entity) -> usize {
+        self.0.tree.ancestors(entity).count()
     }
 
     /// Compose the 3D transform through its parents.

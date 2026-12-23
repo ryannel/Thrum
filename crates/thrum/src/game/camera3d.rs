@@ -4,8 +4,7 @@
 //! functions, so that they read this picture's view, and again after them when one changed the
 //! rig. Nothing here touches the world.
 use crate::{
-    Camera3d, Pose3d, Transform3d,
-    data::Stored,
+    Camera3d, Transform3d,
     frame::{ScreenState, camera::Target, camera3d::Followed},
     runtime::{Authority, State},
 };
@@ -49,21 +48,17 @@ impl Picture<'_> {
             screen.drawn_camera_character = Some(entity);
         }
         let handle = self.runtime.handle(entity.stable())?;
-        let at = self.page.component::<Stored<Transform3d>>(handle)?.0;
-        let previous = self
-            .page
-            .previous_component::<Stored<Transform3d>>(handle)
-            .map(|at| at.0);
-        let cut = self.state.cuts.contains(&entity);
-        let pose = || Pose3d::sample(at, previous, self.alpha, cut, false);
-        #[cfg(feature = "multiplayer")]
-        let pose = screen.prediction.pose3d(entity).unwrap_or_else(pose);
-        #[cfg(not(feature = "multiplayer"))]
-        let pose = pose();
+        let standing = screen.standing(self.state, self.runtime, self.page);
+        let pose = standing
+            .place::<Transform3d>(handle, entity, self.alpha, None)?
+            .pose;
+        let jumped = standing.any_carrier(entity, |entity| {
+            screen.pending_camera_cuts.contains(&entity)
+        });
         let replaced = mine && screen.submitted_camera_character != Some(entity);
         Some(Followed {
             pose,
-            snap: replaced || screen.pending_camera_cuts.contains(&entity),
+            snap: replaced || jumped,
         })
     }
 
