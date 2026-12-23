@@ -53,7 +53,7 @@ quality says how much of each a machine draws.
 | See-through water | The gather's resolution and the sight depth | A half-resolution gather and less sight depth; the bed still shows in the shallows |
 | Caustics | The caustic window, its rungs and its cadence | Off: no caustic pass or resource, and no Sun-path factor |
 | Shafts | March steps and resolution | Off |
-| Foam | Level size and cadence of the foam stocks | The coarsest level; births, transport and ageing are unchanged |
+| Foam | Level size and cadence of the foam stocks | The fine level reaches 24 m and moves every second step; births, transport and ageing are unchanged |
 | Thrown water | Crest spray | Off: no spray is emitted or drawn |
 
 | Preset (`quality::Preset`) | What it is |

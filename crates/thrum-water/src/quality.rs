@@ -472,7 +472,9 @@ fn knob_values(setting: Setting, level: u8) -> &'static [(&'static str, u32)] {
         (Setting::Shafts, 2) => &[(light::STEPS, 12), (light::RESOLUTION, 3)],
         (Setting::Shafts, 3) => &[(light::STEPS, 16), (light::RESOLUTION, 2)],
         (Setting::Shafts, _) => &[(light::STEPS, 32), (light::RESOLUTION, 2)],
-        (Setting::Foam, 0) => &[("water.foam_level_size", 128), ("water.foam_cadence", 2)],
+        // The least foam saves by its cadence. A fine level of 128 cells ends 16 m from the camera,
+        // beside a chased craft, where the coarse level's 2 m cells show as a slab with straight edges.
+        (Setting::Foam, 0) => &[("water.foam_level_size", 192), ("water.foam_cadence", 2)],
         (Setting::Foam, 1) => &[("water.foam_level_size", 192), ("water.foam_cadence", 1)],
         (Setting::Foam, _) => &[
             ("water.foam_level_size", crate::foam::LEVEL_SIDE),
