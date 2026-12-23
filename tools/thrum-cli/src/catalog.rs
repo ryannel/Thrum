@@ -5,7 +5,7 @@ use std::{
     io::{self, Write},
     path::{Path, PathBuf},
     sync::{
-        Arc, MutexGuard,
+        Arc, MutexGuard, PoisonError,
         atomic::{AtomicBool, Ordering},
     },
     thread,
@@ -463,7 +463,8 @@ impl Assets {
             .spawn(move || {
                 let mut last_refusal = None;
                 let admit = || {
-                    let permit = admission.gate.lock().expect("asset cook admission");
+                    let permit = admission.gate.lock();
+                    let permit = permit.unwrap_or_else(PoisonError::into_inner);
                     if let Err(error) = metadata::admit_cook(&directory, legacy.as_deref()) {
                         let error = error.to_string();
                         if last_refusal.as_ref() != Some(&error) {
@@ -516,7 +517,9 @@ impl AssetWatch {
     /// A rebuild's SDK check cannot refuse a pin while a previously admitted
     /// cook is still writing or announcing its generation.
     pub(crate) fn admission(&self) -> MutexGuard<'_, ()> {
-        self.progress.gate.lock().expect("asset cook admission")
+        // The gate holds nothing a panic could leave half done.
+        let gate = self.progress.gate.lock();
+        gate.unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn origin(&self) -> Option<String> {

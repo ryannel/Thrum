@@ -9,6 +9,7 @@ use thrum_asset::{ContentHash, ProductKind, Profile};
 use super::identity::action_key;
 use super::{Cooker, Job, ModelJob, ModelPart, Round};
 use crate::CookError;
+use crate::document::guarded;
 use crate::material::{Map, Model};
 
 /// The name of the model whose rig or map is published as `name`.
@@ -35,7 +36,7 @@ impl Cooker {
             if ContentHash::of(&bytes) != hash {
                 return Err(CookError::SourceChanged);
             }
-            let model = Arc::new(Model::read(root, path, &bytes)?);
+            let model = Arc::new(guarded(|| Model::read(root, path, &bytes))?);
             // Only the file's current version is asked for again.
             self.models.retain(|(known, _), _| known != path);
             self.models.insert(key, Arc::clone(&model));

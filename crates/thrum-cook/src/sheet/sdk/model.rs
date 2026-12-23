@@ -8,7 +8,7 @@ use std::{
 use serde_json::{Value, json};
 
 use super::Diagnostic;
-use crate::{CookError, material::Model};
+use crate::{CookError, document::guarded, material::Model};
 
 pub(crate) fn is_model(path: &Path) -> bool {
     path.extension()
@@ -51,20 +51,23 @@ pub(super) fn records(
             Ok((record, _)) => records.push(record),
             Err(CookError::Io(error)) => return Err(error.into()),
             Err(error) => {
-                let mut told = error.to_string();
-                if let CookError::MeshImport { source, .. } = &error {
-                    told = source.to_string();
-                }
+                let (told, fix) = match &error {
+                    CookError::MeshImport { source, .. } => (source.to_string(), EXPORT),
+                    CookError::Unreadable { reason, remedy } => (reason.clone(), *remedy),
+                    error => (error.to_string(), EXPORT),
+                };
                 return Ok(Err(mistake(
                     &path,
                     format!("model {name:?} cannot be read: {told}"),
-                    "Export it again as a .glb with triangles and no mesh compression",
+                    fix,
                 )));
             }
         }
     }
     Ok(Ok(records))
 }
+
+const EXPORT: &str = "Export it again as a .glb with triangles and no mesh compression";
 
 fn mistake(path: &Path, message: String, fix: &str) -> Diagnostic {
     Diagnostic {
@@ -93,8 +96,11 @@ pub(crate) fn listed(
 
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
     let bytes = std::fs::read(path)?;
-    let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
-    let size = crate::mesh::measure(path, &model)?;
+    let (model, size) = guarded(|| {
+        let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
+        let size = crate::mesh::measure(path, &model)?;
+        Ok((model, size))
+    })?;
     let clips: Vec<Value> = model
         .clips
         .iter()
@@ -151,5 +157,44 @@ mod tests {
         let refused = records(root.path(), vec![broken]).expect("readable");
         let refused = refused.expect_err("broken").to_string();
         assert!(refused.contains("broken.glb:1:1: T0619"), "{refused}");
+    }
+
+    /// Files that the `gltf` crate parses, and whose readers it would stop.
+    #[test]
+    fn a_file_that_breaks_its_format_is_refused_by_name_and_not_by_a_panic() {
+        let root = thrum_test_support::Scratch::new("sdk-model-unsound");
+        let mut lift = ModelWriter::default();
+        let deck = lift.node(Node::new("deck", None, [0.0; 3]));
+        lift.part(Part::cuboid([0.0; 3], [1.0, 0.1, 0.5]), None);
+        let climb = Keys::Move(vec![[0.0; 3], [0.0, 3.0, 0.0]]);
+        lift.animate("Climb", deck, &[0.0, 1.25], climb);
+        lift.write_gltf(root.path(), "lift").expect("write");
+        let path = root.join("lift.gltf");
+        let whole: Value =
+            serde_json::from_slice(&std::fs::read(&path).expect("read")).expect("JSON");
+        let read = |edit: fn(&mut Value)| {
+            let mut file = whole.clone();
+            edit(&mut file);
+            std::fs::write(&path, file.to_string()).expect("write");
+            let listed = listed(root.path(), &path).expect("inside the root");
+            let records = records(root.path(), vec![path.clone()]).expect("readable");
+            assert_eq!(listed.is_some(), records.is_ok());
+            records.map_err(|refused| refused.to_string())
+        };
+        let refused = read(|file| {
+            file["animations"][0]["channels"][0]["target"]["node"] = json!(99);
+        });
+        let refused = refused.expect_err("no such node");
+        assert!(refused.contains("lift.gltf:1:1: T0619"), "{refused}");
+        assert!(refused.contains("clip 'Climb' moves node 99"), "{refused}");
+        assert!(refused.contains("not of one export"), "{refused}");
+        let refused = read(|file| file["accessors"][0]["count"] = json!(0));
+        let refused = refused.expect_err("an empty accessor");
+        assert!(refused.contains("T0619"), "{refused}");
+        // A channel of an unknown kind leaves a model that stands still.
+        let still = read(|file| {
+            file["animations"][0]["channels"][0]["target"]["path"] = json!("pointer");
+        });
+        assert_eq!(still.expect("a model")[0]["clips"], json!([]));
     }
 }
