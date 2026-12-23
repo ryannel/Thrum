@@ -27,7 +27,6 @@ lto = "off"
 thrum-app.opt-level = 0
 thrum-asset-gpu.opt-level = 0
 thrum-cli.opt-level = 0
-thrum-clouds.opt-level = 0
 thrum-engine.opt-level = 0
 thrum-render.opt-level = 0
 v1-game.opt-level = 0

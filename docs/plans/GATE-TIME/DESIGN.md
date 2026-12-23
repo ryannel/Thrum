@@ -62,9 +62,9 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **The tests behind a feature are one build.** The lines of `.config/long-tests.txt` are compiled together, with every
   line's features on, while the workspace's own tests run. Their cases run last, without those the workspace's build
   has already run.
-- **Test programs are compiled for the compiler's speed.** The eight large crates that an edit compiles again are not
+- **Test programs are compiled for the compiler's speed.** The seven large crates that an edit compiles again are not
   optimised, small crates lightly, and other people's fully (`[profile.test]` in `Cargo.toml`). A crate whose tests
-  compute for long belongs outside the list of eight.
+  compute for long belongs outside that list.
 - **No empty test programs.** A library or program with no unit test says `test = false`, and a library with no doc
   example `doctest = false`. Cargo otherwise builds a program for each, and macOS scans every new program before it first
   starts, one at a time, at about a second for every 100 MB. The rule `test-flags` keeps the flags true.
