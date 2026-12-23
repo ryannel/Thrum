@@ -539,8 +539,36 @@ impl ExitContentReport {
     }
 }
 
+/// A requested still must already be held when the resident world starts.
+/// The normal parameter edit still validates and acknowledges the same preset.
+#[cfg(feature = "proving")]
+pub(crate) struct CaptureStart {
+    paused: bool,
+}
+
+#[cfg(feature = "proving")]
+impl CaptureStart {
+    pub(crate) fn from_preset(mode: &str, preset: &str) -> Result<Self, String> {
+        let paused = mode == "still"
+            && serde_json::from_str::<serde_json::Value>(preset)
+                .map_err(|error| error.to_string())?
+                .get("world.paused")
+                .and_then(serde_json::Value::as_bool)
+                == Some(true);
+        Ok(Self { paused })
+    }
+
+    pub(crate) fn apply(&self, world: &mut GameWorld) -> Result<(), String> {
+        if self.paused {
+            world.pause()?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(feature = "proving")]
 struct CaptureCooked {
+    start: CaptureStart,
     folder: std::path::PathBuf,
     path: thrum_asset_gpu::CookedDrawPath,
     preview: Option<ContentPreviewCapture>,
@@ -553,8 +581,9 @@ type ContentPreviewCapture =
 
 #[cfg(feature = "proving")]
 impl CaptureCooked {
-    fn new(folder: &std::path::Path, capture: RuntimeCaptureOutput) -> Self {
+    fn new(folder: &std::path::Path, capture: RuntimeCaptureOutput, start: CaptureStart) -> Self {
         Self {
+            start,
             folder: folder.to_owned(),
             path: capture.cooked_path(),
             scale_props: capture == RuntimeCaptureOutput::ScaleTraceImages,
@@ -1010,7 +1039,8 @@ impl RuntimeSetup for WindowGame {
                     .map(|cooked| cooked.folder.as_path()),
             )?
         } else {
-            if self.capture_cooked.is_some() {
+            if let Some(cooked) = &self.capture_cooked {
+                cooked.start.apply(host.world_mut())?;
                 capture::prepare_parity_content(&mut host, content.as_deref())?;
             }
             std::time::Duration::ZERO

@@ -208,6 +208,53 @@ fn first_overload_refusal_remains_visible_after_stopped_clock_polls() {
     );
 }
 
+#[cfg(all(target_os = "macos", feature = "proving"))]
+#[test]
+fn a_paused_still_starts_at_tick_zero_even_if_the_parameter_edit_arrives_late() {
+    use crate::{
+        host::world::{GameWorld, WorldPort},
+        window::CaptureStart,
+    };
+
+    let night = include_str!("../../../params/showcase-night-upslope.params.json");
+    for (mode, preset, held) in [
+        ("still", night, true),
+        ("still", r#"{"world.paused":false}"#, false),
+        ("still", "{}", false),
+        ("realtime", night, false),
+        ("fixed", night, false),
+    ] {
+        let driver = WorldDriver::new(scene::GameContent::Grid, scene::RouteOverlay::Off)
+            .expect("fixture world");
+        let mut world = GameWorld(WorldPort::Inline(Box::new(driver)));
+        CaptureStart::from_preset(mode, preset)
+            .unwrap()
+            .apply(&mut world)
+            .unwrap();
+        let WorldPort::Inline(driver) = world.0 else {
+            unreachable!()
+        };
+        // The worker has already read its requests when it reads this clock.
+        // Delay the usual pause until it has seen several ticks worth of time.
+        let (seen, first_sample) = mpsc::sync_channel(1);
+        let delay = Duration::from_millis(55);
+        let (mut client, controls) = WorldClient::start_with_clock(
+            *driver,
+            move || {
+                let _ = seen.try_send(());
+                delay
+            },
+            || {},
+        )
+        .expect("resident world");
+        first_sample.recv_timeout(Duration::from_secs(3)).unwrap();
+        let paused = transition(&controls, WorldLifecycle::Pause);
+        assert_eq!(paused.id.tick, if held { 0 } else { 3 }, "{mode}: {preset}");
+        assert_eq!(client.poll(delay).unwrap().tick, paused.id.tick);
+        assert_eq!(client.published_page().unwrap().id(), paused.id);
+    }
+}
+
 #[test]
 fn native_pause_retains_authority_and_controls_without_render_callbacks() {
     let mut driver =

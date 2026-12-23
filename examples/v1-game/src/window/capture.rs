@@ -752,31 +752,26 @@ fn capture_hz(scenario: &str, motion_capture: bool) -> u32 {
     }
 }
 
+fn initial_parameters<'a>(scenario: &str, parameters: Option<&'a str>) -> &'a str {
+    if is_route(scenario) || scenario.starts_with("sprites-") {
+        r#"{"world.paused":true}"#
+    } else {
+        parameters.unwrap_or(include_str!("../../params/showcase-noon.params.json"))
+    }
+}
+
 fn prepare_parameters(
     driver: &mut Offscreen<HostedGame<WindowGame>>,
     scenario: &str,
     mode: &str,
     haze_take: Option<HazeTake>,
     parity_checkpoint: bool,
+    parameters: Option<&str>,
 ) -> Result<(Instant, Instant), String> {
     let preset_requested = Instant::now();
-    let parameters = std::env::var_os("THRUM_CAPTURE_RUNTIME_PARAMS")
-        .map(std::fs::read_to_string)
-        .transpose()
+    driver
+        .parameters(initial_parameters(scenario, parameters))
         .map_err(|error| error.to_string())?;
-    if is_route(scenario) || scenario.starts_with("sprites-") {
-        driver
-            .parameters(r#"{"world.paused":true}"#)
-            .map_err(|error| error.to_string())?;
-    } else {
-        driver
-            .parameters(
-                parameters
-                    .as_deref()
-                    .unwrap_or(include_str!("../../params/showcase-noon.params.json")),
-            )
-            .map_err(|error| error.to_string())?;
-    }
     if let Ok(view) = crate::content::launch_value("THRUM_RAIN_VIEW") {
         rain_camera(driver.host_mut(), &view)?;
     }
@@ -929,7 +924,7 @@ fn prepare_parameters(
     warmup_checkpoint(driver, parity_checkpoint)?;
     let settle_weather = mode != "realtime"
         || (scenario == "clouds-placed" && placement.as_deref() == Ok("library-mixed"));
-    let restore_parameters = parameters.as_deref().filter(|_| !library_view);
+    let restore_parameters = parameters.filter(|_| !library_view);
     settle_placed_capture(driver, settle_weather, restore_parameters)?;
     if overlay_before.is_some() {
         driver
@@ -1144,7 +1139,15 @@ async fn record(
         prefer_apple_tile_with,
     )
     .await?;
-    let (game, preview) = capture_game(output, scenario, capture_output, menu_state)?;
+    let parameters = std::env::var_os("THRUM_CAPTURE_RUNTIME_PARAMS")
+        .map(std::fs::read_to_string)
+        .transpose()
+        .map_err(|error| error.to_string())?;
+    let start = super::CaptureStart::from_preset(
+        &mode,
+        initial_parameters(scenario, parameters.as_deref()),
+    )?;
+    let (game, preview) = capture_game(output, scenario, capture_output, menu_state, start)?;
     let mut driver = Offscreen::new(game, &device, &capabilities, &queue, extent)
         .map_err(|error| error.to_string())?;
     let haze_take = crate::content::launch_value("THRUM_HAZE_TAKE")
@@ -1212,8 +1215,14 @@ async fn record(
     let mut ray_tier_schedule = parse_ray_tier_schedule(governed)?;
     let mut ray_tier_changes = Vec::new();
     let mut ray_submitted = 0usize;
-    let (preset_requested, preset_accepted) =
-        prepare_parameters(&mut driver, scenario, &mode, haze_take, parity_checkpoint)?;
+    let (preset_requested, preset_accepted) = prepare_parameters(
+        &mut driver,
+        scenario,
+        &mode,
+        haze_take,
+        parity_checkpoint,
+        parameters.as_deref(),
+    )?;
     if mode == "still"
         && driver.host().ambient_occlusion_selection().method
             == Some(thrum_render::capabilities::AmbientOcclusionMethod::ScreenSpace)
@@ -1885,8 +1894,9 @@ fn capture_game(
     scenario: &str,
     capture_output: RuntimeCaptureOutput,
     menu_state: Option<&str>,
+    start: super::CaptureStart,
 ) -> Result<(HostedGame<WindowGame>, Option<super::ContentPreviewCapture>), String> {
-    let mut cooked = super::CaptureCooked::new(output, capture_output);
+    let mut cooked = super::CaptureCooked::new(output, capture_output, start);
     let preview = (scenario == "content-edits").then(super::ContentPreviewCapture::default);
     cooked.preview.clone_from(&preview);
     let mut game = super::capture_game_with_route_limit(
