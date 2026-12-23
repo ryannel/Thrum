@@ -1129,6 +1129,35 @@
         "by": "plan",
         "task": "Plan one small work package in VEGETATION that stops an intermittent GPU test failure on main.",
         "at": "2026-12-22T11:27:14Z"
+      },
+      "ready_for_review": {
+        "commit": "91735ea9a172aa8d742a7c7017bdad1f8b109e7c",
+        "checked": "2a59bbc9e9ce5608cdf9e5ac91727c4971a70d80",
+        "at": "2026-12-23T05:34:54Z",
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 1006101,
+          "cached": 35195879,
+          "output": 15079,
+          "incomplete_turns": 2,
+          "turns": 4,
+          "cost_usd": 18.02008
+        },
+        "session_usage": {
+          "input": 1006101,
+          "cached": 35195879,
+          "output": 15079,
+          "incomplete_turns": 2,
+          "turns": 4,
+          "cost_usd": 18.02008
+        }
       }
     }
   },
