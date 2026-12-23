@@ -2,14 +2,13 @@ pub(crate) mod kept;
 pub use kept::{Keep, Kept};
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) mod browser;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod disk;
+pub(crate) mod file;
 pub(crate) mod params;
+#[cfg(test)]
+pub(crate) mod tests;
 pub use params::{Restored, Saves, Saving};
-
-#[cfg(all(
-    any(feature = "play", feature = "multiplayer"),
-    any(target_os = "macos", target_os = "ios", target_os = "linux")
-))]
-use std::io::Read;
 
 use serde::{Deserialize, Serialize};
 use thrum_core::profile::{Digest, StateBytes, StateReader};
@@ -78,6 +77,13 @@ pub trait SaveType: Clone + std::fmt::Debug + PartialEq + Send + Sync + 'static 
     /// fn layout<T: thrum::SaveType>() -> u128 { T::LAYOUT }
     /// ```
     const LAYOUT: u128;
+    #[doc(hidden)]
+    /// The layout this type's slots carried when it still covered how the fields are declared: comments,
+    /// attributes and visibility. A slot that has it is read.
+    /// ```
+    /// fn former<T: thrum::SaveType>() -> u128 { T::FORMER_LAYOUT }
+    /// ```
+    const FORMER_LAYOUT: u128;
     #[doc(hidden)]
     /// Encode this version’s payload.
     /// ```
@@ -199,6 +205,12 @@ const MAX_PAYLOAD: usize = 64 * 1024 * 1024;
 pub(crate) struct SlotBytes(pub(crate) Vec<u8>);
 
 impl SlotBytes {
+    /// Whether the slot names the version this build writes by the layout older builds gave it.
+    pub(crate) fn is_former<T: SaveType>(&self) -> bool {
+        let of = |layout: u128| [&T::VERSION.to_le_bytes()[..], &layout.to_le_bytes()].concat();
+        T::FORMER_LAYOUT != T::LAYOUT && self.0.get(8..28) == Some(&of(T::FORMER_LAYOUT))
+    }
+
     pub(crate) fn read<T: SaveType>(&self, content: &crate::content::Catalog) -> Loaded<T> {
         self.read_at(content, None, crate::Tick::test(0))
     }
@@ -294,7 +306,7 @@ pub fn read_saved<T: SaveType>(
     read: impl FnOnce(&mut DataReader<'_, '_>) -> Result<T>,
 ) -> Result<T> {
     let invalid = |why| Error::invalid(std::any::type_name::<T>(), why);
-    if header.schema != T::LAYOUT || bytes.len() > T::MAX_BYTES {
+    if ![T::LAYOUT, T::FORMER_LAYOUT].contains(&header.schema) || bytes.len() > T::MAX_BYTES {
         return Err(invalid("save layout or limit does not match its version"));
     }
     let value = read(reader)?;
@@ -431,105 +443,106 @@ pub(crate) enum Backend {
         any(feature = "play", feature = "multiplayer"),
         any(target_os = "macos", target_os = "ios", target_os = "linux")
     ))]
-    Native(std::path::PathBuf),
+    Native(std::path::PathBuf, disk::Disk),
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     Browser(browser::Browser),
 }
 
 impl Backend {
-    #[cfg_attr(
-        target_arch = "wasm32",
-        expect(
-            clippy::unnecessary_wraps,
-            reason = "native slot reads can fail at the same backend boundary; browser reads use the loaded cache"
-        )
-    )]
+    #[cfg(all(
+        any(feature = "play", feature = "multiplayer"),
+        any(target_os = "macos", target_os = "ios", target_os = "linux")
+    ))]
+    pub(crate) fn native(folder: std::path::PathBuf) -> Self {
+        Self::Native(folder, disk::Disk::default())
+    }
+
     pub(crate) fn read(&self, slot: Slot) -> Result<Option<SlotBytes>> {
         let _ = slot;
         match self {
             Self::Memory | Self::Replay => Ok(None),
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
-            Self::Browser(browser) => Ok(browser.read(slot)),
+            Self::Browser(browser) => browser.read(slot),
             #[cfg(all(
                 any(feature = "play", feature = "multiplayer"),
                 any(target_os = "macos", target_os = "ios", target_os = "linux")
             ))]
-            Self::Native(dir) => {
-                let path = dir.join(format!("{}.save", slot.name()));
-                let error = |why: std::io::Error| {
-                    Error::invalid(path.display().to_string(), why.to_string())
-                };
-                let file = match std::fs::File::open(&path) {
-                    Ok(file) => file,
-                    Err(why) if why.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-                    Err(why) => return Err(error(why)),
-                };
-                let limit = MAX_PAYLOAD + HEADER_BYTES;
-                let mut bytes = Vec::new();
-                file.take(limit as u64 + 1)
-                    .read_to_end(&mut bytes)
-                    .map_err(error)?;
-                if bytes.len() > limit {
-                    return Err(Error::invalid(
-                        path.display().to_string(),
-                        "file exceeds the save limit",
-                    ));
-                }
-                Ok(Some(SlotBytes(bytes)))
+            Self::Native(folder, disk) => {
+                let path = file_of(folder, slot);
+                disk.read(&path, MAX_PAYLOAD + HEADER_BYTES)
+                    .map(|bytes| bytes.map(SlotBytes))
+                    .map_err(|why| Error::invalid(path.display().to_string(), why.to_string()))
             }
         }
     }
 
-    #[cfg_attr(
-        target_arch = "wasm32",
-        expect(
-            clippy::unnecessary_wraps,
-            reason = "native slot writes can fail at this call; browser writes report completion asynchronously"
-        )
-    )]
-    pub(crate) fn write(&self, slot: Slot, bytes: &SlotBytes) -> Result {
+    /// Give a slot its next bytes. A native or browser write ends later, in `completed`.
+    pub(crate) fn write(&self, slot: Slot, bytes: &SlotBytes) {
         let _ = (slot, bytes);
         match self {
-            Self::Memory | Self::Replay => Ok(()),
+            Self::Memory | Self::Replay => {}
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
-            Self::Browser(browser) => {
-                browser.enqueue(slot, Some(bytes.clone()));
-                Ok(())
-            }
+            Self::Browser(browser) => browser.enqueue(slot, Some(bytes.clone())),
             #[cfg(all(
                 any(feature = "play", feature = "multiplayer"),
                 any(target_os = "macos", target_os = "ios", target_os = "linux")
             ))]
-            Self::Native(dir) => {
-                use std::io::Write;
-                let path = dir.join(format!("{}.save", slot.name()));
-                let error = |why: std::io::Error| {
-                    Error::invalid(path.display().to_string(), why.to_string())
-                };
-                std::fs::create_dir_all(dir).map_err(error)?;
-                let temp = dir.join(format!(".{}-{}.tmp", slot.name(), std::process::id()));
-                let write = || {
-                    let mut file = std::fs::File::create(&temp)?;
-                    file.write_all(&bytes.0)?;
-                    file.sync_all()?;
-                    std::fs::rename(&temp, &path)
-                };
-                write()
-                    .inspect_err(|_| drop(std::fs::remove_file(temp)))
-                    .map_err(error)
-            }
+            Self::Native(folder, disk) => disk.write(file_of(folder, slot), bytes.0.as_slice()),
         }
     }
 
-    pub(crate) const fn asynchronous(&self) -> bool {
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        {
-            matches!(self, Self::Browser(_))
-        }
-        #[cfg(not(all(feature = "play", target_arch = "wasm32")))]
-        {
-            let _ = self;
-            false
+    /// Keep what the slot holds now under another name when it is next written, and say which. A game with no
+    /// storage of its own keeps nothing.
+    pub(crate) fn keep_aside(&self, slot: Slot) -> Option<String> {
+        let _ = slot;
+        match self {
+            Self::Memory | Self::Replay => None,
+            #[cfg(all(feature = "play", target_arch = "wasm32"))]
+            Self::Browser(browser) => Some(browser.keep_aside(slot)),
+            #[cfg(all(
+                any(feature = "play", feature = "multiplayer"),
+                any(target_os = "macos", target_os = "ios", target_os = "linux")
+            ))]
+            Self::Native(folder, disk) => Some(
+                disk.keep_aside(&file_of(folder, slot))
+                    .display()
+                    .to_string(),
+            ),
         }
     }
+
+    /// The writes that ended since this was last asked, by slot name.
+    pub(crate) fn completed(&self) -> Vec<(String, std::result::Result<(), String>)> {
+        match self {
+            Self::Memory | Self::Replay => Vec::new(),
+            #[cfg(all(feature = "play", target_arch = "wasm32"))]
+            Self::Browser(browser) => browser.completed(),
+            #[cfg(all(
+                any(feature = "play", feature = "multiplayer"),
+                any(target_os = "macos", target_os = "ios", target_os = "linux")
+            ))]
+            Self::Native(_, disk) => disk
+                .completed()
+                .into_iter()
+                .map(|(path, result)| {
+                    let slot = path.file_stem().unwrap_or_default().to_string_lossy();
+                    let result = result.map_err(|why| format!("{}: {why}", path.display()));
+                    (slot.into_owned(), result)
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether a write ends after the call that asks for it.
+    pub(crate) const fn asynchronous(&self) -> bool {
+        !matches!(self, Self::Memory | Self::Replay)
+    }
+}
+
+#[cfg(all(
+    any(feature = "play", feature = "multiplayer"),
+    any(target_os = "macos", target_os = "ios", target_os = "linux")
+))]
+fn file_of(folder: &std::path::Path, slot: Slot) -> std::path::PathBuf {
+    folder.join(format!("{}.save", slot.name()))
 }

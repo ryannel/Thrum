@@ -5082,6 +5082,11 @@ Notice that the title scene `accepts` the play scene: a screen may only start th
 scene accepts. If an entry rule refuses the save, the game stays where it was and the slot's status
 reads `Failed`.
 
+A save is written while play goes on, on the Mac, on iPhone and in Chrome, so its status reads
+`Writing` for a moment. If the same slot is saved again meanwhile, the last save wins. A game that stops
+part way through leaves the old save or the new one, never half of either, and quitting waits for the
+write.
+
 ## Keep the things in a level
 
 A save can keep every spawned copy of some prefabs, such as the coins left in a level. Give the save a
@@ -5217,7 +5222,26 @@ impl Best {
 ```
 
 Keep save types and their conversions in the rules module, so every later build carries the whole
-chain. A slot written by a newer build reads as `Loaded::Newer` and is left alone.
+chain.
+
+A save is known by the names and types of its fields, in order. Raise the version when you add, remove,
+rename, reorder or retype one, in the save or in a `Data` type inside it. You can edit a comment, an
+attribute or a field's visibility, and rename or move the save type itself, and old slots still open. A
+`Data` type inside it can move, but keeps its name.
+
+Slots written by a Thrum older than this rule carry an identity that covered comments too. They still
+open while the save type reads as it did when they were written, and the game writes a progress slot again
+the new way when it opens it. So open an old game's saves once with the new Thrum before you edit its save
+types.
+
+## A slot the game can't read
+
+A slot can be damaged, written by a newer build, or laid out in a way this build doesn't know. The game
+starts without it, as it would from an empty slot, and never writes over it. When it next saves that slot,
+the old contents move to a name beside it: `best.save` becomes `best.unreadable.save`, or
+`best.unreadable-2.save` if that is taken. The game prints one `T0314` line for the slot with the reason
+and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
+give the file its first name back.
 
 ## Test a save
 
@@ -5278,8 +5302,13 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. Chrome keeps the slots in the page's storage for that address. A test
-keeps them in memory and writes nothing.
+an empty one for a fresh start. An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
+the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
+
+The player's settings and changed controls are kept beside the slots, in `settings.json` and
+`bindings.json`, and written the same way. If one can't be read, the game opens on its defaults, prints
+`T0315`, and keeps the old file as `settings.unreadable.json` or `bindings.unreadable.json`. A stored
+setting outside today's range moves to the nearest value in it.
 
 ## Record a run and replay it
 
@@ -7727,6 +7756,10 @@ command that built the game.
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
+| T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
+| T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
+| T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
+| T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05
@@ -9971,6 +10004,22 @@ Fingerprint of the declaration and the resolved field schemas.
 ```rust
 use thrum::Data;
 assert_ne!(<[u32; 2]>::SCHEMA_ID, <[u32; 3]>::SCHEMA_ID);
+```
+
+### `Data::SAVED_ID`
+
+```rust
+const SAVED_ID: u128
+```
+
+Identity of the value in a player's save or a recording: its fields' names and types, whatever else
+their declaration says.
+```rust
+use thrum::prelude::*;
+#[derive(Data)] struct Best { score: u32 }
+mod later { use thrum::prelude::*; #[derive(Data)] pub struct Best { /** Points. */ pub score: u32 } }
+assert_ne!(Best::SCHEMA_ID, later::Best::SCHEMA_ID);
+assert_eq!(Best::SAVED_ID, later::Best::SAVED_ID);
 ```
 
 ### `Data::MAX_ENCODED_BYTES`
@@ -17599,6 +17648,18 @@ const LAYOUT: u128
 The layout identity written in a slot header.
 ```rust
 fn layout<T: thrum::SaveType>() -> u128 { T::LAYOUT }
+```
+
+### `SaveType::FORMER_LAYOUT`
+
+```rust
+const FORMER_LAYOUT: u128
+```
+
+The layout this type's slots carried when it still covered how the fields are declared: comments,
+attributes and visibility. A slot that has it is read.
+```rust
+fn former<T: thrum::SaveType>() -> u128 { T::FORMER_LAYOUT }
 ```
 
 ### `SaveType::__write`

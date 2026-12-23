@@ -91,6 +91,10 @@ command that built the game.
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
+| T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
+| T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
+| T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
+| T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05

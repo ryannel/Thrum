@@ -27,7 +27,7 @@ impl Spec {
             slot,
             limit: T::MAX_BYTES + crate::save::HEADER_BYTES,
             apply: |state, player, bytes, catalog| {
-                let value = super::initial::<T>(bytes, catalog);
+                let (value, _) = super::initial::<T>(bytes, catalog);
                 if let Some(profiles) = state.resources.get_mut::<crate::PerPlayer<T>>()
                     && let Some(place) = profiles.get_mut(player)
                 {

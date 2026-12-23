@@ -611,7 +611,7 @@ fn native_saves(package: &str, folder: Option<std::path::PathBuf>) -> crate::sav
         ".local/share/thrum"
     };
     let folder = folder.or_else(|| std::env::home_dir().map(|home| home.join(data).join(package)));
-    folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native)
+    folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native)
 }
 
 #[cfg(all(any(target_os = "macos", target_os = "linux"), not(feature = "play")))]

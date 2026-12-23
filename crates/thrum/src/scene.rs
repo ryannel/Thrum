@@ -46,6 +46,7 @@ pub(crate) struct SceneNames {
     pub(crate) phase_values: Vec<ValueRef>,
     pub(crate) authored: fn(&str) -> Result<ValueRef>,
     pub(crate) schema: u128,
+    pub(crate) saved: u128,
     pub(crate) portable: PortableScene,
     pub(crate) image: crate::runtime::image::ReadValue,
 }
@@ -531,6 +532,7 @@ impl<S: SceneType> Scene<S> {
         let names = SceneNames {
             id: TypeId::of::<S>(),
             schema: S::SCHEMA_ID,
+            saved: S::SAVED_ID,
             portable: crate::game::restart::decode::<S>,
             image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),

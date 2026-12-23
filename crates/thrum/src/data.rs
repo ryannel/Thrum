@@ -31,6 +31,18 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     #[doc(hidden)]
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[]);
 
+    /// Identity of the value in a player's save or a recording: its fields' names and types, whatever else
+    /// their declaration says.
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Data)] struct Best { score: u32 }
+    /// mod later { use thrum::prelude::*; #[derive(Data)] pub struct Best { /** Points. */ pub score: u32 } }
+    /// assert_ne!(Best::SCHEMA_ID, later::Best::SCHEMA_ID);
+    /// assert_eq!(Best::SAVED_ID, later::Best::SAVED_ID);
+    /// ```
+    #[doc(hidden)]
+    const SAVED_ID: u128 = Self::SCHEMA_ID;
+
     /// Maximum bytes in the portable representation, if bounded.
     /// ```
     /// use thrum::Data;
@@ -579,6 +591,7 @@ impl SceneType for () {}
 impl<T: Data> Data for Option<T> {
     const SCHEMA: &'static str = "Option";
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[T::SCHEMA_ID]);
+    const SAVED_ID: u128 = schema_id(Self::SCHEMA, &[T::SAVED_ID]);
     const MAX_ENCODED_BYTES: usize = 1_usize.saturating_add(T::MAX_ENCODED_BYTES);
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -653,6 +666,7 @@ impl<T: Data> Data for Option<T> {
 impl<T: Data, const N: usize> Data for [T; N] {
     const SCHEMA: &'static str = "array";
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[N as u128, T::SCHEMA_ID]);
+    const SAVED_ID: u128 = schema_id(Self::SCHEMA, &[N as u128, T::SAVED_ID]);
     const MAX_ENCODED_BYTES: usize = N.saturating_mul(T::MAX_ENCODED_BYTES);
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -729,6 +743,7 @@ macro_rules! tuple_data {
         impl<$($ty: Data),+> Data for ($($ty,)+) {
             const SCHEMA: &'static str = stringify!(($($ty,)+));
             const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[$($ty::SCHEMA_ID,)+]);
+            const SAVED_ID: u128 = schema_id(Self::SCHEMA, &[$($ty::SAVED_ID,)+]);
 
             fn same_encoding(&self, other: &Self) -> bool {
                 true $(&& self.$index.same_encoding(&other.$index))+

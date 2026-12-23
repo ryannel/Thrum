@@ -1,70 +1,52 @@
 //! Where a player's bindings and look settings are kept on this machine.
 
-use std::path::PathBuf;
-
 use super::TestGame;
-use crate::frame::pad::Remap;
+use crate::{frame::pad::Remap, save::file::KeptFile};
 
+/// The slot that keeps them in a browser.
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
-const SLOT: crate::Slot = crate::Slot::new("thrum-bindings");
-
-/// The machine's store for a player's bindings: a file beside its settings, or the browser's saves.
-#[derive(Default)]
-pub(crate) struct Store {
-    file: Option<PathBuf>,
-    #[cfg(all(feature = "play", target_arch = "wasm32"))]
-    browser: Option<crate::save::browser::Browser>,
-}
+pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-bindings");
 
 impl TestGame {
-    /// Keep this player's bindings in a file, and read what it holds.
-    pub(crate) fn use_bindings_file(&mut self, path: PathBuf) {
-        if let Ok(bytes) = std::fs::read(&path) {
-            *self.screen.input.remap.get_mut() = Remap::decode(&bytes);
-        }
-        self.bindings_store.file = Some(path);
+    /// Keep what a player chose on this machine in its folder, and take up what that holds: the bindings and
+    /// the local settings.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+    pub(crate) fn use_choices_in(&mut self, folder: &std::path::Path) -> crate::Result {
+        self.use_bindings(KeptFile::at(folder.join("bindings.json")));
+        self.use_settings(KeptFile::at(folder.join("settings.json")))
     }
 
-    /// Keep this player's bindings with the browser's saves, and read what they hold.
-    #[cfg(all(feature = "play", target_arch = "wasm32"))]
-    pub(crate) fn use_bindings_browser(&mut self, browser: crate::save::browser::Browser) {
-        if let Some(bytes) = browser.read(SLOT) {
-            *self.screen.input.remap.get_mut() = Remap::decode(&bytes.0);
+    /// Keep this player's bindings in a file, and take up what it holds.
+    pub(crate) fn use_bindings(&mut self, file: KeptFile) {
+        let held = file
+            .read()
+            .and_then(|bytes| bytes.as_deref().map(Remap::decode).transpose());
+        match held {
+            Ok(Some(remap)) => *self.screen.input.remap.get_mut() = remap,
+            Ok(None) => {}
+            Err(error) => {
+                let kept = file.keep_aside();
+                self.storage.notices.push(format!(
+                    "T0315: controls: this game cannot read what is kept, so it uses its own: {error}. It is kept as {kept} when a control is next changed."
+                ));
+            }
         }
-        self.bindings_store.browser = Some(browser);
+        self.bindings_store = file;
     }
 
     /// Write the bindings when a frame function changed them.
-    #[expect(
-        clippy::print_stderr,
-        reason = "a binding that cannot be kept is reported to the game maker without stopping play"
-    )]
     pub(super) fn persist_bindings(&mut self) {
         let remap = self.screen.input.remap.get_mut();
-        if !remap.changed {
-            return;
+        if std::mem::take(&mut remap.changed) {
+            self.bindings_store.write(remap.encode());
         }
-        remap.changed = false;
-        let bytes = remap.encode();
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        if let Some(browser) = &self.bindings_store.browser {
-            browser.enqueue(SLOT, Some(crate::save::SlotBytes(bytes.clone())));
-        }
-        if let Some(path) = &self.bindings_store.file {
-            let write = || -> std::io::Result<()> {
-                if let Some(parent) = path
-                    .parent()
-                    .filter(|parent| !parent.as_os_str().is_empty())
-                {
-                    std::fs::create_dir_all(parent)?;
-                }
-                let next = path.with_extension(format!("{}.tmp", std::process::id()));
-                std::fs::write(&next, &bytes)?;
-                std::fs::rename(next, path)
-            };
-            if let Err(error) = write() {
-                eprintln!("bindings could not be kept in {}: {error}", path.display());
-            }
+        if let Some(why) = self.bindings_store.failure() {
+            self.storage
+                .notices
+                .push(format!("T0316: controls could not be kept: {why}."));
         }
     }
 }
+
+#[cfg(all(test, feature = "play", target_os = "macos"))]
+mod tests;

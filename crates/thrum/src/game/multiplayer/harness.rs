@@ -575,6 +575,7 @@ impl TestMatch {
                 bytes
                     .clone()
                     .map_err(|why| Error::invalid("guest profile fixture", why)),
+                None,
             );
         }
         for (slot, crate::save::SlotBytes(bytes)) in held {

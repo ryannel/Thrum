@@ -1,16 +1,16 @@
 use std::{
     any::{Any, TypeId, type_name},
-    path::PathBuf,
     sync::Arc,
 };
 
 use serde_json::{Map, Value as Json};
-use thrum_controls::{ControlError, Controls, Value};
+use thrum_controls::{ControlError, Controls, Kind, Value};
 
 use crate::{
     Error, Num, Resource, Result,
     frame::ScreenState,
     runtime::{Resources, ValueRef},
+    save::file::KeptFile,
 };
 
 /// A shared game resource with authored defaults.
@@ -265,6 +265,20 @@ impl Panel {
     pub fn __local(&self, key: &str) -> Option<bool> {
         self.owner(key)
             .map(|owner| matches!(owner, Owner::Local(_)))
+    }
+
+    /// Hold a stored number to the range its slider has today.
+    fn within_range(&self, key: &str, value: SettingValue) -> SettingValue {
+        let kind = self
+            .controls
+            .find(key)
+            .map(|id| self.controls.specs()[id.index()].kind());
+        match (value, kind) {
+            (SettingValue::Number(value), Some(&Kind::Slider { min, max, .. })) => {
+                SettingValue::Number(value.clamp(min, max))
+            }
+            (value, _) => value,
+        }
     }
 
     /// The caption of a declared control.
@@ -585,8 +599,9 @@ impl Local {
                         .map_err(|error| Error::invalid(key, error.to_string()))?,
                 ),
                 Json::Bool(value) => SettingValue::Toggle(value),
-                _ => return Ok(()),
+                _ => return Err(Error::invalid(key, "expected a number or toggle")),
             };
+            let value = panel.within_range(key, value);
             self.edit(screen, field, value)
         }
     }
@@ -662,30 +677,23 @@ pub(crate) fn split(key: &str) -> Result<(&str, &str)> {
         .ok_or_else(|| Error::invalid(key, "use a setting name and field separated by a dot"))
 }
 
+/// Where a machine keeps its local settings.
 #[derive(Default)]
 pub(crate) struct Storage {
-    pub(crate) path: Option<PathBuf>,
-    /// The browser's saves, which keep a page's local settings in one slot.
-    #[cfg(all(feature = "play", target_arch = "wasm32"))]
-    pub(crate) browser: Option<crate::save::browser::Browser>,
+    pub(crate) file: KeptFile,
+    /// Stored values of settings this build does not declare, written back as they were.
+    pub(crate) carried: Map<String, Json>,
     written: Map<String, Json>,
     snapshots: Vec<Box<dyn Any + Send>>,
 }
 
+/// The slot that keeps them in a browser.
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
-const SLOT: crate::Slot = crate::Slot::new("thrum-settings");
+pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-settings");
 
 impl Storage {
-    fn kept(&self) -> bool {
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        if self.browser.is_some() {
-            return true;
-        }
-        self.path.is_some()
-    }
-
     pub(crate) fn changed(&self, entries: &[Local], screen: &ScreenState) -> bool {
-        self.kept()
+        self.file.is_kept()
             && (self.snapshots.len() != entries.len()
                 || entries
                     .iter()
@@ -702,74 +710,36 @@ impl Storage {
             .collect();
     }
 
-    pub(crate) fn read(&mut self) -> Result<Map<String, Json>> {
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        if let Some(browser) = &self.browser {
-            return browser.read(SLOT).map_or_else(
-                || Ok(Map::new()),
-                |bytes| {
-                    serde_json::from_slice(&bytes.0)
-                        .map_err(|error| Error::invalid(SLOT.name(), error.to_string()))
-                },
-            );
-        }
-        let Some(path) = &self.path else {
-            return Ok(Map::new());
-        };
-        match std::fs::read(path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| storage_error(path, error)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
-            Err(error) => Err(storage_error(path, error)),
-        }
+    pub(crate) fn read(&self) -> Result<Map<String, Json>> {
+        self.file.read()?.map_or_else(
+            || Ok(Map::new()),
+            |bytes| {
+                serde_json::from_slice(&bytes)
+                    .map_err(|error| Error::invalid("settings", error.to_string()))
+            },
+        )
     }
 
     pub(crate) fn sync(&mut self, panel: &Panel) -> Result {
-        if !self.kept() {
+        if !self.file.is_kept() {
             return Ok(());
         }
-        let values: Map<String, Json> = panel
-            .controls
-            .specs()
-            .iter()
-            .filter_map(|spec| {
-                let key = spec.key();
-                let value = panel
-                    .readouts
-                    .get(key)
-                    .cloned()
-                    .or_else(|| panel.value(key).map(SettingValue::json))?;
-                Some((key.to_owned(), value))
-            })
-            .collect();
-        if self.written == values {
-            return Ok(());
-        }
-        #[cfg(all(feature = "play", target_arch = "wasm32"))]
-        if let Some(browser) = &self.browser {
-            let bytes = serde_json::to_vec(&values)
-                .map_err(|error| Error::invalid(SLOT.name(), error.to_string()))?;
-            browser.enqueue(SLOT, Some(crate::save::SlotBytes(bytes)));
-            self.written = values;
-            return Ok(());
-        }
-        if let Some(path) = &self.path {
-            if let Some(parent) = path
-                .parent()
-                .filter(|parent| !parent.as_os_str().is_empty())
-            {
-                std::fs::create_dir_all(parent).map_err(|error| storage_error(path, error))?;
-            }
-            let bytes =
-                serde_json::to_vec_pretty(&values).map_err(|error| storage_error(path, error))?;
-            let next = path.with_extension(format!("{}.tmp", std::process::id()));
-            std::fs::write(&next, bytes).map_err(|error| storage_error(path, error))?;
-            std::fs::rename(next, path).map_err(|error| storage_error(path, error))?;
+        let mut values = self.carried.clone();
+        values.extend(panel.controls.specs().iter().filter_map(|spec| {
+            let key = spec.key();
+            let value = panel
+                .readouts
+                .get(key)
+                .cloned()
+                .or_else(|| panel.value(key).map(SettingValue::json))?;
+            Some((key.to_owned(), value))
+        }));
+        if self.written != values {
+            let bytes = serde_json::to_vec_pretty(&values)
+                .map_err(|error| Error::invalid("settings", error.to_string()))?;
+            self.file.write(bytes);
             self.written = values;
         }
         Ok(())
     }
-}
-
-fn storage_error(path: &std::path::Path, error: impl std::fmt::Display) -> Error {
-    Error::invalid(path.display().to_string(), error.to_string())
 }

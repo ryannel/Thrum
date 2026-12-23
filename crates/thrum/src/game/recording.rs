@@ -139,14 +139,15 @@ impl Portable {
     fn new(value: &dyn Value) -> Result<Self> {
         Ok(Self {
             name: value.name().into(),
-            schema: value.schema(),
+            schema: value.saved(),
             bytes: restart::encode(value)
                 .ok_or_else(|| Error::invalid(value.name(), "value exceeds recording limit"))?,
         })
     }
 
     fn check(&self, value: ValueRef) -> Result<ValueRef> {
-        if self.schema != value.schema() {
+        // Recordings once named the whole declaration, comments and all.
+        if ![value.saved(), value.schema()].contains(&self.schema) {
             return Err(Error::invalid(&self.name, "recorded input layout changed"));
         }
         Ok(value)

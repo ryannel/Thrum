@@ -262,6 +262,7 @@ impl MatchWorld {
             self.role.is_authority(),
             self.local_stay,
         );
+        self.game.report_notices();
     }
 }
 

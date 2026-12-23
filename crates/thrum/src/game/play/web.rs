@@ -74,14 +74,20 @@ pub(super) fn launch(game: Game) -> Result {
             // for a game that persists them. A replay keeps nothing.
             let mut bindings = None;
             if replay.is_none() {
-                let browser = crate::save::browser::Browser::open(module.package().into())
-                    .await
-                    .map_err(js)?;
-                if !game.description.persisted.is_empty() || !game.description.captures.is_empty() {
-                    game.description.save_setup.backend =
-                        crate::save::Backend::Browser(browser.clone());
+                // A page whose storage does not open, as in some private windows, still plays: its saves last
+                // as long as the page.
+                match crate::save::browser::Browser::open(module.package().into()).await {
+                    Ok(browser) => bindings = Some(browser),
+                    Err(error) => crate::save::browser::warn(&format!(
+                        "T0316: this browser keeps nothing for the game: {error}"
+                    )),
                 }
-                bindings = Some(browser);
+            }
+            if let Some(browser) = &bindings
+                && (!game.description.persisted.is_empty() || !game.description.captures.is_empty())
+            {
+                game.description.save_setup.backend =
+                    crate::save::Backend::Browser(browser.clone());
             }
             #[cfg(feature = "multiplayer")]
             let match_join = canvas
@@ -155,8 +161,13 @@ pub(super) fn launch(game: Game) -> Result {
             }
             assets.verify(&game).map_err(js)?;
             if let Some(browser) = bindings {
-                game.use_bindings_browser(browser.clone());
-                game.use_settings_browser(browser).map_err(js)?;
+                use crate::save::file::KeptFile;
+                game.use_bindings(KeptFile::browser(
+                    super::super::bindings::SLOT,
+                    browser.clone(),
+                ));
+                game.use_settings(KeptFile::browser(crate::settings::SLOT, browser))
+                    .map_err(js)?;
             }
             #[cfg(feature = "dev")]
             let (game, tools_url) = {

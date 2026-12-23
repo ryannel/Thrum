@@ -24,6 +24,8 @@ pub(crate) trait Value: Send + Sync {
     #[cfg(feature = "dev")]
     fn edit_field(&mut self, field: &[String], value: &crate::dev::FieldValue) -> Result;
     fn schema(&self) -> u128;
+    /// The identity a recording gives the value, which outlives an edited comment.
+    fn saved(&self) -> u128;
     fn name(&self) -> &'static str;
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
@@ -63,6 +65,9 @@ impl<T: Data> Value for T {
     }
     fn schema(&self) -> u128 {
         T::SCHEMA_ID
+    }
+    fn saved(&self) -> u128 {
+        T::SAVED_ID
     }
     fn name(&self) -> &'static str {
         type_name::<T>()

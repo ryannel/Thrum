@@ -638,7 +638,7 @@ impl Book {
             .and_then(|hand| hand.cards.as_ref())
             .and_then(|cards| {
                 cards.iter().find(|card| {
-                    card.schema() == schema
+                    [card.saved(), card.schema()].contains(&schema)
                         && crate::game::restart::encode(card.as_ref()).as_deref() == Some(bytes)
                 })
             })

@@ -54,6 +54,7 @@ impl<N> fmt::Debug for Prefab<N> {
 impl<N: Data> Data for Prefab<N> {
     const SCHEMA: &'static str = "thrum::Prefab";
     const SCHEMA_ID: u128 = schema_id(Self::SCHEMA, &[N::SCHEMA_ID]);
+    const SAVED_ID: u128 = schema_id(Self::SCHEMA, &[N::SAVED_ID]);
 
     fn same_encoding(&self, other: &Self) -> bool {
         self == other

@@ -200,7 +200,8 @@ sampled anything would pass on the machine that made the recording and fail else
 
 A saved type becomes bytes behind a header with a version, a layout and a checksum (`save.rs`), at most 64 KiB unless
 the type asks for more. An older version is read by its own old type and converted (`#[save(from = ..)]`). The layout
-is checked exactly, so a changed layout without a new version is refused.
+is the names and types of the fields (`Data::SAVED_ID`), not how they are declared, and is checked exactly, so a changed
+layout without a new version is refused. Slots from before that rule carry `SaveType::FORMER_LAYOUT` and are still read.
 
 - **Restoring is input.** A saved game enters in pieces of at most 512 bytes, or smaller to fit a match's datagram, and
   the scene changes on the tick that has it all. A recording and a late joiner therefore see the same restore.
@@ -208,8 +209,12 @@ is checked exactly, so a changed layout without a new version is refused.
   machine and travels to the host in 240-byte pieces when they join.
 - **Two ways to be written.** A saved resource is written after a commit that changed it (`storage.confirmed`). A
   checkpoint is written when a rule or a frame function asks: its capture function reads the world as just committed.
-- **Backends** are memory, a folder on the Mac, iPhone and Linux (temporary file, sync, rename), IndexedDB in Chrome,
-  and one for replay that writes nothing. Chrome's write finishes later, so a game sees it as still writing.
+- **Backends** are memory, a folder on the Mac, iPhone and Linux, IndexedDB in Chrome, and one for replay that writes
+  nothing. Folder and browser writes finish later, so a game sees them as still writing. `save/disk.rs` writes a folder's
+  files on a thread of its own (temporary file, sync, rename), with the last bytes given for a file winning, and the end
+  of the process waits for it. Settings and bindings go the same way (`save/file.rs`).
+- **What cannot be read is never overwritten.** The first write to such a slot or file moves the old contents to a name
+  beside it, and the game says so once.
 - Live saves refuse rewind, because a slot on disk cannot be rewound with the world.
 
 ## Matches and prediction

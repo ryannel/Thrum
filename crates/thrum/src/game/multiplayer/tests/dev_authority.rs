@@ -199,7 +199,7 @@ fn local_setting_changes_peer_screen_and_persists_without_stepping_or_recording(
     drop(std::fs::remove_file(&storage_path));
     table
         .peer(guest)
-        .use_settings_file(storage_path.clone())
+        .use_settings(crate::save::file::KeptFile::at(storage_path.clone()).in_a_test())
         .unwrap();
 
     let mut guest_dev = attach(table.peer(guest));

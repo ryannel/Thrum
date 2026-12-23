@@ -2,7 +2,7 @@
 
 use std::cell::RefCell;
 
-use crate::{Action, Heading, Key, Result};
+use crate::{Action, Error, Heading, Key, Result};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
@@ -578,12 +578,13 @@ impl Remap {
         serde_json::to_vec_pretty(self).unwrap_or_default()
     }
 
-    pub(crate) fn decode(bytes: &[u8]) -> Self {
-        let mut remap: Self = serde_json::from_slice(bytes).unwrap_or_default();
+    pub(crate) fn decode(bytes: &[u8]) -> Result<Self> {
+        let mut remap: Self = serde_json::from_slice(bytes)
+            .map_err(|error| Error::invalid("bindings", error.to_string()))?;
         remap
             .looks
             .retain(|look| look.sensitivity.is_finite() && look.sensitivity > 0.0);
-        remap
+        Ok(remap)
     }
 }
 

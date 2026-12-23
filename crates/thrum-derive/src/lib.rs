@@ -677,20 +677,7 @@ fn expand_data_with(
         quote!(#pattern => { #(::thrum::Data::update_players(#values, players, new_tick);)* })
     });
     let dev_fields = expand_dev_fields(&variants, matches!(input.data, Data::Enum(_)));
-    let mut codec = None;
-    for attr in input
-        .attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("data"))
-    {
-        attr.parse_nested_meta(|meta| {
-            if !meta.path.is_ident("codec") || codec.is_some() {
-                return Err(meta.error("expected a single data codec"));
-            }
-            codec = Some(meta.value()?.parse::<syn::Path>()?);
-            Ok(())
-        })?;
-    }
+    let codec = data_codec(input)?;
     let (write, decoded) = if let Some(codec) = codec {
         (
             quote!(#codec::write_fields(self, writer);),
@@ -699,6 +686,8 @@ fn expand_data_with(
     } else {
         (write, quote!(Ok(#read)))
     };
+    let shape = format!("{name}{}", saved_shape(input)?);
+    let saved_types = saved_types(input);
     Ok(quote! {
         #implementation
         #copy
@@ -706,6 +695,9 @@ fn expand_data_with(
             const SCHEMA: &'static str = concat!(module_path!(), "::", stringify!(#name), stringify!(#declaration));
             const SCHEMA_ID: u128 = ::thrum::__derive::schema_id(
                 Self::SCHEMA, &[#(<#field_types as ::thrum::Data>::SCHEMA_ID),*],
+            );
+            const SAVED_ID: u128 = ::thrum::__derive::schema_id(
+                #shape, &[#(<#saved_types as ::thrum::Data>::SAVED_ID),*],
             );
             const MAX_ENCODED_BYTES: usize = {
                 let mut largest = 0_usize;
@@ -729,6 +721,71 @@ fn expand_data_with(
         }
         #marker
     })
+}
+
+/// The type that writes and reads this data in place of its derived fields.
+fn data_codec(input: &DeriveInput) -> syn::Result<Option<syn::Path>> {
+    let mut codec = None;
+    for attr in input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("data"))
+    {
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("codec") || codec.is_some() {
+                return Err(meta.error("expected a single data codec"));
+            }
+            codec = Some(meta.value()?.parse::<syn::Path>()?);
+            Ok(())
+        })?;
+    }
+    Ok(codec)
+}
+
+/// What a player's saves know of a declaration beside its fields' types: the names of its variants and fields.
+fn saved_shape(input: &DeriveInput) -> syn::Result<String> {
+    use std::fmt::Write as _;
+    use syn::ext::IdentExt as _;
+
+    let names = |fields: &Fields| -> String {
+        let names: Vec<_> = members(fields)
+            .into_iter()
+            .map(|member| match member {
+                Member::Named(name) => name.unraw().to_string(),
+                Member::Unnamed(index) => index.index.to_string(),
+            })
+            .collect();
+        format!("{{{}}}", names.join(","))
+    };
+    let mut shape = match &input.data {
+        Data::Struct(value) => names(&value.fields),
+        Data::Enum(value) => {
+            let mut shape = String::from(" enum ");
+            for variant in &value.variants {
+                write!(shape, "{}{}", variant.ident.unraw(), names(&variant.fields))
+                    .expect("write to a string");
+            }
+            shape
+        }
+        Data::Union(_) => String::new(),
+    };
+    if let Some(codec) = data_codec(input)? {
+        write!(shape, " through {}", quote!(#codec)).expect("write to a string");
+    }
+    Ok(shape)
+}
+
+/// The types of every field, in the order `saved_shape` names them.
+fn saved_types(input: &DeriveInput) -> Vec<&syn::Type> {
+    match &input.data {
+        Data::Struct(value) => types(&value.fields),
+        Data::Enum(value) => value
+            .variants
+            .iter()
+            .flat_map(|variant| types(&variant.fields))
+            .collect(),
+        Data::Union(_) => Vec::new(),
+    }
 }
 
 fn members(fields: &Fields) -> Vec<Member> {
