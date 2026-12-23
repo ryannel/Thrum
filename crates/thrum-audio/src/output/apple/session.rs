@@ -174,8 +174,8 @@ fn interruption_event(note: &NSNotification) -> u8 {
     // SAFETY: The keys are immutable Foundation strings supplied by AVFAudio.
     let reason = read(unsafe { AVAudioSessionInterruptionReasonKey });
     if reason == Some(AVAudioSessionInterruptionReason::AppWasSuspended.0) {
-        // The window owner already paused before the app was suspended. This
-        // notification may arrive only after the owner has resumed the app.
+        // The shell suspends the output as the app leaves the screen, before iOS suspends the
+        // app. This notification may arrive only after the shell has resumed it.
         return 0;
     }
     // SAFETY: The key is an immutable Foundation string supplied by AVFAudio.

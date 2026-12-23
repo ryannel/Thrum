@@ -24,6 +24,7 @@ pub(super) struct Voice {
     targets: [f32; 2],
     // Each stereo output combines its dry channel with the downmix. Mono needs only gains.
     dry: [f32; 2],
+    tone: Tone,
     envelope: Envelope,
     held: bool,
     outgoing: bool,
@@ -89,6 +90,7 @@ impl Voice {
             } else {
                 [0.0; 2]
             },
+            tone: Tone::new(spatial::tone(settings, listener)),
             envelope: Envelope::default(),
             held: false,
             outgoing: false,
@@ -107,6 +109,7 @@ impl Voice {
 
     pub(super) fn retarget(&mut self, listener: Listener, mode: SpatialMode) {
         self.targets = target_gains(self.settings, listener, mode, self.emitter.is_some());
+        self.tone.target = spatial::tone(self.settings, listener);
     }
 
     pub(super) fn set(
@@ -138,6 +141,7 @@ impl Voice {
 
     fn settle_settings(&mut self) {
         self.gains = self.targets;
+        self.tone.share = self.tone.target;
         self.dry = if self.settings.place.is_none() {
             self.gains
         } else {
@@ -191,6 +195,7 @@ impl Voice {
             } else {
                 self.read(1, repeated)
             };
+            let [left, right] = self.tone.pass([left, right]);
             let mono = if self.dry == self.gains {
                 0.0
             } else {
@@ -270,6 +275,7 @@ impl Voice {
         if !self.outgoing && self.envelope.remaining == 0 {
             let step = config.glide_step;
             self.pitch = spatial::glide(self.pitch, self.settings.pitch, step);
+            self.tone.share = spatial::glide(self.tone.share, self.tone.target, step);
             let unplaced = self.settings.place.is_none();
             for ((gain, dry), target) in self.gains.iter_mut().zip(&mut self.dry).zip(self.targets)
             {
@@ -366,6 +372,39 @@ fn next(frame: u32, last: u32, repeated: bool) -> u32 {
         0
     } else {
         last
+    }
+}
+
+/// The low-pass of a voice, before its gains: treble lost to distance and to walls.
+struct Tone {
+    /// The share of the way to the next sample gone in a frame. One passes samples untouched.
+    share: f32,
+    target: f32,
+    kept: [f32; 2],
+}
+
+impl Tone {
+    fn new(share: f32) -> Self {
+        Self {
+            share,
+            target: share,
+            kept: [0.0; 2],
+        }
+    }
+
+    #[expect(
+        clippy::float_cmp,
+        reason = "an open voice keeps the bits of its samples"
+    )]
+    fn pass(&mut self, samples: [f32; 2]) -> [f32; 2] {
+        if self.share == 1.0 {
+            self.kept = samples;
+        } else {
+            for (kept, sample) in self.kept.iter_mut().zip(samples) {
+                *kept += self.share * (sample - *kept);
+            }
+        }
+        self.kept
     }
 }
 

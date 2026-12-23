@@ -242,7 +242,7 @@ pub(crate) fn place_valid(place: Option<Place>) -> bool {
 }
 
 pub(crate) fn place_finite(place: Option<Place>) -> bool {
-    place.is_none_or(|p| p.radius.is_finite() && finite(p.position))
+    place.is_none_or(|p| (p.radius.is_finite() || p.radius == f32::INFINITY) && finite(p.position))
 }
 
 pub(crate) fn settings_valid(settings: VoiceSettings) -> bool {
@@ -250,15 +250,21 @@ pub(crate) fn settings_valid(settings: VoiceSettings) -> bool {
 }
 
 pub(crate) fn settings_finite(settings: VoiceSettings) -> bool {
-    settings.volume.is_finite() && settings.pitch.is_finite() && place_finite(settings.place)
+    settings.volume.is_finite()
+        && settings.pitch.is_finite()
+        && settings.muffle.is_finite()
+        && place_finite(settings.place)
 }
 
 pub(crate) fn listener_finite(listener: Listener) -> bool {
-    finite(listener.position) && finite(listener.right) && listener.near.is_finite()
+    finite(listener.position)
+        && finite(listener.right)
+        && listener.near.is_finite()
+        && listener.air.is_finite()
 }
 
 pub(crate) fn normalized(mut listener: Listener) -> Option<Listener> {
-    if !listener_finite(listener) || listener.near <= 0.0 {
+    if !listener_finite(listener) || listener.near <= 0.0 || listener.air < 0.0 {
         return None;
     }
     let right = listener.right.map(f64::from);
@@ -301,18 +307,19 @@ fn attenuation(distance: f64, radius: f32) -> f32 {
 }
 
 pub(crate) fn loudness(settings: VoiceSettings, listener: Listener) -> Option<f32> {
+    let volume = heard_volume(settings);
     let Some(place) = settings.place else {
-        return Some(settings.volume);
+        return Some(volume);
     };
     let (_, distance_squared) = offsets(place, listener);
     let distance = distance_squared.sqrt();
-    (distance < f64::from(place.radius))
-        .then(|| settings.volume * attenuation(distance, place.radius))
+    (distance < f64::from(place.radius)).then(|| volume * attenuation(distance, place.radius))
 }
 
 pub(crate) fn gains(settings: VoiceSettings, listener: Listener) -> [f32; 2] {
+    let volume = heard_volume(settings);
     let Some(place) = settings.place else {
-        return [settings.volume; 2];
+        return [volume; 2];
     };
     let (offset, distance_squared) = offsets(place, listener);
     let distance = distance_squared.sqrt();
@@ -323,13 +330,50 @@ pub(crate) fn gains(settings: VoiceSettings, listener: Listener) -> [f32; 2] {
     let pan = (dot(offset, listener.right.map(f64::from))
         / (distance_squared + near * near).sqrt())
     .clamp(-1.0, 1.0);
-    let gain = settings.volume * attenuation(distance, place.radius);
+    let gain = volume * attenuation(distance, place.radius);
     #[expect(
         clippy::cast_possible_truncation,
         reason = "pan scales are within 0 to sqrt(2)"
     )]
     let pan_gains = [(1.0 - pan).sqrt() as f32, (1.0 + pan).sqrt() as f32];
     pan_gains.map(|scale| gain * scale)
+}
+
+/// The corner of a placed sound's low-pass beside the listener, in hertz.
+const OPEN_CORNER: f64 = 20_000.0;
+/// The corner behind a wall, in hertz.
+const WALL_CORNER: f64 = 800.0;
+/// The share of the level a wall takes.
+const WALL_LOSS: f32 = 0.78;
+
+fn heard_volume(settings: VoiceSettings) -> f32 {
+    settings.volume * (1.0 - WALL_LOSS * settings.muffle)
+}
+
+/// The share of the way to the next sample that a voice's one-pole low-pass goes in a frame.
+/// One leaves the samples as they are, which is every voice with nothing to lose treble to.
+pub(crate) fn tone(settings: VoiceSettings, listener: Listener) -> f32 {
+    let far = settings.place.filter(|_| listener.air > 0.0).map(|place| {
+        let air = f64::from(listener.air);
+        air / (air + offsets(place, listener).1.sqrt())
+    });
+    if far.is_none() && settings.muffle == 0.0 {
+        return 1.0;
+    }
+    let open = OPEN_CORNER * far.unwrap_or(1.0);
+    let clear = 1.0 - f64::from(settings.muffle);
+    let shut = open.min(WALL_CORNER);
+    let corner = shut + (open - shut) * clear * clear;
+    let turn = std::f64::consts::TAU * corner / f64::from(crate::SAMPLE_RATE);
+    // One less e to the minus turn, by the first terms of its series. The exponential itself
+    // is a library call, whose last bits differ between the Mac and WebAssembly.
+    let series = 1.0 + turn * (1.0 + turn / 2.0 * (1.0 + turn / 3.0 * (1.0 + turn / 4.0)));
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the share is between 0 and 1"
+    )]
+    let share = (1.0 - 1.0 / series) as f32;
+    share
 }
 
 pub(crate) fn glide(current: f32, target: f32, step: f32) -> f32 {

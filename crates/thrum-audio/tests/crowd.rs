@@ -449,6 +449,7 @@ mod priority {
                     volume: 0.5,
                     pitch: 1.25,
                     place: in_range,
+                    ..VoiceSettings::default()
                 },
                 1,
             )
@@ -460,6 +461,7 @@ mod priority {
                     volume: 0.5,
                     pitch: 1.25,
                     place: in_range,
+                    ..VoiceSettings::default()
                 },
                 1,
             )
@@ -504,6 +506,7 @@ mod priority {
                     volume: 0.2,
                     pitch: 1.0,
                     place: None,
+                    ..VoiceSettings::default()
                 },
                 10,
             )
@@ -526,6 +529,7 @@ mod priority {
                 volume: 0.5,
                 pitch: 0.75,
                 place: in_range,
+                ..VoiceSettings::default()
             },
         );
         ref_handle.set_emitter(
@@ -534,6 +538,7 @@ mod priority {
                 volume: 0.5,
                 pitch: 0.75,
                 place: in_range,
+                ..VoiceSettings::default()
             },
         );
         handle.update();
@@ -691,6 +696,45 @@ mod streaming {
             pulled += step;
         }
         assert_eq!(prog_h.record().music_underrun_frames, 0);
+    }
+
+    #[test]
+    fn a_progressive_track_chosen_again_plays_from_its_beginning() {
+        let product = layered_fixture(6 * qoa::FRAME_SAMPLES, None, false, &LAYER_NAMES);
+        let layout = MusicLayout::open(&product).expect("layout");
+        let (mut handle, mut mix) = audio(config());
+        let track = handle
+            .open_progressive_music(&product[..layout.header_bytes()], 3)
+            .expect("open progressive");
+        let mut choose = || {
+            handle.say_music(Some(track), 0.0).expect("say");
+            handle.update();
+            let mut heard = Vec::new();
+            for _ in 0..8 {
+                while let Some(range) = handle
+                    .progressive_music_status(track)
+                    .expect("status")
+                    .next_range
+                {
+                    let block = &product[range];
+                    if handle.feed_music_block(track, block).expect("feed") != BlockFeed::Accepted {
+                        break;
+                    }
+                }
+                heard.extend(pull(&mut mix, 1_024));
+            }
+            handle.say_music(None, 0.0).expect("silence");
+            handle.update();
+            let ended = pull(&mut mix, 1_024);
+            exact(*ended.last().expect("frames"), [0.0; 2]);
+            heard
+        };
+        let first = choose();
+        assert!(first.iter().any(|frame| frame[0] != 0.0));
+        for (again, before) in choose().iter().zip(&first) {
+            exact(*again, *before);
+        }
+        assert_eq!(handle.record().music_underrun_frames, 0);
     }
 
     #[test]
@@ -955,6 +999,7 @@ mod recovery {
                     volume: 0.25,
                     pitch: 1.1,
                     place: Some(place(0.0, 0.0, 10.0)),
+                    ..VoiceSettings::default()
                 },
                 5,
             )
@@ -966,6 +1011,7 @@ mod recovery {
                     volume: 0.25,
                     pitch: 0.9,
                     place: Some(place(20.0, 0.0, 10.0)),
+                    ..VoiceSettings::default()
                 },
                 1,
             )
@@ -1129,6 +1175,7 @@ mod recovery {
                         volume: 0.4,
                         pitch: 1.1,
                         place: Some(place(0.0, 0.0, 10.0)),
+                        ..VoiceSettings::default()
                     },
                     1,
                 )
@@ -1140,6 +1187,7 @@ mod recovery {
                         volume: 0.4,
                         pitch: 0.9,
                         place: Some(place(1.0, 0.0, 10.0)),
+                        ..VoiceSettings::default()
                     },
                     2,
                 )
@@ -1151,6 +1199,7 @@ mod recovery {
                         volume: 0.4,
                         pitch: 1.2,
                         place: Some(place(20.0, 0.0, 10.0)),
+                        ..VoiceSettings::default()
                     },
                     5,
                 )
@@ -1324,6 +1373,7 @@ mod recovery {
                     volume: 0.25,
                     pitch: 1.0,
                     place: Some(place(0.0, 0.0, 10.0)),
+                    ..VoiceSettings::default()
                 },
                 5,
             )
@@ -1335,6 +1385,7 @@ mod recovery {
                     volume: 0.25,
                     pitch: 1.25,
                     place: Some(place(20.0, 0.0, 10.0)),
+                    ..VoiceSettings::default()
                 },
                 1,
             )

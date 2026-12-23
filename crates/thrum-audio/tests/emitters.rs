@@ -102,6 +102,7 @@ fn movement_volume_and_speed_glide_without_resetting_phase() {
             volume: 0.5,
             pitch: 1.5,
             place: None,
+            ..VoiceSettings::default()
         },
     );
     handle.update();

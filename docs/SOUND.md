@@ -186,7 +186,7 @@ device goes away, so the owner does not retry `open` itself.
 
 On Chrome, the module command builds `target/wasm32-unknown-unknown/release/thrum_audio.wasm`. It
 requires Python 3, Node, and the stable Rust toolchain with `wasm32-unknown-unknown` installed. The command
-checks the empty import list and retained reference digest, and prints the artifact's path and SHA-256.
+checks the empty import list and the retained digests of a reference script and of a turning camera, and prints the artifact's path and SHA-256.
 Copy the module beside the game's files and serve the three modules in
 [`crates/thrum-audio/web/`](../crates/thrum-audio/web/). Keep them together so their relative imports resolve.
 

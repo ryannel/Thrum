@@ -163,6 +163,25 @@ export class AudioHandle {
         return track;
     }
 
+    /** A progressive track said again starts over, as a new version with an empty queue. */
+    #restarted(track) {
+        const old = this.#music.get(track)?.key;
+        const { progressive, bytes, blockCapacity } = this.#assets.get(old) ?? {};
+        if (!progressive || -(this.#wasm.audio_web_page_music_version(track) >>> 0) === old) return;
+        this.#registerProgressive(track, bytes, blockCapacity);
+        this.#progressiveTracks.delete(old);
+        this.#retired.add(old);
+        if (this.#device) this.#device.pruneRetired();
+        else this.#pruneRetired();
+    }
+
+    #registerProgressive(track, bytes, blockCapacity) {
+        const key = this.#registerMusic(track, bytes, {
+            progressive: true, blockCapacity, retainedBlocks: [], nextOrdinal: 0, consumedOrdinal: 0, sentOrdinal: 0,
+        });
+        this.#progressiveTracks.set(key, track);
+    }
+
     openProgressiveMusic(headerBytes, blockCapacity) {
         if (!Number.isSafeInteger(blockCapacity) || blockCapacity < 1) {
             throw new AudioHandleError('invalid progressive block capacity');
@@ -170,10 +189,7 @@ export class AudioHandle {
         const bytes = this.#product(headerBytes);
         const track = this.#wasm.audio_web_page_open_progressive_music(bytes.length, blockCapacity);
         if (!track) throw new AudioHandleError('progressive music header or table capacity was rejected');
-        const key = this.#registerMusic(track, bytes, {
-            progressive: true, blockCapacity, retainedBlocks: [], nextOrdinal: 0, consumedOrdinal: 0, sentOrdinal: 0,
-        });
-        this.#progressiveTracks.set(key, track);
+        this.#registerProgressive(track, bytes, blockCapacity);
         return track;
     }
 
@@ -240,11 +256,11 @@ export class AudioHandle {
 
     #settings(values) {
         const wasm = this.#wasm;
-        new Float32Array(wasm.memory.buffer, wasm.audio_web_settings(), 7).set(values);
+        new Float32Array(wasm.memory.buffer, wasm.audio_web_settings(), 8).set(values);
     }
 
-    #voice({ volume = 1, pitch = 1, place = null } = {}) {
-        this.#settings([volume, pitch, ...(place?.position ?? [0, 0, 0]), place?.radius ?? 0, Number(!!place)]);
+    #voice({ volume = 1, pitch = 1, place = null, muffle = 0 } = {}) {
+        this.#settings([volume, pitch, ...(place?.position ?? [0, 0, 0]), place?.radius ?? 0, Number(!!place), muffle]);
     }
 
     play(sound, { event = 0n, tick = null, limit = 0, speech = false, priority = null, ...voice } = {}) {
@@ -266,6 +282,9 @@ export class AudioHandle {
         if (!id) throw new AudioHandleError('unknown sound or invalid emitter settings');
         return [Number(rows(this.#wasm, 1)[0]), id];
     }
+
+    /** Lets at most this many emitters sound together, up to the `emitters` the handle was made with. */
+    setEmitterLimit(limit) { this.#wasm.audio_web_emitter_limit(limit); }
 
     setEmitterPriority([slot, id], priority) {
         this.#wasm.audio_web_set_emitter_priority(slot, id, priority);
@@ -290,18 +309,18 @@ export class AudioHandle {
     holdEmitter([slot, id], held) { this.#wasm.audio_web_hold_emitter(slot, id, held); }
     endEmitter([slot, id]) { this.#wasm.audio_web_end_emitter(slot, id); }
 
-    setListener({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25 } = {}) {
-        this.#settings([...position, ...right, near]);
+    setListener({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25, air = 0 } = {}) {
+        this.#settings([...position, ...right, near, air]);
         this.#wasm.audio_web_listener();
     }
 
-    setListenerOriented({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25, forward = [0, 0, -1], teleport = false } = {}) {
-        this.#settings([...position, ...right, near]);
+    setListenerOriented({ position = [0, 0, 0], right = [1, 0, 0], near = 0.25, air = 0, forward = [0, 0, -1], teleport = false } = {}) {
+        this.#settings([...position, ...right, near, air]);
         this.#wasm.audio_web_listener_oriented(...forward, teleport);
     }
 
-    selectListener(id, { position = [0, 0, 0], right = [1, 0, 0], near = 0.25, forward = [0, 0, -1], viewOnly = false } = {}) {
-        this.#settings([...position, ...right, near]);
+    selectListener(id, { position = [0, 0, 0], right = [1, 0, 0], near = 0.25, air = 0, forward = [0, 0, -1], viewOnly = false } = {}) {
+        this.#settings([...position, ...right, near, air]);
         return Boolean(this.#wasm.audio_web_select_listener(BigInt(id), ...forward, viewOnly));
     }
 
@@ -339,6 +358,7 @@ export class AudioHandle {
         if (!this.#wasm.audio_web_say_music(track ?? 0, fadeSeconds, gains.length)) {
             throw new AudioHandleError('unknown track, invalid fade or invalid layer gains');
         }
+        this.#restarted(track);
     }
 
     update() {
@@ -494,7 +514,13 @@ class ChromeOutput {
         }
 
         this.#node.onprocessorerror = event => this.#failure(new AudioOutputError('worklet stopped', event));
-        this.#node.port.onmessage = ({ data }) => this.#reply(data);
+        this.#node.port.onmessage = ({ data }) => {
+            try {
+                this.#reply(data);
+            } catch (error) {
+                this.#failure(new AudioOutputError('page module stopped', error));
+            }
+        };
         this.#setupReady = true;
         const signal = this.#abort.signal;
         this.#context.addEventListener('statechange', () => {
@@ -556,7 +582,7 @@ class ChromeOutput {
             this.#epoch++;
             this.#options.setEpoch(this.#epoch);
         }
-        this.#wasm.audio_web_page_stop(this.#epoch);
+        this.#orderly(() => this.#wasm.audio_web_page_stop(this.#epoch));
         this.#live = false;
         this.#starting = null;
         this.#stopWaiting = false;
@@ -580,11 +606,13 @@ class ChromeOutput {
         }
         this.#closed = true;
         this.#finish = null;
-        this.#wasm.audio_web_page_obligations(0);
-        for (const { play } of this.#inFlight.values()) {
-            rows(this.#wasm, 1).set(play);
-            this.#wasm.audio_web_page_expire();
-        }
+        this.#orderly(() => {
+            this.#wasm.audio_web_page_obligations(0);
+            for (const { play } of this.#inFlight.values()) {
+                rows(this.#wasm, 1).set(play);
+                this.#wasm.audio_web_page_expire();
+            }
+        });
         this.#inFlight.clear();
         // Once the port is closed no further worklet outcomes can arrive.
         for (const pending of this.#pending.values()) pending.reject?.(new AudioOutputError('output closed'));
@@ -600,6 +628,19 @@ class ChromeOutput {
             this.#options.detach(this.#lastRecord, this.#continuity);
         }
         if (failure) throw failure;
+    }
+
+    /**
+     * Runs a closing step in the page's module. A module that has trapped traps again at every
+     * call, and the output must still let go of the page's sound.
+     */
+    #orderly(step) {
+        try {
+            step();
+        } catch (error) {
+            this.#fault ??= error;
+            this.#options.trace?.({ kind: 'error', error: String(error) });
+        }
     }
 
     #failure(error) {

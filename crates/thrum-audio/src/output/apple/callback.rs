@@ -6,6 +6,8 @@
 use std::{
     cell::UnsafeCell,
     ffi::c_void,
+    mem,
+    panic::{AssertUnwindSafe, catch_unwind},
     ptr::NonNull,
     slice,
     sync::{
@@ -26,6 +28,9 @@ use crate::{Mix, diagnostics::ReferenceRun};
 pub(super) enum Source {
     Mix(Box<Mix>),
     Reference(Box<ReferenceRun>),
+    /// A mix whose next pull panics, for the device-free proof.
+    #[cfg(target_os = "macos")]
+    Broken(Box<Mix>),
 }
 
 pub(super) struct Callback {
@@ -36,6 +41,7 @@ pub(super) struct Callback {
     budget: AtomicUsize,
     pub(super) changes: Arc<AtomicUsize>,
     serviced: AtomicUsize,
+    faulted: AtomicBool,
 }
 
 impl Callback {
@@ -48,6 +54,7 @@ impl Callback {
             budget: AtomicUsize::new(budget),
             changes: Arc::default(),
             serviced: AtomicUsize::new(0),
+            faulted: AtomicBool::new(false),
         }
     }
 
@@ -95,7 +102,18 @@ impl Callback {
             samples.fill(0.0);
             return;
         };
-        if let Some(epoch) = self.render(&mut access, samples) {
+        // A panic must not cross into Core Audio, which would end the process. What the mix was
+        // doing is lost, so nothing pulls it again and the owner closes the output.
+        let rendered = catch_unwind(AssertUnwindSafe(|| self.render(&mut access, samples)))
+            .unwrap_or_else(|payload| {
+                // Dropping a payload runs its own code, which may panic too.
+                mem::forget(payload);
+                self.enable(false);
+                self.faulted.store(true, Ordering::Release);
+                self.changes.fetch_add(1, Ordering::Release);
+                None
+            });
+        if let Some(epoch) = rendered {
             if let Some(tap) = &self.tap {
                 tap.push(samples, epoch, host_time);
                 samples.fill(0.0);
@@ -103,6 +121,19 @@ impl Callback {
         } else {
             samples.fill(0.0);
         }
+    }
+
+    /// Takes the mix out of a callback that panicked, once. Its game handle then sees a closed
+    /// connection, and its plays end as they do without a device.
+    pub(super) fn clear_fault(&self) -> bool {
+        if !self.faulted.swap(false, Ordering::AcqRel) {
+            return false;
+        }
+        let source = self.control(Option::take);
+        if let Err(payload) = catch_unwind(AssertUnwindSafe(|| drop(source))) {
+            mem::forget(payload);
+        }
+        true
     }
 
     fn render(&self, access: &mut Access<'_>, samples: &mut [f32]) -> Option<u64> {
@@ -125,6 +156,11 @@ impl Callback {
                 let written = run.pull(samples);
                 samples[written * 2..].fill(0.0);
                 0
+            }
+            #[cfg(target_os = "macos")]
+            Source::Broken(mix) => {
+                mix.pull(samples);
+                panic!("a stand-in fault in the mix")
             }
         };
         Some(epoch)

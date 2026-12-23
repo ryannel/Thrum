@@ -21,18 +21,19 @@ for (const bytes of products) {
     new Uint8Array(exports.memory.buffer, pointer, bytes.length).set(bytes);
     pointer += bytes.length;
 }
-if (mode === 'reference' || mode === 'reference-bits') {
+const run = mode.replace(/-bits$/, '');
+if (run === 'reference' || run === 'turning') {
     const frames = Number(pullSize);
     if (!Number.isInteger(frames) || frames < 1 || frames > 4096) {
         throw new Error('expected a pull size in 1 to 4096');
     }
-    exports.audio_reference_prepare();
+    exports[`audio_${run}_prepare`]();
     let hash = 0xcbf29ce484222325n;
     let count;
-    while ((count = exports.audio_reference_pull(frames)) !== 0) {
+    while ((count = exports[`audio_${run}_pull`](frames)) !== 0) {
         const offset = exports.audio_output_samples();
         const samples = new Uint8Array(exports.memory.buffer, offset, count * 8);
-        if (mode === 'reference-bits') {
+        if (mode !== run) {
             const words = new DataView(samples.buffer, samples.byteOffset, samples.byteLength);
             for (let i = 0; i < words.byteLength; i += 4) {
                 console.log(words.getUint32(i, true).toString(16).padStart(8, '0'));
@@ -43,9 +44,9 @@ if (mode === 'reference' || mode === 'reference-bits') {
             }
         }
     }
-    if (mode === 'reference') {
+    if (mode === run) {
         console.log(hash.toString(16).padStart(16, '0'));
     }
 } else {
-    throw new Error('expected reference or reference-bits');
+    throw new Error('expected reference or turning, either with -bits');
 }

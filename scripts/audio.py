@@ -17,7 +17,8 @@ WASM = TARGET / "wasm32-unknown-unknown/release/thrum_audio.wasm"
 NATIVE = TARGET / "release/examples/audio-proof"
 NODE = ROOT / "scripts/audio_module.mjs"
 FIXTURES = ROOT / "crates/thrum-audio/tests/fixtures/audio"
-DIGEST = ROOT / "crates/thrum-audio/tests/reference.digest"
+# The runs both mixes make, each with its retained digest beside the tests.
+RUNS = ("reference", "turning")
 CARGO_CHANNEL = "stable"
 CARGO = ("rustup", "run", CARGO_CHANNEL, "cargo")
 
@@ -62,9 +63,13 @@ def metadata():
     }
 
 
-def mismatch(frames, actual, expected):
-    original = run(NATIVE, "reference-bits", str(frames), capture=True).splitlines()
-    observed = run("node", NODE, WASM, FIXTURES, "reference-bits", str(frames), capture=True).splitlines()
+def digest(name):
+    return (ROOT / f"crates/thrum-audio/tests/{name}.digest").read_text().strip()
+
+
+def mismatch(name, frames, actual, expected):
+    original = run(NATIVE, f"{name}-bits", str(frames), capture=True).splitlines()
+    observed = run("node", NODE, WASM, FIXTURES, f"{name}-bits", str(frames), capture=True).splitlines()
     for sample, (native, wasm) in enumerate(zip(original, observed)):
         if native != wasm:
             return f"frame {sample // 2}, channel {sample % 2}, native 0x{native}, wasm 0x{wasm}"
@@ -76,18 +81,20 @@ def mismatch(frames, actual, expected):
 def module():
     build_module()
     build_native()
-    expected = DIGEST.read_text().strip()
     data = metadata()
-    data.update(target="stand_in:chrome-webgpu", imports=[], retained_digest=expected, pulls={}, native_pulls={})
-    for frames in (128, 512):
-        actual = run("node", NODE, WASM, FIXTURES, "reference", str(frames), capture=True)
-        data["pulls"][frames] = actual
-        native = run(NATIVE, "reference", str(frames), capture=True)
-        data["native_pulls"][frames] = native
-        if actual != expected or native != expected:
-            data["first_difference"] = mismatch(frames, actual, expected)
-            print(json.dumps(data, indent=2), flush=True)
-            raise ValueError("the mix module's reference digest differs")
+    data.update(target="stand_in:chrome-webgpu", imports=[], runs={})
+    for name in RUNS:
+        expected = digest(name)
+        row = data["runs"][name] = {"retained_digest": expected, "pulls": {}, "native_pulls": {}}
+        for frames in (128, 512):
+            actual = run("node", NODE, WASM, FIXTURES, name, str(frames), capture=True)
+            row["pulls"][frames] = actual
+            native = run(NATIVE, name, str(frames), capture=True)
+            row["native_pulls"][frames] = native
+            if actual != expected or native != expected:
+                row["first_difference"] = mismatch(name, frames, actual, expected)
+                print(json.dumps(data, indent=2), flush=True)
+                raise ValueError(f"the mix module's {name} digest differs")
     print(json.dumps(data, indent=2))
 
 

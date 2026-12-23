@@ -139,3 +139,23 @@ fn nonfinite_place_and_listener_keep_valid_state() {
     exact(first(&mut mix), [pcm(2048); 2]);
     assert_eq!(handle.record().bad_values, 2);
 }
+
+#[test]
+fn a_radius_without_end_is_heard_at_full_level_everywhere() {
+    let (mut handle, mut mix) = audio(config());
+    let sound = mono(&mut handle, vec![4096]);
+    let mut play = Play::new(sound, 1);
+    play.settings.place = Some(place(0.0, 9000.0, f32::INFINITY));
+    handle.play(play);
+    exact(first(&mut mix), [pcm(4096); 2]);
+    play.settings.place = Some(place(-9000.0, 0.0, f32::INFINITY));
+    handle.play(play);
+    let [left, right] = first(&mut mix);
+    assert!(left > pcm(4096) && right < 0.01, "{left} {right}");
+    let emitter = handle
+        .start_emitter(sound, play.settings)
+        .expect("an endless radius is a radius");
+    handle.update();
+    assert!(handle.emitter_voiced(emitter));
+    assert_eq!(handle.record().bad_values, 0);
+}

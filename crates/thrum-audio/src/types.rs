@@ -203,7 +203,7 @@ pub struct PlayNumber(pub u64);
 pub struct Place {
     /// Position in game units.
     pub position: [f32; 3],
-    /// Audible radius in game units.
+    /// Audible radius in game units. An infinite radius is heard at full level from anywhere.
     pub radius: f32,
 }
 
@@ -216,6 +216,10 @@ pub struct Listener {
     pub right: [f32; 3],
     /// Distance at which the pan softens.
     pub near: f32,
+    /// Distance at which air has taken half the treble of a placed sound: the corner of its
+    /// low-pass falls from 20 kHz beside the listener to 10 kHz here. Zero leaves the treble
+    /// alone at every distance.
+    pub air: f32,
 }
 
 impl Default for Listener {
@@ -224,6 +228,7 @@ impl Default for Listener {
             position: [0.0; 3],
             right: [1.0, 0.0, 0.0],
             near: 0.25,
+            air: 0.0,
         }
     }
 }
@@ -258,6 +263,9 @@ pub struct VoiceSettings {
     pub pitch: f32,
     /// Optional position and audible radius.
     pub place: Option<Place>,
+    /// How far something solid stands between the sound and the listener, from 0 for a clear
+    /// way to 1 for a wall. A muffled sound is quieter and loses its treble.
+    pub muffle: f32,
 }
 
 impl Default for VoiceSettings {
@@ -266,6 +274,7 @@ impl Default for VoiceSettings {
             volume: 1.0,
             pitch: 1.0,
             place: None,
+            muffle: 0.0,
         }
     }
 }
