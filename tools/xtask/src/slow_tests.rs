@@ -194,14 +194,14 @@ fn run_tiers(
     for (tier, only) in tiers {
         writeln!(std::io::stdout().lock(), "\n==> slow tier: {tier}")?;
         let started = Instant::now();
-        let judged = run(tier, only).unwrap_or_else(|error| {
+        let mut judged = run(tier, only).unwrap_or_else(|error| {
             drop(writeln!(std::io::stderr().lock(), "{tier}: {error}"));
-            // It judged nothing, so what was left to repeat still is.
-            Judged {
-                code: 1,
-                not_passed: only.clone(),
-            }
+            Judged::unjudged(1)
         });
+        if judged.code != 0 && judged.not_passed.is_empty() {
+            // It judged nothing, so what was left to repeat still is.
+            judged.not_passed.clone_from(only);
+        }
         code = match (judged.code, code) {
             (0, code) => code,
             (EXIT_UNJUDGED, 0 | EXIT_UNJUDGED) => EXIT_UNJUDGED,
@@ -340,6 +340,10 @@ mod tests {
             Err("no build".into())
         });
         assert_eq!(code.unwrap(), 1);
+        let code = run_tiers(&path, &mut state, "abc", &tiers, |_, _| {
+            Ok(Judged::unjudged(EXIT_UNJUDGED))
+        });
+        assert_eq!(code.unwrap(), EXIT_UNJUDGED);
         assert_eq!(
             planned(&saved(), true, &[]).unwrap(),
             ["gpu-tests p::it draws", "long-tests sea it"]
