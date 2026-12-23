@@ -536,7 +536,7 @@
     {
       "id": "WP23",
       "name": "Foliage material and caster GPU checks build only the pipelines their claims need",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "As crisp and dependable as the sibling single-host cases in `cooked_view_gpu::material_reload`: measured pipeline-compilation waste and unpromoted-frame readback polling are removed rather than masked by longer waits or retries, any real promotion stall in `MaterialReload` is fixed in the engine rather than the test, every draw-path, view, material, caster and dissolve assertion still runs on Metal, and both cases pass on the first attempt with wide margin on a busy Mac.",
       "items": [
@@ -561,8 +561,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP23/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP23-review.md"
         },
         {
           "id": "WP23.2",
@@ -581,8 +581,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/VEGETATION/WP23/wp23.2-check.log",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/VEGETATION/WP23-review.md"
         }
       ],
       "failed_reviews": 0,

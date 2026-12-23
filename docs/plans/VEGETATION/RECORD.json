@@ -1124,7 +1124,34 @@
     },
     "WP23": {
       "definitions": "fef527a3eed4b112255b0052ffcd384cb104dd18970959e61f6ce97e3283f6a4",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "502855ce46ebd4d43bba2eb25b4d714ff24471b7",
+          "review": ".orchestrate/evidence/VEGETATION/WP23-review.md",
+          "items": {
+            "WP23.1": "pass",
+            "WP23.2": "pass"
+          },
+          "summary": "WP23 passes both items. The caster case builds 341 pipelines instead of 1,892 and the material case 132 instead of 328, and both finished in 1.6 to 14.6 s in my runs, with no limit raised. I broke the engine in seven ways and ran the old and new tests against each: the new tests catch the same six faults with the same messages, and both versions miss the seventh.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 252699,
+            "cached": 6111332,
+            "output": 31069,
+            "cost_usd": 3.864982,
+            "turns": 1
+          },
+          "at": "2026-12-23T06:20:29Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan one small work package in VEGETATION that stops an intermittent GPU test failure on main.",
@@ -1158,6 +1185,13 @@
           "turns": 4,
           "cost_usd": 18.02008
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "502855ce46ebd4d43bba2eb25b4d714ff24471b7",
+        "review": ".orchestrate/evidence/VEGETATION/WP23-review.md",
+        "checked": "2a59bbc9e9ce5608cdf9e5ac91727c4971a70d80",
+        "at": "2026-12-23T06:20:29Z"
       }
     }
   },
