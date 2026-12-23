@@ -37,9 +37,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| The look | The standard look, lamps, and a sky that can be hazy, dusk or night | A yard, a street and a room built from SDK calls pass a look review on both targets |
-| Models | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
-| Bodies | `Body3d`: stacks that rest, get hit and wake | The template's crates fall over the same way in a replay |
+| Light | Lamps stop at walls on devices without rays too, and a room is lit in its first picture | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
+| Rate | A scene holds the screen's rate by itself, full screen at 120 Hz included, at two thirds of the screen's size or more | The same scenes and the templates, full screen, with what gave way named by `thrum mcp` |
 | Characters | Skinned models, gaits and held things ([design](next/people.md)) | A walking person in the template, driven by the same move |
 | World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
 
@@ -148,8 +147,8 @@ In rough order, by what each does for the vision. Take one when the item before 
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
-- **Full screen at 120 Hz on the Mac,** once item 7 has paid for it: every frame on time, drawn at two thirds of the panel's
-  size or more.
+- **Full screen at 120 Hz by the river and in the forest,** once item 7 has paid for it: every frame on time, drawn at two
+  thirds of the panel's size or more.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
 - **Cloth and soft bodies** ([what exists](DEFORMABLES/DESIGN.md)): cloaks on people first, then flags, nets and things that squash.

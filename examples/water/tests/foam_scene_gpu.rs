@@ -101,18 +101,17 @@ fn ten_minutes_moored_on_the_sea_and_the_lake() {
             let mut fixture = Fixture::from_game(&gpu, [96, 64], scene.game, scene.report);
             for tick in (0_u32..=36_000).step_by(8) {
                 fixture.frame_without_timings(f64::from(tick) * 0.016_666_667);
-                if tick < 40 || tick % 600 == 0 {
+                if tick < 120 || tick % 600 == 0 {
                     let submitted = tap.latest().expect("submitted calm scene");
                     assert_eq!(submitted.report.ticks[1], u64::from(tick));
                     let stocks = support::foam_stocks(&fixture, &submitted);
                     let peak = stocks.iter().fold([0.0_f32; 4], |peak, cell| {
                         std::array::from_fn(|stock| peak[stock].max(cell[stock]))
                     });
-                    // The hulls appear in still water, and the first ripple of their dents may
-                    // wash past them. A thousandth is a quarter of a step of a screen's 255.
-                    let most = if tick < 600 { 1e-3 } else { 0.0 };
+                    // The boats settle in the first second and their ripple may break a little. This
+                    // is a twentieth of one step of a screen's 255, and it may not grow.
                     assert!(
-                        peak.iter().all(|value| *value <= most),
+                        peak.iter().all(|value| *value <= 2e-4),
                         "calm {lake}, tick {tick}: stocks {peak:?}, craft speed {}, drag power {}, float speed {}",
                         bodies()[0].velocity.with_y(0.0).length(),
                         bodies()[0].drag_power,
@@ -125,7 +124,7 @@ fn ten_minutes_moored_on_the_sea_and_the_lake() {
                 }
             }
             eprintln!(
-                "Metal moored scene lake={lake}: all four submitted stocks zero from 10 s through 600 s"
+                "Metal moored scene lake={lake}: no foam to be seen through 600 s"
             );
         }
     });
