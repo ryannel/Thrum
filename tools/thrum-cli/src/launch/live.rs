@@ -23,6 +23,7 @@ pub(super) struct Live {
     compiler: OsString,
     web: Option<crate::web_tool::Tool>,
     path: Option<OsString>,
+    engine: crate::engine::Settings,
     output: PathBuf,
     changes: changes::Changes,
     pub(super) accepted: changes::Edition,
@@ -55,6 +56,7 @@ impl Live {
             compiler: cargo.compiler.clone(),
             web: cargo.web.clone(),
             path: cargo.path.clone(),
+            engine: cargo.engine.clone(),
             output: output.into(),
             changes,
             accepted,
@@ -89,6 +91,7 @@ impl Live {
             web: self.web.clone(),
             compiler: self.compiler.clone(),
             path: self.path.clone(),
+            engine: self.engine.clone(),
         };
         self.changes.retarget(&project)?;
         let keep_records = self.accepted.records.is_some();
@@ -117,7 +120,13 @@ impl Live {
         let cook_ms = elapsed(cook);
         let promotion = if plan.code {
             self.generation += 1;
-            let promotion = promote_code(host, &cargo, self, &next)?;
+            let promotion = match promote_code(host, &cargo, self, &next) {
+                Err(why) if mac_reload::link_again(&*why) => {
+                    self.generation += 1;
+                    promote_code(host, &cargo, self, &next)?
+                }
+                result => result?,
+            };
             self.native_shaders = None;
             self.native_effects = None;
             promotion
@@ -251,7 +260,8 @@ fn promote_code(
     if reply["restart"] != true {
         built.accepted(cargo)?;
     }
-    let result = Promotion::compiled(&built, handoff, reply, built.built.units.clone());
+    let mut result = Promotion::compiled(&built, handoff, reply, built.built.units.clone());
+    result.direct = built.built.direct;
     host.native = Some(built.built);
     Ok(result)
 }
@@ -315,12 +325,15 @@ fn promote_data(
         compile_ms: 0.,
         clippy: 0,
         units: Vec::new(),
+        direct: None,
     })
 }
 
 struct Promotion {
     reply: Value,
     units: Vec<String>,
+    /// The compiler's and linker's times, when a Mac save did not need Cargo.
+    direct: Option<[f64; 2]>,
     check_ms: f64,
     compile_ms: f64,
     clippy: u32,
@@ -341,6 +354,7 @@ impl Promotion {
             compile_ms: build.compile_ms,
             clippy: build.clippy_runs,
             handoff,
+            direct: None,
         }
     }
 
@@ -360,6 +374,18 @@ impl Promotion {
             "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":self.clippy,
             "step_ms":{"cook_ms":cook_ms,"check_ms":self.check_ms,"compile_ms":self.compile_ms,
             "handoff_ms":elapsed(self.handoff),"total_ms":elapsed(started)}});
+        if !self.units.is_empty() {
+            reply["compiled_by"] = if self.direct.is_some() {
+                "rustc"
+            } else {
+                "cargo"
+            }
+            .into();
+        }
+        if let Some([rustc, link]) = self.direct {
+            reply["step_ms"]["rustc_ms"] = rustc.into();
+            reply["step_ms"]["link_ms"] = link.into();
+        }
         if let Some(message) = outcome["diagnostic"].as_str() {
             reply["reason"] = message.into();
         }

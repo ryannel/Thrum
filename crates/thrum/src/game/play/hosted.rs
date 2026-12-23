@@ -2480,13 +2480,15 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
     let Some(req) = pending else {
         return Ok(());
     };
+    let mut loaded_by = serde_json::Value::Null;
     let result = (|| -> crate::Result<(TestGame, Assets, crate::game::reload::ReloadOutcome)> {
         let handoff = {
             let game = host.source().game.borrow_mut();
             game.take_reload_handoff()?
         };
-        let new_game =
-            super::mac::host_dylib::load_game_library(std::path::Path::new(&req.library))?;
+        let loaded = super::mac::host_dylib::load_game_library(std::path::Path::new(&req.library))?;
+        loaded_by = serde_json::json!({"way": loaded.way, "reason": loaded.reason, "ms": loaded.milliseconds});
+        let new_game = loaded.game;
         new_game.verify_dev_rules(&req.pass)?;
         let rules_module = new_game.description.rules_module.ok_or_else(|| {
             crate::Error::invalid("code reload", "rebuilt game has no rules module")
@@ -2555,11 +2557,9 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
                     entry.publish(&world.game.borrow_mut());
                 }
             }
-            content::reply(
-                host.source(),
-                req.id,
-                Ok(content::report(&outcome, new_tick)),
-            );
+            let mut report = content::report(&outcome, new_tick);
+            report["loaded_by"] = loaded_by;
+            content::reply(host.source(), req.id, Ok(report));
             Ok(())
         }
     }

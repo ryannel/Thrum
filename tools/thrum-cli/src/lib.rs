@@ -15,6 +15,8 @@ mod catalog;
 pub mod command_table;
 mod describe;
 pub mod dev_link;
+mod direct;
+mod engine;
 mod export;
 mod inspect;
 mod launch;
@@ -25,6 +27,7 @@ mod refusal;
 mod review;
 mod rules;
 mod source;
+mod stages;
 mod template;
 mod tools_page;
 mod web_tool;
@@ -55,6 +58,7 @@ pub struct ProcessEnvironment {
     web_debug_names: bool,
     schedule: BuildSchedule,
     cargo_home: Option<std::path::PathBuf>,
+    engine: engine::Settings,
     browser: tools_page::Browser,
     ios: launch::ios::IosEnvironment,
     /// A live game's silenced output tap, passed to the Mac and simulator shells as launch options.
@@ -71,6 +75,7 @@ impl ProcessEnvironment {
     pub fn from_vars(
         vars: impl IntoIterator<Item = (std::ffi::OsString, std::ffi::OsString)>,
     ) -> Self {
+        let vars: Vec<_> = vars.into_iter().collect();
         let mut selected = Self::default();
         let mut default_cargo_home = None;
         let mut lease = None;
@@ -78,7 +83,7 @@ impl ProcessEnvironment {
         let mut background = None;
         let mut automation = false;
         let (mut tap, mut tap_seconds) = (None, None);
-        for (key, value) in vars {
+        for (key, value) in vars.iter().cloned() {
             match key.to_str() {
                 Some("RUSTC") => selected.rustc = Some(value),
                 Some("PATH") => selected.path = Some(value),
@@ -119,6 +124,7 @@ impl ProcessEnvironment {
             }
         }
         selected.cargo_home = selected.cargo_home.or(default_cargo_home);
+        selected.engine = engine::Settings::from_vars(&vars, selected.cargo_home.as_deref());
         // An older prebuild kills the tool at the first game build. Overlap
         // the rules check only if the helper can wait for both results.
         if let Some(mode) = lease
@@ -216,6 +222,7 @@ pub fn entry_with_table(
                 .registry
                 .as_deref()
                 .and_then(std::ffi::OsStr::to_str),
+            &environment.engine,
         )
         .map_err(Into::into)
         .and_then(|()| {
@@ -496,7 +503,9 @@ fn prepared_game<T>(
     environment: &ProcessEnvironment,
     ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
 ) -> Result<T> {
-    let (metadata, backend) = metadata::matched(directory, legacy, command.mode)?;
+    let (metadata, backend) = stages::time("resolve_ms", || {
+        metadata::matched(directory, legacy, command.mode)
+    })?;
     let game = metadata::package(&metadata, directory)?;
     let compiler = rules::compiler(environment.rustc.clone());
     let path = prepared_path(&compiler, environment.path.as_ref());
@@ -525,15 +534,17 @@ fn prepared_game<T>(
     } else {
         output
     };
-    let assets = catalog::Assets::prepare(
-        directory,
-        output.clone(),
-        command.mode == Mode::Check,
-        command.json,
-        legacy.and(environment.fixture.clone()),
-        // A trace's replay has a store of its own, which a second trace waits for.
-        command.trace_size.is_some(),
-    )?;
+    let assets = stages::time("cook_ms", || {
+        catalog::Assets::prepare(
+            directory,
+            output.clone(),
+            command.mode == Mode::Check,
+            command.json,
+            legacy.and(environment.fixture.clone()),
+            // A trace's replay has a store of its own, which a second trace waits for.
+            command.trace_size.is_some(),
+        )
+    })?;
     let mut cargo = rules::Cargo {
         directory,
         game,
@@ -545,6 +556,7 @@ fn prepared_game<T>(
         web,
         compiler,
         path,
+        engine: environment.engine.clone(),
     };
     let parallel = match environment.schedule {
         BuildSchedule::Automatic => true,
@@ -591,6 +603,7 @@ pub fn export_features(
         web: None,
         compiler,
         path,
+        engine: engine::Settings::default(),
     };
     let resolved = export::resolved_features(&cargo, target, extra).map_err(|e| e.to_string())?;
     resolved

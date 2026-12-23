@@ -204,6 +204,9 @@ pub(super) struct Edition {
     // must use the exact bytes admitted with this edition, even after a refusal.
     pub(super) records: Option<BTreeMap<String, String>>,
     code: [u8; 32],
+    /// The part of `code` that is not the game's own hand-written Rust: manifests, the lockfile,
+    /// Cargo's configuration, a build script, a rules package and the generated catalog.
+    pub(super) fixed: [u8; 32],
     pub(super) inputs: rules::package::Inputs,
     content: [u8; 32],
     shaders: [u8; 32],
@@ -277,6 +280,8 @@ impl Changes {
         use sha2::{Digest, Sha256};
         let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
         let root = self.base.join("assets/content");
+        let (source, catalog) = (self.base.join("src"), self.base.join("src/art.rs"));
+        let mut fixed = Sha256::new();
         let mut records = keep_records.then(BTreeMap::new);
         let mut package = self.rules.as_ref().map(|_| Sha256::new());
         // Decide whether to build from bytes alone. Once compiling, also
@@ -300,10 +305,17 @@ impl Changes {
             digest.update([0]);
             if let Stamp::Layers(stamp) = stamp {
                 digest.update(stamp.to_le_bytes());
+                fixed.update(stamp.to_le_bytes());
             } else {
                 let bytes = fs::read(path)?;
                 let hash = Sha256::digest(&bytes);
                 digest.update(hash);
+                let data =
+                    catalog::is_shader(path) || catalog::is_effect(path) || path.starts_with(&root);
+                if !data && (*path == catalog || !path.starts_with(&source)) {
+                    fixed.update(path.as_os_str().as_encoded_bytes());
+                    fixed.update(hash);
+                }
                 if let (Some((manifest, source)), Some(package)) = (&self.rules, &mut package)
                     && (path == manifest || path.starts_with(source))
                 {
@@ -335,6 +347,7 @@ impl Changes {
             Edition {
                 records,
                 code: code.into(),
+                fixed: fixed.finalize().into(),
                 inputs: rules::package::Inputs {
                     game: format!("{code:x}-{:016x}", writes.finish()),
                     rules: package.map(|hash| hash.finalize().into()),

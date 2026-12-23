@@ -84,7 +84,12 @@ const MULTIPLAYER: &[TemplateFile] = &[
     file!("2d", "assets/ship/ship.png", "assets/ship/ship.png"),
 ];
 
-pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> Result<(), String> {
+pub(crate) fn create(
+    folder: &Path,
+    template: &str,
+    registry: Option<&str>,
+    engine: &crate::engine::Settings,
+) -> Result<(), String> {
     let Some(Component::Normal(name)) = folder.components().next_back() else {
         return Err("give the new game folder a Cargo package name".to_owned());
     };
@@ -143,6 +148,9 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
             put(folder, name, data)?;
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
+        if let Some(lockfile) = engine.lockfile(&manifest, name) {
+            put(folder, "Cargo.lock", lockfile.as_bytes())?;
+        }
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
         put(folder, ".gitignore", b"/target/\n/export/\n")?;

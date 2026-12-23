@@ -16,6 +16,19 @@ thrum run --mac
 In the template's ship game use A/D or the left and right arrow keys. F1 opens the tools page, which
 [Tune a running game](tools.md) describes.
 
+The first game you build on a Mac compiles the engine, which takes a few minutes. Thrum keeps that
+build in `~/Library/Caches/thrum/engine`, and every other game on the same Thrum revision starts from
+it. The folder holds up to 10 GiB and drops builds nobody has used for two weeks. You can delete it at
+any time. Set these variables to change it:
+
+| Variable | What it does |
+|---|---|
+| `THRUM_ENGINE_CACHE` | Keeps the builds in this folder instead. `off` makes each game build its own engine. |
+| `THRUM_ENGINE_CACHE_GIB` | Sets how large the folder may grow. |
+
+If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
+still calls it.
+
 ## Run in Chrome
 
 To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
