@@ -24,9 +24,10 @@ struct FloatingFragment {
     @location(5) colour: vec3<f32>,
     @location(6) object_position: vec3<f32>,
     @location(7) wet_line: f32,
+    @location(8) @interpolate(flat) body: u32,
 }
 
-@vertex fn floating_vertex(input: FloatingVertex) -> FloatingFragment {
+@vertex fn floating_vertex(input: FloatingVertex, @builtin(instance_index) index:u32) -> FloatingFragment {
     let model = mat4x4(input.model0, input.model1, input.model2, input.model3);
     let previous = mat4x4(input.previous0, input.previous1, input.previous2, input.previous3);
     let local = vec4(input.position, 1.0);
@@ -37,6 +38,7 @@ struct FloatingFragment {
     out.world = world.xyz;
     out.object_position = local.xyz;
     out.wet_line = input.hold_level;
+    out.body = index;
     out.normal = normalize((model * vec4(input.normal, 0.0)).xyz);
     out.clip_delta = view.previous_view_proj * (previous * local) - out.current_clip;
     out.valid = input.valid;

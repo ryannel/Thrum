@@ -681,12 +681,14 @@ impl Passage {
             let launch = bank.take_launch();
             let shore = bank.survey;
             let game = if let Some(mut ride) = launch {
-                if let Some(deck) = bank.rain {
+                let game = if let Some(deck) = bank.rain {
+                    let wet = deck.wet.provider();
                     setup = Some(deck.setup(ride.boat.rain_poses(), shore.map));
-                }
-                shore
-                    .game
-                    .and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
+                    shore.game.with_wetness(wet)
+                } else {
+                    shore.game
+                };
+                game.and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
             } else {
                 shore.game
             };

@@ -23,6 +23,7 @@ pub(super) fn prepare(
         + super::cloud_source(surface.sun_optical_depth)
         + include_str!("floating_secondary.wgsl")
         + include_str!("../draw.wgsl")
+        + thrum_water::wet_ground::MovingWetness::custom_shader(surface.wetness)
         + material
         + "\n"
         + super::pane::shader(geometry, true);

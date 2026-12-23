@@ -42,7 +42,90 @@ fn running_scene_drains_metal_answers_and_draws_the_fleet() {
             }
         }
     }
+    moving_deck_rain_wetness(&test_gpu);
 }
+}
+
+#[cfg(target_os = "macos")]
+fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
+    use std::time::Duration;
+    use thrum_render::wetness::WetnessProvider;
+    use water_scene::clouds::passage::Passage;
+    // Leave the storm, clocks, material layout, boat physics and water
+    // unchanged. The control returns each original material at the hook.
+    const DRY: &str =
+        "fn wet_material(p:vec3f,n:vec3f,b:vec3f,r:f32,m:f32)->vec4f{return vec4f(b,r);}";
+    let take = "tower.pair.at1450".parse::<Passage>().expect("storm route");
+    let run = |wet: bool| {
+        let scene = take.build(true).expect("two launches beneath a front");
+        let game = if wet {
+            scene.game
+        } else {
+            scene.game.with_wetness(
+                WetnessProvider::new(DRY, 1, vec![[0.; 4]], Vec::new()).expect("identity material"),
+            )
+        };
+        let mut f = support::Fixture::from_game(gpu, [384, 216], game, scene.report);
+        let mut result = Vec::new();
+        let mut tick = 0_u32;
+        let time = |i: u32| Duration::from_nanos(u64::from(i) * 16_666_667);
+        f.frame_without_timings(0.);
+        for target in [124, 358] {
+            while tick + 3 < target {
+                tick += 3;
+                f.host
+                    .advance_without_rendering(time(tick))
+                    .expect("advance launch");
+            }
+            tick = target;
+            let sample = f.frame(time(tick).as_secs_f64());
+            assert!(
+                sample
+                    .gpu_pass_ns
+                    .as_ref()
+                    .expect("Metal timings")
+                    .passes()
+                    .iter()
+                    .any(|p| p.name.ends_with(thrum_water::RAIN_STREAKS_PASS))
+            );
+            let hits = f
+                .report
+                .lock()
+                .expect("rain report")
+                .rain_impacts
+                .expect("near rain on both receivers");
+            assert!(
+                hits.streaks > 0 && hits.splashes > 0 && hits.rings > 0,
+                "wet {wet} tick {tick} {hits:?}"
+            );
+            result.push((f.image(), hits));
+        }
+        result
+    };
+    let dry = run(false);
+    let storm = run(true);
+    for ((before, expected), (after, got)) in dry.iter().zip(&storm) {
+        assert_eq!(
+            expected, got,
+            "the material view cannot change the weather clock"
+        );
+        let mut darker = 0;
+        let mut brighter = 0;
+        for (a, b) in before
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(after.as_chunks::<4>().0)
+        {
+            let green = i16::from(b[1]) - i16::from(a[1]);
+            darker += usize::from(green < -2);
+            brighter += usize::from(green > 2);
+        }
+        assert!(
+            darker > 20,
+            "wet wood, {darker} pixels darker and {brighter} brighter"
+        );
+    }
 }
 
 #[derive(Default)]

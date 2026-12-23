@@ -121,6 +121,7 @@ impl Lake {
 
 pub(crate) struct DeckRain {
     lake: Arc<Mutex<Lake>>,
+    pub(crate) wet: thrum_water::wet_ground::MovingWetness,
 }
 
 pub(crate) type Setup = Box<dyn FnOnce(Front, &State) -> SurfaceRain>;
@@ -139,6 +140,8 @@ impl DeckRain {
         .map_err(|e| format!("{e:?}"))?;
         map.set_rain(Some(model));
         Ok(Self {
+            wet: thrum_water::wet_ground::MovingWetness::new(&lake.boats, 0.075)
+                .ok_or("invalid deck wetness footprint")?,
             lake: Arc::new(Mutex::new(lake)),
         })
     }
@@ -148,7 +151,7 @@ impl DeckRain {
     }
 
     pub(crate) fn setup(
-        self,
+        mut self,
         poses: impl Fn() -> [ReceiverMotion; 2] + Send + 'static,
         map: SharedMap,
     ) -> Setup {
@@ -164,6 +167,7 @@ impl DeckRain {
                 let flux = lake
                     .step(current, RainSource::Front(Some((&frame, state))), tick, dt)
                     .expect("committed launch interval");
+                assert!(self.wet.publish(&lake.boats));
                 let mut history = map.rain().expect("launch rain").history().clone();
                 history.last = i64::try_from(tick).expect("lake tick") - 2;
                 history.tick = dt;

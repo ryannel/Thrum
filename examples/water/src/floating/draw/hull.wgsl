@@ -19,6 +19,7 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
     let metal = select(0.0, 0.96, input.colour.r < 0.0);
     let glass = input.colour.b < 0.0;
     var base = abs(input.colour);
+    var joint = 0.0;
     var roughness = select(select(0.32, 0.215, metal > 0.0), 0.094, glass);
     let x=dpdx(p);
     let y=dpdy(p);
@@ -40,6 +41,7 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
             let overlap=clamp(0.0019+radius-edge,0.,min(0.0038,footprint));
             let average=smoothstep(width*0.5,width,footprint);
             let line=mix(overlap/footprint,0.0038/width,average);
+            joint=line;
             let seed=sin(21.57*index+0.4);
             let wave=3.6*q.x+seed*3.8;
             let arc=2.2*sin(wave)+3.4*sin(0.61*wave+board);
@@ -62,6 +64,9 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
         base *= 1.0-0.24*wet;
         roughness *= 1.0-0.36*wet;
     }
+    let rain=wet_local_material(input.body,q,joint,base,roughness,select(metal,1.0,glass));
+    base=rain.rgb;
+    roughness=rain.a;
     // Normal variation over thin polished rails broadens the GGX lobe
     // instead of producing isolated, arbitrarily hot pixels.
     let a=roughness*roughness;
