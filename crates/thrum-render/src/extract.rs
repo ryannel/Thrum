@@ -3,6 +3,8 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use glam::{Mat3, Quat};
+
 pub use crate::abi::Basis;
 
 /// Identity of the committed world endpoint used for one extraction.
@@ -36,11 +38,12 @@ pub struct ExtractReport {
 /// ```
 /// use thrum_render::extract::RenderRow;
 ///
-/// let quarter_turn = [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]];
+/// let half_turn_about_y = [0.0, 1.0, 0.0, 0.0];
+/// let twice_as_tall = [1.0, 2.0, 1.0];
 /// let row = RenderRow::new(0, 1, 7, [2.0, 0.5, -3.0], 0)
-///     .with_basis(quarter_turn)
+///     .with_turn(half_turn_about_y, twice_as_tall)
 ///     .with_mesh(4);
-/// assert_eq!(row.mesh, Some(4));
+/// assert_eq!(row.basis, Some([[-1.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, -1.0]]));
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[non_exhaustive]
@@ -54,28 +57,35 @@ pub struct RenderRow {
     /// World position.
     pub position: [f64; 3],
     /// Row of the scene's material table.
-    pub visual: u64,
+    pub material: u64,
     /// Orientation and scale, or `None` for the slot's prepared basis. Give every
     /// row that may use a slot a basis, or none of them: a row without one
     /// leaves the slot's last basis in place.
+    ///
+    /// A basis with no thickness has no normals to light, so a row scaled to
+    /// under a millionth along any axis is hidden and is not counted as
+    /// dropped. Give a flat thing, such as a blob shadow, a little height.
     pub basis: Option<Basis>,
-    /// Index of an authored mesh, or `None` for the mesh the slot was prepared with.
+    /// Index of an authored or [added](crate::synthetic::mesh_rows::MeshRows::add)
+    /// mesh, or `None` for the mesh the slot was prepared with.
     pub mesh: Option<u32>,
     /// The entity jumped here: present this pose at once, without blending from
-    /// the tick before.
+    /// the tick before. Temporal reconstruction still takes it for the same
+    /// thing in motion; raise [`generation`](Self::generation) as well when
+    /// nothing of the old place should follow it.
     pub cut: bool,
 }
 
 impl RenderRow {
     /// A row at `position` that keeps its slot's prepared basis and mesh.
     #[must_use]
-    pub fn new(slot: u32, generation: u64, id: u128, position: [f64; 3], visual: u64) -> Self {
+    pub fn new(slot: u32, generation: u64, id: u128, position: [f64; 3], material: u64) -> Self {
         Self {
             slot,
             generation,
             id,
             position,
-            visual,
+            material,
             basis: None,
             mesh: None,
             cut: false,
@@ -87,6 +97,14 @@ impl RenderRow {
     pub fn with_basis(mut self, basis: Basis) -> Self {
         self.basis = Some(basis);
         self
+    }
+
+    /// The same row, turned by the quaternion `[x, y, z, w]` and scaled along
+    /// its own axes.
+    #[must_use]
+    pub fn with_turn(self, rotation: [f32; 4], scale: [f32; 3]) -> Self {
+        let turn = Mat3::from_quat(Quat::from_array(rotation).normalize());
+        self.with_basis((turn * Mat3::from_diagonal(scale.into())).to_cols_array_2d())
     }
 
     /// The same row, drawing the authored mesh at `index`.
@@ -214,7 +232,7 @@ impl RenderColumns {
         self.current.push(current);
         self.previous
             .push(prior.map_or(current, |(position, _)| position));
-        self.visuals.push(row.visual);
+        self.visuals.push(row.material);
         self.history_valid.push(prior.is_some());
         self.basis.push(row.basis);
         self.previous_basis
@@ -580,7 +598,9 @@ impl RenderSink<'_> {
     }
 
     /// Append one visible row. Returns whether it was retained. Its material and
-    /// mesh may change from tick to tick without cutting its motion.
+    /// mesh may change from tick to tick without cutting its motion, where
+    /// [`push`](Self::push) cuts it for a new material: say so here with
+    /// [`RenderRow::with_cut`].
     pub fn push_row(&mut self, row: RenderRow) -> bool {
         if self.staging.len() == self.capacity {
             self.report.dropped_capacity += 1;
@@ -670,7 +690,8 @@ impl RenderPatchSink<'_> {
     }
 
     /// Replace the visible row at one physical slot. Returns whether it was
-    /// retained. Its material and mesh may change without cutting its motion.
+    /// retained. Its material and mesh may change without cutting its motion,
+    /// where [`set`](Self::set) cuts it for a new material.
     ///
     /// ```
     /// use thrum_render::extract::{RenderExtractor, RenderRow, SourceTick};
@@ -713,7 +734,7 @@ impl RenderPatchSink<'_> {
         frame.index[slot] = Some((row.generation, at));
         frame.ids[at] = row.id;
         frame.current[at] = current;
-        frame.visuals[at] = row.visual;
+        frame.visuals[at] = row.material;
         frame.basis[at] = row.basis;
         frame.meshes[at] = row.mesh;
         if !continues {
