@@ -195,14 +195,10 @@ fn voyage(ways: &[Vec3], rider_first: bool) -> Result<Vec<Vec3>> {
         })
         .test()?;
     let mut crews = Vec::new();
-    for (berth, &way) in ways.iter().enumerate() {
+    for (berth, &way) in (0..).zip(ways) {
         let shapes = [person(), Collider3d::cuboid(0.6, 1.8, 0.6).standing()];
-        for (side, shape) in shapes.into_iter().enumerate() {
-            let at = vec3(
-                Num::from(i32::try_from(side).unwrap()) * 100,
-                -0.2,
-                Num::from(i32::try_from(berth).unwrap()) * 100,
-            );
+        for (side, shape) in (0..).zip(shapes) {
+            let at = vec3(side * 100, -0.2, berth * 100);
             let deck = game.spawn((
                 Transform3d::from(at),
                 Collider3d::cuboid(4, 0.4, 4).on(GROUND),
