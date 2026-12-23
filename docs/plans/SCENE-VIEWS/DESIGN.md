@@ -579,7 +579,7 @@ Estimates, unmeasured. A view is the scene's opaque draw again at its extent, le
 | Memory | | Colour and depth at 1280×720 for a 2560×1440 frame: about 11 MiB a slot; a cascade layer 4 MiB | |
 
 **Records and tripwires, never gates** ([brief](../VISION.md#goal-and-exit-rule), decision 3).
-`scripts/scene_view_cost.py`, created in WP3, takes a paired record of one scene at one view with capture off:
+WP3 took a paired record of one scene at one view with capture off (its script, `scene_view_cost.py`, is in Git):
 no view asked, one and two, with each view pass's GPU time by name beside the main view's, the bytes of each
 resource and the load on the machine. A wire trips when the whole frame is over the refresh interval, when a
 pass is about 25% over its last comparable record, or when a view costs more than the main view's opaque
@@ -592,8 +592,7 @@ figures. Its check fails only on a missing measurement. This module claims no fi
 asks for no sitting with the other builders paused, in its last work package as in any other: the evidence, the
 author guide and the maturity ledger call the record's figures taken under load. WP3's record is the first
 paired one, so it is the record a later one is compared with, and it has none before it to be compared with.
-If figures for a quiet machine are wanted later, the collector's one command retakes the record in a window
-the lead batches for every module. No work package waits for that window.
+If figures for a quiet machine are wanted later, take the script back from Git and run it on one.
 
 ## Risks
 

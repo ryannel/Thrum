@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Drive APPLE-TILE M0 fixed checkpoints through the existing cooked game.
 
-Build the binary and cooker first. Run this command under the orchestrate GPU
-lock. Source archives and all failures remain in a new task output directory.
+Build the binary and cooker first. Run this command under
+`scripts/device_lock.py gpu --`. Source archives and all failures remain in a new task output directory.
 """
 import argparse
 import gzip

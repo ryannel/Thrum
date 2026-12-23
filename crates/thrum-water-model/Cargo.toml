@@ -22,7 +22,7 @@ name = "surf"
 path = "tests/support/bench.rs"
 harness = false
 
-# A target of its own: the main-tier list names it for its long tests.
+# A target of its own: `.config/long-tests.txt` names it for its long tests.
 [[test]]
 name = "shore_blend"
 path = "tests/shore_blend.rs"

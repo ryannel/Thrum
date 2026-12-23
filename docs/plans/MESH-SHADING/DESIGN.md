@@ -519,5 +519,5 @@ WP4 finds the shared state and fixes it. It is either the tests' (a device, a ca
 share) or the engine's (state the renderer keeps for a process that two renderers in it disturb). The
 difference matters beyond the tests: a second view or a tool beside the game would meet an engine fault too.
 Where it is the engine's, the fix is in the engine with a test of its own, and the owner of that code is
-named in the log. The binary then moves to a feature line of the main-tier list and runs in the scheduled
+named in the log. The binary then moves to a feature line of `.config/long-tests.txt` and runs in the scheduled
 `long-tests` check; the five ignored `valley::` cases stay measurements that a script runs.

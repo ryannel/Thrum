@@ -23,12 +23,12 @@ draw-probe = ["proving", "thrum-asset-gpu/draw-probe", "thrum-render/creation-co
 # shaders synchronously; only `web/build.sh --dev` enables it.
 dev-material = ["proving"]
 
-# A target of its own: the main-tier list names it for its tests behind a feature; run by name from
+# A target of its own: `.config/long-tests.txt` names it for its tests behind a feature; run by name from
 # scripts/ray_tracing_proof.py.
 [[test]]
 name = "ray_tracing_gpu"
 
-# A target of its own: the main-tier list names it for its long tests.
+# A target of its own: `.config/long-tests.txt` names it for its long tests.
 [[test]]
 name = "field_occlusion_gpu"
 path = "tests/support/field_occlusion_gpu.rs"
@@ -171,13 +171,13 @@ path = "examples/cloud_library/main.rs"
 name = "clouds_selection_gpu"
 path = "tests/clouds_selection_gpu.rs"
 
-# A target of its own: the main-tier list names it for its tests behind a feature; it holds tests
+# A target of its own: `.config/long-tests.txt` names it for its tests behind a feature; it holds tests
 # behind a Cargo feature; run by name from tools/xtask/src/main.rs.
 [[test]]
 name = "cooked_assets_gpu"
 path = "tests/cooked_assets_gpu.rs"
 
-# A target of its own: the main-tier list names it for its long tests.
+# A target of its own: `.config/long-tests.txt` names it for its long tests.
 [[test]]
 name = "exit_scene"
 path = "tests/exit_scene.rs"

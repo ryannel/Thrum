@@ -216,7 +216,7 @@ added in `LIGHT-BAKING` WP6, WP3 runs identical foreground launches and bursts o
   reverse-dependency guard, and `crates/thrum-lightbake` is left unmodified. To exercise
   `LIGHT-BAKING` WP1's out-of-process job service and stand-in worker (`crates/thrum-lightbake`,
   which does no light transport yet; real transport enters in WP7), the driver invokes whatever CLI
-  `crates/thrum-lightbake` or `scripts/bake_isolation.py` exposes, or compiles a small
+  `crates/thrum-lightbake` exposes, or compiles a small
   out-of-workspace helper binary in `tmp/` (cleaned up at closeout so the repository tree stays
   clean):
   - in `queued`, a pending job sits in `LIGHT-BAKING` WP1's 1-running/1-pending queue behind one
