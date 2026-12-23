@@ -231,6 +231,22 @@ fn a_turret_its_lamp_its_hum_and_its_drawing_stay_on_the_tank_at_every_angle() -
     Ok(())
 }
 
+/// The prefab lives in a fixture, because a `prefabs!` block binds every game of its binary.
+#[test]
+fn the_books_tank_prefab_is_drawn_with_its_turret_on_it() {
+    let output = crate::fixture(env!("CARGO_BIN_EXE_sdk-fixture-body-prefabs"), &["tank"]);
+    let text = String::from_utf8_lossy(&output.stdout);
+    let places: Vec<f32> = text
+        .split_whitespace()
+        .filter_map(|word| word.parse().ok())
+        .collect();
+    let [x, y, part_x, part_y] = places[..] else {
+        panic!("{text}")
+    };
+    assert!(near([x, y], [3.0, 1.0]), "{text}");
+    assert!(near([part_x, part_y], [2.5, 1.0]), "{text}");
+}
+
 #[test]
 fn a_part_follows_a_parent_a_frame_function_moves_turns_squashes_or_hides() -> Result {
     let mut game = yard();

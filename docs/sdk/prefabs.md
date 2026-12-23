@@ -253,8 +253,11 @@ Notice:
   it, a camera that follows it and a name tag read from its `Pose2d`. It turns and scales with the parent,
   jumps when the parent teleports, and is moved, squashed or hidden by what a frame function does to the
   parent through `Shown<Sprite>`. A tint, an `alpha` and a flip stay with the parent's own picture.
+  Hiding the parent that way does not silence a sound on a child: turn it down through `Shown<Sound>` too.
 - A child is drawn over the parent it is on, whichever way the two are turned, as long as both are on one
   `layer`. Give it a lower `layer` to put it behind, such as a wheel or a cape.
+- Children of one parent on its `layer` keep a fixed order among themselves, wherever they stand. To have
+  the crew of a ship pass in front of and behind each other as they walk, draw the ship on a lower `layer`.
 - `Query::under(parent)` walks the matching children of one entity.
 - `.part(name, ())` makes an empty socket: a named place to attach things later.
 - A spawn can add children of its own with `.child(...)`, and `.under(entity)` spawns it as a child of an
