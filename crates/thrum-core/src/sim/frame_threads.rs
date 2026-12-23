@@ -14,7 +14,8 @@ pub fn before_frame_work(hook: fn()) {
     let _ = HOOK.set(hook);
 }
 
-/// Called by each such thread as it takes up work.
+/// Called by each such thread as it takes up work. A page has no such thread.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) fn starting() {
     if let Some(hook) = HOOK.get() {
         hook();
