@@ -469,6 +469,9 @@ impl Game {
             .map(|scene| screen::SceneView {
                 shader: scene.shader,
                 camera: scene.camera.unwrap_or_default(),
+                camera3d: scene.camera3d,
+                sky: scene.sky.unwrap_or_default(),
+                ground: scene.ground,
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
@@ -480,13 +483,15 @@ impl Game {
                 label: scene.label,
             })
             .collect();
-        let visible = scenes
-            .iter()
-            .any(|scene| scene.camera.is_some() || !scene.frames.is_empty());
+        let visible = scenes.iter().any(|scene| {
+            scene.camera.is_some() || scene.camera3d.is_some() || !scene.frames.is_empty()
+        });
         if visible {
             for column in [
                 Column::of::<crate::Transform2d>(),
                 Column::of::<crate::Shape2d>(),
+                Column::of::<crate::Transform3d>(),
+                Column::of::<crate::Model>(),
                 Column::of::<crate::Sprite>(),
                 Column::of::<crate::Sound>(),
                 Column::of::<crate::Light2d>(),
@@ -864,6 +869,8 @@ fn register_picture_columns(
     (pose.publish)(registry, true)?;
     let mut selected = vec![pose.key];
     for column in frame_columns.into_iter().chain([
+        Column::of::<crate::Transform3d>(),
+        Column::of::<crate::Model>(),
         Column::of::<crate::Shape2d>(),
         Column::of::<crate::Sprite>(),
         Column::of::<crate::Sound>(),

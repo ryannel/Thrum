@@ -35,6 +35,7 @@ use crate::{
 };
 
 mod shapes;
+mod solids;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -207,6 +208,12 @@ pub(super) enum DeviceEvent {
 }
 
 impl Hosted {
+    fn is_3d(&self) -> bool {
+        self.game
+            .as_ref()
+            .is_some_and(|game| game.views.iter().any(|view| view.camera3d.is_some()))
+    }
+
     pub(super) fn input(&self) -> SharedInput {
         Arc::clone(&self.input)
     }
@@ -404,6 +411,7 @@ impl Hosted {
         gpu: Gpu<'_>,
         map_source: impl FnOnce(Source) -> V,
     ) -> Result<Prepared<World, V>, GameError> {
+        let three = self.is_3d();
         let game = self
             .game
             .take()
@@ -526,8 +534,11 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
+        let solids = three.then(|| solids::Solids::new(&game.borrow_mut(), capacity));
+        let scene3d = solids.as_ref().map(solids::Solids::scene);
         let source = Source {
             game,
+            solids,
             clock: Duration::ZERO,
             picture: None,
             rows: Vec::with_capacity(capacity as usize + 32),
@@ -566,19 +577,33 @@ impl Hosted {
             });
             writeln!(file, "capabilities {record}").map_err(rejected)?;
         }
-        let mut host = FrameHost::new_2d_preparing(
-            gpu.capabilities,
-            gpu.queue,
-            FrameConfig {
-                render_extent: gpu.surface.extent,
-                surface: Some(gpu.surface),
-            },
-            world,
-            map_source(source),
-            scene,
-            SpriteSceneRequests::default(),
-        )
-        .await?;
+        let config = FrameConfig {
+            render_extent: gpu.surface.extent,
+            surface: Some(gpu.surface),
+        };
+        let mut host = if let Some(scene3d) = scene3d {
+            Box::pin(FrameHost::new_preparing(
+                gpu.capabilities,
+                gpu.queue,
+                config,
+                world,
+                map_source(source),
+                scene3d,
+                1.0 / 16_000.0,
+            ))
+            .await?
+        } else {
+            FrameHost::new_2d_preparing(
+                gpu.capabilities,
+                gpu.queue,
+                config,
+                world,
+                map_source(source),
+                scene,
+                SpriteSceneRequests::default(),
+            )
+            .await?
+        };
         if let Some(contribution) = contribution {
             host.set_scene_contribution(Box::new(contribution))?;
         }
@@ -663,7 +688,11 @@ impl Game for Hosted {
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
-        thrum_render::runtime::SceneKind::TwoD
+        if self.is_3d() {
+            thrum_render::runtime::SceneKind::ThreeD
+        } else {
+            thrum_render::runtime::SceneKind::TwoD
+        }
     }
 
     #[cfg(target_os = "macos")]
@@ -1833,6 +1862,7 @@ impl InlineWorld for World {
 
 pub(super) struct Source {
     game: SceneState<RunningGame>,
+    solids: Option<solids::Solids>,
     clock: Duration,
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,
@@ -1977,18 +2007,25 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         }
     }
 
-    fn extract(&self, _: &mut RenderExtractor, _: &Arc<PublicationPage>) -> ExtractReport {
-        ExtractReport::default()
+    fn extract(&self, into: &mut RenderExtractor, page: &Arc<PublicationPage>) -> ExtractReport {
+        self.solids
+            .as_ref()
+            .map_or_else(ExtractReport::default, |solids| {
+                solids.extract(into, page, &self.game.borrow_mut())
+            })
     }
 
     fn frame(
         &self,
-        _: SourceTick,
-        _: f32,
-        _: [u32; 2],
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        Err(FrameError::InvalidState("the SDK game has a 2D camera"))
+        let Some(solids) = &self.solids else {
+            return Err(FrameError::InvalidState("the SDK game has a 2D camera"));
+        };
+        solids.frame(&mut self.game.borrow_mut(), source, alpha, extent)
     }
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {

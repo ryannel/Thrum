@@ -57,6 +57,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
+pub use frame::model::{Camera3d, Ground, Material, Model, SceneCamera, Sky};
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
@@ -271,6 +272,7 @@ pub mod prelude {
         Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics, prefabs, rules_module,
         seconds, test_id, vec2, vec3,
     };
+    pub use crate::{Camera3d, Ground, Material, Model, Sky};
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,
