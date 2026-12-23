@@ -380,7 +380,7 @@ def prove(args):
     runs = {'parent first': (parent, {'same': again, 'added': added}),
             'added first': (added, {'swapped': parent})}
     waiting = [(walk, recipe, run) for walk in ('forest', 'river') for recipe in RECIPES for run in runs]
-    outcomes, longest = {}, {}
+    outcomes, shortest = {}, {}
     attempt = 0
     while waiting:
         attempt += 1
@@ -389,7 +389,7 @@ def prove(args):
             walk, recipe, run = case
             left = args.limit - (time.monotonic() - begun)
             # A run can't be cut short, so none starts that would not finish in the time left.
-            if left < longest.get((walk, run), 120):
+            if left < shortest.get((walk, run), 120):
                 unjudged.append(case)
                 continue
             first, seconds = runs[run]
@@ -406,10 +406,12 @@ def prove(args):
             started = time.monotonic()
             # Two launches share out the frames, so a run can stop after two short ones.
             run_pairs(driver, make_plan(versions, walk, sized, seconds_each, 2), folder)
-            longest[walk, run] = max(longest.get((walk, run), 0), time.monotonic() - started)
+            took = time.monotonic() - started
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
                 row = summary(json.loads((own / 'report.json').read_text()))
+                # A run takes two rounds at least, so this is what a repeat of it needs.
+                shortest[walk, run] = 1.2 * took * 2 / row['launches'][0]
                 verdict = judge(kind, row, cost['ms'])
                 record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kind, 'attempt': attempt,
                                        'verdict': verdict, 'output': sized.output, **row})
@@ -420,7 +422,7 @@ def prove(args):
                 if verdict == 'unjudged' and case not in unjudged:
                     unjudged.append(case)
             save(EVIDENCE, 'prove.json', record)
-        if not any(args.limit - (time.monotonic() - begun) >= longest.get((walk, run), 120)
+        if not any(args.limit - (time.monotonic() - begun) >= shortest.get((walk, run), 120)
                    for walk, _, run in unjudged):
             break
         waiting = unjudged
@@ -458,7 +460,7 @@ def main():
     timed.add_argument('--out', type=Path, help='folder for the report (under tmp/paired-timing/runs by default)')
     timed.add_argument('--seconds', type=float, default=300, help='longest time to take turns (300)')
     proof = actions.add_parser('prove', help='show on the GPU that a known millisecond is found')
-    proof.add_argument('--limit', type=float, default=27 * 60, help='seconds for the whole proof, builds included')
+    proof.add_argument('--limit', type=float, default=28 * 60, help='seconds for the whole proof, builds included')
     short = actions.add_parser('walks', help='run each named walk once')
     for action in (proof, short):
         action.add_argument('--target', choices=['mac-metal'], required=True)
