@@ -23,8 +23,10 @@ from sdk_outside_game import ROOT, run
 from sdk_session import pin_bindgen, serve, started, tool_for
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/models3d"
-EYE, TARGET, FOV = (0.0, 6.5, 9.0), (0.0, 0.3, 0.0), math.radians(45.0)
+EYE, TARGET, FOV = (0.0, 11.5, 9.5), (0.0, 0.3, 0.0), math.radians(45.0)
 MOVING = [make.__name__ for make in model_props.MOVING]
+# Where to look for a prop that is not over its own place: across, and up.
+CLOTH = {"flag": (0.55, 1.35)}
 NAMES = [make.__name__ for make in model_props.STILL + model_props.MOVING]
 
 
@@ -42,7 +44,7 @@ def pixel(point, extent):
 
 def place(name):
     index = NAMES.index(name)
-    return index % 5 * 2 - 4, index // 5 * 2 - 4
+    return index % 5 * 2 - 4, index // 5 * 3 - 5
 
 
 class Picture:
@@ -52,7 +54,8 @@ class Picture:
     def patch(self, name, height=0.7, reach=0.045):
         """The pixels around a height above the place of a prop."""
         x, z = place(name)
-        left, top = pixel((x, height, z), (self.width, self.height))
+        across, height = CLOTH.get(name, (0.0, height))
+        left, top = pixel((x + across, height, z), (self.width, self.height))
         half = int(self.height * reach)
         return [self.pixels[(y * self.width + x) * self.stride:][:3]
                 for y in range(int(top) - half, int(top) + half)
@@ -102,14 +105,15 @@ def drive(mcp, game, output, target, stderr):
     first = picture("first")
     record["models"] = models()
     assert record["models"]["shown"] == 20, record["models"]
-    mcp.tool("time", operation="step", ticks=11)
+    # 0.6 seconds on, no clip is at a moment that looks like the first.
+    mcp.tool("time", operation="step", ticks=18)
     second = picture("second")
     moved = {name: round(changed(first, second, name), 3) for name in NAMES}
-    record["moved"] = moved
-    # The screen holds the door open, so it stands still beside nine that move.
-    for name in NAMES:
-        moves = name in MOVING and name != "door"
-        assert (moved[name] > 0.015) == moves, (name, moved)
+    # The screen holds the door open, so it stands still beside nine that move. The edges of a still
+    # prop shimmer a little from one picture to the next.
+    moves = {name: moved.pop(name) for name in MOVING if name != "door"}
+    record["moved"] = {"moving": moves, "still": moved}
+    assert min(moves.values()) > 2 * max(moved.values()), record["moved"]
 
     # A rule blends the worm into its other clip.
     mcp.tool("edit", operation="resource", name="Mood", field=["dancing"], value=True)
@@ -139,6 +143,13 @@ def drive(mcp, game, output, target, stderr):
         return blue > 1.3 * red
 
     shows("taller", tall, lambda: model_props.crate(paint, 2.0).write(props / "crate.glb"))
+    # Rules measure a model by its constant, which the next build of the game carries.
+    start = time.monotonic()
+    record["reload"] = mcp.tool("reload")
+    record["reload"]["seconds"] = round(time.monotonic() - start, 2)
+    art = (game / "src/art.rs").read_text()
+    assert '"props/crate", [-0.5, 0.0, -0.5], [0.5, 2.0, 0.5]' in art, art[:1500]
+    assert models()["shown"] == 1020
     said = stderr.read_text()
     record["notes"] = [line for line in said.splitlines() if "props/cup" in line]
     assert len(record["notes"]) == 1 and "clearcoat" in record["notes"][0], record["notes"]
@@ -167,6 +178,8 @@ def main():
             kept.write_text(json.dumps([str(tool), env]))
         game = work / "props"
         shutil.rmtree(game, ignore_errors=True)
+        # A cooked file is not cooked again, and what it lacks is not told again.
+        shutil.rmtree(Path(env["CARGO_TARGET_DIR"]) / "sdk/props", ignore_errors=True)
         run(log, [tool, "new", game, "--template", "top-down"], work, env)
         for stem in ("lib", "rules"):
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")

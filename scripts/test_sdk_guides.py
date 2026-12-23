@@ -378,7 +378,8 @@ class Coverage(unittest.TestCase):
         # Every code the SDK or the tool can refuse with has a row in the errors chapter. A derive's
         # compile error starts with its code.
         codes = set()
-        for folder in ("crates/thrum/src", "crates/thrum-derive/src", "tools/thrum-cli/src"):
+        for folder in ("crates/thrum/src", "crates/thrum-derive/src", "crates/thrum-cook/src/sheet",
+                       "tools/thrum-cli/src"):
             for source in (ROOT / folder).rglob("*.rs"):
                 codes |= set(re.findall(r'"(T\d{4})[":]', source.read_text()))
         explained = set(re.findall(r"^\| (T\d{4}) \|", (BOOK / "errors.md").read_text(), re.M))

@@ -11,7 +11,7 @@ pub fn game() -> Game {
 fn screen(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(42.0, 200.0));
     scene.ground(Ground::flat().material(Color::hex(0x76805a)));
-    scene.camera(Camera3d::looking_at([0.0, 6.5, 9.0], [0.0, 0.3, 0.0]).fov(45.0));
+    scene.camera(Camera3d::looking_at([0.0, 11.5, 9.5], [0.0, 0.3, 0.0]).fov(45.0));
     scene.each_frame(dress);
 }
 
