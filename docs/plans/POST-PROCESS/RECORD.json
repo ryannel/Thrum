@@ -30,7 +30,7 @@
         {
           "verdict": "fail",
           "commit": "88f01595ba26e674382df4a36bd99e47c2396e9d",
-          "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md",
+          "review": ".orchestrate/evidence/POST-PROCESS/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "pass",
@@ -92,6 +92,50 @@
             "turns": 1
           },
           "at": "2026-12-22T18:49:52Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "19ed823fd639363c539b2b5a183657f806ceac0f",
+          "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass",
+            "WP1.3": "fail",
+            "WP1.4": "fail",
+            "WP1.5": "pass",
+            "WP1.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Mac bloom hazes the metal sphere instead of glowing round its highlight",
+              "item": "WP1.3",
+              "different": "The pulse, the hard Sun disc and the wrong EDR crop are resolved. This is the near sphere's highlight losing its glow to an even haze, from the level weights added to fix the pulse.",
+              "repeat": false
+            },
+            {
+              "name": "Chrome bloom hazes the metal sphere instead of glowing round its highlight",
+              "item": "WP1.4",
+              "different": "The pulse and the hard Sun disc are resolved. This is the near sphere's highlight losing its glow to an even haze, from the level weights added to fix the pulse.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP1 fails on one new defect, seen on the Mac and in Chrome. The fix that steadied small highlights moved nearly all the glow into the widest levels, so the metal sphere's highlight no longer has a glow round it: bloom lays an even haze over the whole sphere and lifts the shadows. Every Must Fix from the first review is resolved, and the lamp, the high Sun and the cost records are sound.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.355 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 251424,
+            "cached": 5710592,
+            "output": 32567,
+            "cost_usd": 3.804602,
+            "turns": 1
+          },
+          "at": "2026-12-23T07:45:35Z"
         }
       ],
       "authorised": {

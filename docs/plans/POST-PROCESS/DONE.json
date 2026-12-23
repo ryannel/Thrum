@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [
         "LIGHTING:WP1"
       ],
@@ -17,7 +17,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
         {
@@ -37,8 +37,8 @@
           "statement": "In the lighting example at dusk and in the valley looking toward a low Sun, on the Mac, bright things bloom. Record: paired `fixed` stills with bloom off and on, on an SDR and an EDR surface, of the lamp at dusk, the metal sphere's highlight and the low Sun over the ridge, whole and as native-size crops at each highlight; one `realtime` sequence panning across the lamp and the sphere.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the picture with bloom pass as a shipped high-end game's, and read as brighter light and not as a filter? Say what reads wrong where not. 2. Does each highlight have a soft glow in its own colour that fades smoothly, with no hard ring or square? 3. Are the white wall and the daylit ground free of any glow, and are the shadows as dark as without bloom? 4. On the EDR surface, is the highlight's core brighter than its glow? 5. Panning, does the glow travel with its highlight, with no flicker as a small highlight crosses pixels?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
@@ -47,8 +47,8 @@
           "statement": "The same in Chrome. Record: the same SDR stills and sequence from hardware Chrome.",
           "inspect": "Look at each pair whole first, then the crops, then watch the sequence at 1x. 1. Seen whole, would the picture with bloom pass as a shipped high-end game's? 2. Does each highlight have a soft glow in its own colour, with no hard ring? 3. Are the white wall, the daylit ground and the shadows as they were? 4. Panning, is there no flicker on small highlights? 5. Beside the Mac's SDR stills, is it the same picture?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/POST-PROCESS/WP1/EVIDENCE.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         },
@@ -75,41 +75,19 @@
           "review": ".orchestrate/evidence/POST-PROCESS/WP1-review.md"
         }
       ],
-      "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
+      "failed_reviews": 2,
+      "failed_reviews_with_repeat": 1,
       "findings": [
         {
-          "name": "iPhone lint of thrum-app fails on main",
-          "repeat": false
-        },
-        {
-          "name": "Mac bloom pulses as a small highlight crosses pixels",
+          "name": "Mac bloom hazes the metal sphere instead of glowing round its highlight",
           "item": "WP1.3",
+          "different": "The pulse, the hard Sun disc and the wrong EDR crop are resolved. This is the near sphere's highlight losing its glow to an even haze, from the level weights added to fix the pulse.",
           "repeat": false
         },
         {
-          "name": "Chrome bloom pulses as a small highlight crosses pixels",
+          "name": "Chrome bloom hazes the metal sphere instead of glowing round its highlight",
           "item": "WP1.4",
-          "repeat": false
-        },
-        {
-          "name": "Mac bloom turns a high Sun into a hard white disc",
-          "item": "WP1.3",
-          "repeat": false
-        },
-        {
-          "name": "Chrome bloom turns a high Sun into a hard white disc",
-          "item": "WP1.4",
-          "repeat": false
-        },
-        {
-          "name": "Sky kit driver drops a refused camera effect without naming the stage",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "EDR lamp crop and figure show the metal sphere",
-          "item": "WP1.3",
+          "different": "The pulse and the hard Sun disc are resolved. This is the near sphere's highlight losing its glow to an even haze, from the level weights added to fix the pulse.",
           "repeat": false
         }
       ]
