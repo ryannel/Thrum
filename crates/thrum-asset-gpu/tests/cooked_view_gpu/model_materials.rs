@@ -272,25 +272,53 @@ fn a_model_draws_the_materials_in_its_own_file() {
             "still/clip",
         )
     };
-    let mut models = Models::new(
-        queue,
-        caps,
-        &store,
-        [EXPOSURE, SUN_LUX],
-        vec![
-            model("ridge", 0.0),
-            model("turned", 2.0 * SPACING),
-            // The panel itself turned a quarter turn carries its relief round with it.
-            MeshPlacement::model("ridge")
-                .rotate_degrees([0.0, 0.0, 1.0], 90.0)
-                .at([4.0 * SPACING, 0.0, 0.0]),
-            model("stand", STAND),
-        ],
-        vec![
-            skin("ridge-skin", 5.0 * SPACING),
-            skin("turned-skin", 7.0 * SPACING),
-        ],
-    );
+    // The three scenes share no state, and most of their time is Metal compiling pipelines.
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            // Eight times the exposure in an eighth of the light: the same picture, sign included.
+            let mut dusk = Models::new(
+                queue,
+                caps,
+                &store,
+                [EXPOSURE * 8.0, SUN_LUX / 8.0],
+                vec![model("stand", 0.0)],
+                Vec::new(),
+            );
+            check_stand(&mut dusk, 0.0);
+        });
+        scope.spawn(|| {
+            a_second_view_draws_the_same_model(&Fixture {
+                caps,
+                device: &device,
+                queue,
+            });
+        });
+        let mut models = Models::new(
+            queue,
+            caps,
+            &store,
+            [EXPOSURE, SUN_LUX],
+            vec![
+                model("ridge", 0.0),
+                model("turned", 2.0 * SPACING),
+                // The panel itself turned a quarter turn carries its relief round with it.
+                MeshPlacement::model("ridge")
+                    .rotate_degrees([0.0, 0.0, 1.0], 90.0)
+                    .at([4.0 * SPACING, 0.0, 0.0]),
+                model("stand", STAND),
+            ],
+            vec![
+                skin("ridge-skin", 5.0 * SPACING),
+                skin("turned-skin", 7.0 * SPACING),
+            ],
+        );
+        check_ridges(&mut models);
+        check_stand(&mut models, STAND);
+    });
+}
+
+/// The half of every ridge that leans to the Sun is the bright one.
+fn check_ridges(models: &mut Models) {
     // The second panel of each model wears its image back to front, where the frame is
     // left-handed: the half that leans right is then on the left, leaning left.
     for (name, slot, across) in [
@@ -319,23 +347,6 @@ fn a_model_draws_the_materials_in_its_own_file() {
             assert!(even.abs() < 4.0, "{name}: the ridge is even along itself");
         }
     }
-
-    check_stand(&mut models, STAND);
-    // Eight times the exposure in an eighth of the light: the same picture, sign included.
-    let mut dusk = Models::new(
-        queue,
-        caps,
-        &store,
-        [EXPOSURE * 8.0, SUN_LUX / 8.0],
-        vec![model("stand", 0.0)],
-        Vec::new(),
-    );
-    check_stand(&mut dusk, 0.0);
-    a_second_view_draws_the_same_model(&Fixture {
-        caps,
-        device: &device,
-        queue,
-    });
 }
 
 /// A mirror or monitor draws a model as the main camera would from the same place, shadows
