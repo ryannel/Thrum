@@ -3049,6 +3049,19 @@ thrum run --mac
 In the template's ship game use A/D or the left and right arrow keys. F1 opens the tools page, which
 [Tune a running game](tools.md) describes.
 
+The first game you build on a Mac compiles the engine, which takes a few minutes. Thrum keeps that
+build in `~/Library/Caches/thrum/engine`, and every other game on the same Thrum revision starts from
+it. The folder holds up to 10 GiB and drops builds nobody has used for two weeks. You can delete it at
+any time. Set these variables to change it:
+
+| Variable | What it does |
+|---|---|
+| `THRUM_ENGINE_CACHE` | Keeps the builds in this folder instead. `off` makes each game build its own engine. |
+| `THRUM_ENGINE_CACHE_GIB` | Sets how large the folder may grow. |
+
+If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
+still calls it.
+
 ## Run in Chrome
 
 To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
@@ -5597,6 +5610,11 @@ while the file on disk still has an error.
 A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`,
 `rules_clippy_runs`, and the times in milliseconds under `step_ms`. Check
 `world` before using an entity ID from the previous request.
+
+On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
+the compiler, or `cargo` when something else changed too. `handoff.loaded_by.way` is `memory` for a
+library the game placed in memory itself, or `dlopen` with the `reason` it needed the system's loader.
+Both ways run the same game. `start` also reports `step_ms`. Its parts can overlap.
 
 | World | What to expect |
 |---|---|

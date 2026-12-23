@@ -9287,7 +9287,7 @@ stay intact across four rungs:
    the isolated manifest, compiler and checker revision. It can skip Clippy on frame, UI, camera or look edits.
    A change to the lifted declarations needs a fresh proof. A successful isolation check by itself grants
    no permission to play. When `rules` or `src/art.rs` did change,
-   `check_isolated` (`cargo clippy --no-deps` in its isolated target directory from WP45) runs **concurrently**
+   `check_isolated` (Clippy without dependencies, in its isolated target directory from WP45) runs **concurrently**
    with the thin game crate build rather than serially ahead of it. Native `dev` builds read the checked-rules
    receipt from disk and `tools/thrum-cli/src/launch/web.rs` passes the verified receipt digest to the browser
    `dev` page (`thrum export --web` keeps embedding `THRUM_CHECKED_RULES_DIGEST`), avoiding a changing
@@ -9348,10 +9348,17 @@ stay intact across four rungs:
    submitted layout determines how the shell routes subsequent input.
    The Mac host looks up a single C entry in the game library. Keep the shared Rust engine
    as a `dylib`, and link each game shim as a `cdylib`. No later compilation consumes that
-   shim as a Rust crate. In the 2D fixture this reduced the retained file from 1.95 to 1.56 MB
-   and saved a median 64 ms per paired link and startup check. The time to load a new file
-   still varies with system load. In a slow interval 1,213 of 1,214 samples inside
-   `dlopen` were in the system call to map the new library.
+   shim as a Rust crate. macOS scans each new library file as `dlopen` maps it, one at a time for the
+   whole computer, so a development host places the library in memory itself, as a JIT does
+   (`host_dylib/memory.rs`). It reads the file's bytes, binds its symbols, registers its unwind tables so
+   that a panic in a rule is still caught, and runs its constructors once. A library it cannot place,
+   such as one with thread-local variables, goes to `dlopen`. The reply's `loaded_by` says which.
+   A save that changed only the game's own Rust does not start Cargo (`direct.rs`). A wrapper records
+   the exact compiler command that Cargo gives the game library and the isolated rules, and the tool runs
+   it again. The entry function compiles from the library's metadata while the library's code is still
+   being generated, and the system linker leaves every symbol for the host to find. A changed manifest, lockfile,
+   configuration, toolchain, asset catalog or path dependency takes the Cargo path, as does a game with a
+   build script.
    A rule edit once spent 8.5 seconds handing over a world after a 4.1-second build.
    A compatible library can reuse the prepared 2D scene when the entity and slot capacities,
    UI presence, store, sheet order and shader sources still match. Install the new catalog,
@@ -9392,9 +9399,9 @@ stay intact across four rungs:
   wasm bundle, static embedded content catalog, zero shared-library indirection, zero dev link or reload code.
 - **In `dev` builds**, tick execution crosses the engine/game library boundary once per tick (`step`) and frame
   preparation once per frame (`extract`/`paint`), never per entity or per query row. Each Rust code reload
-  retains one idle thin game `.dylib` mapping in the Mac host process until `stop` (typically hundreds of KiB
-  of code/rodata; never `dlclose`d, avoiding Rust vtable or thread-local drop hazards); asset, shader-hook and
-  `.ron` content reloads load zero `.dylib`s. Warm `step_ms` breakdowns, compiled unit counts and machine load
+  retains one idle thin game library in the Mac host process until `stop` (typically hundreds of KiB
+  of code/rodata; never unloaded, avoiding Rust vtable or thread-local drop hazards); asset, shader-hook and
+  `.ron` content reloads load none. Warm `step_ms` breakdowns, compiled unit counts and machine load
   are recorded as tripwires on both Mac and Chrome.
 
 ### Trying the same approach after a save
@@ -9526,6 +9533,13 @@ them. Keep the usual sequential startup for a caller with
 `CARGO_BUILD_JOBS` or `CARGO_MAKEFLAGS` and for the guarded window lease.
 Verify the source and run the actual startup check before publishing a
 pass. A warm save keeps the usual Cargo job budget.
+
+Each of those target directories starts from the person's shared engine build (`engine.rs`). The
+first game on an SDK revision, or on a checkout for a path dependency, copies the units it compiled
+that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the same compiler,
+features and profile receive those units before Cargo runs, and Cargo's fingerprints still decide
+whether each one fits. A second game that starts during a first build waits for it. A game in the
+engine's own workspace keeps the workspace's target folder.
 
 Before a lease, [the build helper](../../../scripts/lease_build.py)
 can offer to wait for both the rules check and the Mac game library.

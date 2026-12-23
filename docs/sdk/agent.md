@@ -84,6 +84,11 @@ A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`
 `rules_clippy_runs`, and the times in milliseconds under `step_ms`. Check
 `world` before using an entity ID from the previous request.
 
+On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
+the compiler, or `cargo` when something else changed too. `handoff.loaded_by.way` is `memory` for a
+library the game placed in memory itself, or `dlopen` with the `reason` it needed the system's loader.
+Both ways run the same game. `start` also reports `step_ms`. Its parts can overlap.
+
 | World | What to expect |
 |---|---|
 | `kept` | Read the same entities at the same commit. A rule change takes effect on the next step. A draw, shader or art edit can be visible immediately. |
