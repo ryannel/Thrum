@@ -2907,6 +2907,11 @@
   last image while replacement materials validate. Raising Low rebuilds the Sun receiver and crest spray,
   carrying the foam stock. [CPU, Metal and browser records](../../../.orchestrate/evidence/WATERS/WP36/live/README.md)
   compare launches with repeated changes and check actual views, textures and passes alongside Asked and Runs.
+- 2026-12-23 Verified: the preset case runs in 11.7 s where it timed out at 120 s, because its scenes now share one
+  set of shaders. Low's fine foam level is 192 cells; at 128 the coarse cells showed as a slab beside the chased
+  craft on Metal and in Chrome. The cost take's 44 flags are answered. A preset change held the picture for 0.21 to
+  0.97 s, and 1.43 s once at about 14 fps, by load. Probable, not measured: a first change to Low with no cached
+  shaders takes longer. [Evidence](../../../.orchestrate/evidence/WATERS/WP36/README.md)
 - 2026-12-13 From the lead, 13 December 2026, on the code review of 12 December: "The outcome is work packages that fix the must-fix tier, in the modules that own the code, placed ahead of those modules' unfinished feature work." Planned WP41 between WP36 and WP37 for finding SC3-1 ([track 12](../ARCHITECTURE.md#track-12-the-code-review-of-12-december)): `scripts/water_cost.py`
   leaves a tripwire that trips open until the builder has written what was found, where it wrote its own disposition.
   `check`'s command line is unchanged, so WP37.1 stands. Not planned here: this module's eight engine findings,
