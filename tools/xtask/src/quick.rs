@@ -59,9 +59,14 @@ impl Scope {
             .filter(|path| graph.owner(path).is_none())
             .cloned()
             .collect();
+        // The chapters below compile by themselves; the book's own suite first builds the whole tool.
+        let mut suites = suites::select_read(root, graph, &outside);
+        if let suites::Selection::Suites(names) = &mut suites {
+            names.remove("test_sdk_guides.py");
+        }
         Self {
             packages,
-            suites: suites::select_read(root, graph, &outside),
+            suites,
             chapters: outside
                 .iter()
                 .filter_map(|path| path.strip_prefix("docs/sdk/")?.strip_suffix(".md"))
