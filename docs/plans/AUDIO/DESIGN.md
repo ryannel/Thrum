@@ -265,7 +265,8 @@ Each is off by default, and off keeps the arithmetic and the digest. [The sound 
 
 Automated runs make no noise. `OutputMode::Silenced`, or `mode: 'silenced'` in Chrome, copies what was written to the
 device's buffer into a tap, then zeroes the buffer. A tap shows that a game's calls reach the device; the digest alone
-would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run`, or add `?sound-tap=<seconds>` to a page.
+would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run` or `thrum mcp`, or add
+`?sound-tap=<seconds>` to a page. An offscreen run without it is heard.
 
 ## Known limits
 

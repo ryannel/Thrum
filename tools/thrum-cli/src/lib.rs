@@ -327,7 +327,7 @@ pub fn entry_with_table(
             std::env::current_dir()
                 .map_err(Into::into)
                 .and_then(|directory| {
-                    if game.mode == Mode::Mac {
+                    if matches!(game.mode, Mode::Mac | Mode::Offscreen) {
                         game.game_args.extend(environment.sound_tap.iter().cloned());
                     }
                     if game.mode == Mode::Serve {
