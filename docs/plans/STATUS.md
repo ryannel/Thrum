@@ -680,7 +680,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Now and next
 
-- PLATFORM-RUNTIME-MAC's design: Design Ready for Review · [design](PLATFORM-RUNTIME-MAC/DESIGN.md) · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
+- A game's window keeps its frame rate while compilers fill the Mac (PLATFORM-RUNTIME-MAC WP23): Not Started · [plan](PLATFORM-RUNTIME-MAC/PLAN.md)
 - ATMOSPHERE's design: Design Changes Requested · [design](ATMOSPHERE/DESIGN.md) · [plan](ATMOSPHERE/PLAN.md)
 - A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows (CONTENT-LOOP WP13): Not Started · [plan](CONTENT-LOOP/PLAN.md)
 - Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one (WATERS WP36): In Progress · [plan](WATERS/PLAN.md) · [latest review](../../.orchestrate/evidence/WATERS/WP36-review.md)
@@ -825,7 +825,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 | # | Module | What it's for | Needs | Status |
 |---|---|---|---|---|
 | 1 | PLATFORM-RUNTIME-IOS | The game runs on the iPhone simulator, through touch, rotation, backgrounding and graphics loss |  | Done 9 Nov |
-| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | Design Ready for Review |
+| 2 | PLATFORM-RUNTIME-MAC | The Mac game recovers from graphics loss, qualifies motion on built-in ProMotion and lets agents run windows behind the owner's work on a chosen display | T2-CAPTURE WP0, APPLE-TILE WP3, plus TEST-SUPPORT WP7 for its WP4; APPLE-PRESENTATION WP21 for WP5 | WP23 of 23 · Not Started |
 | 3 | T2-CAPTURE | Agents record exactly what the engine drew, as stills and motion, with nobody at the screen | PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1, then APPLE-TILE WP20, APPLE-PRESENTATION WP5 and WP18 and CONTENT-LOOP WP6 for WP6 | WP6 of 7 · Waiting: Held On Purpose |
 | 4 | COOKED-DRAW | Cooked scenes draw on devices without GPU-driven draws, skip main-view work for off-camera static meshes, and light rock relief and cooked surface occlusion on Mac and in Chrome | PLATFORM-RUNTIME-IOS WP7 for WP1, CONTENT-LOOP WP11 for WP2, WP24 for WP7 and WP23 for WP4; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP8 and WP5; VEGETATION WP12 for WP6; T2-CAPTURE WP6 for WP10, GAME-SDK WP76 for WP11, ANIMATION WP15 for WP12; BENCHMARKS WP9 for WP14 | Waiting: On Dependency, BENCHMARKS:WP9 |
 | 5 | APPLE-TILE | Apple devices run their own frame recipe beside the portable one, with a native Metal step inside the frame | T2-CAPTURE WP0 and WP1, PLATFORM-RUNTIME-MAC WP1, COOKED-DRAW WP1; V1-FRAME-COST WP3 for its WP16; ATMOSPHERE WP19 and WP20 for WP17; APPLE-PRESENTATION WP24–WP26 and ATMOSPHERE WP21 and WP22 for WP18; APPLE-PRESENTATION WP2 and CULLING WP3 for WP20 | WP21 of 16 · Waiting: Held On Purpose |
