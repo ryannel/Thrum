@@ -3196,7 +3196,8 @@ fn build(mut entities: Entities) {
 
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
-without it the entities stand over the sky.
+without it the entities stand over the sky. A 3D scene with no `scene.camera` is seen from
+`Camera3d::default()`, which stands still 8 m from the origin.
 
 What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
 drawn and solid at once.
@@ -3295,9 +3296,11 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 
 `look.walk(push)` is the level way that a push of the stick means to a player who looks that way.
 
-An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
-is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
-neither does a box from `level.add_box`, which nobody sees.
+An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
+and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
+`level.add_box`, which is only solid.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
@@ -3383,10 +3386,14 @@ A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh o
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
 
-A drawn piece also keeps an [orbiting camera](scenes3d.md#cameras) out of it; a box from `add_box` does not.
+A piece from `add`, or a terrain, also keeps an [orbiting camera](scenes3d.md#cameras) out of it. One from
+`place` or `add_box` does not: a character and the camera go through what is only drawn, and nobody sees
+the wall that is only solid.
 
 Save a changed level while the game runs, and the pieces that changed show where they stand. The world goes
-on: what play took out stays out, and what play added stays.
+on: what play took out stays out, and what play added stays. A level that is refused, with T0607 or T0609,
+leaves the one that stands as it was, and the reload says why. What is compared is the level that the
+scene's `on_enter` rules make, so a level that a later rule has loaded in its place stays as it is.
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
@@ -3604,10 +3611,53 @@ steps and touch the lamp at the top. Two templates start further on, with sounds
 
 ## The whole game
 
+Make a folder with `thrum new yard`, and put these two files over the ones it has. `src/lib.rs` is what a
+player sees, and the test. `src/rules.rs` is the world and everything that changes it, which
+`rules_module!` declares:
+
 ```rust
+// src/lib.rs
 use thrum::prelude::*;
 
-const GROUND: Layer = Layer::new("ground");
+mod rules;
+
+use rules::{GROUND, Walk, Won};
+
+pub fn game() -> Game {
+    Game::new("Yard")
+        .add(rules_module!(crate::rules))
+        .scene((rules::yard, screen))
+}
+
+fn screen(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(18.0, 130.0));
+    scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8a9a5b)));
+    scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK).distance(6.0));
+    scene.each_frame(display);
+}
+
+fn display(mut ui: Ui, won: Res<Won>) {
+    if won.0 {
+        ui.center(|ui| ui.title("The lamp is yours"));
+    }
+}
+
+#[test]
+fn walking_north_wins() -> Result {
+    let mut game = game().test()?;
+    game.steer(Walk::GO, Stick::UP);
+    game.step_until(seconds(5), |game| Ok(game.resource::<Won>()?.0))?;
+    game.screen().advance(seconds(0.02))?;
+    assert!(game.screen().has_text("The lamp is yours"));
+    Ok(())
+}
+```
+
+```rust
+// src/rules.rs
+use thrum::prelude::*;
+
+pub const GROUND: Layer = Layer::new("ground");
 const LAMP: Vec3 = Vec3::lit(0.0, 1.8, -6.0);
 
 #[derive(Actions)]
@@ -3632,11 +3682,6 @@ pub fn yard(scene: &mut Scene) {
     scene.on_enter(build);
     scene.players().spawn(walker).control(walk);
     scene.rules(touch_the_lamp);
-
-    scene.sky(Sky::clear().sun(18.0, 130.0));
-    scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8a9a5b)));
-    scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK).distance(6.0));
-    scene.each_frame(display);
 }
 
 fn build(mut level: LevelMut3d) {
@@ -3673,34 +3718,17 @@ fn walk(
 fn touch_the_lamp(walkers: Query<&Transform3d, With<Walker>>, mut won: ResMut<Won>) {
     won.0 |= walkers.iter().any(|at| at.position.distance(LAMP) < 1);
 }
-
-fn display(mut ui: Ui, won: Res<Won>) {
-    if won.0 {
-        ui.center(|ui| ui.title("The lamp is yours"));
-    }
-}
-
-pub fn game() -> Game {
-    Game::new("Yard").scene(yard)
-}
-
-#[test]
-fn walking_north_wins() -> Result {
-    let mut game = game().test()?;
-    game.steer(Walk::GO, Stick::UP);
-    game.step_until(seconds(5), |game| Ok(game.resource::<Won>()?.0))?;
-    game.screen().advance(seconds(0.02))?;
-    assert!(game.screen().has_text("The lamp is yours"));
-    Ok(())
-}
 ```
+
+`thrum check` compiles it and checks its rules, `cargo test` plays it, `thrum shot target/yard.png` takes its
+picture and `thrum run` opens it.
 
 ## The level
 
 What stands still goes in the level, and what moves is an entity. `level.add` takes a model, a place and a
 layer, so a block is described once: it is drawn with its material, stops a walker and holds the camera
-off. `level.remove` takes it out of all three. `level.place` is for what is only looked at, and
-`level.add_box` for a wall nobody sees.
+off. `level.remove` takes it out of all three. `level.place` is for what is only looked at, which the walker
+and the camera go through, and `level.add_box` for a wall nobody sees.
 
 A flight of steps is a row of standing blocks. A walk climbs a step of up to 0.3 m by itself, and a jump at
 7 m/s under a gravity of 20 clears a block of 1.2 m.
@@ -3763,6 +3791,7 @@ Nothing refuses these, because each can be what a game wants:
 | The screen shows the inside of a shape | A first-person character has a `Model`. Leave it off, or hide it in a frame function with `shown.of(hero).hide()`. |
 | W walks toward the camera or to one side | The rule uses `walk.go` as it is. Use `walk.look.walk(walk.go)`, and give the camera the same look with `.look(Walk::LOOK)`. |
 | A step stops the character | It is higher than 0.3 m. Lower it, or set `.step_up(metres)` on the move. |
+| The view stays where it is while the character walks off | The scene has no camera of its own. Add `scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK))`. |
 | Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
 | The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |
 
@@ -8588,9 +8617,9 @@ command that built the game.
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
 | T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
-| T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground, or it runs with a scene that has a ground and no camera. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
+| T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
-| T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
+| T0217 | `Game::max_entities` and the scenes' `level_shapes` ask for more models than this device can hold at once. | Lower the one that is large. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -10555,9 +10584,11 @@ Stay behind this screen's character and turn about it: a third-person view.
 The player's look turns it, once [`look`](Self::look) names the action. Without one it
 stays behind the way the character faces, which suits a car or a plane.
 
-It never goes under the ground or into what the level shows: it stands nearer the character
-while something is behind it, and goes gently back. A box from
-[`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn and does not stop it.
+It never goes under the ground or into what the level both shows and makes solid: it stands
+nearer the character while something is behind it, looks at the middle of the character's
+[`Collider3d`](crate::Collider3d) under a low roof, and goes gently back. A piece from
+[`LevelMut3d::place`](crate::LevelMut3d::place) is not solid and a box from
+[`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn, so neither stops it.
 
 ```rust
 use thrum::prelude::*;
@@ -21974,7 +22005,7 @@ fn bob(apple: &mut thrum::ShownModel, frame: Frame) {
 pub fn scale(&mut self, multiplier: f32)
 ```
 
-Multiply the model's size about its transform.
+Multiply the model's size about its transform. What is attached to the entity grows with it.
 
 ```rust
 fn grow(apple: &mut thrum::ShownModel) { apple.scale(1.5); }
@@ -21987,7 +22018,9 @@ pub fn scale_xyz(&mut self, x: f32, y: f32, z: f32)
 ```
 
 Multiply the model's width, height and depth separately about its transform, to squash or
-stretch it. `scale(s)` is `scale_xyz(s, s, s)`.
+stretch it. `scale(s)` is `scale_xyz(s, s, s)`. A part attached to the entity stretches the
+same way: one that stands at a slant gets longer or shorter along its own sides and is not
+skewed.
 
 ```rust
 fn land(hero: &mut thrum::ShownModel) { hero.scale_xyz(1.2, 0.7, 1.2); }

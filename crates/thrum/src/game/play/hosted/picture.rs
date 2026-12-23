@@ -30,7 +30,7 @@ pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
     }
 }
 
-/// Name the limit a game can lower when its rows are more than the device holds.
+/// Name the limits a game can lower when its rows are more than the device holds.
 pub(super) fn too_large(limit: u32, error: FrameError) -> GameError {
     let FrameError::Render(RenderError::Abi(AbiError::TableCapacity)) = error else {
         return error.into();
@@ -38,8 +38,10 @@ pub(super) fn too_large(limit: u32, error: FrameError) -> GameError {
     let refused = crate::Error::refused(
         "T0217",
         "Game::max_entities",
-        format!("this device cannot hold the models of {limit} entities at once"),
-        "Lower the number given to Game::max_entities.",
+        format!(
+            "this device cannot hold the models of {limit} entities and of the scenes' level_shapes at once"
+        ),
+        "Lower the number given to Game::max_entities, or to a scene's level_shapes.",
     );
     GameError::Rejected(refused.to_string())
 }

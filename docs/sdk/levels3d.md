@@ -40,10 +40,14 @@ A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh o
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
 
-A drawn piece also keeps an [orbiting camera](scenes3d.md#cameras) out of it; a box from `add_box` does not.
+A piece from `add`, or a terrain, also keeps an [orbiting camera](scenes3d.md#cameras) out of it. One from
+`place` or `add_box` does not: a character and the camera go through what is only drawn, and nobody sees
+the wall that is only solid.
 
 Save a changed level while the game runs, and the pieces that changed show where they stand. The world goes
-on: what play took out stays out, and what play added stays.
+on: what play took out stays out, and what play added stays. A level that is refused, with T0607 or T0609,
+leaves the one that stands as it was, and the reload says why. What is compared is the level that the
+scene's `on_enter` rules make, so a level that a later rule has loaded in its place stays as it is.
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D

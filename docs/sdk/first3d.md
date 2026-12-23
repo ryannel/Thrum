@@ -10,10 +10,53 @@ steps and touch the lamp at the top. Two templates start further on, with sounds
 
 ## The whole game
 
+Make a folder with `thrum new yard`, and put these two files over the ones it has. `src/lib.rs` is what a
+player sees, and the test. `src/rules.rs` is the world and everything that changes it, which
+`rules_module!` declares:
+
 ```rust
+// src/lib.rs
 use thrum::prelude::*;
 
-const GROUND: Layer = Layer::new("ground");
+mod rules;
+
+use rules::{GROUND, Walk, Won};
+
+pub fn game() -> Game {
+    Game::new("Yard")
+        .add(rules_module!(crate::rules))
+        .scene((rules::yard, screen))
+}
+
+fn screen(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(18.0, 130.0));
+    scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8a9a5b)));
+    scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK).distance(6.0));
+    scene.each_frame(display);
+}
+
+fn display(mut ui: Ui, won: Res<Won>) {
+    if won.0 {
+        ui.center(|ui| ui.title("The lamp is yours"));
+    }
+}
+
+#[test]
+fn walking_north_wins() -> Result {
+    let mut game = game().test()?;
+    game.steer(Walk::GO, Stick::UP);
+    game.step_until(seconds(5), |game| Ok(game.resource::<Won>()?.0))?;
+    game.screen().advance(seconds(0.02))?;
+    assert!(game.screen().has_text("The lamp is yours"));
+    Ok(())
+}
+```
+
+```rust
+// src/rules.rs
+use thrum::prelude::*;
+
+pub const GROUND: Layer = Layer::new("ground");
 const LAMP: Vec3 = Vec3::lit(0.0, 1.8, -6.0);
 
 #[derive(Actions)]
@@ -38,11 +81,6 @@ pub fn yard(scene: &mut Scene) {
     scene.on_enter(build);
     scene.players().spawn(walker).control(walk);
     scene.rules(touch_the_lamp);
-
-    scene.sky(Sky::clear().sun(18.0, 130.0));
-    scene.ground(Ground::flat().on(GROUND).material(Color::hex(0x8a9a5b)));
-    scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK).distance(6.0));
-    scene.each_frame(display);
 }
 
 fn build(mut level: LevelMut3d) {
@@ -79,34 +117,17 @@ fn walk(
 fn touch_the_lamp(walkers: Query<&Transform3d, With<Walker>>, mut won: ResMut<Won>) {
     won.0 |= walkers.iter().any(|at| at.position.distance(LAMP) < 1);
 }
-
-fn display(mut ui: Ui, won: Res<Won>) {
-    if won.0 {
-        ui.center(|ui| ui.title("The lamp is yours"));
-    }
-}
-
-pub fn game() -> Game {
-    Game::new("Yard").scene(yard)
-}
-
-#[test]
-fn walking_north_wins() -> Result {
-    let mut game = game().test()?;
-    game.steer(Walk::GO, Stick::UP);
-    game.step_until(seconds(5), |game| Ok(game.resource::<Won>()?.0))?;
-    game.screen().advance(seconds(0.02))?;
-    assert!(game.screen().has_text("The lamp is yours"));
-    Ok(())
-}
 ```
+
+`thrum check` compiles it and checks its rules, `cargo test` plays it, `thrum shot target/yard.png` takes its
+picture and `thrum run` opens it.
 
 ## The level
 
 What stands still goes in the level, and what moves is an entity. `level.add` takes a model, a place and a
 layer, so a block is described once: it is drawn with its material, stops a walker and holds the camera
-off. `level.remove` takes it out of all three. `level.place` is for what is only looked at, and
-`level.add_box` for a wall nobody sees.
+off. `level.remove` takes it out of all three. `level.place` is for what is only looked at, which the walker
+and the camera go through, and `level.add_box` for a wall nobody sees.
 
 A flight of steps is a row of standing blocks. A walk climbs a step of up to 0.3 m by itself, and a jump at
 7 m/s under a gravity of 20 clears a block of 1.2 m.
@@ -169,5 +190,6 @@ Nothing refuses these, because each can be what a game wants:
 | The screen shows the inside of a shape | A first-person character has a `Model`. Leave it off, or hide it in a frame function with `shown.of(hero).hide()`. |
 | W walks toward the camera or to one side | The rule uses `walk.go` as it is. Use `walk.look.walk(walk.go)`, and give the camera the same look with `.look(Walk::LOOK)`. |
 | A step stops the character | It is higher than 0.3 m. Lower it, or set `.step_up(metres)` on the move. |
+| The view stays where it is while the character walks off | The scene has no camera of its own. Add `scene.camera(Camera3d::orbiting_my_character().look(Walk::LOOK))`. |
 | Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
 | The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |

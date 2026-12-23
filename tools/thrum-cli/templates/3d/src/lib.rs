@@ -58,7 +58,7 @@ mod tests {
         for [x, _, z] in EMBERS {
             go(&mut game, x, z)?;
         }
-        assert_eq!(game.resource::<Climb>()?.embers, 5);
+        assert_eq!(game.resource::<Climb>()?.embers, EMBERS.len() as u32);
         go(&mut game, BEACON.x.f32(), BEACON.z.f32() + 1.5)?;
         assert!(game.resource::<Climb>()?.lit.is_some());
         game.screen().advance(seconds(0.02))?;

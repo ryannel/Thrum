@@ -4,7 +4,7 @@ use thrum::prelude::*;
 
 use crate::{
     art,
-    rules::{EYES, Evening, HANGING, Heard, STONE, Walk},
+    rules::{EYES, Evening, HANGING, Heard, REST, STONE, Walk},
 };
 
 /// How high the Sun is before a lantern burns, and once they all do.
@@ -39,7 +39,9 @@ fn display(mut ui: Ui, evening: Res<Evening>, frame: Frame) {
             ui.title("All alight");
             ui.time(done.num().f32());
         });
-        ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Another evening"));
+        if frame.in_scene() > (done + REST).num().f32() {
+            ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Another evening"));
+        }
         return;
     }
     ui.center(|ui| ui.text("+").style(plain));

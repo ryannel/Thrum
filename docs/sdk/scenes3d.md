@@ -31,7 +31,8 @@ fn build(mut entities: Entities) {
 
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
-without it the entities stand over the sky.
+without it the entities stand over the sky. A 3D scene with no `scene.camera` is seen from
+`Camera3d::default()`, which stands still 8 m from the origin.
 
 What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
 drawn and solid at once.

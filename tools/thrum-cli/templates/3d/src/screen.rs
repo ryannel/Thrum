@@ -4,7 +4,7 @@ use thrum::prelude::*;
 
 use crate::{
     art,
-    rules::{Climb, Ember, Heard, Walk},
+    rules::{Climb, EMBERS, Ember, Heard, REST, Walk},
 };
 
 /// The late Sun, behind the hero's right shoulder.
@@ -50,11 +50,14 @@ fn display(mut ui: Ui, climb: Res<Climb>, frame: Frame) {
             ui.title("Beacon lit");
             ui.time(lit.num().f32());
         });
-        ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Climb again"));
+        if frame.in_scene() > (lit + REST).num().f32() {
+            ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Climb again"));
+        }
         return;
     }
-    ui.top_left(|ui| ui.text(format!("Embers {} of 5", climb.embers)));
-    if climb.embers == 5 {
+    let all = EMBERS.len() as u32;
+    ui.top_left(|ui| ui.text(format!("Embers {} of {all}", climb.embers)));
+    if climb.embers == all {
         ui.top_center(|ui| ui.text("Light the beacon"));
     } else if frame.in_scene() < 8.0 {
         ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump"));

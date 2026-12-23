@@ -72,6 +72,9 @@ pub const EMBERS: [[f32; 3]; 5] = [
     [0.4, 7.4, -11.0],
 ];
 
+/// How long the lit beacon is looked at before a jump climbs again.
+pub const REST: Seconds = Seconds::lit(2.0);
+
 const START: Vec3 = Vec3::lit(0.0, 0.6, 10.6);
 /// Where the beacon's bowl stands.
 pub const BEACON: Vec3 = Vec3::lit(-5.6, 7.2, -13.2);
@@ -288,7 +291,7 @@ fn light_the_beacon(
 fn again(input: Inputs<Walk>, climb: Res<Climb>, tick: Tick, mut scenes: Scenes) {
     let rested = climb
         .lit
-        .is_some_and(|lit| tick.in_scene() > lit + seconds(2));
+        .is_some_and(|lit| tick.in_scene() > lit + REST);
     if rested && input.any(|walk| walk.jump.pressed) {
         scenes.go_to(());
     }

@@ -99,6 +99,9 @@ pub const HANGING: [([f32; 3], f32); 8] = [
     ([4.8, 2.5, 8.4], 0.3),
 ];
 
+/// How long the lit court is looked at before a jump begins another evening.
+pub const REST: Seconds = Seconds::lit(2.0);
+
 const START: Vec3 = Vec3::lit(0.0, 0.0, 10.5);
 
 #[derive(Component, Default)]
@@ -335,7 +338,7 @@ fn count(
 fn again(input: Inputs<Walk>, evening: Res<Evening>, tick: Tick, mut scenes: Scenes) {
     let rested = evening
         .done
-        .is_some_and(|done| tick.in_scene() > done + seconds(2));
+        .is_some_and(|done| tick.in_scene() > done + REST);
     if rested && input.any(|walk| walk.jump.pressed) {
         scenes.go_to(());
     }
