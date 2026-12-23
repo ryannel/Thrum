@@ -27,8 +27,8 @@ use crate::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     present::{PresentError, PresentationBinding, SurfacePresenter, SurfaceProfile},
     synthetic::{
-        CullMode, CullingCounts, FrameLighting, OffscreenTarget, PreparedSynthetic,
-        SceneApplyReport, SceneTimingLayout, SyntheticScene, SyntheticView,
+        CullMode, CullingCounts, FrameLighting, OffscreenTarget, PictureRows, PlacedRows,
+        PreparedSynthetic, SceneApplyReport, SceneTimingLayout, SyntheticScene, SyntheticView,
     },
     timing::{FrameCounters, GpuTimings, TimingError, TimingFrame, TimingRecords, TimingStats},
 };
@@ -180,13 +180,7 @@ pub trait SceneSource<P> {
 
     /// Place rows for this picture alone, after [`Self::frame`] has settled the
     /// camera: things that a frame function moves without waiting for a tick.
-    fn sample_rows(
-        &self,
-        _source: SourceTick,
-        _alpha: f32,
-        _rows: &mut crate::synthetic::PictureRows<'_>,
-    ) {
-    }
+    fn sample_rows(&self, _source: SourceTick, _alpha: f32, _rows: &mut PictureRows<'_>) {}
 
     /// Map the committed publication to world sprite rows.
     fn extract_sprites(&self, _into: &mut crate::sprite::SpriteSink<'_>, _page: &P) {}
@@ -842,7 +836,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     admission_trace: Option<Box<admission_trace::AdmissionTrace>>,
     governor_missed_ticks: u64,
     changed_slots: Vec<u32>,
-    placed_rows: crate::synthetic::picture_rows::PlacedRows,
+    placed_rows: PlacedRows,
     prepared: PreparedRenderer,
     interface: Option<Box<crate::sprite::interface::PreparedInterface>>,
     presenter: Option<SurfacePresenter>,
@@ -1541,7 +1535,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             admission_trace: None,
             governor_missed_ticks: 0,
             changed_slots,
-            placed_rows: crate::synthetic::picture_rows::PlacedRows::default(),
+            placed_rows: PlacedRows::default(),
             prepared: gpu.prepared,
             interface,
             presenter,

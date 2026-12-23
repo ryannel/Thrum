@@ -28,7 +28,7 @@ mod rules;
 mod proof;
 
 #[cfg(target_os = "macos")]
-mod solids;
+mod scene3d;
 
 #[cfg(target_os = "macos")]
 use proof::{
@@ -750,7 +750,7 @@ fn check_live_reload(device: &OpenedDevice, output: &std::path::Path, log: &mut 
         let reloaded_assets = super::sprite_looks_tests::cooked()?;
         let reloaded_game = proof::game_with_capacity(None, scene, 512).test()?;
         reloaded_assets.verify(&reloaded_game)?;
-        super::install_program(host.host_mut(), reloaded_game, reloaded_assets, false)?;
+        super::reload::install_program(host.host_mut(), reloaded_game, reloaded_assets, false)?;
         for frame in 2..6 {
             host.step_at(Duration::from_millis(100 * frame))?;
             super::super::mac::wait_frames(&mut host)?;
@@ -802,7 +802,7 @@ fn draw_shapes_on_metal() -> Outcome {
     check_distance_zoom_out(&device, &output, &mut log)?;
     #[cfg(feature = "dev")]
     check_live_reload(&device, &output, &mut log)?;
-    solids::check(&device, &output, &mut log)?;
+    scene3d::check(&device, &output, &mut log)?;
     print!("{log}");
     std::fs::write(output.join("readings.txt"), &log)?;
     Ok(())

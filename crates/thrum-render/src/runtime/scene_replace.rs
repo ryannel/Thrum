@@ -1,11 +1,10 @@
 //! Replace a running host's prepared 3D scene between two frames.
 
 use super::{
-    CreationPhase, ExtractReport, FrameError, FrameHost, FrameWorld, PreparedRenderer,
-    RenderExtractor, SceneApplyReport, SceneSource, ViewDiscontinuity, preparation,
+    CreationPhase, ExtractReport, FrameError, FrameHost, FrameWorld, PlacedRows, PreparedRenderer,
+    RenderExtractor, SceneApplyReport, SceneSource, SyntheticScene, ViewDiscontinuity, preparation,
     prepare_interface,
 };
-use crate::synthetic::SyntheticScene;
 use std::sync::Arc;
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
@@ -76,7 +75,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.last_extracted = ExtractReport::default();
         self.last_scene_apply = SceneApplyReport::default();
         self.changed_slots = Vec::with_capacity(capacity);
-        self.placed_rows = crate::synthetic::picture_rows::PlacedRows::default();
+        self.placed_rows = PlacedRows::default();
         self.last_view_source = None;
         self.history_reset_pending = ViewDiscontinuity::CameraCut;
         self.upload_reset_pending = true;

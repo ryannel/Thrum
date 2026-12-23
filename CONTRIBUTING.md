@@ -34,7 +34,7 @@ rustup run stable cargo fetch --locked
 - **Browser check (Chrome):** `sh examples/v1-game/web/build.sh` (or `--dev` for material reload), then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
 - **External game rules check:** `python3 scripts/game_rules.py /path/to/game`.
 - **SDK release name sync:** after editing the package name in `crates/thrum/Cargo.toml`, run `python3 scripts/sdk_release_name.py`.
-- **SDK proofs:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>` (MCP target proof), `python3 scripts/sdk_match_build_identity.py` (Mac two-build admission), and [sdk_recording.py](scripts/sdk_recording.py) (solo save/replay).
+- **SDK proofs:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>` (MCP target proof), `python3 scripts/sdk_scene3d.py <offscreen|chrome-webgpu> --output DIR` (a 3D scene through MCP, without a window), `python3 scripts/sdk_match_build_identity.py` (Mac two-build admission), and [sdk_recording.py](scripts/sdk_recording.py) (solo save/replay).
 - **Offline shadow diagnostic:** `python3 scripts/atmosphere_finite_disk.py`.
 
 ## Code, crate, and lint standards
