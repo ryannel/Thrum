@@ -155,9 +155,9 @@ pub(super) fn diffuse(device: &wgpu::Device, queue: &wgpu::Queue) {
         "diffuse_main",
         false,
     );
-    let mut observer = [0.0_f32; 32];
+    let mut observer = [0.0_f32; 36];
     let half_pi = std::f32::consts::FRAC_PI_2;
-    observer[20..].copy_from_slice(&[
+    observer[20..32].copy_from_slice(&[
         0.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 0.0, half_pi, half_pi,
     ]);
     let observer = buffer(
