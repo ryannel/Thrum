@@ -214,8 +214,13 @@ if (options.pictures) {
 } else {
   const names = options.take ?? Object.keys(TAKES);
   const takes = {};
-  for (let from = 0; from < names.length; from += 3) {
-    await Promise.all(names.slice(from, from + 3).map(async name => {
+  // The loads and the changes of quality run alone, since their times are a visitor's own.
+  const failing = name => name.replace(/^water-/, '') in FAILURES;
+  const rounds = names.filter(name => !failing(name)).map(name => [name]);
+  const failures = names.filter(failing);
+  while (failures.length) rounds.push(failures.splice(0, 3));
+  for (const round of rounds) {
+    await Promise.all(round.map(async name => {
       takes[name] = await record(name);
       console.log(name, JSON.stringify(takes[name]));
     }));
