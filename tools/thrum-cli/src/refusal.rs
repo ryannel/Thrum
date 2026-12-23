@@ -322,9 +322,9 @@ pub(crate) fn nearest<'a>(
             let short = candidate.rsplit("::").next().unwrap_or(&candidate);
             let distance = edit_distance(&asked, short);
             // A short name that happens to sit inside a longer word, as `at` does in `water`, says
-            // nothing about it, and nor does one that shares only half its letters.
+            // nothing about it, and nor does one that differs in more than two letters of five.
             let within = !stem.is_empty() && short.contains(stem);
-            (within || distance * 2 < asked.chars().count().max(short.chars().count()))
+            (within || distance * 5 <= 2 * asked.chars().count().max(short.chars().count()))
                 .then_some((!within, distance, name))
         })
         .collect();

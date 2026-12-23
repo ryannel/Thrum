@@ -397,6 +397,11 @@ mod tests {
             assert!(told.contains(near), "{told}");
             assert!(!told.contains("::"), "{told}");
         }
+        let told = find(&table, Some("combat"), false).unwrap_err().to_string();
+        assert!(
+            !told.contains("nearest") && told.contains("--search combat"),
+            "{told}"
+        );
         let told = find(&table, Some("rules#phase"), false)
             .unwrap_err()
             .to_string();
