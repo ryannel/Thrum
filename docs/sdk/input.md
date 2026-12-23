@@ -70,11 +70,12 @@ The sources a binding can name:
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
 | `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
+| `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
 The tool reads a binding as written, so check its spelling against this table: a misspelt source
-compiles and never moves its action.
+compiles and never moves its action. An `Aim` is stricter, and refuses any source not in its row.
 
 ## Read every player's actions in a rule
 
@@ -125,7 +126,7 @@ other action, so every copy of the world turns the same way.
 use thrum::prelude::*;
 
 #[derive(Actions)]
-struct Aim {
+struct Turn {
     #[bind(Mouse::look_x(), Touch::look_x(), Pad::RIGHT_STICK_X)]
     look: Heading,
     #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
@@ -135,7 +136,7 @@ struct Aim {
 #[derive(Component)]
 struct Turret { facing: Angle }
 
-fn aim(turret: &mut Turret, input: &Aim) {
+fn aim(turret: &mut Turret, input: &Turn) {
     turret.facing = input.look.angle();
 }
 
@@ -153,6 +154,84 @@ Notice:
   [Read the pointer](#read-the-pointer).
 - A stick turns the heading while it is held over, faster the further it is pushed. The player can change the
   sensitivity and invert it; see [Let the player remap controls](#let-the-player-remap-controls).
+
+## Look up, down and around
+
+A first-person or third-person view also looks up and down. An `Aim` is a yaw and a pitch that the
+player's machine keeps, and it travels, records and replays as a `Heading` does. Rules read it as one
+value.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK, Touch::stick())]
+    pub go: Stick,
+    #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
+    #[aim(pitch = -80.0..=80.0)]
+    pub look: Aim,
+    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER, Touch::button("Fire"))]
+    pub fire: Button,
+}
+
+#[derive(Component)]
+struct Shot { velocity: Vec3 }
+
+fn walk(at: &mut Transform3d, input: &Walk, tick: Tick) {
+    let forward = input.look.direction_xz();
+    at.position += (forward * input.go.y + forward.right() * input.go.x) * (tick.dt() * 4);
+    at.rotation = Rot3::about_y(input.look.yaw);
+}
+
+fn shoot(people: Query<'_, (&Player, &Transform3d)>, input: Inputs<'_, Walk>, mut entities: Entities<'_>) {
+    for (player, at) in &people {
+        let walk = input.of(*player);
+        if walk.fire.pressed {
+            let eye = Transform3d { position: at.position + Vec3::UP * num(1.6), ..*at };
+            entities.spawn((eye, Shot { velocity: walk.look.direction() * 40 }));
+        }
+    }
+}
+
+fn valley(scene: &mut Scene) {
+    scene.players().spawn(|| (Transform3d::at(0, 0, 0),)).control(walk);
+    scene.rules(shoot);
+}
+
+#[test]
+fn a_shot_follows_the_look() -> Result {
+    let mut game = Game::new("Valley").scene(valley).test()?;
+    game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(30)));
+    game.press(Walk::FIRE);
+    game.step()?;
+    let shot = game.single::<With<Shot>>()?;
+    assert!(game.get::<Shot>(shot)?.velocity.y > 19);
+    Ok(())
+}
+```
+
+Notice:
+
+- `look.direction()` points where the player looks, for a shot. `look.direction_xz()` is level, for
+  walking. `look.rotation()` faces along the look. `look.yaw` and `look.pitch` are the two angles: a
+  positive yaw turns left and a positive pitch looks up.
+- `#[aim(pitch = -80.0..=80.0)]` stops the pitch, in degrees. A hand that pushes past the limit and
+  turns round moves the view back at once. Without the attribute the pitch stops at 89 degrees either
+  way. The yaw goes round for ever.
+- The mouse turns by the same amount for the same movement, with no pointer acceleration where the
+  platform allows it. A stick has a dead zone and turns faster the further it is pushed, gently at
+  first, so a small push makes a small correction. Neither depends on the picture rate.
+- The look holds still while its context is not active, such as while a menu is open.
+- A map that binds `Mouse::look()` captures the mouse while its context is active. Escape gives the
+  pointer back, and a click takes it again; that click presses no button. An open modal, another input
+  context and losing focus give it back too.
+- `game.steer(Walk::LOOK, (yaw, pitch))` sets it in a test and `Aim::of(yaw, pitch)` in a bot's map.
+  Both stop at the limits.
+- A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
+  tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
+- One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
+  and a wrong `#[aim]` or source is T0242.
 
 ## Keep menu keys on the screen
 
@@ -277,9 +356,9 @@ fn cursor(mut ui: Ui<'_>, pointer: Pointer) {
 Notice:
 
 - `pointer.position()` is the last pointer position, in the picture's physical pixels.
-- `pointer.captured()` is true while the platform holds the mouse for a heading. A captured pointer
+- `pointer.captured()` is true while the platform holds the mouse for a heading or an aim. A captured pointer
   is hidden and its position does not move.
-- The screen asks for capture itself when the active context has a `Mouse::look_x()` binding, and
+- The screen asks for capture itself when the active context has a `Mouse::look_x()` or `Mouse::look()` binding, and
   releases it when no active map wants one. A platform that needs a gesture, such as Chrome,
   captures on the player's next click. A test reads the pending request as a `PointerCapture`,
   `PointerCapture::Acquire` or `PointerCapture::Release`, from `game.screen().pointer_capture()`.
@@ -318,7 +397,8 @@ Notice:
 - `Touch::stick()` is a thumb stick that appears where the player touches the left half of the
   screen. `Touch::stick_x()` reads only its sideways axis, for an `Axis`.
 - `Touch::drag_x()` is a sideways drag anywhere, for an `Axis`. `Touch::look_x()` is a sideways
-  drag on the half of the screen without the stick, for a `Heading`.
+  drag on the half of the screen without the stick, for a `Heading`, and `Touch::look()` is a drag any
+  way there, for an `Aim`.
 - `Touch::button("Jump")` draws a button with that label. `Touch::tap()` is a tap that no button or
   stick took.
 - `MyInput::device()` returns `Device::Touch` once the player has touched the screen.
@@ -436,7 +516,11 @@ Notice:
   `Pad::NORTH` to jump leaves Space in place. It takes a `Key`, a `Pad` or a `Binding`.
 - `bindings.prompt(action)` is the action's key or button as text, for the device the player last
   used: `Space` on the keyboard, `A` on a pad.
-- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read a `Heading`'s look.
+- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read the look of a `Heading` or
+  an `Aim`. `invert_y` and `inverted_y` do the same for an `Aim`'s pitch. A look starts at a
+  sensitivity of 1 and is not inverted.
+- An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
+  button for it, so a player cannot leave the look with nothing to turn it.
 - The bindings and look settings belong to this machine. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
