@@ -997,6 +997,7 @@ impl Speaker {
     #[cfg(all(
         feature = "sound",
         feature = "play",
+        feature = "dev",
         any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
     ))]
     pub(crate) fn carry_on(&mut self, from: &mut Self) {
@@ -1019,6 +1020,11 @@ impl Speaker {
         played.into_iter().map(|(_, play)| play).collect()
     }
 
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
     pub(crate) fn played(&self) -> impl Iterator<Item = &PlayedSound> {
         self.played.iter().map(|(_, play)| play)
     }

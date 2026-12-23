@@ -2479,5 +2479,7 @@ mod draw_shapes_tests;
 mod lights_tests;
 #[cfg(test)]
 mod particle_effects_tests;
+#[cfg(all(test, feature = "dev", feature = "sound"))]
+mod sound_tests;
 #[cfg(test)]
 mod sprite_looks_tests;

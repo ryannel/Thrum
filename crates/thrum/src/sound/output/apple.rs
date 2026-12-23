@@ -69,24 +69,24 @@ impl Device {
     }
 
     /// Opens the output this makes on its thread and serves it there.
-    fn serving(
+    pub(super) fn serving(
         make: impl FnOnce() -> AppleOutput + Send + 'static,
         tap: Option<PathBuf>,
         on_screen: &'static AtomicBool,
     ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let record = Arc::new(Mutex::new(String::new()));
+        let tapped = tap.is_some();
         let thread = std::thread::Builder::new()
             .name("thrum-sound-output".into())
             .spawn({
                 let stop = Arc::clone(&stop);
                 let record = Arc::clone(&record);
-                let tap = tap.clone();
                 move || serve(make(), tap.as_deref(), &stop, on_screen, &record)
             })
             .ok();
         Self {
-            tapped: tap.is_some(),
+            tapped,
             stop,
             record,
             thread,
@@ -186,38 +186,5 @@ fn write(output: &AppleOutput, path: &Path, record: &str, seconds: Option<f64>) 
     let partial = path.with_extension("partial");
     if std::fs::write(&partial, bytes).is_ok() {
         drop(std::fs::rename(&partial, path));
-    }
-}
-
-#[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use super::{AppleOutput, AtomicBool, Device, Duration, Instant, Ordering};
-
-    /// The flag an iPhone's shell sets stops the output and starts it again.
-    #[test]
-    fn an_app_off_the_screen_is_quiet_until_it_returns() {
-        static ON_SCREEN: AtomicBool = AtomicBool::new(true);
-        let (handle, mix) = thrum_audio::Handle::new(thrum_audio::Config::default()).unwrap();
-        let make = move || {
-            let output = AppleOutput::stand_in(mix);
-            output.stand_in_set_device(1, true, true, false);
-            output.stand_in_set_default(Some(1), false);
-            output
-        };
-        let _device = Device::serving(make, None, &ON_SCREEN);
-        let wait = |pulling: bool| {
-            let since = Instant::now();
-            while handle.record().pulling != pulling {
-                assert!(since.elapsed() < Duration::from_secs(5), "{pulling}");
-                std::thread::sleep(Duration::from_millis(5));
-            }
-        };
-        wait(true);
-        for _ in 0..2 {
-            ON_SCREEN.store(false, Ordering::Release);
-            wait(false);
-            ON_SCREEN.store(true, Ordering::Release);
-            wait(true);
-        }
     }
 }

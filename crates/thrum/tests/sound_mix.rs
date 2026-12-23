@@ -568,7 +568,7 @@ fn stage(centre: impl Into<Vec2>) -> Result<(thrum::TestGame, Say)> {
             let said = Arc::clone(&said);
             scene.each_frame(
                 move |mut audio: Audio<'_>, mut camera: Screen<'_, Camera2d>| {
-                    if let Some(say) = said.lock().unwrap().take() {
+                    if let Some(say) = said.lock().expect("the line").take() {
                         say(&mut audio, &mut camera);
                     }
                 },
@@ -584,7 +584,9 @@ fn stage(centre: impl Into<Vec2>) -> Result<(thrum::TestGame, Say)> {
 #[test]
 fn a_sound_beside_the_camera_after_a_cut_is_heard() -> Result {
     let (mut game, say) = stage(vec2(500, 0))?;
-    *say.lock().unwrap() = Some(Box::new(|audio, _| drop(audio.play(BEEP).at(vec2(501, 0)))));
+    *say.lock().unwrap() = Some(Box::new(|audio, _| {
+        audio.play(BEEP).at(vec2(501, 0));
+    }));
     let heard = play_for(&mut game, 1);
     assert_eq!(heard.started, 1, "in the first picture");
     *say.lock().unwrap() = Some(Box::new(|audio, camera| {
@@ -604,7 +606,7 @@ fn a_sound_beside_the_camera_after_a_cut_is_heard() -> Result {
 fn a_radius_without_end_is_heard_from_anywhere() -> Result {
     let (mut game, say) = stage(Vec2::ZERO)?;
     *say.lock().unwrap() = Some(Box::new(|audio, _| {
-        drop(audio.play(BEEP).at(vec2(0, 9000)).radius(f32::INFINITY));
+        audio.play(BEEP).at(vec2(0, 9000)).radius(f32::INFINITY);
     }));
     let heard = play_for(&mut game, 4);
     assert_eq!(heard.started, 1);
@@ -671,7 +673,7 @@ fn a_loop_whose_recording_never_loads_says_so() -> Result {
     game.spawn((Sound::looping(SoundAsset::new("sounds/missing")),))?;
     game.step()?;
     drop(play_for(&mut game, 60));
-    assert!(game.screen().diagnostics().is_empty());
+    assert_eq!(game.screen().diagnostics(), [""; 0]);
     drop(play_for(&mut game, 120));
     let said = game.screen().diagnostics().to_vec();
     assert_eq!(said.len(), 1, "{said:?}");
@@ -686,26 +688,27 @@ fn takes_never_repeat_twice_running_and_each_line_keeps_its_own() -> Result {
         .scene(|scene: &mut Scene| {
             scene.each_frame(|mut audio: Audio<'_>| {
                 for _ in 0..60 {
-                    audio.play_any(&TAKES).volume(0.5);
+                    audio.play_any(&TAKES);
                     audio.play_any(&TAKES[..2]);
-                    audio.play_any(&[TICK]).volume(0.1);
+                    audio.play_any(&[TICK]);
                 }
             });
         })
         .test()?;
     game.screen().advance(seconds(0.1))?;
     let sounds = game.screen().sounds();
-    let line = |volume: f32| -> Vec<_> {
-        let mine = sounds.iter().filter(|play| play.volume == volume);
+    // The three lines of a round, in order.
+    let line = |first: usize| -> Vec<_> {
+        let mine = sounds.iter().skip(first).step_by(3);
         mine.map(|play| play.sound).collect()
     };
-    for (volume, takes) in [(0.5, 3), (1.0, 2)] {
-        let order = line(volume);
+    for (first, takes) in [(0, 3), (1, 2)] {
+        let order = line(first);
         assert_eq!(order.len(), 60);
         assert!(order.windows(2).all(|pair| pair[0] != pair[1]), "{order:?}");
         assert!(TAKES[..takes].iter().all(|take| order.contains(take)));
     }
-    assert_eq!(line(0.1), [TICK; 60]);
+    assert_eq!(line(2), [TICK; 60]);
     Ok(())
 }
 

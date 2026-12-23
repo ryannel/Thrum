@@ -34,9 +34,9 @@ impl Range {
                 let (to_say, looking) = (Arc::clone(&to_say), Arc::clone(&looking));
                 scene.each_frame(
                     move |mut audio: Audio<'_>, mut camera: Screen<'_, Camera3d>| {
-                        let (eye, target) = *looking.lock().unwrap();
+                        let (eye, target) = *looking.lock().expect("the camera");
                         *camera = Camera3d::looking_at(eye, target);
-                        if let Some(say) = to_say.lock().unwrap().take() {
+                        if let Some(say) = to_say.lock().expect("the line").take() {
                             say(&mut audio);
                         }
                     },
@@ -49,8 +49,11 @@ impl Range {
     }
 
     fn say(&mut self, say: impl FnOnce(&mut Audio<'_>) + Send + 'static) {
-        *self.said.lock().unwrap() = Some(Box::new(say));
-        self.game.screen().advance(seconds(1.0 / 60.0)).unwrap();
+        *self.said.lock().expect("the line") = Some(Box::new(say));
+        self.game
+            .screen()
+            .advance(seconds(1.0 / 60.0))
+            .expect("a picture");
     }
 
     fn played(&mut self, say: impl FnOnce(&mut Audio<'_>) + Send + 'static) -> Vec<PlayedSound> {
@@ -59,7 +62,7 @@ impl Range {
     }
 
     fn look(&self, eye: [f32; 3], target: [f32; 3]) {
-        *self.look.lock().unwrap() = (eye, target);
+        *self.look.lock().expect("the camera") = (eye, target);
     }
 }
 
@@ -236,7 +239,7 @@ fn a_sound_that_travels_arrives_when_it_would() -> Result {
     range.game.step()?;
     range.game.rewind(1)?;
     range.game.screen().advance(seconds(0.5))?;
-    assert!(range.game.screen().sounds().is_empty());
+    assert_eq!(range.game.screen().sounds(), []);
     Ok(())
 }
 

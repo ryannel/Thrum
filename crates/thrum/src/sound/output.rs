@@ -1070,4 +1070,36 @@ mod tests {
         assert!((timing.quiet_longest_gap() - 20.0).abs() < 0.01);
         assert!((timing.longest_receive - 0.5).abs() < 0.001);
     }
+
+    /// The flag an iPhone's shell sets stops the output and starts it again.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[test]
+    fn an_app_off_the_screen_is_quiet_until_it_returns() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use thrum_audio::output::AppleOutput;
+
+        static ON_SCREEN: AtomicBool = AtomicBool::new(true);
+        let (handle, mix) = thrum_audio::Handle::new(thrum_audio::Config::default()).unwrap();
+        let make = move || {
+            let output = AppleOutput::stand_in(mix);
+            output.stand_in_set_device(1, true, true, false);
+            output.stand_in_set_default(Some(1), false);
+            output
+        };
+        let _device = super::apple::Device::serving(make, None, &ON_SCREEN);
+        let wait = |pulling: bool| {
+            let since = Instant::now();
+            while handle.record().pulling != pulling {
+                assert!(since.elapsed() < Duration::from_secs(5), "{pulling}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait(true);
+        for _ in 0..2 {
+            ON_SCREEN.store(false, Ordering::Release);
+            wait(false);
+            ON_SCREEN.store(true, Ordering::Release);
+            wait(true);
+        }
+    }
 }

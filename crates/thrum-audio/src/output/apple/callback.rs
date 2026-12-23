@@ -4,6 +4,7 @@
 )]
 
 use std::{
+    any::Any,
     cell::UnsafeCell,
     ffi::c_void,
     mem,
@@ -106,8 +107,7 @@ impl Callback {
         // doing is lost, so nothing pulls it again and the owner closes the output.
         let rendered = catch_unwind(AssertUnwindSafe(|| self.render(&mut access, samples)))
             .unwrap_or_else(|payload| {
-                // Dropping a payload runs its own code, which may panic too.
-                mem::forget(payload);
+                forget(payload);
                 self.enable(false);
                 self.faulted.store(true, Ordering::Release);
                 self.changes.fetch_add(1, Ordering::Release);
@@ -131,7 +131,7 @@ impl Callback {
         }
         let source = self.control(Option::take);
         if let Err(payload) = catch_unwind(AssertUnwindSafe(|| drop(source))) {
-            mem::forget(payload);
+            forget(payload);
         }
         true
     }
@@ -226,4 +226,12 @@ pub(super) unsafe extern "C-unwind" fn render(
     };
     callback.fill(samples, host_time);
     0
+}
+
+#[expect(
+    clippy::mem_forget,
+    reason = "dropping a panic's payload runs its own code, which may panic too"
+)]
+fn forget(payload: Box<dyn Any + Send>) {
+    mem::forget(payload);
 }
