@@ -51,7 +51,10 @@ fn areas(points: &[DVec3; N], midpoint: f64) -> [f64; 2] {
     reason = "bounded hull dimensions and velocities use the foam record precision"
 )]
 pub(in crate::floating) fn contact(body: &Body) -> Option<foam::Contact> {
-    let drive = body.propeller?;
+    // The hub can clear a crest while the bow still ploughs through it.
+    if body.propulsion == DVec3::ZERO || body.drag_power <= 0. {
+        return None;
+    }
     let full_axis = body.rotation * DVec3::X;
     let flat = full_axis.with_y(0.);
     let up = (body.rotation * DVec3::Y).y;
@@ -85,7 +88,7 @@ pub(in crate::floating) fn contact(body: &Body) -> Option<foam::Contact> {
             velocity: xz(velocity),
             drag_power: (body.hull.mass() * body.drag_power) as f32,
         },
-        propeller: Some(drive),
+        propeller: body.propeller,
         waterline: Some(foam::Waterline {
             transom: (wide * points[0].z) as f32,
             areas,
@@ -100,6 +103,8 @@ mod tests {
     #[test]
     fn loaded_waterline_follows_the_drawn_transom_and_the_turn() {
         let mut body = Body::new(1, Hull::Craft, [0.; 2], 0., 0.);
+        body.propulsion = DVec3::X;
+        body.drag_power = 40.;
         body.propeller = Some(foam::Propeller {
             thrust: [900., 0.],
             depth: 0.2,
@@ -115,12 +120,18 @@ mod tests {
         let stern_speed = c.hull.velocity[1] + length * s.yaw;
         assert!((stern_speed - 2.43 * 0.47).abs() < 1e-5);
         body.contact_heads[0] -= 0.12;
-        let out = contact(&body)
-            .expect("reduced contact")
-            .waterline
-            .expect("new area");
+        let reduced = contact(&body).expect("reduced contact");
+        let out_extent = reduced.hull.extent;
+        let out = reduced.waterline.expect("new area");
         assert!(out.transom < s.transom && out.areas[0] < s.areas[0]);
         body.propeller = None;
-        assert!(contact(&body).is_none());
+        let dry = contact(&body).expect("a dry hub leaves the hull in the water");
+        assert!(dry.propeller.is_none() && dry.hull.extent == out_extent);
+        assert!(dry.waterline.is_some_and(|w| w.areas == out.areas));
+        body.drag_power = 0.;
+        assert!(contact(&body).is_none(), "airborne");
+        body.drag_power = 40.;
+        body.propulsion = DVec3::ZERO;
+        assert!(contact(&body).is_none(), "moored");
     }
 }

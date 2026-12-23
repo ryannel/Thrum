@@ -3721,23 +3721,26 @@ Water says where it throws water and how hard, and gives the look of its spray a
 handoff below is the intended boundary. The current bounded spray bank still draws the airborne
 water in the water contribution. We have no evidence here of parity with a replacement particle pass.
 
-**Attached water at the bow.** For a moving hull with a submerged, driven shaft, the first 32 of
-64 contact lanes hold 16 samples on each side of the waterplane entry. Each uses the
+**Attached water at the bow.** For a moving powered hull, the first 32 of
+64 contact lanes hold 16 samples on each side of the waterplane entry. A measured waterline marks
+the hull as powered on a tick when its hub clears the water, because the bow is usually still in it.
+Clearing the lanes on such a tick made the whole sheet blink. Each uses the
 same local velocity, including yaw, as the film sweep. Both the measured section and
 the default cubic have a finite entry angle. The remaining
 lanes carry detached drops at the bow and stern. Unpowered contacts keep the original population.
 
 At each wet station resolve the incident flow relative to the hull. The tangent continues along
 the hull. Turn only the inward normal component up and out, scaling its kinetic energy by at most
-the ratio of dissipated drag power to the incident power through one beam by one hub depth.
-Small angular changes at the gravity time of the beam redistribute that energy.
+the ratio of dissipated drag power to the incident power through one beam by one hub depth, taken
+as at least 5 cm. Small angular changes at the gravity time of the beam redistribute that energy.
 
 Let L be the resulting upward speed. Limit the signed wave and wake speed w to [−L, L] to
 model the portion of the rising or falling stream intercepted by the bow. Launch the sheet
 at vertical speed `sqrt(L² + w |w|)`. Rising water carries its own kinetic energy. Falling
 water spends the same amount arresting the descent. Adding signed speeds had introduced
 a cross term, so a crest meeting the stem could throw an unreasonably high sheet across
-a nearby observer. Test the sum of the three squared components at a rising wave crossing
+a nearby observer. The launch speed at a station changes by at most gravity times the time since its
+last sheet, so the crown climbs and falls as thrown water does and starts from nothing. Test the sum of the three squared components at a rising wave crossing
 and again in still water. This model leaves the pressure load, boat, surface and foam stocks
 unchanged.
 

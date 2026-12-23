@@ -45,7 +45,7 @@ fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing
         }
         let direction = hull.location_axis.zw;
         let local = vec2(dot(at, direction), dot(at, vec2(-direction.y, direction.x)));
-        if hull.extent_rate.w > 0.0 && hull.extent_rate.z > 0.0 {
+        if hull_driven(hull) {
             let channels = hull_sweep(hull, local, current, ambient, spacing, drift);
             rates += vec4(HULL_AIR_SHARE, 0.60, 0.0, 0.047) * channels.x
                 + vec4(HULL_AIR_SHARE, 0.70, 0.0, 0.12) * channels.y;

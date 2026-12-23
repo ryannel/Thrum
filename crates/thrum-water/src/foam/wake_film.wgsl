@@ -47,7 +47,7 @@ fn wake_lace(point: vec2<f32>, stocks: vec4<f32>, current: vec2<f32>, ambient: v
     var drift = current + 0.027 * foam_settings.time_wind.zw;
     for (var i = 0u; i < foam_settings.banks.z; i++) {
         let hull = foam_settings.hulls[i];
-        if hull.extent_rate.w <= 0. { continue; }
+        if hull.extent_rate.w <= 0. && !hull_driven(hull) { continue; }
         let centre = hull.location_axis.xy - bitcast<f32>(foam_settings.window.w) * hull.velocity.xy;
         let at = point - centre;
         drift += propeller_wash(hull, at, current, footprint).xy;
