@@ -194,3 +194,7 @@ Must Fix 1. A river chart alone supplies no candidate mirror plane. WP2 now uses
   - Verified: a promotion does not stall a game. Frames submitted while a hook compiled took 1.16 ms median against 1.45 ms otherwise, and promotion follows validation by a frame. The 12 s failure was four cold shadowed variants in one wait, two for a mirror the check never read.
   - Not covered: removing the wind margin from the culling boxes does not fail the new caster case. I did not run that control on the old one.
   - Probably true, not verified: a foliage-only contribution could skip the hooked rigid variant it never draws.
+- 2026-12-23 — WP23 follow-up: WP23.2 timed out in the script's checkout. `material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant` used 1.7 s of CPU and took over 10 s at load ~130.
+  - It now finds each scene's seam key in one pass, combines each scene once per path instead of three times, and works on four threads: 0.9 s of CPU, 0.6–0.7 s in all. All 24 variants of the 4 classes are still validated.
+  - Verified (`.orchestrate/evidence/VEGETATION/WP23/README.md`): the keys of all 1,274 scene sources equal the old extraction's. A missing clock binding, a colliding binding and a WGSL error each still fail it (`clock-mutants.log`).
+  - Fixed: WP23 had reserved four nextest threads for its two GPU cases without the matching merge weights, so `scripts/test_merge_verify.py` failed on main.

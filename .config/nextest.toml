@@ -317,6 +317,10 @@ filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
+filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^cooked_view_gpu::(material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu|foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips)$/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
 filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
@@ -358,6 +362,10 @@ run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-rerun.overrides]]
 filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^cooked_view_gpu::(material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu|foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips)$/)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-rerun.overrides]]
