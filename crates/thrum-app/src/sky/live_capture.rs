@@ -12,9 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_render::runtime::{FrameConfig, FrameHost};
-
-use super::{ContentStatus, SkyGame, SkyScene, StillWorld, capture};
+use super::{ContentStatus, SkyGame, capture};
 use crate::{
     Config, Game,
     file_watch::{self, FileWatch, Kinds, Reload},
@@ -55,11 +53,13 @@ fn live(
         .and_then(|value| value.parse().ok())
         .filter(|seconds: &f64| seconds.is_finite() && *seconds > 0.0 && *seconds <= 3600.0)
         .ok_or_else(|| format!("{LIVE_VARIABLE} must be a number of seconds up to 3600"))?;
-    let game = game().map_err(|error| error.to_string())?;
+    let mut game = game().map_err(|error| error.to_string())?;
+    let settle = capture::settle_frames(&mut game)?;
     let (device, queue, capabilities) = pollster::block_on(capture::headless_device_for(&game))
         .map_err(|error| error.to_string())?;
     let extent = config.window_size;
     let params = std::env::var_os("THRUM_PARAMS").map(PathBuf::from);
+    let still = capture::Still::new(&device, extent, settle);
     let mut live = Live {
         name: config.name,
         game,
@@ -68,22 +68,17 @@ fn live(
         extent,
         path: path.to_owned(),
         index: 0,
+        still,
         outcome: String::new(),
         awaiting: false,
         drawn: None,
     };
     // The window applies the file and reloads the game once it is up; so does this.
     live.reload_params(false)?;
-    let mut host = pollster::block_on(live.game.build_host(
-        &capabilities,
-        &queue,
-        FrameConfig {
-            render_extent: extent,
-            surface: None,
-        },
-    ))
-    .map_err(|error| error.to_string())?;
-    capture::wait_drawn(&mut live.game, &mut host)?;
+    let config = live.still.frame_config();
+    let mut host = pollster::block_on(live.game.build_host(&capabilities, &queue, config))
+        .map_err(|error| error.to_string())?;
+    live.still.wait_drawn(&mut live.game, &mut host)?;
     live.host = Some(host);
     live.reload_game();
     live.settle()?;
@@ -105,7 +100,7 @@ fn live(
     while Instant::now() < end {
         let kinds = watch.take();
         if kinds.is_empty() {
-            live.frame()?;
+            live.draw()?;
             if !live.outcome.is_empty() {
                 live.write("content")?;
             }
@@ -130,11 +125,13 @@ fn live(
 struct Live {
     name: &'static str,
     game: SkyGame,
-    host: Option<FrameHost<StillWorld, SkyScene>>,
+    host: Option<capture::Host>,
     params: Option<PathBuf>,
     extent: [u32; 2],
     path: PathBuf,
     index: usize,
+    /// How frames are drawn, and how many settle before each PNG.
+    still: capture::Still,
     /// What the reloads since the last PNG reported.
     outcome: String,
     /// A game reload started and has not reported yet.
@@ -144,17 +141,18 @@ struct Live {
 }
 
 impl Live {
-    /// Render one frame: a frame boundary at which uploads and a prepared material install.
-    fn frame(&mut self) -> Result<Vec<u8>, String> {
+    /// The settled picture.
+    fn picture(&mut self) -> Result<Vec<u8>, String> {
         let host = self.host.as_mut().ok_or("no host")?;
-        let pixels = host.capture_pixels().map_err(|error| error.to_string())?;
+        let pixels = self.still.picture(&self.game, host)?;
         self.observe();
         Ok(pixels)
     }
 
-    /// Draw one frame without reading it back: the same frame boundary as [`Self::frame`].
+    /// Draw one frame without reading it back: a frame boundary at which uploads and a prepared
+    /// material install.
     fn draw(&mut self) -> Result<(), String> {
-        capture::draw(self.host.as_mut().ok_or("no host")?)?;
+        self.still.draw(self.host.as_mut().ok_or("no host")?)?;
         self.observe();
         Ok(())
     }
@@ -207,7 +205,7 @@ impl Live {
         reason = "each line reports one capture to the script driving the saves"
     )]
     fn write(&mut self, label: &str) -> Result<(), String> {
-        let pixels = self.frame()?;
+        let pixels = self.picture()?;
         let stem = self
             .path
             .file_stem()
@@ -219,9 +217,10 @@ impl Live {
             .with_file_name(format!("{stem}-{}.png", self.index));
         capture::write_png(&numbered, self.extent, &pixels)?;
         println!(
-            "live {} {label}: {}{}",
+            "live {} {label}: {}; {}{}",
             self.index,
             numbered.display(),
+            capture::settled_frames(self.still.settle()),
             self.outcome
         );
         self.outcome.clear();

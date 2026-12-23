@@ -1,6 +1,8 @@
 //! Offscreen review capture of a sky scene: the same host and contribution as the window,
-//! rendered once to a PNG without a surface, after the game's reload has reported. It makes no
-//! presentation or timing claim.
+//! rendered to a PNG without a surface, after the game's reload has reported. A scene whose
+//! picture builds up over frames is drawn on a held clock until it has settled, so the still
+//! shows what the window shows; any other scene is one exact frame. It makes no presentation or
+//! timing claim.
 
 use std::path::Path;
 #[cfg(target_os = "macos")]
@@ -10,19 +12,36 @@ use std::{
 };
 
 #[cfg(target_os = "macos")]
+use thrum_asset_gpu::AwaitDrawnError;
+#[cfg(target_os = "macos")]
 use thrum_render::{
     capabilities::{
         DeviceCapabilities, DeviceRecipe, HardwareFeature, HardwareLaunchError, HardwareRequest,
         OpenedDevice, Recipe,
     },
-    runtime::FrameConfig,
+    present::SurfaceProfile,
+    runtime::{CaptureLimits, FrameConfig, FrameHost, SurfaceOutput},
+    synthetic::OUTPUT_FORMAT,
 };
 
 #[cfg(target_os = "macos")]
-use super::{ContentStatus, SkyGame};
+use super::{ContentStatus, SkyGame, SkyScene, StillWorld};
 #[cfg(target_os = "macos")]
 use crate::Config;
 
+/// Environment variable overriding how many frames a capture settles before it reads the
+/// picture. `0` captures one exact frame, with no temporal reconstruction or history.
+#[cfg(target_os = "macos")]
+pub(super) const SETTLE_VARIABLE: &str = "THRUM_CAPTURE_SETTLE";
+/// Frames a scene with temporal features is held for: two and a half full jitter sequences. The
+/// lit courtyard's probes, reflections and occlusion are then within 1.3 display codes, on
+/// average, of the same view 600 frames in.
+pub(super) const SETTLE_FRAMES: u32 = 80;
+/// The most frames an override may ask for.
+const SETTLE_LIMIT: u32 = 10_000;
+/// Longest wait for one held frame to finish on the device.
+#[cfg(target_os = "macos")]
+const FRAME_WAIT: Duration = Duration::from_secs(10);
 /// Longest wait for the game's reload to report.
 #[cfg(target_os = "macos")]
 const RELOAD_WAIT: Duration = Duration::from_secs(30);
@@ -42,11 +61,12 @@ pub(super) fn run(
     path: &Path,
 ) {
     match capture(config, game, path) {
-        Ok([width, height]) => {
+        Ok(([width, height], settled)) => {
             println!(
-                "{}: wrote {} ({width}x{height})",
+                "{}: wrote {} ({width}x{height}, {})",
                 config.name,
-                path.display()
+                path.display(),
+                settled_frames(settled)
             );
         }
         Err(error) => {
@@ -61,75 +81,240 @@ fn capture(
     config: &Config,
     game: impl FnOnce() -> Result<SkyGame, super::SkyBuildError>,
     path: &Path,
-) -> Result<[u32; 2], String> {
+) -> Result<([u32; 2], u32), String> {
     let mut game = game().map_err(|error| error.to_string())?;
+    let settle = settle_frames(&mut game)?;
     apply_params(config.name, &mut game)?;
     let (device, queue, capabilities) =
         pollster::block_on(headless_device_for(&game)).map_err(|error| error.to_string())?;
     let extent = config.window_size;
-    let mut host = pollster::block_on(game.build_host(
-        &capabilities,
-        &queue,
-        FrameConfig {
-            render_extent: extent,
-            surface: None,
-        },
-    ))
-    .map_err(|error| error.to_string())?;
-    wait_drawn(&mut game, &mut host)?;
-    reload(config.name, &mut game, &mut host)?;
-    let pixels = host.capture_pixels().map_err(|error| error.to_string())?;
-    game.drain_completed(&mut host)
+    let still = Still::new(&device, extent, settle);
+    let mut host = pollster::block_on(game.build_host(&capabilities, &queue, still.frame_config()))
         .map_err(|error| error.to_string())?;
+    still.wait_drawn(&mut game, &mut host)?;
+    reload(config.name, &mut game, &mut host, &still)?;
+    let pixels = still.picture(&game, &mut host)?;
     drop(device);
     write_png(path, extent, &pixels)?;
-    Ok(extent)
+    Ok((extent, settle))
 }
 
-/// Draw frames until the game's content is drawn, through the one content wait
-/// ([`thrum_asset_gpu::await_content`]): its deadline and failure policy, with the
-/// kit's composed [`ContentStatus`] as the probe. A game without content returns at once.
+/// How many frames to settle `game` for: the override, or [`SETTLE_FRAMES`] when its picture
+/// builds up over frames. Zero selects the exact single frame, which has no reconstruction.
 #[cfg(target_os = "macos")]
-pub(super) fn wait_drawn(
-    game: &mut SkyGame,
-    host: &mut thrum_render::runtime::FrameHost<super::StillWorld, super::SkyScene>,
-) -> Result<(), String> {
-    thrum_asset_gpu::await_content(
-        thrum_asset_gpu::Drawn::Any,
-        || thrum_asset_gpu::draw_endpoint(host),
-        || {
-            Ok(match game.poll_status() {
-                // Nothing reports content, so there is nothing to wait for.
-                None => thrum_asset_gpu::Progress::Drawn(0),
-                Some(ContentStatus::Drawn(generation)) => {
-                    thrum_asset_gpu::Progress::Drawn(generation)
-                }
-                Some(ContentStatus::Failed(error)) => {
-                    thrum_asset_gpu::Progress::Failed(vec![error])
-                }
-                Some(ContentStatus::Loading) => thrum_asset_gpu::Progress::Waiting {
-                    staged: None,
-                    drawn: None,
-                },
-            })
-        },
-    )
-    .map(drop)
-    .map_err(|error| match error {
-        thrum_asset_gpu::AwaitDrawnError::Deadline { .. } => {
-            format!("{error}; check the asset store and the cooker's output")
+pub(super) fn settle_frames(game: &mut SkyGame) -> Result<u32, String> {
+    let requested = std::env::var(SETTLE_VARIABLE).ok();
+    let frames = settle_choice(requested.as_deref(), game.builds_up_over_frames())?;
+    if frames == 0 {
+        game.sampling = super::SkySampling::Spatial;
+    }
+    Ok(frames)
+}
+
+/// The frames `requested` names, or the default for a scene that does or does not build up.
+fn settle_choice(requested: Option<&str>, temporal: bool) -> Result<u32, String> {
+    match requested {
+        None if temporal => Ok(SETTLE_FRAMES),
+        None => Ok(0),
+        Some(text) => text
+            .parse()
+            .ok()
+            .filter(|frames| *frames <= SETTLE_LIMIT)
+            .ok_or_else(|| {
+                format!(
+                    "THRUM_CAPTURE_SETTLE is {text:?}; name a number of frames from 0, one exact \
+                     frame, to {SETTLE_LIMIT}"
+                )
+            }),
+    }
+}
+
+/// What a capture reports about settling.
+pub(super) fn settled_frames(frames: u32) -> String {
+    match frames {
+        0 => "one exact frame".to_owned(),
+        1 => "settled for 1 frame".to_owned(),
+        frames => format!("settled for {frames} frames"),
+    }
+}
+
+/// The host of a sky scene drawn without a window.
+#[cfg(target_os = "macos")]
+pub(super) type Host = FrameHost<StillWorld, SkyScene>;
+
+/// Draws a scene for one picture: exact committed endpoints, or ordinary frames on a held clock
+/// that advance the scene's temporal history as the window's frames do.
+#[cfg(target_os = "macos")]
+pub(super) struct Still {
+    extent: [u32; 2],
+    settle: u32,
+    /// Where held frames are presented, in place of the window's drawable.
+    output: Option<wgpu::TextureView>,
+}
+
+#[cfg(target_os = "macos")]
+impl Still {
+    /// Prepare to draw at `extent`, settling for `settle` frames before each picture.
+    pub(super) fn new(device: &wgpu::Device, extent: [u32; 2], settle: u32) -> Self {
+        let output = (settle > 0).then(|| {
+            let [width, height] = extent;
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("sky capture output"),
+                    size: wgpu::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: OUTPUT_FORMAT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                })
+                .create_view(&wgpu::TextureViewDescriptor::default())
+        });
+        Self {
+            extent,
+            settle,
+            output,
         }
-        error => error.to_string(),
-    })
-}
+    }
 
-/// Draw the committed endpoint once and wait for the device to finish it, reading nothing back:
-/// a frame boundary at which a prepared material or reload installs.
-#[cfg(target_os = "macos")]
-pub(super) fn draw(
-    host: &mut thrum_render::runtime::FrameHost<super::StillWorld, super::SkyScene>,
-) -> Result<(), String> {
-    thrum_asset_gpu::draw_endpoint(host).map_err(|error| error.to_string())
+    /// The configuration of the host this draws.
+    pub(super) fn frame_config(&self) -> FrameConfig {
+        FrameConfig {
+            render_extent: self.extent,
+            surface: self.output.as_ref().map(|_| SurfaceProfile {
+                format: OUTPUT_FORMAT,
+                extent: self.extent,
+            }),
+        }
+    }
+
+    /// Held frames drawn before each picture; zero for exact endpoints.
+    pub(super) fn settle(&self) -> u32 {
+        self.settle
+    }
+
+    /// Draw one frame and wait for the device to finish it, reading nothing back: a frame
+    /// boundary at which uploads, a prepared material or a reload install.
+    pub(super) fn draw(&self, host: &mut Host) -> Result<(), String> {
+        self.draw_frame(host).map_err(|error| error.to_string())
+    }
+
+    fn draw_frame(&self, host: &mut Host) -> Result<(), AwaitDrawnError> {
+        let Some(view) = &self.output else {
+            return thrum_asset_gpu::draw_endpoint(host);
+        };
+        let deadline = Instant::now() + FRAME_WAIT;
+        loop {
+            let submitted = host
+                .drive(
+                    Duration::ZERO,
+                    Some(&SurfaceOutput {
+                        view,
+                        extent: self.extent,
+                    }),
+                )
+                .map_err(AwaitDrawnError::Frame)?
+                .submitted;
+            host.device_capabilities()
+                .site()
+                .poll(wgpu::PollType::Wait {
+                    submission_index: None,
+                    timeout: Some(FRAME_WAIT),
+                })
+                .map_err(|error| AwaitDrawnError::Device(format!("{error:?}")))?;
+            if submitted {
+                return Ok(());
+            }
+            if Instant::now() >= deadline {
+                return Err(AwaitDrawnError::Device(
+                    "a held frame was not submitted".to_owned(),
+                ));
+            }
+        }
+    }
+
+    /// Draw frames until the game's content is drawn, through the one content wait
+    /// ([`thrum_asset_gpu::await_content`]): its deadline and failure policy, with the
+    /// kit's composed [`ContentStatus`] as the probe. A game without content returns at once.
+    pub(super) fn wait_drawn(&self, game: &mut SkyGame, host: &mut Host) -> Result<(), String> {
+        thrum_asset_gpu::await_content(
+            thrum_asset_gpu::Drawn::Any,
+            || self.draw_frame(host),
+            || {
+                Ok(match game.poll_status() {
+                    // Nothing reports content, so there is nothing to wait for.
+                    None => thrum_asset_gpu::Progress::Drawn(0),
+                    Some(ContentStatus::Drawn(generation)) => {
+                        thrum_asset_gpu::Progress::Drawn(generation)
+                    }
+                    Some(ContentStatus::Failed(error)) => {
+                        thrum_asset_gpu::Progress::Failed(vec![error])
+                    }
+                    Some(ContentStatus::Loading) => thrum_asset_gpu::Progress::Waiting {
+                        staged: None,
+                        drawn: None,
+                    },
+                })
+            },
+        )
+        .map(drop)
+        .map_err(|error| match error {
+            AwaitDrawnError::Deadline { .. } => {
+                format!("{error}; check the asset store and the cooker's output")
+            }
+            error => error.to_string(),
+        })
+    }
+
+    /// The settled picture, or the exact committed endpoint.
+    pub(super) fn picture(&self, game: &SkyGame, host: &mut Host) -> Result<Vec<u8>, String> {
+        let drain = |host: &mut Host| {
+            game.drain_completed(host)
+                .map_err(|error| error.to_string())
+        };
+        if self.settle == 0 {
+            let pixels = host.capture_pixels().map_err(|error| error.to_string())?;
+            drain(host)?;
+            return Ok(pixels);
+        }
+        for _ in 1..self.settle {
+            self.draw(host)?;
+            drain(host)?;
+        }
+        let [width, height] = self.extent.map(u64::from);
+        host.enable_submitted_capture_with_limits(
+            1,
+            CaptureLimits {
+                staging_slots: 1,
+                cpu_buffers: 1,
+                // One padded staging copy and one packed image, four bytes a pixel each.
+                byte_allowance: 8 * (width + 64) * height,
+            },
+        )
+        .map_err(|error| error.to_string())?;
+        self.draw(host)?;
+        let deadline = Instant::now() + FRAME_WAIT;
+        let image = loop {
+            drain(host)?;
+            if let Some(image) = host
+                .try_submitted_image()
+                .map_err(|error| error.to_string())?
+            {
+                break image;
+            }
+            if Instant::now() >= deadline {
+                return Err("the settled frame's picture did not arrive".to_owned());
+            }
+            std::thread::yield_now();
+        };
+        host.disable_submitted_capture();
+        Ok(image.rgba)
+    }
 }
 
 /// Encode `pixels` and write them to `path`, creating its folder.
@@ -189,11 +374,7 @@ fn every_value_applied(path: &Path, report: &thrum_controls::FileReport) -> Resu
     clippy::print_stderr,
     reason = "the reload's outcome is reported to the person who asked for the capture"
 )]
-fn reload(
-    name: &str,
-    game: &mut SkyGame,
-    host: &mut thrum_render::runtime::FrameHost<super::StillWorld, super::SkyScene>,
-) -> Result<(), String> {
+fn reload(name: &str, game: &mut SkyGame, host: &mut Host, still: &Still) -> Result<(), String> {
     let deadline = Instant::now() + RELOAD_WAIT;
     let Some((reload, report)) = game.reload.as_mut() else {
         return Ok(());
@@ -201,7 +382,7 @@ fn reload(
     reload().map_err(|error| error.to_string())?;
     loop {
         // Each drawn frame is a boundary at which a prepared reload can draw.
-        draw(host)?;
+        still.draw(host)?;
         if let Some(first) = report().into_iter().next() {
             let line = first.map_err(|error| error.to_string())?;
             eprintln!("{name}: {line}");
@@ -398,7 +579,21 @@ mod tests {
 
     use thrum_controls::Controls;
 
-    use super::every_value_applied;
+    use super::{SETTLE_FRAMES, every_value_applied, settle_choice, settled_frames};
+
+    #[test]
+    fn a_capture_settles_only_a_scene_that_builds_up_unless_told_otherwise() {
+        assert_eq!(settle_choice(None, true), Ok(SETTLE_FRAMES));
+        assert_eq!(settle_choice(None, false), Ok(0));
+        assert_eq!(settle_choice(Some("0"), true), Ok(0));
+        assert_eq!(settle_choice(Some("12"), false), Ok(12));
+        for refused in ["", "-1", "many", "10001"] {
+            let error = settle_choice(Some(refused), true).expect_err(refused);
+            assert!(error.contains("from 0"), "{error}");
+        }
+        assert_eq!(settled_frames(0), "one exact frame");
+        assert_eq!(settled_frames(12), "settled for 12 frames");
+    }
 
     #[test]
     fn a_capture_refuses_a_parameter_file_with_a_refused_entry() {
