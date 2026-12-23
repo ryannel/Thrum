@@ -27,3 +27,14 @@
   finding or test names a pre-tone pass, and `after_opaque.rs` at the builder's tip `44f5c2675` still draws it on the display pass's input. Read in the code, not run.
   New: WP8 with items, after WP4, and WP9 as a heading for a lens that bends, grain and a game's own stage, which a game has now asked for.
   Both are later than the first release. No item of WP1 or any other work package changed.
+
+- 2026-12-23 Design review 3, Must Fix 1 (WP7.4, WP7.5 and WP4.5 asked the forest to pass beside Red Dead Redemption 2, which a curve, gloss, ground colour,
+  air or a meter can't achieve). WP7.4 and WP7.5 still ask for the whole look first. On a pick and on a drop, a fault as plain with all off is now named with its owner and fails nothing.
+  They fail a fault the landed changes cause or make plainer. WP4.5 has the same rule against its incident-meter pair, but shade left too dark to read still fails it, because opening that shade is the meter's job.
+  [The joint judgement](DESIGN.md#one-curve-for-every-display-wp7) and [the scene meter](DESIGN.md#the-scene-luminance-meter-wp4) hold the rule.
+- 2026-12-23 Design review 3, Must Fix 2 ("no darker" failed `LIGHTING` WP19 for doing its job). Question 2 of WP7.4 and WP7.5 now asks for no new flatness, no milky veil over near things and
+  no lost detail in shade. It names three meant changes: ground and leaves darker without their sheen, shade tinted by the ground, and paler far land. The last is `ATMOSPHERE` WP33's air, which "milkier" would have failed the same way.
+- 2026-12-23 Design review 3, suggestions, taken but for one part of 9. A tie between curves goes to the one ranked higher on the lake crossing. The white patch is cropped out of the ranked pictures. WP7.2 names the level where
+  the two displays may part, one stop above middle grey. The design's table names WP7.4's scenes and the hours each can show. WP4.5 no longer claims Chrome, which WP4.4 proves, and its open bank is "never darker".
+  The scene meter reads effects drawn before tone. The traced reflection view is noted beside WP8. The curve's owner is right in the older sections. The bloom section and cost row follow WP1's proposal and record. WP2.3 is at dusk, and WP3.3's path is the same at both rates.
+  Left: ruling 5 of track 14 in the module list, a shared file that ruling 3 for the first release already overrides. No item of WP1 or WP8 changed.

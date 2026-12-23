@@ -24,9 +24,9 @@ vignette; and scene-luminance eye adaptation for interior and exterior changes, 
 meter.
 
 **Decided: one new module, the camera chain.** The seven effects share one input, one place in the frame and
-one set of values a game gives for each picture. `APPLE-PRESENTATION` owns reconstruction, the exposure sample,
-the display's tone response and the governor and keeps them; its design is the frame contract's, and nothing
-here changes that contract. The chain sits between its reconstruction and its display.
+one set of values a game gives for each picture. `APPLE-PRESENTATION` owns reconstruction, the exposure sample
+and the governor and keeps them; its design is the frame contract's, and nothing here changes that contract. The
+display curve's text is this module's from [WP7](#one-curve-for-every-display-wp7) on. The chain sits between its reconstruction and its display.
 
 ## Purpose and scope
 
@@ -45,7 +45,8 @@ here changes that contract. The chain sits between its reconstruction and its di
 4. The scene-luminance meter (WP4).
 5. The grade, vignette and chromatic aberration (WP5).
 6. Quality settings, presets, the cost record and the public documentation (WP6).
-7. An effect drawn before tone in the same frame as bloom (WP8), then a game's own stage, a bent lens and grain (WP9).
+7. One display curve for every display, if its trial picks one, and the first release's picture changes judged together (WP7).
+8. An effect drawn before tone in the same frame as bloom (WP8), then a game's own stage, a bent lens and grain (WP9).
 
 **Not built**, with the reason:
 
@@ -55,7 +56,7 @@ here changes that contract. The chain sits between its reconstruction and its di
 - **Exposure from aperture and shutter.** The lens values shape blur and never brightness.
 - **Lens dirt, flares, sharpening and bokeh shapes.** Nobody asked. River Gun asked for a lens that bends, grain and a
   stage of its own on 22 December 2026, and [WP9](#what-a-game-draws-in-the-chain-wp8-and-wp9) takes them.
-- **Local tone mapping.** Not asked, and the display's operators are not this module's.
+- **Local tone mapping.** Not asked, and [WP7](#one-curve-for-every-display-wp7) says why it stays out of the first release.
 - **Camera effects on a 2D scene.** A 2D view publishes no depth or motion (C07), so it could take bloom, the
   grade and the lens stage only. `RENDER-2D`'s design already waits for a game to ask, and plans it on this
   chain when one does.
@@ -105,7 +106,8 @@ reconstruction (MetalFX or TAAU)  ->  scene-linear image at output extent, pre-e
      (WP9 adds the lens's bend with chromatic aberration, and grain after the grade)
 ```
 
-The scene-luminance meter reads the reconstructed image before step 1 and writes the next frame's exposure.
+The scene-luminance meter reads the image after step 0 and before step 1, and writes the next frame's exposure. An effect drawn before
+tone is therefore metered as part of the picture. The cut of the brightest share and the adaptation rates keep a short flash from dipping it.
 
 - **The order's reasons.** Blur before bloom, so a defocused or streaked highlight glows as it appears. The
   grade after everything that adds light, so the game's colour applies to the whole picture. Vignette and the
@@ -142,9 +144,10 @@ picture.
 ### Bloom (WP1)
 
 The image is filtered down through a chain of halving levels and back up, each upsample adding the level
-below it, and the picture is interpolated toward that bloom image by the intensity: an intensity of zero is
-the picture, and at every intensity the frame's summed light is the input's, so a uniform image comes through
-unchanged. No
+below it, with the wider levels weighted more so the glow is broad and soft. Each pixel then trades the light the chain took from it for
+the light the chain brings back, scaled by the intensity: an intensity of zero is the picture, and at every intensity the frame's summed
+light is the input's, so a uniform image comes through unchanged. What one texel can give the chain is rolled off toward a limit far above
+white before anything is averaged, so the Sun's disc does not become a solid plate and a highlight a few texels wide does not pulse. No
 threshold: energy spreads, and a surface at ordinary brightness gains a glow too faint to see. The filters are
 the 13-tap downsample and the tent upsample of Jimenez 2014. Bloom is mixed in pre-exposed scene-linear
 colour, so it follows exposure and EDR headroom with no rule of its own.
@@ -195,6 +198,10 @@ A third meter beside fixed gain and the incident meter, selected by the camera's
 
 The weather's overcast adaptation is the incident meter's and does not change.
 
+**In the forest (WP4.5)** the pair is the same walk on the incident meter alone. A fault as plain there, such as bare earth between tufts,
+is named with its owner and doesn't fail the meter. Shade too dark to read is the fault this meter is for, so it is never excused that way.
+WP4.4 proves the meter in Chrome, in the lighting example.
+
 ### The grade, vignette and chromatic aberration (WP5)
 
 These are text composed into the display pass ahead of its tone response, in this order: chromatic aberration
@@ -225,6 +232,8 @@ for an image the pass never declared. Any game's effect hits this, and so do wat
   are named. Every stage then treats it as part of the picture, so a bright flash blooms. It is drawn on the image it was
   declared on, which stops being the display pass's input once a stage is named.
 - **Why there.** Drawn after bloom, an effect would sit on the picture like the interface, and WP2 and WP3 would each move it.
+- **A second pass with the same fault.** The traced reflection view, a diagnostic, is declared on the reconstructed image and drawn on the
+  display pass's input too (`raytrace/hit_radiance.rs`, read and not run). The rule covers it too, so its fix belongs with the first.
 - **What it gives up.** Such an effect has no depth or motion of its own. Depth of field and motion blur use what lies behind it.
 
 **WP9, a heading.** Unity ships a lens that bends, film grain and a full-screen pass of a game's own. Unreal ships grain and
@@ -262,7 +271,9 @@ the meter are the game's picture and have no quality level. No level changes wha
 | The histogram and the adapted exposure | `POST-PROCESS`, kept with the exposure sample |
 | The exposure sample, its retention and reset | `APPLE-PRESENTATION` |
 | The grade's table | `POST-PROCESS` |
-| The display pass, the tone responses, EDR and encoding | As today (`APPLE-TILE`'s display, `APPLE-PRESENTATION`'s EDR); `POST-PROCESS` composes the lens stage's text ahead of the tone response by ruling 5 |
+| The display pass and encoding | `APPLE-TILE`; `POST-PROCESS` composes the lens stage's text ahead of the tone response by ruling 5 |
+| The headroom the display reports | `APPLE-PRESENTATION` |
+| The display curve's text | `POST-PROCESS` from WP7 on, by [ruling 3 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) |
 | The frame contract's depth and motion | `APPLE-PRESENTATION` |
 
 **Lifecycle.** A resize, an output scale change or a generation transition rebuilds the chain's images with the
@@ -277,11 +288,12 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 
 - **The family.** One curve with the headroom as an input. At a headroom of 1 its toe and middle follow today's filmic curve
   and its shoulder reaches further, so sunlit white lands near sRGB 225 to 240, judged by eye. With more headroom only the
-  shoulder moves up.
+  shoulder moves up. The shoulder starts no lower than one stop above middle grey, so up to there every display shows the same picture.
 - **One rule decides.** The trial puts today's two curves and three candidates over the four retained frames, offline. Each frame's five pictures are
   ranked whole and unlabelled, and a curve's place is the sum of its four ranks. A candidate is picked if its place is better than both of
   today's, it holds the bright cloud and the Sun's edge in the crossing at least as well as the better of those two, and it
-  puts the white patch near sRGB 225 to 240. If several qualify, the best place wins. If none does, a tie included, the curve is dropped.
+  puts the white patch near sRGB 225 to 240. If several qualify, the best place wins, and between two that share it, the one ranked
+  higher on the lake crossing. A candidate that only equals the better of today's two does not qualify. If none qualifies, the curve is dropped.
 
   | Outcome | What `main` holds | What is judged together |
   |---|---|---|
@@ -291,7 +303,8 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
   Both finish the work package, by [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release).
 - **What the trial's frames are.** The image the display pass reads, kept with the exposure it was drawn with. A capture of the brighter output already has
   today's curve in it and can't be used. The four scenes have no white wall, so each frame carries a flat patch at the brightness
-  of a surface of 0.8 that faces the metered light, which today's two curves show at 164 and 193.
+  of a surface of 0.8 that faces the metered light, which today's two curves show at 164 and 193. Those figures would tell a ranker which
+  curve is which, so the patch is cropped out of the pictures that are ranked, and read afterwards.
 - **The guard.** The `display_curve` cases hold today's filmic and neutral responses, and the new curve if it lands, to the same few
   properties, on the processor and through the display pass: a grey ramp that never turns, middle grey in one place, and nothing above the display's limit. Today's two
   have all three by their formulas. They are worth having after a drop too, because no test draws the filmic response on the
@@ -302,6 +315,23 @@ Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-
 - **The joint judgement.** Four changes move the balance of light and contrast: this one, `LIGHTING` WP19, and `ATMOSPHERE` WP33's two.
   Each can look right alone and wrong together, so WP7.4 shows those that landed together at 1440p and each one alone off, and WP7.5 looks in Chrome. A change that
   spoils the set returns to its owner before this work package closes. If that is the curve, it is taken out, which is a drop.
+- **What fails it, on a pick and on a drop.** A fault the landed changes cause or make plainer than it is with all of them off. Each scene is
+  still looked at whole first, beside Red Dead Redemption 2, so older faults are seen. One that is as plain with all off is named with
+  the module that owns it and fails nothing here. The forest walk has two known ones: bare earth between its tufts, which is content,
+  and near-black shade under an open sky, which is WP4's to fix.
+- **What the changes are meant to do**, and so is no loss: ground and leaves toward the Sun are darker where their sheen is gone and
+  show more of their own colour (`LIGHTING` WP19), shade is tinted by the ground, and far land is paler in the air the trial chose (`ATMOSPHERE` WP33).
+  A loss is a scene gone flat, a milky veil over near things, or shade that no longer shows detail it had.
+- **The scenes, and the hours each can show.**
+
+  | Scene | What draws it | Hours |
+  |---|---|---|
+  | The forest walk | The walk of `VEGETATION` WP20 | Noon, low Sun and dusk |
+  | The river bend | The river walk of `BENCHMARKS` WP9 | Noon, low Sun and dusk |
+  | The lake at first light | The `crossing` passage with its weather off, the one view here that shows a new scene's air over kilometres | Its own: early morning, the Sun 16° up |
+  | The launches in mist, "the crossing" | `crossing.pair` | The same |
+  | The launches in rain | `tower.pair` | Its own: mid-afternoon, the Sun 31° up |
+
 - **Compared.** Unreal's ACES-derived output transforms and Unity's neutral and ACES modes switch curve by display. Gran Turismo's published
   curve takes the peak as a parameter, which is the shape wanted here. Local tone mapping was rejected for this release: it can hide
   the lighting errors the other three changes fix.
@@ -326,9 +356,9 @@ absent test compares bytes.
 
 ## Cost account
 
-| Stage | Where it is paid | First estimate, to be measured |
+| Stage | Where it is paid | First estimate, or what its record shows |
 |---|---|---|
-| Bloom | A chain of about six halving levels: a third more pixels than the output in total, at 13 and 9 reads each | Under a millisecond at 1920 × 1080 on this Mac |
+| Bloom | A chain of halving levels: a third more pixels than the output in total, at 36 reads in the first pass and 13 and 9 in the rest | About 1 to 2 ms at 1920 × 1080 and 2 to 5 ms at the full screen, in WP1's record under load |
 | Depth of field | A half-extent gather of tens of reads a pixel, and a full-extent lay-back | The largest stage; the level sets it |
 | Motion blur | A tile reduction and a full-extent gather of about ten reads a pixel | Second largest |
 | The meter | One reduction and a 64-bin histogram a frame | Negligible |
