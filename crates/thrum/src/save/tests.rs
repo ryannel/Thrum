@@ -128,3 +128,61 @@ fn a_slot_written_before_this_identity_still_opens() {
         Loaded::Failed(_)
     ));
 }
+
+/// Types as a game declared them when it wrote `BEFORE`. That identity covered their module, comments and
+/// visibility, so none of it can be edited.
+mod before {
+    use super::super::SlotBytes;
+    use crate::{content::Catalog, prelude::*};
+
+    /// One lap.
+    #[derive(Data, Default)]
+    struct Lap {
+        /// How long it took.
+        pub time: Num,
+        pub(crate) by: Option<(u8, [i16; 3])>,
+    }
+
+    /// What the player won.
+    #[derive(Data, Default)]
+    enum Medal {
+        #[default]
+        None,
+        /// Over this many laps.
+        Silver {
+            laps: u32,
+        },
+        Gold(u8, List<Lap, 2>),
+    }
+
+    /// The whole save.
+    #[derive(Save, Default)]
+    #[save(version = 3, max_kib = 4)]
+    struct Best {
+        /// The fastest first.
+        laps: List<Lap, 4>,
+        pub medal: Medal,
+        r#type: u32,
+    }
+
+    /// A slot written by commit 66ff512f3, the last before a save was known by its fields' names and types.
+    const BEFORE: &[u8] = b"THRUMSV1\
+        \x03\x00\x00\x00\x8d\x02\x01\x1a\x3f\x24\xb2\xdb\x09\xa2\x91\x06\
+        \x21\x51\xa3\xc9\x47\x73\xc8\x24\xc9\x9c\xa0\x03\x01\x00\x00\x00\
+        \x00\x00\x00\x00\x00\x00\xfc\x41\x01\x03\x01\x00\xfe\xff\x03\x00\
+        \x02\x00\x00\x00\x04\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\
+        \x00\x00\x4d\x00\x00\x00";
+
+    #[test]
+    fn a_slot_an_earlier_thrum_wrote_still_opens() {
+        let old = SlotBytes(BEFORE.to_vec());
+        assert!(old.is_former::<Best>());
+        let Loaded::Ready(best) = old.read::<Best>(&Catalog::default()) else {
+            panic!("{:?}", old.read::<Best>(&Catalog::default()));
+        };
+        assert_eq!(best.laps[0].time, num(31.5));
+        assert_eq!(best.laps[0].by, Some((3, [1, -2, 3])));
+        assert!(matches!(&best.medal, Medal::Gold(4, laps) if laps.len() == 1));
+        assert_eq!(best.r#type, 77);
+    }
+}
