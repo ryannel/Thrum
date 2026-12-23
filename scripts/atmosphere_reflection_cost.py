@@ -1,7 +1,7 @@
 """Compare the two sky reflection filters on matched full refreshes of the valley route on Metal.
 
     python3 scripts/atmosphere_reflection_cost.py build OUTPUT    # outside the locks
-    python3 scripts/atmosphere_reflection_cost.py measure OUTPUT  # under `lock quiet`
+    python3 scripts/atmosphere_reflection_cost.py measure OUTPUT [clear|overlay]  # under `lock quiet`
 
 Each sky runs the same submissions four times, original filter first and then chain first.
 Level 0's pass also builds the chain, so every pass the chain adds is in the summed levels.
@@ -71,9 +71,9 @@ def medians(rows):
     return result
 
 
-def measure(output):
+def measure(output, *skies):
     report = {**json.loads((output / "build.json").read_text()), "unit": "ms, median over matched refreshes", "skies": {}}
-    for sky in SKIES:
+    for sky in skies or SKIES:
         report["skies"][sky] = {}
         for order, arms in ORDERS.items():
             rows = {arm: take(output, f"{sky}-{order.replace(' ', '-')}-{arm}", arm, sky) for arm in arms}
@@ -91,4 +91,4 @@ def measure(output):
 
 
 if __name__ == "__main__":
-    {"build": build, "measure": measure}[sys.argv[1]](Path(sys.argv[2]).resolve())
+    {"build": build, "measure": measure}[sys.argv[1]](Path(sys.argv[2]).resolve(), *sys.argv[3:])

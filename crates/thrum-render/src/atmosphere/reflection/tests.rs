@@ -456,6 +456,10 @@ pub(in crate::atmosphere) fn probe_groups() -> Vec<Vec<[f32; 3]>> {
     groups
 }
 
+#[expect(
+    clippy::print_stderr,
+    reason = "the closed-form test records each filter's largest difference for review"
+)]
 fn check_analytic_cube(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
