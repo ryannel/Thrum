@@ -4514,6 +4514,7 @@ thrum-render	timing::tests::pass_ownership_discarded_batch_retired_device_and_un
 thrum-render	timing::tests::pass_ownership_fused_shadow_horizon_ambient_secondary_and_inline_sky_match_actual_participants	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 thrum-render	timing::tests::pass_ownership_leaves_the_compiled_graph_unchanged_and_follows_the_recorded_scene	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/timing/tests.rs
 xtask::bin/xtask	check_schedule::tests::windows_type_check_is_scheduled_with_the_cargo_metadata_writers	cpu	workspace	tools/xtask/src/check_schedule/tests.rs
+xtask::bin/xtask	cross_target::tests::a_compiler_cache_runs_rustc_and_never_the_stand_in_c_compiler	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_replace_only_a_missing_or_changed_entry	cpu	workspace	tools/xtask/src/cross_target/tests.rs
