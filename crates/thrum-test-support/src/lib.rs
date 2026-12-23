@@ -89,7 +89,7 @@ fn check_gpu_admission_allowed(test: &str, site: &str) {
         let listing = listing(
             named("NEXTEST_BINARY_ID"),
             named("NEXTEST_TEST_NAME"),
-            named("THRUM_TEST_CONFIGURATION"),
+            named("THRUM_TEST_CONFIGURATION").as_deref(),
         );
         panic!(
             "thrum-cpu-only-gpu-attempt: {test}: attempted GPU device acquisition via {site} in a \
@@ -100,7 +100,7 @@ fn check_gpu_admission_allowed(test: &str, site: &str) {
 
 /// How to list the running test as one that needs a GPU, from what cargo-nextest and `./dev` say
 /// about it.
-fn listing(binary: Option<String>, case: Option<String>, build: Option<String>) -> String {
+fn listing(binary: Option<String>, case: Option<String>, build: Option<&str>) -> String {
     let (Some(binary), Some(case)) = (binary, case) else {
         return "A test that needs a GPU has a line in .config/device-tests.tsv; ./dev quick prints the \
                 command that adds it"
@@ -109,7 +109,6 @@ fn listing(binary: Option<String>, case: Option<String>, build: Option<String>) 
     // One build may have the features of several packages' lines, `feature:<package>:<features>` each.
     let package = binary.split("::").next();
     let build = build
-        .as_deref()
         .and_then(|builds| {
             builds
                 .split(' ')
