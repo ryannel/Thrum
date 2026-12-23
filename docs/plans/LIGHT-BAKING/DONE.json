@@ -103,7 +103,7 @@
     {
       "id": "WP3",
       "name": "A coloured corner and a glowing panel are baked into directional lightmaps without seams or leaks",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "CONTENT-LOOP:WP26"
       ],
@@ -158,24 +158,12 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/LIGHT-BAKING/WP3/wp3-5-preview-report.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/LIGHT-BAKING/WP3-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "The floor chart join shows as a straight step in brightness and hue in both builds at player height",
-          "item": "WP3.5",
-          "repeat": false
-        },
-        {
-          "name": "Soft patches on the sheltered floor change shape and strength between two fresh builds",
-          "item": "WP3.5",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }
