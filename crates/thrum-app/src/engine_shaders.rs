@@ -36,7 +36,7 @@ pub(crate) fn files(own: &[PathBuf]) -> impl Iterator<Item = (PathBuf, Kinds)> +
 fn hurry() {
     if class() < INTERACTIVE {
         // Refused, the save only takes longer.
-        let _ = set_class(INTERACTIVE);
+        drop(set_class(INTERACTIVE));
     }
 }
 
