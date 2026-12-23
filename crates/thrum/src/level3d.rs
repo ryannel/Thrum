@@ -199,19 +199,23 @@ impl Recipe {
             }
         };
         let mut pieces: Vec<Option<Piece>> = self.pieces.iter().cloned().map(Some).collect();
+        // An earlier save may have put new pieces after ones that the code makes later, so the search
+        // goes on from the last find and then round from the start.
+        let mut matched = vec![false; pieces.len()];
         let mut next = 0;
         for (index, piece) in old.iter().enumerate() {
-            let standing = |at: &usize| same(&self.pieces[*at], piece);
-            let Some(at) = (next..pieces.len()).find(standing) else {
+            let standing = |at: &usize| !matched[*at] && same(&self.pieces[*at], piece);
+            let Some(at) = (next..pieces.len()).chain(0..next).find(standing) else {
                 continue;
             };
+            matched[at] = true;
             next = at + 1;
             pieces[at] = became(index).map(|became| Piece {
                 id: self.pieces[at].id,
                 solid: became.solid.clone(),
             });
         }
-        let another = next == 0 && !old.is_empty() && !self.pieces.is_empty();
+        let another = !old.is_empty() && !matched.is_empty() && !matched.contains(&true);
         if another {
             return None;
         }

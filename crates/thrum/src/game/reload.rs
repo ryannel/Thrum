@@ -869,6 +869,42 @@ mod level_tests {
     }
 
     #[test]
+    fn a_piece_changes_after_others_were_put_in_before_it() -> Result {
+        /// Balls up in the air, and then two posts.
+        fn posts(color: Color, balls: i32) -> Game {
+            Game::new("Yard").scene(move |scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.on_enter(move |mut level: LevelMut3d<'_>| {
+                    for x in 0..balls {
+                        level.place(Model::sphere(1), vec3(x, 9, 0));
+                    }
+                    for x in 0..2 {
+                        level.add(
+                            Model::cuboid(1, 2, 1).material(color),
+                            vec3(x * 4, 0, 0),
+                            SOLID,
+                        );
+                    }
+                });
+            })
+        }
+        let mut game = posts(Color::WHITE, 0).test()?;
+        for (color, balls) in [(Color::WHITE, 5), (Color::RED, 0), (Color::RED, 1)] {
+            let handoff = game.take_code_handoff()?;
+            game = posts(color, balls).start_for_reload(handoff)?.0;
+            let solids = |game: &crate::TestGame| {
+                let recipe = &game.authority.state.level3d.recipe;
+                let drawn = recipe.drawn().map(|(_, drawn)| format!("{drawn:?}"));
+                let mut drawn: Vec<_> = drawn.collect();
+                drawn.sort();
+                drawn
+            };
+            assert_eq!(solids(&game), solids(&posts(color, balls).test()?));
+        }
+        Ok(())
+    }
+
+    #[test]
     fn a_saved_level_leaves_one_that_a_rule_has_loaded_alone() -> Result {
         let mut game = yard(Color::WHITE, &[1, 2]).test()?;
         game.run(|mut level: LevelMut3d<'_>| {

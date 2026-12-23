@@ -386,7 +386,8 @@ impl Promotion {
             reply["step_ms"]["rustc_ms"] = rustc.into();
             reply["step_ms"]["link_ms"] = link.into();
         }
-        if let Some(message) = outcome["diagnostic"].as_str() {
+        let said = [&outcome["diagnostic"], &outcome["restart_warning"]];
+        if let Some(message) = said.into_iter().find_map(Value::as_str) {
             reply["reason"] = message.into();
         }
         if !outcome.is_null() {
@@ -560,8 +561,28 @@ impl AgentGame {
 
 #[cfg(test)]
 mod tests {
-    use super::refusal;
+    use super::{Promotion, refusal};
     use serde_json::json;
+    use std::time::Instant;
+
+    #[test]
+    fn a_kept_world_says_what_of_the_save_was_refused() {
+        let warning = "the level stands as it was: T0607";
+        let promotion = Promotion {
+            reply: json!({"kept_world": true, "diagnostic": null, "restart_warning": warning}),
+            units: Vec::new(),
+            direct: None,
+            check_ms: 0.0,
+            compile_ms: 0.0,
+            clippy: 0,
+            handoff: Instant::now(),
+        };
+        let said = promotion.result(&json!({}), Instant::now(), 0.0, &["code"]);
+        assert_eq!(
+            (&said["world"], &said["reason"]),
+            (&json!("kept"), &json!(warning))
+        );
+    }
 
     #[test]
     fn reload_keeps_compiler_findings_addressable() {
