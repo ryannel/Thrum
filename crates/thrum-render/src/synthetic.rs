@@ -113,7 +113,7 @@ pub use crate::apple_tile::{
 pub use native_witness::{NativeWitness, NativeWitnessReport};
 pub use readback::{CaptureSource, PixelReadback};
 pub use temporal::TEMPORAL_WITNESS_JSON;
-pub use view::Reconstruction;
+pub use view::{JITTER_FRAMES, Reconstruction};
 
 pub(crate) use air_shadow::AIR_SHADOW_PASS;
 

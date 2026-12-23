@@ -172,6 +172,11 @@ every capture, and `game.observe_look()` returns it:
 thrum-starter: reconstruction MetalFX, occlusion screen-space, bounced light probes, reflections screen-space, bloom on; AppleTile recipe
 ```
 
+Probes need hardware rays, which Chrome does not offer yet. On a Mac they also need every part of the scene to give
+the rays its geometry: cooked meshes, water and clouds do, while a custom contribution such as the mirror pool in
+`examples/clearing` does not unless it implements `supports_candidate_preparation`. The printed line then names the
+reason, as in `bounced light screen-space (no probes: RayStructure(UnsupportedContribution))`.
+
 At night the sky is black unless the scene asks for `.with_nightglow()`, which opens the exposure to starlight and
 so over-exposes anything a lamp lights.
 
@@ -242,7 +247,8 @@ THRUM_ASSET_STORE=target/scenes/thrum-starter/store THRUM_PARAMS=examples/starte
 
 Anti-aliasing, occlusion, bounced light and reflections build up over frames, so a scene that uses any of them is
 drawn on a held clock until it settles, and the capture says so: `wrote tmp/starter.png (1600x900, settled for 80
-frames)`. `THRUM_CAPTURE_SETTLE=<n>` chooses the number, and `THRUM_CAPTURE_SETTLE=0` writes one exact frame with no
+frames)`. Each still starts from no history, so a still scene gives the same bytes however long it took to load.
+`THRUM_CAPTURE_SETTLE=<n>` chooses the number, and `THRUM_CAPTURE_SETTLE=0` writes one exact frame with no
 history, for a byte comparison.
 
 Run `./dev starter` (or `./dev scene` for your scene) once first, so the binary and the store exist. The PNG is

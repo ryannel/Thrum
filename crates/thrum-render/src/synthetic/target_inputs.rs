@@ -235,7 +235,7 @@ impl PreparedSynthetic {
         }
         if let Some(view) = self.pending_view.take() {
             self.view_sample = view;
-            self.jitter_phase = (self.jitter_phase + 1) % 32;
+            self.jitter_phase = (self.jitter_phase + 1) % super::view::JITTER_FRAMES;
             self.history.submitted();
             if let Some(soft) = self.soft_sun.as_mut() {
                 soft.submitted();

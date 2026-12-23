@@ -7,6 +7,7 @@
 use std::path::Path;
 #[cfg(target_os = "macos")]
 use std::{
+    cell::Cell,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -21,7 +22,7 @@ use thrum_render::{
     },
     present::SurfaceProfile,
     runtime::{CaptureLimits, FrameConfig, FrameHost, SurfaceOutput},
-    synthetic::OUTPUT_FORMAT,
+    synthetic::{JITTER_FRAMES, OUTPUT_FORMAT},
 };
 
 #[cfg(target_os = "macos")]
@@ -33,9 +34,10 @@ use crate::Config;
 /// picture. `0` captures one exact frame, with no temporal reconstruction or history.
 #[cfg(target_os = "macos")]
 pub(super) const SETTLE_VARIABLE: &str = "THRUM_CAPTURE_SETTLE";
-/// Frames a scene with temporal features is held for: two and a half full jitter sequences. The
-/// lit courtyard's probes, reflections and occlusion are then within 1.3 display codes, on
-/// average, of the same view 600 frames in.
+/// Frames a scene with temporal features is held for: two and a half full jitter sequences. From
+/// noon to dusk, 99.9% of the 16-pixel tiles of the starter with its wall in shade are then within
+/// 7 display codes of the same view after 624 frames, and no tile is more than 9 away. Holding it
+/// for twice as long gains almost nothing.
 pub(super) const SETTLE_FRAMES: u32 = 80;
 /// The most frames an override may ask for.
 const SETTLE_LIMIT: u32 = 10_000;
@@ -165,6 +167,8 @@ pub(super) type Host = FrameHost<StillWorld, SkyScene>;
 pub(super) struct Still {
     extent: [u32; 2],
     settle: u32,
+    /// Frames submitted so far, which is where the sub-pixel sample positions have got to.
+    submitted: Cell<u32>,
     /// Where held frames are presented, in place of the window's drawable.
     output: Option<wgpu::TextureView>,
 }
@@ -195,6 +199,7 @@ impl Still {
         Self {
             extent,
             settle,
+            submitted: Cell::new(0),
             output,
         }
     }
@@ -245,6 +250,7 @@ impl Still {
                 })
                 .map_err(|error| AwaitDrawnError::Device(format!("{error:?}")))?;
             if submitted {
+                self.submitted.set(self.submitted.get().wrapping_add(1));
                 return Ok(());
             }
             if Instant::now() >= deadline {
@@ -299,6 +305,13 @@ impl Still {
             drain(host)?;
             return Ok(pixels);
         }
+        // Start every picture at the first sample position with no history, so it does not
+        // depend on what was drawn, or for how many frames, while the content loaded.
+        while !self.submitted.get().is_multiple_of(JITTER_FRAMES) {
+            self.draw(host)?;
+            drain(host)?;
+        }
+        host.invalidate_history();
         for _ in 1..self.settle {
             self.draw(host)?;
             drain(host)?;

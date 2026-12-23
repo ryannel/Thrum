@@ -681,7 +681,7 @@ impl SyntheticView {
     }
 
     /// Select jittered rasterization for a temporal consumer or explicit jitter witness.
-    /// The host advances the 32-phase sequence only after submission.
+    /// The host advances the [`JITTER_FRAMES`] sequence only after submission.
     #[must_use]
     pub fn with_jitter_phase(self, phase: u32, extent: [u32; 2]) -> Self {
         let mut view = self.at_jitter_phase(phase, extent);
@@ -710,7 +710,7 @@ impl SyntheticView {
     }
 
     pub(super) fn at_jitter_phase(mut self, phase: u32, extent: [u32; 2]) -> Self {
-        self.jitter_sample = Some((phase % 32, extent.map(|axis| axis.max(1))));
+        self.jitter_sample = Some((phase % JITTER_FRAMES, extent.map(|axis| axis.max(1))));
         self
     }
 
@@ -818,6 +818,9 @@ impl SyntheticView {
     }
 }
 
+/// Frames in one full sequence of sub-pixel sample positions.
+pub const JITTER_FRAMES: u32 = 32;
+
 /// Samples 1..=32: index zero would introduce a corner sample and is never used.
 fn halton_jitter(phase: u32) -> [f32; 2] {
     fn radical_inverse(mut index: u32, base: u32) -> f32 {
@@ -830,7 +833,7 @@ fn halton_jitter(phase: u32) -> [f32; 2] {
         }
         value - 0.5
     }
-    let index = phase % 32 + 1;
+    let index = phase % JITTER_FRAMES + 1;
     [radical_inverse(index, 2), radical_inverse(index, 3)]
 }
 
