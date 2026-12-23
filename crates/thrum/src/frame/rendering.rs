@@ -225,18 +225,23 @@ impl Look {
         self
     }
 
-    /// Make every picture brighter or darker than the eye would have it, in stops. One stop up is
-    /// twice the light.
+    /// Make every picture brighter or darker than the eye would have it, in stops, by at most 8
+    /// either way. One stop up is twice the light.
     ///
     /// ```
     /// let _gloomy = thrum::Look::standard().exposure(-1.0);
     /// ```
     #[must_use]
     pub const fn exposure(mut self, stops: f32) -> Self {
-        self.exposure = if stops > -8.0 && stops < 8.0 {
-            stops
-        } else {
+        // A `const fn` has no `clamp`; a value that is not a number reads as none.
+        self.exposure = if stops > 8.0 {
+            8.0
+        } else if stops < -8.0 {
+            -8.0
+        } else if stops.is_nan() {
             0.0
+        } else {
+            stops
         };
         self
     }
