@@ -1,6 +1,6 @@
 # Thrum
 
-> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood at the commit the tool was built from.
+> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood at the commit the tool was built from.
 
 ## Chapters
 
@@ -13,6 +13,7 @@
 - [Make things from prefabs](prefabs.md): Prefabs, variants, families of parts, spawning, attaching and despawning.
 - [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
 - [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
+- [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
 - [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.

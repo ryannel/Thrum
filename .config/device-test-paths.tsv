@@ -88,6 +88,7 @@ scripts/render2d_edr.py	module proof	Native extended-range sprite qualification
 scripts/render2d_sim.py	simulator proof	iOS sprite qualification
 scripts/review_interface_menu.py	module proof	T2 rendered Mac menu interaction
 scripts/run_v1_showcase.py	module proof	Native, simulator and browser render witnesses including ignored reconstruction cases
+scripts/sdk_scene3d.py	module proof	The public SDK's 3D scene on Metal and Chrome
 scripts/session_windowed.py	module proof	Native and browser game render endpoints
 scripts/showcase_cost_capture.py	module proof	Native showcase render timing
 scripts/showcase_frames.py	native-motion	Native renderer captures

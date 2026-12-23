@@ -1,0 +1,171 @@
+//! The 3D half of the drawing proof: the play host draws a 3D scene of the public SDK in
+//! submitted Metal pixels, shows a late look and a frame function's change in the very next
+//! picture, runs its frame functions once for each picture and keeps its world and view through
+//! a reload.
+use std::{
+    fmt::Write as _,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering::Relaxed},
+    },
+    time::Duration,
+};
+
+use thrum_app::offscreen::Offscreen;
+use thrum_render::capabilities::OpenedDevice;
+
+#[cfg(feature = "dev")]
+use super::super::install_program;
+use super::{
+    super::{super::super::assets::Assets, Hosted, sprite_looks_tests::readback},
+    Image, Outcome,
+};
+use crate::{TestGame, prelude::*};
+
+const EXTENT: [u32; 2] = [320, 180];
+
+#[derive(Component)]
+struct Post;
+
+/// What the screen does, set from outside between pictures.
+#[derive(Clone, Default)]
+struct Screenplay {
+    pictures: Arc<AtomicU32>,
+    act: Arc<AtomicU32>,
+}
+
+const PLAIN: u32 = 0;
+const HIDDEN: u32 = 1;
+const GLOWING: u32 = 2;
+
+fn game(play: &Screenplay, capacity: u32) -> Game {
+    let play = play.clone();
+    Game::new("Solids")
+        .max_entities(capacity)
+        .tick_rate(10)
+        .scene(move |scene: &mut Scene| {
+            let play = play.clone();
+            scene.sky(Sky::clear().sun(50.0, 160.0));
+            scene.ground(Ground::flat().material(Color::GREEN));
+            scene.camera(Camera3d::looking_at([0.0, 2.0, 8.0], [0.0, 1.0, 0.0]).fov(40.0));
+            scene.each_frame(
+                move |posts: Query<'_, Entity, With<Post>>, mut shown: Shown<'_, Model>| {
+                    play.pictures.fetch_add(1, Relaxed);
+                    for post in &posts {
+                        let mut post = shown.of(post);
+                        match play.act.load(Relaxed) {
+                            HIDDEN => post.hide(),
+                            GLOWING => post.material(Material::glowing(Color::RED)),
+                            _ => {}
+                        }
+                    }
+                },
+            );
+        })
+}
+
+type Host = Offscreen<Hosted>;
+
+fn open(game: TestGame, device: &OpenedDevice) -> Outcome<Host> {
+    Ok(Offscreen::new(
+        Hosted::new(game, Assets::default(), None)?,
+        &device.device,
+        &device.capabilities,
+        &device.queue,
+        EXTENT,
+    )?)
+}
+
+/// Draw one picture and read it back.
+fn picture(host: &mut Host, millis: u64, output: &std::path::Path, name: &str) -> Outcome<Image> {
+    assert!(host.step_at(Duration::from_millis(millis))?.submitted);
+    let submitted = readback(host)?;
+    let path = output.join(format!("solids_{name}.png"));
+    image::save_buffer(
+        path,
+        &submitted.rgba,
+        EXTENT[0],
+        EXTENT[1],
+        image::ColorType::Rgba8,
+    )?;
+    Ok(Image {
+        extent: EXTENT,
+        rgba: submitted.rgba,
+    })
+}
+
+fn spawn(host: &mut Host, what: impl Spawn) -> Outcome {
+    let source = host.host().source();
+    source.game.borrow_mut().spawn(what)?;
+    Ok(())
+}
+
+/// Which of red, green and blue a pixel is, when one stands clear of the others.
+fn hue([r, g, b]: [u8; 3]) -> &'static str {
+    let clear = |a: u8, b: u8, c: u8| a > 60 && f32::from(a) > 1.4 * f32::from(b.max(c));
+    if clear(r, g, b) {
+        "red"
+    } else if clear(g, r, b) {
+        "green"
+    } else if clear(b, r, g) {
+        "blue"
+    } else {
+        "none"
+    }
+}
+
+/// The middle of the picture, where the late post stands.
+const POST: [u32; 2] = [160, 92];
+
+pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut String) -> Outcome {
+    let play = Screenplay::default();
+    let pictures = || play.pictures.load(Relaxed);
+    let mut host = open(game(&play, 64).test()?, device)?;
+    assert_eq!(pictures(), 0, "preparing a window draws no picture");
+    host.enable_capture(1)?;
+    let at_post = |image: &Image| image.px(POST[0], POST[1]);
+
+    let empty = picture(&mut host, 100, output, "empty")?;
+    assert_eq!(pictures(), 1, "one picture runs the frame functions once");
+    drop(host.host().device_prepare_inputs()?);
+    assert_eq!(pictures(), 1, "a replacement device draws no picture");
+    assert_eq!(hue(at_post(&empty)), "green", "{:?}", at_post(&empty));
+
+    // A colour, shape and material no picture has shown, first spawned late.
+    let post = Model::cuboid(1.2, 2, 1.2)
+        .standing()
+        .material(Material::matte(Color::BLUE));
+    spawn(&mut host, (Transform3d::ORIGIN, Post, post))?;
+    let late = picture(&mut host, 200, output, "late")?;
+    assert_eq!(hue(at_post(&late)), "blue", "{:?}", at_post(&late));
+    let sky = late.px(160, 6);
+    assert!(sky[2] > sky[0] && sky[2] > 90, "the sky is blue: {sky:?}");
+
+    // The next pictures fall within the same tick: only the screen changes.
+    play.act.store(GLOWING, Relaxed);
+    let glowing = picture(&mut host, 220, output, "glowing")?;
+    assert_eq!(hue(at_post(&glowing)), "red", "{:?}", at_post(&glowing));
+    play.act.store(HIDDEN, Relaxed);
+    let hidden = picture(&mut host, 240, output, "hidden")?;
+    assert_eq!(hue(at_post(&hidden)), "green", "{:?}", at_post(&hidden));
+    play.act.store(PLAIN, Relaxed);
+    let again = picture(&mut host, 260, output, "again")?;
+    assert_eq!(hue(at_post(&again)), "blue", "{:?}", at_post(&again));
+    assert_eq!(pictures(), 5);
+
+    #[cfg(feature = "dev")]
+    {
+        let reloaded = game(&play, 128).test()?;
+        install_program(host.host_mut(), reloaded, Assets::default(), false)?;
+        assert_eq!(pictures(), 5, "a reload draws no picture of its own");
+        spawn(&mut host, (Transform3d::ORIGIN, Post, post))?;
+        let after = picture(&mut host, 400, output, "reloaded")?;
+        assert_eq!(hue(at_post(&after)), "blue", "{:?}", at_post(&after));
+        assert_eq!(pictures(), 6);
+    }
+    writeln!(
+        log,
+        "3D solids: late look, screen looks, one frame pass a picture OK"
+    )?;
+    Ok(())
+}

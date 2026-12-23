@@ -8,6 +8,8 @@ use std::sync::Arc;
 use thrum_app::{GameError, Gpu, device_picture};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
+    abi::AbiError,
+    error::RenderError,
     extract::SourceTick,
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
 };
@@ -28,6 +30,20 @@ pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
     }
 }
 
+/// Name the limit a game can lower when its rows are more than the device holds.
+pub(super) fn too_large(limit: u32, error: FrameError) -> GameError {
+    let FrameError::Render(RenderError::Abi(AbiError::TableCapacity)) = error else {
+        return error.into();
+    };
+    let refused = crate::Error::refused(
+        "T0217",
+        "Game::max_entities",
+        format!("this device cannot hold the models of {limit} entities at once"),
+        "Lower the number given to Game::max_entities.",
+    );
+    GameError::Rejected(refused.to_string())
+}
+
 /// Prepare the window of a 3D game.
 pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     gpu: Gpu<'_>,
@@ -37,6 +53,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
 ) -> Result<FrameHost<World, V>, GameError> {
     let solids = source.solids()?;
     let picture = solids.picture();
+    let limit = solids.limit();
     let scene = solids.scene().map_err(FrameError::Render)?;
     let mut host = FrameHost::new_preparing(
         gpu.capabilities,
@@ -47,7 +64,8 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
         scene,
         device_picture::FALLBACK_EXPOSURE,
     )
-    .await?;
+    .await
+    .map_err(|error| too_large(limit, error))?;
     picture.govern(&mut host)?;
     Ok(host)
 }
@@ -139,5 +157,20 @@ impl Source {
     /// prepared.
     pub(super) fn view3d(&self, extent: [u32; 2]) -> Result<SceneFrame, FrameError> {
         self.solids()?.frame(&self.game.borrow_mut(), extent)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_table_the_device_cannot_hold_names_the_limit_to_lower() {
+        let full = || FrameError::Render(RenderError::Abi(AbiError::TableCapacity));
+        let said = too_large(900_000, full()).to_string();
+        assert!(said.contains("T0217") && said.contains("900000"), "{said}");
+        assert!(said.contains("Game::max_entities"), "{said}");
+        let other = too_large(9, FrameError::InvalidState("busy")).to_string();
+        assert!(other.contains("busy"), "{other}");
     }
 }

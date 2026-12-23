@@ -28,6 +28,9 @@ mod rules;
 mod proof;
 
 #[cfg(target_os = "macos")]
+mod solids;
+
+#[cfg(target_os = "macos")]
 use proof::{
     AMBIENT, DENSITY, DISCS, EXTENT, GLOW_RECT, INK, LAYER1, LINE30_A, LINE30_B, LINE30_WIDTH,
     LIT_BG, LIT_RECT, POLYLINE, RECT_COLOR, RING_AT, RING_RADIUS, RING_WIDTH,
@@ -799,6 +802,7 @@ fn draw_shapes_on_metal() -> Outcome {
     check_distance_zoom_out(&device, &output, &mut log)?;
     #[cfg(feature = "dev")]
     check_live_reload(&device, &output, &mut log)?;
+    solids::check(&device, &output, &mut log)?;
     print!("{log}");
     std::fs::write(output.join("readings.txt"), &log)?;
     Ok(())

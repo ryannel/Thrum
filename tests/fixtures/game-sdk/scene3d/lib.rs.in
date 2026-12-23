@@ -1,0 +1,21 @@
+mod rules;
+
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    Game::new("Yard").add(rules_module!(crate::rules)).tick_rate(30).scene((rules::yard, screen))
+}
+
+fn screen(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(45.0, 160.0));
+    scene.ground(Ground::flat().material(Color::GREEN));
+    scene.camera(Camera3d::following_my_character().offset(0.0, 3.0, 9.0).fov(40.0));
+    scene.each_frame(lift);
+}
+
+/// The post stands a metre higher on the screen than in the world.
+fn lift(posts: Query<Entity, With<rules::Post>>, mut shown: Shown<Model>) {
+    for post in &posts {
+        shown.of(post).offset([0.0, 1.0, 0.0]);
+    }
+}
