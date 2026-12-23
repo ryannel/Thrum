@@ -32,6 +32,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod look;
 mod meshes;
 mod picture;
 mod scene_state;

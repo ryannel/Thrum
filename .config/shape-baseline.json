@@ -145,7 +145,7 @@
         "crates/thrum-asset-gpu/src/mesh_stages.rs": 1,
         "crates/thrum-render/src/atmosphere/products.rs": 2,
         "crates/thrum-render/src/shaders.rs": 1,
-        "crates/thrum-render/src/synthetic/scene_source.rs": 11,
+        "crates/thrum-render/src/synthetic/scene_source.rs": 10,
         "crates/thrum-water/src/foam/gpu.rs": 2,
         "crates/thrum-water/src/prepare.rs": 1,
         "examples/mirror/src/pool.rs": 1
