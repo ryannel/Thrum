@@ -34,7 +34,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 |---|---|---|
 | A scene with a doorway and a lamp | A moving door cuts the lamp’s pool and highlight at the sill | Direct lamp visibility in the main view |
 | A scene with shade, a room or a forest | Shade tinted where it meets what the Sun strikes; a roof lit from the sunlit ground below; a room lit through its door and darker at the back; nothing glowing through a wall | The indirect-light query answered by a screen-space bounce and a probe volume |
-| A scene with wet ground, polished floors or smooth metal | The scene mirrored in them, sharper as they get smoother | The query's glossy answer traced against the scene's own image |
+| A scene with wet ground, polished floors or smooth metal | The scene mirrored in them, sharper as they get smoother | The query's glossy answer from the scene's image and local reflections |
 | A scene with leaves, cloth, paper or sails | Light through them when the Sun is behind | A second closure of the light step |
 | A person choosing quality for a machine | Less of it on a weak machine, all of it on a strong one | Quality settings, presets and governed runtime values |
 | A scene that asks for none of it | The frame it has | No pass, texture, binding or shader text |
@@ -47,6 +47,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 4. Screen-space reflection (WP4).
 5. Quality settings, presets, the governor's values, the cost record and the public documentation (WP6).
 6. [Direct shadows from point lamps](#lamp-shadows-without-rays-wp8) (WP8), added for the visual battery.
+7. [Local reflections without rays](#local-reflections-without-rays-wp20) (WP20), added for the visual battery.
 
 **Not built**, with the reason:
 
@@ -102,11 +103,12 @@ selects, and what was weighed against each:
 
 ### The requests, and how each resolves
 
-A scene makes three requests when it is prepared, beside its ambient occlusion request, and each is off unless
+A scene makes independent requests when it is prepared, beside its ambient occlusion request, and each is off unless
 set:
 
 - **Global illumination**: off, `Screen`, or `Probes`.
 - **Reflections**: off, or `Screen`.
+- **Local reflections** (WP20) with room data and a face size, off unless set.
 - The **thin translucent closure** is not a request: a scene composes its text when any material it prepares
   selects it.
 
@@ -130,7 +132,7 @@ surface the forward pass shades:
 
 ```text
 diffuse  = material_occlusion * (open * far_field(position, normal) + bounce(pixel))
-glossy   = hit ? scene_image(hit) : environment_reflection(direction, roughness) * open_sky(position, normal)
+glossy   = first available share from ray, screen, local, then environment_reflection * open_sky
 ```
 
 - `open` is the scene's ambient occlusion value, which the code calls contact, and 1 where a scene selects
@@ -141,7 +143,8 @@ glossy   = hit ? scene_image(hit) : environment_reflection(direction, roughness)
   environment's diffuse product by direction where it did not.
 - `bounce` is the screen-space bounce, and zero where the scene did not select it.
 - `open_sky` is the far field divided by the environment's diffuse product for the same normal, limited to
-  one, and 1 without probes. It stops the sky's reflection from shining in a room.
+  one, and 1 without diffuse probes. It dims only the environment left after
+  [the glossy weights](#local-reflections-without-rays-wp20).
 
 The rule the split rests on: a blocked direction's light is the blocker's own lit colour, and an open
 direction's light is the far field. Occlusion removes exactly the directions the bounce fills, so the bounce
@@ -176,7 +179,7 @@ and keep the split:
 | `far_field` | The probe volume's irradiance where the scene resolved to `Probes`, in place of the environment's diffuse product, at the material's occlusion | The share of that same value that contact blocks |
 | `bounce` | Added, at the material's occlusion | None. Contact already removed the directions the bounce fills, and the bounce can be brighter than the far field it stands in for, which a loss bounded by `indirect` cannot express |
 | The environment's reflection times `open_sky` | Scaled by `open_sky` | Scaled the same |
-| A reflection hit (WP4) | The hit's colour, for the share of the glossy term the fade gives it | None for that share, because the hit is the blocker's own light. Contact's loss on the glossy term applies to the environment's share |
+| A reflection hit (WP4) or local capture (WP20) | The scene radiance for the share it answers | None for that share. Contact's loss on the glossy term applies to the environment's share |
 | The closure's near side (WP3) | Diffuse scaled by `1 - transmission` | Scaled the same |
 | The closure's far side, from the query (WP3) | `far_field` at the reversed normal, by the closure's equation | Its share at the same contact value. The gather measures the near side only, and the two sides of a thin surface stand in the same surroundings |
 | The closure's far side, from the Sun and the lamps (WP3) | None: it is direct light | None. Contact darkens neither direct light nor emission, as today |
@@ -227,7 +230,7 @@ as it reads occlusion.
 - **What it cannot see** it does not answer: a blocker off screen, behind another surface or beyond the reach
   contributes occlusion as today, if any, and no colour. That is the level `Screen` is, and why `Probes` exists.
 
-`ATMOSPHERE` keeps the pass, the occlusion value and its method
+`ATMOSPHERE` keeps the pass in `synthetic/screen_occlusion`, the occlusion value and its method
 ([ruling 1 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)).
 
 ### The probe volume (WP2, and WP5 in Chrome)
@@ -254,7 +257,8 @@ closed room converges to dark.
 and weights each by distance, by facing, and by the visibility test: a probe whose stored distances say the
 point is behind something it sees contributes little. The position is offset along the normal and toward the
 camera first. Between grids the answer blends over the outer cell. A probe found inside geometry, by its rays
-mostly meeting back faces, is moved off or switched off, as the 2021 paper does.
+mostly meeting back faces, is moved off or switched off. [Majercik and others (2021)](https://jcgt.org/published/0010/02/01/)
+cover relocation, probe states and scrolling grids.
 
 **Rays, by provider.** The volume asks for a batch of rays and the radiance at each hit, and does not know who
 answers. On a device generation with ray queries, on a recipe that lists ray effects, hardware answers. From
@@ -295,7 +299,8 @@ receiver offset toward the Sun, so a leaf does not shadow its own back.
 contact darkens.
 
 - **Where the values come from.** For a cooked surface, a placement's transmission amount and colour and
-  `CookedSurface.transmission` from a `cooked_surface` hook, as material occlusion arrived
+  `CookedSurface.transmission` from a `cooked_surface` hook follow the same route as
+  `MeshPlacement::occlusion` and `CookedSurface.occlusion`
   ([ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14)). For the scene's own material
   records, two fields of the record. A value of zero is the first closure exactly.
 - **What it serves.** Leaves, grass, petals, cloth, paper, sails, lampshades and thin ears: surfaces thin
@@ -312,19 +317,165 @@ In the light step, for a surface whose roughness is under the level's limit, the
 through the last submitted frame's depth, in that frame's screen space, from the surface's reprojected
 position. A hit takes that frame's scene colour, rescaled between storage scales, and replaces the environment's
 reflection product for the glossy term, with the surface's own Fresnel and split-sum weight as today. The
-answer fades to the environment product near the screen's edge, where the hit faces away, where the march ends
+answer fades to the next provider (environment alone without WP20) near the screen's edge, where the hit faces away, where the march ends
 behind a surface, where the surface or the hit moved too far between the frames, and as roughness rises to the
 limit. A rougher surface jitters the ray within its lobe by the frame's index and the pixel, and reconstruction
 gathers it.
 
 - **What is kept from the last frame**: its scene colour and depth at render extent, one copy a view, owned
-  here and lent to any module that asks. A cut or a reset drops them and the frame answers from the
-  environment.
+  here and lent to any module that asks. A cut or a reset drops them and the frame answers locally where covered,
+  otherwise from the environment.
 - **Wet ground and puddled roads need no change.** `PUDDLES`' wetness lowers roughness in the surface step
   (C08), and the query answers by the roughness it is given. Standing water keeps its own optics.
 - **Levels**: the roughness limit and the march's step count. Mirror-smooth water, a planar mirror and
   reflection by ray stay the better answers where a scene has them, and the query takes the first that
   answers.
+
+### Local reflections without rays (WP20)
+
+**The missing view.** In [Metal](../../../.orchestrate/evidence/CLOUDS/player-battery/store-after-wp4/metal.mp4)
+and [Chrome](../../../.orchestrate/evidence/CLOUDS/player-battery/store-after-wp4/chrome.mp4) at
+`73c0bf9d7`, 10–15 s into `player.store`, the shelf sphere carries a blue sky, bright Sun and a horizon
+of bare ground under a solid roof. The top should turn through plaster and the bottom through floor,
+shelf and crates. Daylight belongs in the door and high west opening. WP4 cannot see behind the player.
+WP2 and WP5 can darken a miss but cannot put the missing shelf there. Build on WP4's glossy query,
+with either or both diffuse methods absent. No dependency on WP2, WP5, WP8, WP9 or a bake.
+
+**Choice.** Use box-projected reflection probes. [Unreal's Reflection Environment](https://dev.epicgames.com/documentation/en-us/unreal-engine/reflection-environment?application_version=4.27)
+shows why small captures fit rooms and why a nearby object can fill too much of a box. Take the
+separate projection and influence volumes and on-demand refresh from
+[Unity HDRP](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@14.0/manual/Reflection-Probe.html).
+A flat mirror needs a view per plane and cannot cover a sphere. A cube fixed at infinity makes the
+door slide with the receiver. In [Remember Me, page 70, lower image](https://seblagarde.wordpress.com/wp-content/uploads/2013/08/gdce13_lagarde_harduin_light.pdf#page=70)
+the tilted shiny panel picks up the opposite wall's green and gold divisions in place of the displaced
+bright strip above. Match that sense of place. Small errors in furniture depth are acceptable. A second
+door, sky through plaster or a room turning with the camera fails.
+
+**Who supplies the room.** The scene author or generator places one or two probes through the sky kit
+(ruling 6). Give each a stable identity, a capture point in clear air inside a room box aligned to the
+walls, and an influence region for receivers in that room. Use finite, positive extents and an orthonormal
+frame. Split an L at its elbow. Keep the point clear of the receiver and large props. Put the storeroom
+box at the inner faces (`x = ±4`, `y = 0..3`, `z = −15..−9` approximately). Leave the west opening and
+the door cut out of the **geometry**, even though the projection box has six faces.
+
+- Supply a small set of opaque triangles or solid boxes for the capture from the same scene description
+  as the visible placements. Use actual dimensions, transforms and base colours of the shell, door,
+  floor, shelf, crate stacks and posts. Include the adjoining room or courtyard visible through the gaps.
+  Share source values and revisions, including the presented door pose. A scene may simplify detail.
+  Omit the reflecting prop itself and transient actors. An off-camera prop must survive main-view culling.
+  The example builds both draws from the same placement data. No painted cube, inferred walls from bounds,
+  readback, duplicate game state or dependency on a ray mesh.
+- LIGHTING rasterizes those surfaces from the point, six square 90° faces with depth, no jitter,
+  in the frame graph before main opaque. Use a lightweight diffuse capture with scene base colour,
+  emission, environment diffuse and current local light sources in world space, independent of eye
+  clusters. For these small rooms sum only lamps whose range reaches the captured geometry.
+  Omit direct Sun in this approximation to avoid lighting through the roof. Fill uncovered samples from the scene's disk-free outdoor environment in that direction.
+  Store linear HDR radiance at a common documented scale, undo it on read, apply view exposure and air
+  once in the main view. No recursive gloss, camera effects, screen history or separate Sun disk.
+  The main view retains direct Sun and lamp visibility. Check a surviving pinpoint separately with
+  direct light isolated. Never mask a direct-light defect by dimming the entire reflection.
+- These are private light products. C07 secondary views require a camera on the eye's vertical and
+  have four slots. Use neither those slots nor a change to that contract. No changes to cooked formats,
+  contribution interfaces, water optics, source environment products or the signature of `opaque_radiance`.
+
+**Validity and work.** Prepare the pool once per device and setting. Draw and filter every requested cube
+before first use, including after device replacement. Cache across frame slots and camera cuts. Keep the
+per-room key over placement, capture inputs and revisions, light state, resolution and device generation.
+Refresh both sides affected by a moving door before that picture samples them. Invalidate stale WP4 hits
+across a changed opening (a cut of reflection history on those frames suffices). Do the same for a moved
+wall or replaced capture geometry. Relight on a lamp edit, sky change or time jump. For a running clock
+coalesce small changes against the last capture, refreshing at 0.5° of accumulated Sun travel or sooner
+if brightness visibly steps, with a final refresh on settling. Camera motion, pre-exposure and unchanged
+inputs fire no update. Publish all six faces and roughness levels together, in submission order. A skipped
+or abandoned submission cannot commit a key. On removal or slot reuse discard the old identity.
+Reuse scratch serially. Avoid a frame of sky at entry and a stale slit of daylight on closure.
+Share the capture across views of the same scene and device. An edit arriving mid-refresh belongs to
+the next submitted pose. Each picture uses one lighting and geometry snapshot.
+
+**Projection and crossing.** Transform the shaded world point and reflected direction into each covering
+box. Take the first forward exit plane (minimum positive distance to a face in the direction of travel,
+ignoring parallel axes). Sample toward that exit point **from the capture point** in cube coordinates.
+Use the surface's unjittered reflection for this lookup. Keep boundary points finite by clamping the
+origin just inside. Filter across face edges with progressively wider GGX lobes and interpolate levels by
+the existing roughness convention. Roughness that ends WP4's march still has a blurred local answer.
+
+Inside a room give its probe full coverage up to solid walls. For adjacent rooms author a short overlap
+only in the open passage. Clip it to the clear aperture at the presented pose. Across that band use
+`1 − smoothstep(t)` and `smoothstep(t)` for normalized distance t from the first end to the second.
+Project each independently, clamping the origin to its own box within the band. Elsewhere choose the
+containing room, including either side of a closed wall. Accept two overlapping regions only with a
+declared transition. At an outdoor exit taper coverage on the outdoor side only. Use surface position
+per fragment, never object origin, camera membership or draw order. A floor spanning both rooms must
+agree with a moving sphere. No dip to the sky at the middle.
+
+**One answer.** Use the [query above](#the-indirect-light-query-and-each-direction-answered-once) in
+both ambient variants. WP9 gets first refusal for a valid glossy ray hit when it exists. Today that
+weight is zero. WP4 gets the remaining share at its existing confidence, including its edge, motion and
+roughness fades. Resolve what is left locally, then from the environment. Skip a provider with no share.
+For confidences r, s and total local coverage l in [0,1], the weights are
+
+```text
+ray         r
+screen      (1-r) s
+local       (1-r) (1-s) l                  split between the two probes above
+environment (1-r) (1-s) (1-l)             multiply only this radiance by open_sky
+```
+
+A miss, cut screen history or unavailable provider has zero confidence. Black captured geometry is
+a valid answer. An opening in a capture already contains its outside light. Never add sky there.
+Only the residual environment takes glossy contact loss. Apply material occlusion and the existing
+Fresnel and split-sum response once to the result. Leave diffuse bounce and the source sky unchanged.
+
+**Setting and cost.** Independent of WP4’s screen setting, request local reflections Off (default),
+128 or 256 texels per face at preparation. 128 favours refresh cost, 256 preserves smaller shelf details.
+An empty list is Off. Report request, resolution, count and refusal. Validate descriptors before allocating.
+On insufficient bindings or failed preparation discard the local candidate and keep the prior methods
+with a counted reason. The store must admit both sizes with Screen and screen bounce on both targets.
+With no local request or an empty list, preserve exact bytes, including Screen alone. Add no shader text,
+branch, bindings, pipelines, passes, allocations, uploads or CPU tracking.
+
+| Work | Bound for one or two rooms |
+|---|---|
+| Main view | Test at most two boxes per unresolved fragment, one filtered cube sample inside and two in the band. At 1280 × 720, one full layer costs at most 1,843,200 local samples. No full-screen pass or history copy. |
+| Binding | One filterable RGBA16Float cube array, one read-only storage buffer for the two records, reuse the sky trilinear sampler with explicit levels 0–6. On the store path allow four material textures, two shadow inputs, five atmosphere textures, wetness, contact, bounce, WP4 and the array (16). Count actual complete groups with StageBindings, including 12 uniform buffers, 8 storage buffers and 16 samplers as stage ceilings. No raised limits, extra group or binding arrays. Keep the array out of the mapped secondary layout. |
+| Resident | Seven levels per cube, 6 × 8 × sum of squared sides, just under 1 MiB at 128 or 4 MiB at 256. Two at 256 cost under 8 MiB. Reuse one depth face (64 or 256 KiB). Filter from level zero into disjoint mip views. Count extra scratch, records and proxy geometry separately. |
+| Update | Reuse draws zero faces and filters zero texels. Per dirty probe draw up to six times the submitted triangle count, 98,304 or 393,216 base texels before overdraw. Filter at most a third as many output texels with at most 16 taps each using seam-aware downsampling. At most twelve faces a frame, including first use and both sides of a door. Upload static geometry once and only changed records thereafter. For each dirty room, cull lamps once by range and budget one diffuse evaluation per surviving lamp per shaded capture fragment. No CPU wait for GPU results. |
+
+**Proof on both targets.** Use portable Metal and hardware Chrome WebGPU with ray providers disabled.
+Keep the revision, replay commands, settings, submitted ticks, timing and lossless frames under
+`.orchestrate/evidence/LIGHTING/WP20/`. Builder and independent reviewer each watch the complete T2
+`realtime` takes at 1× first, then compare T2 `fixed` pairs and native-size details. Judge plausibility
+in play against Remember Me, independent of the example's art. Run the existing Chrome squall smoke
+when changing the environment composition.
+
+- **Store.** Opt the example into 256 for the same 23 s `player.store` walk, retaining screen bounce,
+  transmission, Screen reflections, wetness, light, bloom and camera. Keep the original route available
+  without the request. Match 10, 12, 13.5 and 14.6 s with and without local reflections. Include a
+  local-only reflection control with GI off at 13.5 s. Inspect the high opening separately from the roof.
+  Keep the original 960 × 540 framing for the fixed comparisons (ticks 600, 720, 810 and 876).
+- **Crossing.** In the lighting example give two roofed rooms different wall colours and distinct props,
+  a shared passage, a polished strip with a rougher neighbour and a solid exterior door to daylight.
+  Follow a moving polished object through the passage and back. Turn until the props leave the screen,
+  hold, shut and reopen the exterior door, move from noon to dusk and hold again. Show the inside of
+  the closed room with no other exterior opening. Cross a cube edge during the turn. Pair 128 and 256
+  at the shelf and repeat the crossing at 128. Keep fixed views of both ends, midpoint, shut and reopened
+  door and both hours.
+- **Controls.** At fixed exposure with Screen and GI off, change a hidden red wall to green and remove
+  a crate in separate pairs. Check corresponding changes on the smooth receiver away from boundaries, a steady control
+  patch, and a bright opening replaced by door colour on closure and restored on reopening. With Screen
+  on, move a distinct post visible only to the march out of view over a locally reflected wall. Show
+  the post on a hit and the wall on a miss and immediately after a cut. Retain the turn as a short
+  realtime take too. Compare absent and empty requests
+  with the parent at 13.5 s, identical history, with Screen and without. Retain submitted bytes, creation
+  counts and pass lists. No exact baseline refresh.
+- **Cost.** After warm-up alternate Screen alone and Screen plus local at 1280 × 720 with capture off,
+  both sizes. Measure the steady store turn, one dirty room, and two rooms changing together during
+  door motion or a time sweep. Record first fill separately. Keep CPU preparation, GPU capture, filter,
+  forward and frame spans (median and p95), load, faces reused and refreshed, draws, filtered texels,
+  resident and uploaded bytes. Use profiler timestamps in Chrome and counts for absent passes.
+  Investigate hitches, unexpected scaling or about 25% comparable regression under vision decision 3.
+  Keep a record checker with the evidence that rejects missing pairs, wrong target or method, missing
+  measurements and incorrect work counts. No scheduled GPU test or new test binary.
 
 ### Lamp shadows without rays (WP8)
 
@@ -508,12 +659,13 @@ what a query returns to a game. Ultra withholds nothing.
 | Lamp method selection, shadow slots and cached depth faces | `LIGHTING`. `RAY-TRACING` keeps the traced operation |
 | The probe grids, their scroll and their update state | `LIGHTING` |
 | The scene structure, the hit table, the radiance at a hit, both ray providers | `RAY-TRACING` |
+| Reflection probe placement and capture geometry | The scene supplies them. `LIGHTING` owns the cubes, refresh and glossy weights |
 | The last frame's scene colour and depth | `LIGHTING` |
 | The closure's text in the light step | `LIGHTING` |
 | A cooked surface's transmission values | `COOKED-DRAW`'s material, by ruling 4 |
 
 **A frame with everything selected, in order.** The structure pass and the hit table are written. A share of
-the probes trace and blend. Dirty lamp maps draw before the main view. The forward pass shades: the light
+the probes trace and blend. Dirty lamp maps and reflection probes draw before the main view. The forward pass shades: the light
 step reads the bounce and occlusion by
 reprojection, the probes by position, and marches reflections through the last frame's image. After opaque,
 the screen-space gather runs on this frame's depth and colour for the next frame. After the frame's last scene

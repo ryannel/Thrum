@@ -2115,10 +2115,19 @@ field. Defined in [the ray tracing design](RAY-TRACING/DESIGN.md#the-compute-tra
 
 Proposed: the planner chose the name.
 
+### Reflection probe
+
+A point in a scene where the engine captures the surroundings in all six directions for nearby surfaces
+to reflect. The [probe volume](#probe-volume) supplies diffuse light instead.
+
+- **Source** — [Unity HDRP](https://docs.unity3d.com/Packages/com.unity.render-pipelines.high-definition@14.0/manual/Reflection-Probe.html).
+
+Proposed: the planner chose the field's name.
+
 ### Screen-space reflection
 
 A smooth surface's reflection of the scene, taken from the scene's own last picture by following the
-reflected ray through its depth. It fades to the sky's reflection where the picture cannot supply it. Defined
+reflected ray through its depth. It fades to a local reflection or the sky where the picture cannot supply it. Defined
 in [the lighting design](LIGHTING/DESIGN.md#screen-space-reflection-wp4).
 
 - **Source** — the field's term (SSR).

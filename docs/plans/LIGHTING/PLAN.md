@@ -13,48 +13,24 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 - Assumption: nothing here is on by default. A scene asks for each capability, as it asks for ambient occlusion, and whether the showcase turns any on is decided after WP6's record.
 - Assumption: Chrome gets probe lighting after the Mac, through a compute tracer (WP5). Until then Chrome has the screen-space bounce over the sky's light.
-- Assumption: lighting is dynamic by default and never waits for a bake. Probes are lit while the game runs, so a generated, streamed or edited scene needs no extra step. Baked and hybrid lighting are optional products of `LIGHT-BAKING` that a scene asks for (WP10 to WP13), from the owner's decision of 20 December 2026. WP1 to WP6 do not depend on them.
+- Assumption: WP1 to WP6 work with dynamic lighting alone. Scenes can opt into [baked and hybrid lighting](DESIGN.md#baked-and-hybrid-lighting-wp10-to-wp13) in WP10 to WP13.
 - Assumption: in WP1 to WP6, lamps and glowing surfaces bounce light only where they are on screen. A baked lightmap (WP11) can carry a lamp behind the camera.
 - Assumption: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7).
-- Assumption: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026.
+- Assumption: `VEGETATION` adopts the translucent closure for its plants in a later work package.
 - Assumption: WP8 covers point lamps in the main view and solid rigid casters. Lamps beyond the shadow count keep their ordinary unshadowed light. Area lights and the cap on how many lamps light a cluster belong to WP14.
+- Assumption: WP20 covers one or two authored box-shaped rooms at a time. The scene supplies simplified opaque capture geometry. Transient actors can appear via WP4. Automatic placement and exact reflections of moving actors outside the view are left out.
 
 ## WP1 Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome
 
-Waits on the lead's build hold `crossing-frame`:
-[the reason](DESIGN.md#files-shared-with-the-codex-session-and-the-hold-on-wp1).
-
-Creates [the lighting example](DESIGN.md#proof-and-builder-handoff). The gather is `ATMOSPHERE`'s pass, edited
-under ruling 1: `synthetic/screen_occlusion` and its history show how occlusion is filtered and how the next
-frame's light step reads it. `ATMOSPHERE` WP14.2's test shows how a preparation failure is injected. The bounce
-joins `AmbientResponse.indirect` and never its `loss`. It reaches [contact range](DESIGN.md#the-screen-space-bounce-wp1)
-and no further: colour near where surfaces meet. A roof lit from the ground below is WP2's.
+[Review](../../../.orchestrate/evidence/LIGHTING/WP1-review.md)
 
 ## WP2 A room is lit through its door and dark at the back, and light bounces round corners the camera cannot see, on the Mac
 
-The hit's indirect term is edited in `RAY-TRACING`'s `raytrace/hit_radiance.wgsl` under ruling 2, and nothing
-else of that module's. The far field replaces the environment's diffuse product inside the one environment
-evaluation, so `AmbientResponse`'s two values read the same probes. `WATERS` is not a caller yet, so no water
-reference moves. Majercik and others' [2021 paper](https://jcgt.org/published/0010/02/01/) covers probe
-relocation, states and scrolling grids. The porch roof's underside lit from the sunlit ground below is this work
-package's, because WP1's bounce reaches only contact range.
-
-The code for WP2.1 to WP2.5 is on `main` in `b2d4285fe`, with its proof in `.orchestrate/evidence/LIGHTING/WP2/`.
-Adding WP2.6 cleared the results in the done-when file, not the proof: a capture or cost record still stands if
-your change leaves what the Mac draws and runs as it was.
-
-`b2d4285fe` broke the `cross-target` main-branch check, which passed on `edd800f78`. In the two iPhone lints and the
-shipped Mac lint, the expectation of `clippy::struct_excessive_bools` at `crates/thrum-render/src/capabilities.rs:309`
-is unfulfilled. `thrum-render` stops there, so the crates that depend on it have not been linted yet and may hold more.
-
-The `exact-images` failure on `chrome-day-scene-linear` is not this work package's. It came before WP2, at a
-different frame each run, so don't re-record that reference here: a new recording would hide the fault.
+[Review](../../../.orchestrate/evidence/LIGHTING/WP2-review.md)
 
 ## WP3 Light passes through leaves, cloth and paper: a leaf between the camera and the Sun glows with its own colour, on the Mac and in Chrome
 
-`CookedSurface.occlusion` and `MeshPlacement::occlusion` (`CREATOR` WP7) show the route a cooked surface's
-value takes to the light step. No plant family changes here. `opaque_radiance` keeps its parameters, because
-the water example's shaders call it.
+[Review](../../../.orchestrate/evidence/LIGHTING/WP3-review.md)
 
 ## WP4 Wet ground, polished floors and smooth metal mirror the scene around them, on the Mac and in Chrome
 
@@ -87,6 +63,17 @@ composition before integrating and preserve the release work and WP4's changes.
 Follow [lamp shadows without rays](DESIGN.md#lamp-shadows-without-rays-wp8). Take the missing Chrome
 before and retain the original Metal evidence. The route has a fixed opening. Add the moving door and
 moving lamp for a separate take in the lighting example. Use the existing scene source for live lights.
+
+## WP20 Smooth objects reflect the room as you turn and walk between rooms, on the Mac and in Chrome without rays
+
+**Held for the owner's visual battery Codex session alone to build** after independent design approval.
+Parked outside the [first release's 40 places](../NORTH-STAR.md#the-40-places). Take WP4's current
+composition once its builder finishes. WP20 needs neither the diffuse probes of WP2 and WP5
+nor the lamp maps of WP8.
+
+Follow [Local reflections without rays](DESIGN.md#local-reflections-without-rays-wp20). Keep the existing store journey available for comparison.
+Use the separate crossing to judge the moving receiver, door and clock. Neither the V1 game nor the
+frozen proving ground needs a change.
 
 ## WP5 The room is lit through its door in Chrome too
 

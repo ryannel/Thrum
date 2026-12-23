@@ -461,6 +461,12 @@ diffuse answer reports. Each is selected when the scene is prepared (C04) and re
 anything is allocated. A ray hit runs the light step alone and takes its indirect term from the same query by
 position, with no pixel answer.
 
+With [local reflections](../plans/LIGHTING/DESIGN.md#local-reflections-without-rays-wp20) selected,
+the glossy query resolves the share left by the screen from reflection probes where they cover the
+receiver, before falling back to the environment. A future admitted glossy ray hit has first choice
+before the screen. Each provider takes only its share of what remains. Only the residual environment
+takes the diffuse open fraction and glossy contact loss. Source products and the diffuse query are unchanged.
+
 A material selects one **closure** of the light step. The first is the metallic-roughness closure above. The
 second is the **thin translucent** closure: the same surface, plus a transmission amount and colour, which
 lights the surface by the diffuse light arriving on its far side, from the Sun under the Sun's visibility, from

@@ -516,6 +516,107 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP20",
+      "name": "Smooth objects reflect the room as you turn and walk between rooms, on the Mac and in Chrome without rays",
+      "status": "parked",
+      "park_reason": "Held for the owner's visual battery Codex session alone to build after independent design approval (owner, 22 December 2026). Outside the first release's 40 places. Skip in unattended builds. Reopen for that session's handoff only.",
+      "quality_bar": "Remember Me, the corrected interior in The Art and Rendering of Remember Me, page 70, lower image (linked in the design). The polished panel picks up the opposite wall in its place. Match that belonging to the room on a curved surface and across a threshold in motion at 1\u00d7. Judge the whole as a shipped high-end game, allowing approximate furniture depth.",
+      "items": [
+        {
+          "id": "WP20.1",
+          "statement": "The local setting resolves and reports Off, 128 or 256 before allocation. Empty is Off. A point outside its box and a third probe are refused. Insufficient bindings and injected preparation failure leave the prior screen and GI choices intact. Both sizes fit the store's portable layout with Screen and screen bounce together. Local alone needs no screen history. Absent and empty preserve the old shader and bindings. Guard: CPU selection, complete stage counts and WGSL validation with contact on and off.",
+          "check": "rg -q 'fn room_reflection_layout_' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/room_reflection_layout_/)' --no-tests=fail",
+          "ask": "Does one sky kit request drive the light step with no ray provider, secondary slot or bake required, and no tracking, upload, resource or pass added for an absent request?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.2",
+          "statement": "An offset receiver in a rotated box samples toward the exit from the capture point, including a face-parallel direction and a boundary origin. The crossing gives first, equal and second shares at the ends and middle, full local coverage at all three and no neighbour through a solid wall. A full hit, miss and half fade at each provider conserve one glossy share. Changing open_sky from one to zero removes only the residual environment. Guard: CPU projection and weight cases.",
+          "check": "rg -q 'fn room_reflection_query_' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/room_reflection_query_/)' --no-tests=fail",
+          "ask": "In both ambient variants does one glossy evaluation spend the remaining share in ray (currently absent), screen, local, environment order, with only the environment subject to glossy contact loss and open_sky, and material occlusion and Fresnel applied once?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.3",
+          "statement": "First use fills the requested cubes. A turn, cut and exposure change reuse them. A door pose change, replaced geometry, lamp edit, accumulated half-degree Sun change, clock stop after a smaller change, slot reuse and device replacement refresh affected rooms. Abandoning a refresh cannot mark it current. Guard: CPU cases on the production invalidation decisions.",
+          "check": "rg -q 'fn room_reflection_cache_' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/room_reflection_cache_/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.4",
+          "statement": "On portable Metal without rays, the design's fixed controls show the hidden wall colour change, crate removal, steady control patch, closing and reopening door, screen post on a hit and local wall on a miss and cut. Without a local request and with an empty list the store keeps the parent's submitted bytes, resource counts and pass list with Screen on and off. Record: fixed controls, method reports and parent comparisons on the device.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP20/check.py controls mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.5",
+          "statement": "On portable Metal without rays, the shelf and moving object reflect their rooms throughout the store and crossing. Record: both complete T2 realtime journeys at 1\u00d7 and the design's fixed pairs and native-size details.",
+          "inspect": "Watch the full store walk and crossing at 1\u00d7 before details, then compare the fixed pairs. 1. Would these reflections pass as a whole in a shipped high-end interior like Remember Me? Name what gives them away if not. 2. At 10\u201315 s do the shelf sphere's upper and lower halves show ceiling, walls, floor and furnishings, with outdoor light confined to the door and high opening? 3. As the view turns and the post leaves the screen, do the room and props stay in place without a streak, hole, double image or flash of sky? 4. At both sizes does the moving object change rooms smoothly in both directions, agreeing with the strip under it without a jump or brightness dip at the threshold? 5. Is the rougher strip softer, with no cube seam or shimmer on the turn and hold? 6. Does the closing door cut off the outdoor view, does reopening restore it and does the reflection follow the room into dusk without stale faces or pulsing?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.6",
+          "statement": "On portable Metal record the design's capture-off 1280 \u00d7 720 comparisons at both sizes. First fill draws six faces per probe, a steady turn none, one dirty room six and two dirty rooms twelve. Report CPU, GPU and frame times, load, filtered texels, draws, uploads and memory. Investigate hitches, unexpected scaling or about 25% comparable regression. Timing is a tripwire. Record: paired runs and investigation notes.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP20/check.py cost mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.7",
+          "statement": "On hardware Chrome WebGPU without rays, the design's fixed controls show the hidden wall colour change, crate removal, steady control patch, closing and reopening door, screen post on a hit and local wall on a miss and cut. Without a local request and with an empty list the store keeps the parent's submitted bytes, resource counts and pass list with Screen on and off. Record: fixed controls, method reports and parent comparisons on the device.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP20/check.py controls chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.8",
+          "statement": "On hardware Chrome WebGPU without rays, the shelf and moving object reflect their rooms throughout the store and crossing. Record: both complete T2 realtime journeys at 1\u00d7 and the design's fixed pairs and native-size details.",
+          "inspect": "Watch the full store walk and crossing at 1\u00d7 before details, then compare the fixed pairs. 1. Would these reflections pass as a whole in a shipped high-end interior like Remember Me? Name what gives them away if not. 2. At 10\u201315 s do the shelf sphere's upper and lower halves show ceiling, walls, floor and furnishings, with outdoor light confined to the door and high opening? 3. As the view turns and the post leaves the screen, do the room and props stay in place without a streak, hole, double image or flash of sky? 4. At both sizes does the moving object change rooms smoothly in both directions, agreeing with the strip under it without a jump or brightness dip at the threshold? 5. Is the rougher strip softer, with no cube seam or shimmer on the turn and hold? 6. Does the closing door cut off the outdoor view, does reopening restore it and does the reflection follow the room into dusk without stale faces or pulsing? 7. At matched ticks do the same landmarks and openings agree with Metal?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP20.9",
+          "statement": "On hardware Chrome WebGPU record the design's capture-off 1280 \u00d7 720 comparisons at both sizes. First fill draws six faces per probe, a steady turn none, one dirty room six and two dirty rooms twelve. Report CPU, GPU and frame times, load, filtered texels, draws, uploads and memory. Investigate hitches, unexpected scaling or about 25% comparable regression. Timing is a tripwire. Record: paired runs and investigation notes.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP20/check.py cost chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The room is lit through its door in Chrome too",
       "status": "not_started",
