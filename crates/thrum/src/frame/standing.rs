@@ -125,40 +125,73 @@ impl<'a> Standing<'a> {
         own: Option<T>,
         parent: Option<Entity>,
     ) -> (T, Option<T>) {
-        let previous = self
-            .page
-            .previous_component::<Stored<T>>(handle)
-            .map(|own| own.0)
-            .or_else(|| (own.is_none() && self.page.pair_valid(handle.slot)).then_some(T::ORIGIN));
-        let own = own.unwrap_or(T::ORIGIN);
+        let previous = self.own_before(handle, own);
+        let own_now = own.unwrap_or(T::ORIGIN);
         if !self.families {
-            return (own, previous);
+            return (own_now, previous);
         }
         let last_parent = match (&self.state.tree_before, previous) {
             (Some(tree), Some(_)) => tree.parent(entity),
             _ => parent,
         };
-        let previous = previous.or_else(|| parent.map(|_| own));
-        // The last parent can be gone. It cannot say where it was, so the picture holds still.
-        let on = |parent: Entity| -> Option<(T, Option<T>)> {
-            Some(self.ends(self.runtime.handle(parent.stable())?, parent))
-        };
-        let stands = parent.and_then(on);
-        let stood = if parent == last_parent {
-            stands
+        // Two entities can change places in one tick, so once the trees part each end walks its
+        // own alone. A walk that went up both at every step would go round for ever.
+        let (stands, stood) = if parent == last_parent {
+            let ends = parent.and_then(|parent| {
+                Some(self.ends::<T>(self.runtime.handle(parent.stable())?, parent))
+            });
+            ends.map_or((None, None), |(now, last)| (Some(now), last))
         } else {
-            last_parent.and_then(on)
+            (
+                parent.map(|parent| self.state.tree.world(parent, |entity| self.own(entity))),
+                last_parent.and_then(|parent| self.last(parent)),
+            )
         };
         (
-            stands.map_or(own, |(now, _)| now.compose(own)),
+            stands.map_or(own_now, |now| now.compose(own_now)),
             match last_parent {
                 None => previous,
-                Some(_) => stood
-                    .and_then(|(_, last)| last)
-                    .zip(previous)
-                    .map(|(last, own)| last.compose(own)),
+                // The last parent can be gone. It cannot say where it was, so the picture holds
+                // still.
+                Some(_) => stood.map(|last| last.compose(previous.unwrap_or(own_now))),
             },
         )
+    }
+
+    /// The entity's own transform at this tick.
+    fn own<T: Placed>(self, entity: Entity) -> Option<T> {
+        let handle = self.runtime.handle(entity.stable())?;
+        self.page.component::<Stored<T>>(handle).map(|own| own.0)
+    }
+
+    /// The entity's own transform one tick ago, when it is `own` now. A new entity has none, nor
+    /// has one that was given its transform in this tick.
+    fn own_before<T: Placed>(self, handle: Handle, own: Option<T>) -> Option<T> {
+        self.page
+            .previous_component::<Stored<T>>(handle)
+            .map(|own| own.0)
+            .or_else(|| (own.is_none() && self.page.pair_valid(handle.slot)).then_some(T::ORIGIN))
+    }
+
+    /// Where the world had the entity one tick ago, through the last tick's tree alone. Only an
+    /// entity that was not in that tick goes by what it is attached to now, so no walk returns to
+    /// where it has been.
+    fn last<T: Placed>(self, entity: Entity) -> Option<T> {
+        let handle = self.runtime.handle(entity.stable())?;
+        let own = self.own(entity);
+        let previous = self.own_before(handle, own);
+        let tree = if self.page.pair_valid(handle.slot) {
+            self.state.tree_before()
+        } else {
+            &self.state.tree
+        };
+        match tree.parent(entity) {
+            None => previous,
+            Some(parent) => {
+                let own = previous.or(own).unwrap_or(T::ORIGIN);
+                Some(self.last::<T>(parent)?.compose(own))
+            }
+        }
     }
 
     /// Whether the entity, or anything it is or was attached to, jumped at this tick.

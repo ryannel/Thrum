@@ -32,6 +32,8 @@ enum Order {
     Outlive(Entity, Entity),
     Teleport(Entity, Vec2),
     Mount(Entity),
+    /// Let every link of a chain go from the one before it, and hang that one on it.
+    Reverse([Entity; 3]),
 }
 
 #[derive(Clone, Copy, Default)]
@@ -72,6 +74,14 @@ fn obey(
         Order::Teleport(thing, to) => {
             if let Some(at) = poses.get_mut(thing) {
                 at.teleport(to);
+            }
+        }
+        Order::Reverse(chain) => {
+            for links in chain.windows(2) {
+                entities.detach(links[1]).keep_world();
+            }
+            for links in chain.windows(2) {
+                entities.attach(links[0]).to(links[1]).keep_world();
             }
         }
         Order::Mount(owner) => {
@@ -314,6 +324,38 @@ fn a_thing_taken_up_or_let_go_in_place_stays_still_in_that_tick() -> Result {
     still(&mut game, Order::TakeUp(crate_, tank), 0.25)?;
     still(&mut game, Order::Outlive(crate_, tank), 0.25)?;
     still(&mut game, Order::Wait, 0.25)
+}
+
+#[test]
+fn parts_and_what_they_hang_from_can_change_places_in_one_tick() -> Result {
+    let mut game = yard();
+    let at = Transform2d::at(3, 3).turned(Angle::degrees(30));
+    let (tank, turret) = tank(&mut game, at)?;
+    let flag = game.spawn((Transform2d::ORIGIN, Sprite::new(PART)))?;
+    game.run(move |mut entities: Entities<'_>| {
+        let top = Transform2d::at(0, 1);
+        entities.attach(flag).to(turret).keep_local(top);
+    })?;
+    picture(&mut game, 1.0)?;
+    let places = [tank, turret, flag].map(|entity| (entity, shown(&mut game, entity)));
+    for order in [
+        Order::Reverse([tank, turret, flag]),
+        Order::Wait,
+        Order::Reverse([flag, turret, tank]),
+        Order::Wait,
+    ] {
+        game.set_resource(order)?;
+        picture(&mut game, 0.5)?;
+        for (entity, before) in places {
+            let pose = shown(&mut game, entity);
+            assert!(
+                near(pose.position, before.position),
+                "{pose:?}, was {before:?}"
+            );
+            assert!(same_turn(pose.turn, before.turn), "{pose:?}");
+        }
+    }
+    Ok(())
 }
 
 #[test]

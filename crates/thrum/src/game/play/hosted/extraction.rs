@@ -117,7 +117,8 @@ impl Retained {
                     .handle(entity.stable())
                     .map(|handle| handle.slot)
             }));
-            if standing.families() {
+            // What was let go last still settles once nothing is attached to anything.
+            if standing.families() || self.tree.attached() || !self.moved.is_empty() {
                 self.add_attached(page, game, &mut changed);
             }
             changed.sort_unstable();

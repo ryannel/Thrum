@@ -51,6 +51,32 @@ fn drive(mut tanks: Query<'_, &mut Transform2d, With<Tank>>, tick: Tick) {
     }
 }
 
+#[derive(Component)]
+struct Loose;
+
+/// One tank, with the only attachment there is.
+fn alone(mut entities: Entities<'_>) {
+    let hull = Shape2d::rect(2.0, 1.2).color(HULL);
+    let tank = entities.spawn((Transform2d::at(-4, 0), hull));
+    let turret = Shape2d::rect(0.3, 1.0).color(TURRET);
+    let turret = entities.spawn((Transform2d::ORIGIN, turret, Loose));
+    let mount = Transform2d::at(0, 0.5);
+    entities.attach(turret).to(tank).keep_local(mount);
+}
+
+/// Lets the turret go at one tick, where its own transform puts it in the world.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn let_go(parts: Query<'_, Entity, With<Loose>>, mut entities: Entities<'_>, tick: Tick) {
+    if tick.number() == Tick::test(3).number() {
+        for part in &parts {
+            entities.detach(part).keep_local();
+        }
+    }
+}
+
 /// A tank drawn from art, with the same turret.
 fn painted(mut entities: Entities<'_>) {
     let hull = Sprite::new(SpriteAsset::new("looks/dot"));
@@ -97,6 +123,7 @@ pub(super) fn parts() -> Outcome {
     let instance = wgpu::Instance::new(descriptor);
     let device = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     drives(&device)?;
+    the_last_part_let_go_moves_once(&device)?;
     follows_its_dressed_parent(&device)
 }
 
@@ -122,6 +149,33 @@ fn turret_at(host: &mut Offscreen<Hosted>, millis: u32) -> Outcome<(usize, [f32;
     let time = Duration::from_millis(millis.into());
     assert!(host.step_at(time)?.submitted);
     Ok(turret(&readback(host)?.rgba))
+}
+
+/// Once nothing is attached to anything, what was let go last is at its place and stays there.
+fn the_last_part_let_go_moves_once(device: &OpenedDevice) -> Outcome {
+    let mut host = play(device, Assets::default(), |scene| {
+        scene.background(Color::BLACK);
+        scene.camera(Camera2d::exactly(16.0, 8.0));
+        scene.on_enter(alone);
+        scene.rules(let_go);
+    })?;
+    for millis in [50, 150] {
+        turret_at(&mut host, millis)?;
+    }
+    // Tick 3 is drawn from 300 ms: the turret goes from the tank to the middle of the world.
+    for (millis, at, slots) in [
+        (250, [-4.0, 0.5], 0),
+        (350, [-2.0, 0.5], 1),
+        (450, [0.0, 0.5], 1),
+        (550, [0.0, 0.5], 0),
+        (625, [0.0, 0.5], 0),
+    ] {
+        let (_, middle) = turret_at(&mut host, millis)?;
+        assert!(near(middle, at), "at {millis} ms: {middle:?}");
+        let source = host.host().source();
+        assert_eq!(source.retained.borrow().work[0], slots, "at {millis} ms");
+    }
+    Ok(())
 }
 
 /// A dressed parent takes its part with it in that picture alone, and hides it.
