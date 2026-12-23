@@ -5,11 +5,12 @@ description: "How Thrum's engine code is laid out and written: where each respon
 
 # Thrum engineering
 
-Thrum is a reusable, native-first Rust 3D engine. Agents write and maintain nearly all of it, so it stays workable
-only if an agent landing cold in any file can guess where things are and how they work. This skill gives you that
-map, the shapes the codebase has adopted for recurring jobs, and the engine facts you could not work out alone. The
-orchestrate skills (lead, planner, builder and reviewer) cover how work runs. `ORCHESTRATE.md`
-holds this project's settings for them.
+Thrum is an AI-first, native-first Rust 2D and 3D game engine. Agents write and maintain nearly all of it — pushing
+harder on hardware-native performance and AI discoverability than a human team could maintain alone — so it stays
+workable only if an agent landing cold in any file can guess where things are and how they work. This skill gives you
+that map, the shapes the codebase has adopted for recurring jobs, and the engine facts you could not work out alone.
+The orchestrate skills (lead, planner, builder and reviewer) cover how work runs. `ORCHESTRATE.md` holds this project's
+settings for them.
 
 ## Extend the shape that exists
 
@@ -117,12 +118,12 @@ portable recipe and never limits native. Accelerated paths are selected from the
 portable fallback that the same tests exercise, and are promoted only by a measured win
 (`docs/design/decisions/HARDWARE-NATIVE-ENGINE.md`).
 
-**Plausible and fast, proved in proportion.** The owner's bar (17 November 2026, in `ORCHESTRATE.md`) is the most
-plausible result as fast as possible, not physical accuracy. Rendering and visual work passes when it looks as
-good as a shipped high-end game against its inspection list and runs fast. A physical or `f64` reference is a
-diagnostic for output that looks wrong, never a pass mark. Correctness is proved where a failure is silent and
-costly: networking, simulation determinism, cooked formats and the contracts between modules. Match the weight of
-a proof to the risk it covers.
+**AAA look, fast execution, proportional proof.** Aim for shipped high-end game visuals as fast as possible —
+plausible, atmospheric, and temporally stable rather than academic physical accuracy for its own sake. Rendering and
+visual work passes when it looks as good as a shipped high-end game in motion against its inspection list and runs
+fast. Use physical or `f64` references as diagnostics when output looks wrong, never as accuracy gates that slow down
+rendering. Keep strict correctness proofs where silent failures are costly: networking, simulation determinism, cooked
+formats, and module contracts. Match the weight of a proof to the risk it covers.
 
 **Cost is designed, then measured.** The owner's policy is best-practice decisions up front, tripwires while
 building, tuning later. Use measured performance tripwires. Per-frame and per-tick code reuses its buffers, uploads
@@ -154,9 +155,12 @@ The orchestrate planner skill covers how to plan. These are the facts about Thru
 - **Use the engine's existing owners** (the sky and atmosphere, the frame contract, the capability registry,
   cooked products), and name an owner for any shared mechanism a module needs, such as device loss, the host loop,
   capture or shader composition. Unowned mechanisms are how the code came to do one job five ways.
-- **Design for several games, not one:** the V1 test game, the kit scenes, the next game and web demos of skies and
-  water. A profile selects features and quality; it never creates a second copy of shared world state, and turning
-  a feature off removes its work, not only its output.
+- **Build for AI discoverability, world-class SDK ergonomics, and extreme iteration speed.** Keep public APIs in
+  `crates/thrum` readable, expressive, powerful, and intuitive; expose capabilities and diagnostics headlessly through
+  the CLI and MCP; and never put slow work (baking, asset generation, heavy checks) on the interactive edit–play loop.
+- **Design for several games, not one:** 2D, 3D, and online games built on the public SDK plus web/native showcases and
+  teaching demos. A profile selects features and quality; it never creates a second copy of shared world state, and
+  turning a feature off removes its work, not only its output.
 - `docs/plans/` wins over older documents in `docs/design/`. Keep a design reading as what is true now: revise it
   in place rather than appending amendments.
 

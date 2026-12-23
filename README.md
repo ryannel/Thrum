@@ -1,6 +1,6 @@
 # Thrum
 
-A native-first Rust 3D engine built to learn, practise the craft, and push how far AI-driven engineering can take performance and visual quality. Native platforms use each device's hardware directly; browsers run a portable WebGPU tier at showcase quality. Single-player fidelity leads, while local and multiplayer play share the same authoritative rules.
+An AI-first, native-first Rust 2D and 3D game engine built for AI discoverability, extreme iteration speed, effortless headless development, a world-class Game SDK, AAA-calibre visual fidelity, and uncompromising hardware-native performance wherever a game runs. Native platforms use each device's hardware directly; Chrome runs a portable WebGPU tier at showcase quality. Single-player fidelity leads, while local and multiplayer play share the same authoritative rules.
 
 ## Status
 

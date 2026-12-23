@@ -1,7 +1,8 @@
 # Thrum — contributor instructions
 
-Thrum is a native-first, reusable Rust 3D engine and a showcase of AI-driven engineering. Start at
-[README](README.md), then the goal in [the vision and scope document](docs/plans/VISION.md) and your module in
+Thrum is an AI-first, native-first Rust 2D and 3D game engine built for AI discoverability, extreme iteration speed,
+AAA-calibre visual fidelity, and hardware-native performance. Start at
+[README](README.md), then the ambitions in [the vision document](docs/plans/VISION.md) and your module in
 [the module list](docs/plans/ARCHITECTURE.md). The V1 showcase game lives in the games repository
 `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` and is built and verified against any Thrum checkout through
 `python3 scripts/game_gate.py v1-game`. `examples/v1-game` is the engine's proving ground with frozen

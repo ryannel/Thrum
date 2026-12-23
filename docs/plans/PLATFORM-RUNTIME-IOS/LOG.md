@@ -1,39 +1,7 @@
 # PLATFORM-RUNTIME-IOS log
 
-- 2026-11-09 Built M7. Shared scene/surface resize prepares a replacement ring and presenter, validates the current
-  epoch before publication, drains pending frames, reuses identical extents and preserves fixed-render surface-only
-  callers. Device candidates refit scene and presenter, then refresh current camera/lighting at publication.
-  [Full entry](../../../.orchestrate/evidence/PLATFORM-RUNTIME-IOS/log-entries.md#entry-1).
+Recent entries only; full history lives in Git (`git log -p -- docs/plans/PLATFORM-RUNTIME-IOS/LOG.md`).
 
-- 2026-11-09 Planned M7 from COOKED-DRAW M1.10's extent blocker at local checkpoint `b0dae34c`.
-  Read the layout/source record, README and landscape/portrait screenshots with `git show`. G3b owns the current
-  surface-to-scene extent relationship, including shared render-owner changes. G4's earlier framing deferral is
-  superseded for native-resolution correctness. Added the loop child design and M7 definitions; historical M1–M6
-  closeouts remain evidence, not new claims. COOKED-DRAW M1 now needs M7; M1.10 is unchanged. No agents launched,
-  no implementation/visual/speed acceptance claimed; independent design review owed. No owner decision required.
-- 2026-11-08 Overseer brief: M5 rotation and M6 device loss added; M4 marked done on Thrum Core's acceptance.
-- 2026-11-08 Plan review: changes required. winit's iOS `inner_size` is the safe area while `Resized` is the full
-  bounds (fixed: one source, `outer_size`); the epoch cannot stop the compositor scaling the last drawable between
-  the bounds change and `Resized` (claim restated, old-extent presents counted, gap measured first); `destroy` fires
-  the callback only from a poll. Thrum Core approved M6 with conditions (generations, revocation, one recovery,
-  stale-generation witness), folded into M6.
-- 2026-11-08 Daily main review (`chunk-E.md`): M2 fixed (witness I/O and thread naming only under the route); M1
-  folded into M6; lows triaged into *Follow-ups*. Two full-route runs failed on host-load timing in existing rows,
-  not on rotation: a 10 s held touch released before a slow `replace-surface` notification arrived (`route-full1`),
-  and a revocation posted straight after `stall-render` landed before the stall held (`route-full2`). The held touch
-  is now 30 s and the route checks the finger was still down at the replacement; the stall is 8 s and the route waits
-  for the owner to report the held section before posting the revocation.
-- 2026-11-08 M6 development runs (`tmp/g3b-ios-rotation/m6-dev1..6`). In dev run 1 the held-frame loss faulted the
-  surface: wgpu-core's `discard` checks device validity before clearing the acquired texture, so the surface stays
-  acquired for any device. [Full entry](../../../.orchestrate/evidence/PLATFORM-RUNTIME-IOS/log-entries.md#entry-2).
-- 2026-11-08 Full route `route-full5` (load 455 at start) failed M5's "zero presents on a resize-revoked epoch":
-  one section that passed its checks before `Resized` presented once after it, at the old extent. That is the
-  revocation race bound, which UIKit cannot close without waiting. The strip shows a rigid, aspect-preserved
-  rotation and no squeezed frame. The done-when now names the bound: at most one, and it must be the only
-  old-extent present. That change goes to the M5 close review.
-- 2026-11-07 Plan written from Thrum Core's commission.
-- 2026-11-07 Independent review: changes required. Revised: revocation guarantee, detach bridge, committed-position
-  witness, touch before lifecycle, thresholds.
 - 2026-11-07 First dev-simulator runs: Rust leaves the iOS main thread unnamed, so the witness asks
   `pthread_main_np`. `thrum-v1://` URLs raise an "Open in" prompt, so route commands moved to Darwin notifications.
   The simulator control tool needs a person's grant, so touch moved to a self-hosted XCUITest runner. All rows then
