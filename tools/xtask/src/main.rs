@@ -2039,7 +2039,7 @@ const HELP: &[&str] = &[
     "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged; --workspace on a commit whose failure record names what failed, or an ancestor of it, runs only those cases, and --whole runs every case (GATE-TIME WP42); --workspace with THRUM_GPU_SLOT=take (the main-branch check) builds first and takes a gpu slot through the orchestrate script's lock command for its device pass only (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached)",
     "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
     "  long-tests [--whole]   The main tier from .config/long-tests.txt (long tests, and device tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it, and with THRUM_GPU_SLOT=take it builds first and takes a gpu slot through the orchestrate script's lock command for each binary or line with a device case (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached); on a commit whose failure record names what failed, or an ancestor of it, only those binaries, cases and lines run, and --whole runs everything (GATE-TIME WP42)",
-    "  check-docs             Links, metadata, design hashes and crate policy",
+    "  check-docs             Links, metadata, design hashes, crate policy and the SDK book, whose examples compile only when the change reaches them",
     "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
     "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
     "  check-windows          Type-check every workspace target for x86_64-pc-windows-msvc (macOS), as check does when Rust compiles",
@@ -2162,7 +2162,19 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         "help" | "--help" | "-h" => println!("{}", HELP.join("\n")),
         "check-docs" => {
             python(&["scripts/repo_check.py"])?;
-            python(&["scripts/test_sdk_guides.py", "--compile"])?;
+            match selection::steps::book_changed(&selection::change(&root, selection::MAIN_BRANCH))
+            {
+                Some(why) => {
+                    println!("SDK book: compiled against the SDK, because {why}");
+                    python(&["scripts/test_sdk_guides.py", "--compile"])?;
+                }
+                None => {
+                    println!(
+                        "SDK book: examples not compiled; the change reaches none of their inputs"
+                    );
+                    python(&["scripts/test_sdk_guides.py", "--text"])?;
+                }
+            }
         }
         "long-tests" => {
             let whole = args.get(1).is_some_and(|flag| flag == retrace::WHOLE);
