@@ -13,11 +13,11 @@ fn three_movers_do_not_tunnel_through_fixed_and_indexed_obstructions() {
     let second = index(&[thin(6)]);
     let first = MoveIndex {
         index: &first,
-        omit: None,
+        omit: &[],
     };
     let second = MoveIndex {
         index: &second,
-        omit: None,
+        omit: &[],
     };
     let sources = [first, second];
     for scene in [
@@ -64,7 +64,11 @@ fn earliest_fraction_competes_across_sources_and_exclusions() {
         for omit_near in [false, true] {
             let indexes = [MoveIndex {
                 index: &indexed,
-                omit: (!fixed_nearer && omit_near).then_some(0),
+                omit: if !fixed_nearer && omit_near {
+                    &[0]
+                } else {
+                    &[]
+                },
             }];
             let layers = if fixed_nearer && omit_near { 1 } else { 1 << 4 };
             let target = if fixed_nearer == omit_near {
@@ -108,11 +112,11 @@ fn earliest_fraction_competes_across_sources_and_exclusions() {
     let indexes = [
         MoveIndex {
             index: &near,
-            omit: Some(0),
+            omit: &[0],
         },
         MoveIndex {
             index: &far,
-            omit: None,
+            omit: &[],
         },
     ];
     let moved = move_shape(

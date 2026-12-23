@@ -2801,6 +2801,8 @@ thrum-sim3d::it	move_steps::step_height_scales_the_trial_and_headroom_is_require
 thrum-sim3d::it	move_surfaces::final_wall_uses_skin_and_the_overhang_uses_its_normal	cpu	workspace	crates/thrum-sim3d/tests/move_surfaces.rs
 thrum-sim3d::it	move_surfaces::slide_crease_corner_and_velocity_use_the_supplied_up	cpu	workspace	crates/thrum-sim3d/tests/move_surfaces.rs
 thrum-sim3d::it	move_surfaces::slope_limit_controls_uphill_travel_and_fall_only_ticks_hold_the_floor	cpu	workspace	crates/thrum-sim3d/tests/move_surfaces.rs
+thrum-sim3d::it	move_walk::slide_stops_velocity_at_contacts_and_never_lifts	cpu	workspace	crates/thrum-sim3d/tests/move_walk.rs
+thrum-sim3d::it	move_walk::walkers_climb_and_descend_stairs_without_a_hop	cpu	workspace	crates/thrum-sim3d/tests/move_walk.rs
 thrum-sim3d::it	narrow::the_tree_narrows_all_six_queries_at_four_places	cpu	workspace	crates/thrum-sim3d/tests/narrow.rs
 thrum-sim3d::it	oracle::coincident	cpu	workspace	crates/thrum-sim3d/tests/oracle.rs
 thrum-sim3d::it	oracle::empty_one_and_two_coincident	cpu	workspace	crates/thrum-sim3d/tests/oracle.rs

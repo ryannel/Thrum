@@ -21,7 +21,7 @@ fn initial_depth_uses_the_exit_direction_but_does_not_depenetrate() {
     let targets = index(&[struck]);
     let indexes = [MoveIndex {
         index: &targets,
-        omit: None,
+        omit: &[],
     }];
     let run = |motion| {
         move_shape(
@@ -65,7 +65,7 @@ fn initial_depth_uses_the_exit_direction_but_does_not_depenetrate() {
     let targets = index(&[mover]);
     let indexes = [MoveIndex {
         index: &targets,
-        omit: None,
+        omit: &[],
     }];
     let away = -depth(mover, mover).expect("valid fixture").normal * n(3);
     let moved = move_shape(

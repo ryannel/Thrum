@@ -446,7 +446,7 @@ fn move_shape_with_no_body_in_reach_returns_identical_bits() {
             fixed: Some((&empty_level, 1)),
             indexes: &[MoveIndex {
                 index: &empty_index,
-                omit: None,
+                omit: &[],
             }],
         },
         settings,
@@ -477,7 +477,7 @@ fn move_shape_with_no_body_in_reach_returns_identical_bits() {
             fixed: Some((&empty_level, 1)),
             indexes: &[MoveIndex {
                 index: cidx.index(),
-                omit: None,
+                omit: &[],
             }],
         },
         settings,

@@ -4,18 +4,23 @@ use super::{
     MoveContact, MoveSettings, MoveSurface, Path, Surface,
     scene::{Hit, Scene, inward},
 };
-use crate::{MAX_HALF_GAP_MOTION, Vector3, n};
+use crate::{MAX_HALF_GAP_MOTION, SweepGap, Vector3, n};
 
 const ROUNDS: usize = 4;
 
-#[derive(Clone, Default)]
+#[derive(Debug, Clone, Default)]
 pub(super) struct Planes {
     planes: [Option<(MoveSurface, Vector3)>; ROUNDS + 3],
 }
 
 impl Planes {
     pub(super) fn push(&mut self, surface: MoveSurface, grounded: bool, settings: MoveSettings) {
-        let normal = if grounded
+        let normal = if surface.class == Surface::Floor
+            && settings.classify(surface.normal) != Surface::Floor
+        {
+            // The rim of a stair supports as the level top it belongs to.
+            settings.up
+        } else if grounded
             && surface.class == Surface::Wall
             && surface.normal.dot(settings.up) > Number::ZERO
         {
@@ -27,6 +32,28 @@ impl Planes {
             surface.normal
         };
         self.add(surface, normal);
+    }
+
+    /// Stop a velocity at every plane, with floors ending a fall and nothing more.
+    pub(super) fn stop(&self, velocity: Vector3, settings: MoveSettings) -> Vector3 {
+        let mut walls = Self::default();
+        let mut floor = false;
+        for &(surface, normal) in self.planes.iter().flatten() {
+            if surface.class == Surface::Floor {
+                floor = true;
+            } else {
+                walls.add(surface, normal);
+            }
+        }
+        let landed = |velocity: Vector3| {
+            let fall = velocity.dot(settings.up);
+            if floor && fall < Number::ZERO {
+                velocity - settings.up * fall
+            } else {
+                velocity
+            }
+        };
+        landed(clip(landed(velocity), &walls, settings))
     }
 
     fn add(&mut self, surface: MoveSurface, normal: Vector3) {
@@ -99,15 +126,29 @@ pub(super) struct Slide {
 }
 
 fn contact(scene: &Scene<'_>, path: &mut Path, hit: Hit, remaining: Vector3) -> MoveSurface {
-    let surface = scene.surface(hit.target, hit.hit.normal, hit.hit.point);
+    let surface = scene.surface(hit.target, hit.sweep.normal, hit.sweep.point);
     path.contact(MoveContact {
         surface,
-        depth: hit.hit.depth,
+        depth: hit.sweep.depth,
         mover_position: path.position(),
         fraction: path.time(),
         motion_left: remaining,
     });
     surface
+}
+
+/// Take the contact that ends a step or a snap, which `landing` found to be a floor.
+fn land(scene: &Scene<'_>, path: &mut Path, hit: Hit, remaining: Vector3) {
+    path.contact(MoveContact {
+        surface: MoveSurface {
+            class: Surface::Floor,
+            ..scene.surface(hit.target, hit.sweep.normal, hit.sweep.point)
+        },
+        depth: hit.sweep.depth,
+        mover_position: path.position(),
+        fraction: path.time(),
+        motion_left: remaining,
+    });
 }
 
 pub(super) fn slide(
@@ -132,7 +173,7 @@ pub(super) fn slide(
             let surface = contact(scene, path, hit, remaining);
             state.blocked = true;
             remember_step(step, path, remaining, surface, grounded, settings);
-            if hit.hit.depth > Number::ZERO {
+            if hit.sweep.depth > Number::ZERO {
                 // The measured exit plane takes precedence over classification
                 // for motion that would go deeper into an initial overlap.
                 state.planes.add(
@@ -152,7 +193,7 @@ pub(super) fn slide(
         let motion = scene.domain_motion(adjusted, remaining);
         state.blocked |= motion != remaining;
         let hit = scene.cast(adjusted, motion, None);
-        let fraction = hit.map_or(Number::ONE, |hit| hit.hit.fraction);
+        let fraction = hit.map_or(Number::ONE, |hit| hit.sweep.fraction);
         let end = scene.safe_end(adjusted, motion * fraction);
         if end != adjusted + motion * fraction {
             // A rejected endpoint cannot contribute a hit or spend time that
@@ -209,28 +250,42 @@ impl Slide {
         let Some(forward) = level_motion.unit() else {
             return;
         };
-        let rise = settings.up * settings.step_height.min(n(MAX_HALF_GAP_MOTION));
-        if scene.domain_motion(start, rise) != rise || scene.cast(start, rise, None).is_some() {
+        // Under a low ceiling, rise as far as there is room.
+        let rise = scene.domain_motion(
+            start,
+            settings.up * settings.step_height.min(n(MAX_HALF_GAP_MOTION)),
+        );
+        let room = scene
+            .cast(start, rise, None)
+            .map_or(Number::ONE, |hit| hit.sweep.fraction);
+        let raised = scene.safe_end(start, rise * room);
+        if (raised - start).dot(settings.up) <= Number::ZERO {
             return;
         }
-        let raised = scene.safe_end(start, rise);
-        if raised != start + rise {
-            return;
-        }
+        // Cross far enough to stand over the edge from the gap a wall holds, however slow the walk.
+        let least = SweepGap::Tolerance.units();
+        let level_motion = if level_motion.length() < least {
+            scene.domain_motion(raised, forward * least)
+        } else {
+            level_motion
+        };
         let mut crossing = Path::new(raised);
         let trial = slide(scene, &mut crossing, level_motion, false, &mut None);
         if crossing.legs().is_empty() {
             return;
         }
-        let Some((end, hit, remaining)) = landing(scene, crossing.position(), -rise) else {
+        let Some((end, hit, remaining)) = landing(scene, crossing.position(), start - raised)
+        else {
             return;
         };
-        if (end - start).dot(forward) <= (path.position() - start).dot(forward) {
+        // Along a plain wall the trial comes out where the slide did, give or take rounding.
+        let gained = (end - path.position()).dot(forward);
+        if gained <= Number::ONE / n(1 << 12) {
             return;
         }
         *path = step.path.clone();
         path.append_step(&crossing, end);
-        contact(scene, path, hit, remaining);
+        land(scene, path, hit, remaining);
         self.planes = trial.planes;
         self.blocked = trial.blocked;
     }
@@ -247,21 +302,21 @@ pub(super) fn try_snap(scene: &Scene<'_>, path: &mut Path) {
     let descent = -settings.up * settings.snap_distance.min(n(MAX_HALF_GAP_MOTION));
     if let Some((end, hit, remaining)) = landing(scene, path.position(), descent) {
         path.append_snap(end);
-        contact(scene, path, hit, remaining);
+        land(scene, path, hit, remaining);
     }
 }
 
 fn landing(scene: &Scene<'_>, start: Vector3, motion: Vector3) -> Option<(Vector3, Hit, Vector3)> {
     let motion = scene.domain_motion(start, motion);
     let hit = scene.cast(start, motion, None)?;
-    if scene.settings.classify(hit.hit.normal) != Surface::Floor {
+    let travelled = motion * hit.sweep.fraction;
+    let end = scene.safe_end(start, travelled);
+    if scene.support(end, hit.struck, hit.sweep.normal, || hit.sweep.point) != Surface::Floor {
         return None;
     }
-    let travelled = motion * hit.hit.fraction;
-    let end = scene.safe_end(start, travelled);
     (end == start + travelled && end != start).then_some((
         end,
         hit,
-        motion * (Number::ONE - hit.hit.fraction),
+        motion * (Number::ONE - hit.sweep.fraction),
     ))
 }
