@@ -1,0 +1,165 @@
+# Light a 3D scene
+
+A 3D scene looks finished with nothing set: the Sun casts shadows, the sky fills the shade, edges are
+smooth and the picture is exposed as an eye sees it. This page changes that light: the sky, the lamps
+you put in the world, and which parts of the look are drawn.
+
+## The sky
+
+`scene.sky` says what light the scene stands in.
+
+| Sky | What it gives |
+| --- | --- |
+| `Sky::clear()` | A clear day, and what a scene has with no sky set. |
+| `Sky::dusk()` | The Sun has just set. Lamps begin to tell. |
+| `Sky::night()` | Stars under a full Moon that casts shadows. |
+
+`.sun(height, bearing)` puts the Sun anywhere, in degrees; below -10 it is night and the Moon takes
+over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 hides a hill 2 km
+away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
+land out to the horizon a colour, which lights the scene from below; left out, it takes the colour of
+the scene's `Ground`.
+
+```rust
+use thrum::prelude::*;
+
+fn desert(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(35.0, 200.0).haze(0.4).land(Color::hex(0xc9a066)));
+}
+
+fn moonless(scene: &mut Scene) {
+    scene.sky(Sky { moon: 0.0, ..Sky::night() });
+}
+```
+
+`Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
+player sees the same one:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Light { sun: Num }
+
+fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
+    sky.sun_height = light.sun.f32();
+}
+```
+
+## The eye
+
+Every picture is exposed for its light, as an eye adapts. Noon and dusk both read well, and dusk still
+reads as dusk. Walk under a roof by day and the room opens up over about a second while the window
+goes bright; step out and the glare settles. A lamp at night does the opposite. A camera cut takes the
+new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops.
+
+## Lamps
+
+`Light3d` is a lamp on an entity, at its `Transform3d`. `Light3d::point` shines all round and
+`Light3d::cone` ahead of its entity, as wide as the angle between its sides. Each takes a colour and a
+reach in metres, at which its light has faded to nothing. A shorter reach costs less.
+
+`.lumens` is how much light it gives, as on a bulb's box. A cone holds the same light in a smaller
+space, so it is brighter where it points.
+
+| Lamp | Lumens |
+| --- | --- |
+| A candle | 12 |
+| A table lamp | 450 |
+| A household bulb, and a lamp that names none | 800 |
+| A car's headlamp | 1,000 |
+| A street lamp | 5,000 |
+
+By day the Sun outshines every one of them, as it does outdoors.
+
+```rust
+use thrum::prelude::*;
+
+const WARM: Color = Color::rgb(1.0, 0.75, 0.45);
+
+pub fn light_street(mut entities: Entities) {
+    // A lamp on a post, shining down.
+    entities.spawn((
+        Transform3d::at(4, 5, -6).facing(vec3(0, -1, 0)),
+        Light3d::cone(WARM, 12, Angle::degrees(140)).lumens(5000),
+    ));
+    // A lantern: the light leaves the glowing model, in its colour.
+    entities.spawn((
+        Transform3d::at(1, 1, -2),
+        Model::sphere(0.12).material(Material::glowing(WARM)),
+        Light3d::glow(8),
+    ));
+}
+```
+
+`Light3d::glow(reach)` makes a glowing model and its lamp one thing. It takes the model's colour, the
+model shines as bright as the lamp is, and both go out together.
+
+A lamp is world state. A rule moves it, changes its `lumens` and `reach` and removes it, the same on
+every screen. A frame function makes it waver for one picture with `Shown<Light3d>`:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Torch;
+
+fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame: Frame) {
+    for torch in &torches {
+        shown.of(torch).strength(1.0 + 0.15 * (frame.seconds() * 11.0).sin());
+    }
+}
+```
+
+`strength` multiplies the light, `reach` replaces the reach and `hide` puts the lamp out. In a test,
+`game.screen().lights3d()` returns the lamps the last picture showed.
+
+One picture shows at most 64 lamps. When a scene holds more, the ones that matter least from the
+camera are left out, and the screen's diagnostics and the game's output name the scene.
+`Look::lamps` raises the limit to at most 256. The 32 that matter most cast shadows.
+
+### Where a lamp shines through a wall
+
+A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
+Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
+those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
+everywhere.
+
+## The look
+
+`Game::look` names how the game is drawn. `Look::standard()` is what a game has with nothing set. Turn
+a part off for speed or style, or up:
+
+```rust
+use thrum::prelude::*;
+use thrum::Contact;
+
+fn game() -> Game {
+    Game::new("Cellar")
+        .look(Look::standard().reflections(false).contact(Contact::Traced).bloom(2.0))
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::night());
+        })
+}
+```
+
+What each part costs depends on the picture's size and on the scene. These are milliseconds of an M3 Max's
+graphics time for each picture at 1920 by 1080, in a yard by day, a street of 12 lamps and a room of
+four. A part's row is what the picture saves without it.
+
+| Part | Yard | Street | Room | Without it |
+| --- | --- | --- | --- | --- |
+| Everything | 10.0 | 15.6 | 15.4 | |
+| `bounce` | 2.6 | 3.6 | 3.5 | A room is lit only by its lamps and the sky. |
+| `reflections` | 0.6 | 2.7 | 1.8 | A smooth floor shows only the sky. |
+| `edges` | 1.8 | 1.1 | 1.3 | `Edges::Rough` is jagged. |
+| `lamp_shadows` | 0 | 0.9 | 1.0 | A lamp shines through walls. |
+| `bloom` | 0.6 | 0.3 | 0.3 | A lamp has no glow round it. |
+| `contact` | 0.2 | 0.3 | 0.3 | Things seem to float a little. |
+| `Look::plain()` | 3.6 | 6.1 | 6.2 | What is left with every part off. |
+
+With `Edges::Smooth` a Mac draws the picture smaller when it must, to hold the display's rate.
+
+Each device draws what it can. The `status` tool of `thrum mcp` answers with a `look`: what the game
+asked for of each part, what this device chose, and why when they differ. It also counts the lamps
+shown and left out.

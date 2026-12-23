@@ -23,13 +23,14 @@ chapter with the SDK reference.
 14. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
 15. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
 16. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
-17. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
-18. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
-19. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
-20. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
-21. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-22. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
-23. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
-24. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
-25. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
-26. [When something goes wrong](errors.md): What each refusal and error code means and what to do.
+17. [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
+18. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
+19. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
+20. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
+21. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
+22. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
+23. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+24. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
+25. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
+26. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+27. [When something goes wrong](errors.md): What each refusal and error code means and what to do.

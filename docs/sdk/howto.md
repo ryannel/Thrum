@@ -47,6 +47,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
 | Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
+| Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
+| Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
 | Make the music follow play | Music layers | [Give a game sound](sound.md) |
 

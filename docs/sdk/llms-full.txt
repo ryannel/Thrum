@@ -3190,7 +3190,7 @@ fn build(mut entities: Entities) {
 
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
-without it the entities stand over the sky.
+without it the entities stand over the sky. [Light a 3D scene](light3d.md) has the rest of the light.
 
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
 works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
@@ -3213,7 +3213,8 @@ fn tree() -> impl Spawn {
 
 A plain colour is a matte material. `Material::matte`, `Material::metal` and `Material::glowing` name
 the others; `.roughness(0.2)` is polished and `.roughness(1.0)` is chalk. A material can first
-appear at any tick. A glowing model is bright by itself and lights nothing around it.
+appear at any tick. A glowing model is bright by itself; `Light3d::glow`
+makes it [a lamp](light3d.md#lamps) that lights what is round it.
 
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
@@ -3308,21 +3309,9 @@ fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
 
 ## Light
 
-`Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
-player sees the same one:
-
-```rust
-use thrum::prelude::*;
-
-#[derive(Resource)]
-struct Light { sun: Num }
-
-fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
-    sky.sun_height = light.sun.f32();
-}
-```
-
-A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
+`scene.sky` lights a scene, from a clear noon to a night of stars, and `Light3d` puts lamps in it.
+[Light a 3D scene](light3d.md) teaches both, how a picture is exposed, and how to turn parts of the
+look off.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
 
@@ -5450,6 +5439,172 @@ fn the_street_is_dark_but_for_its_lamp() -> Result {
 
 [Save progress and replays](saves.md)
 
+# Light a 3D scene
+
+A 3D scene looks finished with nothing set: the Sun casts shadows, the sky fills the shade, edges are
+smooth and the picture is exposed as an eye sees it. This page changes that light: the sky, the lamps
+you put in the world, and which parts of the look are drawn.
+
+## The sky
+
+`scene.sky` says what light the scene stands in.
+
+| Sky | What it gives |
+| --- | --- |
+| `Sky::clear()` | A clear day, and what a scene has with no sky set. |
+| `Sky::dusk()` | The Sun has just set. Lamps begin to tell. |
+| `Sky::night()` | Stars under a full Moon that casts shadows. |
+
+`.sun(height, bearing)` puts the Sun anywhere, in degrees; below -10 it is night and the Moon takes
+over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 hides a hill 2 km
+away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
+land out to the horizon a colour, which lights the scene from below; left out, it takes the colour of
+the scene's `Ground`.
+
+```rust
+use thrum::prelude::*;
+
+fn desert(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(35.0, 200.0).haze(0.4).land(Color::hex(0xc9a066)));
+}
+
+fn moonless(scene: &mut Scene) {
+    scene.sky(Sky { moon: 0.0, ..Sky::night() });
+}
+```
+
+`Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
+player sees the same one:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Light { sun: Num }
+
+fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
+    sky.sun_height = light.sun.f32();
+}
+```
+
+## The eye
+
+Every picture is exposed for its light, as an eye adapts. Noon and dusk both read well, and dusk still
+reads as dusk. Walk under a roof by day and the room opens up over about a second while the window
+goes bright; step out and the glare settles. A lamp at night does the opposite. A camera cut takes the
+new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops.
+
+## Lamps
+
+`Light3d` is a lamp on an entity, at its `Transform3d`. `Light3d::point` shines all round and
+`Light3d::cone` ahead of its entity, as wide as the angle between its sides. Each takes a colour and a
+reach in metres, at which its light has faded to nothing. A shorter reach costs less.
+
+`.lumens` is how much light it gives, as on a bulb's box. A cone holds the same light in a smaller
+space, so it is brighter where it points.
+
+| Lamp | Lumens |
+| --- | --- |
+| A candle | 12 |
+| A table lamp | 450 |
+| A household bulb, and a lamp that names none | 800 |
+| A car's headlamp | 1,000 |
+| A street lamp | 5,000 |
+
+By day the Sun outshines every one of them, as it does outdoors.
+
+```rust
+use thrum::prelude::*;
+
+const WARM: Color = Color::rgb(1.0, 0.75, 0.45);
+
+pub fn light_street(mut entities: Entities) {
+    // A lamp on a post, shining down.
+    entities.spawn((
+        Transform3d::at(4, 5, -6).facing(vec3(0, -1, 0)),
+        Light3d::cone(WARM, 12, Angle::degrees(140)).lumens(5000),
+    ));
+    // A lantern: the light leaves the glowing model, in its colour.
+    entities.spawn((
+        Transform3d::at(1, 1, -2),
+        Model::sphere(0.12).material(Material::glowing(WARM)),
+        Light3d::glow(8),
+    ));
+}
+```
+
+`Light3d::glow(reach)` makes a glowing model and its lamp one thing. It takes the model's colour, the
+model shines as bright as the lamp is, and both go out together.
+
+A lamp is world state. A rule moves it, changes its `lumens` and `reach` and removes it, the same on
+every screen. A frame function makes it waver for one picture with `Shown<Light3d>`:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Torch;
+
+fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame: Frame) {
+    for torch in &torches {
+        shown.of(torch).strength(1.0 + 0.15 * (frame.seconds() * 11.0).sin());
+    }
+}
+```
+
+`strength` multiplies the light, `reach` replaces the reach and `hide` puts the lamp out. In a test,
+`game.screen().lights3d()` returns the lamps the last picture showed.
+
+One picture shows at most 64 lamps. When a scene holds more, the ones that matter least from the
+camera are left out, and the screen's diagnostics and the game's output name the scene.
+`Look::lamps` raises the limit to at most 256. The 32 that matter most cast shadows.
+
+### Where a lamp shines through a wall
+
+A lamp's light stops at a wall only on a device that can trace rays, as a Mac with Apple silicon can. In
+Chrome and on the iPhone simulator a lamp lights everything within its reach, the next room too. For
+those devices keep a lamp's reach inside its room, or aim a cone. The Sun and the Moon cast shadows
+everywhere.
+
+## The look
+
+`Game::look` names how the game is drawn. `Look::standard()` is what a game has with nothing set. Turn
+a part off for speed or style, or up:
+
+```rust
+use thrum::prelude::*;
+use thrum::Contact;
+
+fn game() -> Game {
+    Game::new("Cellar")
+        .look(Look::standard().reflections(false).contact(Contact::Traced).bloom(2.0))
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::night());
+        })
+}
+```
+
+What each part costs depends on the picture's size and on the scene. These are milliseconds of an M3 Max's
+graphics time for each picture at 1920 by 1080, in a yard by day, a street of 12 lamps and a room of
+four. A part's row is what the picture saves without it.
+
+| Part | Yard | Street | Room | Without it |
+| --- | --- | --- | --- | --- |
+| Everything | 10.0 | 15.6 | 15.4 | |
+| `bounce` | 2.6 | 3.6 | 3.5 | A room is lit only by its lamps and the sky. |
+| `reflections` | 0.6 | 2.7 | 1.8 | A smooth floor shows only the sky. |
+| `edges` | 1.8 | 1.1 | 1.3 | `Edges::Rough` is jagged. |
+| `lamp_shadows` | 0 | 0.9 | 1.0 | A lamp shines through walls. |
+| `bloom` | 0.6 | 0.3 | 0.3 | A lamp has no glow round it. |
+| `contact` | 0.2 | 0.3 | 0.3 | Things seem to float a little. |
+| `Look::plain()` | 3.6 | 6.1 | 6.2 | What is left with every part off. |
+
+With `Edges::Smooth` a Mac draws the picture smaller when it must, to hold the display's rate.
+
+Each device draws what it can. The `status` tool of `thrum mcp` answers with a `look`: what the game
+asked for of each part, what this device chose, and why when they differ. It also counts the lamps
+shown and left out.
+
 # Save progress and replays
 
 A game keeps three kinds of thing between runs. A run save holds where a run stood, so the player can
@@ -6180,7 +6335,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
+| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
@@ -6675,7 +6830,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, and `lamps`, with `shown`, `left_out` and `most` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -8286,6 +8441,9 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Pause with a menu | A local action and a modal | [Show a game's interface](interface.md) |
 | Offer the player a choice of cards | An offer | [Show a game's interface](interface.md) |
 | Show a burst or a flash where something happened | `Draw2d` and `EffectAsset` | [Add effects](effects.md) |
+| Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
+| Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Turn part of a 3D game's look off or up | `Game::look` with a `Look` | [Light a 3D scene](light3d.md) |
 | Play a sound when something happens | `PlaySound` from a frame function | [Give a game sound](sound.md) |
 | Make the music follow play | Music layers | [Give a game sound](sound.md) |
 
@@ -11155,6 +11313,25 @@ Scene::<()>::default().rules(updates);
 
 Implements `Rules<()>`.
 
+## `thrum::Contact`
+
+```rust
+pub enum Contact {
+    Off,
+    Screen,
+    Traced,
+}
+```
+
+How a [`Look`] darkens the places light cannot reach: corners, seams and the ground under a
+thing that stands on it.
+
+```rust
+let _traced = thrum::Look::standard().contact(thrum::Contact::Traced);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Contact2d`
 
 ```rust
@@ -12009,6 +12186,24 @@ fn place(sprite: &thrum::DrawnSprite) -> thrum::Vec2 { sprite.at }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Edges`
+
+```rust
+pub enum Edges {
+    Rough,
+    Smooth,
+    Full,
+}
+```
+
+How a [`Look`] draws edges and fine detail.
+
+```rust
+let _still = thrum::Look::standard().edges(thrum::Edges::Full);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::EffectAsset`
 
@@ -13360,6 +13555,18 @@ Set the maximum number of live entities.
 let _builder = builder.max_entities(64);
 ```
 
+### `Game::look`
+
+```rust
+pub fn look(self, look: Look) -> Self
+```
+
+Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.
+
+```rust
+let _builder = builder.look(Look::standard().reflections(false));
+```
+
 ### `Game::tick_rate`
 
 ```rust
@@ -14642,6 +14849,113 @@ radius beyond.
 let _pool = thrum::Light2d::point(thrum::Color::WHITE, 4).inner(1.5);
 ```
 
+## `thrum::Light3d`
+
+```rust
+pub struct Light3d {
+    pub lumens: Num,
+    pub reach: Num,
+    /* private fields */
+}
+```
+
+A lamp on an entity, at its `Transform3d`. It lights what is round it, or what is ahead of it
+for a [`cone`](Self::cone), and fades to nothing at its reach.
+
+Its brightness is in lumens, as on a bulb's box: a candle gives 12, a household bulb 800 and a
+street lamp 5,000. On an entity that also shows a [`Model`], the light leaves the whole model, so
+the model does not shade it.
+
+It is world state: a rule lights it, moves it and puts it out, the same on every machine, and
+saves keep it. A frame function dresses it for one picture through `Shown<Light3d>`, for a
+flicker. A 2D scene has [`Light2d`](crate::Light2d) instead.
+
+```rust
+use thrum::prelude::*;
+const WARM: Color = Color::rgb(1.0, 0.75, 0.45);
+fn street(mut entities: Entities) {
+    // A lamp head that glows and lights the street below it.
+    entities.spawn((
+        Transform3d::at(0, 4, 0),
+        Model::sphere(0.15).material(Material::glowing(WARM)),
+        Light3d::glow(12).lumens(3000),
+    ));
+}
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Light3d::MOST`
+
+```rust
+pub const MOST: u32
+```
+
+The most lamps one picture shows unless the game's [`Look`](crate::Look) says otherwise.
+
+```rust
+assert_eq!(thrum::Light3d::MOST, 64);
+```
+
+### `Light3d::point`
+
+```rust
+pub fn point(color: Color, reach: impl Into<Num>) -> Self
+```
+
+A lamp that shines all round, in a colour, as far as `reach` metres.
+
+```rust
+let _bulb = thrum::Light3d::point(thrum::Color::rgb(1.0, 0.8, 0.5), 8);
+```
+
+### `Light3d::cone`
+
+```rust
+pub fn cone(color: Color, reach: impl Into<Num>, angle: Angle) -> Self
+```
+
+A lamp that shines the way its entity faces, in a cone `angle` wide between its sides.
+Turn it with [`Transform3d::facing`]. The same lumens in a narrower cone are brighter.
+
+```rust
+use thrum::prelude::*;
+let _torch = Light3d::cone(Color::WHITE, 20, Angle::degrees(40));
+let _ceiling = (
+    Transform3d::at(0, 3, 0).facing(vec3(0, -1, 0)),
+    Light3d::cone(Color::WHITE, 6, Angle::degrees(100)),
+);
+```
+
+### `Light3d::glow`
+
+```rust
+pub fn glow(reach: impl Into<Num>) -> Self
+```
+
+A lamp in the colour of the [`Model`] on the same entity. The two are one thing: a tint of
+the model colours the light, and dimming or hiding the light dims the model's glow too.
+
+```rust
+use thrum::prelude::*;
+fn ember(mut entities: Entities) {
+    let coal = Model::sphere(0.1).material(Material::glowing(Color::hex(0xff5a1f)));
+    entities.spawn((Transform3d::at(1, 0, 0), coal, Light3d::glow(3).lumens(60)));
+}
+```
+
+### `Light3d::lumens`
+
+```rust
+pub fn lumens(self, lumens: impl Into<Num>) -> Self
+```
+
+Set how much light the lamp gives, in lumens. It is 800, a household bulb, unless set.
+
+```rust
+let _candle = thrum::Light3d::point(thrum::Color::rgb(1.0, 0.6, 0.3), 3).lumens(12);
+```
+
 ## `thrum::LightCone`
 
 ```rust
@@ -14720,6 +15034,29 @@ One light of a picture, as the test screen reports it and as the renderer draws 
 
 ```rust
 fn bright(light: &thrum::LightLook) -> bool { light.strength > 1.0 }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::LightLook3d`
+
+```rust
+pub struct LightLook3d {
+    pub entity: Entity,
+    pub at: [f32; 3],
+    pub color: Color,
+    pub lumens: f32,
+    pub reach: f32,
+    pub toward: Option<[f32; 3]>,
+    pub angle: f32,
+    /* private fields */
+}
+```
+
+One lamp of a 3D picture, as the test screen reports it and as the renderer draws it.
+
+```rust
+fn bright(light: &thrum::LightLook3d) -> bool { light.lumens > 1000.0 }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
@@ -15275,6 +15612,164 @@ use thrum::{Button, LocalActions};
 assert!(!Menu::default().close.held);
 ```
 
+## `thrum::Look`
+
+```rust
+pub struct Look {
+    /* private fields */
+}
+```
+
+How a 3D game is drawn: its edges, its shade and what light does after it lands.
+
+A 3D game has [`Look::standard`] with nothing set. Name a look with
+[`Game::look`](crate::Game::look) to turn a part off or up. Each device draws what it can: the
+`status` tool of `thrum mcp` says what was asked for, what was chosen and why.
+
+Every part together costs about 10 to 16 milliseconds of an M3 Max's graphics time for each
+picture at 1920 by 1080, and [`Look::plain`] 4 to 6. Each part below says its share of that.
+
+```rust
+use thrum::prelude::*;
+use thrum::Contact;
+let look = Look::standard().reflections(false).contact(Contact::Traced);
+let _game = Game::new("Yard").scene(|_: &mut Scene| {}).look(look);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Look::standard`
+
+```rust
+pub const fn standard() -> Self
+```
+
+Everything on: smooth edges, contact shading, bounced light, reflections, lamps that cast
+shadows and a gentle bloom.
+
+```rust
+assert_eq!(thrum::Look::standard(), thrum::Look::default());
+```
+
+### `Look::plain`
+
+```rust
+pub const fn plain() -> Self
+```
+
+The Sun, its shadows, the sky's light and the lamps, with every other part off. It is the
+cheapest look, for a game that wants flat, hard-edged pictures.
+
+```rust
+use thrum::{Edges, Look};
+let _toy = Look::plain().edges(Edges::Smooth);
+```
+
+### `Look::edges`
+
+```rust
+pub const fn edges(self, edges: Edges) -> Self
+```
+
+Choose how edges are drawn. Smooth ones cost about 1 to 2 milliseconds.
+
+```rust
+let _pixels = thrum::Look::standard().edges(thrum::Edges::Rough);
+```
+
+### `Look::contact`
+
+```rust
+pub const fn contact(self, contact: Contact) -> Self
+```
+
+Choose how the places light cannot reach are darkened. From the screen it costs about 0.3
+milliseconds beside the bounce, and by rays several more.
+
+```rust
+let _flat = thrum::Look::standard().contact(thrum::Contact::Off);
+```
+
+### `Look::bounce`
+
+```rust
+pub const fn bounce(self, on: bool) -> Self
+```
+
+Let lit surfaces light what is near them, as a red wall warms the floor at its foot. Without
+it a room is lit only by its lamps and the sky. It costs about 3 milliseconds, the most of
+any part.
+
+```rust
+let _direct = thrum::Look::standard().bounce(false);
+```
+
+### `Look::reflections`
+
+```rust
+pub const fn reflections(self, on: bool) -> Self
+```
+
+Show what the camera sees in smooth surfaces. Without it they show only the sky. It costs
+about 0.5 to 3 milliseconds, more where much of the floor is smooth.
+
+```rust
+let _dull = thrum::Look::standard().reflections(false);
+```
+
+### `Look::lamp_shadows`
+
+```rust
+pub const fn lamp_shadows(self, on: bool) -> Self
+```
+
+Let things cast shadows from a [`Light3d`]. It needs a device with rays; elsewhere a lamp
+shines through what is in its way. It costs about 1 millisecond in a
+street of 12 lamps.
+
+```rust
+let _through = thrum::Look::standard().lamp_shadows(false);
+```
+
+### `Look::lamps`
+
+```rust
+pub const fn lamps(self, most: u32) -> Self
+```
+
+The most lamps one picture shows, up to 256. When a scene holds more, the ones that matter
+least from the camera are left out, and the screen's diagnostics say so.
+
+```rust
+let _city = thrum::Look::standard().lamps(200);
+```
+
+### `Look::bloom`
+
+```rust
+pub const fn bloom(self, amount: f32) -> Self
+```
+
+Set how far the glow round something bright spreads its light: 0 not at all, 1 gently, and
+more for a dreamlike picture, up to 10. It costs about 0.5 milliseconds.
+
+```rust
+let _dream = thrum::Look::standard().bloom(3.0);
+```
+
+### `Look::exposure`
+
+```rust
+pub const fn exposure(self, stops: f32) -> Self
+```
+
+Make every picture brighter or darker than the eye would have it, in stops. One stop up is
+twice the light.
+
+```rust
+let _gloomy = thrum::Look::standard().exposure(-1.0);
+```
+
 ## `thrum::Mark`
 
 ```rust
@@ -15382,7 +15877,8 @@ let _coin = thrum::Material::metal(thrum::Color::GOLD);
 pub fn glowing(color: Color) -> Self
 ```
 
-A surface that shines with its own colour by day and by night. It lights nothing else.
+A surface that shines with its own colour by day and by night. Give its entity a
+[`Light3d::glow`](crate::Light3d::glow) to light what is round it.
 
 ```rust
 let _lamp = thrum::Material::glowing(thrum::Color::hex(0xffd58a));
@@ -16625,6 +17121,18 @@ Set the maximum number of live entities.
 
 ```rust
 let _builder = builder.max_entities(64);
+```
+
+### `NewGame::look`
+
+```rust
+pub fn look(self, look: Look) -> Self
+```
+
+Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.
+
+```rust
+let _builder = builder.look(Look::standard().reflections(false));
 ```
 
 ### `NewGame::tick_rate`
@@ -21574,6 +22082,25 @@ fn flicker(mut shown: thrum::Shown<thrum::Light2d>, ember: thrum::Entity) {
 ### `Shown::of`
 
 ```rust
+pub fn of(&mut self, entity: Entity) -> ShownLight3d<'_>
+```
+
+Dress one entity's lamp on this screen, for this picture.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Torch;
+fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame: Frame) {
+    let wave = (frame.seconds() * 11.0).sin() * 0.1 + (frame.seconds() * 23.7).sin() * 0.06;
+    for torch in &torches {
+        shown.of(torch).strength(1.0 + wave);
+    }
+}
+```
+
+### `Shown::of`
+
+```rust
 pub fn of(&mut self, entity: Entity) -> ShownSprite<'_>
 ```
 
@@ -21669,6 +22196,57 @@ Leave the light out of this picture.
 
 ```rust
 fn out(light: thrum::ShownLight<'_>) { light.hide(); }
+```
+
+## `thrum::ShownLight3d`
+
+```rust
+pub struct ShownLight3d<'a> {
+    /* private fields */
+}
+```
+
+A lamp dressed on the current screen, for this picture. The world never sees it.
+
+```rust
+use thrum::prelude::*;
+fn dress(mut shown: Shown<Light3d>, lamp: Entity) { shown.of(lamp).strength(0.5); }
+```
+
+### `ShownLight3d::strength`
+
+```rust
+pub fn strength(&mut self, strength: f32)
+```
+
+Multiply the lamp's lumens in this picture.
+
+```rust
+fn dim(lamp: &mut thrum::ShownLight3d) { lamp.strength(0.5); }
+```
+
+### `ShownLight3d::reach`
+
+```rust
+pub fn reach(&mut self, metres: f32)
+```
+
+Reach this many metres in this picture, in place of the lamp's own reach.
+
+```rust
+fn shrink(lamp: &mut thrum::ShownLight3d) { lamp.reach(2.0); }
+```
+
+### `ShownLight3d::hide`
+
+```rust
+pub fn hide(&mut self)
+```
+
+Leave the lamp out of this picture.
+
+```rust
+fn out(lamp: &mut thrum::ShownLight3d) { lamp.hide(); }
 ```
 
 ## `thrum::ShownModel`
@@ -22117,18 +22695,25 @@ Implements `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`, `StructuralParti
 pub struct Sky {
     pub sun_height: f32,
     pub sun_bearing: f32,
+    pub haze: f32,
+    pub moon: f32,
+    pub land: Option<Color>,
 }
 ```
 
-The Sun and the air of a 3D scene, on this player's screen.
+The light and the air of a 3D scene, on this player's screen.
 
 The Sun lights the scene and colours the air by where it stands: a low Sun is warm and its
-shadows are long, and below the horizon the scene falls to night. A frame function can move it
-through `Screen<Sky>`, for example from a time of day the rules keep.
+shadows are long. Below the horizon the light falls through dusk to a night of stars, lit by a
+full Moon that stands opposite the Sun. A frame function can change it through `Screen<Sky>`, for
+example from a time of day the rules keep.
+
+Pictures are exposed as an eye adapts, so dusk still reads as dusk, and a lit room and the street
+outside it both read well.
 
 ```rust
 use thrum::prelude::*;
-fn orchard(scene: &mut Scene) { scene.sky(Sky::clear().sun(22.0, 235.0)); }
+fn orchard(scene: &mut Scene) { scene.sky(Sky::clear().sun(22.0, 235.0).haze(0.4)); }
 fn evening(mut sky: Screen<Sky>, frame: Frame) { sky.sun_height = 20.0 - frame.in_scene(); }
 ```
 
@@ -22146,6 +22731,33 @@ A clear day with the Sun over the viewer's right shoulder.
 assert_eq!(thrum::Sky::clear(), thrum::Sky::default());
 ```
 
+### `Sky::dusk`
+
+```rust
+pub const fn dusk() -> Self
+```
+
+The end of a day: the Sun has just set to the left of the way a camera with no turn faces,
+and lamps begin to tell.
+
+```rust
+fn street(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::dusk()); }
+```
+
+### `Sky::night`
+
+```rust
+pub const fn night() -> Self
+```
+
+A clear night of stars under a full Moon, high over the viewer's right shoulder.
+
+```rust
+use thrum::Sky;
+fn camp(scene: &mut thrum::Scene) { scene.sky(Sky::night()); }
+fn moonless(scene: &mut thrum::Scene) { scene.sky(Sky { moon: 0.0, ..Sky::night() }); }
+```
+
 ### `Sky::sun`
 
 ```rust
@@ -22156,6 +22768,31 @@ Put the Sun at a height above the horizon and a bearing, in degrees.
 
 ```rust
 let _late_afternoon = thrum::Sky::clear().sun(22.0, 235.0);
+```
+
+### `Sky::haze`
+
+```rust
+pub const fn haze(self, amount: f32) -> Self
+```
+
+Fill the air with haze, from clear at 0 to thick at 1.
+
+```rust
+let _misty_morning = thrum::Sky::clear().sun(8.0, 90.0).haze(0.7);
+```
+
+### `Sky::land`
+
+```rust
+pub const fn land(self, color: Color) -> Self
+```
+
+Give the land out to the horizon a colour.
+
+```rust
+use thrum::{Color, Sky};
+let _desert = Sky::clear().land(Color::hex(0xc9a26b));
 ```
 
 ## `thrum::Slot`
@@ -25725,6 +26362,30 @@ let lamp = game
 game.screen().picture(true).unwrap();
 let lights = game.screen().lights();
 assert_eq!((lights[0].entity, lights[0].at), (Some(lamp), [2.0, 1.0]));
+```
+
+### `TestScreen::lights3d`
+
+```rust
+pub fn lights3d(&self) -> Vec<LightLook3d>
+```
+
+Read every lamp the last 3D picture shows, where it shows it: each entity's
+[`Light3d`](crate::Light3d) at its pose between ticks, as a frame function dressed it, up to
+the count of the game's [`Look`](crate::Look).
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Street")
+    .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    .test()
+    .unwrap();
+let lamp = game
+    .spawn((Transform3d::at(2, 4, 0), Light3d::point(Color::WHITE, 12).lumens(3000)))
+    .unwrap();
+game.screen().picture(true).unwrap();
+let lamps = game.screen().lights3d();
+assert_eq!((lamps[0].entity, lamps[0].at), (lamp, [2.0, 4.0, 0.0]));
 ```
 
 ### `TestScreen::advance`
