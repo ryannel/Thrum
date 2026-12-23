@@ -172,7 +172,7 @@ async function record(name) {
   } finally {
     await chrome.close();
     await site.close();
-    await fs.rm(work, { recursive: true });
+    await fs.rm(work, { recursive: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
@@ -205,7 +205,7 @@ async function pictures(scene) {
   } finally {
     await chrome.close();
     await site.close();
-    await fs.rm(work, { recursive: true });
+    await fs.rm(work, { recursive: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 
