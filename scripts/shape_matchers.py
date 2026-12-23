@@ -3,7 +3,7 @@
 Rules recognise spelled-out APIs (including whitespace and multiline signatures),
 not aliases or macro expansion. Keep this envelope explicit when adding a rule.
 """
-import json
+from functools import lru_cache
 from pathlib import Path
 import re
 import tomllib
@@ -11,7 +11,6 @@ import tomllib
 
 RULES = {
     "test-crate-edges": (1, "tests", "use support only in dev-dependencies and fixtures normally only in the proving ground"),
-    "evidence-size": (1, "evidence", "the merge refuses any new or changed file under the tracked evidence folder: write run records to the working folder, .orchestrate/evidence/<MODULE>/, keep bulk captures in tmp/<task>/, or keep the bytes in the local store with python3 scripts/evidence_store.py put SOURCE --path <logical path> and commit only .config/evidence-manifest.json; read docs/ASSET-LIFECYCLE.md (local store only, no remote backup)"),
     "string-errors": (5, "errors", "return a boundary error enum implementing Display and Error"),
     "game-names": (1, "crossing-crate-boundaries", "keep game package names, crate names and control keys at the game boundary"),
     "package-reach": (1, "crossing-crate-boundaries", "use a public package API or registered shared fixture package"),
@@ -21,72 +20,45 @@ RULES = {
     "device-request": (1, "device-setup", "use the shared capabilities device recipe and test-support gate"),
     "whole-file-gpu-gate": (1, "tests", "gate only the individual tests that need a GPU"),
     "history-names": (3, "names", "name the file, variable or Cargo target for what it does"),
-    "evidence-path": (1, "evidence", "write run records to the working folder, .orchestrate/evidence/<MODULE>/, and read test data from tests/fixtures/<module>/ or beside the crate's tests; source never names the tracked evidence folder"),
-    "script-caller": (1, "scripts-and-benches", "name the script from what runs it: ./dev or tools/xtask, a CI workflow, the done-when item whose check runs it, or a tracked document outside the plans folder; or delete it in the landing that removed its last caller"),
+    "script-caller": (2, "scripts-and-benches", "name the script from what runs it: ./dev or tools/xtask, a CI workflow, a suite, another script in use, or a tracked document outside docs/plans that says how to run it; or delete it with its last caller"),
     "bench-runner": (1, "scripts-and-benches", "name the bench from what runs it, such as `cargo bench --bench NAME` in a kept script, a ./dev command or a CI workflow; or delete the [[bench]] target in the landing that removed its last runner"),
     "test-readback": (1, "tests", "read back with thrum_test_support::readback::{buffer, texture}, or append a Readback to the encoder under test and wait on its submission"),
     "test-deadline": (1, "tests", "wait with thrum_test_support::wait::until, which fails the test at its deadline"),
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
-    "device-tests": (1, "logic-without-a-device", "classify the exact case and every build in .config/device-tests.tsv; move logic to the CPU and run shape_rules.py tighten when the device count falls"),
+    "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the line ./dev check prints, and remove the line with the test; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
-    # Raise the version only in a landing that a done-when item asks for: a new version starts its count again.
-    # Version 2: GATE-TIME M3.1 and M3.4 mark the water scene's moored foam run, moored wake tests and float off track.
-    "main-tier": (18, "a-main-tier-test", "make the test fast; an entry in .config/long-tests.txt or a test marked #[ignore = \"long: ...\"] needs a done-when item that asks for it, and that item's landing raises this rule's version in scripts/shape_matchers.py; a builder with no such item writes the proposal, with the fault it would catch, in its module's LOG.md for a planner"),
-    # Version 2: a check names a target only in the packages its command selects.
-    "test-binary": (2, "an-existing-test-binary", "add the test to a test file that exists, or to the unit tests of the module it tests; a new test target needs a done-when item whose check runs it with --test, and .config/unplanned-test-binaries.txt only shrinks"),
+    "test-binary": (3, "an-existing-test-binary", "add the test to the package's `it` target as a module, or to a test file that exists: each target is one more link in every build. A target of its own is for tests behind a Cargo feature (`required-features`) or with their own harness (`harness = false`)"),
 }
-# Built in two parts so this file does not name the folder it matches.
-EVIDENCE_FOLDER = "docs/" + "evidence/"
-EVIDENCE_PATH = re.compile(r"docs[/\\]" + "evidence" + r"(?![\w-])")
-# The evidence store and its suite restore history, so they name the folder by design.
-EVIDENCE_STORE = {"scripts/evidence_store.py", "scripts/test_evidence_store.py"}
 SOURCE_SUFFIXES = {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".swift", ".c", ".h", ".cpp", ".mm", ".ts",
                    ".tsx", ".jsx", ".kt", ".wgsl", ".metal", ".html", ".in"}
 TEXT_EDIT = re.compile(r'\.\s*replacen?\s*\(')
-LONG_IGNORE = re.compile(r'#\[\s*ignore\s*=\s*"long:')
 CODE = re.compile(r"(?i)(?:^|[^a-z0-9])(?:g[0-9]+[a-z]?|t2|a1|m[0-9]+[a-z]?)(?=$|[^a-z0-9])")
-# Raw strings, quoted strings, chars (not lifetimes), nested block comments and
-# line comments are scanned rather than stripped with a single greedy regex.
-LEXEME = re.compile(r'r(#+)?"|"|\'(?:\\.|[^\'\\\n])\'|//|/\*')
+# Raw strings, quoted strings, chars (not lifetimes) and comments. Block comments nest, so only their
+# start is matched here.
+LEXEME = re.compile(r'r(#*)".*?"\1|"(?:[^"\\]|\\.)*"|\'(?:\\.|[^\'\\\n])\'|//[^\n]*|/\*', re.S)
+NESTED = re.compile(r'/\*|\*/')
 
 
+@lru_cache(maxsize=None)
 def mask(text, strings=False):
-    chars = list(text)
-    at = 0
+    """The text with comments, and with `strings` its literals too, turned to spaces, newlines kept."""
+    pieces, kept, at = [], 0, 0
     while match := LEXEME.search(text, at):
-        start = match.start()
-        token = match.group()
-        end = match.end()
-        comment = token in ("//", "/*")
-        if token == "//":
-            end = text.find("\n", end)
-            end = len(text) if end < 0 else end
-        elif token == "/*":
+        start, at = match.span()
+        comment = text[start] == "/"
+        if match.group() == "/*":
             depth = 1
-            while depth and end < len(text):
-                nested = re.search(r'/\*|\*/', text[end:])
+            while depth and at < len(text):
+                nested = NESTED.search(text, at)
                 if not nested:
-                    end = len(text)
+                    at = len(text)
                     break
                 depth += 1 if nested.group() == "/*" else -1
-                end += nested.end()
-        elif token.startswith('r'):
-            close = '"' + (match.group(1) or "")
-            found = text.find(close, end)
-            end = len(text) if found < 0 else found + len(close)
-        elif token == '"':
-            while end < len(text):
-                if text[end] == "\\":
-                    end += 2
-                elif text[end] == '"':
-                    end += 1
-                    break
-                else:
-                    end += 1
+                at = nested.end()
         if comment or strings:
-            chars[start:end] = ["\n" if c == "\n" else " " for c in text[start:end]]
-        at = end
-    return "".join(chars)
+            pieces += [text[kept:start], "\n".join(" " * len(line) for line in text[start:at].split("\n"))]
+            kept = at
+    return "".join(pieces) + text[kept:]
 
 
 def test_file(relative):
@@ -457,8 +429,6 @@ def rust_sites(root, relative, text, package, manifest, registry):
             yield "test-deadline", match.start()
     for offset in os_test_module_sites(root, relative, code, text):
         yield "whole-file-gpu-gate", offset
-    for match in LONG_IGNORE.finditer(comments):
-        yield "main-tier", match.start()
     # Coarse on purpose: any text edit in a non-test file that mentions WGSL anywhere.
     if not test_file(relative) and re.search(r'(?i)wgsl', text):
         for match in TEXT_EDIT.finditer(without_test_modules(code)):
@@ -499,15 +469,6 @@ def test_edge_sites(manifest, workspace, registry):
     yield from visit(manifest)
 
 
-def evidence_path_lines(relative, text):
-    """Lines of a source file under crates, examples, scripts or tools that name the evidence folder."""
-    path = Path(relative)
-    if (not path.parts or path.parts[0] not in {"crates", "examples", "scripts", "tools"}
-            or path.suffix not in SOURCE_SUFFIXES or relative in EVIDENCE_STORE):
-        return []
-    return sorted({text.count("\n", 0, match.start()) + 1 for match in EVIDENCE_PATH.finditer(text)})
-
-
 TOKEN = re.compile(r'[A-Za-z0-9_.\-]+')
 IMPORT = re.compile(r'(?m)^[ \t]*(?:from[ \t]+\.*([\w.]+)[ \t]+import|import[ \t]+([\w., \t]+))'
                     r'|import_module\(\s*["\x27]([\w.]+)')
@@ -527,9 +488,8 @@ def names_in(text):
 
 
 def caller_document(relative):
-    """A tracked document a reader acts on: outside the plans folder and the evidence folder."""
-    return (relative.endswith(".md") and not relative.startswith(("docs/plans/", EVIDENCE_FOLDER))
-            and not relative.startswith("scripts/"))
+    """A tracked document a reader acts on: outside the plans folder."""
+    return relative.endswith(".md") and not relative.startswith(("docs/plans/", "scripts/"))
 
 
 def runner_file(relative):
@@ -566,33 +526,13 @@ def game_names(root, registry, manifests):
     return re.compile(rf"(?<![\w-])(?:{names})(?![\w-])")
 
 
-def done_when_checks(root):
-    """Every done-when item's check, so closing a work package moves no count."""
-    checks = []
-    for path in sorted((root / "docs/plans").glob("*/DONE.json")):
-        try:
-            plan = json.loads(path.read_text())
-        except ValueError:
-            continue
-        for work_package in plan.get("work_packages", []):
-            checks.extend(item["check"] for item in work_package.get("items", []) if item.get("check"))
-    return checks
-
-
-XTASK_MAIN = "tools/xtask/src/main.rs"
-EXCLUDED_SUITES = re.compile(r'const EXCLUDED_SCRIPT_SUITES\b.*?\];', re.S)
-
-
 def uncalled_scripts(root, paths):
     """Files under scripts/ that nothing names, as the rule `script-caller` defines it.
 
-    A name is a file name spelled out as a whole token, or a Python module imported.
-    Callers: ./dev, tools/xtask, CI workflows, Rust source, every done-when check,
-    tracked documents outside the plans and evidence folders (ORCHESTRATE.md's
-    `Main-branch check` lines among them), and a script that is itself named. A suite
-    `test_X` lives and is counted with a script `X` beside it; one named for no script
-    is not counted. `./dev check` runs every suite directly under scripts/ but those
-    its EXCLUDED_SCRIPT_SUITES names, so such a suite it runs is a caller of what it imports.
+    A name is a file name spelled out as a whole token, or a Python module imported. Callers: ./dev,
+    tools/xtask, CI workflows, Rust source, tracked documents outside the plans folder, each suite
+    directly under scripts/ (`./dev check` runs them all), and a script that is itself named. A suite
+    `test_X` with a script `X` beside it does not keep that script, and is counted with it.
     """
     scripts = [p for p in paths if p.startswith("scripts/") and not p.endswith(".md")]
     if not scripts:
@@ -601,9 +541,7 @@ def uncalled_scripts(root, paths):
         path = Path(script)
         return path.name in names or (path.suffix == ".py" and path.stem in modules)
     roots = [read(root, p) for p in paths
-             if not p.startswith(("scripts/", EVIDENCE_FOLDER))
-             and (runner_file(p) or p.endswith(".rs"))]
-    roots += done_when_checks(root)
+             if not p.startswith("scripts/") and (runner_file(p) or p.endswith(".rs"))]
     root_names, root_modules = set(), set()
     for text in roots:
         names, modules = names_in(text)
@@ -618,14 +556,7 @@ def uncalled_scripts(root, paths):
         beside = [s for s in scripts if Path(s).parent == path.parent and Path(s).stem == path.stem[5:]]
         return beside[0] if beside else None
     lone = {s for s in scripts if Path(s).stem.startswith("test_") and script_for(s) is None}
-    xtask = read(root, XTASK_MAIN)
-    exclusions = EXCLUDED_SUITES.search(xtask)
-    if xtask and not exclusions:
-        # Without the list, every excluded suite would count as run and hide the scripts it tests.
-        raise ValueError(f"{XTASK_MAIN} no longer defines EXCLUDED_SCRIPT_SUITES; "
-                         "script-caller reads the suites ./dev check excludes from it")
-    excluded = set(re.findall(r'"(test_\w+)"', exclusions.group(0))) if exclusions else set()
-    live |= {s for s in lone if Path(s).parent == Path("scripts") and Path(s).stem not in excluded}
+    live |= {s for s in lone if Path(s).parent == Path("scripts")}
     changed = True
     while changed:
         changed = False
@@ -676,14 +607,11 @@ def unrun_benches(root, paths, manifests):
 
 NEXTEST = ".config/nextest.toml"
 LONG_TESTS = ".config/long-tests.txt"
-UNPLANNED_TESTS = ".config/unplanned-test-binaries.txt"
-# The test tiers' limit on one test in a merge's check, in seconds: the default may not be later
-# (GATE-TIME mechanism 13; `./dev check` runs a test it stops once more, alone, under the same limit).
+# The longest one test may run in `./dev check`, which runs a stopped one once more, alone.
 TEST_LIMIT_SECONDS = 10
 EXEMPT_TERM = re.compile(r'\(\s*binary_id\(=([\w-]+)::([\w-]+)\)\s*&\s*test\(=(\w+(?:::\w+)*)\)\s*\)')
 EXEMPT_FILTER = re.compile(r'\s*' + EXEMPT_TERM.pattern + r'(?:\s*\|\s*' + EXEMPT_TERM.pattern + r')*\s*')
 DURATION = re.compile(r'(\d+(?:\.\d+)?)\s*(ms|s|m|h)')
-TEST_FLAG = re.compile(r'--test(?:=|\s+)["\x27]?([\w-]+)')
 
 
 def line_of(text, offset):
@@ -755,7 +683,7 @@ def limit_exempt(root, paths):
 
 
 def main_tier_lines(root, paths):
-    """Each entry of the main-tier list, as (line, fields)."""
+    """Each entry of the long-test list, as (line, fields)."""
     if LONG_TESTS not in paths:
         return []
     entries = []
@@ -764,21 +692,6 @@ def main_tier_lines(root, paths):
         if fields:
             entries.append((number, fields))
     return entries
-
-
-def main_tier_binaries(entries):
-    """(package, binary) for each test binary the main-tier list names."""
-    named = set()
-    for _, fields in entries:
-        if len(fields) < 2:
-            continue
-        if fields[1] == "not-run":
-            named.update((fields[0], name) for name in fields[2:3])
-        elif fields[1].startswith("features="):
-            named.update((fields[0], name) for name in fields[2:])
-        else:
-            named.add((fields[0], fields[1]))
-    return named
 
 
 def test_targets(root, paths, manifests):
@@ -831,82 +744,12 @@ def test_targets(root, paths, manifests):
     return targets
 
 
-SHELL_SEPARATOR = re.compile(r'&&|\|\||[;|\n]')
-
-
-def checked_targets(check, packages, folders):
-    """(package, target) pairs a done-when check runs with `--test`.
-
-    A command names a target only in the packages it selects: each `-p`/`--package`, the package of a
-    `--manifest-path`, or else the package of the folder an earlier `cd` in the check entered, or else, for
-    `--workspace` or a command run in the workspace root, every package.
-    """
-    named, folder = set(), None
-    for segment in SHELL_SEPARATOR.split(check):
-        tokens = [token.strip("\"'()") for token in segment.split()]
-        tokens = [token for token in tokens if token]
-        if len(tokens) >= 2 and tokens[0] == "cd":
-            folder = tokens[1].rstrip("/")
-            continue
-        targets = [match.group(1) for match in TEST_FLAG.finditer(" ".join(tokens))]
-        if not targets:
-            continue
-        selected = set()
-        for index, token in enumerate(tokens):
-            value = None
-            if token in ("-p", "--package") and index + 1 < len(tokens):
-                value = tokens[index + 1]
-            elif token.startswith("--package="):
-                value = token.split("=", 1)[1]
-            elif token.startswith("-p") and len(token) > 2 and not token.startswith("--"):
-                value = token[2:]
-            elif token == "--manifest-path" and index + 1 < len(tokens):
-                selected.add(folders.get(str(Path(tokens[index + 1]).parent), ""))
-            elif token.startswith("--manifest-path="):
-                selected.add(folders.get(str(Path(token.split("=", 1)[1]).parent), ""))
-            if value:
-                selected.add(value.split("@", 1)[0])
-        if not selected or "--workspace" in tokens or "--all" in tokens:
-            selected |= {folders[folder]} if folder in folders and "--workspace" not in tokens else packages
-        named |= {(package, target) for package in selected for target in targets}
-    return named
-
-
-def test_binary(root, paths, manifests):
-    """The lines of the list of test targets no plan names, and the targets refused outright.
-
-    Returns ([(path, line)] for each line of the list, [(path, line, why)]). A plan names a target when a
-    done-when item's check, open or Done, runs it with `--test`, or when the main-tier list names it. A
-    package's one target `it` needs neither a name nor a line.
-    """
-    packages = {manifest["package"]["name"] for manifest in manifests.values() if manifest.get("package", {}).get("name")}
-    folders = {folder.as_posix(): manifest["package"]["name"] for folder, manifest in manifests.items()
-               if manifest.get("package", {}).get("name")}
-    planned = set()
-    for check in done_when_checks(root):
-        planned |= checked_targets(check, packages, folders)
-    in_main_tier = main_tier_binaries(main_tier_lines(root, paths))
-    targets = test_targets(root, paths, manifests)
-    existing = {(package, name) for package, name, *_ in targets}
-    listed, sites, refused = set(), [], []
-    if UNPLANNED_TESTS in paths:
-        for number, line in enumerate(read(root, UNPLANNED_TESTS).splitlines(), 1):
-            fields = line.split("#", 1)[0].split()
-            if not fields:
-                continue
-            sites.append((UNPLANNED_TESTS, number))
-            if len(fields) != 2:
-                refused.append((UNPLANNED_TESTS, number, "expected `<package> <test target>`"))
-                continue
-            key = (fields[0], fields[1])
-            if key in listed:
-                refused.append((UNPLANNED_TESTS, number, f"{fields[0]} {fields[1]} is listed twice: remove a line"))
-            elif key not in existing:
-                refused.append((UNPLANNED_TESTS, number, f"{fields[0]} has no test target {fields[1]}: remove the line"))
-            listed.add(key)
-    for package, name, source, where, line in targets:
-        if name == "it" or (package, name) in planned or (package, name) in in_main_tier or (package, name) in listed:
-            continue
-        refused.append((where, line, f"test target {package} {name} ({source}) is named by no plan and not listed in "
-                        f"{UNPLANNED_TESTS}"))
-    return sites, refused
+def extra_test_binaries(root, paths, manifests):
+    """[(path, line)] of the test targets that could be modules of their package's `it` target instead."""
+    apart = set()
+    for manifest in manifests.values():
+        for table in manifest.get("test", []):
+            if table.get("required-features") or table.get("harness") is False:
+                apart.add((manifest["package"]["name"], table.get("name")))
+    return [(path, line) for package, name, _, path, line in test_targets(root, paths, manifests)
+            if name != "it" and (package, name) not in apart]

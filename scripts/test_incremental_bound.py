@@ -1,0 +1,60 @@
+"""rustc's incremental state is kept for the crates built last, within a cap."""
+
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+import incremental_bound
+
+
+class IncrementalTest(unittest.TestCase):
+    """rustc's incremental state is kept for the crates built last, within a cap, and looked at once an hour."""
+
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
+        self.target = self.root / "target"
+        (self.target / "debug").mkdir(parents=True)
+        (self.target / "debug/.cargo-lock").touch()
+        self.now = 1_000_000
+
+    def crate(self, name, age, folder="debug"):
+        crate = self.target / folder / "incremental" / name
+        crate.mkdir(parents=True)
+        (crate / "state").write_bytes(b"x" * 100_000)
+        os.utime(crate, (self.now - age, self.now - age))
+        return crate
+
+    def bound(self, now=0):
+        return incremental_bound.bound_incremental(self.target, 250_000, self.now + now)
+
+    def test_the_crates_built_longest_ago_go_first(self):
+        oldest, middle, newest = self.crate("a", 30), self.crate("b", 20, "wasm32/debug"), self.crate("c", 10)
+        self.assertGreater(self.bound(), 100_000)
+        self.assertEqual([oldest.exists(), middle.exists(), newest.exists()], [False, True, True])
+
+    def test_it_looks_once_an_hour(self):
+        self.assertEqual(self.bound(), 0)
+        crates = [self.crate(name, age) for name, age in (("a", 30), ("b", 20), ("c", 10))]
+        self.assertEqual(self.bound(60), 0)
+        self.assertGreater(self.bound(incremental_bound.EVERY + 1), 0)
+        self.assertEqual([crate.exists() for crate in crates], [False, True, True])
+
+    def test_a_running_build_keeps_its_state(self):
+        crates = [self.crate(name, age) for name, age in (("a", 30), ("b", 20), ("c", 10))]
+        with (self.target / "debug/.cargo-lock").open() as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertEqual(self.bound(), 0)
+        self.assertTrue(all(crate.exists() for crate in crates))
+        self.assertGreater(self.bound(), 0)
+
+    def test_a_checkout_with_no_builds_is_left_alone(self):
+        self.assertEqual(incremental_bound.bound_incremental(self.root / "none", 0, self.now), 0)
+        self.assertFalse((self.root / "none").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

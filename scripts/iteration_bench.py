@@ -100,7 +100,7 @@ def _load_libproc() -> Any:
 def sample_outside_runnable_threads(own_pid: int) -> int:
     """Count runnable threads outside `own_pid` and its descendants using macOS libproc.
 
-    Matches GATE-TIME's definition in `tools/xtask/src/merge_retry.rs`: enumerates readable
+    Matches the definition in `tools/xtask/src/load.rs`: enumerates readable
     processes via `proc_listallpids` and reads `pbsd.pbi_ppid` and `ptinfo.pti_numrunning`
     from `proc_pidinfo(PROC_PIDTASKALLINFO)` without spawning subprocesses.
     """
@@ -156,7 +156,7 @@ def sample_outside_runnable_threads(own_pid: int) -> int:
 
 
 class LoadSampler:
-    """Background sampler for GATE-TIME's runnable-threads load measure during one observation."""
+    """Background sampler for the runnable-threads load measure during one observation."""
 
     def __init__(self, interval_s: float = 0.25) -> None:
         self._interval_s = interval_s

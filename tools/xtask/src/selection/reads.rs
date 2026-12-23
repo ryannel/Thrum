@@ -1,4 +1,4 @@
-//! Guard holding `DECLARED_EDGES` to the workspace's Rust sources (GATE-TIME WP46).
+//! Guard holding `DECLARED_EDGES` to the workspace's Rust sources.
 //!
 //! Scans every workspace package's Rust files (other than `xtask`, which is a shared input) for
 //! path literals that leave the package:

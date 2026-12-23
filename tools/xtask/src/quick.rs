@@ -1,0 +1,174 @@
+//! `./dev quick`: is this edit right, in under a minute. It formats what changed, lints and tests
+//! what the edit reaches with incremental compilation on, runs the guards that read a changed file,
+//! and says what it left for `./dev check`.
+
+use std::{collections::BTreeSet, error::Error, io::Write, path::Path, time::Instant};
+
+use crate::{
+    cargo,
+    check::{self, CheckRecord},
+    cpu_tests::{self, Depth},
+    nextest::PoolWidth,
+    python_cpu_only, script_suites,
+    selection::{self, Change, Graph, MAIN_BRANCH, suites},
+};
+
+/// The paths being worked on: what is not committed yet, or in a clean checkout what the branch
+/// changed. `since` names another revision to compare with.
+fn paths(root: &Path, since: Option<&str>) -> Result<(String, Vec<String>), String> {
+    let against = |main: &str| match selection::change(root, main)? {
+        Change::Differs { base, paths } => Ok((base, paths)),
+        Change::Equal { base } => Ok::<_, String>((base, Vec::new())),
+    };
+    if let Some(since) = since {
+        return against(since).map(|(_, paths)| (format!("differ from {since}"), paths));
+    }
+    let (_, uncommitted) = against("HEAD")?;
+    if !uncommitted.is_empty() {
+        return Ok(("are not committed yet".to_owned(), uncommitted));
+    }
+    against(MAIN_BRANCH).map(|(_, paths)| (format!("differ from {MAIN_BRANCH}"), paths))
+}
+
+/// What a quick run does with a change.
+struct Scope {
+    packages: BTreeSet<String>,
+    /// Suites under `scripts/` that read a changed file outside every package.
+    suites: suites::Selection,
+    chapters: Vec<String>,
+    /// A path that reaches further than a quick run looks, and why.
+    beyond: Option<String>,
+}
+
+impl Scope {
+    fn new(root: &Path, graph: &Graph, paths: &[String]) -> Self {
+        // A path with no rule selects no package here; ./dev check runs everything for it.
+        let packages = paths
+            .iter()
+            .filter_map(|path| cpu_tests::packages(graph, std::slice::from_ref(path)))
+            .flatten()
+            .collect();
+        let outside: Vec<String> = paths
+            .iter()
+            .filter(|path| graph.owner(path).is_none())
+            .cloned()
+            .collect();
+        Self {
+            packages,
+            suites: suites::select_read(root, graph, &outside),
+            chapters: outside
+                .iter()
+                .filter_map(|path| path.strip_prefix("docs/sdk/")?.strip_suffix(".md"))
+                .map(|chapter| format!("{chapter}.md"))
+                .collect(),
+            beyond: paths
+                .iter()
+                .find_map(|path| match selection::rule(graph, path) {
+                    selection::Rule::Whole(why) => Some(why),
+                    _ => None,
+                }),
+        }
+    }
+}
+
+pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>> {
+    let started = Instant::now();
+    let (whence, paths) = paths(root, since)?;
+    let existing: Vec<&str> = paths
+        .iter()
+        .map(String::as_str)
+        .filter(|path| root.join(path).is_file())
+        .collect();
+    let graph = Graph::read()?;
+    let scope = Scope::new(root, &graph, &paths);
+    writeln!(
+        std::io::stdout().lock(),
+        "{} paths {whence}; packages: {}",
+        paths.len(),
+        if scope.packages.is_empty() {
+            "none".to_owned()
+        } else {
+            scope.packages.iter().cloned().collect::<Vec<_>>().join(" ")
+        }
+    )?;
+    if paths.is_empty() {
+        return Ok(0);
+    }
+    let mut record = CheckRecord::new(PoolWidth::One);
+    let result = steps(&mut record, root, &graph, &scope, &existing);
+    record.summary("./dev quick", started)?;
+    let mut left = vec![
+        "the packages that depend on these",
+        "Windows and wasm",
+        "feature lines",
+        "doc tests",
+        "the whole-repository guards",
+    ];
+    if scope.packages.is_empty() {
+        left = vec!["the whole-repository guards"];
+    }
+    let beyond = scope.beyond.map_or_else(String::new, |why| {
+        format!(", and more than usual, because {why}")
+    });
+    let code = record.exit(result);
+    writeln!(
+        std::io::stdout().lock(),
+        "left for ./dev check: {}{beyond}",
+        left.join(", ")
+    )?;
+    code
+}
+
+fn steps(
+    record: &mut CheckRecord,
+    root: &Path,
+    graph: &Graph,
+    scope: &Scope,
+    existing: &[&str],
+) -> crate::TaskResult {
+    let formatted: BTreeSet<&str> = existing
+        .iter()
+        .filter(|path| Path::new(path).extension().is_some_and(|e| e == "rs"))
+        .filter_map(|path| graph.owner(path).map(|package| package.name.as_str()))
+        .collect();
+    if !formatted.is_empty() {
+        record.step("format", |_| {
+            let mut args = vec!["fmt"];
+            for package in &formatted {
+                args.extend(["-p", package]);
+            }
+            cargo(&args)
+        })?;
+    }
+    record.step("guards on the changed files", |_| {
+        let mut args = vec!["scripts/repo_check.py", "--only"];
+        args.extend(existing);
+        python_cpu_only(&args)
+    })?;
+    if !scope.packages.is_empty() {
+        check::require_nextest()?;
+        record.step("Clippy", |_| {
+            let mut args = cpu_tests::package_selection(&scope.packages)?;
+            args.push("--all-targets".into());
+            check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
+        })?;
+        record.step("tests", |record| {
+            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Quick)
+        })?;
+    }
+    if !matches!(&scope.suites, suites::Selection::Suites(names) if names.is_empty()) {
+        record.step("script suites", |_| {
+            script_suites::run(&scope.suites, false)
+        })?;
+    }
+    if !scope.chapters.is_empty() {
+        record.step("SDK chapters", |_| {
+            let mut args = vec!["scripts/test_sdk_guides.py", "--compile"];
+            for chapter in &scope.chapters {
+                args.extend(["--page", chapter]);
+            }
+            python_cpu_only(&args)
+        })?;
+    }
+    Ok(())
+}

@@ -12,6 +12,7 @@ import tempfile
 import time
 import uuid
 
+import device_lock
 from capture_spool import decoded_frames
 from capture_v1_runtime import preview
 from render2d import EXTENTS, PASSES, ROOT, digest, git, load
@@ -237,13 +238,7 @@ def run(args):
                         retained_sha256=digest(RETAINED))
         if args.action == "band":
             output = scratch / "band.json"
-            import simulator_lifecycle
-            command = [artifact, "band", 10000, 320, 200, "whole", output]
-            held, _ = simulator_lifecycle.ancestor_locks()
-            if "gpu" not in held:
-                command = [sys.executable, simulator_lifecycle.orchestration_script(),
-                           "lock", "gpu", "--worktree", ROOT, "--", *command]
-            invoke(command)
+            invoke(device_lock.wrap("gpu", [artifact, "band", 10000, 320, 200, "whole", output]))
             receipt = json.loads(output.read_text()) | identity
             record(receipt, evidence_output(args, commit))
             return

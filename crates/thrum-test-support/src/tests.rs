@@ -74,6 +74,9 @@ fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
         .env("THRUM_GATE_CHILD", "1")
         .env("THRUM_FORBID_GPU", "1")
         .env("THRUM_GPU_ATTEMPT_LOG", &attempt_log)
+        .env("NEXTEST_BINARY_ID", "engine::it")
+        .env("NEXTEST_TEST_NAME", "water::draws")
+        .env("THRUM_TEST_CONFIGURATION", "feature:engine:probe")
         .env_remove("THRUM_REQUIRE_GPU")
         .output()
         .unwrap();
@@ -88,6 +91,11 @@ fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
     );
     assert!(
         combined.contains("thrum-cpu-only-gpu-attempt: absent_adapter_child:"),
+        "{combined}"
+    );
+    // The failure gives the line that would list the test as one that needs a GPU.
+    assert!(
+        combined.contains("\nengine::it\twater::draws\tfeature:engine:probe\n"),
         "{combined}"
     );
     let logged = std::fs::read_to_string(&attempt_log).unwrap();

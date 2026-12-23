@@ -1,12 +1,14 @@
 """Known answers for the exit frame reporter's deadline and callback accounting."""
 
 import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+import device_lock
 from run_v1_showcase import Failure, bounded_capture, require_drawn_exit_publication
 from showcase_cost_capture import iostat_idle_samples, verify_observer_host, verify_paired_host
 from showcase_frames import (MacWindowInterrupted, chrome_callback_misses, chrome_present_gaps,
@@ -26,29 +28,23 @@ class ExitPublicationTests(unittest.TestCase):
 
 
 class CaptureLockTests(unittest.TestCase):
-    def test_explicit_lock_without_manager_never_admits_either_capture(self):
-        with patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': ''}), patch('run_v1_showcase.subprocess.run') as child:
-            for name in ('gpu', 'chrome'):
-                with self.subTest(name=name), self.assertRaisesRegex(Failure, 'set ORCHESTRATE_SCRIPT'):
-                    bounded_capture(name, ['not-started'], None, 1)
-            child.assert_not_called()
-
     def test_deadline_starts_after_admission_and_stops_the_active_capture(self):
         with TemporaryDirectory() as directory:
-            manager = Path(directory) / 'lock.py'
-            manager.write_text(
-                'import subprocess, sys, time\n'
-                'assert sys.argv[1:4] == ["lock", "chrome", "--"]\n'
-                'time.sleep(.4)\n'
-                'sys.exit(subprocess.run(sys.argv[4:]).returncode)\n')
             log_path = Path(directory) / 'capture.log'
-            with patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': str(manager)}), log_path.open('w') as log:
+            # The lock is held elsewhere for longer than the capture's own deadline.
+            environment = {'THRUM_LOCKS_HELD': '', 'THRUM_LOCK_DIR': directory}
+            with patch.dict(os.environ, environment), log_path.open('w') as log:
+                holder = subprocess.Popen(
+                    device_lock.wrap('chrome', ['/bin/sh', '-c', 'echo held; sleep 0.6']), stdout=subprocess.PIPE)
+                self.addCleanup(holder.stdout.close)
+                holder.stdout.readline()
                 complete = [sys.executable, '-c', 'print("finished")']
                 self.assertEqual(bounded_capture('chrome', complete, log, .3), 0)
+                holder.wait()
                 stuck = [sys.executable, '-c', 'import time; print("started", flush=True); time.sleep(10)']
                 with self.assertRaisesRegex(Failure, r'exceeded 0\.3 s under the chrome lock'):
                     bounded_capture('chrome', stuck, log, .3)
-            self.assertEqual(log_path.read_text().splitlines(), ['finished', 'started'])
+            self.assertEqual(log_path.read_text().splitlines()[-2:], ['finished', 'started'])
 
 
 class ShowcaseCostHostTests(unittest.TestCase):

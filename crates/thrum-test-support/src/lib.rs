@@ -74,7 +74,7 @@ pub async fn browser_gpu() -> Result<(Gpu, wgpu::Device, wgpu::Queue), Box<dyn s
 }
 
 /// Record a GPU admission attempt when `THRUM_GPU_ATTEMPT_LOG` is set, and fail visibly
-/// when `THRUM_FORBID_GPU=1` (the CPU-only merge and workspace check lane).
+/// when `THRUM_FORBID_GPU=1`, as `./dev quick` and `./dev check` run the CPU tests.
 fn check_gpu_admission_allowed(test: &str, site: &str) {
     if let Some(path) = std::env::var_os("THRUM_GPU_ATTEMPT_LOG")
         && !path.is_empty()
@@ -85,10 +85,32 @@ fn check_gpu_admission_allowed(test: &str, site: &str) {
     {
         drop(writeln!(file, "gpu-attempt\t{site}\t{test}"));
     }
-    assert!(
-        std::env::var_os("THRUM_FORBID_GPU").as_deref() != Some(std::ffi::OsStr::new("1")),
-        "thrum-cpu-only-gpu-attempt: {test}: attempted GPU device acquisition via {site} in a CPU-only lane (THRUM_FORBID_GPU=1)"
-    );
+    if std::env::var_os("THRUM_FORBID_GPU").as_deref() == Some(std::ffi::OsStr::new("1")) {
+        let named = |name| std::env::var(name).ok();
+        let row = device_row(
+            named("NEXTEST_BINARY_ID"),
+            named("NEXTEST_TEST_NAME"),
+            named("THRUM_TEST_CONFIGURATION"),
+        );
+        panic!(
+            "thrum-cpu-only-gpu-attempt: {test}: attempted GPU device acquisition via {site} in a \
+             CPU-only lane (THRUM_FORBID_GPU=1)\n{row}"
+        );
+    }
+}
+
+/// How to list the running test as one that needs a GPU, from what cargo-nextest and `./dev` say
+/// about it.
+fn device_row(binary: Option<String>, case: Option<String>, build: Option<String>) -> String {
+    let (Some(binary), Some(case)) = (binary, case) else {
+        return "A test that needs a GPU has a line in .config/device-tests.tsv; ./dev check prints it"
+            .to_owned();
+    };
+    let build = build.unwrap_or_else(|| "workspace".to_owned());
+    format!(
+        "If this test needs a GPU, add this line to .config/device-tests.tsv, with its two tabs:\n\
+         {binary}\t{case}\t{build}"
+    )
 }
 
 /// Report that a test's GPU prerequisite could not be met.

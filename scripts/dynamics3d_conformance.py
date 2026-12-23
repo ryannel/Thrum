@@ -82,11 +82,7 @@ def execute_chrome(artifact, scratch, methods):
     )
     request = json.dumps([{"method": m, "args": []} for m in methods])
     browser_cmd = ["node", "scripts/sim2d_browser.mjs", scratch, request, "dynamics3d_run"]
-    held_chrome = False
-    if os.environ.get("ORCHESTRATE_SCRIPT"):
-        held, _ = simulator_lifecycle.ancestor_locks()
-        held_chrome = "chrome" in held
-    raw = command(browser_cmd) if held_chrome else device_command("chrome", browser_cmd)
+    raw = device_command("chrome", browser_cmd)
     result = json.loads(raw)
     details = {
         "user_agent": result["userAgent"],

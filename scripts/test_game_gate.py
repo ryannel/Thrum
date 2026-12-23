@@ -41,7 +41,7 @@ test_role="support"
 [boundaries]
 proving_ground="scratch-game"
 ''')
-        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "evidence_store.py", "device_tests.py",
+        for script in ("game_gate.py", "shape_rules.py", "shape_matchers.py", "device_tests.py",
                        "thrum_projects.py"):
             self.write(self.engine / "scripts" / script, (ROOT / "scripts" / script).read_text())
         self.init(self.engine)

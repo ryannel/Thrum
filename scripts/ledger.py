@@ -1,17 +1,13 @@
 """The compact maturity ledger's shape, its one layout and the command that writes it.
 
 `docs/design/MATURITY.md` gives the rules this checks. `check` returns the faults that fail
-`./dev check-docs` and the repository guards of `./dev check`, and the notes they print without
-failing. Every fault depends only on the ledger and the done-when files, never on a record file,
-a work package's status or the date, so a work package becoming Done fails no unrelated merge.
+`./dev check-docs` and the repository guards of `./dev check`. They depend on the ledger alone.
 
     python3 scripts/ledger.py           check the ledger, as repo_check does
     python3 scripts/ledger.py --layout  rewrite the ledger into the one layout
 """
-import glob
 import json
 from pathlib import Path
-import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,8 +32,6 @@ VOCABULARY = {
 }
 TECHNIQUE = ("technique", "source", "owner", "capability")
 RESPONSIBILITY = {"id", "name", "design", "parent"}
-POINTER = re.compile(r"[A-Z][A-Z0-9-]*:[A-Z]+[0-9]+[a-z]?")
-COMMIT = re.compile(r"[0-9a-f]{7,40}")
 
 
 def layout(ledger):
@@ -52,30 +46,10 @@ def layout(ledger):
     return "{\n" + ",\n\n".join(parts) + "\n}\n"
 
 
-def work_packages(root):
-    """Each work package a done-when file names, as MODULE:WPn, with its planned status."""
-    found = {}
-    for path in glob.glob(str(root / "docs/plans/*/DONE.json")):
-        module = Path(path).parent.name
-        for package in json.loads(Path(path).read_text(encoding="utf-8")).get("work_packages", []):
-            found[f"{module}:{package['id']}"] = package.get("status", "")
-    return found
-
-
-def recorded_done(root):
-    """Work packages a module's record says are Done. Read only for notes, never for a fault."""
-    done = set()
-    for path in glob.glob(str(root / "docs/plans/*/RECORD.json")):
-        module = Path(path).parent.name
-        packages = json.loads(Path(path).read_text(encoding="utf-8")).get("work_packages", {})
-        done |= {f"{module}:{name}" for name, entry in packages.items() if entry.get("done")}
-    return done
-
-
 FIVE_RULES = (f"a landing edits a capability's row in place and writes nothing else, by the five rules in {RULES}")
 
 
-def check_rows(ledger, packages):
+def check_rows(ledger):
     errors = []
     targets = ledger.get("targets", [])
     vocabulary = ledger.get("state_vocabulary", {})
@@ -99,7 +73,7 @@ def check_rows(ledger, packages):
         size = len(json.dumps(row, ensure_ascii=False))
         if size > MAX_ROW:
             errors.append(f"{where}: {size} characters, over {MAX_ROW}; shorten the note and name the "
-                          "record that holds the rest")
+                          "test, guide or commit that holds the rest")
         if "responsibility" in row and row["responsibility"] not in responsibilities:
             errors.append(f"{where}: responsibility {row['responsibility']!r} is not listed; write one id "
                           "from responsibilities")
@@ -120,36 +94,22 @@ def check_rows(ledger, packages):
                               f"{', '.join(vocabulary.get('device', []))}")
         for field in ("rests_on", "waits_on"):
             entries = row.get(field, [])
-            if not isinstance(entries, list):
-                errors.append(f"{where}: {field} is a list")
-                continue
-            for entry in entries:
-                pointer = str(entry).split(" ")[0]
-                if field == "waits_on" and not POINTER.fullmatch(pointer):
-                    errors.append(f"{where}: waits_on {entry!r} names no work package; write MODULE:WPn "
-                                  "and a few words on what it settles")
-                elif field == "rests_on" and COMMIT.fullmatch(pointer) and pointer == entry:
-                    continue
-                elif field == "rests_on" and pointer != entry:
-                    errors.append(f"{where}: rests_on {entry!r} is more than a pointer; write MODULE:WPn "
-                                  "or a commit hash, and put words in the note")
-                elif pointer not in packages:
-                    errors.append(f"{where}: {field} {pointer} is a work package no done-when file has; "
-                                  "name one from docs/plans/<MODULE>/DONE.json, or a commit hash")
+            if not isinstance(entries, list) or not all(isinstance(entry, str) and entry.strip() for entry in entries):
+                errors.append(f"{where}: {field} is a list of plain sentences or names")
         if not row.get("rests_on") and (
                 row.get("implementation", "not_started") != "not_started"
                 or row.get("correctness", "not_run") != "not_run"
                 or row.get("visuals", "not_reviewed") not in ("not_reviewed", "not_applicable")
                 or device):
-            errors.append(f"{where}: a status above where a row starts needs rests_on; name the work "
-                          "packages or commit that prove it")
+            errors.append(f"{where}: a status above where a row starts needs rests_on; name the test, "
+                          "measurement or commit that proves it")
     return errors
 
 
 def check(root, text=None):
-    """Return (faults, notes) for the ledger text, read from the tree when not given."""
+    """The faults of the ledger text, read from the tree when not given."""
     text = (root / LEDGER).read_text(encoding="utf-8") if text is None else text
-    errors, notes = [], []
+    errors = []
     size = len(text.encode("utf-8"))
     if size > MAX_BYTES:
         errors.append(f"{LEDGER}: {size} bytes, over {MAX_BYTES}; merge rows that stand alike and move "
@@ -157,9 +117,9 @@ def check(root, text=None):
     try:
         ledger = json.loads(text)
     except ValueError as error:
-        return errors + [f"{LEDGER}: not JSON ({error}); run python3 scripts/ledger.py --layout once it parses"], notes
+        return errors + [f"{LEDGER}: not JSON ({error}); run python3 scripts/ledger.py --layout once it parses"]
     if not isinstance(ledger, dict):
-        return errors + [f"{LEDGER}: the ledger is one JSON object with the keys {', '.join(TOP_LEVEL)}"], notes
+        return errors + [f"{LEDGER}: the ledger is one JSON object with the keys {', '.join(TOP_LEVEL)}"]
     for key in ledger:
         if key not in TOP_LEVEL:
             # The long ledger's entries were top-level keys; every such key gets the five rules.
@@ -179,8 +139,7 @@ def check(root, text=None):
     for entry in responsibilities:
         if not isinstance(entry, dict) or not {"id", "name", "design"} <= set(entry) <= RESPONSIBILITY:
             errors.append(f"{LEDGER}: responsibility {entry!r} has fields outside id, name, design and parent")
-    packages = work_packages(root)
-    errors += check_rows(ledger, packages)
+    errors += check_rows(ledger)
     rows = {r.get("id") for r in ledger.get("capabilities", []) if isinstance(r, dict)}
     for index, technique in enumerate(ledger.get("techniques", [])):
         name = technique.get("technique", f"techniques[{index}]") if isinstance(technique, dict) else index
@@ -199,20 +158,7 @@ def check(root, text=None):
     if text != layout(ledger):
         errors.append(f"{LEDGER}: not in the one layout (each row one line, an empty line between rows); "
                       "run python3 scripts/ledger.py --layout")
-    done = recorded_done(root)
-    for row in ledger.get("capabilities", []):
-        if not isinstance(row, dict):
-            continue
-        for entry in row.get("waits_on", []) if isinstance(row.get("waits_on"), list) else []:
-            pointer = str(entry).split(" ")[0]
-            if pointer in done:
-                notes.append(f"maturity row {row.get('id')}: waits_on {pointer} is Done; the next landing in "
-                             "its module moves the state and takes the entry out")
-        for pointer in row.get("rests_on", []) if isinstance(row.get("rests_on"), list) else []:
-            if packages.get(pointer) in ("parked", "blocked"):
-                notes.append(f"maturity row {row.get('id')}: rests on {pointer}, which is "
-                             f"{packages[pointer]}; its states say only what was proved")
-    return errors, notes
+    return errors
 
 
 def main(arguments):
@@ -227,9 +173,7 @@ def main(arguments):
     if arguments:
         print("usage: ledger.py [--layout]", file=sys.stderr)
         return 2
-    errors, notes = check(ROOT)
-    for note in notes:
-        print(f"note: {note}", file=sys.stderr)
+    errors = check(ROOT)
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1

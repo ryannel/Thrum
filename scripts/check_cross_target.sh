@@ -49,7 +49,7 @@ fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-python3 scripts/module_build_cache.py dev-start || exit 2
+python3 scripts/incremental_bound.py || exit 2
 case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
   */orchestrate/main-checks/cross-target/.checkout.attempt)
     export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}" CARGO_INCREMENTAL=0
@@ -64,7 +64,7 @@ for t in "${targets[@]}" "${ios_targets[@]}"; do
   fi
 done
 
-# The stand-ins live in one stable folder outside the checkout (GATE-TIME WP49), prepared by the same
+# The stand-ins live in one stable folder outside the checkout, prepared by the same
 # code as ./dev check's Windows type-check, so the cc and bindgen variables are identical across runs
 # and checkouts and a warm run executes no build script.
 env_lines=$(./dev cross-target-env) || {

@@ -14,6 +14,7 @@ Engine proving-ground commands (`culling` without `--exit`, `moving`, `reconstru
 helpers from this module.
 """
 
+import device_lock
 import background_launch
 
 import argparse
@@ -412,10 +413,7 @@ def capture_deadline(seconds, command):
 
 
 def locked_capture(resource, command):
-    script = os.environ.get('ORCHESTRATE_SCRIPT')
-    if not script:
-        raise Failure('set ORCHESTRATE_SCRIPT to agent_loop.py for the capture resource locks')
-    return [sys.executable, script, 'lock', resource, '--', *command]
+    return device_lock.wrap(resource, command)
 
 
 def cook_exit(run, source, expected_root):

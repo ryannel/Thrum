@@ -81,7 +81,7 @@ assert "not_more.py and more.py.bak and .more.py and more.py..bak" in message
 fn game_rules_selects_the_clippy_profile_and_rustc_wrapper() {
     let (_, inputs) = DECLARED_INPUTS
         .iter()
-        .find(|(suite, _)| *suite == crate::GAME_RULES_SUITE)
+        .find(|(suite, _)| *suite == GAME_RULES)
         .unwrap();
     // The test only needs the declaration, not Cargo metadata or a checkout.
     let graph = Graph {

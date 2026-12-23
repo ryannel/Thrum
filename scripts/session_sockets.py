@@ -15,6 +15,7 @@ import sys
 import tempfile
 import time
 
+import device_lock
 import sim2d_conformance as conformance
 import simulator_lifecycle
 import transport_link as transport
@@ -60,10 +61,7 @@ class Log:
 
 
 def lock_args(resource):
-    script = os.environ.get("ORCHESTRATE_SCRIPT")
-    if not script:
-        raise RuntimeError("Set ORCHESTRATE_SCRIPT to agent_loop.py for device admission")
-    return [sys.executable, script, "lock", resource, "--"]
+    return device_lock.wrap(resource, [])
 
 
 @dataclass

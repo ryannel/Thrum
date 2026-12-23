@@ -2,6 +2,9 @@
 
 Markdown scope: inline local links and ATX headings/explicit HTML anchors, outside
 fenced code. Remote URLs are not fetched. This is not a general Markdown parser.
+
+    python3 scripts/repo_check.py                 every check, over the repository
+    python3 scripts/repo_check.py --only PATH...  what can be judged from those files alone, in seconds
 """
 from functools import cache
 import json
@@ -15,7 +18,6 @@ from urllib.parse import unquote, urlsplit
 
 import ledger as maturity_ledger
 import shape_rules
-import evidence_store
 import sim2d_profile
 from sdk_release_name import CAPSULE, MANIFEST, sdk_package_name as engine_package
 
@@ -55,24 +57,23 @@ def anchors(text):
     return result
 
 
-def check_links(root, files):
+def check_links(root, files, known=None):
+    """The dead links in `files`. A link leads to one of `known`, or by default to a tracked file."""
     errors = []
     count = 0
-    listed = {entry["path"]: entry for entry in evidence_store.entries(root)}
-    tracked = evidence_store.tracked(root) if shape_rules.owns_history(root) else None
-    directories = {parent.as_posix() for path in (tracked or []) for parent in Path(path).parents}
+    if known is None and shape_rules.owns_history(root):
+        known = shape_rules.git(root, "ls-files", "-z").stdout.split("\0")
+    if known is not None:
+        known = {path for path in known if path}
+        known |= {parent.as_posix() for path in known for parent in Path(path).parents}
+
     # Several thousand links share a few hundred destinations. Keep this cache
     # local to the scan so a later check sees edits to a destination.
     @cache
-    def headings(dest, relative):
-        text = (dest.read_text(encoding="utf-8") if relative not in listed else
-                evidence_store.content(root, listed[relative]).decode())
-        return anchors(text)
+    def headings(dest):
+        return anchors(dest.read_text(encoding="utf-8"))
 
     for path in files:
-        source = path.relative_to(root).as_posix()
-        if tracked is not None and source in listed and source not in tracked:
-            continue  # Restored evidence is a link target; its outbound links are historical.
         for match in LINK.finditer(prose(path.read_text(encoding="utf-8"))):
             value = match[1].strip()
             if value.startswith("<"):
@@ -83,15 +84,14 @@ def check_links(root, files):
             if url.scheme or url.netloc:
                 continue
             if url.path and Path(os.path.normpath(path.parent / unquote(url.path))).is_relative_to(root / ".orchestrate"):
-                continue  # orchestrate's working folder: evidence kept on this computer, outside git
+                continue  # the working folder: records kept on this computer, outside git
             dest = (path.parent / unquote(url.path)).resolve() if url.path else path
             count += 1
             label = f"{path.relative_to(root)}: {value}"
             relative = dest.relative_to(root).as_posix() if dest.is_relative_to(root) else None
-            known = relative in listed or (relative in tracked or relative in directories if tracked is not None else dest.exists())
-            if relative is None or not known:
+            if relative is None or not dest.exists() or (known is not None and relative not in known):
                 errors.append(f"missing/outside local link: {label}")
-            elif url.fragment and dest.suffix == ".md" and unquote(url.fragment) not in headings(dest, relative):
+            elif url.fragment and dest.suffix == ".md" and unquote(url.fragment) not in headings(dest):
                 errors.append(f"missing anchor: {label}")
     return errors, count
 
@@ -454,87 +454,37 @@ LONG_TESTS = ".config/long-tests.txt"
 REASONED_IGNORE = re.compile(r'#\[ignore\s*=\s*"((?:[^"\\]|\\.)*)"\s*\]')
 
 
-def check_held_out(root, text):
-    """A failure-only exception has an open fix in the owning module's plan."""
-    errors = []
-    for number, line in enumerate(text.splitlines(), 1):
-        command, _, comment = line.partition("#")
-        fields = command.split()
-        if len(fields) < 2:
-            continue
-        if fields[1] == "not-run":
-            tokens = fields[3:]
-        elif "held-for-failure" in comment.split():
-            tokens = comment.split()
-        else:
-            continue
-        location = f"{LONG_TESTS}:{number}"
-        owners = [token for token in tokens if token.startswith("owner=")]
-        owner = re.fullmatch(r"owner=([A-Z][A-Z0-9-]*):(WP[1-9][0-9]*)", owners[0]) if len(owners) == 1 else None
-        if not owner:
-            errors.append(f"{location}: a test held for failure needs one owner=<MODULE>:WP<n>")
-            continue
-        module, work = owner.groups()
-        plan = root / "docs/plans" / module
-        try:
-            items = json.loads((plan / "DONE.json").read_text(encoding="utf-8"))["work_packages"]
-            package = next((entry for entry in items if entry["id"] == work), None)
-            if package is None:
-                errors.append(f"{location}: {owners[0]} is missing from {module}/DONE.json")
-                continue
-            record = plan / "RECORD.json"
-            records = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
-            entry = records.get("work_packages", {}).get(work, {})
-            if package.get("status") == "done" or entry.get("done"):
-                errors.append(f"{location}: {owners[0]} is Done and its test must return to the suite")
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-            errors.append(f"{location}: cannot verify {owners[0]} in the module plan ({error})")
-    return errors
-
-
 def parse_main_tier_list(text):
-    """Parse the main-tier list into its long-test binaries, its feature entries and its errors.
+    """Parse the long-test list into its binaries, its feature entries and its errors.
 
     A long-test line is `<package> <test binary> release|debug`. A feature line is
-    `<package> features=<feature>[,<feature>...] [<test binary>...]`: with no binary it covers every test
-    binary of the package. A not-run line, `<package> not-run <test binary> features=<feature>[,...]
-    owner=<MODULE>:WP<n> # <its failure>`, records a binary behind a feature that failed when it was listed: it
-    runs in no tier until its owner fixes it, and the line accounts for it. Returns
-    ({(package, binary)}, [(package, {feature}, {binary} or None, line)], errors); a not-run line joins the
-    feature entries as covering its one binary, so the coverage guard accepts it.
+    `<package> features=<feature>[,<feature>...] [cpu-later] [<test binary>...]`: with no binary it covers
+    every test binary of the package. Returns
+    ({(package, binary)}, [(package, {feature}, {binary} or None, line)], errors).
     """
     listed, features, errors = set(), [], []
     for number, line in enumerate(text.splitlines(), 1):
         fields = line.split("#", 1)[0].split()
         if not fields:
             continue
-        if len(fields) >= 2 and fields[1] == "not-run":
-            parts = dict(field.split("=", 1) for field in fields[3:] if "=" in field)
-            failure = line.split("#", 1)[1].strip() if "#" in line else ""
-            names = frozenset(name for name in parts.get("features", "").split(",") if name)
-            if len(fields) != 5 or not names or not parts.get("owner") or not failure:
-                errors.append(f"{LONG_TESTS}:{number}: expected `<package> not-run <test binary> "
-                              "features=<feature>[,...] owner=<MODULE>:WP<n> # <its failure>`")
-                continue
-            features.append((fields[0], names, frozenset([fields[2]]), number))
-            continue
         if len(fields) >= 2 and fields[1].startswith("features="):
             names = frozenset(name for name in fields[1].removeprefix("features=").split(",") if name)
             if not names:
                 errors.append(f"{LONG_TESTS}:{number}: `features=` names no feature")
                 continue
-            features.append((fields[0], names, frozenset(fields[2:]) or None, number))
+            binaries = fields[3:] if fields[2:3] == ["cpu-later"] else fields[2:]
+            features.append((fields[0], names, frozenset(binaries) or None, number))
             continue
         if len(fields) != 3 or fields[2] not in {"release", "debug"}:
             errors.append(f"{LONG_TESTS}:{number}: expected `<package> <test binary> release|debug` "
-                          "or `<package> features=<feature>[,...] [<test binary>...]`")
+                          "or `<package> features=<feature>[,...] [cpu-later] [<test binary>...]`")
             continue
         listed.add((fields[0], fields[1]))
     return listed, features, errors
 
 
 def long_test_list(text):
-    """Parse the main-tier list's long-test binaries into ({(package, binary)}, errors)."""
+    """Parse the long-test list's binaries into ({(package, binary)}, errors)."""
     listed, _, errors = parse_main_tier_list(text)
     return listed, errors
 
@@ -583,7 +533,7 @@ def check_test_files_compiled(root, metadata, modules_of=module_files):
     bench or example whose files sit there.
 
     Cargo builds no file in `tests/` that no target declares, and says nothing, so a test file left out of
-    the package's `it` target would never run (GATE-TIME mechanism 10).
+    the package's `it` target would never run.
     """
     errors = []
     members = set(metadata["workspace_members"])
@@ -603,15 +553,15 @@ def check_test_files_compiled(root, metadata, modules_of=module_files):
             errors.append(
                 f"{path.relative_to(root).as_posix()}: no test target of {package['name']} compiles this file, so "
                 f"its tests never run; declare it as `mod {path.stem};` in {it}, or in the module whose folder "
-                f"holds it, or as a [[test]] in {manifest} if it has to run apart (GATE-TIME mechanism 10)")
+                f"holds it, or as a [[test]] in {manifest} if it has to run apart")
     return errors
 
 
 def check_long_tests(root, metadata, list_text, modules_of=module_files):
-    """A long test runs in a binary the main-tier list names, and a listed binary holds only long tests.
+    """A long test runs in a binary the long-test list names, and a listed binary holds only long tests.
 
     `./dev long-tests` runs every ignored test of each listed binary, so a long test outside the list
-    runs in no tier, and another ignored test inside it would join the main tier unnoticed.
+    runs in no tier, and another ignored test inside it would run there unnoticed.
     """
     listed, errors = long_test_list(list_text)
     members = set(metadata["workspace_members"])
@@ -639,10 +589,13 @@ def check_long_tests(root, metadata, list_text, modules_of=module_files):
             name = re.search(r"fn\s+(\w+)", text[match.end():])
             name = name.group(1) if name else "?"
             if match.group(1).startswith("long:"):
+                if len(match.group(1).removeprefix("long:").split()) < 3:
+                    errors.append(f"{relative}:{line}: long test {name} says why it is long after `long:`, as the "
+                                  "fault that only this length shows")
                 if not holders & listed:
                     errors.append(
                         f"{relative}:{line}: long test {name} is in no test binary {LONG_TESTS} names, so it runs in "
-                        "no tier; list its binary there or drop `long:` from its reason")
+                        "no command; add `<package> <test binary> release` there, or make the test fast")
             elif holders & listed:
                 found = ", ".join(" ".join(pair) for pair in sorted(holders & listed))
                 errors.append(
@@ -730,7 +683,7 @@ def cfg_spans(text):
 
 def gating_features(arguments):
     """The features a `cfg`'s arguments need on. A feature under `not(...)` only turns code off, and code
-    that runs with a feature off already runs in the merge tier, so it is left out."""
+    that runs with a feature off already runs in `./dev check`, so it is left out."""
     kept, last = [], 0
     for m in NOT_START.finditer(arguments):
         if m.start() < last:
@@ -807,7 +760,7 @@ def workspace_features(packages):
 
     A package's default features, and those another member turns on through a dependency that is not
     optional and not only for wasm32, with what each of them turns on in turn. A test those gate runs in
-    the merge tier already.
+    every build already.
     """
     names = {package["name"]: package for package in packages}
     enabled = {name: set(package["features"].get("default", [])) for name, package in names.items()}
@@ -835,7 +788,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
     """No Cargo feature takes a test out of every tier unnoticed, however the test is gated.
 
     A test target's `required-features`, and every feature a `cfg` gates test code on, must be covered by a
-    feature line of the main-tier list for that file's package: whole, or by the test binary the code builds
+    feature line of the long-test list for that file's package: whole, or by the test binary the code builds
     into, where `lib` names the library's own tests. Test code is every file a test target reaches, every
     file of a test-only module, and in any other source file the test modules, `#[test]` items and cfgs that
     name `test`. A file several binaries share, or test code outside the library's tree and the test
@@ -954,7 +907,54 @@ def markdown_files(root):
     return sorted(result)
 
 
+def check_crate_policy(root):
+    """The faults of the workspace's crates: their edges, versions, releases and what the games ship."""
+    policy = tomllib.loads((root / ".config/architecture.toml").read_text(encoding="utf-8"))
+    errors = []
+    profile_packages = sim2d_profile.profile_packages(policy["packages"])
+    allowed = {"thrum-core", *profile_packages}
+    for name, entry in profile_packages.items():
+        errors += [f"{name}: {error}" for error in sim2d_profile.package_configuration_errors(entry, allowed)]
+    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
+    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
+    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root, encoding="utf-8")
+    metadata = json.loads(output)
+    errors += check_packages(root, metadata, policy)
+    errors += check_published_manifests(root, metadata, policy)
+    errors += check_unused_direct_dependencies(metadata, policy)
+    errors += check_manifest_inventory(root, metadata)
+    return errors, metadata, channel
+
+
+def only(paths):
+    """The checks that need nothing but the named files, and the crate policy when one of them decides it."""
+    files = [path for path in paths if (ROOT / path).is_file()]
+    markdown = [ROOT / path for path in files if path.endswith(".md")]
+    errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
+    errors += shape_rules.check_files(ROOT, files)
+    errors += check_skills(ROOT)
+    rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
+    errors += check_rust_layout(ROOT, rust)[0]
+    if maturity_ledger.LEDGER in files:
+        errors += maturity_ledger.check(ROOT)
+    if any(path.endswith(("Cargo.toml", "Cargo.lock", "architecture.toml")) for path in files):
+        errors += check_crate_policy(ROOT)[0]
+    return errors
+
+
+def report(errors):
+    if errors:
+        print("\n".join(sorted(set(errors))), file=sys.stderr)
+    return bool(errors)
+
+
 def main():
+    if sys.argv[1:2] == ["--only"]:
+        paths = sys.argv[2:]
+        if report(only(paths)):
+            return 1
+        print(f"Repository checks passed for {len(paths)} files.")
+        return 0
     files = markdown_files(ROOT)
     errors, links = check_links(ROOT, files)
     errors += shape_rules.check(ROOT)
@@ -963,39 +963,23 @@ def main():
     errors += layout_errors
     for note in notes:
         print(f"note: {note}", file=sys.stderr)
-    ledger_errors, ledger_notes = maturity_ledger.check(ROOT)
-    errors += ledger_errors
-    for note in ledger_notes:
-        print(f"note: {note}", file=sys.stderr)
-    policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text(encoding="utf-8"))
-    profile_packages = sim2d_profile.profile_packages(policy["packages"])
-    allowed = {"thrum-core", *profile_packages}
-    for name, entry in profile_packages.items():
-        errors += [f"{name}: {error}" for error in sim2d_profile.package_configuration_errors(entry, allowed)]
-    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
-    channel = tomllib.loads((ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
-    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=ROOT, encoding="utf-8")
-    metadata = json.loads(output)
-    errors += check_packages(ROOT, metadata, policy)
-    errors += check_published_manifests(ROOT, metadata, policy)
+    errors += maturity_ledger.check(ROOT)
+    crate_errors, metadata, channel = check_crate_policy(ROOT)
+    errors += crate_errors
     cli_profile = (ROOT / "tools/thrum-cli/support/portable-profile.toml").read_bytes()
     derive_profile = sim2d_profile.SDK_FINGERPRINT_PROFILE.read_bytes()
     if cli_profile != derive_profile or derive_profile != sim2d_profile.PROFILE.read_bytes():
         errors.append("the packaged portable profiles must match each other and the workspace profile")
     errors += check_shipping_runtime_closures(ROOT, channel)
     errors += check_sdk_headless_closure(ROOT, channel)
-    errors += check_unused_direct_dependencies(metadata, policy)
-    errors += check_manifest_inventory(ROOT, metadata)
-    main_tier = (ROOT / LONG_TESTS).read_text(encoding="utf-8")
+    long_tests = (ROOT / LONG_TESTS).read_text(encoding="utf-8")
     # These three guards inspect the same test and library roots. Share
     # their Rust module walks for this invocation only.
     modules_of = cache(module_files)
     errors += check_test_files_compiled(ROOT, metadata, modules_of)
-    errors += check_held_out(ROOT, main_tier)
-    errors += check_long_tests(ROOT, metadata, main_tier, modules_of)
-    errors += check_feature_tests(ROOT, metadata, main_tier, modules_of)
-    if errors:
-        print("\n".join(sorted(set(errors))), file=sys.stderr)
+    errors += check_long_tests(ROOT, metadata, long_tests, modules_of)
+    errors += check_feature_tests(ROOT, metadata, long_tests, modules_of)
+    if report(errors):
         return 1
     print(f"Repository checks passed: {len(files)} Markdown files, {links} local links, the maturity ledger's shape and crate policy.")
     return 0

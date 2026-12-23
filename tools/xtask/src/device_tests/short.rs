@@ -1,4 +1,4 @@
-//! Shared render/GPU crate short device-check mapping and setup (GATE-TIME WP30).
+//! Shared render/GPU crate short device-check mapping and setup.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -109,10 +109,12 @@ impl SharedGpuChecks {
         Ok(Self { rules })
     }
 
-    /// Validates that every mapped short check exists as a `device` case in `.config/device-tests.tsv`.
+    /// Validates that every mapped short check is listed in `.config/device-tests.tsv`.
     pub(crate) fn validate(&self, inventory: &Inventory) -> Result<(), String> {
-        let ws_device: BTreeSet<TestCase> =
-            inventory.workspace_cases(true, None).into_iter().collect();
+        let ws_device: BTreeSet<TestCase> = inventory
+            .device_cases("workspace", None)
+            .into_iter()
+            .collect();
         let ignored_device = inventory.ignored_device_cases();
         for rule in &self.rules {
             match rule.mode {
@@ -218,7 +220,6 @@ fn target_dir(root: &Path) -> PathBuf {
 pub(crate) fn build_sdk_cooker() -> Result<(), Box<dyn Error>> {
     let status = crate::cargo_command()
         .args(["build", "--locked", "--offline", "-p", "thrum-cook"])
-        .env("CARGO_INCREMENTAL", "0")
         .status()?;
     if !status.success() {
         return Err(format!("cargo build -p thrum-cook failed with {status}").into());
@@ -376,7 +377,7 @@ mod tests {
         // Docs-only and thrum-core-only edits select zero cases.
         let docs = shared.select(&[
             "README.md".to_owned(),
-            "docs/plans/GATE-TIME/PLAN.md".to_owned(),
+            "docs/plans/ROADMAP.md".to_owned(),
             "crates/thrum-render/README.md".to_owned(),
         ]);
         assert_eq!(docs.workspace.len() + docs.ignored_sdk_sprite.len(), 0);
