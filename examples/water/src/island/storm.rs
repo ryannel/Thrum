@@ -167,7 +167,8 @@ pub fn build_slanted_shelter(draw_water: bool) -> Result<Storm, Box<dyn Error>> 
         Arc::clone(&tiles),
         wet,
     );
-    let (game, weather) = passage::install_front(game, source, state, Some(exchange))?;
+    let (game, weather) =
+        passage::install_front(game, source, state, passage::FrontRain::Surface(exchange))?;
     let game = if draw_water {
         game.with_contribution(Box::new(water), || ContentStatus::Drawn(1))
     } else {

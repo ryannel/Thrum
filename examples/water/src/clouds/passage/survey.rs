@@ -23,7 +23,7 @@ impl Passage {
         if !self.coastal_reference() {
             return Err("skyline measurements need the coastal reference".into());
         }
-        self.outdoor_scene(true, crate::shore::valley::Surface::Off)
+        self.outdoor_scene(super::Atmosphere::Live, crate::shore::valley::Surface::Off)
     }
 
     pub(crate) fn elapsed(self, tick: u64, alpha: f32) -> f64 {
@@ -151,8 +151,12 @@ impl Survey {
             .with_ground(None)
             .with_temporal_sampling(true)
             .with_tick_duration(std::time::Duration::from_nanos(16_666_667))?;
-        self.passage
-            .install(game, crate::SharedReport::default(), true, None)
+        self.passage.install(
+            game,
+            crate::SharedReport::default(),
+            super::Atmosphere::Live,
+            None,
+        )
     }
 
     /// Camera and Sun at the presentation endpoint and interpolation fraction.

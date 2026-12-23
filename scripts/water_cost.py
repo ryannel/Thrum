@@ -32,6 +32,7 @@ RECORDS = {'first-frame': ROOT / 'tests/fixtures/waters/first-frame-cost.json',
            'rain-ground': ROOT / '.orchestrate/evidence/PUDDLES/WP5/rain-ground-cost.json',
            'rain-all': ROOT / '.orchestrate/evidence/PUDDLES/WP7/yard-cost.json',
            'rain-footfall': ROOT / '.orchestrate/evidence/PUDDLES/WP8/rain-footfall-cost.json',
+           'rain-moving-boat': ROOT / '.orchestrate/evidence/PUDDLES/WP11/rain-moving-boat-cost.json',
            'rain-slanted-shelter': ROOT / '.orchestrate/evidence/PUDDLES/WP10/rain-slanted-shelter-cost.json',
            'under': ROOT / 'tests/fixtures/waters/dive-cost-prior.json',
            'under-light': ROOT / 'tests/fixtures/waters/under-light-wp15.json',
@@ -1793,6 +1794,95 @@ def compare_footfall_cost(row, control, comparison, fine=False):
         investigations.append(dict(wire='labelling CPU', comparison=comparison, control_ms=control['labelling_cpu_ms']))
 
 
+def boat_timing(rows, wet, tick, location):
+    group = [f for f in rows if f['tick_frame'] == tick]
+    assert len(group) == 12
+    timed = timed_frames(group)
+    names = set().union(*(row['passes_ms'] for row in timed))
+    passes = {name: statistics.median(row['passes_ms'][name] for row in timed if name in row['passes_ms'])
+              for name in sorted(names)}
+    for suffix in ('rain streaks', 'rain bands'):
+        assert any(p.endswith(suffix) for p in passes) == wet, (location, suffix, wet)
+    assert any(p.endswith('water surface') for p in passes)
+    cpu = ['completion_upper_ms', 'cpu_wall_ms', 'render_cpu_ms', 'tick_cpu_ms', 'upload_cpu_ms']
+    summary = {k: statistics.median(row[k] for row in group) for k in cpu}
+    for key in ['gpu_ms', 'whole_timed_gpu_ms']:
+        summary[key] = statistics.median(row[key] for row in timed)
+    assert all(math.isfinite(v) and v >= 0 for v in [*summary.values(), *passes.values()])
+    assert (summary['tick_cpu_ms'] > 0) == tick
+    return dict(summary, tick_frame=tick, passes_ms=passes,
+                investigations=timestamp_gaps(group, wet=wet, tick=tick, view=location))
+
+
+def investigate_boat_pair(dry, wet):
+    for arm in [dry, wet]:
+        flags = arm['investigations']
+        if max(arm['whole_timed_gpu_ms'], arm['completion_upper_ms']) > 1000 / 120:
+            flags.append(dict(wire='120 Hz interval', completion_ms=arm['completion_upper_ms'],
+                              tick_ms=arm['tick_cpu_ms'], preparation_ms=arm['render_cpu_ms'],
+                              span_ms=arm['whole_timed_gpu_ms'], largest_passes_ms=sorted(
+                                  arm['passes_ms'].items(), key=lambda p: -p[1])[:4]))
+    deltas = {key: value - dry['passes_ms'].get(key, 0)
+              for key, value in wet['passes_ms'].items()}
+    top = sorted(deltas.items(), key=lambda p: -p[1])[:4]
+    for key in ['whole_timed_gpu_ms', 'render_cpu_ms', 'tick_cpu_ms', 'upload_cpu_ms', 'completion_upper_ms']:
+        if wet[key] > 1.25 * dry[key] > 0:
+            wet['investigations'].append(dict(wire='25% over dry', term=key, dry=dry[key], wet=wet[key],
+                                               delta_ms=wet[key] - dry[key], largest_gpu_deltas_ms=top))
+    for name in sorted(dry['passes_ms'].keys() & wet['passes_ms'].keys()):
+        before, after = dry['passes_ms'][name], wet['passes_ms'][name]
+        if after > 1.25 * before > 0:
+            wet['investigations'].append(dict(wire='25% over dry pass', pass_name=name,
+                                               dry=before, wet=after, delta_ms=after-before))
+
+
+def boat_cost_pairs(take):
+    assert take['target'] == 'mac-metal' and take['extent'] == [2560, 1440]
+    assert take['scene'] == 'rain-moving-boat' and take['capture'] is False
+    assert [p['passage'] for p in take['pairs']] == ['tower.pair.at1450', 'tower.quarter.at1450']
+    for pair in take['pairs']:
+        dry, wet = pair['arms']
+        assert dry['wet'] is False and wet['wet'] is True
+        for key in ['forward_sampled_textures', 'surface_sampled_textures']:
+            assert 0 < wet[key] <= wet['sampled_texture_limit']
+            assert 0 < dry[key] <= dry['sampled_texture_limit']
+        assert [(v['view'], v['start']) for v in dry['views']] == [('downwind', 124), ('turn', 358), ('wake', 594)]
+        for control, storm in zip(dry['views'], wet['views'], strict=True):
+            assert all(control[k] == storm[k] for k in ['view', 'start'])
+            assert len(control['frames']) == 24
+            for i, (a, b) in enumerate(zip(control['frames'], storm['frames'], strict=True)):
+                assert all(a[k] == b[k] for k in ['tick', 'alpha', 'front', 'tick_frame'])
+                assert a['tick'] == control['start'] + (i+1)//2
+                assert a['front'][3] == 0 and a['front'][1] > 0
+                assert not any(a['events']) and not any(a['bands'] or [])
+                assert all(b['bands']) and all(n > 0 for n in b['events'][:3])
+            if control['view'] != 'wake':
+                assert all(any(f['events'][i] > 0 for f in storm['frames']) for i in [3, 4, 5])
+            for view in (control, storm):
+                view['summary'] = [boat_timing(view['frames'], view is storm, step, view['view'])
+                                   for step in (False, True)]
+            for a, b in zip(control['summary'], storm['summary'], strict=True):
+                investigate_boat_pair(a, b)
+
+
+def rain_moving_boat_cost():
+    output = ROOT / 'tmp/puddles-wp11/cost'
+    output.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, THRUM_WATER_PROOF='rain-moving-boat-cost',
+               THRUM_WATER_OUTPUT=str(output), THRUM_WATER_QUALITY='high', THRUM_REQUIRE_GPU='1')
+    start = run(['uptime'], capture_output=True, text=True).stdout.strip()
+    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'proof_gpu'], env=env)
+    take = json.loads((output / 'rain-moving-boat-cost.json').read_text())
+    take['load'] = [start, run(['uptime'], capture_output=True, text=True).stdout.strip()]
+    take['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    boat_cost_pairs(take)
+    evidence = RECORDS['rain-moving-boat']
+    evidence.parent.mkdir(parents=True, exist_ok=True)
+    evidence.write_text(json.dumps(take, indent=2, allow_nan=False) + '\n')
+    print(f"Recorded rain on both launch passages at {evidence}")
+    return take
+
+
 def storm_summary(arm, view, tick):
     rows = [f for f in view['frames'] if f['tick_frame'] == tick]
     assert len(rows) == 12
@@ -2335,6 +2425,8 @@ def dispatch(args, parser):
         return measure_dive(args.action)
     if args.scene == 'surf':
         return measure_surf()
+    if args.scene == 'rain-moving-boat':
+        return rain_moving_boat_cost()
     if args.scene == 'rain-slanted-shelter':
         return rain_slanted_shelter_cost()
     if args.scene == 'rain-all':

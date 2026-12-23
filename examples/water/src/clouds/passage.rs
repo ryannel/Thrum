@@ -237,6 +237,13 @@ pub struct Forcing {
     pub station: [f64; 2],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Atmosphere {
+    Off,
+    Live,
+    DryFront,
+}
+
 impl Passage {
     /// Duration of the full comparison, in weather seconds.
     #[must_use]
@@ -679,17 +686,35 @@ impl Passage {
         if self.local_mist() {
             return self.mist_scene(enabled);
         }
-        self.outdoor_scene(enabled, crate::shore::valley::Surface::Live)
+        let mode = if enabled {
+            Atmosphere::Live
+        } else {
+            Atmosphere::Off
+        };
+        self.outdoor_scene(mode, crate::shore::valley::Surface::Live)
+    }
+
+    /// Keep both hulls, the wave forcing, sky, camera and the complete
+    /// cloud evolution while omitting precipitation on the surface.
+    ///
+    /// # Errors
+    /// Returns an error outside a paired storm or if scene preparation fails.
+    pub fn dry_launches(self) -> Result<Scene, Box<dyn Error>> {
+        if self.event != Event::Tower || !self.paired_launches() {
+            return Err("dry control needs both launches beneath a front".into());
+        }
+        self.outdoor_scene(Atmosphere::DryFront, crate::shore::valley::Surface::Live)
     }
 
     fn outdoor_scene(
         self,
-        enabled: bool,
+        mode: Atmosphere,
         surface: crate::shore::valley::Surface,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut setup = None;
         let (game, report) = if let Some(site) = self.site() {
-            let wet = enabled && self.paired_launches() && self.event == Event::Tower;
+            let wet =
+                mode == Atmosphere::Live && self.paired_launches() && self.event == Event::Tower;
             let mut bank = crate::shore::weather_shore(site, self, surface, wet)?;
             let launch = bank.take_launch();
             let shore = bank.survey;
@@ -714,14 +739,14 @@ impl Passage {
         } else {
             game
         };
-        self.install(game, report, enabled, setup)
+        self.install(game, report, mode, setup)
     }
 
     fn install(
         self,
         game: thrum_app::sky::SkyGame,
         report: crate::SharedReport,
-        enabled: bool,
+        mode: Atmosphere,
         setup: Option<crate::floating::RainSetup>,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
@@ -730,10 +755,14 @@ impl Passage {
             weather: None,
             ground: None,
         };
-        if enabled {
+        if mode != Atmosphere::Off {
             let (source, state) = self.weather()?;
-            let receive = setup.map(|make| make(source.clone(), &state));
-            let (game, input) = install_front(scene.game, source, state, receive)?;
+            let rain = match setup {
+                Some(make) => FrontRain::Surface(make(source.clone(), &state)),
+                None if mode == Atmosphere::DryFront => FrontRain::Off,
+                None => FrontRain::Sky,
+            };
+            let (game, input) = install_front(scene.game, source, state, rain)?;
             scene.game = game;
             scene.weather = Some(input);
         }
@@ -744,18 +773,24 @@ impl Passage {
 // Receivers consume the committed interval before the next endpoint is published.
 pub(crate) type SurfaceRain = Box<dyn FnMut(&mut State, u64, f64) + Send>;
 
+pub(crate) enum FrontRain {
+    Sky,
+    Surface(SurfaceRain),
+    Off,
+}
+
 pub(crate) fn install_front(
     game: thrum_app::sky::SkyGame,
     source: Front,
     mut state: State,
-    mut receive: Option<SurfaceRain>,
+    rain: FrontRain,
 ) -> Result<(thrum_app::sky::SkyGame, thrum_clouds::WeatherInput), Box<dyn Error>> {
     let (config, sky) = Selection::walk_quality();
     let shade = Shade::new(config)?.with_sky_following_extent(sky)?;
-    let shade = if receive.is_some() {
-        shade.with_surface_rain()
-    } else {
-        shade
+    let (shade, mut receive) = match rain {
+        FrontRain::Sky => (shade, None),
+        FrontRain::Surface(update) => (shade.with_surface_rain(), Some(update)),
+        FrontRain::Off => (shade.with_surface_rain(), None),
     };
     let provider = shade.provider()?;
     let input = shade.input();

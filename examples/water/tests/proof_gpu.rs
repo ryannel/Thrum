@@ -413,6 +413,14 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("fixed record");
         return;
     }
+    if mode == "rain-moving-boat-cost" {
+        std::fs::write(
+            directory.join("rain-moving-boat-cost.json"),
+            serde_json::to_vec_pretty(&rain_storm::boat_cost(gpu)).expect("boat costs"),
+        )
+        .expect("boat cost record");
+        return;
+    }
     if mode == "rain-slanted-shelter-cost" {
         std::fs::write(
             directory.join("rain-slanted-shelter-cost.json"),
