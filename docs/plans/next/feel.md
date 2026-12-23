@@ -259,6 +259,7 @@ fn fire(shots: Events<Shot>, me: Me, mut camera: Screen<Camera3d>, mut shown: Sh
 ```
 
 # For `sound.md`: Hear a 3D scene
+The book has this section without the echo, which slice 7 adds: `valley()`, `room()`, `hall()`, `cave()`, `.echo` and `.size`.
 ```rust
 use thrum::prelude::*;
 const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
@@ -401,7 +402,7 @@ Each lands alone with its pages, compiled examples, tests and one proof, looked 
 2. **Kicks.** `Kick`, `nudge`, `yaw`, `lifted`, `Spring`, sway. *Proof:* ten shots filmed at 30 and at 120 pictures a second climb and rock alike; a test holds the kicked views at equal times to 0.001 degrees, and one the swing past to `bounce`.
 3. **Particles and drawn lights.** *Proof:* a muzzle flash, smoke and dust in a dim room with 64 lamps: the flash lights the smoke, no lamp goes out, no hard edge at the wall, clean while the camera turns. A test bursts a rocket in the tick that despawns it.
 4. **Ribbons and decals.** *Proof:* a wall and a moving crate shot twenty times: holes stay on both, tracers leave the muzzle, a turning rocket's trail has no gaps, and a car's skid marks lie on a bumpy road.
-5. **Placed 3D sound.** Places, listener, filter, `Acoustics::open()` with `.walls`, `.muffled`, `travels`, `play_any`. *Proof:* a recorded walk round a wall past a humming box, with each channel's level and treble plotted under it. Tests: a footstep on open ground and a ricochet in plain sight are clear, both behind a wall are not.
+5. **Placed 3D sound.** Built, and taught in [the book](../../sdk/sound.md#hear-a-3d-scene) without the echo. `Spot3d` still has to become a `SoundSpot` with slice 3.
 6. **Lens.** *Proof:* a brick wall and a horizon with each part at 0.4; a click under a bent crosshair hits what it covers.
 7. **Echo**, and `rooms` deleted. *Proof:* one shot in the open, a valley, a room and a cave, four plots side by side; the valley's first return is when `size` says.
 8. **Hit stop.** *Proof:* a hammer blow filmed at 120 pictures a second: the world holds, the sparks fly. Tests: `in_scene` is the same in every picture of a hold; a jump pressed during one is one jump; a save, a rewind, a replay and a late joiner in the middle of one agree.
