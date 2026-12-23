@@ -47,7 +47,9 @@ two profiles while its portable product publishes.
   gives a human-readable reason. A refusal also names the profile and alone
   leaves the cook successful.
 - `notes` names what a cooked model asks for and Thrum leaves out, such as blended
-  alpha or a missing image. A note leaves the cook successful.
+  alpha, or an image that is missing or was never readable. A note leaves the cook
+  successful. An image that breaks after it has cooked is in `failed`, and its last
+  good texture stays published.
 - `published` identifies only this cycle's new generation (an unsigned integer)
   and manifest content hash (64 hexadecimal digits). It is null when the
   manifest did not change, even if the store has a HEAD.

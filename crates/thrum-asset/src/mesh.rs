@@ -1,6 +1,6 @@
 use crate::container::Container;
 use crate::layout::{
-    MESH_MAGIC, MeshMeta, Meshlet, MeshletBounds, Submesh, VertexAttributes, mesh_tag,
+    MESH_MAGIC, MeshMeta, Meshlet, MeshletBounds, Submesh, VertexAttributes, material_tag, mesh_tag,
 };
 use crate::{AssetError, ModelMaterials, ProductBytes};
 
@@ -94,6 +94,14 @@ impl MeshProduct {
         ModelMaterials::read(&container, self.submeshes().len())
     }
 
+    /// Texture coordinates of the model's own materials, one for each vertex, or `None` when they
+    /// are those in [`MeshProduct::attributes`]. A glTF material may use another set than the
+    /// first, which textures named by a caller always use.
+    #[must_use]
+    pub fn material_uvs(&self) -> Option<&[[f32; 2]]> {
+        Some(self.view().material_uvs).filter(|uvs| !uvs.is_empty())
+    }
+
     /// Linear check that every index and meshlet reference is in range.
     ///
     /// # Errors
@@ -155,6 +163,7 @@ struct View<'a> {
     meshlet_triangles: &'a [u8],
     meshlet_bounds: &'a [MeshletBounds],
     submeshes: &'a [Submesh],
+    material_uvs: &'a [[f32; 2]],
 }
 
 static EMPTY_META: MeshMeta = MeshMeta {
@@ -181,6 +190,7 @@ impl<'a> View<'a> {
             meshlet_triangles: container.slice(mesh_tag::MESHLET_TRIANGLES)?,
             meshlet_bounds: container.slice(mesh_tag::MESHLET_BOUNDS)?,
             submeshes: container.slice(mesh_tag::SUBMESHES)?,
+            material_uvs: container.slice_or_empty(material_tag::UV)?,
         };
         let meta = view.meta;
         let consistent = view.positions.len() == meta.vertex_count as usize
@@ -190,6 +200,7 @@ impl<'a> View<'a> {
             && view.meshlets.len() == meta.meshlet_count as usize
             && view.meshlet_bounds.len() == view.meshlets.len()
             && view.submeshes.len() == meta.submesh_count as usize
+            && (view.material_uvs.is_empty() || view.material_uvs.len() == view.positions.len())
             && meta.max_meshlet_vertices <= 256
             && meta.max_meshlet_triangles <= 512;
         if consistent {
@@ -210,6 +221,7 @@ impl<'a> View<'a> {
             meshlet_triangles: &[],
             meshlet_bounds: &[],
             submeshes: &[],
+            material_uvs: &[],
         }
     }
 }

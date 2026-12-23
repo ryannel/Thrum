@@ -103,6 +103,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Cooked, CookError> {
         indices,
         submeshes,
         worn,
+        material_uvs,
     } = read_geometry(
         &source_mesh,
         &buffers,
@@ -123,7 +124,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Cooked, CookError> {
     if materials.is_some() {
         skin = skin
             .section(mesh_tag::SUBMESHES, &submeshes)
-            .materials(materials.as_ref());
+            .materials(materials.as_ref(), &material_uvs);
     }
     let skin = skin.finish();
     let face = FaceRig::encode(&FaceParts {
@@ -574,6 +575,8 @@ struct Geometry {
     indices: Vec<u32>,
     submeshes: Vec<Submesh>,
     worn: Vec<u32>,
+    /// Texture coordinates of the materials' maps, or empty when they are the vertices' own.
+    material_uvs: Vec<[f32; 2]>,
 }
 
 /// The skin's vertices and indices, every primitive in turn, filling in each shape's offsets.
@@ -585,10 +588,11 @@ fn read_geometry(
     shapes: &mut [ShapeParts],
     report: &mut AnimationCookReport,
 ) -> Result<Geometry, CookError> {
-    let mut vertices = Vec::new();
+    let mut vertices: Vec<SkinVertex> = Vec::new();
     let mut indices = Vec::new();
     let mut submeshes = Vec::new();
     let mut worn = Vec::new();
+    let mut material_uvs = Vec::new();
     for primitive in mesh.primitives() {
         let at = |what: &str| format!("primitive {} {what}", primitive.index());
         if primitive.mode() != gltf::mesh::Mode::Triangles {
@@ -605,17 +609,18 @@ fn read_geometry(
             None => mesh::smooth_normals(&positions, &own),
         };
         let (material, uv_set) = model.slot(&primitive.material());
-        let uvs = read_uvs(
-            &primitive,
-            buffers,
-            uv_set,
-            count,
-            &at("texture coordinates"),
-        )?;
+        let read = |set| read_uvs(&primitive, buffers, set, count, &at("texture coordinates"));
+        let uvs = read(0)?;
+        material_uvs.extend(if uv_set == 0 {
+            uvs.clone()
+        } else {
+            read(uv_set)?
+        });
         let (joints, weights) = read_influences(&primitive, buffers, rig, &at("skin weights"))?;
         let sets = joints.len() / count;
         if normals.len() != count
             || uvs.len() != count
+            || material_uvs.len() != vertices.len() + count
             || joints.len() != count * sets
             || weights.len() != joints.len()
         {
@@ -675,10 +680,11 @@ fn read_geometry(
         indices.extend(own.into_iter().map(|index| index + base));
     }
     Ok(Geometry {
-        vertices,
         indices,
         submeshes,
         worn,
+        material_uvs: crate::material::stored_uvs(vertices.iter().map(|v| v.uv), material_uvs),
+        vertices,
     })
 }
 
