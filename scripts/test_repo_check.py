@@ -255,6 +255,16 @@ class RepositoryChecks(unittest.TestCase):
             self.assertEqual(len(errors), 3)
             self.assertTrue(any("missing anchor" in e for e in errors))
 
+    def test_script_that_imports_a_deleted_neighbour_is_named(self):
+        with tempfile.TemporaryDirectory() as folder:
+            scripts = Path(folder) / "scripts"
+            scripts.mkdir()
+            (scripts / "helper.py").write_text("import json\n")
+            user = scripts / "user.py"
+            user.write_text("import os.path\nimport numpy\nfrom helper import x\nfrom gone import y\n")
+            self.assertEqual(repo_check.check_script_imports(Path(folder), [user]),
+                             ["scripts/user.py:4: imports gone, which does not exist"])
+
     def test_rust_layout_rejects_test_items_in_production_and_bare_ignore(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()

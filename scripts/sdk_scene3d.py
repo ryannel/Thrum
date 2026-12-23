@@ -16,8 +16,8 @@ import shutil
 import tempfile
 
 from run_v1_showcase import read_png
-from sdk_frame_costs import pin_bindgen, serve, started
-from sdk_outside_game import ROOT, installed, run
+from sdk_mcp import serve
+from sdk_outside_game import ROOT, installed, pin_bindgen, run
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/scene3d"
 # Ticks before the rules plant the post.
@@ -52,7 +52,7 @@ def hue(path, extent, at):
 
 
 def drive(mcp, output, target):
-    record = {"start": started(mcp, target)}
+    record = {"start": mcp.start(target)}
 
     def models():
         """Each entity that shows a model: its position and the model."""
@@ -137,8 +137,7 @@ def main():
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         run(log, ["cargo", "generate-lockfile", "--offline"], game, env)
         pin_bindgen(game / "Cargo.lock")
-        serve(tool, game, env, output, arguments.target,
-              lambda mcp: drive(mcp, output, arguments.target))
+        serve(tool, game, env, output, lambda mcp: drive(mcp, output, arguments.target))
     print(f"3D scene on {arguments.target}: looks, camera, input and edits read back from {output}")
 
 

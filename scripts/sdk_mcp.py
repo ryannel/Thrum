@@ -80,6 +80,27 @@ class Mcp:
             return reply["structuredContent"], base64.b64decode(data, validate=True)
         return reply["structuredContent"]
 
+    def start(self, target):
+        """Greet the tool and start its game on a target."""
+        self.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                    "clientInfo": {"name": "sdk-proof", "version": "1"}})
+        self.request("notifications/initialized", notify=True)
+        return self.tool("start", target=target)
+
+
+def serve(tool, game, env, output, body):
+    """Run `body` with an `Mcp` on `thrum mcp` in a game's folder, for a target that opens no window."""
+    with (output / "mcp-stderr.log").open("w") as stderr, (output / "transcript.jsonl").open("w") as transcript:
+        child = subprocess.Popen([tool, "mcp"], cwd=game, env=env, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
+        try:
+            body(Mcp(child, transcript))
+            child.stdin.close()
+            assert child.wait(timeout=30) == 0
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                child.wait(timeout=10)
 
 
 def position(read):

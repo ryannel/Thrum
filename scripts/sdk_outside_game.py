@@ -170,6 +170,26 @@ def installed(folder, log):
     return tool, revision, env, wasm_bindgen
 
 
+BINDGEN = {"wasm-bindgen", "js-sys", "web-sys", "wasm-bindgen-futures", "wasm-bindgen-macro",
+           "wasm-bindgen-macro-support", "wasm-bindgen-shared"}
+
+
+def pin_bindgen(game_lock):
+    """Give a new game the engine's wasm-bindgen family, which the installed `wasm-bindgen` matches.
+    A new game resolves the newest one, and cargo cannot step the coupled crates down."""
+    def split(text):
+        head, *rest = text.split("\n[[package]]\n")
+        return head, rest
+
+    def name(block):
+        return block.split('"', 2)[1]
+
+    engine = {name(block): block for block in split((ROOT / "Cargo.lock").read_text())[1]
+              if name(block) in BINDGEN}
+    head, rest = split(game_lock.read_text())
+    game_lock.write_text("\n[[package]]\n".join([head, *(engine.get(name(b), b) for b in rest)]))
+
+
 def make_default(folder, tool, log, env):
     for name, template in (("first", "2d"), ("second", "platformer")):
         run(log, [tool, "new", name, "--template", template], folder, env)
