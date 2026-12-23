@@ -186,14 +186,16 @@ fn restore_home(mut world: MatchWorld) -> Result<TestGame> {
         .home
         .take()
         .ok_or_else(|| Error::invalid("session", "there is no solo session to return to"))?;
-    world.restore(tick, &bytes)?;
-    let mut game = world.game;
+    let mut game = world.go_home(tick, &bytes)?;
     game.return_to_solo_lobby();
     Ok(game)
 }
 
 impl TestGame {
-    pub(super) fn save_session_home(&mut self, identity: RuleSetIdentity) -> Result {
+    pub(in crate::game::multiplayer) fn save_session_home(
+        &mut self,
+        identity: RuleSetIdentity,
+    ) -> Result {
         let mut bytes = StateBytes::new(Settings::default().image_limit as usize);
         self.runtime
             .write_world_image_with(identity, &mut bytes, |sink| {

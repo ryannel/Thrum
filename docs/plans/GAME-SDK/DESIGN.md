@@ -260,7 +260,8 @@ keeps a launch contract (`live/contract.rs`): it binds where it was told, prints
 memory, and ends when it stands empty or runs too long. A game with no service joins by a ticket. Chrome can join and
 cannot host.
 
-Before a match starts, the solo world is kept as an image, and leaving restores it (`live/screen.rs`).
+Before a match starts, the solo world is kept as an image. Leaving restores it, with the saved resources and
+profile as they were last written in the match (`live/screen.rs`).
 
 ## Input and the screen
 

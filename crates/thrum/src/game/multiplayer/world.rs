@@ -373,12 +373,27 @@ impl World for MatchWorld {
     }
 
     fn restore(&mut self, tick: u64, image: &[u8]) -> Result {
-        self.restore_baseline(tick, image)
+        self.install_image(tick, image, |_, _| {})?;
+        self.resend_profile();
+        self.confirm_owned_saves();
+        Ok(())
     }
 }
 
 impl MatchWorld {
-    fn restore_baseline(&mut self, tick: u64, image: &[u8]) -> Result {
+    /// Leave the match for the solo world kept from before it, with the progress this player has made since.
+    #[cfg(feature = "play")]
+    pub(super) fn go_home(mut self, tick: u64, image: &[u8]) -> Result<TestGame> {
+        self.install_image(tick, image, crate::game::save::Storage::bring_progress)?;
+        Ok(self.game)
+    }
+
+    fn install_image(
+        &mut self,
+        tick: u64,
+        image: &[u8],
+        adjust: impl FnOnce(&mut crate::game::save::Storage, &mut State),
+    ) -> Result {
         let epoch = WorldEpoch(
             self.epoch()
                 .0
@@ -400,7 +415,7 @@ impl MatchWorld {
         let mut runtime =
             GameRuntime::new_published_with_rule_boundaries(epoch, capacity, registry, systems)
                 .map_err(|why| Error::invalid("match baseline", why.to_string()))?;
-        let state = Baseline {
+        let mut state = Baseline {
             identity: self.identity,
             expected: tick,
             bytes: image,
@@ -411,6 +426,7 @@ impl MatchWorld {
         // Change no live state until the fresh runtime and every reference
         // into it have been validated. Keep the existing compiled game,
         // local screen values, settings backend, slots and dev connection.
+        adjust(&mut game.storage, &mut state);
         runtime.set_execution_mode(ExecutionMode::Rayon);
         game.authority.program.bind(&runtime);
         game.authority.state = state;
@@ -426,8 +442,6 @@ impl MatchWorld {
         game.history = RuntimeHistory::new(&runtime, &game.authority, game.history_ticks);
         game.runtime = runtime;
         game.reset_match_screen(tick);
-        self.resend_profile();
-        self.confirm_owned_saves();
         Ok(())
     }
 }
