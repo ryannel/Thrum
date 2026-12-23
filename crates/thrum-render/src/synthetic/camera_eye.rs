@@ -5,14 +5,13 @@
 //! which is right outdoors and blind to a roof or a lamp. The eye corrects it only where the
 //! picture is stops away from what that light would show, so open daylight keeps its exposure.
 
-use bytemuck::{Pod, Zeroable};
-
 use super::RenderError;
 use crate::binding;
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey, ResourceId,
 };
 use crate::pass_key::{PassKey, PipelineRole};
+use crate::records::EyeStep;
 use crate::runtime::{DeviceSite, PipelineInput};
 use crate::shaders::Shader;
 
@@ -21,14 +20,6 @@ pub(crate) const STATE_BYTES: u64 = 16;
 const STEP_BYTES: u64 = size_of::<EyeStep>() as u64;
 /// The longest step the eye takes for one picture.
 const LONGEST_STEP: f32 = 0.25;
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
-struct EyeStep {
-    seconds: f32,
-    snap: f32,
-    padding: [f32; 2],
-}
 
 /// Allocate the reading. Zero says that the eye has not settled, and moves no exposure.
 pub(crate) fn allocate_state(device: &wgpu::Device) -> wgpu::Buffer {

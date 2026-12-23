@@ -184,7 +184,7 @@ impl LampShadows {
         let trace = device.compute(&wgpu::ComputePipelineDescriptor {
             label: Some("lamp maps"),
             layout: Some(&pipeline_layout),
-            module: &crate::shaders::compile_lamp_maps(device),
+            module: &crate::shaders::Shader::LampMaps.compile(device, "lamp maps"),
             entry_point: Some("trace"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,

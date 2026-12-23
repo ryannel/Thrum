@@ -620,6 +620,12 @@ shader_catalog! {
         crate::synthetic::HitRadianceProducts::shader_source_for(1, false),
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
+    LampMaps => format!(
+        "{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
+        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
+    );
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
     AmbientVisibility => crate::synthetic::ambient_visibility_shader();
@@ -842,16 +848,6 @@ pub(crate) fn compile_ray_reflection_view(
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
     compile(device, "traced reflection view", source.into())
-}
-
-pub(crate) fn compile_lamp_maps(device: &impl ShaderDevice) -> PipelineInput<wgpu::ShaderModule> {
-    let source = format!(
-        "{}\n{}\n{}",
-        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
-        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
-        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
-    );
-    compile(device, "lamp maps", source.into())
 }
 
 pub(crate) fn compile_ray_batch(
