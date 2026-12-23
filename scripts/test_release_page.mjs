@@ -353,11 +353,11 @@ test('a visit reloaded while its address is lent takes its own back', async () =
 
 /** A running page whose `painted` waits for the test. */
 async function changing() {
-  let paint;
-  const page = await visit({ painted: () => new Promise(shown => { paint = shown; }) });
+  const waiting = [];
+  const page = await visit({ painted: () => new Promise(shown => { waiting.push(shown); }) });
   await page.start();
   await page.picture();
-  return { ...page, async paint() { paint(); await settle(); },
+  return { ...page, async paint() { waiting.splice(0).forEach(shown => shown()); await settle(); },
     quality: () => [page.view().quality.current, page.view().quality.changing, page.scene.controls[1].value],
     callbacks(count) {
       for (let each = 0; each < count; each += 1) {
@@ -393,6 +393,7 @@ test('the last of several choices wins, and one the scene makes itself is announ
   page.release.choose('high');
   await page.paint();
   assert.deepEqual([page.quality(), page.seen.remembered], [['high', true, 'high'], 'high']);
+  assert.deepEqual(page.scene.changes.map(({ value }) => value), ['high'], 'the scene hears only of the last');
   page.release.choose('low');
   page.callbacks(1);
   assert.equal(page.view().quality.current, 'low', 'the report of the change before does not undo a newer choice');
