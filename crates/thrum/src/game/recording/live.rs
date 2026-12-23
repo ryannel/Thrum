@@ -215,6 +215,7 @@ impl TestGame {
                 ended_at_reload: false,
                 initial_digest: self.digest(),
                 ticks: Vec::new(),
+                cut_off: false,
             })
         });
         let live = self.trace_live.as_mut().expect("retaining");

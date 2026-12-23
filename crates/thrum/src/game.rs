@@ -1465,7 +1465,7 @@ impl TestGame {
         );
         self.report_notices();
         if let Some(input) = recorded {
-            self.record_commit(input)?;
+            self.record_commit(input);
         }
         Ok(())
     }

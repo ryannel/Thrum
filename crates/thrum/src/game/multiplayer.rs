@@ -549,16 +549,18 @@ impl super::TestGame {
             input.cancel_restore = true;
             self.step_admitted(&input)?;
         }
-        if self.recording.is_some()
-            && let Err(error) = super::recording::Input::capture(&input)
-                .and_then(|recording| self.record_commit(recording))
-        {
-            // A local file error cannot refuse a tick already committed by
-            // the world or leave the peers waiting for its set.
-            self.recording = None;
-            #[cfg(all(feature = "play", target_os = "macos"))]
-            self.recorded_file.take();
-            self.restart_warning = Some(error.to_string());
+        if self.recording.is_some() {
+            match super::recording::Input::capture(&input) {
+                Ok(recording) => self.record_commit(recording),
+                Err(error) => {
+                    // An input that cannot be recorded cannot refuse a tick already committed by
+                    // the world or leave the peers waiting for its set.
+                    self.recording = None;
+                    #[cfg(all(feature = "play", target_os = "macos"))]
+                    self.recorded_file.take();
+                    self.restart_warning = Some(error.to_string());
+                }
+            }
         }
         #[cfg(feature = "dev")]
         self.send_match_dev_replies(setting_replies, edit_replies);

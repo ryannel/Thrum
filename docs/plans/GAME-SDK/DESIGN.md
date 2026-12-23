@@ -190,7 +190,8 @@ with no claim that the result is equal. Screen events are kept beside the input 
 Replay enters by `step_admitted`, which never reads a device, a save slot or the screen. Keep that: a replay that
 sampled anything would pass on the machine that made the recording and fail elsewhere.
 
-- A file is limited to 128 MiB. On the Mac it is written tick by tick, as one line each.
+- A file is limited to 128 MiB. On the Mac it is written tick by tick, as one line each. A last line cut short is left
+  out when the file is read, and a file that cannot take another line ends there while play goes on.
 - A development game keeps two segments in memory, of up to 4,096 ticks or 65,536 screen observations each
   (`recording/live.rs`). Mark and rewind reach back at most 120 ticks, alone and paused.
 - `recording/trace.rs` answers "what did this press do?" by replaying to the tick before and watching one tick, in a

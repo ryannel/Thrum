@@ -445,6 +445,10 @@ recording started. A replay reads the recording's starting slots and never write
 To start watching later in a long replay on the Mac, add `--replay-start <tick>` after the replay:
 `thrum run --replay roof.run --replay-start 1800` jumps to committed tick 1800.
 
+A recording is written tick by tick, so one from a game that was stopped still opens: it plays up to the last
+whole tick, prints `T0904`, and `Recording::cut_off` says so. If the disk fills while a game records, the
+recording ends there with `T0905` and play goes on. A recording made by an older Thrum opens as before.
+
 In a test, `Game::play_recording` replays a file and returns the `TestGame` at its last tick. Under
 the rules that recorded it, it checks the digest at every tick and refuses at the first difference.
 After a rule change, the same inputs show what the new rules do with them. A replay or recording in

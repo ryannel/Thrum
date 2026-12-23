@@ -146,6 +146,8 @@ command that built the game.
 | T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
+| T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
+| T0905 | A recording's file can't take another tick, so it ends there and play goes on. | Free some disk space and record again. |
 
 ## When the tool refuses a command
 

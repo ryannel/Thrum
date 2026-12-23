@@ -5329,6 +5329,10 @@ recording started. A replay reads the recording's starting slots and never write
 To start watching later in a long replay on the Mac, add `--replay-start <tick>` after the replay:
 `thrum run --replay roof.run --replay-start 1800` jumps to committed tick 1800.
 
+A recording is written tick by tick, so one from a game that was stopped still opens: it plays up to the last
+whole tick, prints `T0904`, and `Recording::cut_off` says so. If the disk fills while a game records, the
+recording ends there with `T0905` and play goes on. A recording made by an older Thrum opens as before.
+
 In a test, `Game::play_recording` replays a file and returns the `TestGame` at its last tick. Under
 the rules that recorded it, it checks the digest at every tick and refuses at the first difference.
 After a rule change, the same inputs show what the new rules do with them. A replay or recording in
@@ -7811,6 +7815,8 @@ command that built the game.
 | T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
+| T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
+| T0905 | A recording's file can't take another tick, so it ends there and play goes on. | Free some disk space and record again. |
 
 ## When the tool refuses a command
 
@@ -16950,6 +16956,19 @@ Iterate over the recorded digests, including the initial tick.
 
 ```rust
 fn ticks(run: &thrum::Recording) -> usize { run.digests().count() }
+```
+
+### `Recording::cut_off`
+
+```rust
+pub const fn cut_off(&self) -> bool
+```
+
+Whether the file ended part way through a tick, as when the game that made it was stopped. The
+recording holds every tick before that one.
+
+```rust
+fn whole(run: &thrum::Recording) -> bool { !run.cut_off() }
 ```
 
 ### `Recording::ended_at_reload`
