@@ -2840,8 +2840,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/family_overlap/)' --no-tests=fail",
           "ask": "1. Follow a scheduled rule's call to its end in `crates/thrum/src/scene/program.rs` and the runtime that calls it: after a rule that changed any entity's enabled state or parent, is `validate_queries` reached before the next rule is called, on each way a tick is stepped (a solo step, a match's host, a replica's prediction and a replay)? 2. Is there a place where `changed_entities` is cleared while it holds an entity the check has not seen? 3. Does each of the six cases assert that rule B's body did not run, and not only that an error came back?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP47/round2/family_overlap.log (10 family_overlap tests pass on mac-metal at 9eca5b873, including the review's control rule over three players with a staged spawn); round2/without-call-start-check.log (that case fails without the new check); round2/naive-end-of-call-check.log (the remove-and-enable guard fails under the rejected alternative); round2/dev-check.log",
           "verdict": "fail",
           "review": ".orchestrate/evidence/GAME-SDK/WP47-review.md"
         },
@@ -2851,7 +2851,7 @@
           "check": "cargo nextest run --locked --offline -p thrum-engine -E 'test(/refused_glyph/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP47/refused_glyph.log (2 refused_glyph tests pass on mac-metal at f87dfb0b9); .orchestrate/evidence/GAME-SDK/WP47/without-fix.log (both panic on 'directory loans ended' with the source fix reverted)",
+          "evidence": ".orchestrate/evidence/GAME-SDK/WP47/round2/refused_glyph.log (2 refused_glyph tests pass on mac-metal at 9eca5b873; the panic case now also asserts the panic's message); .orchestrate/evidence/GAME-SDK/WP47/without-fix.log (both panic on 'directory loans ended' with the source fix reverted)",
           "verdict": "pass",
           "review": ".orchestrate/evidence/GAME-SDK/WP47-review.md"
         }

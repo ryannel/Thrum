@@ -7,7 +7,7 @@
     reason = "the SDK hands rules their declared parameters by value"
 )]
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use thrum::prelude::*;
 
@@ -300,4 +300,135 @@ fn game_control() -> Result<thrum::TestGame> {
         false,
         (alias_enabled::<7, false>, enable_target),
     )
+}
+
+// A control rule runs once per player inside one step, before the runtime's
+// barrier. When one player's call enables an entity, the next player's call
+// is refused before it is lent its queries, whether or not the first call
+// also staged a world edit.
+
+const PLAYERS: usize = 4;
+static GO: [AtomicBool; PLAYERS] = [const { AtomicBool::new(false) }; PLAYERS];
+static CALLS: [AtomicU32; PLAYERS] = [const { AtomicU32::new(0) }; PLAYERS];
+static ALIASED: [AtomicU32; PLAYERS] = [const { AtomicU32::new(0) }; PLAYERS];
+
+fn control_enable<const CASE: usize, const STAGES: bool>(
+    mut entities: Entities<'_>,
+    mut write: Query<'_, &mut Health>,
+    read: Query<'_, &Health, WithDisabled>,
+    sleeping: Query<'_, Entity, (With<Target>, Disabled)>,
+) {
+    if !GO[CASE].load(Ordering::SeqCst) {
+        return;
+    }
+    CALLS[CASE].fetch_add(1, Ordering::SeqCst);
+    if write.iter().count() > 0 {
+        ALIASED[CASE].fetch_add(1, Ordering::SeqCst);
+    }
+    for health in &mut write {
+        health.0 += read.count();
+    }
+    if let Some(target) = sleeping.iter().next() {
+        assert!(entities.enable(target));
+        if STAGES {
+            entities.spawn((Seen,));
+        }
+    }
+}
+
+/// Three seated players share `control_enable`; the target carries `Health`
+/// or, for the control, `Plain`.
+fn control_game<const CASE: usize, const STAGES: bool>(health: bool) -> Result<thrum::TestGame> {
+    let enter = enter(Layout::Disabled, health);
+    GO[CASE].store(false, Ordering::SeqCst);
+    let mut game = Game::new("control family overlap")
+        .component::<Health>()
+        .component::<Plain>()
+        .component::<Target>()
+        .component::<Seen>()
+        .scene(move |scene: &mut Scene| {
+            scene.on_enter(enter);
+            scene
+                .players()
+                .spawn(|| (Plain,))
+                .control(control_enable::<CASE, STAGES>);
+        })
+        .test()?;
+    // The test game seats its first player itself.
+    game.join()?;
+    game.add_bot()?;
+    game.step_ticks(2)?;
+    assert_eq!(game.players().iter().count(), 3);
+    CALLS[CASE].store(0, Ordering::SeqCst);
+    ALIASED[CASE].store(0, Ordering::SeqCst);
+    GO[CASE].store(true, Ordering::SeqCst);
+    Ok(game)
+}
+
+fn control_refused<const CASE: usize, const STAGES: bool>() -> Result {
+    let mut game = control_game::<CASE, STAGES>(true)?;
+    let before = game.digest();
+    let error = game
+        .step()
+        .expect_err("the first player's call makes the next call's queries overlap");
+    let text = error.to_string();
+    assert_eq!(error.code(), "T0303", "{text}");
+    for part in ["control_enable", "Health", "disjoint"] {
+        assert!(text.contains(part), "missing {part:?} in {text}");
+    }
+    assert_eq!(
+        CALLS[CASE].load(Ordering::SeqCst),
+        1,
+        "a later player's call ran"
+    );
+    assert_eq!(ALIASED[CASE].load(Ordering::SeqCst), 0);
+    assert_eq!(game.digest(), before);
+
+    let mut control = control_game::<CASE, STAGES>(false)?;
+    control.step()?;
+    assert_eq!(
+        CALLS[CASE].load(Ordering::SeqCst),
+        3,
+        "every player's call runs"
+    );
+    control.step()?;
+    Ok(())
+}
+
+#[test]
+fn family_overlap_in_a_control_rule_after_an_enable_and_a_staged_spawn() -> Result {
+    control_refused::<1, true>()
+}
+
+#[test]
+fn family_overlap_in_a_control_rule_after_an_enable_alone() -> Result {
+    control_refused::<2, false>()
+}
+
+/// A rule that removes `Health` and enables the entity in one call stages a
+/// world edit; the next rule meets the edited world, where nothing overlaps,
+/// so the tick commits.
+#[test]
+fn family_overlap_is_judged_on_the_world_the_next_rule_meets() -> Result {
+    fn remove_and_enable(
+        mut entities: Entities<'_>,
+        sleeping: Query<'_, Entity, (With<Target>, Disabled)>,
+    ) {
+        if let Some(target) = sleeping.iter().next() {
+            entities.remove::<Health>(target);
+            assert!(entities.enable(target));
+        }
+    }
+    let mut game = build(
+        "alias_enabled",
+        Layout::Disabled,
+        true,
+        (remove_and_enable, alias_enabled::<7, false>),
+    )?;
+    RAN[7].store(false, Ordering::SeqCst);
+    game.step()?;
+    assert!(RAN[7].load(Ordering::SeqCst), "rule B runs");
+    assert_eq!(game.count::<With<Health>>(), 0);
+    game.step()?;
+    Ok(())
 }

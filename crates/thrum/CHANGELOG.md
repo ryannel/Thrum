@@ -17,7 +17,8 @@
 - The workspace's default capture configuration no longer pulls SHA-2 assembly into
   Linux, Windows, or WebGPU builds. Default Mac builds still compress qualification spools.
 - A rule that only enables, disables or moves an entity is followed by the query overlap check
-  (`T0303`), and a refused or panicking glyph callback no longer makes the next step panic.
+  (`T0303`), and a refused or panicking glyph callback no longer makes the next step panic;
+  a panicking glyph callback's error carries the panic's message.
 
 ## 0.1.0
 
