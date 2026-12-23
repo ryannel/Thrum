@@ -150,7 +150,7 @@
     {
       "id": "WP5",
       "name": "A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "The web players of Unity and PlayCanvas and the product pages of a high-end game: a picture at once, honest progress, one clear choice, and never a blank rectangle.",
       "items": [
@@ -161,8 +161,8 @@
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.1-node.log (12 passed, fbb3397bc)",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md"
         },
         {
           "id": "WP5.2",
@@ -172,18 +172,18 @@
           "target": "stand_in:chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.2-nextest.log (4 passed, fbb3397bc); the four questions are answered in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md"
         },
         {
           "id": "WP5.3",
           "statement": "In hardware Chrome the starter scene and a water scene that has `water.quality` open in the page, each from its built release folder on a plain static server. Record: for each scene, a take from first load to first picture on a slowed connection, at a desktop's and at a phone's width. For the water scene, also a quality change at both widths, and at a desktop's width the seven refusals and failures of WP5.1's cases 3 and 4.",
           "inspect": "Watch each take as a visitor would. 1. Would the page pass as part of a finished product, and not a developer's tool? 2. Is there a picture within a second of the page opening, before the scene is ready? 3. Is it clear how much will download and how far it is? 4. On the water scene, can you find and change the quality without help, and does the scene stay on screen while it changes? 5. Does the starter scene show no quality choice, and no empty place where one would be? 6. When the scene can't run, do you still see what it looks like and why?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/takes/ (15 takes and takes.json, fbb3397bc); judged in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md; early quality changes were much slower, in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/cold-quality-5493017ed/",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md"
         },
         {
           "id": "WP5.4",
@@ -193,12 +193,19 @@
           "lock": "chrome",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.4-check.log (passed, fbb3397bc); the bytes are tabled in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "first-quality-change-freezes-the-page-unannounced",
+          "item": "WP5.3",
+          "repeat": false
+        }
+      ]
     }
   ]
 }

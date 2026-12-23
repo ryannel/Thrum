@@ -287,7 +287,43 @@
     },
     "WP5": {
       "definitions": "bd1308da9cf47bd1ee17c0113338632407ea0f0abd36e184555139ffebf9ce35",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "03f9cff420cd27b6762ee9acc200c905130b6c6d",
+          "review": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md",
+          "items": {
+            "WP5.1": "pass",
+            "WP5.2": "pass",
+            "WP5.3": "fail",
+            "WP5.4": "pass"
+          },
+          "findings": [
+            {
+              "name": "first-quality-change-freezes-the-page-unannounced",
+              "item": "WP5.3",
+              "repeat": false
+            }
+          ],
+          "summary": "WP5 fails on one Must Fix, in WP5.3. The first time a visitor changes the water scene's quality, the picture and the whole page freeze for about 10 to 22 s, the list already shows the new name and nothing says a change is under way. The page's logic, the release folder, the caching and all seven refusals work, and WP5.1, WP5.2 and WP5.4 pass.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 224136,
+            "cached": 3044207,
+            "output": 28469,
+            "cost_usd": 2.971149,
+            "turns": 1
+          },
+          "at": "2026-12-23T06:11:27Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "The design review of PLATFORM-RUNTIME-WEB at .orchestrate/evidence/PLATFORM-RUNTIME-WEB/design-review.md asked for chang",
