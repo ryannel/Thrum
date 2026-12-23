@@ -509,7 +509,8 @@ impl Data for Body3d {
             body.write(&mut DataWriter::new(&mut digest));
             digest.finish()
         };
-        digest(self) == digest(other)
+        // Bodies that differ need no digest to say so. Equal ones may still differ in a zero's sign.
+        self == other && digest(self) == digest(other)
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {

@@ -940,6 +940,35 @@ impl StateEncode for BodyState {
         self.kind.encode(digest);
         self.encode_rest(digest);
     }
+
+    // The step asks this of every body it moves, and a digest is a slow way to ask it.
+    fn is_finite(&self) -> bool {
+        let vectors = [
+            self.centre,
+            self.position,
+            self.linear,
+            self.angular,
+            self.force,
+            self.torque,
+        ];
+        let numbers = [
+            self.inverse_mass,
+            self.linear_damping,
+            self.angular_damping,
+            self.restitution,
+            self.friction,
+            self.gravity_scale,
+        ];
+        let turn = self.turn;
+        vectors.into_iter().all(vec_is_finite)
+            && numbers.iter().all(N::is_finite)
+            && [turn.w, turn.x, turn.y, turn.z].iter().all(N::is_finite)
+            && self.inverse_inertia.is_finite()
+            && self.settled.is_none_or(|settled| settled.is_finite())
+            && self.stillness.is_none_or(|still| {
+                still.seconds.is_finite() && vec_is_finite(still.centre) && still.turn.is_finite()
+            })
+    }
 }
 
 impl StateDecode for BodyState {
