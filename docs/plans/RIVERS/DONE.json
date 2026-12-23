@@ -787,7 +787,7 @@
     {
       "id": "WP18",
       "name": "Two valley walks show where mapped water and mist spend a frame, and a game can tell why its river isn't moving",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome. A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
       "items": [

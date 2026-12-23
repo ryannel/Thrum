@@ -1779,6 +1779,35 @@
         "by": "plan",
         "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
         "at": "2026-12-22T19:58:08Z"
+      },
+      "ready_for_review": {
+        "commit": "cdde71dfd152694febc6aca22f548f28075fccbd",
+        "checked": "65d3b905ac1d077582613554759acd0d1f0827d2",
+        "at": "2026-12-23T04:14:03Z",
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 295917,
+          "cached": 10035033,
+          "output": 19417,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 5.263603
+        },
+        "session_usage": {
+          "input": 295917,
+          "cached": 10035033,
+          "output": 19417,
+          "incomplete_turns": 1,
+          "turns": 2,
+          "cost_usd": 5.263603
+        }
       }
     },
     "WP19": {
