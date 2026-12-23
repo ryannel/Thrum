@@ -20,3 +20,8 @@
   WP7.3's first question asked that filmic no longer be dropped on a bright display, while its statement keeps a scene that names filmic to the bytes it drew. It now asks what a new scene gets.
   WP7 names no fragment count and no cost measurement. Its trial could have misled in one way, by using frames that already have a curve in them, and the design now rules that out.
   Chrome gets the curve, and WP7.5 looks there.
+
+- 2026-12-23 River Gun, a demo game, found that bloom and a contribution's pre-tone pass fail the first frame with `GraphPassMismatch`. WP1 does not cover it: no item,
+  finding or test names a pre-tone pass, and `after_opaque.rs` at the builder's tip `44f5c2675` still draws it on the display pass's input. Read in the code, not run.
+  New: WP8 with items, after WP4, and WP9 as a heading for a lens that bends, grain and a game's own stage, which a game has now asked for.
+  Both are later than the first release. No item of WP1 or any other work package changed.

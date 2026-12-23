@@ -214,3 +214,5 @@
   round repaired Chrome close/reopen progressive checkpoint restore (in-stretch seek, lazy loop
   seek, bounded unconsumed-block retention across worklets) and verified 160,000 frames bit-exact
   under Node. [WP10 proof](../../../.orchestrate/evidence/AUDIO/WP10/README.md)
+- 2026-12-23 River Gun asked for treble lost with distance and an outdoor echo. Both are engine work by what Unreal, Unity and Godot give a game. New: WP11, a
+  [heading](DESIGN.md#far-sounds-outdoors-wp11-a-heading) for after the first release, with its choices recorded. The sound files it also asked for are the owner's choice, in [the module list](../ARCHITECTURE.md#the-fourth-batch-from-river-gun).

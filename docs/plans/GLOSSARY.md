@@ -2726,3 +2726,13 @@ raises its frame threads' class. Defined in
 - **Avoid** — "hot thread", "priority thread".
 
 Proposed: the planner chose the name, 2026-12-23.
+
+### Held model
+
+A model a first-person game draws close to the eye, such as a gun or a lantern in the hands. It shares the scene's light and
+shadow, and has its own field of view and depth so that a wall can't cut it. Planned in
+[the 3D SDK's design](GAME-SDK-3D/DESIGN.md#4-follow-and-sequenced-3d-cameras-wp4-and-wp5-briefs-k1-and-k2).
+
+- **Source** — the field's term is view model, avoided here because "view" already means a camera's picture.
+
+Proposed: the planner chose the name.

@@ -99,3 +99,7 @@ After GAME-SDK WP85. Use the [completed sample](DESIGN.md#system-costs-wp9). Nam
 ## WP10 A contribution with no declarations or asks leaves the compiled scene graph unchanged while keeping GPU system attribution
 
 Main is broken until this merges: the `gpu-tests` main check fails on `thrum-render::scene_view_absent_gpu declarations_and_asks_leave_the_default_shader_and_main_frame_unchanged` (`crates/thrum-render/tests/scene_view_absent_gpu.rs:208`) from `11709ef7a` because `CompiledPass` inside `CompiledGraph` stores per-contribution `PassOwners`, marking `Opaque` and the 20 Sun shadow and horizon-height passes `unknown: true` when `Observer::new(0)` is attached. Keep `CompiledGraph` free of per-contribution timing ownership state ([design](DESIGN.md#system-costs-wp9)) and resolve participating `PassOwners` into timing-slot reservation across 3D (including `ForwardIdentity`) and 2D (`SpriteTarget`) timed passes without editing `crates/thrum-render/tests/support.rs` or hiding fields in `Debug`. Register any new CPU test case as `cpu` in `.config/device-tests.tsv`, add zero device-requiring tests, and run WP10.1 before merging because `./dev check` runs no GPU tests.
+
+## WP11 A Mac game that asks for the quality governor gets it, or is told why not
+
+Later than the first release. [What is wrong and the choices](DESIGN.md#a-sky-game-gets-the-renderer-it-asked-for-or-is-told-why-not-wp11-a-heading).

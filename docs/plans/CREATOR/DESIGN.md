@@ -573,3 +573,25 @@ at each endpoint instead of rescanning every pass. Test the real declaration and
 with injected counters and compare pass names to the timing feed. For p passes reuse O(p) storage and O(p log p) work off submission.
 Measure processing time and retained bytes on identical batches with attribution on and off.
 No extra collection while disabled.
+
+## A sky game gets the renderer it asked for, or is told why not (WP11, a heading)
+
+Added 23 December 2026 for [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun), and later than the first release.
+
+`SkyGame::with_apple_quality_governor` and `with_recipe_temporal_sampling` choose MetalFX, and the governor, only once the Apple tile
+recipe is running. Neither asks for that recipe. `SkyGame` prefers it only when the scene wants traced ambient occlusion or
+probes, so any other Mac game that asks for the governor gets the portable recipe, TAAU and no governor, and nothing says so. A `Game`
+that wraps `SkyGame` and forgets `hardware_requests` or `prefer_apple_tile_with` loses those requests too, as silently. River Gun
+reported the second. The first is the larger fault: forwarding both changes nothing for a scene like River Gun's.
+
+- **A request for the governor or for recipe sampling is a preference for the Apple tile recipe.** It is still only a preference: `THRUM_RECIPE` wins,
+  and a Mac that can't run the recipe takes the portable one. A game that asks for neither keeps the portable default, which changes only by
+  [a measured win](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
+- **A preference needs no hardware feature.** `prefer_apple_tile_with` counts only when a named feature is enabled. `MESH-SHADING` and
+  `RAY-TRACING` keep that rule for their own launches.
+- **What was asked and not given is said once,** on the console and in the frame host's report, with the reason.
+- **A forgotten forward is caught, not documented.** `SkyGame` can compare its own hardware requests with those the opened device
+  records. A request the device never saw means a wrapper dropped it, and the message names the two methods.
+
+The registered exact scenes and the examples that call either method are checked first, because their recipe can change. The SDK's 3D host
+follows the same rule, in `GAME-SDK` WP118.

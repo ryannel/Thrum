@@ -211,3 +211,5 @@
   rigid caster, so the trial there could only say no. The trial (WP14.1), the expected fall (WP14.4) and the assumption in PLAN.md now name River Bend's
   32-second walk, run from a scratch copy. A [rough count](../../../.orchestrate/evidence/COOKED-DRAW/WP14/planner-count.md) there rejects about a third of the triangles.
   [Full entry](../../../.orchestrate/evidence/COOKED-DRAW/WP14/plan-revision-2.md).
+- 2026-12-23 New heading WP15, from [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun): a cooked model is shaded with its own normal, roughness and metalness maps. `CONTENT-LOOP` WP22 cooks the normals and tangents and
+  nobody owned the drawing. Later than the first release. The design is untouched, so its approval stands for WP14.

@@ -55,3 +55,8 @@ Brief label D2 ([submitted placements](DESIGN.md#submitted-placements-wp10)). Ta
 Brief label M1 ([editing a layered material](DESIGN.md#editing-a-layered-material-wp11)). Runs after WP4 (and transitively `CONTENT-LOOP` WP23) and `GAME-SDK` WP76, because the material stack evaluates over WP4's layered surface blend and preserves its `cooked_surface` and `terrain_surface` order before C08. Try the typed parameter and per-placement override schema in both generated scenes first (`WP11.1`) before freezing the `crates/thrum-asset-gpu` interface and building `scripts/layered_material.py`, add no new public spellings to `crates/thrum` (`LIGHTING` WP15–WP17 consume this crate's stack inputs), validate stacked WGSL variants over WP13's reduced scene-seam classes within the 3.0 s single-threaded merge budget, and register only `cpu` `workspace` rows in `.config/device-tests.tsv` with no private external inputs.
 
 ## WP12 Two actors sharing one material blink and wrinkle independently as the view turns
+
+## WP15 A model arrives with its own relief, roughness and metal maps
+
+Later than the first release, for [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun)'s gun and hands and for `VEGETATION` WP8's bark. After `CONTENT-LOOP` WP22, which cooks tangents and normal maps.
+A builder needs items and a design section first. The choices already made are in the module list.

@@ -1091,3 +1091,25 @@ allocation on either WebAssembly instance. Add a crowded-encounter sequence to t
 and document it in `docs/SOUND.md` so the owner can compare speech clarity over a crowd, a returning
 distant loop and progressive layered music on actual output under the `GAME-SDK` WP19 listening
 policy. Automated runs stay silent.
+
+### Far sounds outdoors (WP11, a heading)
+
+Added 23 December 2026 for [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun), and later than the first release. A shot across a river
+should lose its crack before its boom, and come back off the far bank. River Gun baked both into 130 sound files, so a duck that flies
+off never dulls. Godot dulls a placed sound [with distance](https://docs.godotengine.org/ko/4.x/classes/class_audiostreamplayer3d.html) by default,
+and Unreal's [attenuation settings](https://dev.epicgames.com/documentation/unreal-engine/sound-attenuation-in-unreal-engine) hold both an air
+absorption curve and a reverb send. Unity has a filter curve by distance and reverb zones. One package builds both, because each is a value
+per voice on the way to the same mix. These choices hold:
+
+- **Dulling follows distance, for every placed voice.** That includes a one-shot, which WP8's paths leave out. It is one low-pass per
+  voice whose strength follows the voice's own distance and glides as its gain does. The game sets one curve for the mix, and a sound may opt out. A wall's
+  muffling from WP8 is a second, separate loss.
+- **The place has one echo, shared by the mix.** A game describes it as a few early returns, each with a delay, a gain, a side and a
+  treble loss, and a tail with a length. It extends WP8's shared reflections, and its storage is fixed at setup.
+- **The send is its own number,** and falls with distance more slowly than the direct sound. That is why a far shot is mostly echo.
+  Speech and music send nothing unless asked.
+- **The engine traces nothing.** The game knows where its banks and hills are, and glides from one place's echo to another's.
+  Traced or recorded room responses are not planned.
+- **Off costs nothing.** With neither set, the mix keeps its arithmetic and the reference script its digest.
+
+What the SDK calls these is settled with `GAME-SDK-3D` WP9, the outdoor starter, their first user there.

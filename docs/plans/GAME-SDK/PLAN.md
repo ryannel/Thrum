@@ -350,6 +350,8 @@ Reuse WP73’s walk and profiles.
 
 ## WP44 Games support double and triple speed and a day clock
 
+## WP149 A second game starts without rebuilding the engine
+
 ## WP8 A newcomer builds 2D, 3D and online games from the book
 
 Ask the lead to commission three fresh readers.

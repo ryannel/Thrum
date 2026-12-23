@@ -245,6 +245,31 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP8",
+      "name": "A game's own flash or smoke, drawn over the picture, glows with bloom instead of stopping the first frame",
+      "status": "not_started",
+      "quality_bar": "As Unreal's and Unity's transparent effects behave under bloom: an effect is part of the picture, so its bright parts glow, and turning bloom on never stops a frame.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "In the compiled graph of a scene with a contribution's pre-tone pass, the image that pass is drawn on is the image it declared: the reconstructed picture. With bloom named, the pass comes after reconstruction and before bloom's first pass, bloom reads what it left, and the display pass reads bloom's output. With no stage named, the graph is the one it was before this work package. Each holds with TAAU, with no reconstruction, with MetalFX's output as the picture, and with two pre-tone passes, which keep their order. Guard: CPU cases in `thrum-render`, with no device.",
+          "check": "cargo nextest run --locked --offline -p thrum-render -E 'test(/camera_chain_pre_tone/) - test(/_gpu/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "On Metal, a scene with bloom and a contribution that draws a small bright square before tone submits its first frame and the next with no error, on TAAU and on MetalFX, on an SDR and an EDR surface. The square is in the picture, and pixels beside it are brighter than with bloom's intensity at zero. The same holds after a resize and on a replaced device. A frame in which the contribution's pass does not run is the frame of a scene without it. With no stage named, the picture is byte for byte what it was before this work package. Guard: Metal cases in `thrum-render`. Only a device begins the pass that fails today.",
+          "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-render --features creation-counters --test-threads 1 -E 'test(/camera_pre_tone_gpu/)' --no-tests=fail",
+          "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": ""
+        }
+      ]
+    },
+    {
       "id": "WP2",
       "name": "The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome",
       "status": "not_started",

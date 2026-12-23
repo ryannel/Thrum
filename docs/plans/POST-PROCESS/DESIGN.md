@@ -45,6 +45,7 @@ here changes that contract. The chain sits between its reconstruction and its di
 4. The scene-luminance meter (WP4).
 5. The grade, vignette and chromatic aberration (WP5).
 6. Quality settings, presets, the cost record and the public documentation (WP6).
+7. An effect drawn before tone in the same frame as bloom (WP8), then a game's own stage, a bent lens and grain (WP9).
 
 **Not built**, with the reason:
 
@@ -52,8 +53,8 @@ here changes that contract. The chain sits between its reconstruction and its di
 - **Where a look applies.** One set of camera effects for each picture; a game blends its own values between
   places. Unreal's and Unity's volumes are not built.
 - **Exposure from aperture and shutter.** The lens values shape blur and never brightness.
-- **Lens dirt, flares, film grain, sharpening, lens distortion, bokeh shapes and a game's own full-screen
-  stage.** Nobody asked. [The order](#the-chain-and-its-order) leaves a game's stage a place.
+- **Lens dirt, flares, sharpening and bokeh shapes.** Nobody asked. River Gun asked for a lens that bends, grain and a
+  stage of its own on 22 December 2026, and [WP9](#what-a-game-draws-in-the-chain-wp8-and-wp9) takes them.
 - **Local tone mapping.** Not asked, and the display's operators are not this module's.
 - **Camera effects on a 2D scene.** A 2D view publishes no depth or motion (C07), so it could take bloom, the
   grade and the lens stage only. `RENDER-2D`'s design already waits for a game to ask, and plans it on this
@@ -95,11 +96,13 @@ Chrome; frame rates from 30 to 120 Hz.
 
 ```text
 reconstruction (MetalFX or TAAU)  ->  scene-linear image at output extent, pre-exposed
+  0. effects drawn before tone (a contribution's pre-tone passes) land on that image
   1. depth of field       reads depth
   2. motion blur          reads motion vectors and depth
   3. bloom                reads the image the blurs left
-  [a game's own stage would go here]
+  [a game's own stage goes here, WP9]
   4. the display pass:  chromatic aberration -> mix in bloom -> vignette -> grade -> tone response -> encode
+     (WP9 adds the lens's bend with chromatic aberration, and grain after the grade)
 ```
 
 The scene-luminance meter reads the reconstructed image before step 1 and writes the next frame's exposure.
@@ -207,6 +210,37 @@ here; vignette multiplies by a falloff from the centre; the grade maps the colou
   that asks and sets the identity draws within the tolerance its test states of the ungraded picture.
 - **A display pass with none of the three composed is today's shader, byte for byte**, whichever tone response
   is selected.
+
+### What a game draws in the chain (WP8 and WP9)
+
+Added 23 December 2026 for [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun), a shotgun demo built on Thrum. Both
+packages are later than the first release.
+
+**WP8, a defect.** A contribution's pre-tone pass and bloom each work alone. Together the first frame fails with
+`GraphPassMismatch`. The graph declares the pre-tone pass on the reconstructed image, and then bloom replaces that image as the
+display pass's input. `SceneContext::after_opaque` draws the pre-tone pass on the display pass's input, so with bloom named it asks
+for an image the pass never declared. Any game's effect hits this, and so do water's field overlay and the cloud field overlay when shown.
+
+- **The rule.** An effect drawn before tone lands on the reconstructed image, before the chain's first stage, whatever stages
+  are named. Every stage then treats it as part of the picture, so a bright flash blooms. It is drawn on the image it was
+  declared on, which stops being the display pass's input once a stage is named.
+- **Why there.** Drawn after bloom, an effect would sit on the picture like the interface, and WP2 and WP3 would each move it.
+- **What it gives up.** Such an effect has no depth or motion of its own. Depth of field and motion blur use what lies behind it.
+
+**WP9, a heading.** Unity ships a lens that bends, film grain and a full-screen pass of a game's own. Unreal ships grain and
+post-process materials, Godot compositor effects, and Bevy
+[bend, vignette and fringing](https://bevy.org/examples/3d-rendering/post-processing/). River Gun had to patch the display shader for
+bend, fringing, vignette and grain, because nothing after reconstruction can sample the picture. WP5 has fringing and the vignette. WP9
+adds the rest, and these choices hold:
+
+- **A game's own stage** is one full-screen shader with a block of the game's values. It is named when the scene is prepared, reads the picture
+  bloom left and writes the one the display pass reads. It is in scene-linear, pre-exposed colour, so SDR and EDR share it.
+- **Bend** is part of the lens stage. Chromatic aberration becomes the same bend at three strengths. The picture's corners map to
+  themselves, so no read falls outside it. The interface is not bent.
+- **Aim follows the bend.** The engine gives the mapping from a point on the screen to the camera's ray, bend included, so a
+  shot or a pointer lands where the picture shows it.
+- **Grain** scales scene-linear brightness after the grade and ahead of the tone response. Its pattern comes from the presented frame's number,
+  so a held or captured frame repeats exactly.
 
 ### Quality settings and presets (WP6)
 

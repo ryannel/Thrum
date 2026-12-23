@@ -69,3 +69,5 @@ The existing `Listener` carries only right, position and near. [The pass](DESIGN
 ## WP10 Speech survives a crowd and a distant loop returns in phase while music streams
 
 `Handle::begin_music` and `Transfer` in `crates/thrum-audio/src/tracks.rs` currently reserve the entire track length up front, whereas [the crowd design](DESIGN.md#a-crowd-wp10) bounds progressive storage by block capacity while keeping `thrum-audio-format`'s cooked headers and QOA stretches unchanged (`thrum-asset` and `thrum-cook` belong to `CONTENT-LOOP` and need no format change). `AppleOutput::stand_in` in `crates/thrum-audio/src/output/apple.rs` (used in `tests/output_found.rs` behind `cfg(target_os = "macos")`) drives WP6's automatic `service` recovery without physical output; keep the offline `crowd::` cases in the existing `it` test binary cross-platform so the Windows merge type-check passes. `crates/thrum/src/sound/` belongs to `GAME-SDK`, so leave it alone and keep the audible crowded-speech comparison in `examples/listening-room` and `docs/SOUND.md`.
+
+## WP11 A far shot arrives dull and comes back from the hills

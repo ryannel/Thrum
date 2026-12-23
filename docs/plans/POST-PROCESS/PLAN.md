@@ -16,7 +16,7 @@ stage's request and values to the sky kit by ruling 6, and its records set them 
 - Assumption: every camera effect runs after MetalFX or TAAU, on the full-size picture, as Unreal and Unity run theirs. It costs more than blurring the smaller picture and keeps reconstruction clean.
 - Assumption: aperture and shutter shape blur and never brightness. Exposure stays the meter's.
 - Assumption: a game chooses what is in focus and blends its own looks between places. The engine has no post-process volumes and no autofocus.
-- Assumption: lens dirt, flares, film grain, sharpening, lens distortion and a game's own full-screen stage are not planned, because nobody asked.
+- Assumption: lens dirt, flares and sharpening are not planned, because nobody asked. Lens distortion, film grain and a game's own full-screen stage are WP9, for River Gun, after the first release.
 - Assumption: a 2D scene gets bloom, the grade and the lens stage when a 2D game asks, through `RENDER-2D`.
 - Assumption: a grade is given as named controls or a table of numbers. Authored LUT files through the cooker wait for a game to ask.
 
@@ -39,6 +39,11 @@ Reopened 22 December 2026 for the first release, where the forest goes nearly bl
 `ATMOSPHERE`'s [overcast adaptation](../ATMOSPHERE/DESIGN.md#adapting-to-an-overcast-sky) is the incident
 meter's and must come through unchanged.
 
+## WP8 A game's own flash or smoke, drawn over the picture, glows with bloom instead of stopping the first frame
+
+A defect River Gun found, and later than the first release: River Bend and the two demos draw nothing before tone. [The cause and the rule](DESIGN.md#what-a-game-draws-in-the-chain-wp8-and-wp9)
+were read in the code, not run, so reproduce it first. It stands ahead of WP2 and WP3, which put more stages between the two images.
+
 ## WP2 The subject is sharp and what is far behind or close in front of it is soft, from a lens's focus distance and aperture, on the Mac and in Chrome
 
 [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) has no posts. Add a row of three, near,
@@ -52,6 +57,8 @@ as new objects, move nothing the example has, and take `main` before the capture
 
 Parked: later than the first release. The display's two device
 cases that compare the attachment with an f64 implementation show how a tone response is held; extend them.
+
+## WP9 A game bends its picture like a small wide lens, lays grain over it, and adds one full-screen stage of its own
 
 ## WP6 A person turns blur and bloom down or off for their machine, the whole camera is seen together, and what it costs is on record
 

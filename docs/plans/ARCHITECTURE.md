@@ -4972,6 +4972,102 @@ ruling is needed: the pause, the screen's clock and the standard lobby are all i
 **Order.** WP114 stands straight after WP103, which is being built. WP115 follows WP105 and WP116 follows
 WP102. No running work package's items changed.
 
+### The fourth batch, from River Gun
+
+Added 23 December 2026. River Gun is a first-person shotgun hunt at River Bend, built on the engine's own crates and `SkyGame`, not on
+the SDK, and pinned at `0dc4cb2d3` with two engine patches. On 22 December the owner asked for its gaps to go to the planner "for it to figure out". Each gap is
+judged as the batches above were: engine work when the leading engines ship it, or when only the engine holds the state. No module is
+new. Everything here is **later than the first release**, whose [40 places](NORTH-STAR.md) are unchanged, except what is already in it.
+
+**What a first-person game needs**
+
+| The gap | The call | Owner, and what was planned already |
+|---|---|---|
+| Camera roll | **Engine.** All four engines let a camera roll | New: `GAME-SDK-3D` WP28 |
+| Models close to the eye | **Engine.** All four expose the near plane. Unreal and Godot also draw held things with their own field of view and depth | New: `GAME-SDK-3D` WP28, with [a held model](GAME-SDK-3D/DESIGN.md#4-follow-and-sequenced-3d-cameras-wp4-and-wp5-briefs-k1-and-k2) |
+| A first-person starter | **Engine** for the walk and one held thing to copy. **Game** for the gun, its recoil and its springs. Scripted filming is planned as recordings, named views and camera sequences | `GAME-SDK-3D` WP3 for the walk, then WP28. Filming: `GAME-SDK` WP62 and WP109, `GAME-SDK-3D` WP5 |
+| Normal and roughness maps on models | **Engine.** All four | Half planned: `CONTENT-LOOP` WP22 cooks normals and tangents, and nobody owned drawing them on a model. New: `COOKED-DRAW` WP15, under [the choices below](#choices-that-hold-for-the-fourth-batch) |
+| Muzzle light | **Engine.** All four add and remove a light while the game runs. The renderer can already change its lamps for each picture, but `SkyGame` has no way in | Planned: `PARTICLES` WP3. `GAME-SDK-3D` WP28 hands it to an SDK game. Its shadow is `LIGHTING` WP8 |
+| Smoke, sparks and impacts | **Engine** for the system, **game** for the look | Planned: `PARTICLES` WP1, WP3 and WP4. General rates and curves stay with [its later work](#left-for-a-later-planner-track-15) |
+| A lens that bends and fringes, with dark edges and grain | **Engine.** Unity ships all four. Unreal, Godot and Bevy each ship some, and a way for a game to add its own full-screen stage | Fringing and dark edges: `POST-PROCESS` WP5. New: [WP9](POST-PROCESS/DESIGN.md#what-a-game-draws-in-the-chain-wp8-and-wp9) for the bend, the grain and a game's own stage |
+| Motion blur, focus blur, eye adaptation | **Engine.** All four ship at least two | Planned: `POST-PROCESS` WP3 and WP2, and WP4, which is in the release |
+
+**Sound**
+
+| The gap | The call | Owner, and what was planned already |
+|---|---|---|
+| Treble lost with distance, for each voice | **Engine.** Unreal, Unity and Godot | Not planned: `AUDIO` WP8 muffles by a wall, and WP9 moves and pans. New: [`AUDIO` WP11](AUDIO/DESIGN.md#far-sounds-outdoors-wp11-a-heading) |
+| Outdoor space | **Engine** for a shared echo and a send. **Game** for where the hills are | Not planned: `AUDIO` WP8's reflections belong to its two rooms. The same `AUDIO` WP11 |
+| Sounds to start from | **Neither.** Files belong in `thrum-assets`, beside its plants | [The owner's choice](#the-owners-choice-from-the-fourth-batch) |
+
+**Running it**
+
+| The gap | The call | Owner, and what was planned already |
+|---|---|---|
+| Frame pacing on a busy Mac | Planned separately | `PLATFORM-RUNTIME-MAC` WP23 |
+| A wrapped game loses the Apple renderer without a word | **Engine, and a bug**, larger than reported: asking for the governor never asks for the recipe it needs, wrapped or not | New: [`CREATOR` WP11](CREATOR/DESIGN.md#a-sky-game-gets-the-renderer-it-asked-for-or-is-told-why-not-wp11-a-heading) |
+| Bloom with a pre-tone effect | **Engine, and a bug.** `POST-PROCESS` WP1 does not cover it | New, with items: [`POST-PROCESS` WP8](POST-PROCESS/DESIGN.md#what-a-game-draws-in-the-chain-wp8-and-wp9) |
+
+**Building it faster**
+
+| The gap | The call | Owner, and what was planned already |
+|---|---|---|
+| Kit and engine in step | **Kit.** Its one literal of the engine's `Material` should end in `..Zeroable::zeroed()`, which compiles today and takes any later field as zero, the neutral value for `transmission`. The SDK's calls hide the record | `thrum-environments`. Nothing for Thrum |
+| A prebuilt engine | **Engine**, in another form. Unreal, Unity and Godot ship built engines. Rust can't link a library built by another compiler or with other features | New: `GAME-SDK` WP149, one build folder for each engine revision, shared by a person's games |
+| A model viewer in the game's own light | **Engine.** Unreal, Unity and Godot show an asset under a chosen light | Not planned: `GAME-SDK` WP120 reads a model and draws nothing. New: `GAME-SDK-3D` WP29 |
+| Guide pages for the sky and the scene kit | **Dropped.** `SkyGame` retires at `GAME-SDK` WP10, so a guide to it would be thrown away. The scene kit's guide is `thrum-environments`' | The 3D chapters: `GAME-SDK` WP4, WP17 and WP70, `GAME-SDK-3D` WP3 and WP9 |
+| Ready-made hands and animals | **Neither**, as for sounds | [The owner's choice](#the-owners-choice-from-the-fourth-batch) |
+
+Only this game needs its two-barrel handling, its 480 Hz springs, its pellets and its fitted lens values. They stay there.
+
+#### Order of the fourth batch
+
+After the release, in this order where builders are free:
+
+1. **`POST-PROCESS` WP8.** It is the one gap that stops a game's frame, it is small, and WP2 and WP3 would build over it.
+2. **`CREATOR` WP11.** Every Mac game on `SkyGame` that asks for the governor runs without it.
+3. **`AUDIO` WP11**, whose module has nothing else open, and **`GAME-SDK` WP149**, which every later demo gains from.
+4. **`COOKED-DRAW` WP15**, after `CONTENT-LOOP` WP22. `VEGETATION` WP8's bark waits for the same drawing.
+5. **`GAME-SDK-3D` WP28 and WP29**, once the SDK's 3D camera exists (`GAME-SDK` WP4, WP17 and WP62).
+6. **`POST-PROCESS` WP9**, after WP5.
+
+Only `POST-PROCESS` WP8 has items. The others are headings, with their choices written down for the planner who gives them items.
+
+#### Choices that hold for the fourth batch
+
+- **The camera work goes into the SDK, not into `SkyGame`.** The renderer already takes any up direction and near plane. `SkyGame` retires, so River
+  Gun keeps `engine/camera.patch` until it moves to the SDK's camera.
+- **`COOKED-DRAW` WP15 draws a model's own maps, for standing and skinned models alike.** The normal comes from the cooked tangent frame of
+  `CONTENT-LOOP` WP22, and follows the skin. Roughness and metalness come from one packed image in the glTF layout, multiplied by the material's
+  factors, as the light step already reads it. It adds that image to the cook by a seam ruling its planner writes. WP2's projected
+  rock detail stays as it is, and a model with no maps draws the bytes it drew.
+
+#### What River Bend needs before 22 January
+
+**No gap here needs one of the 40 places.** Two of them reach River Bend, and both are work for place 37, the valley project's own:
+
+1. **Its `Material` literal** doesn't compile on the release engine. It is the same kit code, and the one-line change above fixes it.
+2. **Its Mac window runs on the portable recipe, with TAAU and no governor.** Its program wraps `SkyGame`, states no recipe and defaults to `taau`. It can change
+   that with no change in Thrum: ask for an optional hardware feature, prefer the Apple tile recipe when that is on, and choose `governor`. Whether that
+   is faster there has not been measured, so `BENCHMARKS` WP10 should measure River Bend on both recipes before its answer on speed is final.
+   If the owner would rather have the engine do it, `CREATOR` WP11 can take one of the three kept places, 38 to 40, as a speed fix.
+
+Bloom's bug doesn't reach the release: River Bend's own look is drawn before reconstruction, and nothing in the three scenes draws before tone. Only the two
+diagnostic overlays do, [water's and the clouds'](POST-PROCESS/DESIGN.md#what-a-game-draws-in-the-chain-wp8-and-wp9), so a tester must turn bloom off to use them.
+
+#### The owner's choice from the fourth batch
+
+River Gun made about 130 sounds, a pair of rigged hands and its ducks itself, and that took most of its time. Shared packs would save the next
+game that time. Making or buying one needs the owner's yes, so nothing is planned. The choices, for sounds and for models:
+
+- **Share River Gun's own**, reviewed and released through `thrum-assets` under its MIT terms. It is the smallest step. The owner has already found fault with some of the
+  sounds, and with how the gloves read at dusk, so those need another pass first.
+- **Make a pack** for the purpose: water, wind, birds, insects, footsteps and handling, or hands and a few animals.
+- **Buy or license one.** The licence decides whether it can ship in a public repository.
+- **Neither**, and each game goes on making its own.
+
+The planner recommends sharing River Gun's sounds first, because every outdoor game needs them.
+
 ## Track 14: lighting and the camera, as one design
 
 Added 20 December 2026. The owner, in chat that day:
@@ -5164,7 +5260,7 @@ module in charge of it. Each of the seven owns state, code or a builder lane tha
 | `PLAY-REVIEW` | Takes, markers, variants and the review pages; `thrum-review`; its folder of the tool | `GAME-SDK` has sixty work packages queued and one builder. The owner asked for this "as FAST as possible", and it is a separable concern over the SDK's recordings | [Design](PLAY-REVIEW/DESIGN.md) |
 | `PLAYTEST` | Scenarios, trials, sweep reports and players; `thrum-playtest`; the course game; its folder of the tool | As above. It needs no window, renderer or device, so it shares no file with review | [Design](PLAYTEST/DESIGN.md) |
 | `BENCHMARKS` | Benchmark records and comparisons; `thrum-bench`; the driver; its folder of the tool | `V1-FRAME-COST` measured one valley and is closed. `GATE-TIME` times the merge check. Neither times a game maker's loop | [Design](BENCHMARKS/DESIGN.md) |
-| `GAME-SDK-3D` | The 27 game-facing 3D starters, follow and sequenced cameras, workflow/save/controller trials and five proving scenes (`WP1` to `WP27`, formerly `GAME-SDK` WP121 to WP147); dedicated submodules/tests in `crates/thrum`, starter templates under `tools/thrum-cli/templates/<starter>/` and 3D chapters in `docs/sdk/` | Asked whether WP121 to WP147 should go into a second module or stay in `GAME-SDK`'s queue, the owner answered `"Second module"` (22 December 2026), making them schedulable in parallel with `GAME-SDK` under [ruling 9](#seam-rulings-for-track-15) | [Design](GAME-SDK-3D/DESIGN.md) |
+| `GAME-SDK-3D` | The 27 game-facing 3D starters, follow and sequenced cameras, workflow/save/controller trials and five proving scenes (`WP1` to `WP27`, formerly `GAME-SDK` WP121 to WP147), and WP28 and WP29 from [River Gun](#the-fourth-batch-from-river-gun); dedicated submodules/tests in `crates/thrum`, starter templates under `tools/thrum-cli/templates/<starter>/` and 3D chapters in `docs/sdk/` | Asked whether WP121 to WP147 should go into a second module or stay in `GAME-SDK`'s queue, the owner answered `"Second module"` (22 December 2026), making them schedulable in parallel with `GAME-SDK` under [ruling 9](#seam-rulings-for-track-15) | [Design](GAME-SDK-3D/DESIGN.md) |
 
 **`CREATION-TOOLS` is not a module.** [Decision 13](VISION.md#decisions): "Build the engine first.
 Characters continues independently in its own repository. Leave Thrum Environments as it is." Its ten
@@ -6802,3 +6898,7 @@ Each stands until the owner overturns it, and moves to its module's plan, under 
 
 - 2026-12-22 Added [the ruling on `CULLING` WP6](#ruling-on-culling-wp6) after [its design review](../../.orchestrate/evidence/CULLING/design-review.md). Every opaque
   fragment entry keeps writing the coverage output, and WP6 changes only what Metal is handed for it, in one place. No other module's work or interface changed.
+
+- 2026-12-23 Added [the fourth batch](#the-fourth-batch-from-river-gun) to track 13 from River Gun's `ENGINE-FEEDBACK.md`, which the owner asked on 22 December to go to the planner "for it to figure
+  out". New with items: `POST-PROCESS` WP8. New headings: `POST-PROCESS` WP9, `AUDIO` WP11, `CREATOR` WP11, `COOKED-DRAW` WP15, `GAME-SDK` WP149 and `GAME-SDK-3D` WP28 and WP29. All are later than the
+  first release, and [the north star](NORTH-STAR.md) is unchanged. No work package being built, and no existing item, changed.

@@ -25,6 +25,14 @@ Brief label G1 (was `GAME-SDK` WP122). Add first-person eye framing in `crates/t
 
 Brief label K1 (was `GAME-SDK` WP127). Extend `crates/thrum/src/frame/camera3d_follow.rs` and `docs/sdk/cameras-3d.md` on `GAME-SDK` WP17's `Camera3d` (keeping pending camera cuts latched across unsubmitted pictures until the first submitted picture under `C07`), regenerating `llms.txt` and `llms-full.txt` via `scripts/sdk_book.py write`.
 
+## WP28 A first-person game holds something close to the eye, tilts its view with a kick and lights the place with a flash
+
+After `WP3`, `PARTICLES` WP3.
+
+## WP29 An agent sees one model in the game's own light without building the game around it
+
+After `GAME-SDK` WP4, `GAME-SDK` WP62.
+
 ## WP5 A game sequences a camera rail, a focus change, a cut and the return to the player
 
 Brief label K2 (was `GAME-SDK` WP128). After `WP4`, `GAME-SDK` WP62.

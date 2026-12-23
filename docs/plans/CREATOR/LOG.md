@@ -343,3 +343,5 @@
   one of them (`screen_occlusion_gpu_candidate_fallback_draws_on_both_recipes_with_probe_volume_lifecycle_gpu`) only
   when run alone, after reaching its 60 s limit beside other builds. Probable, not proved: load caused that timeout.
   [Evidence](../../../.orchestrate/evidence/CREATOR/WP10/README.md).
+- 2026-12-23 River Gun reported that a wrapped `SkyGame` silently gets the portable renderer. Read in the code: true for a scene that asks for traced ambient occlusion or
+  probes, and beside a larger fault, that asking for the quality governor never asks for the recipe it needs. New: WP11, a heading for after the first release. No other work package changed.

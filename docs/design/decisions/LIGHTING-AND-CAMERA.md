@@ -82,8 +82,9 @@ Five rules make it one design and not five additions.
 - **Where a look applies.** Unreal and Unity blend post-process volumes by where the camera stands. Thrum takes
   one set of camera effects for each picture, and a game blends its own values between a cave and a field. The
   values are plain numbers and a grade baked from numbers, so the blend is arithmetic in a frame function.
-- **Lens dirt, flares, film grain, letterboxing and stylised screen filters.** Art or taste, and nobody asked.
-  The chain's order leaves a place for a game's own full-screen stage, which is planned when a game asks.
+- **Lens dirt, flares, letterboxing and stylised screen filters.** Art or taste, and nobody asked. A game that wants one
+  uses its own full-screen stage. River Gun asked for that stage, film grain and a lens that bends, and
+  [`POST-PROCESS` WP9](../../plans/POST-PROCESS/DESIGN.md#what-a-game-draws-in-the-chain-wp8-and-wp9) takes them after the first release.
 - **Which lamps are lit and what light means in play.** As for 2D light in track 13.
 
 ## What the engine does not build, and why

@@ -14,7 +14,8 @@ sixty-package queue, with no headings in `GAME-SDK/PLAN.md` because that file wa
 Asked whether `WP121` to `WP147` (3D starters, cameras and the five proving scenes) should go into a
 second module or stay in `GAME-SDK`'s queue, the owner answered: `"Second module"`.
 
-`GAME-SDK-3D` is that module (`WP1` to `WP27`). It makes the 3D starters, follow and sequenced cameras,
+`GAME-SDK-3D` is that module (`WP1` to `WP27`, and `WP28` and `WP29`, added on 23 December for
+[River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun)). It makes the 3D starters, follow and sequenced cameras,
 local patch and path edits, save migration and controller trials, event-fired effects and speech, ragdoll
 recovery, broken-wall routing, hybrid-baked scenes and the five end-to-end proving scenes visible and
 schedulable in their own queue alongside `GAME-SDK`, without moving any 3D work ahead of the V1 game or
@@ -213,6 +214,26 @@ Each starter is a small, complete game template or example written solely agains
   (resetting temporal reconstruction and motion-blur history), deterministic forward and backward seek to
   matched views, and clean blend/cut return to player control — with no UI timeline editor.
 
+- **A first-person game with something in its hands (`WP28`, a heading).** [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun), a shotgun demo, had to patch the
+  engine's camera for this. `WP3`'s eye position is enough for walking and not for holding. The renderer already takes any up direction and near
+  plane, so this is work on `Camera3d` and on one drawn layer. These choices hold:
+  - **The camera can roll** about its line of sight, as it can in Unreal, Unity, Godot and Bevy. Roll is screen state, like shake: it tilts the picture and
+    never changes where the rules aim. At zero the horizon is exactly level.
+  - **The near plane is a number on the camera,** 0.1 m unless set, and everything that reads it follows: culling, depth
+    reconstruction, the water lens and named views.
+  - **A held model is an ordinary model marked as held.** It is drawn in the same scene, light and shadow, with its own field of view and a depth
+    scaled toward the eye, so a wall can't cut it. [Unreal](https://dev.epicgames.com/documentation/unreal-engine/first-person-rendering) and
+    [Godot](https://docs.godotengine.org/en/latest/classes/class_basematerial3d.html) do this. A second camera, as Unity's camera stack uses, is not taken: it would
+    need its own light, shadow and motion.
+  - **The engine answers where a held point is in the world,** so a shot, its smoke and its flash leave from where the picture shows the muzzle.
+  - **A muzzle flash is a `PARTICLES` WP3 flash** at that point. That package builds the light that lives for two frames, and this one hands it to an SDK game. Shadows from it
+    are `LIGHTING` WP8's.
+  - **Recoil is the game's.** The `first-person` starter gains one held thing with a kick on a spring, as an example to copy. No engine crate gains a gun.
+- **One model in the game's own light (`WP29`, a heading).** River Gun's gloves looked right in Blender and like bare skin at River Bend's dusk. Unreal,
+  Unity and Godot show an asset under a chosen light without running the game. The tool puts one cooked model at a named view (`GAME-SDK`
+  WP62) in a scene of the project, under that scene's sky and exposure, and returns stills from several sides. It draws with the game's
+  own renderer and settings, never a studio light of its own, because a second look is what misled River Gun.
+
 ### 5. Local world patches and spline path edits (WP8 and WP10; briefs W1 and W4)
 
 - **Patch from instances, placement rule and raw geometry (`WP8`, `W1`).** On `GAME-SDK` WP57–WP59 and
@@ -292,6 +313,8 @@ every within-module dependency points earlier in the list, and the five proving 
 | `WP2` | U3 | `WP137` | An old save loads after an asset was renamed, and a save that cannot load is kept | `GAME-SDK:WP13`, `GAME-SDK:WP48`, `GAME-SDK:WP50` |
 | `WP3` | G1 | `WP122` | An agent starts a first-person walk from the public docs alone | `GAME-SDK:WP4`, `GAME-SDK:WP16`, `GAME-SDK:WP17` |
 | `WP4` | K1 | `WP127` | A follow camera gets through a doorway, shortens at a wall and recovers | `GAME-SDK:WP17`, `SIM-3D:WP4` |
+| `WP28` | none | none | A first-person game holds something close to the eye, tilts its view with a kick and lights the place with a flash | `WP3`, `PARTICLES:WP3` |
+| `WP29` | none | none | An agent sees one model in the game's own light without building the game around it | `GAME-SDK:WP4`, `GAME-SDK:WP62` |
 | `WP5` | K2 | `WP128` | A game sequences a camera rail, a focus change, a cut and the return to the player | `WP4`, `GAME-SDK:WP62` |
 | `WP6` | G5 | `WP130` | An architecture starter has daylight outside, a room inside and materials to swap | `WP3`, `LIGHTING:WP2`, `LIGHTING:WP5` |
 | `WP7` | G7 | `WP132` | A strategy starter selects a group, sends it round an obstacle and reports a blocked order | `GAME-SDK:WP4`, `GAME-SDK:WP35`, `NAVIGATION:WP7`, `NPC:WP2` |
