@@ -322,6 +322,10 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   (`stood`).
 - **A row is a position and a basis.** `RenderRow` in `thrum-render/src/extract.rs` takes the position in 64-bit floats
   and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
+- **A model from a file is a copy in a list.** The tool cooks each glTF and writes its constants
+  (`thrum-cli/src/catalog.rs`). `hosted/props.rs` lists the picture's copies with their clips, and `ModelInstances` in
+  `thrum-asset-gpu` draws the list, one draw for each part and pass however many copies there are. Only the generated
+  `art.rs` names that code, so a game without models links none of it.
 - **The camera belongs to the screen.** `Solids::frame` gives the view and the sky's Sun that the last picture's frame
   functions left. No rule reads either.
 - **Collision is the engine's.** `space3d.rs` and `level3d.rs` put [SIM-3D](../SIM-3D/DESIGN.md)'s portable queries and
@@ -329,7 +333,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   from the recipe.
 
 Limits: a level's models and terrain are solid and are not drawn; a sound in a 3D scene has no place; every entity is
-visited for every page; and models from files are not drawn. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
+visited for every page; and every model under `assets/` is loaded when the game starts. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 
 ## The tool
