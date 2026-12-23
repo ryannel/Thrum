@@ -670,14 +670,19 @@ If the work goes on:
 
 - **The factor.** One number from 0 to 1 on the material says how porous it is. It lowers the specular term by a fitted
   self-shadowing curve of the Sun's and the eye's angles. Zero is today's arithmetic. Wetness (`PUDDLES`) scales it toward zero,
-  because water fills the gaps.
+  because water fills the gaps. A wetness provider returns only a colour and a roughness, so the light step reads how wet a point is from
+  how far its roughness fell. No provider changes, and no file in `thrum-water`.
+- **What takes it.** Grass, soil, sand, litter and leaves. Bare rock, stones, snow, paving and built things keep zero, and so does any ground under
+  water. Where a hillside blends grass into rock, the factor blends with it. The green hills behind the launches are drawn that way.
 - **One place.** Direct light and sky reflection read the same function. A ray's hit doesn't: its shading is diffuse light alone, so it
   already returns the hill without its sheen.
 - **How a surface passes it.** `direct_brdf` and `opaque_radiance` keep their parameters and mean a factor of zero, because the water
-  example's hull, dock and glass call them. A surface with a factor goes in beside them, as WP3's closure does.
+  example's hull, dock and glass call them. A surface with a factor goes in beside them, as WP3's closure does. A cooked surface can say it in
+  three places: on its placement, point by point in a scene's `cooked_surface` hook, and on a `CrownImpostorBatch`, the picture that stands in for a
+  distant tree. The impostor uses neither of the other two, so without its own value a tree would turn pale as it recedes.
 - **Who asks for it.** The engine's ground and foliage helpers ask by default. The registered exact scenes name zero. A scene that writes its
   own ground or leaf material sets the factor there, and this work package does that for the scenes it is judged on, in the table below.
-- **Turning it off.** The setting that brings the old reflection back works in all of those scenes, because `POST-PROCESS` WP7 compares with it.
+- **Turning it off.** The setting that brings the old reflection back is a launch choice in all of those scenes, because `POST-PROCESS` WP7 compares with it.
 - **Compared.** Unreal's foliage and landscape materials lower the specular input by hand, and Frostbite and Unity's HDRP offer specular
   occlusion from ambient occlusion. A named porosity gives the same control with one meaning. Lowering roughness or the 4% base
   in each asset was rejected: it can't return when the surface is wet.
@@ -686,14 +691,26 @@ If the work goes on:
 
 **Where the judged land gets its material.** The trial's switch goes in the same places, or it would test land the factor can't reach.
 
-| Scene | What draws its ground and leaves |
-|---|---|
-| The launches and the river bend, with the hills and pines a lake mirrors | The water example's own shader, `examples/water/src/floating/draw/landscape.wgsl`, through `receiver_direct` in `floating/draw.wgsl`. It works out its own wetness, which must scale the factor too. The bed under water keeps zero |
-| The rain yard | The engine's material, with values from `examples/water/src/island/rain_yard.rs` |
-| The forest walk | The engine's material, with values from `examples/v1-game` |
+| Scene | What draws its ground and leaves | Its Sun, and what gets wet |
+|---|---|---|
+| The launches | The water example's own shader draws the land, hills and pines, and the lake's mirror image of them: `examples/water/src/floating/draw/landscape.wgsl`, through `receiver_direct` in `floating/draw.wgsl` | The passage's own Sun, 31° up, which the camera turns to face. Rain falls but wets no land. Only the waterline is wet, by the shader's own arithmetic, which must scale the factor too |
+| The river bend | The same shader | Any Sun. Only the waterline is wet |
+| The rain yard: grass, sand and upland | One mesh, `meshes/island`, placed in `examples/water/src/island.rs`. The `cooked_surface` hook in `examples/water/island.wgsl` writes its colour and roughness, so the factor is set there, point by point | Any Sun. A shower wets it, and it dries |
+| The rain yard: pines | Placements in `island.rs`, which the hook returns unchanged, so they set it themselves | The same |
+| The rain yard: soil track | A placement in `examples/water/src/island/rain_yard.rs`. The paving, roof, posts and wall beside it keep zero | The same |
+| The forest walk: ground and far ridges | `meshes/earth`, placed in `examples/v1-game/src/vegetation/ridge.rs` with no hook, so the scene sets the factor | The Sun's hour is a launch choice of `BENCHMARKS` WP9's walk. Nothing gets wet |
+| The forest walk: tufts, shrubs and trees | Foliage batches in `vegetation/walk.rs` and `ridge.rs`, and impostors for distant trees. Both take the engine's default | The same |
 
-[Ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) lets this work package edit those three water example files,
-which [ruling 7 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) otherwise closes to this track.
+**The yard's grass is judged dry.** `thrum-water` treats everything outside the yard's ten metres as one open surface, so a shower gives the grass and
+pines the same glossy film as a wet prop. Wetness scales the factor away there, as it should, and wet grass still shines. How grass looks
+wet belongs to `PUDDLES`.
+
+**Other scenes with the same land.** The island's hook also draws the channel, river, dive, storm and floating lake scenes, so their land takes the factor
+too, and the same setting turns it off. No registered exact scene is among them. Pines that `channel.rs` and `river.rs` place for themselves
+keep zero, because nothing here is judged on them.
+
+[Ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) lets this work package edit the files in the table.
+[Ruling 7 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14) otherwise closes the water example to this track.
 
 ## Baked and hybrid lighting (WP10 to WP13)
 

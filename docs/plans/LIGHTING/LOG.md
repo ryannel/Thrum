@@ -57,3 +57,8 @@
 - 2026-12-23 Planner, WP8 (L1). The battery session found the lamp highlight crossing the jamb in all 36 blocked Metal samples around `player.door` tick 846. [WP8](DESIGN.md#lamp-shadows-without-rays-wp8) cuts direct diffuse, specular and transmitted light in the cluster loop. Removed WP2 and WP5 from L1 because the direct term is independent of bounce.
   - Chose cached cube faces with a count and resolution setting. WP8.1–2 cover method selection, reuse and invalidation. WP8.3–8 require direct controls, the walk and moving door at 1× and cost records on portable Metal and hardware Chrome. Tracing stays with RAY-TRACING and cluster limits with WP14.
   - Owner, 22 December 2026, “If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.” Held for the visual battery Codex session by parking WP8 before WP5, outside the 40 places. The review at `a7facf3a4` concerns WP19 alone. Its finding and suggestions stay with that revision. No existing items changed.
+
+- 2026-12-23 Planner: settled the one Must Fix finding of the design review at `a7facf3a4`, in WP19. The table now names what draws the rain yard's grass and
+  pines, and ruling 8 for the first release and row 6 of the north star open those files. Reading every other scene against the code closed four more gaps:
+  distant trees, rain and Sun in WP19.3, how wet a point is, and the launch choice that turns the factor off. Both suggestions taken.
+  WP19.2 to WP19.4 changed, and nothing outside WP19. [Detail](../../../.orchestrate/evidence/LIGHTING/wp19-scene-check.md)

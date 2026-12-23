@@ -70,8 +70,8 @@ For the first release, ahead of WP5, once WP4's review ends. Take the trial befo
 ## WP19 Grass, soil and leaves keep their own colour when you look toward a low Sun, or a trial shows that their reflection is not what takes it
 
 For the first release. Take the trial before writing the factor, and follow [the one rule](DESIGN.md#porous-ground-and-leaves-wp19):
-either answer passes, and the guard lands with both. The land in the launches and at the river bend is drawn by the water example's own
-shader, and [ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) says which of its files you may edit.
+either answer passes, and the guard lands with both. The design's table says what draws the ground and leaves in each scene you are judged on. Put
+the trial's switch there, and later the factor. [Ruling 8 for the first release](../ARCHITECTURE.md#rulings-for-the-first-release) says which files you may edit.
 The joint judgement with the curve, the ground colour and the air is `POST-PROCESS`
 WP7's: hand it the setting that restores the old reflection. If the trial stops the work there is no such setting, so say in the log
 that WP7 has one change fewer to judge.
