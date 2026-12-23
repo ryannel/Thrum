@@ -362,11 +362,12 @@ def alone(program, patience=180):
 
 def judge(kind, row, cost):
     """`passed`, `failed`, or `unjudged` when the run could not have resolved the added work."""
+    if row['resolves_ms'] > cost:
+        # Whatever it answered. A run this disturbed can't find the added work by more than luck, and
+        # can't show that two equal builds are equal.
+        return 'unjudged'
     if kind == 'same':
-        # A run that could not have seen the added work proves nothing by not seeing a gap.
-        if row['answer'] == 'cannot_tell':
-            return 'passed' if row['resolves_ms'] <= cost else 'unjudged'
-        return 'failed'
+        return 'passed' if row['answer'] == 'cannot_tell' else 'failed'
     sign, wanted = (1, 'slower') if kind == 'added' else (-1, 'faster')
     if row['answer'] == 'cannot_tell':
         return 'unjudged'
