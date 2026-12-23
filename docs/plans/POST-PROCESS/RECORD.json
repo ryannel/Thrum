@@ -123,30 +123,30 @@
       }
     },
     "WP2": {
-      "definitions": "6a8cb726db36a621f56241a1d8d73b72a6c254d81452309a10efcdffac6d03bd",
+      "definitions": "7099a31e5f7f3a9f70d0947608a69d259e3cc9a93810fad469ea71d72ec7242c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Lighting and camera capabilities, designed as a whole. The owner decided on 20 Dec 2026, in chat (verbatim): \"I think we",
-        "at": "2026-12-20T10:12:12Z"
+        "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 2 M",
+        "at": "2026-12-23T05:17:52Z"
       }
     },
     "WP3": {
-      "definitions": "9bcd80170f3d1483d9978473406bddee171ab61730b60200f5afe237f5e88d03",
+      "definitions": "df392490976787bedfb0b995b09eb67780a03105042cfb8e64abf5c2c2b9da75",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 1 M",
-        "at": "2026-12-20T11:39:25Z"
+        "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 2 M",
+        "at": "2026-12-23T05:17:52Z"
       }
     },
     "WP4": {
-      "definitions": "769220ddbebb30d7ce716042bd21ec9151fb017454429f332baf3c6361cbc898",
+      "definitions": "4cb18a0b4960f4187c5150c75ad39026da1adb23c2424930c7ac0cc2277167cc",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "The owner has adopted docs/plans/NORTH-STAR-DRAFT.md, with additions from a whole-engine review. Turn the draft into the",
-        "at": "2026-12-22T19:58:07Z"
+        "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 2 M",
+        "at": "2026-12-23T05:17:52Z"
       }
     },
     "WP5": {
@@ -169,12 +169,12 @@
       "ends_stretch": true
     },
     "WP7": {
-      "definitions": "0883b41b8de9c64d6bf7a0d6f62fea207b382656123d4b874834ff0f79bb072c",
+      "definitions": "0bc75917f43543bf03450cf8684b0f9c4aa5d50f802890159d7340c502e31aca",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 f",
-        "at": "2026-12-22T22:16:46Z"
+        "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 2 M",
+        "at": "2026-12-23T05:17:52Z"
       }
     },
     "WP8": {
@@ -207,11 +207,15 @@
     {
       "task": "Triage what River Gun needed from Thrum. The owner asked on 22 December for these gaps to go to the planner \"for it to figure out\". River Gun is a first-person shotgun demo built on Thrum. Its list, with how it got by, is /Users/ryannel/Workspace/thrum-projects/thrum-demos/river-gun/ENGINE-FEEDBACK.md. Where it says \"none found\" in the plans, that was a text search, so check it.\n\nFor each gap decide, as for the other demo games and judged against what leading engines give a game: does it belong in Thrum, in the kits, or in the game; which module owns it; is it already planned; and when should it run. Join what one package can serve, and drop what only this game needs. Record each decision with its reason where the other demo games' triage is recorded.\n\nLimits:\n- The first release has a fixed list of 40 places in docs/plans/NORTH-STAR.md, and only the owner can swap one. Do not change it. Name any gap that River Bend itself needs before 22 January and what it could replace.\n- Everything else runs after the release. For those, record the owner module and order; write full designs and work packages only where a decision would be lost otherwise.\n- The render thread's priority is being planned separately, in PLATFORM-RUNTIME-MAC. Leave it out.\n- Bloom together with a PreTone contribution fails its first frame with GraphPassMismatch. POST-PROCESS WP1 is being built now, so check whether it covers this, and say so if it does not.\n- Creating or buying asset packs needs the owner's yes. Name the choice; don't plan the spending.",
       "at": "2026-12-23T00:45:35Z"
+    },
+    {
+      "task": "The design review of POST-PROCESS at .orchestrate/evidence/POST-PROCESS/design-review.md asked for changes, with its 2 Must Fix findings.",
+      "at": "2026-12-23T05:17:52Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-23T00:45:35Z"
+    "at": "2026-12-23T05:17:52Z"
   },
   "design_history": [
     {
