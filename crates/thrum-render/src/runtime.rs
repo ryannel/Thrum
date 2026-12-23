@@ -165,6 +165,29 @@ pub trait SceneSource<P> {
         self.frame(source, alpha, extent, lighting)
     }
 
+    /// Sample the scene's material table for this picture. The slice is the
+    /// prepared table and holds what the last picture left, so write only the
+    /// rows that change. A changed row is uploaded with the picture. A row the
+    /// renderer cannot shade keeps its last valid value and is counted among
+    /// the frame's dropped rows.
+    fn sample_materials(
+        &self,
+        _source: SourceTick,
+        _alpha: f32,
+        _materials: &mut [crate::abi::MaterialRecord],
+    ) {
+    }
+
+    /// Place rows for this picture alone, after [`Self::frame`] has settled the
+    /// camera: things that a frame function moves without waiting for a tick.
+    fn sample_rows(
+        &self,
+        _source: SourceTick,
+        _alpha: f32,
+        _rows: &mut crate::synthetic::PictureRows<'_>,
+    ) {
+    }
+
     /// Map the committed publication to world sprite rows.
     fn extract_sprites(&self, _into: &mut crate::sprite::SpriteSink<'_>, _page: &P) {}
 
@@ -819,6 +842,7 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     admission_trace: Option<Box<admission_trace::AdmissionTrace>>,
     governor_missed_ticks: u64,
     changed_slots: Vec<u32>,
+    placed_rows: crate::synthetic::picture_rows::PlacedRows,
     prepared: PreparedRenderer,
     interface: Option<Box<crate::sprite::interface::PreparedInterface>>,
     presenter: Option<SurfacePresenter>,
@@ -1517,6 +1541,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             admission_trace: None,
             governor_missed_ticks: 0,
             changed_slots,
+            placed_rows: crate::synthetic::picture_rows::PlacedRows::default(),
             prepared: gpu.prepared,
             interface,
             presenter,
@@ -2358,6 +2383,23 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.finish_encoded(recorded, report, surface, wall_start)
     }
 
+    /// Take this picture's materials and the rows it places itself, and return
+    /// how many the scene refused.
+    fn sample_scene_tables(&mut self, source: SourceTick, alpha: f32) -> usize {
+        self.source
+            .sample_materials(source, alpha, &mut self.scene.materials);
+        let refused = self.prepared.three_d_mut().map_or(0, |prepared| {
+            prepared.upload_materials(&self.queue, &mut self.scene.materials)
+        });
+        let sampler = &self.source;
+        refused
+            + self
+                .scene
+                .place_rows(&mut self.placed_rows, &mut self.changed_slots, |rows| {
+                    sampler.sample_rows(source, alpha, rows);
+                })
+    }
+
     fn prepare_extracted(
         &mut self,
         slot_index: usize,
@@ -2397,16 +2439,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let SceneApplyReport {
             moving,
             dropped_invalid,
-        } = if frame.reused_source {
-            self.changed_slots.clear();
-            self.last_scene_apply
-        } else {
-            let applied = self
-                .scene
-                .apply_render_columns(self.extractor.frame(), &mut self.changed_slots);
-            self.last_scene_apply = applied;
-            applied
+        } = {
+            self.scene.restore_rows(&self.placed_rows);
+            if frame.reused_source {
+                self.changed_slots.clear();
+                self.last_scene_apply
+            } else {
+                let applied = self
+                    .scene
+                    .apply_render_columns(self.extractor.frame(), &mut self.changed_slots);
+                self.last_scene_apply = applied;
+                applied
+            }
         };
+        let dropped_picture = self.sample_scene_tables(frame.source, frame.presentation_alpha);
         self.restore_upload_slots()?;
         self.last_extracted = frame.extracted;
         let lighting = frame_scene.lighting;
@@ -2536,6 +2582,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         + frame.extracted.dropped_duplicate
                         + frame.extracted.dropped_invalid
                         + dropped_invalid
+                        + dropped_picture
                         + uploaded.dropped_invalid
                         + self.prepared.dropped_light_sources(),
                 )

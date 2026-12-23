@@ -60,10 +60,12 @@ pub use forward_observation::{
 };
 pub(crate) mod frame_stats;
 mod history_gpu;
+mod live_materials;
 mod mesh_arena;
 mod mesh_route;
 pub mod mesh_rows;
 pub(crate) mod native_witness;
+pub(crate) mod picture_rows;
 mod preparation;
 use preparation::material_group;
 pub(crate) mod probe_volume;
@@ -133,6 +135,7 @@ pub(crate) use frame_stats::{SceneTimingLayout, validate_pass_timings};
 use history_gpu::TransformHistory;
 use mesh_arena::{ArenaLimits, MeshArena};
 use mesh_route::{BucketRoute, MeshSelection, admit_meshes};
+pub use picture_rows::PictureRows;
 pub use scene_apply::SceneApplyReport;
 use shadow::{CasterBox, CasterDraw, CasterDraws, ShadowPrepared, ShadowTarget};
 use stars::{StarPrepared, StarTarget};
@@ -685,6 +688,7 @@ pub struct PreparedSynthetic {
     light: [wgpu::BindGroup; 2],
     map_light_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     materials: wgpu::BindGroup,
+    live_materials: live_materials::LiveMaterials,
     row_materials: Option<mesh_rows::material::RowMaterials>,
     history: TransformHistory,
     exposure: ExposureResolve,

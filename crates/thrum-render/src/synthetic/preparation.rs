@@ -630,6 +630,10 @@ impl PreparedSynthetic {
             [&views[0], &views[1], &views[2], &views[3]],
             &sampler,
         );
+        let live_materials = super::live_materials::LiveMaterials::new(
+            material_buffer.clone(),
+            scene.materials.clone(),
+        );
         let row_materials = scene
             .meshes
             .as_ref()
@@ -1157,6 +1161,7 @@ impl PreparedSynthetic {
             light,
             map_light_layout,
             materials,
+            live_materials,
             row_materials,
             history,
             visibility,

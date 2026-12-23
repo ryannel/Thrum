@@ -83,9 +83,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .with_reconstruction(false)
                 .with_history_reset(true);
         }
+        self.scene.restore_rows(&self.placed_rows);
         let applied = self
             .scene
             .apply_render_columns(self.extractor.frame(), &mut self.changed_slots);
+        let dropped_picture = self.sample_scene_tables(self.world.source(), capture_alpha);
         self.restore_upload_slots()?;
         let uploaded = match self.prepared.upload_instances(
             &self.queue,
@@ -104,6 +106,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 + extracted.dropped_duplicate
                 + extracted.dropped_invalid
                 + applied.dropped_invalid
+                + dropped_picture
                 + uploaded.dropped_invalid,
         )
         .unwrap_or(u64::MAX);

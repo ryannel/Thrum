@@ -27,6 +27,80 @@ pub struct ExtractReport {
     pub history_reused: usize,
 }
 
+/// One visible row: what a physical slot draws, and where.
+///
+/// ```
+/// use thrum_render::extract::RenderRow;
+///
+/// let quarter_turn = [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]];
+/// let row = RenderRow::new(0, 1, 7, [2.0, 0.5, -3.0], 0).with_basis(quarter_turn);
+/// assert_eq!(row.basis, Some(quarter_turn));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct RenderRow {
+    /// Physical world slot.
+    pub slot: u32,
+    /// Generation of the entity in that slot; a new one starts without history.
+    pub generation: u64,
+    /// Stable identity of the entity.
+    pub id: u128,
+    /// World position.
+    pub position: [f64; 3],
+    /// Row of the scene's material table.
+    pub visual: u64,
+    /// Orientation and scale, or `None` for the slot's prepared basis.
+    pub basis: Option<Basis>,
+    /// The entity jumped here: present this pose at once, without blending from
+    /// the tick before.
+    pub cut: bool,
+}
+
+impl RenderRow {
+    /// A row at `position` that keeps its slot's prepared basis.
+    #[must_use]
+    pub fn new(slot: u32, generation: u64, id: u128, position: [f64; 3], visual: u64) -> Self {
+        Self {
+            slot,
+            generation,
+            id,
+            position,
+            visual,
+            basis: None,
+            cut: false,
+        }
+    }
+
+    /// The same row, turned and scaled.
+    #[must_use]
+    pub fn with_basis(mut self, basis: Basis) -> Self {
+        self.basis = Some(basis);
+        self
+    }
+
+    /// The same row, jumping to its pose when `cut` is true.
+    #[must_use]
+    pub fn with_cut(mut self, cut: bool) -> Self {
+        self.cut = cut;
+        self
+    }
+
+    /// The position relative to `origin`, or `None` outside the range the GPU
+    /// can place. Each axis uses its matching origin, before one deliberate
+    /// rounding from `f64` to `f32`.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
+    )]
+    pub(crate) fn relative_to(&self, origin: [f64; 3]) -> Option<[f32; 3]> {
+        let relative: [f64; 3] = std::array::from_fn(|axis| self.position[axis] - origin[axis]);
+        relative
+            .iter()
+            .all(|value| value.is_finite() && value.abs() <= 1e6)
+            .then(|| relative.map(|value| value as f32))
+    }
+}
+
 /// Object-to-world columns: orientation and scale, without translation.
 pub type Basis = [[f32; 3]; 3];
 
@@ -322,18 +396,10 @@ impl RenderSink<'_> {
         basis: Basis,
         visual: u64,
     ) -> bool {
-        let pushed = self.push(slot, generation, id, position, visual);
-        if pushed && let Some(last) = self.staging.basis.last_mut() {
-            *last = Some(basis);
-        }
-        pushed
+        self.push_row(RenderRow::new(slot, generation, id, position, visual).with_basis(basis))
     }
 
     /// Append one visible entity. Returns whether it was retained.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
-    )]
     pub fn push(
         &mut self,
         slot: u32,
@@ -342,6 +408,18 @@ impl RenderSink<'_> {
         position: [f64; 3],
         visual: u64,
     ) -> bool {
+        self.push_row(RenderRow::new(slot, generation, id, position, visual))
+    }
+
+    /// Append one visible row. Returns whether it was retained.
+    pub fn push_row(&mut self, row: RenderRow) -> bool {
+        let RenderRow {
+            slot,
+            generation,
+            id,
+            visual,
+            ..
+        } = row;
         if self.staging.len() == self.capacity {
             self.report.dropped_capacity += 1;
             return false;
@@ -354,27 +432,16 @@ impl RenderSink<'_> {
             self.report.dropped_invalid += 1;
             return false;
         }
-        // Each axis uses its matching origin. Reject coordinates outside the
-        // selected GPU-local range before the deliberate f64 -> f32 conversion.
-        let relative = [
-            position[0] - self.origin[0],
-            position[1] - self.origin[1],
-            position[2] - self.origin[2],
-        ];
-        if !relative
-            .iter()
-            .all(|value| value.is_finite() && value.abs() <= 1e6)
-        {
+        let Some(current) = row.relative_to(self.origin) else {
             self.report.dropped_invalid += 1;
             return false;
-        }
+        };
         let index = self.staging.len();
         if self.staging.index[slot_index].is_some() {
             self.report.dropped_duplicate += 1;
             return false;
         }
-        let current = relative.map(|value| value as f32);
-        let prior = (self.adjacent || self.same_source)
+        let prior = (!row.cut && (self.adjacent || self.same_source))
             .then(|| self.previous.index[slot_index])
             .flatten()
             .filter(|&(old_generation, old)| {
@@ -398,7 +465,7 @@ impl RenderSink<'_> {
         self.staging.previous.push(previous);
         self.staging.visuals.push(visual);
         self.staging.history_valid.push(prior.is_some());
-        self.staging.basis.push(None);
+        self.staging.basis.push(row.basis);
         self.report.accepted += 1;
         self.report.history_reused += usize::from(prior.is_some());
         true

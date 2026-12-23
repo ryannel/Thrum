@@ -76,6 +76,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.last_extracted = ExtractReport::default();
         self.last_scene_apply = SceneApplyReport::default();
         self.changed_slots = Vec::with_capacity(capacity);
+        self.placed_rows = crate::synthetic::picture_rows::PlacedRows::default();
         self.last_view_source = None;
         self.history_reset_pending = ViewDiscontinuity::CameraCut;
         self.upload_reset_pending = true;
