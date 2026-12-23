@@ -4518,6 +4518,9 @@ xtask::bin/xtask	cross_target::tests::a_compiler_cache_runs_rustc_and_never_the_
 xtask::bin/xtask	cross_target::tests::windows_type_check_environment_names_only_the_stable_folder_and_sdk	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_are_identical_across_preparations	cpu	workspace	tools/xtask/src/cross_target/tests.rs
 xtask::bin/xtask	cross_target::tests::windows_type_check_shims_replace_only_a_missing_or_changed_entry	cpu	workspace	tools/xtask/src/cross_target/tests.rs
+xtask::bin/xtask	help::tests::help_for_a_command_gives_its_forms_and_refuses_an_unknown_one	cpu	workspace	tools/xtask/src/help.rs
+xtask::bin/xtask	help::tests::help_lists_each_command_in_one_short_line	cpu	workspace	tools/xtask/src/help.rs
+xtask::bin/xtask	help::tests::help_lists_every_command_the_runner_dispatches	cpu	workspace	tools/xtask/src/help.rs
 xtask::bin/xtask	selection::steps::tests::windows_type_check_runs_on_macos_when_the_change_compiles_rust	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	pass_record::tests::pass_record_tip_with_its_own_entry_runs_nothing_and_names_the_entry	cpu	workspace	tools/xtask/src/pass_record/tests.rs
 xtask::bin/xtask	pass_record::tests::pass_record_plans_only_change_since_the_ancestor_runs_no_rust_test	cpu	workspace	tools/xtask/src/pass_record/tests.rs
