@@ -34,6 +34,7 @@ scripts/check_lent_browser.mjs	browser proof	WebGPU lent product checks
 scripts/check_mesh_rows_browser.mjs	browser proof	WebGPU mesh row checks
 scripts/check_mirror_browser.mjs	browser proof	WebGPU mirror scene checks
 scripts/check_rain_valley_browser.mjs	browser proof	WebGPU rain scene checks
+scripts/check_release_page.mjs	browser proof	WebGPU release page visits
 scripts/check_sprite_sheets_browser.mjs	browser proof	WebGPU sprite sheet checks
 scripts/check_sprites_browser.mjs	browser proof	WebGPU sprite renderer checks
 scripts/check_starter_browser.mjs	browser proof	WebGPU starter renderer checks
@@ -77,6 +78,8 @@ scripts/rain_valley_cost.py	module proof	Rendered valley timing
 scripts/ray_tracing_cost.py	module proof	Runs ignored Metal ray timing cases
 scripts/ray_tracing_proof.py	module proof	Native ray rendering witnesses
 scripts/recipe_cost.py	module proof	Native Metal recipe benchmark subprocess
+scripts/record_release_page.mjs	browser proof	WebGPU release page takes
+scripts/release_page_browser.mjs	browser proof	Shared Chrome WebGPU driver for the release page
 scripts/render2d.py	module proof	Native and browser sprite qualification
 scripts/render2d_crisp.py	module proof	Native sprite qualification
 scripts/render2d_crowd.py	module proof	Native and browser sprite qualification

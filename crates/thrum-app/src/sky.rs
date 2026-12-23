@@ -1880,6 +1880,13 @@ impl SkyGame {
         self.shown_status.as_ref()
     }
 
+    #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
+    fn publish_readouts(&mut self) {
+        if let Some(publish) = self.readouts.as_mut() {
+            publish(&mut self.controls);
+        }
+    }
+
     /// Poll the content probe and log a change. Offscreen callers can wait
     /// for the first cooked generation before recording a capture or timing.
     #[expect(
@@ -1888,9 +1895,8 @@ impl SkyGame {
     )]
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     pub fn poll_status(&mut self) -> Option<ContentStatus> {
-        if let Some(publish) = self.readouts.as_mut() {
-            publish(&mut self.controls);
-        }
+        #[cfg(target_os = "macos")]
+        self.publish_readouts();
         let status = (self.status.as_mut()?)();
         if self.shown_status.as_ref() != Some(&status) {
             match &status {
@@ -2087,6 +2093,15 @@ impl Game for SkyGame {
         Ok(prepared)
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn content_drawn(&mut self) -> Result<bool, GameError> {
+        match self.poll_status() {
+            None | Some(ContentStatus::Drawn(_)) => Ok(true),
+            Some(ContentStatus::Loading) => Ok(false),
+            Some(ContentStatus::Failed(error)) => Err(GameError::Rejected(error)),
+        }
+    }
+
     fn controls(&self) -> &Controls {
         &self.controls
     }
@@ -2105,7 +2120,10 @@ impl Game for SkyGame {
             drop(self.poll_status());
             drop(self.poll_kept());
         }
-        // The browser report consumes the same content outcomes for the live page.
+        // The browser report consumes the same content outcomes for the live page. A release
+        // page asks for no report, so the readouts are published here for both.
+        #[cfg(target_arch = "wasm32")]
+        self.publish_readouts();
         self.poll_reload();
         self.update()
     }
@@ -2334,7 +2352,7 @@ mod tests;
 #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
 pub use browser::stage_capture_replacement;
 #[cfg(target_arch = "wasm32")]
-pub use browser::{BrowserScene, create_scene, run};
+pub use browser::{BrowserScene, create_scene, open_scene, run, use_store};
 
 /// Report the available runners on native platforms without a sky window shell.
 #[cfg(not(any(target_os = "macos", target_arch = "wasm32")))]

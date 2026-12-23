@@ -42,8 +42,10 @@ mod page;
 mod page_exports;
 pub use page::{ControlTiming, Page, PageGame, PageRuntime, create_page, parameter_json};
 mod recovery;
+mod store;
 pub use crate::web_profile_choice::DeviceProfiles;
 use crate::web_profile_choice::ProfileState;
+pub use store::read_exported_store;
 
 /// Frame samples kept per device generation, the size of one report.
 pub const SAMPLES: usize = 600;

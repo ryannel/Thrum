@@ -4,6 +4,8 @@
 //! - `thrum-cook cook <source> <store> [--final] [--json]` runs one incremental cycle and exits
 //!   unsuccessfully after reporting any assets that failed;
 //! - `thrum-cook read-publication <store>` reads HEAD and its manifest without changing the store;
+//! - `thrum-cook release-folder <description> <scene> <output> [--store <store>]` writes a scene and
+//!   its page as static files, from the folder `./dev scene <folder> --web` or another build bound;
 //! - `thrum-cook metallib <stage> <blob>` compiles one Metal stage (macOS);
 //! - `thrum-cook watch <source> <store> [--serve <address> [--allow-origin <origin>]...]` cooks
 //!   on every change and optionally serves the store over HTTP (use a loopback address unless
@@ -19,10 +21,10 @@ use std::sync::atomic::AtomicBool;
 use thrum_asset::{AssetStore, Profile};
 use thrum_cook::{
     AllowedOrigins, CookConfig, CookReport, Cooker, DevServer, Durability, Publications, Quality,
-    demo, watch,
+    ReleaseConfig, demo, watch,
 };
 
-const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] [--json] | read-publication <store> | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
+const USAGE: &str = "usage: thrum-cook demo <source> | cook <source> <store> [--final] [--json] | read-publication <store> | release-folder <description> <scene> <output> [--store <store>] | metallib <stage> <blob> | watch <source> <store> [--serve <address> [--allow-origin <origin>]...]";
 
 fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -90,6 +92,32 @@ fn main() -> Result<ExitCode, Box<dyn std::error::Error>> {
                 head.generation,
                 head.manifest.to_hex(),
                 manifest.entries().count(),
+            )?;
+        }
+        Some("release-folder") => {
+            let output = arg(3)?;
+            let made = thrum_cook::release_folder(&ReleaseConfig {
+                description: arg(1)?,
+                scene: arg(2)?,
+                store: match flag("--store") {
+                    Some(index) => Some(arg(index + 1)?),
+                    None => None,
+                },
+                output: output.clone(),
+            });
+            let report = match made {
+                Ok(report) => report,
+                Err(error) => {
+                    writeln!(std::io::stderr(), "{error}")?;
+                    return Ok(ExitCode::FAILURE);
+                }
+            };
+            writeln!(
+                out,
+                "release folder {}: {} bytes to start, {} later",
+                output.display(),
+                report.start,
+                report.later
             )?;
         }
         #[cfg(target_os = "macos")]

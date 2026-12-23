@@ -1,0 +1,7 @@
+{
+  "title": "A boat in open water",
+  "poster": "poster.jpg",
+  "film": "film.mp4",
+  "launch": { "wake": "breeze", "foam": "breeze", "speed": "9", "view": "chase" },
+  "quality": { "control": "water.quality", "recommended": "high" }
+}

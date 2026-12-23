@@ -23,6 +23,7 @@ mod nav_cook;
 mod pose_texture;
 mod preview_saves;
 mod ragdoll_rig;
+mod release_folder;
 mod rig_activities;
 mod serve_and_watch;
 mod sheet_groups;

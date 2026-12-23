@@ -337,13 +337,19 @@ manifest = "crates/thrum-asset-gpu/Cargo.toml"
 # Shipping GPU residency for cooked products, drawn through thrum-render's scene-contribution seam.
 allowed_workspace_dependencies = ["thrum-animation", "thrum-asset", "thrum-cook", "thrum-core", "thrum-render", "thrum-test-support"]
 
+[packages.thrum-app-web]
+manifest = "crates/thrum-app/web/Cargo.toml"
+# The release page's files, which `thrum-cook release-folder` carries so that it runs from any project's
+# folder. Text only, so that the cooker stays free of the app shell and its renderer.
+allowed_workspace_dependencies = ["thrum-controls"]
+
 [packages.thrum-cook]
 manifest = "crates/thrum-cook/Cargo.toml"
 # Authoring-only G5 cooker; no shipping package may depend on it.
 # The edit-to-visible test and bench host the shipping loader through engine APIs only.
 # thrum-nav for the nav cook (NAVIGATION mechanism 8); thrum-sim3d and thrum-nav-fixtures only for its tests.
 # thrum-audio only for its tests, which play a cooked track through AUDIO's buffer mix.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-app-web", "thrum-asset", "thrum-asset-gpu", "thrum-audio", "thrum-core", "thrum-render", "thrum-test-support", "thrum-nav", "thrum-nav-fixtures", "thrum-sim3d"]
 
 [packages.thrum-lightbake]
 manifest = "crates/thrum-lightbake/Cargo.toml"
@@ -448,6 +454,11 @@ manifest = "examples/clearing/Cargo.toml"
 allowed_workspace_dependencies = [
   "mirror-scene", "thrum-animation", "thrum-app", "thrum-asset", "thrum-asset-gpu", "thrum-core", "thrum-render", "thrum-sim3d",
 ]
+
+[packages.release-page-scene]
+manifest = "examples/release-page/Cargo.toml"
+# The release page's test scene: an entry, data files and words of its own, as a scene outside this repository has.
+allowed_workspace_dependencies = ["thrum-app", "thrum-asset"]
 
 [packages.thrum-stones]
 manifest = "examples/stones/Cargo.toml"

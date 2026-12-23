@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<base href="%BASE%">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>%TITLE%</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #0c1014; color: #f4f2ec; font: 1rem/1.5 system-ui, sans-serif; }
+[hidden] { display: none !important; }
+#stage { position: relative; height: 100vh; height: 100svh; min-height: 22rem; overflow: hidden; background: #141a20; }
+.words #stage { height: 88vh; height: 88svh; }
+#stage > img, #stage > video, #stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+canvas { outline: none; }
+#poster { transition: opacity .6s; }
+[data-state=running] > #poster { opacity: 0; pointer-events: none; }
+#film { display: none; }
+[data-state=unavailable] > #film, [data-state=failed] > #film { display: block; }
+#card { position: absolute; inset: auto 0 0; padding: 7rem max(1.5rem, env(safe-area-inset-right)) max(2.25rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+  background: linear-gradient(#080b0e00, #080b0e3d 35%, #080b0ea8 75%, #080b0ec2); transition: opacity .4s; pointer-events: none; }
+#card > * { pointer-events: auto; max-width: 34rem; }
+[data-state=running] > #card { opacity: 0; visibility: hidden; }
+#card { text-shadow: 0 1px 12px #080b0e80; }
+#card button { text-shadow: none; }
+h1 { margin: 0 0 .75rem; font-size: clamp(1.75rem, 5vw, 3rem); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; }
+#act { display: flex; align-items: center; height: 3rem; margin: 0 0 .6rem; }
+[data-state=unavailable] #act { display: none; }
+button { display: none; padding: .7rem 1.9rem; border: 0; border-radius: 99rem; background: #f4f2ec; color: #10151a; font: 600 1.0625rem/1.4 system-ui, sans-serif; cursor: pointer; }
+button:hover { background: #fff; }
+button:disabled { opacity: .6; cursor: default; }
+:focus-visible { outline: 3px solid #8ecbff; outline-offset: 3px; }
+canvas:focus-visible { outline: none; }
+[data-state=opening] #start, [data-state=ready] #start, [data-state=failed] #again { display: inline-block; }
+#line { display: flex; justify-content: space-between; gap: 1rem; min-height: 1.5rem; font-variant-numeric: tabular-nums; }
+#status { margin: 0; }
+#bar { display: none; width: 100%; height: .375rem; border: 0; border-radius: 1rem; overflow: hidden; appearance: none; background: #ffffff38; }
+#bar::-webkit-progress-bar { background: none; }
+#bar::-webkit-progress-value { background: #f4f2ec; border-radius: 1rem; }
+#bar::-moz-progress-bar { background: #f4f2ec; }
+[data-state=loading] #bar { display: block; }
+[data-state=loading] #progress { display: block; }
+#progress { display: none; white-space: nowrap; }
+#choice { position: absolute; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: .6rem;
+  padding: .35rem .4rem .35rem .95rem; border-radius: 99rem; background: #0c1014b8; backdrop-filter: blur(10px); font-size: .9375rem; opacity: 0; visibility: hidden; transition: opacity .4s; }
+[data-state=running] > #choice { opacity: 1; visibility: visible; }
+#quality { min-height: 2.25rem; padding: 0 .6rem; border: 0; border-radius: 99rem; background: #ffffff24; color: inherit; font: 1rem system-ui, sans-serif; cursor: pointer; }
+#quality option { background: #1b2229; }
+#words { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style></head>
+<body class="%CLASS%">
+<main>
+<section id="stage" data-state="opening" aria-label="%TITLE%">
+<canvas id="scene" width="960" height="540" tabindex="-1" role="img" aria-label="%TITLE%"></canvas>
+<img id="poster" src="%POSTER%" alt="" fetchpriority="high">
+<div id="card">
+<h1>%TITLE%</h1>
+<div id="act">
+<button id="start" type="button" disabled>Start</button>
+<button id="again" type="button" hidden>Try again</button>
+<progress id="bar" value="0" max="1" aria-label="Download"></progress>
+</div>
+<div id="line"><p id="status" role="status"></p><span id="progress"></span></div>
+<noscript><p>This scene needs JavaScript to run.</p></noscript>
+</div>
+<label id="choice" hidden><span id="quality-label"></span><select id="quality"></select></label>
+</section>
+<section id="words" hidden></section>
+</main>
+<script id="release" type="application/json">%RELEASE%</script>
+<script type="module" src="page.js"></script>
+</body></html>

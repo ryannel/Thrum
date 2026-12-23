@@ -153,3 +153,14 @@
   - **Proof.** WP5.1, WP5.2 and WP5.4 cover both. WP5.4 opens a test scene that starts the way River Bend does. WP5.3 is unchanged.
   - All four suggestions taken: a place for a scene's own words, how launch parameters reach the scene, the page's files built into the command, and
     the glossary's *quality preset*. The north star's list for River Bend links to its changes.
+
+- 2026-12-23 Builder, WP5: the release page, `thrum-cook release-folder` and the ring of stones, a test scene that starts the way River Bend does.
+  [The guide](../../RELEASE-PAGE.md) is for a scene's owner. Evidence is in `.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/`.
+  - **Where the page's files are.** They stay in `crates/thrum-app/web/`, which is now a package of its own, `thrum-app-web`. The command has to carry
+    them, and depending on `thrum-app` would have put the renderer in the cooker and in every package that tests with it.
+  - **New calls.** `Game::content_drawn` (Chrome only, `true` by default) and the page object's `first_picture`, `web::read_exported_store`,
+    `sky::open_scene` and `sky::use_store`. The last one lets a scene's own entry build a `SkyGame` with cooked meshes.
+  - **Choices the design left open.** The page reads control changes and hands them on, so a scene's own script and the page both see each one. After
+    a reload that the visitor asked for with "Try again", the scene starts without a second press.
+  - **Seen, not changed.** The SDK's `ExportedStore` (`crates/thrum/src/game/play/web.rs`) now does the same job as `read_exported_store`, and
+    could use it. A `SkyGame`'s status readouts now run with each Chrome frame, as on the Mac, and no longer from `report()`.

@@ -1,0 +1,7 @@
+{
+  "title": "Ring of stones",
+  "poster": "poster.jpg",
+  "film": "film.mp4",
+  "data": { "folder": "../data", "start": ["stones.txt"], "later": ["light/first.txt", "light/second.txt"] },
+  "words": { "html": "words.html", "script": "words.js" }
+}

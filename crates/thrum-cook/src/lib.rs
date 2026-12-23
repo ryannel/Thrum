@@ -27,6 +27,7 @@ mod mesh;
 pub mod metallib;
 mod nav;
 mod ragdoll;
+mod release;
 mod server;
 mod sheet;
 mod stat_cache;
@@ -45,6 +46,7 @@ pub use cooker::{
     capabilities as cooker_capabilities, classify_source, supported_sources,
 };
 pub use nav::{NavCookReport, cook_nav, cook_nav_reaching};
+pub use release::{ReleaseConfig, ReleaseError, ReleaseReport, release_folder};
 pub use server::{AllowedOrigins, DevServer, Publications};
 pub use stat_cache::{RACY_WINDOW_NS, ScanCounts, StatCache};
 pub use texture::{Quality, encode_volume};

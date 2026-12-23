@@ -1,0 +1,25 @@
+[package]
+name = "release-page-scene"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A scene with an entry, data and words of its own, for the release page's proof"
+
+[lints]
+workspace = true
+
+[dependencies]
+thrum-app = { path = "../../crates/thrum-app" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+thrum-asset = { path = "../../crates/thrum-asset" }
+wasm-bindgen = "=0.2.129"
+wasm-bindgen-futures = "=0.4.79"
+web-sys = { version = "=0.3.106", features = ["HtmlCanvasElement"] }
+
+# The binary holds no test, so the test runner neither builds nor starts it as one.
+[[bin]]
+name = "release-page-scene"
+path = "src/main.rs"
+test = false

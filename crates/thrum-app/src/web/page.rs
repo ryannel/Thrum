@@ -29,6 +29,7 @@ pub struct PageGame<G: Game<World: InlineWorld>> {
     timing: ControlTiming,
     attachment_error: Option<Box<dyn FnMut(String)>>,
     profile_notice: Option<Box<dyn FnMut(DeviceProfiles)>>,
+    first_picture: bool,
 }
 
 impl<G: Game<World: InlineWorld>> PageGame<G> {
@@ -63,6 +64,7 @@ impl<G: Game<World: InlineWorld>> PageGame<G> {
             timing,
             attachment_error: None,
             profile_notice: None,
+            first_picture: false,
         })
     }
 
@@ -98,6 +100,7 @@ pub trait PageRuntime {
     fn edit_control(&mut self, key: &str, value: &JsValue, now: f64) -> Result<bool, JsValue>;
     fn parameters(&mut self, text: &str, now: f64) -> Result<thrum_controls::FileReport, JsValue>;
     fn frame(&mut self, now: f64) -> Result<(), JsValue>;
+    fn first_picture(&mut self) -> Result<bool, JsValue>;
     fn set_visible(&mut self, visible: bool, now: f64) -> Result<(), JsValue>;
     fn set_paused(&mut self, paused: bool, now: f64) -> Result<(), JsValue>;
     fn paused(&self) -> bool;
@@ -151,6 +154,13 @@ impl<G: Game<World: InlineWorld>> PageRuntime for PageGame<G> {
             }
         }
         result.map_err(js)
+    }
+
+    fn first_picture(&mut self) -> Result<bool, JsValue> {
+        if !self.first_picture && self.shell.presented() > 0 {
+            self.first_picture = self.game.content_drawn().map_err(js)?;
+        }
+        Ok(self.first_picture)
     }
 
     fn set_visible(&mut self, visible: bool, now: f64) -> Result<(), JsValue> {

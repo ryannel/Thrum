@@ -39,6 +39,7 @@ hound = "3.5.1"
 lewton = "0.10.2"
 ogg = "0.8.0"
 rubato = { version = "0.16.2", default-features = false }
+thrum-app-web = { version = "=0.1.0", path = "../thrum-app/web" }
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset", features = ["audio-products"] }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-nav = { version = "=0.1.0", path = "../thrum-nav" }

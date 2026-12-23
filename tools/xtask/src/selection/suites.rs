@@ -222,6 +222,13 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
+        "test_release_page.mjs",
+        Inputs {
+            paths: &["crates/thrum-app/web/release/release.js"],
+            packages: &[],
+        },
+    ),
+    (
         "test_render2d.py",
         Inputs {
             paths: &["tests/fixtures/render-2d/"],

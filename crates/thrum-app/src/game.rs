@@ -274,6 +274,16 @@ pub trait Game {
     /// Observe a completed frame on the platform thread, including its submitted output policy.
     fn observe_frame(&mut self, _sample: &thrum_render::runtime::FrameSample) {}
 
+    /// Whether the latest encoded frame holds the scene's own content. A release page asks after
+    /// each presented frame until the first yes, and keeps its poster up until then. A game whose
+    /// content arrives after it is prepared holds the answer back until that content is drawn.
+    /// # Errors
+    /// Content the picture needs cannot be drawn, which ends the run.
+    #[cfg(target_arch = "wasm32")]
+    fn content_drawn(&mut self) -> Result<bool, GameError> {
+        Ok(true)
+    }
+
     /// Identify an outstanding request to read the next submitted picture.
     #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
     fn picture_request(&self) -> Option<u64> {

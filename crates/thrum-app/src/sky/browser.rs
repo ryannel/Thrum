@@ -9,7 +9,7 @@ use web_sys::HtmlCanvasElement;
 use super::{SkyBuildError, SkyGame, StillWorld};
 use crate::{
     Config, GameError, InlineWorld,
-    web::{ControlTiming, PageGame, PageRuntime},
+    web::{ControlTiming, PageGame, PageRuntime, read_exported_store},
 };
 use thrum_render::capabilities::FIRST_DEVICE_GENERATION;
 
@@ -80,21 +80,9 @@ pub async fn create_scene(
         .map_err(|error| js(asset_error(&origin, error)))?
         .ok_or_else(|| js("asset store has no publication; cook the scene's assets and restart ./dev starter --web"))?;
     let feed = RemoteFeed::new(generation);
-    FEED.with(|slot| *slot.borrow_mut() = Some(feed.clone()));
-    let (config, build) = BUILDER
-        .with(|slot| slot.borrow_mut().take())
-        .ok_or_else(|| js("scene builder was not registered; rebuild with ./dev starter --web"))?;
-    let game = build().map_err(js)?;
-    let page = PageGame::new(
-        canvas,
-        FIRST_DEVICE_GENERATION,
-        game,
-        ControlTiming::FrameSnapshot,
-    )
-    .await
-    .map_err(js)?;
-    let transport_error = Rc::new(RefCell::new(None));
-    let polling_error = Rc::clone(&transport_error);
+    use_store(feed.clone());
+    let scene = prepare(canvas).await?;
+    let polling_error = Rc::clone(&scene.transport_error);
     // The client lives in this detached loop, with exactly one outstanding long poll.
     wasm_bindgen_futures::spawn_local(async move {
         loop {
@@ -111,11 +99,50 @@ pub async fn create_scene(
             }
         }
     });
+    Ok(scene)
+}
+
+/// Prepare the registered scene for a release page. Its cooked store, if it has one, is read once
+/// from the publication record at `store` and never asked again.
+#[wasm_bindgen]
+/// # Errors
+/// Reports asset, input, clock or graphics failures with their cause.
+pub async fn open_scene(
+    canvas: HtmlCanvasElement,
+    store: Option<String>,
+) -> Result<BrowserScene, JsValue> {
+    if let Some(publication) = store {
+        let feed = read_exported_store(&publication)
+            .await
+            .map_err(|error| js(asset_error(&publication, error)))?;
+        use_store(feed);
+    }
+    prepare(canvas).await
+}
+
+/// Give scenes built after this call the cooked store their meshes come from. A scene with a
+/// `create_game_scene` of its own calls it with what [`read_exported_store`] returned.
+pub fn use_store(feed: RemoteFeed) {
+    FEED.with(|slot| *slot.borrow_mut() = Some(feed));
+}
+
+async fn prepare(canvas: HtmlCanvasElement) -> Result<BrowserScene, JsValue> {
+    let (config, build) = BUILDER
+        .with(|slot| slot.borrow_mut().take())
+        .ok_or_else(|| js("scene builder was not registered; rebuild with ./dev starter --web"))?;
+    let page = PageGame::new(
+        canvas,
+        FIRST_DEVICE_GENERATION,
+        build().map_err(js)?,
+        ControlTiming::FrameSnapshot,
+    )
+    .await
+    .map_err(js)?;
     Ok(BrowserScene {
         page,
         kept: None,
         config,
-        transport_error,
+        transport_error: Rc::new(RefCell::new(None)),
     })
 }
 

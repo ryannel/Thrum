@@ -58,6 +58,14 @@ macro_rules! export_page_methods {
                 self.page_runtime_mut().frame(now)
             }
 
+            /// Whether a frame with the scene's content in it has been presented. Once true, it
+            /// stays true through a lost and replaced device.
+            /// # Errors
+            /// Content the picture needs cannot be drawn.
+            pub fn first_picture(&mut self) -> Result<bool, JsValue> {
+                self.page_runtime_mut().first_picture()
+            }
+
             /// Stop admitting time while hidden and resume from a fresh timestamp.
             /// # Errors
             /// Returns a clock or lifecycle refusal.

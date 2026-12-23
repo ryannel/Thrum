@@ -4726,6 +4726,10 @@ thrum-cook::it	face_cook::a_weight_that_is_not_finite_is_refused	cpu	workspace	c
 thrum-cook::it	face_cook::a_corrective_that_names_an_unknown_weight_is_refused	cpu	workspace	crates/thrum-cook/tests/face_cook.rs
 thrum-cook::it	face_cook::a_rig_the_engine_cannot_pose_is_refused	cpu	workspace	crates/thrum-cook/tests/face_cook.rs
 thrum-cook::it	face_cook::a_face_rig_product_that_does_not_hold_together_does_not_open	cpu	workspace	crates/thrum-cook/tests/face_cook.rs
+thrum-cook::it	release_folder::holds_the_products_the_client_asks_for_and_lists_every_file_the_scene_can_fetch	cpu	workspace	crates/thrum-cook/tests/release_folder.rs
+thrum-cook::it	release_folder::a_changed_file_gets_a_new_address_and_only_the_index_changes_in_place	cpu	workspace	crates/thrum-cook/tests/release_folder.rs
+thrum-cook::it	release_folder::a_missing_file_is_refused_by_name_and_the_earlier_folder_stays	cpu	workspace	crates/thrum-cook/tests/release_folder.rs
+thrum-cook::it	release_folder::a_name_outside_its_folder_and_a_folder_of_someone_elses_are_refused	cpu	workspace	crates/thrum-cook/tests/release_folder.rs
 thrum-cli::it	sheet_groups_cli::catalog_matches_pre_grouping_names_and_stays_unchanged_on_image_edit	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs
 thrum-cli::it	sheet_groups_cli::over_slot_limit_refuses_check_run_shot_and_export_with_same_message	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs
 thrum-cli::it	sheet_groups_cli::check_within_slots_reports_slot_fill_in_text_and_json	cpu	workspace	tools/thrum-cli/tests/sheet_groups_cli.rs

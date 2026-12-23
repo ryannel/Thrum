@@ -1,0 +1,287 @@
+// What a release page decides: its states, sizes, progress, quality and failures. The page's own
+// script (page.js) supplies the browser through `host` and draws what `show` is given, so this file
+// names no browser object and scripts/test_release_page.mjs runs it as it is.
+
+/** Why a visitor sees the film, and whether trying again can help. */
+const REASONS = {
+  'no-webgpu': ['unavailable', 'This browser can’t draw the live scene, because it has no WebGPU. Here is a film of it.'],
+  'no-adapter': ['unavailable', 'This browser found no graphics hardware it can use for the live scene. Here is a film of it.'],
+  software: ['unavailable', 'This browser is drawing without graphics hardware, which is too slow for the live scene. Here is a film of it.'],
+  refused: ['unavailable', 'The graphics hardware here refused the live scene. Here is a film of it.'],
+  file: ['failed', 'Part of the scene didn’t arrive. Check your connection, then try again.'],
+  scene: ['failed', 'The scene ran into a problem and stopped. You can try it again.'],
+  lost: ['failed', 'The graphics hardware stopped responding, so the scene paused. You can bring it back.'],
+};
+
+/** A download size as a visitor reads it. */
+export function sizeText(bytes) {
+  return bytes < 1e5 ? `${Math.max(1, Math.round(bytes / 1e3))} KB` : `${(bytes / 1e6).toFixed(1)} MB`;
+}
+
+/** The address's name, the remembered one, then the recommended one: the first the scene has. */
+export function firstQuality(choices, ...names) {
+  return names.find(name => choices.includes(name));
+}
+
+/** What `gpu` (the browser's `navigator.gpu`) can open: undefined, or a reason it can't. */
+export async function deviceProblem(gpu) {
+  if (!gpu) return 'no-webgpu';
+  let adapter;
+  try {
+    adapter = await gpu.requestAdapter({ powerPreference: 'high-performance' });
+  } catch {
+    return 'no-adapter';
+  }
+  if (!adapter) return 'no-adapter';
+  const software = adapter.info?.isFallbackAdapter ?? adapter.isFallbackAdapter;
+  if (software || /swiftshader/i.test(adapter.info?.architecture ?? '')) return 'software';
+  try {
+    (await adapter.requestDevice()).destroy();
+  } catch {
+    return 'refused';
+  }
+}
+
+const total = files => Object.values(files).reduce((sum, size) => sum + size, 0);
+const scriptMissing = error => error?.name === 'TypeError' && /import(ed|ing)/i.test(error.message);
+
+/**
+ * One visit. `description` is what the folder's page carries, and `host` is the browser:
+ *   gpu, root (the folder's whole address), base (the document's), fetch(input, init),
+ *   sizes() -> the size list {start: {path: bytes}, later: {path: bytes}},
+ *   address(), setAddress(url), remembered(), remember(name), now(),
+ *   replaceFetch(fetch), importScene() -> the scene's script,
+ *   openScene(script) -> its page object, drive(scene), stop(), reload(), log(error),
+ *   firstPicture(page object for the scene's own words).
+ */
+export function createRelease({ description, host, show }) {
+  const view = {
+    state: 'opening', start: 0, later: 0, received: 0, arrived: false, reason: null, sentence: '', retry: null,
+    restoring: false, quality: null,
+  };
+  let list;
+  let scene;
+  let pictured = false;
+  let visitor;
+  const arrived = new Map();
+  const waiting = [];
+  const update = change => show(Object.assign(view, change));
+
+  function fail(reason, error) {
+    if (view.state === 'failed' || view.state === 'unavailable') return;
+    if (error) host.log(error);
+    const [state, sentence] = REASONS[reason];
+    returnAddress();
+    // A lost device's scene keeps its place and is driven on, so that it can be restored.
+    const restore = reason === 'lost' && !view.restoring;
+    if (!restore) host.stop();
+    update({ state, reason, sentence, restoring: false,
+      retry: state === 'unavailable' ? null : restore ? 'restore' : 'reload' });
+  }
+
+  // Bytes of the start's files. Several requests for one file count it once.
+  function count(path, bytes) {
+    if (pictured) return;
+    arrived.set(path, Math.min(list.start[path], Math.max(bytes, arrived.get(path) ?? 0)));
+    const received = [...arrived.values()].reduce((sum, size) => sum + size, 0);
+    // The browser fetches imported scripts and workers itself, so the page can't see them arrive.
+    const here = Object.entries(list.start)
+      .every(([file, size]) => /\.m?js$/.test(file) || arrived.get(file) === size);
+    if (received > view.received) update({ received, arrived: here });
+  }
+
+  /** The listed path of a request, or undefined when it is for something else. */
+  function startFile(input) {
+    const url = new URL(typeof input === 'string' ? input : input.url ?? input, host.base);
+    const address = url.origin + url.pathname;
+    if (!address.startsWith(host.root)) return undefined;
+    const path = decodeURIComponent(address.slice(host.root.length));
+    return Object.hasOwn(list.start, path) ? path : undefined;
+  }
+
+  /** The page's `fetch` while a scene runs. It hands back the browser's own answer untouched. */
+  async function countingFetch(input, init) {
+    const path = startFile(input);
+    if (path === undefined || pictured) return host.fetch(input, init);
+    const cancelled = () => (init?.signal ?? input.signal)?.aborted;
+    const missing = error => {
+      if (!pictured && !cancelled()) fail('file', error);
+    };
+    let response;
+    try {
+      response = await host.fetch(input, init);
+    } catch (error) {
+      missing(error);
+      throw error;
+    }
+    if (!response.ok) {
+      missing(Error(`${path}: HTTP ${response.status}`));
+      return response;
+    }
+    const reader = response.clone().body?.getReader();
+    if (reader) (async () => {
+      let bytes = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        count(path, bytes += value.byteLength);
+      }
+    })().catch(missing);
+    return response;
+  }
+
+  // The scene reads its launch parameters from the page's address, so they stand in for the
+  // visitor's own until the first picture.
+  function lendAddress() {
+    visitor = host.address();
+    const url = new URL(visitor);
+    url.search = new URLSearchParams(description.launch ?? {}).toString();
+    host.setAddress(url.href);
+  }
+  function returnAddress() {
+    if (visitor !== undefined) host.setAddress(visitor);
+    visitor = undefined;
+  }
+
+  // The scene reports each control change once, so the page reads them for itself and for the
+  // scene's own words.
+  function readChanges() {
+    const text = scene.control_changes();
+    if (!text) return;
+    waiting.push(JSON.parse(text));
+    const mine = waiting.at(-1).changed.find(({ key }) => key === description.quality?.control);
+    if (mine && view.quality && mine.value !== view.quality.current) {
+      update({ quality: { ...view.quality, current: mine.value } });
+    }
+  }
+  const shared = {
+    controls_json() {
+      readChanges();
+      waiting.length = 0;
+      return scene.controls_json();
+    },
+    control_changes() {
+      readChanges();
+      if (!waiting.length) return undefined;
+      const changed = new Map(waiting.flatMap(each => each.changed).map(each => [each.key, each]));
+      const { revision } = waiting.at(-1);
+      waiting.length = 0;
+      return JSON.stringify({ revision, changed: [...changed.values()] });
+    },
+  };
+
+  /** The scene's page object with those two calls in place of its own. */
+  const pageObject = () => new Proxy(scene, {
+    get(target, name) {
+      const value = shared[name] ?? target[name];
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+
+  function offerQuality() {
+    const wanted = description.quality;
+    if (!wanted) return;
+    const control = JSON.parse(scene.controls_json()).controls.find(({ key }) => key === wanted.control);
+    if (!control?.choices) return;
+    const { choices } = control;
+    const asked = new URL(visitor).searchParams.get('quality');
+    const name = firstQuality(choices, asked, host.remembered(), wanted.recommended);
+    if (name !== undefined && name !== control.value) scene.edit_control(wanted.control, name, host.now());
+    update({ quality: { label: control.label, choices, current: name ?? control.value } });
+  }
+
+  return {
+    /** Read the sizes and check the device. Nothing listed is requested. */
+    async open() {
+      const problem = deviceProblem(host.gpu);
+      try {
+        list = await host.sizes();
+      } catch (error) {
+        const reason = await problem;
+        return fail(reason ?? 'file', reason ? undefined : error);
+      }
+      const reason = await problem;
+      if (reason) return fail(reason);
+      update({ state: 'ready', start: total(list.start), later: total(list.later) });
+    },
+
+    /** The visitor pressed start. */
+    async start() {
+      if (view.state !== 'ready') return;
+      update({ state: 'loading' });
+      lendAddress();
+      host.replaceFetch(countingFetch);
+      let script;
+      try {
+        script = await host.importScene();
+      } catch (error) {
+        return fail(scriptMissing(error) ? 'file' : 'scene', error);
+      }
+      count(description.entry, list.start[description.entry]);
+      try {
+        const opened = await host.openScene(script);
+        if (view.state !== 'loading') return;
+        scene = opened;
+        offerQuality();
+        host.drive(scene);
+      } catch (error) {
+        fail('scene', error);
+      }
+    },
+
+    /** After each animation callback of the scene. */
+    afterFrame() {
+      if (!scene || !['loading', 'running', 'failed'].includes(view.state)) return;
+      const refused = scene.graphics_recovery_error();
+      const lost = Boolean(scene.graphics_fault());
+      if (view.state === 'failed') return;
+      if (view.restoring) {
+        if (refused || (lost && !scene.recovering())) return fail('lost', refused);
+        if (lost || scene.recovering()) return;
+        update({ restoring: false });
+      } else if (lost) return fail('lost', scene.graphics_fault());
+      readChanges();
+      if (view.state !== 'loading' || !scene.first_picture()) return;
+      const first = !pictured;
+      pictured = true;
+      returnAddress();
+      update({ state: 'running', received: view.start });
+      if (first) host.firstPicture(pageObject());
+    },
+
+    /** The scene threw, whatever the cause. */
+    threw(error) {
+      if (view.state === 'loading' || view.state === 'running') fail('scene', error);
+    },
+
+    tryAgain() {
+      if (view.retry === 'reload') return host.reload();
+      if (view.retry !== 'restore') return;
+      try {
+        scene.request_graphics_recovery();
+        update({ state: 'loading', reason: null, sentence: '', retry: null, restoring: true });
+      } catch (error) {
+        host.log(error);
+        host.reload();
+      }
+    },
+
+    /** The visitor chose a quality. */
+    choose(name) {
+      if (!view.quality?.choices.includes(name)) return;
+      try {
+        scene.edit_control(description.quality.control, name, host.now());
+      } catch (error) {
+        host.log(error);
+        return update({});
+      }
+      host.remember(name);
+      const url = new URL(host.address());
+      if (url.searchParams.has('quality')) {
+        url.searchParams.set('quality', name);
+        host.setAddress(url.href);
+      }
+      update({ quality: { ...view.quality, current: name } });
+    },
+  };
+}
