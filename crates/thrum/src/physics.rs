@@ -29,10 +29,12 @@ use thrum_sim2d::{
 };
 
 use crate::{
-    Angle, Collider2d, Data, Emit, Entity, Level2d, Num, Query, Res, ResMut, Tick, Transform2d,
-    Vec2,
+    Angle, Collider2d, Data, Emit, Entity, Family, Level2d, Num, Query, Res, ResMut, Tick,
+    Transform2d, Vec2,
     data::{DataReader, DataWriter, InvalidData},
+    entity::family::Climb,
     space::{Geometry, from_planar, planar},
+    transform::Transform as _,
     vec2,
 };
 
@@ -106,6 +108,8 @@ pub struct Body2d {
     /// a rule's write as a place that differs from it.
     placed: Vec2,
     turned: Angle,
+    /// What the entity was attached to when the step last placed the body in the world.
+    on: Option<Entity>,
 }
 
 impl Body2d {
@@ -121,6 +125,7 @@ impl Body2d {
             acceleration: Vec2::ZERO,
             placed: Vec2::ZERO,
             turned: Angle::ZERO,
+            on: None,
         }
     }
 
@@ -461,6 +466,7 @@ impl Rigid for Body2d {
         self.shaped = true;
         self.placed = at.position;
         self.turned = at.turn;
+        self.on = None;
         self
     }
 
@@ -604,7 +610,7 @@ impl Data for Body2d {
         Some(&HOOKS)
     }
 
-    const SCHEMA: &'static str = "thrum::physics::Body2d(thrum-sim2d body, kind, shaped, density, mass, upright, acceleration, placed, turned)";
+    const SCHEMA: &'static str = "thrum::physics::Body2d(thrum-sim2d body, kind, shaped, density, mass, upright, acceleration, placed, turned, on)";
     const MAX_ENCODED_BYTES: usize = 512;
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -627,6 +633,7 @@ impl Data for Body2d {
         self.acceleration.write(writer);
         self.placed.write(writer);
         self.turned.write(writer);
+        self.on.write(writer);
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
@@ -650,6 +657,7 @@ impl Data for Body2d {
             acceleration: reader.field("acceleration")?,
             placed: reader.field("placed")?,
             turned: reader.field("turned")?,
+            on: reader.field("on")?,
         })
     }
 
@@ -1031,6 +1039,23 @@ struct Scratch {
     entries: Vec<BodyEntry>,
     events: Vec<thrum_sim2d::bodies::ContactEvent>,
     carried: Vec<Carried>,
+    /// The bodies whose entities are attached to others, in entity order.
+    attached: Vec<Attached>,
+    places: Climb<Transform2d>,
+}
+
+/// A body whose entity is attached to another. The step moves it in the world, as it does every
+/// body, and its transform is relative to its parent.
+#[derive(Clone, Copy)]
+struct Attached {
+    rank: usize,
+    entity: Entity,
+    parent: Entity,
+    /// Where its parent stood when the step began.
+    onto: Transform2d,
+    /// Where the solver was given it.
+    position: Vector,
+    rotation: Rotation,
 }
 
 /// A kinematic body a rule moved by writing its transform: the step carries it across
@@ -1132,7 +1157,7 @@ pub fn step(
     physics: Res<'_, Physics2d>,
     mut contacts: ResMut<'_, PhysicsContacts>,
     mut events: Emit<'_, Contact2d>,
-    level: Level2d<'_>,
+    around: Around<'_>,
     tick: Tick,
 ) -> crate::Result {
     SCRATCH.with(|scratch| {
@@ -1143,7 +1168,8 @@ pub fn step(
             &physics,
             &mut contacts,
             &mut events,
-            &level,
+            &around.level,
+            &around.family,
             tick,
         )
     })
@@ -1156,16 +1182,47 @@ fn run(
     contacts: &mut PhysicsContacts,
     events: &mut Emit<'_, Contact2d>,
     level: &Level2d<'_>,
+    family: &Family<'_>,
     tick: Tick,
 ) -> crate::Result {
     let dt = tick.dt().0;
     scratch.entries.clear();
     scratch.carried.clear();
     scratch.events.clear();
+    scratch.attached.clear();
+    let tree = family.tree();
+    if tree.attached() {
+        scratch.places.clear();
+        for (rank, (entity, ..)) in bodies.iter().enumerate() {
+            if let Some(parent) = tree.parent(entity) {
+                let own = |entity| family.own2d(entity);
+                scratch.attached.push(Attached {
+                    rank,
+                    entity,
+                    parent,
+                    onto: scratch.places.world(tree, parent, own),
+                    position: Vector::default(),
+                    rotation: Rotation::IDENTITY,
+                });
+            }
+        }
+    }
 
+    let mut next_attached = 0;
     for (rank, (entity, body2d, at, collider)) in bodies.iter_mut().enumerate() {
         let geometry = collider.geometry();
         let mut body = body2d.body;
+        let attached = scratch
+            .attached
+            .get_mut(next_attached)
+            .filter(|attached| attached.rank == rank);
+        let on = attached.as_ref().map(|attached| attached.parent);
+        let at = attached
+            .as_ref()
+            .map_or(*at, |attached| attached.onto.compose(*at));
+        // A body attached or let go since its last step is put in its place, not moved there.
+        let hung = body2d.on != on;
+        body2d.on = on;
         let wrote =
             !(at.position.same_encoding(&body2d.placed) && at.turn.same_encoding(&body2d.turned));
         if wrote {
@@ -1178,6 +1235,10 @@ fn run(
                         body.rotation = rotation;
                     }
                     body.wake();
+                }
+                Kind::Kinematic if hung => {
+                    body.position = position;
+                    body.rotation = rotation;
                 }
                 Kind::Kinematic => {
                     let travel = Vector {
@@ -1206,6 +1267,11 @@ fn run(
             }
         } else if body2d.support_changed() {
             contacts.contacts.moved_support(entity.stable());
+        }
+        if let Some(attached) = attached {
+            attached.position = body.position;
+            attached.rotation = body.rotation;
+            next_attached += 1;
         }
         let mut entry = BodyEntry::new(entity.stable(), body);
         entry.acceleration = planar(body2d.acceleration);
@@ -1236,11 +1302,15 @@ fn run(
         body.angular = carried.angular;
     }
     let mut carried = scratch.carried.iter().map(|c| c.rank).peekable();
+    let mut attached = scratch.attached.iter().map(|a| a.rank).peekable();
     for (rank, (_, body2d, at, collider)) in bodies.iter_mut().enumerate().take(count) {
         let body = scratch.entries[rank].body;
         let was_carried = carried.next_if_eq(&rank).is_some();
         body2d.body = body;
         body2d.acceleration = Vec2::ZERO;
+        if attached.next_if_eq(&rank).is_some() {
+            continue;
+        }
         if was_carried || body2d.kind == Kind::Fixed {
             body2d.placed = at.position;
             body2d.turned = at.turn;
@@ -1260,6 +1330,7 @@ fn run(
         body2d.placed = position;
         body2d.turned = turn;
     }
+    place_attached(scratch, bodies, family);
     for event in &scratch.events {
         let Some(a) = entity_of(event.a) else {
             continue;
@@ -1279,6 +1350,77 @@ fn run(
         });
     }
     Ok(())
+}
+
+/// Write each attached body's place to its transform, which is relative to its parent as the step
+/// left that. A body attached to another body so stands where the solver put it, and the other's
+/// own motion in the step does not carry it a second time.
+fn place_attached(
+    scratch: &mut Scratch,
+    bodies: &mut Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>,
+    family: &Family<'_>,
+) {
+    let Scratch {
+        entries,
+        carried,
+        attached: bodies_on,
+        places,
+        ..
+    } = scratch;
+    places.clear();
+    let mut place = |entity: Entity, onto: Option<Transform2d>| {
+        let hung = bodies_on.binary_search_by_key(&entity, |attached| attached.entity);
+        let (Some(onto), Ok(hung)) = (onto, hung) else {
+            // Nothing of the step's, or a body it has given its place already.
+            let own = bodies.get(entity).map(|(_, _, at, _)| *at);
+            let own = own.or_else(|| family.own2d(entity));
+            let own = own.unwrap_or(Transform2d::ORIGIN);
+            return onto.map_or(own, |onto| onto.compose(own));
+        };
+        let attached = &bodies_on[hung];
+        let body = entries[attached.rank].body;
+        let (_, body2d, at, collider) = bodies.get_mut(entity).expect("a body the step was given");
+        // A body at rest, or one a rule placed, keeps the transform it has to the bit.
+        let stayed = body.position == attached.position && body.rotation == attached.rotation;
+        let carried = carried.binary_search_by_key(&attached.rank, |carried| carried.rank);
+        if stayed || carried.is_ok() || body2d.kind == Kind::Fixed {
+            let world = attached.onto.compose(*at);
+            body2d.placed = world.position;
+            body2d.turned = world.turn;
+            return onto.compose(*at);
+        }
+        let world = onto.compose(*at);
+        let local = onto.local(Transform2d {
+            position: from_planar(body.position),
+            turn: angle_of(body.rotation, collider.geometry()),
+            ..world
+        });
+        // Under a parent scaled to nothing a body has no place to write.
+        if crate::data::Stored(local).is_finite() {
+            at.position = local.position;
+            if !body.is_upright() {
+                at.turn = local.turn;
+            }
+        }
+        let world = onto.compose(*at);
+        body2d.placed = world.position;
+        body2d.turned = world.turn;
+        world
+    };
+    for attached in &*bodies_on {
+        places.answer(family.tree(), attached.entity, &mut place);
+    }
+}
+
+/// What the step reads besides bodies: the solid level, and what is attached to what.
+/// ```
+/// fn standing(_: thrum::physics::Around<'_>) {}
+/// ```
+#[doc(hidden)]
+#[derive(crate::Params)]
+pub struct Around<'w> {
+    level: Level2d<'w>,
+    family: Family<'w>,
 }
 
 /// Say which body the solver refused, and why.

@@ -253,8 +253,21 @@ Every body meets every other body and the level's solid pieces, whatever their l
 is for `Space2d`, which finds a body as it finds any collider. A one-way piece of the level is a thin solid
 shelf to a body: a body lands on it from above.
 
-A collider on an entity with no body detects and never pushes, as before: `Space2d` finds it, the step
+A collider on an entity with no body detects and never pushes: `Space2d` finds it, the step
 does not move it and bodies pass through it. Use one for a trigger zone or a pickup.
+
+## Bodies and parts
+
+A collider on a child goes where its parent takes it, turned and scaled, and `Space2d` finds it there. It
+adds nothing to the parent's body: a body has the one shape on its own entity.
+
+A child can have a body of its own. The step moves it in the world, among the other bodies, and writes its
+`Transform2d` back relative to its parent. A kinematic body on a character's arm is a shield that shoves what
+the arm swings it into. A dynamic body on a moving parent is carried with it and falls and collides as it
+goes; nothing joins the two, so detach it to throw it.
+
+The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
+`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
 
 ## Sleep
 

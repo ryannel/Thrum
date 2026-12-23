@@ -1688,3 +1688,97 @@ fn copied_body_query_write_and_same_tick_push_resize_keep_pose_and_force() {
         body(&push_game, e).velocity()
     );
 }
+
+/// Where an entity stands in the world, through everything it is attached to.
+fn stands(game: &mut TestGame, entity: Entity) -> Transform2d {
+    game.run(move |family: Family<'_>| family.world2d(entity))
+        .expect("a place")
+}
+
+fn attached(game: &mut TestGame, child: Entity, parent: Entity, local: Transform2d) {
+    game.run(move |mut entities: Entities<'_>| {
+        entities.attach(child).to(parent).keep_local(local);
+    })
+    .expect("attached");
+}
+
+#[derive(Component)]
+struct Arm;
+
+fn swing(mut arms: Query<'_, &mut Transform2d, With<Arm>>) {
+    for at in &mut arms {
+        at.position.x += num(0.05);
+    }
+}
+
+// (11) A body attached to another entity is stepped where it stands in the world, and its
+// transform stays relative to its parent. A shield carried by an arm shoves the crate in its
+// way, one born on a far arm sweeps nothing on its way there, and a rock hung on a turned and
+// scaled arm falls straight down in the world.
+#[test]
+fn an_attached_body_is_stepped_where_it_stands() {
+    let mut game = start(|scene| {
+        scene.physics2d(Physics2d::gravity(Vec2::ZERO));
+        scene.rules((swing, physics::step));
+    });
+    let arm = game.spawn((Transform2d::at(20, 0), Arm)).expect("an arm");
+    let left_alone = game.spawn(ball(10, 0)).expect("a ball on the way");
+    let pushed = game.spawn(ball(24, 0)).expect("a ball ahead");
+    let shield = game
+        .spawn((
+            Transform2d::ORIGIN,
+            Body2d::kinematic(),
+            Collider2d::rect(1, 1),
+        ))
+        .expect("a shield");
+    attached(&mut game, shield, arm, Transform2d::at(2, 0));
+    steps(&mut game, 60);
+    assert_eq!(at(&game, shield), Transform2d::at(2, 0));
+    assert!(near(stands(&mut game, shield).position.x, num(25.0), 0.01));
+    assert_eq!(at(&game, left_alone), Transform2d::at(10, 0));
+    let ahead = at(&game, pushed).position.x;
+    assert!(ahead > num(25.9), "{ahead:?}");
+
+    let mut game = start(|scene| scene.rules(physics::step));
+    let arm = game
+        .spawn((Transform2d::at(5, 10).turned(Angle::degrees(90)).scaled(2),))
+        .expect("an arm");
+    let rock = game.spawn(ball(0, 0)).expect("a rock");
+    attached(&mut game, rock, arm, Transform2d::at(1, 0));
+    let free = game.spawn(ball(-5, 12)).expect("a free rock");
+    steps(&mut game, 60);
+    let (hung, fell) = (stands(&mut game, rock), at(&game, free));
+    assert!(near(hung.position.x, num(5.0), 0.001), "{hung:?}");
+    assert!(
+        near(hung.position.y, fell.position.y, 0.001),
+        "{hung:?} {fell:?}"
+    );
+    assert!(fell.position.y < num(8.0));
+}
+
+// (12) A body on a body goes where the step puts it, not there and its parent's way as well,
+// and an attached body still falls asleep.
+#[test]
+fn a_body_on_a_moving_body_is_carried_once() {
+    let mut game = start(|scene| {
+        scene.on_enter(|mut entities: Entities<'_>| {
+            entities.spawn(floor());
+        });
+        scene.rules(physics::step);
+    });
+    let below = game.spawn(ball(0, 3)).expect("a carrier");
+    let above = game.spawn(ball(0, 0)).expect("a rider");
+    attached(&mut game, above, below, Transform2d::at(3, 0));
+    let free = game.spawn(ball(6, 3)).expect("a free ball");
+    steps(&mut game, 20);
+    let (rides, falls) = (stands(&mut game, above), at(&game, free));
+    assert!(falls.position.y < num(2.9));
+    assert!(
+        near(rides.position.y, falls.position.y, 0.001),
+        "{rides:?} {falls:?}"
+    );
+    steps(&mut game, 240);
+    assert!(body(&game, above).asleep());
+    let rests = stands(&mut game, above);
+    assert!(near(rests.position.y, num(0.5), 0.02), "{rests:?}");
+}

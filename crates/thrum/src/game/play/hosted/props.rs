@@ -186,6 +186,7 @@ impl Props {
             return;
         };
         let looks = game.screen.looks.borrow();
+        let showing = game.standing(&page).showing(alpha, Some(&looks));
         let mut list = self.spare.take();
         page.visit(|handle, _| {
             let (Some(id), Some(model)) = (
@@ -199,7 +200,7 @@ impl Props {
             }
             let entity = Entity(id.0);
             let Some(shown) = game
-                .shown_model(&page, &looks.models, entity, alpha)
+                .shown_model(showing, entity)
                 .filter(|shown| !shown.hidden)
             else {
                 return;

@@ -58,7 +58,6 @@ pub(crate) mod save;
 mod screen;
 mod screen_events;
 mod settings;
-pub(crate) mod stage;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;

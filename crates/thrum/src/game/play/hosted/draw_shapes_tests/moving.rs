@@ -176,9 +176,9 @@ fn lamp(host: &Host, flat: bool) -> Option<[f32; 2]> {
     let alpha = game.screen.drawn_alpha.expect("a picture");
     if flat {
         let looks = game.screen.looks.borrow();
-        let stood = game
-            .stage(&page, alpha)
-            .stood2d(lamp, Some(&looks.dressing));
+        let handle = game.runtime.handle(lamp.stable()).expect("a live lamp");
+        let showing = game.standing(&page).showing(alpha, Some(&looks));
+        let stood = showing.shown::<Transform2d>(handle, lamp).expect("a place");
         let [x, y] = stood.pose.position;
         return (!stood.hidden).then_some([320.0 + x * 40.0, 180.0 - y * 40.0]);
     }

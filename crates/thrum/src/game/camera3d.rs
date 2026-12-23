@@ -3,14 +3,13 @@
 //! Every picture of a 3D scene settles the camera here, as `camera` does for 2D: before the frame
 //! functions, so that they read this picture's view, and again after them when one changed the
 //! rig. Nothing here touches the world.
-use super::stage::Stage;
 use crate::{
     Camera3d, Collider3d, Transform3d,
-    data::Stored,
     frame::{
         ScreenState,
         camera::Target,
         camera3d::{Followed, Room},
+        standing::Source,
     },
     runtime::{Authority, State},
 };
@@ -54,28 +53,25 @@ impl Picture<'_> {
             screen.drawn_camera_character = Some(entity);
         }
         let handle = self.runtime.handle(entity.stable())?;
-        self.page.component::<Stored<Transform3d>>(handle)?;
-        let stage = Stage {
-            state: self.state,
-            runtime: self.runtime,
-            page: self.page,
-            alpha: self.alpha,
-            #[cfg(feature = "multiplayer")]
-            prediction: &screen.prediction,
-        };
+        let source = Source::Page(self.page);
+        let standing = screen.standing(self.state, self.runtime, source);
+        // The rig settles before frame functions dress anything, so it follows the world.
+        let stood = standing.showing(self.alpha, None);
+        let pose = stood.place::<Transform3d>(handle, entity)?.pose;
         // The middle of the body, which stands clear of everything solid.
-        let (at, _) = stage.world_at::<Transform3d>(handle, entity);
-        let middle = self
-            .page
-            .component::<Stored<Collider3d>>(handle)
-            .and_then(|body| body.0.parts().first())
-            .map(|part| (part.centre(at) - at.position).f32());
+        let middle = standing.read::<Collider3d>(handle).and_then(|body| {
+            let at = standing.ends::<Transform3d>(handle, entity).now;
+            let part = body.parts().first()?;
+            Some((part.centre(at) - at.position).f32())
+        });
+        let jumped = standing.any_carrier(entity, |entity| {
+            screen.pending_camera_cuts.contains(&entity)
+        });
         let replaced = mine && screen.submitted_camera_character != Some(entity);
-        let mut family = stage.family(entity);
         Some(Followed {
-            pose: stage.stood3d(entity, None).pose,
+            pose,
             middle,
-            snap: replaced || family.any(|entity| screen.pending_camera_cuts.contains(&entity)),
+            snap: replaced || jumped,
         })
     }
 

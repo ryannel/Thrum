@@ -14,6 +14,7 @@ mod request;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sky;
+pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
@@ -424,13 +425,12 @@ pub struct FrameContext<'a> {
     pub(crate) world: &'a State,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
-    pub(crate) runtime: &'a Runtime,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
+    /// Where the picture's entities stand.
+    pub(crate) standing: standing::Standing<'a>,
     pub(crate) alpha: f32,
     #[cfg(feature = "multiplayer")]
     pub(crate) predicted_events: &'a crate::game::multiplayer::prediction::ScreenEmissions,
-    #[cfg(feature = "multiplayer")]
-    pub(crate) prediction: &'a crate::game::multiplayer::prediction::Presentation,
     pub(crate) pose_cuts: &'a std::collections::HashSet<crate::Entity>,
     pub(crate) screens: &'a Values,
     pub(crate) requested_pause: &'a std::cell::Cell<Option<bool>>,
@@ -450,25 +450,11 @@ pub struct FrameContext<'a> {
     #[cfg(feature = "multiplayer")]
     pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
     input: &'a input::ScreenInput,
-    looks: &'a RefCell<look::Looks>,
+    pub(crate) looks: &'a RefCell<look::Looks>,
     pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
 }
 
 type Runtime = thrum_core::sim::GameRuntime<crate::runtime::Authority>;
-
-impl FrameContext<'_> {
-    /// Where the picture has the world's entities, before any is dressed.
-    pub(crate) fn stage(&self) -> crate::game::stage::Stage<'_> {
-        crate::game::stage::Stage {
-            state: self.world,
-            runtime: self.runtime,
-            page: self.page,
-            alpha: self.alpha,
-            #[cfg(feature = "multiplayer")]
-            prediction: self.prediction,
-        }
-    }
-}
 
 #[derive(Default)]
 #[doc(hidden)]
@@ -1008,6 +994,7 @@ pub(crate) struct ScreenState {
     values: Values,
     pub(crate) input: input::ScreenInput,
     pub(crate) looks: RefCell<look::Looks>,
+    places: standing::Kept,
     pub(crate) speaker: RefCell<crate::sound::Speaker>,
     pub(crate) requested_pause: std::cell::Cell<Option<bool>>,
     pub(crate) player: Option<crate::Player>,
@@ -1068,6 +1055,23 @@ pub(crate) struct ScreenState {
 }
 
 impl ScreenState {
+    /// Where the world's entities stand on this screen.
+    pub(crate) fn standing<'a>(
+        &'a self,
+        world: &'a State,
+        runtime: &'a Runtime,
+        source: standing::Source<'a>,
+    ) -> standing::Standing<'a> {
+        standing::Standing::new(
+            world,
+            runtime,
+            source,
+            #[cfg(feature = "multiplayer")]
+            &self.prediction,
+            &self.places,
+        )
+    }
+
     pub(crate) fn reset_pose_cuts(&mut self) {
         self.pending_pose_cuts.clear();
         self.pending_camera_cuts.clear();
@@ -1204,13 +1208,11 @@ impl ScreenState {
                 world,
                 events,
                 committed_tick: tick,
-                runtime,
                 page,
+                standing: self.standing(world, runtime, standing::Source::Page(page)),
                 alpha,
                 #[cfg(feature = "multiplayer")]
                 predicted_events: &self.predicted_events,
-                #[cfg(feature = "multiplayer")]
-                prediction: &self.prediction,
                 pose_cuts: &self.pending_pose_cuts,
                 screens: &self.values,
                 requested_pause: &self.requested_pause,

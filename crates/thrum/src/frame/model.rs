@@ -2,7 +2,7 @@
 use std::{cell::RefCell, collections::HashMap, hash::BuildHasherDefault};
 
 use crate::{
-    Collider3d, Color, Component, Data, Entity, Num, Pose3d, Seconds, Tick, Transform3d, Vec3, vec3,
+    Collider3d, Color, Component, Data, Entity, Num, Seconds, Tick, Transform3d, Vec3, vec3,
 };
 
 use super::{
@@ -493,13 +493,14 @@ impl ModelDressing {
         self.tint.map_or(shown, |tint| shown.tinted(tint))
     }
 
-    /// Where the picture shows a model whose entity is at `pose`, and its scale on each axis.
-    pub(crate) fn place(&self, mut pose: Pose3d) -> (Pose3d, [f32; 3]) {
-        for (axis, offset) in pose.position.iter_mut().zip(self.offset) {
+    /// Move a model that is already turned along the world's axes, and size it on its own.
+    pub(crate) fn lay_on(&self, position: &mut [f32; 3], scale: &mut [f32; 3]) {
+        for (axis, offset) in position.iter_mut().zip(self.offset) {
             *axis += offset;
         }
-        pose.rotation = self.rotated(pose.rotation);
-        (pose, self.scale.map(|axis| axis * pose.scale))
+        for (axis, factor) in scale.iter_mut().zip(self.scale) {
+            *axis *= factor;
+        }
     }
 }
 
@@ -775,7 +776,7 @@ pub struct ModelLook {
     /// fn squashed(look: thrum::ModelLook) -> bool { look.scale[1] < 1.0 }
     /// ```
     pub scale: [f32; 3],
-    /// Whether a frame function hid the model.
+    /// Whether a frame function hid the model, or something it is attached to.
     ///
     /// ```
     /// fn hidden(look: thrum::ModelLook) -> bool { look.hidden }

@@ -24,6 +24,9 @@ pub(super) struct OrderKey {
     layer: i32,
     sort: f64,
     frame_row: bool,
+    /// The row this one is drawn as part of, or itself, and how many attachments below it.
+    whole: u128,
+    depth: u32,
     identity: u128,
 }
 
@@ -37,6 +40,8 @@ impl OrderKey {
                     .expect("finite sprite sort values")
             })
             .then_with(|| self.frame_row.cmp(&other.frame_row))
+            .then_with(|| self.whole.cmp(&other.whole))
+            .then_with(|| self.depth.cmp(&other.depth))
             .then_with(|| self.identity.cmp(&other.identity))
     }
 }
@@ -127,6 +132,8 @@ pub(super) fn describe(
             layer: row.layer,
             sort,
             frame_row,
+            whole: identity,
+            depth: 0,
             identity,
         },
         centre,
@@ -259,6 +266,29 @@ impl SpriteSink<'_> {
     /// A slot without an admitted row in this publication is skipped and counted.
     pub fn allow_picture_transform(&mut self, slot: u32) {
         self.allow_picture(slot, PictureAllowance::Transform);
+    }
+
+    /// Order a row pushed in this extraction as part of another row's drawing. On its layer it
+    /// takes the sort value `sort` of that row, whose identity is `whole`, and is drawn over it
+    /// and over the parts of it at a smaller `depth`. Parts at one depth keep identity order.
+    /// A slot without an admitted row in this publication is skipped and counted.
+    pub fn draw_as_part(&mut self, slot: u32, whole: u128, sort: f64, depth: u32) {
+        let row = self
+            .world
+            .slots
+            .get_mut(slot as usize)
+            .and_then(Option::as_mut)
+            .filter(|row| row.revision == self.world.revision && sort.is_finite());
+        if let Some(row) = row {
+            row.ordered.key = OrderKey {
+                sort,
+                whole,
+                depth,
+                ..row.ordered.key
+            };
+        } else {
+            self.world.dropped = self.world.dropped.saturating_add(1);
+        }
     }
 
     fn allow_picture(&mut self, slot: u32, allowance: PictureAllowance) {

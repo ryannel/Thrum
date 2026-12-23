@@ -10,7 +10,10 @@ use crate::{
     Component, Entity, Error, Pose2d, Pose3d, Result, Transform2d, Transform3d,
     data::{FrameComponent, Stored, WritableComponent},
     entity::family::Tree,
-    frame::{EventCursor, FrameArgument, FrameContext},
+    frame::{
+        EventCursor, FrameArgument, FrameContext,
+        standing::{Jumped, Showing},
+    },
     physics::settle_written,
 };
 
@@ -770,8 +773,8 @@ macro_rules! tuples {
             fn bind_frame(page: &PublicationPage) -> Self::Columns {
                 ($($ty::bind_frame(page),)+)
             }
-            fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<Self::Owned> {
-                Some(($($ty::sample(context, handle, entity)?,)+))
+            fn sample(picture: &Sampled<'_>, handle: Handle, entity: Entity) -> Option<Self::Owned> {
+                Some(($($ty::sample(picture, handle, entity)?,)+))
             }
         }
         impl<$($ty: Filter),+> Filter for ($($ty,)+) {}
@@ -1063,9 +1066,17 @@ trait RuleReadProjection: RuleProjection {}
 impl<T: Component> RuleReadProjection for &T {}
 impl<T: Component> RuleReadProjection for Option<&T> {}
 
+/// The picture a frame function's query reads.
+struct Sampled<'a> {
+    page: &'a PublicationPage,
+    showing: Showing<'a>,
+    /// What jumped since the last picture.
+    jumped: Jumped<'a>,
+}
+
 trait ReadProjection: QueryData {
     fn bind_frame(page: &PublicationPage) -> Self::Columns;
-    fn sample(_: &FrameContext<'_>, _: Handle, _: Entity) -> Option<Self::Owned> {
+    fn sample(_: &Sampled<'_>, _: Handle, _: Entity) -> Option<Self::Owned> {
         Some(Self::Owned::default())
     }
 }
@@ -1076,8 +1087,8 @@ impl<T: FrameComponent> ReadProjection for &T {
             .expect("selected frame column")
     }
 
-    fn sample(context: &FrameContext<'_>, handle: Handle, _: Entity) -> Option<()> {
-        context.page.component::<Stored<T>>(handle).map(|_| ())
+    fn sample(picture: &Sampled<'_>, handle: Handle, _: Entity) -> Option<()> {
+        picture.page.component::<Stored<T>>(handle).map(|_| ())
     }
 }
 impl<T: FrameComponent> ReadProjection for Option<&T> {
@@ -1093,7 +1104,7 @@ impl ReadProjection for () {
 }
 
 macro_rules! screen_pose {
-    ($pose:ident, $transform:ident, $undressed:ident) => {
+    ($pose:ident, $transform:ident) => {
         impl QueryData for &$pose {
             type RowData = $pose;
             type Read<'a> = &'a $pose;
@@ -1135,21 +1146,18 @@ macro_rules! screen_pose {
         impl ReadProjection for &$pose {
             fn bind_frame(_: &PublicationPage) {}
 
-            fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<$pose> {
-                context.page.component::<Stored<$transform>>(handle)?;
-                let stage = context.stage();
-                let mut pose = stage.$undressed(entity, None).0;
-                pose.cut |= stage
-                    .family(entity)
-                    .any(|entity| context.pose_cuts.contains(&entity));
+            fn sample(picture: &Sampled<'_>, handle: Handle, entity: Entity) -> Option<$pose> {
+                let showing = picture.showing;
+                let mut pose = showing.place::<$transform>(handle, entity)?.pose;
+                pose.cut |= !showing.predicts::<$transform>(entity) && picture.jumped.has(entity);
                 Some(pose)
             }
         }
     };
 }
 
-screen_pose!(Pose2d, Transform2d, undressed2d);
-screen_pose!(Pose3d, Transform3d, undressed3d);
+screen_pose!(Pose2d, Transform2d);
+screen_pose!(Pose3d, Transform3d);
 
 fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
     let mut projection = Projection::default();
@@ -1165,12 +1173,18 @@ fn frame_rows<D: ReadProjection, F: Filter>(rows: &mut Rows<D::Owned>, context: 
     rows.child_rows.clear();
     let tree = &context.world.tree;
     let visibility = F::VISIBILITY.unwrap_or(1);
+    let looks = context.looks.borrow();
+    let picture = Sampled {
+        page: context.page,
+        showing: context.standing.showing(context.alpha, Some(&looks)),
+        jumped: context.standing.jumped(context.pose_cuts),
+    };
     context.page.visit_rows(|handle, stable, physical| {
         let entity = Entity(stable.0);
         let mask = if tree.is_disabled(entity) { 2 } else { 1 };
         if mask & visibility != 0
             && F::published(context.page, handle)
-            && let Some(data) = D::sample(context, handle, entity)
+            && let Some(data) = D::sample(&picture, handle, entity)
         {
             rows.rows.push(Row {
                 entity,

@@ -4,14 +4,15 @@
 //! picture shows them. The test screen and the play host both read that list.
 use std::{cell::RefCell, collections::HashMap, hash::BuildHasherDefault};
 
-use thrum_core::sim::PublicationPage;
+use thrum_core::{Handle, sim::PublicationPage};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
     light::LightIndex,
     look::{Color, IdentityHasher, Looks, Shown},
+    standing::Stood,
 };
-use crate::{Angle, Entity, Model, Num, Pose3d, Transform3d, data::Stored};
+use crate::{Angle, Entity, Model, Num, Transform3d, data::Stored};
 
 /// The radius of a light on an entity that shows no model, in metres.
 const BARE_BULB: f32 = 0.05;
@@ -233,8 +234,9 @@ pub(crate) struct LightScene3d<'a> {
     pub(crate) eye: [f32; 3],
     pub(crate) limit: usize,
     pub(crate) models: &'a super::model::ModelDressings,
-    /// The pose this picture shows for an entity's transform, or `None` for a disabled entity.
-    pub(crate) pose: &'a dyn Fn(Entity, Transform3d, Option<Transform3d>) -> Option<Pose3d>,
+    /// Where this picture shows an entity's model, or `None` for one that is disabled or has no
+    /// place.
+    pub(crate) place: &'a dyn Fn(Handle, Entity) -> Option<Stood<Transform3d>>,
 }
 
 impl ScreenLights3d {
@@ -252,21 +254,15 @@ impl ScreenLights3d {
                 continue;
             };
             let entity = Entity(id.0);
-            let (Some(light), Some(at)) = (
-                page.component::<Stored<Light3d>>(handle),
-                page.component::<Stored<Transform3d>>(handle),
-            ) else {
+            let Some(light) = page.component::<Stored<Light3d>>(handle) else {
                 continue;
             };
-            let previous = page
-                .previous_component::<Stored<Transform3d>>(handle)
-                .map(|at| at.0);
-            let Some(pose) = (scene.pose)(entity, at.0, previous) else {
+            let Some(stood) = (scene.place)(handle, entity) else {
                 continue;
             };
             let model = page.component::<Stored<Model>>(handle).map(|model| model.0);
             let dressing = self.dressing.get(&entity).copied();
-            if let Some(look) = shown(entity, &light.0, pose, model, scene.models, dressing) {
+            if let Some(look) = shown(entity, &light.0, stood, model, scene.models, dressing) {
                 self.lights.push(look);
             }
         }
@@ -298,7 +294,7 @@ impl ScreenLights3d {
 fn shown(
     entity: Entity,
     light: &Light3d,
-    pose: Pose3d,
+    stood: Stood<Transform3d>,
     model: Option<Model>,
     models: &super::model::ModelDressings,
     dressing: Option<Dressing>,
@@ -317,7 +313,11 @@ fn shown(
     if reach <= 0.0 || !reach.is_finite() || !lumens.is_finite() {
         return None;
     }
-    let (pose, scale) = own.place(pose);
+    let Stood {
+        pose,
+        scale,
+        hidden,
+    } = stood;
     let (mut at, mut bulb) = (pose.position, BARE_BULB);
     if let Some(model) = model {
         let size = model.size.f32();
@@ -330,7 +330,7 @@ fn shown(
     }
     // A hidden or spent light stays in the list when its model is one with it, so that the
     // model goes dark too.
-    let out = dressing.hidden || lumens <= 0.0;
+    let out = dressing.hidden || hidden || lumens <= 0.0;
     if out && !glow {
         return None;
     }
@@ -342,7 +342,7 @@ fn shown(
         entity,
         at,
         color,
-        lumens: if out || own.hides() { 0.0 } else { lumens },
+        lumens: if out { 0.0 } else { lumens },
         reach,
         toward: light
             .cone

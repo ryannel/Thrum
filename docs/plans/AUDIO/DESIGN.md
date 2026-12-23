@@ -276,8 +276,6 @@ would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run` or
   knee, distance curve and QOA's noise in quiet music first.
 - **The SDK reaches only the small form.** Buses, rooms, headphones, crowds and progressive music need `thrum-audio`
   directly. It can't stop a one-shot.
-- **A child's sound is placed by its own transform alone**, which is relative to its parent, so it is heard near the
-  world's origin (`Speaker::gather_entities`).
 - **A play is muffled as it starts and stays so**, since only loops ask the level again. Rooms, headphones and Doppler
   apply to emitters.
 - **There is no echo outdoors.** Settled for when it is built: one echo for the place, described by the game

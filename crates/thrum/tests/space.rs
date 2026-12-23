@@ -383,3 +383,96 @@ fn failed_layer_rebuild_does_not_leak_positions_into_a_retry() -> Result {
     })?;
     Ok(())
 }
+
+/// What a rule asks a `Space2d` about the part of a car that drives into a wall.
+#[derive(Resource, Default)]
+struct Part2d {
+    here: bool,
+    at_local: bool,
+    delta: Num,
+    wall: Option<Entity>,
+    reached: Option<Entity>,
+}
+
+const PARTS: Layer = Layer::new("parts");
+
+#[derive(Component)]
+struct Car;
+#[derive(Component)]
+struct Bumper;
+
+fn drive_car(mut cars: Query<'_, &mut Transform2d, With<Car>>) {
+    for at in &mut cars {
+        at.position.x += num(4.0);
+    }
+}
+
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
+fn ask(space: Space2d<'_>, bumpers: Query<'_, Entity, With<Bumper>>, mut seen: ResMut<'_, Part2d>) {
+    let bumper = bumpers.iter().next().expect("a bumper");
+    let count = |at: Vec2| space.within(at, 0.1).on(PARTS).any();
+    seen.here = count(vec2(14, 2));
+    seen.at_local = count(vec2(1, 0));
+    seen.delta = space.motion_of(bumper).delta().x;
+    seen.wall = space
+        .motion_of(bumper)
+        .sweep()
+        .on(Layer::new("walls"))
+        .first_hit()
+        .and_then(|hit| hit.entity);
+    seen.reached = space
+        .ray(vec2(14, 10), vec2(14, 0))
+        .on(PARTS)
+        .first_hit()
+        .and_then(|hit| hit.entity);
+}
+
+// A collider on a child is where the child stands, also in the tick its parent moves it: found
+// there, swept from where its parent had it, and met there by what crosses its way.
+#[test]
+fn a_part_s_collider_goes_where_its_parents_take_it() {
+    let mut game = Game::new("parts")
+        .resource(Part2d::default())
+        .scene(|scene: &mut Scene| scene.rules((drive_car, ask)))
+        .test()
+        .expect("the game starts");
+    let car = game
+        .spawn((
+            Transform2d::at(10, 0).turned(Angle::degrees(90)).scaled(2),
+            Car,
+        ))
+        .expect("a car");
+    let bumper = game
+        .spawn((
+            Transform2d::ORIGIN,
+            Collider2d::circle(0.25).on(PARTS),
+            Bumper,
+        ))
+        .expect("a bumper");
+    let wall = game
+        .spawn((
+            Transform2d::at(12, 2),
+            Collider2d::rect(0.2, 2).on(Layer::new("walls")),
+        ))
+        .expect("a wall");
+    game.run(move |mut entities: Entities<'_>| {
+        entities
+            .attach(bumper)
+            .to(car)
+            .keep_local(Transform2d::at(1, 0));
+    })
+    .expect("attached");
+    game.step().expect("a tick");
+    let seen = game.resource::<Part2d>().expect("what was seen");
+    assert_eq!((seen.here, seen.at_local), (true, false));
+    assert!(
+        (seen.delta - num(4.0)).abs() < num(0.001),
+        "{:?}",
+        seen.delta
+    );
+    assert_eq!(seen.wall, Some(wall));
+    assert_eq!(seen.reached, Some(bumper));
+}
