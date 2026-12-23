@@ -39,9 +39,14 @@ mod draw;
 mod drawn;
 #[cfg(feature = "fault-probe")]
 mod fault;
+mod instances;
 mod lease;
 #[cfg(feature = "fault-probe")]
 pub use fault::{FaultProbe, LoaderDrain};
+pub use instances::{
+    InstanceClip, InstanceLook, InstancePose, InstanceStats, InstancedModel, ModelInstance,
+    ModelInstances,
+};
 mod load;
 mod lod;
 mod material;
@@ -442,6 +447,8 @@ pub struct CookedConfig {
     pub ground_layout: Vec<ground::GroundLayout>,
     /// Portable drawn skins sharing this resident publication.
     pub skinned: Vec<SkinnedPlacement>,
+    /// Models that a list places afresh for every frame. Its models load with this publication.
+    pub instances: Option<ModelInstances>,
     /// Skinning path requested for near and mid skinned placements.
     pub skinning: SkinningRequest,
     /// Measure main-view skin drawing at a render pass boundary on a diagnostic run.
@@ -502,6 +509,7 @@ impl CookedConfig {
             mesh_lods: Vec::new(),
             ground_layout: Vec::new(),
             skinned: Vec::new(),
+            instances: None,
             skinning: SkinningRequest::Auto,
             isolate_skin_draw: false,
             volume: None,
@@ -746,6 +754,8 @@ impl PlacementProducts {
 pub struct CookedStats {
     /// Animation work recorded by the latest submitted frame.
     pub animation: AnimationStats,
+    /// What the latest submitted frame drew from [`CookedConfig::instances`].
+    pub instances: Option<InstanceStats>,
     /// Number of individual cooked mesh structures encoded in submitted frames on this surface.
     #[cfg(feature = "draw-probe")]
     pub submitted_ray_builds: usize,
@@ -1204,6 +1214,9 @@ impl Live {
     /// The material replacement this frame draws instead of the accepted mesh pipeline.
     fn sample_skins(&mut self, frame: &ContributionFrame) {
         self.animation = self.drawn().map_or_else(AnimationStats::default, |bound| {
+            if let Some(instances) = &bound.instances {
+                instances.upload(self.draw_pipelines(), frame, &self.secondary_views);
+            }
             self.draw_pipelines()
                 .sample_skins(bound, frame, &self.secondary_views)
         });
@@ -1374,6 +1387,12 @@ impl CookedAssets {
     /// Refuses invalid placement transforms and detail normal settings, naming the placement,
     /// the cause and the fix.
     pub fn new(mut config: CookedConfig) -> Result<Self, PlacementError> {
+        if let Some(list) = &config.instances {
+            // They come last: a list finds its models from the end.
+            let (meshes, skins) = list.residents();
+            config.meshes.extend(meshes);
+            config.skinned.extend(skins);
+        }
         for (index, placement) in config.meshes.iter().enumerate() {
             placement.check(index)?;
             if let Some(batch) = &placement.foliage {
@@ -1975,9 +1994,14 @@ impl CookedAssets {
             let skin_draws = live.draw_pipelines().skin.as_ref().map_or(0, |skin| {
                 skin.draw_shadow(&bound.skins, pass, None, cascade)
             });
+            let copies = bound
+                .instances
+                .as_ref()
+                .map_or(0, |copies| copies.draw_shadow(None, cascade, pass));
             live.skin_main_shadow_draws
                 .set(live.skin_main_shadow_draws.get() + skin_draws);
-            let draws = live.draw_pipelines().draw_shadow(bound, pass, cascade) + skin_draws;
+            let draws =
+                live.draw_pipelines().draw_shadow(bound, pass, cascade) + skin_draws + copies;
             live.main_shadow_drew.set(draws > 0);
             #[cfg(not(feature = "draw-probe"))]
             let _ = draws;
@@ -2080,6 +2104,9 @@ impl SceneContribution for CookedAssets {
                 live.skin_secondary_draws
                     .set(live.skin_secondary_draws.get() + draws);
             }
+            if let Some(copies) = &bound.instances {
+                copies.draw(instances::Camera::Secondary(index), pass);
+            }
             live.draw_pipelines().end_view_pass(bound, pass, index);
         }
     }
@@ -2099,6 +2126,9 @@ impl SceneContribution for CookedAssets {
                 let draws = skin.draw_shadow(&bound.skins, pass, Some(index), Some(cascade));
                 live.skin_secondary_shadow_draws
                     .set(live.skin_secondary_shadow_draws.get() + draws);
+            }
+            if let Some(copies) = &bound.instances {
+                copies.draw_shadow(Some(index), Some(cascade), pass);
             }
         }
     }
@@ -2457,6 +2487,10 @@ impl SceneContribution for CookedAssets {
             );
             live.skin_main_draws
                 .set(live.skin_main_draws.get() + skin_draws);
+            if let Some(copies) = &bound.instances {
+                let dry = live.draw_pipelines().draws_dry();
+                copies.draw(instances::Camera::Main { dry }, pass);
+            }
             live.draw_pipelines().end_scene_pass(bound, pass);
         }
     }
@@ -2508,6 +2542,9 @@ impl SceneContribution for CookedAssets {
             if let Some(skin) = &live.draw_pipelines().skin {
                 skin.draw_receiver(&bound.skins, pass);
             }
+            if let Some(copies) = &bound.instances {
+                copies.draw(instances::Camera::Receiver, pass);
+            }
             live.draw_pipelines().end_scene_pass(bound, pass);
         }
     }
@@ -2518,6 +2555,12 @@ impl SceneContribution for CookedAssets {
             .skins
             .iter()
             .filter_map(|skin| skin.caster.get())
+            .chain(
+                bound
+                    .instances
+                    .as_ref()
+                    .and_then(|copies| copies.shadow_bounds()),
+            )
             .fold(bound.shadow_bounds, |all, next| {
                 Some(all.map_or(next, |all| all.union(next)))
             })
@@ -2560,6 +2603,9 @@ impl SceneContribution for CookedAssets {
             for skin in &bound.skins {
                 skin.submitted(history_advanced);
             }
+            if let Some(copies) = &bound.instances {
+                copies.submitted(history_advanced);
+            }
         }
         let Some(tentative) = live.tentative.take() else {
             return;
@@ -2578,6 +2624,7 @@ impl SceneContribution for CookedAssets {
             animation.main_shadow_draws = live.skin_main_shadow_draws.get();
             animation.secondary_shadow_draws = live.skin_secondary_shadow_draws.get();
             stats.animation = animation;
+            stats.instances = self.config.instances.as_ref().map(ModelInstances::stats);
             stats.last_frame_history = tentative.history;
             stats.mesh_lod_history_upload_bytes = tentative.lod_history_upload_bytes;
             stats.mesh_lods.clear();

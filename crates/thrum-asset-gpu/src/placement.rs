@@ -91,6 +91,8 @@ pub struct MeshPlacement {
     pub casts_shadows: bool,
     /// The model's own materials draw it, rather than `texture` and `material` alone.
     pub(crate) own_materials: bool,
+    /// It only makes a model resident for [`crate::ModelInstances`], and stands nowhere itself.
+    pub(crate) instanced: bool,
     pub(crate) foliage: Option<crate::FoliageBatch>,
     pub(crate) foliage_detail: Option<crate::FoliageDetailBand>,
     pub(crate) foliage_crossover_px: Option<f32>,
@@ -142,6 +144,7 @@ impl MeshPlacement {
             rest_on_ground: false,
             casts_shadows: true,
             own_materials: false,
+            instanced: false,
             foliage: None,
             foliage_detail: None,
             foliage_crossover_px: None,

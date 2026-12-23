@@ -1,0 +1,264 @@
+//! Models placed afresh for every picture: any number of copies, each with its own place, look
+//! and pose, in one draw for each part of a model.
+//!
+//! A [`MeshPlacement`] stands where its configuration put it. [`ModelInstances`] is a list that
+//! the owner of the scene replaces whenever it likes, and the next frame shows exactly that list.
+//! The models themselves load, stream and reload with the rest of the cooked publication.
+//!
+//! Nothing outside [`ModelInstances::new`] names the code that draws the list, so a program that
+//! never makes one links none of it.
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use thrum_render::contribution::{
+    ContributionFrame, RayInstances, SceneSurface, SecondaryShadowCascade, SecondaryViewFrame,
+    ShadowBounds,
+};
+
+use crate::load::ResidentSet;
+use crate::{MeshPlacement, SkinnedPlacement};
+
+mod draw;
+
+/// One model that instances may show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstancedModel {
+    /// Manifest name of the model, as [`MeshPlacement::model`] takes it.
+    pub name: String,
+    /// The names of its clips. A model without any stands still.
+    pub clips: Vec<String>,
+}
+
+/// One copy of a model in the next picture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ModelInstance {
+    /// Index into the models the list was made with.
+    pub model: usize,
+    /// What this copy is from one picture to the next. No two copies in a list share a key.
+    pub key: u64,
+    /// Changes when the copy with this key jumps or is a new thing: it then has no motion.
+    pub life: u64,
+    /// Column-major object-to-world transform. Each axis may have its own scale.
+    pub transform: [[f32; 4]; 4],
+    /// What it wears.
+    pub look: InstanceLook,
+    /// The pose of a model with clips, or `None` as it rests.
+    pub pose: Option<InstancePose>,
+    /// Whether it casts the Sun's shadow.
+    pub casts_shadows: bool,
+}
+
+/// What one copy of a model wears.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum InstanceLook {
+    /// The model's own materials, their colours multiplied by a linear tint.
+    Own([f32; 3]),
+    /// One plain material over the whole model, which keeps its relief and its cut-outs.
+    Painted {
+        /// Linear colour.
+        colour: [f32; 3],
+        /// Roughness, 0–1.
+        roughness: f32,
+        /// Metalness, 0–1.
+        metalness: f32,
+        /// Linear light it gives off, where one is the luminance shown as white.
+        glow: [f32; 3],
+    },
+}
+
+/// A moment of one clip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InstanceClip {
+    /// Index into the model's clips.
+    pub clip: usize,
+    /// Seconds since the clip began. A looping clip comes round again; another holds its end.
+    pub seconds: f32,
+    /// Whether the clip starts again at its end.
+    pub looping: bool,
+}
+
+/// The pose of one copy: a clip, and the clip it blends out of.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct InstancePose {
+    /// The clip that plays.
+    pub to: InstanceClip,
+    /// The clip before it, while the two blend.
+    pub from: Option<InstanceClip>,
+    /// How much of `to` shows, 0–1.
+    pub blend: f32,
+}
+
+/// What the last submitted frame drew from a list.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InstanceStats {
+    /// Copies in the list whose model is resident.
+    pub shown: usize,
+    /// Copies the main camera could see.
+    pub in_view: usize,
+    /// Draw calls of the main camera's shaded pass.
+    pub main_draws: usize,
+    /// Draw calls of every pass.
+    pub draws: usize,
+    /// Distinct poses sampled.
+    pub poses: usize,
+}
+
+pub(crate) struct Shared {
+    list: Mutex<Arc<Vec<ModelInstance>>>,
+    stats: Mutex<InstanceStats>,
+}
+
+type Open = fn(&SceneSurface<'_>, &crate::material::Target) -> Box<dyn Stage>;
+
+/// The list of models one scene shows. Clones share it: keep one to write and give the other to
+/// [`crate::CookedConfig::instances`].
+#[derive(Clone)]
+pub struct ModelInstances {
+    models: Arc<[InstancedModel]>,
+    shared: Arc<Shared>,
+    open: Open,
+}
+
+impl std::fmt::Debug for ModelInstances {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModelInstances")
+            .field("models", &self.models)
+            .finish_non_exhaustive()
+    }
+}
+
+impl ModelInstances {
+    /// An empty list of copies of `models`.
+    ///
+    /// ```
+    /// use thrum_asset_gpu::{CookedConfig, InstancedModel, ModelInstances};
+    ///
+    /// let props = ModelInstances::new(vec![InstancedModel {
+    ///     name: "props/crate".into(),
+    ///     clips: Vec::new(),
+    /// }]);
+    /// let mut config = CookedConfig::new(std::path::PathBuf::from("store"), Vec::new());
+    /// config.instances = Some(props.clone());
+    /// props.show(Vec::new());
+    /// ```
+    #[must_use]
+    pub fn new(models: Vec<InstancedModel>) -> Self {
+        Self {
+            models: models.into(),
+            shared: Arc::new(Shared {
+                list: Mutex::default(),
+                stats: Mutex::default(),
+            }),
+            open: draw::open,
+        }
+    }
+
+    /// The models a [`ModelInstance::model`] indexes.
+    #[must_use]
+    pub fn models(&self) -> &[InstancedModel] {
+        &self.models
+    }
+
+    /// Show exactly these copies from the next frame on. The list that was shown is returned
+    /// empty when nothing holds it any more, to be filled again.
+    pub fn show(&self, list: Vec<ModelInstance>) -> Vec<ModelInstance> {
+        let mut shown = self
+            .shared
+            .list
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let old = std::mem::replace(&mut *shown, Arc::new(list));
+        let mut old = Arc::try_unwrap(old).unwrap_or_default();
+        old.clear();
+        old
+    }
+
+    /// What the last submitted frame drew.
+    #[must_use]
+    pub fn stats(&self) -> InstanceStats {
+        *self
+            .shared
+            .stats
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The placements that make the models resident, still ones and then moving ones.
+    pub(crate) fn residents(&self) -> (Vec<MeshPlacement>, Vec<SkinnedPlacement>) {
+        let still = |name: String| {
+            let mut model = MeshPlacement::model(name);
+            model.instanced = true;
+            model
+        };
+        let meshes = self.models.iter().map(|model| still(model.name.clone()));
+        let skins = self.moving().map(|(_, model)| {
+            let name = &model.name;
+            let mut clips = model.clips.iter().map(|clip| format!("{name}#clip.{clip}"));
+            let first = clips.next().unwrap_or_default();
+            SkinnedPlacement::new(
+                still(format!("{name}#skin")),
+                format!("{name}#skeleton"),
+                first,
+            )
+            .with_clips(clips)
+        });
+        (meshes.collect(), skins.collect())
+    }
+
+    /// The models with clips, in the order of their skins.
+    fn moving(&self) -> impl Iterator<Item = (usize, &InstancedModel)> {
+        self.models
+            .iter()
+            .enumerate()
+            .filter(|(_, model)| !model.clips.is_empty())
+    }
+
+    pub(crate) fn stage(
+        &self,
+        surface: &SceneSurface<'_>,
+        target: &crate::material::Target,
+    ) -> Box<dyn Stage> {
+        (self.open)(surface, target)
+    }
+}
+
+/// The pipelines that draw a list on one scene surface.
+pub(crate) trait Stage: wgpu::WasmNotSend {
+    /// Bind a resident set whose instanced meshes and skins start at these indices.
+    fn bind(
+        &self,
+        draw: &crate::draw::Pipelines,
+        set: &ResidentSet,
+        list: &ModelInstances,
+    ) -> Box<dyn BoundInstances>;
+}
+
+/// Which camera a shaded pass draws for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Camera {
+    Main { dry: bool },
+    Receiver,
+    Secondary(usize),
+}
+
+/// A list bound to the models of one resident set.
+pub(crate) trait BoundInstances: wgpu::WasmNotSend {
+    /// Take the list as it stands and stage what this frame reads of it.
+    fn upload(
+        &self,
+        draw: &crate::draw::Pipelines,
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+    );
+    fn draw(&self, camera: Camera, pass: &mut wgpu::RenderPass<'_>);
+    /// Draw the casters of the main scene or of secondary view `index`, and count the draws.
+    fn draw_shadow(
+        &self,
+        index: Option<usize>,
+        cascade: Option<SecondaryShadowCascade>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> usize;
+    fn shadow_bounds(&self) -> Option<ShadowBounds>;
+    fn ray_instances(&self, instances: &mut RayInstances<'_>);
+    fn submitted(&self, history_advanced: bool);
+}

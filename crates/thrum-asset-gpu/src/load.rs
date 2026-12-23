@@ -32,7 +32,7 @@ use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
 mod model;
 mod placement;
 
-pub(crate) use model::ResidentModel;
+pub(crate) use model::{ResidentMaterial, ResidentModel};
 use placement::{DetailUpload, OpenedLook, OpenedPlacement};
 
 /// Product bytes from a mapped store or a fetched generation.
@@ -1319,7 +1319,11 @@ impl Loader {
                 .and_then(|table| {
                     self.open_model(
                         source,
-                        &geometry.mesh,
+                        // A moving model's skin shares the maps of its still mesh.
+                        geometry
+                            .mesh
+                            .strip_suffix("#skin")
+                            .unwrap_or(&geometry.mesh),
                         &table,
                         skin.submeshes(),
                         [skin.indices().len(), 0],
