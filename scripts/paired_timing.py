@@ -309,6 +309,9 @@ def check_report(report, walk, hour):
         'its limits': 'how steadily frames reach a display' in report['limits'],
         'the Sun': report['sun_hour'] == hour,
     }
+    if hour is not None and walk != 'river':
+        drawn = [float(version['settings']['Sun hour']) for version in report['versions']]
+        wanted['the asked hour in both programs'] = all(abs(value - hour) < 0.1 for value in drawn)
     for version in report['versions']:
         name = version['name']
         wanted |= {f"{name}'s build": bool(version['build']), f"{name}'s settings": bool(version['settings']),
@@ -382,7 +385,7 @@ def prove(args):
     while waiting:
         attempt += 1
         unjudged = []
-        for case in waiting:
+        for index, case in enumerate(waiting):
             walk, recipe, run = case
             left = args.limit - (time.monotonic() - begun)
             # A run can't be cut short, so none starts that would not finish in the time left.
@@ -394,13 +397,15 @@ def prove(args):
             folder = work / f'{walk}-{recipe}-{run.replace(" ", "-")}-{attempt}'
             versions = [launcher(names[id(version)], version, walk, recipe, {}, folder)
                         for version in (first, *(seconds[kind] for kind in kinds))]
-            # Two launches share out the forest's 251 frames, so that the whole proof fits its limit.
-            shares = 2 if walk == 'forest' else 1
+            # Every run may use its part of the time left, and stops sooner once the first version's own
+            # copy shows that it can resolve the added work. The rest then goes to the runs after it.
+            seconds_each = left / (len(waiting) - index)
             # The river's frame takes about 40 ms at the usual size, and other work on the GPU
             # disturbs a long frame more, so the proof draws it at half that size.
             sized = argparse.Namespace(**{**vars(args), 'output': args.output if walk == 'forest' else [1280, 720]})
             started = time.monotonic()
-            run_pairs(driver, make_plan(versions, walk, sized, args.seconds, shares), folder)
+            # Two launches share out the frames, so a run can stop after two short ones.
+            run_pairs(driver, make_plan(versions, walk, sized, seconds_each, 2), folder)
             longest[walk, run] = max(longest.get((walk, run), 0), time.monotonic() - started)
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
@@ -454,8 +459,6 @@ def main():
     timed.add_argument('--seconds', type=float, default=300, help='longest time to take turns (300)')
     proof = actions.add_parser('prove', help='show on the GPU that a known millisecond is found')
     proof.add_argument('--limit', type=float, default=27 * 60, help='seconds for the whole proof, builds included')
-    proof.add_argument('--seconds', type=float, default=0,
-                       help='longest time for one run, which takes two rounds of launches at least (0)')
     short = actions.add_parser('walks', help='run each named walk once')
     for action in (proof, short):
         action.add_argument('--target', choices=['mac-metal'], required=True)
@@ -465,8 +468,9 @@ def main():
                             help='output size (2560x1440)')
         action.add_argument('--scale', type=int, default=50,
                             help='drawn size as a percentage of the output on each axis (50)')
-        action.add_argument('--resolve', type=float, default=0.5,
-                            help='stop once a gap of this many milliseconds can be resolved (0.5)')
+        # The proof asks for more, because a gap of one millisecond has an interval of its own.
+        action.add_argument('--resolve', type=float, default=0.3 if action is proof else 0.5,
+                            help='stop once a gap of this many milliseconds can be resolved (%(default)s)')
     args = parser.parse_args()
     if args.action != 'time':
         (EVIDENCE / 'reports').mkdir(parents=True, exist_ok=True)

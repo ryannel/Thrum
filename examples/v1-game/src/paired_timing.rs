@@ -156,6 +156,8 @@ pub async fn prepare(
         let hz = thrum_core::ClockConfig::default().tick_hz.get();
         let route = CameraRoute::parse_long_capture(&text, camera, hz)
             .map_err(|error| error.to_string())?;
+        // The route sets the Sun when it starts. Setting it now settles the frames before that too.
+        crate::host::set_time_of_day(&mut host, route.solar_hours / 24.0)?;
         Some(route)
     } else {
         crate::host::set_time_of_day(&mut host, sun_hour.unwrap_or(FOREST_HOUR) / 24.0)?;
