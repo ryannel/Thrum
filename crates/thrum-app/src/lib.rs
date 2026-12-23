@@ -40,6 +40,8 @@ mod ios_lease;
 #[cfg(live_shaders)]
 mod engine_shaders;
 pub mod frame;
+#[cfg(feature = "dev-link")]
+pub mod frame_costs;
 mod game;
 #[cfg(all(feature = "gamepad", target_os = "macos"))]
 pub mod gamepad;
@@ -51,6 +53,8 @@ mod interface;
 #[cfg(target_os = "ios")]
 pub mod ios;
 mod key;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+pub mod link;
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 mod next_picture;
 #[cfg(target_os = "macos")]

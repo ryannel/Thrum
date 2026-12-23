@@ -1,0 +1,163 @@
+//! What an engine scene is asked, and what it says it cannot answer.
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+use super::Refused;
+
+/// The requests of the link that an engine scene answers.
+#[derive(Debug, Deserialize, PartialEq)]
+#[serde(tag = "request", rename_all = "snake_case")]
+pub(super) enum Request {
+    Status,
+    Settings,
+    SetSetting {
+        key: String,
+        value: Value,
+    },
+    Pause,
+    Resume,
+    Step {
+        ticks: u32,
+    },
+    Picture {
+        /// Ticks to step before the frame the picture shows.
+        #[serde(default)]
+        step: u32,
+    },
+    FrameCosts {
+        #[serde(default)]
+        operation: Operation,
+        /// Whether armed pictures ask for GPU timestamps.
+        #[serde(default = "yes")]
+        gpu: bool,
+        #[serde(default)]
+        session: Option<u64>,
+        #[serde(default)]
+        submission: Option<u64>,
+    },
+    Pixel {
+        x: u32,
+        y: u32,
+        /// Draw the scene without one part at a time as well.
+        #[serde(default = "yes")]
+        parts: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum Operation {
+    Start,
+    Stop,
+    #[default]
+    Read,
+}
+
+fn yes() -> bool {
+    true
+}
+
+const NO_WORLD: &str = "an engine scene has no entities, components or resources: its picture \
+                        follows its settings and its clock. Use `settings`, `time` and `picture`";
+const NO_HISTORY: &str = "an engine scene keeps no past to go back to. Stop it and start it again, \
+                          then step to the tick you want";
+const NO_PLAYER: &str = "an engine scene has no player to press anything. Change its settings";
+const NO_MATCH: &str = "an engine scene is not a match";
+
+/// Why a scene has no answer to a request that a game does.
+fn unanswered(request: &str) -> Option<&'static str> {
+    Some(match request {
+        "catalog" | "census" | "entities" | "entity" | "resource" | "set_component"
+        | "set_resource" | "spawn" | "despawn" | "watch_entity" | "watch_profile" | "stop" => {
+            NO_WORLD
+        }
+        "mark" | "rewind" => NO_HISTORY,
+        "input" => NO_PLAYER,
+        "network" | "set_network" => NO_MATCH,
+        _ if request.starts_with("trace_") => NO_HISTORY,
+        _ => return None,
+    })
+}
+
+impl Request {
+    pub(super) fn read(fields: Map<String, Value>) -> Result<Self, Refused> {
+        if let Some(reason) = fields
+            .get("request")
+            .and_then(Value::as_str)
+            .and_then(unanswered)
+        {
+            return Err(Refused::new("not-in-a-scene", reason));
+        }
+        Self::deserialize(Value::Object(fields)).map_err(|error| {
+            Refused::new("invalid-request", format!("invalid dev request: {error}"))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Operation, Request};
+    use serde_json::{Value, json};
+
+    fn read(request: Value) -> Result<Request, (&'static str, String)> {
+        let Value::Object(fields) = request else {
+            panic!("a request is an object");
+        };
+        Request::read(fields).map_err(|refused| (refused.code, refused.message))
+    }
+
+    #[test]
+    fn a_scene_reads_the_requests_it_answers() {
+        assert_eq!(read(json!({"request": "status"})), Ok(Request::Status));
+        assert_eq!(
+            read(json!({"request": "picture"})),
+            Ok(Request::Picture { step: 0 })
+        );
+        assert_eq!(
+            read(json!({"request": "set_setting", "key": "sun.elevation", "value": 8})),
+            Ok(Request::SetSetting {
+                key: "sun.elevation".into(),
+                value: json!(8),
+            })
+        );
+        assert_eq!(
+            read(json!({"request": "frame_costs", "session": 1, "submission": 4})),
+            Ok(Request::FrameCosts {
+                operation: Operation::Read,
+                gpu: true,
+                session: Some(1),
+                submission: Some(4),
+            })
+        );
+        assert_eq!(
+            read(json!({"request": "pixel", "x": 3, "y": 4, "parts": false})),
+            Ok(Request::Pixel {
+                x: 3,
+                y: 4,
+                parts: false,
+            })
+        );
+    }
+
+    #[test]
+    fn what_a_scene_cannot_answer_says_why() {
+        for (request, reason) in [
+            ("entities", "no entities"),
+            ("set_resource", "no entities"),
+            ("rewind", "keeps no past"),
+            ("trace_range", "keeps no past"),
+            ("input", "no player"),
+            ("network", "not a match"),
+        ] {
+            let (code, message) = read(json!({"request": request})).unwrap_err();
+            assert_eq!(code, "not-in-a-scene", "{request}");
+            assert!(message.contains(reason), "{request}: {message}");
+        }
+        let (code, message) = read(json!({"request": "step"})).unwrap_err();
+        assert_eq!(code, "invalid-request");
+        assert!(message.contains("ticks"), "{message}");
+        let (code, _) = read(json!({"request": "dance"})).unwrap_err();
+        assert_eq!(code, "invalid-request");
+    }
+}

@@ -51,6 +51,8 @@ pub use thrum_render::synthetic::SyntheticPointLight as PointLight;
 mod browser;
 #[cfg(any(test, target_os = "macos"))]
 mod capture;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+mod linked;
 #[cfg(target_os = "macos")]
 pub use capture::{HeadlessDeviceError, headless_device, headless_device_for};
 #[cfg(target_os = "macos")]
@@ -2354,6 +2356,11 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
             game
         })
     };
+    #[cfg(feature = "dev-link")]
+    if let Some(address) = crate::link::address() {
+        linked::run(&config, named, &address);
+        return;
+    }
     match std::env::var_os(CAPTURE_VARIABLE) {
         Some(path) => {
             let path = std::path::Path::new(&path);

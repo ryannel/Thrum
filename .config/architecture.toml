@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -359,6 +359,12 @@ manifest = "crates/thrum-controls/Cargo.toml"
 # G6 typed demo controls: one model, AppKit and DOM views; no game schema, no I/O.
 allowed_workspace_dependencies = []
 
+[packages.thrum-link]
+manifest = "crates/thrum-link/Cargo.toml"
+# The development link's framing, shared by the SDK's `dev` feature and the shell's `dev-link`. No engine types;
+# a shipped build does not depend on it.
+allowed_workspace_dependencies = []
+
 [packages.thrum-app]
 manifest = "crates/thrum-app/Cargo.toml"
 # G6 native macOS shell: window, Metal device recipe, display link, render owner, pause,
@@ -369,7 +375,7 @@ manifest = "crates/thrum-app/Cargo.toml"
 # step. Generic over a game's runtime; it names no game types and no content package. Its sky kit draws cooked meshes through
 # thrum-asset-gpu and the verified G5 browser client (the engine's shipping residency path), so a creator's scene needs no
 # status or store plumbing of its own.
-allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-render", "thrum-test-support", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-link", "thrum-render", "thrum-test-support", "thrum-ui"]
 
 [packages.thrum-asset]
 manifest = "crates/thrum-asset/Cargo.toml"

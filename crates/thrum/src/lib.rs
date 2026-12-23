@@ -29,7 +29,7 @@ pub use save::{Keep, Kept, Loaded, Restored, SaveStatus, SaveType, Saves, Saving
 mod scene;
 mod settings;
 mod sound;
-/// What one submitted 2D frame cost, for the dev link's `frame_costs` request.
+/// What one submitted frame cost, for the dev link's `frame_costs` request.
 #[cfg(feature = "dev")]
 #[doc(hidden)]
 pub use dev::costs as __frame_costs;

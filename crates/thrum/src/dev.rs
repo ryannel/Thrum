@@ -146,9 +146,9 @@ pub(crate) enum WorldEdit {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-use std::time::Instant;
+pub(crate) use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
-use web_time::Instant;
+pub(crate) use web_time::Instant;
 
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering::Relaxed};
 
@@ -330,7 +330,7 @@ impl LinkedAction {
     }
 }
 
-pub mod costs;
+pub use thrum_link::costs;
 mod wire;
 pub(crate) use wire::VERSION;
 

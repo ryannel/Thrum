@@ -1082,10 +1082,12 @@ impl Game for Hosted {
                     submission,
                     game.digest(),
                     mail.call.take(),
-                    frame_costs::declared(host),
+                    thrum_app::frame_costs::declared(host),
                     mail.sheets(),
                     frame_costs::row_storage(host),
                     source.picture.as_ref().map(|picture| picture.view),
+                    game.is_3d()
+                        .then(|| thrum_app::frame_costs::scene(host, &game.look.drawn())),
                 );
                 let link = game.dev_link.as_mut().expect("attached tool");
                 link.costs.bind(bound);

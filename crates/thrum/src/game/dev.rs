@@ -306,7 +306,15 @@ impl TestGame {
                         "name the session and submission of a picture taken after starting frame costs",
                     ));
                 };
-                link.costs.report(session, submission)
+                let started = dev::Instant::now();
+                let mut report = link
+                    .costs
+                    .report(session, submission)
+                    .map_err(|error| Error::invalid("frame costs", error.to_string()))?;
+                report["observer"]["report_ns"] = u64::try_from(started.elapsed().as_nanos())
+                    .unwrap_or(u64::MAX)
+                    .into();
+                Ok(report)
             }
         }
     }

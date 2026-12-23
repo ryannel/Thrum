@@ -366,7 +366,7 @@ pub(super) fn write_png(path: &Path, extent: [u32; 2], pixels: &[u8]) -> Result<
     clippy::print_stderr,
     reason = "parameter diagnostics are for the person editing the file"
 )]
-fn apply_params(name: &str, game: &mut SkyGame) -> Result<(), String> {
+pub(super) fn apply_params(name: &str, game: &mut SkyGame) -> Result<(), String> {
     let Some(path) = std::env::var_os("THRUM_PARAMS").map(PathBuf::from) else {
         return Ok(());
     };

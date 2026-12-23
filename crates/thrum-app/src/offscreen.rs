@@ -23,6 +23,8 @@ use thrum_render::{
 use crate::{Game, GameError, Gpu, WorldLink, game::apply_frame_edits};
 
 pub mod clock;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+pub mod pixel;
 pub mod thread_policy;
 pub use crate::capture_writer as writer;
 
@@ -324,6 +326,24 @@ impl<G: Game> Offscreen<G> {
         })
     }
 
+    /// Pixels across and down of the output.
+    #[must_use]
+    pub fn extent(&self) -> [u32; 2] {
+        self.extent
+    }
+
+    /// The files the game reads again when they are saved.
+    #[must_use]
+    pub fn reload_files(&self) -> Vec<std::path::PathBuf> {
+        self.game.reload_files()
+    }
+
+    /// Read the game's own files again, as the window does when one is saved. The next frames show
+    /// what became of them.
+    pub fn reload(&mut self) {
+        self.game.reload();
+    }
+
     /// The same monotonic origin supplied to the game's world lane.
     pub fn origin(&self) -> Instant {
         self.origin
@@ -388,7 +408,8 @@ impl<G: Game> Offscreen<G> {
         self.apply_controls()
     }
 
-    /// Apply one typed panel edit through the game's normal semantic handler.
+    /// Apply one typed panel edit through the game's normal semantic handler. A number is in the
+    /// control's display units, as a person enters it.
     /// # Errors
     /// Refuses an unknown key, an invalid value or a lifecycle acknowledgement timeout.
     pub fn edit_control(
@@ -398,9 +419,11 @@ impl<G: Game> Offscreen<G> {
     ) -> Result<bool, OffscreenError> {
         let controls = self.game.controls_mut();
         let id = controls.lookup(key).map_err(OffscreenError::Parameters)?;
-        let changed = controls
-            .edit_value(id, value)
-            .map_err(OffscreenError::Parameters)?;
+        let changed = match value {
+            thrum_controls::Value::Number(number) => controls.edit_display(id, number.into()),
+            value => controls.edit_value(id, value),
+        }
+        .map_err(OffscreenError::Parameters)?;
         self.apply_controls()?;
         Ok(changed)
     }
