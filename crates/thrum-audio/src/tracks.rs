@@ -46,7 +46,7 @@ pub(crate) use transfer::Transfer;
 mod progressive {
     use std::{
         cell::UnsafeCell,
-        sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering},
+        sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
     };
 
     use thrum_audio_format::{AudioProductError, MusicLayout, qoa};
@@ -69,6 +69,7 @@ mod progressive {
         tail: AtomicUsize,
         high_water: AtomicUsize,
         next_stretch: AtomicU64,
+        said: AtomicBool,
     }
 
     // SAFETY: Only the single handle writes slots beyond `head` and updates `tail`.
@@ -114,7 +115,18 @@ mod progressive {
                 tail: AtomicUsize::new(0),
                 high_water: AtomicUsize::new(0),
                 next_stretch: AtomicU64::new(0),
+                said: AtomicBool::new(false),
             })
+        }
+
+        /// Whether the track was chosen before, noting that it is now. Its blocks are used up
+        /// as they play, so choosing it again needs a queue that starts at its beginning.
+        pub(crate) fn choose(&self) -> bool {
+            self.said.swap(true, Ordering::Relaxed)
+        }
+
+        pub(crate) fn restarted(&self) -> Result<Self, Error> {
+            Self::new(self.layout, &self.header, self.capacity)
         }
 
         pub(super) fn header(&self) -> &[u8] {

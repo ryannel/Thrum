@@ -302,7 +302,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "status",
-            "The committed tick, scene, phase, pause state and what this game supports.",
+            "The committed tick, scene, phase, pause state, sound and what this game supports. `sound` has whether a device plays the mix, the music, the loops near and sounding, and how many plays were not heard and why.",
             vec![],
             &[],
         ),

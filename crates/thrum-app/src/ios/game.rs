@@ -41,6 +41,10 @@ pub trait MobileControls: Send + 'static {
         None
     }
 
+    /// The app left the screen, or came back to it. The world and its render owner stand still
+    /// while it is away, so what must stop at once, such as sound, listens here.
+    fn on_screen(&self, _on: bool) {}
+
     /// Send the translated analog axes.
     ///
     /// # Errors

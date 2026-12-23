@@ -125,8 +125,8 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, each when the item before it needs it or a builder is free.
 
-- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens,
-  distance and echo in sound. River Gun wrote all of these by hand.
+- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
+  and echo in sound. River Gun wrote all of these by hand.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.

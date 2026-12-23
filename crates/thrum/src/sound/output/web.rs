@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use js_sys::{Array, BigInt, Function, Object, Reflect, Uint8Array};
 use wasm_bindgen::{JsCast, JsValue};
 
-use super::{Backend, Heard, Product, Products, Voice};
+use super::{Answer, Backend, Ear, Heard, Product, Products, Unheard, Voice};
 
 /// AUDIO's handle in the page.
 pub(crate) struct WebMixer {
@@ -74,15 +74,19 @@ impl WebMixer {
         let options = Object::new();
         set(&options, "volume", &voice.volume.into());
         set(&options, "pitch", &voice.pitch.into());
-        if let Some(([x, y], radius)) = voice.place {
+        set(&options, "muffle", &voice.muffle.into());
+        if let Some((position, radius)) = voice.place {
             let place = Object::new();
-            let position = Array::of3(&x.into(), &y.into(), &0.0.into());
-            set(&place, "position", &position);
+            set(&place, "position", &point(position));
             set(&place, "radius", &radius.max(f32::EPSILON).into());
             set(&options, "place", &place);
         }
         options
     }
+}
+
+fn point([x, y, z]: [f32; 3]) -> Array {
+    Array::of3(&x.into(), &y.into(), &z.into())
 }
 
 fn number(object: &JsValue, key: &str) -> f64 {
@@ -116,15 +120,10 @@ impl Backend for WebMixer {
         .map(drop)
     }
 
-    fn add_music(&mut self, product: Box<[u8]>) -> Result<(usize, Vec<String>), String> {
-        let track = self.call("addMusic", &[&Uint8Array::from(&product[..]).into()])?;
-        let names = self.call("musicLayers", &[&track])?;
-        let layers = Array::from(&names)
-            .iter()
-            .map(|name| name.as_string().unwrap_or_default())
-            .collect();
+    fn add_music(&mut self, product: &[u8]) -> Result<usize, String> {
+        let track = self.call("addMusic", &[&Uint8Array::from(product).into()])?;
         self.tracks.push(track);
-        Ok((self.tracks.len() - 1, layers))
+        Ok(self.tracks.len() - 1)
     }
 
     fn replace_music(&mut self, track: usize, product: &[u8]) -> Result<(), String> {
@@ -176,19 +175,17 @@ impl Backend for WebMixer {
         }
     }
 
-    fn listener(&mut self, at: [f32; 2], near: f32) {
+    fn loop_limit(&mut self, limit: usize) {
+        let limit = u32::try_from(limit).unwrap_or(u32::MAX);
+        drop(self.call("setEmitterLimit", &[&limit.into()]));
+    }
+
+    fn listener(&mut self, ear: Ear) {
         let options = Object::new();
-        set(
-            &options,
-            "position",
-            &Array::of3(&at[0].into(), &at[1].into(), &0.0.into()),
-        );
-        set(
-            &options,
-            "right",
-            &Array::of3(&1.0.into(), &0.0.into(), &0.0.into()),
-        );
-        set(&options, "near", &near.into());
+        set(&options, "position", &point(ear.at));
+        set(&options, "right", &point(ear.right));
+        set(&options, "near", &ear.near.into());
+        set(&options, "air", &ear.air.into());
         drop(self.call("setListener", &[&options.into()]));
     }
 
@@ -212,7 +209,30 @@ impl Backend for WebMixer {
 
     fn update(&mut self) {
         drop(self.call("update", &[]));
-        drop(self.call("outcomes", &[]));
+    }
+
+    fn answers(&mut self) -> Vec<Answer> {
+        let Ok(outcomes) = self.call("outcomes", &[]) else {
+            return Vec::new();
+        };
+        let answer = |outcome: JsValue| {
+            let event = Reflect::get(&outcome, &"event".into()).ok()?;
+            let event = u64::try_from(event.dyn_into::<BigInt>().ok()?).ok()?;
+            let fate = Reflect::get(&outcome, &"fate".into()).ok()?.as_string()?;
+            let why = match fate.as_str() {
+                "started" => None,
+                "limit" | "pool" | "queue full" => Some(Unheard::TooMany),
+                "nothing pulling" | "interrupted" => Some(Unheard::NoDevice),
+                _ => Some(Unheard::OutOfRange),
+            };
+            Some((event, why))
+        };
+        Array::from(&outcomes).iter().filter_map(answer).collect()
+    }
+
+    fn loops(&mut self) -> (usize, usize) {
+        let heard = self.heard();
+        (heard.loops_in_range, heard.voiced_emitters)
     }
 
     fn heard(&mut self) -> Heard {
@@ -237,6 +257,8 @@ impl Backend for WebMixer {
             music_position: position.map(|position| position as u32),
             frames: whole(number(&record, "frames")),
             clipped_frames: whole(number(&record, "clippedFrames")),
+            loops_in_range: number(&record, "eligibleEmitters") as usize,
+            playing: Reflect::get(&record, &"pulling".into()).is_ok_and(|on| on.is_truthy()),
             ..Heard::default()
         }
     }
@@ -265,10 +287,10 @@ pub(crate) struct Feed {
 }
 
 impl Feed {
-    pub(crate) fn new(feed: thrum_asset_gpu::RemoteFeed, names: Vec<(String, bool)>) -> Self {
+    pub(crate) fn new(feed: thrum_asset_gpu::RemoteFeed) -> Self {
         Self {
             remote: feed,
-            names,
+            names: Vec::new(),
             sent: HashMap::new(),
             seen: None,
         }
@@ -276,6 +298,11 @@ impl Feed {
 }
 
 impl Products for Feed {
+    fn watch(&mut self, names: Vec<(String, bool)>) {
+        self.names = names;
+        self.seen = None;
+    }
+
     fn poll(&mut self) -> Vec<Product> {
         let Some(generation) = self.remote.generation() else {
             return Vec::new();

@@ -353,9 +353,9 @@ impl Job {
 
     /// Whether this job shares a preparation with a table that names at least one of its model's maps.
     fn names_maps(&self) -> bool {
-        self.model.as_ref().is_some_and(|job| {
-            !matches!(job.part, ModelPart::Map(_)) && !job.model.maps.is_empty()
-        })
+        self.model
+            .as_ref()
+            .is_some_and(|job| !matches!(job.part, ModelPart::Map(_)) && !job.model.maps.is_empty())
     }
 }
 

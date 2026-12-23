@@ -48,7 +48,7 @@ struct Web {
     rows: Vec<Row>,
     bytes: Vec<u8>,
     output: Box<[f32]>,
-    settings: [f32; 7],
+    settings: [f32; 8],
 }
 
 thread_local! {
@@ -120,7 +120,7 @@ impl Receiver {
 
 impl Web {
     fn settings(&self) -> VoiceSettings {
-        let [volume, pitch, x, y, z, radius, placed] = self.settings;
+        let [volume, pitch, x, y, z, radius, placed, muffle] = self.settings;
         VoiceSettings {
             volume,
             pitch,
@@ -128,6 +128,17 @@ impl Web {
                 position: [x, y, z],
                 radius,
             }),
+            muffle,
+        }
+    }
+
+    fn listener(&self) -> Listener {
+        let [x, y, z, right_x, right_y, right_z, near, air] = self.settings;
+        Listener {
+            position: [x, y, z],
+            right: [right_x, right_y, right_z],
+            near,
+            air,
         }
     }
 
@@ -232,7 +243,7 @@ extern "C" fn audio_web_init(
             ],
             bytes: vec![0; MAX_PIECE],
             output: vec![0.0; 8192].into_boxed_slice(),
-            settings: [0.0; 7],
+            settings: [0.0; 8],
         });
     });
     true
@@ -528,26 +539,22 @@ extern "C" fn audio_web_end_emitter(slot: usize, id: u64) {
 }
 
 #[unsafe(no_mangle)]
+extern "C" fn audio_web_emitter_limit(limit: usize) {
+    with_web(|web| web.connection.handle.set_emitter_limit(limit));
+}
+
+#[unsafe(no_mangle)]
 extern "C" fn audio_web_listener() {
     with_web(|web| {
-        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
-        web.connection.handle.set_listener(Listener {
-            position: [x, y, z],
-            right: [right_x, right_y, right_z],
-            near,
-        });
+        let listener = web.listener();
+        web.connection.handle.set_listener(listener);
     });
 }
 
 #[unsafe(no_mangle)]
 extern "C" fn audio_web_listener_oriented(fx: f32, fy: f32, fz: f32, teleport: bool) {
     with_web(|web| {
-        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
-        let listener = Listener {
-            position: [x, y, z],
-            right: [right_x, right_y, right_z],
-            near,
-        };
+        let listener = web.listener();
         if teleport {
             web.connection
                 .handle
@@ -569,12 +576,7 @@ extern "C" fn audio_web_select_listener(
     view_only: bool,
 ) -> bool {
     with_web(|web| {
-        let [x, y, z, right_x, right_y, right_z, near] = web.settings;
-        let listener = Listener {
-            position: [x, y, z],
-            right: [right_x, right_y, right_z],
-            near,
-        };
+        let listener = web.listener();
         if view_only {
             web.connection
                 .handle
@@ -642,7 +644,7 @@ extern "C" fn audio_web_volumes() {
 #[unsafe(no_mangle)]
 extern "C" fn audio_web_buses(attack: f32, release: f32) {
     with_web(|web| {
-        let [speech, s, effects, e, music, m, floor] = web.settings;
+        let [speech, s, effects, e, music, m, floor, _] = web.settings;
         let bus = |gain, a| crate::Bus {
             gain,
             low_pass: (a != 0.0).then_some(a),

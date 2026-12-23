@@ -825,6 +825,9 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(["--thrum-dev-session".into(), target.into()]);
+            command
+                .game_args
+                .extend(self.environment.sound_tap.iter().cloned());
             if let Some(slots) = &self.slots {
                 command
                     .game_args

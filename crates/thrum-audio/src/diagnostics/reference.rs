@@ -27,6 +27,7 @@ const STEPS: &[(usize, Step)] = &[
             position: [-0.5, 0.0, 0.0],
             right: [0.0, 1.0, 0.0],
             near: 0.25,
+            air: 0.0,
         }),
     ),
     (
@@ -86,6 +87,7 @@ const fn settings(volume: f32, pitch: f32, place: Option<Place>) -> VoiceSetting
         volume,
         pitch,
         place,
+        muffle: 0.0,
     }
 }
 

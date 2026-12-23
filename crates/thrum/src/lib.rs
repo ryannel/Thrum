@@ -108,8 +108,8 @@ pub use rule::{ConfiguredRules, Rules};
 pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
 pub use settings::Settings;
 pub use sound::{
-    Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound, PlayingMusic,
-    ShownSound, Sound, SoundAsset, SoundingEntity,
+    Acoustics, Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound,
+    PlayingMusic, ShownSound, Sound, SoundAsset, SoundSpot, SoundingEntity, Unheard, UnheardSound,
 };
 pub use space::{
     CellSize, Collider2d, Found, Hit, Layer, Layers, Motion, Move2d, Moved2d, Near, Rect, Side,
@@ -266,13 +266,13 @@ pub use thrum_derive::Save;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings,
-        Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned, ClipAsset,
-        Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind, Content, Cooldown,
-        Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error,
-        Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext, Inputs, Joined,
-        Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d, List,
-        LocalActions, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
+        Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
+        Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
+        ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
+        Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
+        Entity, Error, Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext,
+        Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d,
+        List, LocalActions, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
         MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel,
         Params, Part, Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed,
         Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players,
@@ -281,8 +281,8 @@ pub mod prelude {
         Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
         Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
         Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
-        Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics, prefabs,
-        rules_module, seconds, test_id, vec2, vec3,
+        Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics,
+        prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{
         Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,

@@ -211,6 +211,8 @@ impl Hosted {
         if !assets.effects.is_empty() {
             game.install_effects(assets.effects.clone());
         }
+        #[cfg(feature = "sound")]
+        let deep = game.is_3d();
         #[cfg(all(feature = "sound", any(target_os = "macos", target_os = "ios")))]
         crate::sound::output::attach(
             game.screen.speaker.get_mut(),
@@ -218,6 +220,7 @@ impl Hosted {
             &assets.tracks,
             assets.store.as_deref(),
             assets.sound_tap.clone(),
+            deep,
         );
         #[cfg(all(feature = "sound", target_arch = "wasm32"))]
         crate::sound::output::attach(
@@ -225,6 +228,7 @@ impl Hosted {
             &assets.sounds,
             &assets.tracks,
             cooked.as_ref(),
+            deep,
         );
         let mut controls = game.settings_panel(true)?.controls;
         let settings_count = controls.specs().len();
@@ -2479,5 +2483,7 @@ mod kept_tests;
 mod lights_tests;
 #[cfg(test)]
 mod particle_effects_tests;
+#[cfg(all(test, feature = "dev", feature = "sound"))]
+mod sound_tests;
 #[cfg(test)]
 mod sprite_looks_tests;

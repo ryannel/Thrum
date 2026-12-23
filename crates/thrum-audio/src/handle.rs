@@ -27,6 +27,16 @@ use crate::{
 
 use emitters::Emitters;
 
+/// The ordered layer names of a cooked track, read from its header without adding it to a mix.
+///
+/// # Errors
+/// Returns a product format error.
+pub fn music_layer_names(product: &[u8]) -> Result<Vec<String>, Error> {
+    let names = MusicLayout::open(product)?.layer_names(product);
+    let names = names.ok_or(thrum_audio_format::AudioProductError::LayerNames)?;
+    Ok(names.map(str::to_owned).collect())
+}
+
 /// Game-side state and the single writer of audio commands.
 pub struct Handle {
     config: Config,
@@ -421,6 +431,12 @@ impl Handle {
             0
         };
         Ok(self.emitters.start(sound, settings, priority, mix_frames))
+    }
+
+    /// Lets at most this many emitters sound together, up to [Config::emitters]. The loudest
+    /// keep their voices at the next update.
+    pub fn set_emitter_limit(&mut self, limit: usize) {
+        self.emitters.set_limit(limit);
     }
 
     /// Changes an emitter's crowded-mix priority without disturbing its loop phase.
@@ -1020,8 +1036,33 @@ impl Handle {
             let bounded = self.clamp(*gain, 0.0, 1.0);
             *out = if bounded <= 0.0 { 0.0 } else { bounded };
         }
+        if let Some(track) = track {
+            self.restart_progressive(track)?;
+        }
         self.send_music(track, gains, frames, None);
         self.tracks.collect();
+        Ok(())
+    }
+
+    /// Gives a progressive track that has been chosen before an empty queue, so that it plays
+    /// from its beginning. [Self::progressive_music_status] then asks for the first block.
+    fn restart_progressive(&mut self, track: MusicId) -> Result<(), Error> {
+        let playing = self
+            .music
+            .as_ref()
+            .and_then(|change| change.request.selection.as_ref())
+            .is_some_and(|selection| selection.id == track);
+        let old_slot = self.track_slot(track)?;
+        let Data::Progressive(queue) = &self.tracks.get(old_slot).data else {
+            return Ok(());
+        };
+        if playing || !queue.choose() {
+            return Ok(());
+        }
+        let queue = queue.restarted()?;
+        queue.choose();
+        self.track_slots[track.index()].0 = self.store_track(Data::Progressive(queue))?;
+        self.tracks.retire(old_slot);
         Ok(())
     }
 
@@ -1500,6 +1541,7 @@ impl Handle {
         }
         settings.volume = self.clamp(settings.volume, 0.0, 1.0);
         settings.pitch = self.clamp(settings.pitch, 0.5, 2.0);
+        settings.muffle = self.clamp(settings.muffle, 0.0, 1.0);
         true
     }
 

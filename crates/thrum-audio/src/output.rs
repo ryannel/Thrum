@@ -36,6 +36,8 @@ pub enum OutputError {
     Session(i64),
     /// This diagnostic operation requires a silenced output.
     NotSilenced,
+    /// The mix panicked while filling a buffer. The output is closed for good and silent.
+    Fault,
 }
 
 impl fmt::Display for OutputError {
@@ -46,6 +48,7 @@ impl fmt::Display for OutputError {
             Self::Unit { operation, status } => write!(f, "{operation} returned {status}"),
             Self::Session(code) => write!(f, "audio session returned {code}"),
             Self::NotSilenced => f.write_str("operation requires a silenced output"),
+            Self::Fault => f.write_str("the audio mix stopped with a fault"),
         }
     }
 }

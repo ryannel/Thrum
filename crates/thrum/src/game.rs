@@ -405,6 +405,7 @@ impl Game {
             }
         }
         check_dimensions(&scenes)?;
+        check_acoustics(&scenes)?;
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
@@ -493,6 +494,7 @@ impl Game {
                     .or_else(|| deep.then(crate::Camera3d::default)),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
+                acoustics: scene.acoustics.clone().unwrap_or_default(),
                 music: scene.music,
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
@@ -882,6 +884,23 @@ impl Game {
     }
 }
 
+/// A screen value a scene must say it starts with, or a change to it would do nothing.
+fn check_acoustics<Names>(scenes: &[(Names, Definition)]) -> Result {
+    let kind = TypeId::of::<crate::Acoustics>();
+    let silent = scenes.iter().find(|(_, scene)| {
+        scene.acoustics.is_none() && scene.frames.iter().any(|frame| frame.takes_screen(kind))
+    });
+    let Some((_, scene)) = silent else {
+        return Ok(());
+    };
+    Err(Error::refused(
+        "T0218",
+        scene.label,
+        "a frame function takes Screen<Acoustics>, and the scene does not say its acoustics",
+        "Add scene.acoustics(Acoustics::open()) to the scene.",
+    ))
+}
+
 /// A window is prepared for sprites or for models, so every scene of a game shows one of them.
 fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
     let mut all = scenes.iter().map(|(_, scene)| scene);
@@ -893,7 +912,7 @@ fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
     let what = if deep.camera3d.is_some() {
         "Camera3d"
     } else {
-        "sky or ground, which only a 3D scene shows"
+        "sky, a ground or acoustics, which only a 3D scene has"
     };
     let problem = if std::ptr::eq(flat, deep) {
         format!("the scene has a Camera2d and a {what}")
@@ -1919,6 +1938,7 @@ impl TestGame {
         self.restore = None;
         self.screen.requested_restore.get_mut().take();
         self.screen.reset_pose_cuts();
+        self.screen.speaker.get_mut().drop_travelling();
         self.record_pose_cuts();
         self.authority.events.clear();
         if let Some(events) = &mut self.frames_events {

@@ -5,27 +5,39 @@ use std::{
     io::{self, Write},
 };
 
-use thrum_audio::diagnostics::{Digest, ReferenceRun};
+use thrum_audio::diagnostics::{Digest, ReferenceRun, TurningRun};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let mode = args.next().ok_or("missing mode")?;
     let mut output = io::BufWriter::new(io::stdout().lock());
     match mode.as_str() {
-        "reference" | "reference-bits" => {
+        "reference" | "reference-bits" | "turning" | "turning-bits" => {
             let frames = args.next().ok_or("missing pull size")?.parse()?;
-            reference(frames, mode == "reference-bits", &mut output)?;
+            let bits = mode.ends_with("-bits");
+            if mode.starts_with("turning") {
+                let mut turning = TurningRun::new()?;
+                fold(frames, bits, &mut output, |samples| turning.pull(samples))?;
+            } else {
+                let mut reference = ReferenceRun::default();
+                fold(frames, bits, &mut output, |samples| reference.pull(samples))?;
+            }
         }
         "owner" => {
             owner(&mut output)?;
         }
-        _ => return Err("expected reference, reference-bits or owner".into()),
+        _ => return Err("expected reference, turning, either with -bits, or owner".into()),
     }
     output.flush()?;
     Ok(())
 }
 
-fn reference(frames: usize, bits: bool, result: &mut impl Write) -> io::Result<()> {
+fn fold(
+    frames: usize,
+    bits: bool,
+    result: &mut impl Write,
+    mut pull: impl FnMut(&mut [f32]) -> usize,
+) -> io::Result<()> {
     if !(1..=4096).contains(&frames) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -33,10 +45,12 @@ fn reference(frames: usize, bits: bool, result: &mut impl Write) -> io::Result<(
         ));
     }
     let mut output = vec![0.0; 8192];
-    let mut reference = ReferenceRun::default();
     let mut digest = Digest::default();
-    while reference.remaining() != 0 {
-        let count = reference.pull(&mut output[..frames * 2]);
+    loop {
+        let count = pull(&mut output[..frames * 2]);
+        if count == 0 {
+            break;
+        }
         let samples = &output[..count * 2];
         if bits {
             for sample in samples {
