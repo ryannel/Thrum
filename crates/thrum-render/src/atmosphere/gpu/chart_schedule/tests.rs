@@ -654,9 +654,9 @@ fn chained_levels_record_the_sky_of_their_own_refresh() {
         if frame.writes & (1 << REFLECTION) != 0 {
             sky = Some(frame.written);
         }
-        for level in REFLECTION..STAGES {
+        for (level, source) in schedule.sources.iter().enumerate().skip(REFLECTION) {
             if frame.writes & (1 << level) != 0 {
-                assert_eq!(schedule.sources[level], sky, "step {step}, stage {level}");
+                assert_eq!(*source, sky, "step {step}, stage {level}");
             }
         }
         if frame.position == Some((4, 3)) {
