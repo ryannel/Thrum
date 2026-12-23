@@ -38,6 +38,7 @@ thrum-fixtures.opt-level = 1
 thrum-lightbake.opt-level = 1
 thrum-matches.opt-level = 1
 thrum-nav.opt-level = 1
+thrum-network.opt-level = 1
 thrum-npc.opt-level = 1
 thrum-river-model.opt-level = 1
 thrum-sim2d.opt-level = 1
