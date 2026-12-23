@@ -1028,6 +1028,32 @@ impl TestGame {
         }
     }
 
+    /// Whether sound is playing, what is, and every play that was not heard with its reason.
+    fn sound_status(&self) -> Value {
+        let mut speaker = self.screen.speaker.borrow_mut();
+        speaker.settle();
+        let music = speaker.music().track;
+        let unheard: Vec<_> = speaker
+            .tally
+            .unheard_sounds()
+            .map(|(sound, why, times)| json!({"sound": sound, "why": why.name(), "times": times}))
+            .collect();
+        let mut status = json!({
+            "output": "none",
+            "started": speaker.tally.started,
+            "unheard": unheard,
+            "music": (!music.is_silence()).then(|| format!("{music:?}")),
+        });
+        #[cfg(feature = "sound")]
+        if let Some(output) = &mut speaker.output {
+            let heard = output.heard();
+            status["output"] = json!(if heard.playing { "playing" } else { "silent" });
+            status["loops"] =
+                json!({"in_range": heard.loops_in_range, "sounding": heard.voiced_emitters});
+        }
+        status
+    }
+
     fn dev_status_value(&self) -> Value {
         #[cfg(feature = "multiplayer")]
         let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat, ticket) = {
@@ -1077,6 +1103,7 @@ impl TestGame {
             "can_edit_shared": can_edit_shared,
             "can_edit_world": can_edit_world,
             "seat": seat,
+            "sound": self.sound_status(),
         });
         if let Some(adapter) = self
             .dev_link

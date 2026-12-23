@@ -116,10 +116,20 @@ impl Screen {
             self.drawn_world(game, &projection, &mut items);
         }
         for voice in game.screen.speaker.borrow().sounding() {
-            items[format!("sound/{:032x}", voice.entity.0)] = json!({"sound":format!("{:?}",voice.sound),"volume":voice.volume,
+            let mut item = json!({"sound":format!("{:?}",voice.sound),"volume":voice.volume,
                 "pitch":voice.pitch,"held":voice.held,"at":voice.at.dev_read()});
+            sounds_in_depth(&mut item, voice.at3d, voice.muffle);
+            items[format!("sound/{:032x}", voice.entity.0)] = item;
         }
-        items["sounds"]=json!(game.screen.speaker.borrow().played.iter().map(|s|json!({"sound":format!("{:?}",s.sound),"volume":s.volume,"pitch":s.pitch,"radius":s.radius,"limit":s.limit,"at":s.at.dev_read()})).collect::<Vec<_>>());
+        let speaker = game.screen.speaker.borrow();
+        let played = speaker.played().map(|s| {
+            let mut item = json!({"sound":format!("{:?}",s.sound),"volume":s.volume,"pitch":s.pitch,
+                "radius":s.radius,"limit":s.limit,"at":s.at.dev_read()});
+            sounds_in_depth(&mut item, s.at3d, s.muffle);
+            item
+        });
+        items["sounds"] = played.collect();
+        drop(speaker);
         items["rumble"] = json!(
             crate::frame::pad::take_rumble(&game.screen.input.remap)
                 .iter()
@@ -207,5 +217,15 @@ impl Screen {
                 items[format!("tile/{piece:?}/{:?}",pose.position)]=json!({"asset":sheet,"frame":tile,"top":top,"position":pose.position,"bounds":screen,"world_bounds":world});
             });
         }
+    }
+}
+
+/// A sound's place in a 3D scene and what a wall takes of it, for the sounds that have either.
+fn sounds_in_depth(item: &mut Value, at: Option<crate::Vec3>, muffle: f32) {
+    if at.is_some() {
+        item["at3d"] = at.dev_read().into();
+    }
+    if muffle > 0.0 {
+        item["muffle"] = json!(muffle);
     }
 }

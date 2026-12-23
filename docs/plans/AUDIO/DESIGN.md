@@ -74,7 +74,8 @@ may round. It uses no `sin`, `exp` or `pow`, no fused multiply-add and no table 
 order, so freeing one cannot reorder the sum (`VoiceSlots`).
 
 `audio/tests/mix.rs` renders the reference script (`diagnostics/reference.rs`) at several pull sizes and compares it
-with `tests/reference.digest`. The digest changes only when the arithmetic or the script is changed on purpose. If a
+with `tests/reference.digest`, and `tests/open_air.rs` does the same for a camera that turns past a sound
+(`diagnostics/turning.rs`). `./dev slow audio-module` renders both in the browser's module. A digest changes only when the arithmetic or the script is changed on purpose. If a
 target differs, find the first different frame. Do not add a tolerance. A wrong curve is stable too, so the other tests
 state what the frames must be.
 
@@ -131,6 +132,12 @@ samples. The range stops there because the cubic has no filter, and above an oct
 Distance gain is `(1 − distance / radius)²` (`spatial.rs`). It meets zero with no step, so crossing the radius makes no
 click. Pan keeps the power heard the same on every side, and the listener's `near` length carries a passing sound
 through the centre instead of flipping it. A placed stereo sound is summed to mono first. Being on screen has no part in it.
+A radius without end is full level everywhere.
+
+**One low-pass a voice carries the air and a wall** (`tone` in `spatial.rs`). `Listener::air` is the distance that
+halves a corner of 20 kHz; the SDK says 40 metres in a 3D scene and none in a 2D one. `VoiceSettings::muffle` is how
+much of a voice something solid takes: at 1 its level falls to 0.22 and its corner to 800 Hz, about 13 dB and dull. The
+share glides as a gain does, and a voice with neither is passed through untouched, so 2D keeps its bits.
 
 ### No gain changes in one step
 
@@ -204,6 +211,17 @@ It follows the tab from the start of setup, or a tab hidden during setup would p
 
 - **Sounds come from frame functions**, which run for one screen. A predicted event and its confirmation are one sound.
   A rule can't take `Audio` or the `Mix` setting.
+- **The picture's listener goes first**, then its plays, loops and music, so a play is judged from where the picture is
+  seen (`Output::finish`). In 3D that is the camera's eye before any shake.
+- **A wall is one ray** from the eye to 0.3 m short of the sound, against the level's `.walls` layers
+  (`sound/acoustics.rs`). A piece that contains the sound is passed by. New plays get eight rays a picture and are clear
+  after that; loops share eight more in turn and move to the answer over 0.15 s. `rooms.rs` is not used here: it needs a
+  game to list its openings.
+- **A sound that travels** waits on the screen's clock and is judged when it arrives. It goes with the scene or a rewind.
+- **Every play is answered.** `Speaker` keeps a play until the mix says it started or why not, says the first of each
+  sound and reason, and counts the rest for `status`. `TestScreen::sounds` lists only what was not refused.
+- **A live reload keeps the output**, the handle and what sounds, and gives them the new game's names
+  (`Output::catalogue`).
 - **Files are read off the game's thread** on the Mac and iPhone. `sound/output/store.rs` looks at the store four times
   a second, so a saved recording is heard at its next play. The picture that receives a product validates it. The device
   has a thread of its own (`sound/output/apple.rs`). In Chrome products come from the page's cooked store.
@@ -240,6 +258,7 @@ Each is off by default, and off keeps the arithmetic and the digest. [The sound 
 |---|---|
 | 48 kHz, stereo, 32-bit float; at most four layers | `thrum-audio-format/src/lib.rs`, `music.rs` |
 | Defaults: 48 one-shots, 16 emitters, 256 commands, 512 outcomes, 256 sounds and 256 tracks | `Config` in `types.rs`, repeated in `audio/web/port.mjs` |
+| The SDK's 48 emitters, of which a 2D scene lets 16 sound | `LOOPS` in `thrum/src/sound/output.rs`, repeated in the CLI's `play.html` and `export.html` |
 | Ramp 128 frames, glide 1/128 a frame, knee 0.75, emitter margin 0.125 | the same two files; not yet tuned by ear |
 | Every truncation of a product is refused, and seeded byte changes are refused or read safely | `thrum-cook/tests/sound_hostile.rs`, `music_layers_hostile.rs` |
 | The decoder matches the QOA reference sample for sample | `audio/tests/codec.rs` |
@@ -252,24 +271,19 @@ would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run`, o
 
 - **Nobody has judged it by ear.** The maturity ledger still waits for the owner's listening. Question the glide, ramp,
   knee, distance curve and QOA's noise in quiet music first.
-- **The SDK reaches only the small form.** It uses `Config::default()`, so buses, rooms, headphones, crowds and
-  progressive music need `thrum-audio` directly. It can't stop a one-shot, and reports only `started` and `limit`.
-- **The SDK's listener is the 2D camera.** `PlaySound::at` takes a `Vec2`, and a `Sound` on an entity with no
-  `Transform2d`, as in a 3D scene, is heard everywhere at full volume. A child's sound is placed by its own transform
-  alone, which is relative to its parent, so it is heard near the world's origin (`Speaker::finish`).
-- **A play is judged against the last picture's listener**, because plays are sent first. After a camera cut, a sound at
-  the new place can be dropped as out of range.
-- **A play whose sound has not loaded is dropped without a word.** A loop or a track is tried again each picture.
-- **One-shots get distance and stereo pan only.** Rooms, headphones and Doppler apply to emitters. Distance takes no
-  treble, and there is no echo outdoors. Settled for when they are built: a low-pass for every placed voice, separate
-  from a wall's; one echo for the place, described by the game and never traced, whose send falls more slowly than the
-  direct sound; and no change to the digest with both off.
+- **The SDK reaches only the small form.** Buses, rooms, headphones, crowds and progressive music need `thrum-audio`
+  directly. It can't stop a one-shot.
+- **A child's sound is placed by its own transform alone**, which is relative to its parent, so it is heard near the
+  world's origin (`Speaker::gather_entities`).
+- **A play is muffled as it starts and stays so**, since only loops ask the level again. Rooms, headphones and Doppler
+  apply to emitters.
+- **There is no echo outdoors.** Settled for when it is built: one echo for the place, described by the game
+  (`Acoustics`) and never traced, whose send falls more slowly than the direct sound, and no change to the digest
+  with it off.
 - **A track in Chrome is downloaded whole** and held several times: by the page, its module and the worklet.
-- **No physical iPhone has been run**, and the SDK never tells the output that the app went to the background.
-- **A live reload on the Mac makes a new output**, so the music starts again after every saved change to code or data.
-  Chrome keeps its output across a data save.
-- **No check runs the digest in WebAssembly.** The lint only compiles the module. After changing the pull, run
-  `python3 scripts/audio.py module`.
-- **A panic in a pull unwinds into Core Audio**, since the render callback does not catch it.
-- **A progressive track can be started once.** Its queue does not go back, so a second start is silent.
+- **No physical iPhone has been run.** The shell tells the output when the app leaves the screen
+  (`MobileControls::on_screen`), which only the tests' stand-in device has shown.
+- **A code save in Chrome starts a new page**, so the music starts again.
+- **A fault in a pull ends the sound of that run.** The callback catches it (`apple/callback.rs`), the output closes
+  and says so, and the game plays on. In Chrome the page's module stops the same way (`#failure` in `audio.mjs`).
 - **Tracks can't be removed.** Transitions on a beat, surround and a second listener are not built.

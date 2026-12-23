@@ -13,10 +13,24 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
     thread::JoinHandle,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
-use thrum_audio::output::{AppleOutput, OutputMode};
+use thrum_audio::output::{AppleOutput, OutputError, OutputMode};
+
+/// How long a device that refused to come back is left alone.
+const RETRY: Duration = Duration::from_secs(1);
+
+/// Whether this process's app is on the screen, which is always so on a Mac.
+static ON_SCREEN: AtomicBool = AtomicBool::new(true);
+
+/// The app left the screen, or came back to it. The output stops within a few milliseconds of the
+/// first and goes on from where it stopped after the second. An iPhone's shell says so from its
+/// own thread, because the game's stands still while the app is away.
+#[cfg(target_os = "ios")]
+pub(crate) fn on_screen(on: bool) {
+    ON_SCREEN.store(on, Ordering::Release);
+}
 
 /// AUDIO's output, owned and serviced by its own thread because the unit stays where it opened.
 pub(crate) struct Device {
@@ -51,6 +65,15 @@ impl Device {
                 frames: tap.seconds * thrum_audio::SAMPLE_RATE as usize,
             });
         let tap = tap.map(|tap| tap.file);
+        Self::serving(move || AppleOutput::new(mix, mode), tap, &ON_SCREEN)
+    }
+
+    /// Opens the output this makes on its thread and serves it there.
+    fn serving(
+        make: impl FnOnce() -> AppleOutput + Send + 'static,
+        tap: Option<PathBuf>,
+        on_screen: &'static AtomicBool,
+    ) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let record = Arc::new(Mutex::new(String::new()));
         let thread = std::thread::Builder::new()
@@ -59,7 +82,7 @@ impl Device {
                 let stop = Arc::clone(&stop);
                 let record = Arc::clone(&record);
                 let tap = tap.clone();
-                move || serve(AppleOutput::new(mix, mode), tap.as_deref(), &stop, &record)
+                move || serve(make(), tap.as_deref(), &stop, on_screen, &record)
             })
             .ok();
         Self {
@@ -89,14 +112,42 @@ impl Drop for Device {
 
 #[expect(
     clippy::print_stderr,
-    reason = "a game with no sound device says so once and plays on"
+    reason = "a game with no sound device, or whose mix has stopped, says so once and plays on"
 )]
-fn serve(mut output: AppleOutput, tap: Option<&Path>, stop: &AtomicBool, record: &Mutex<String>) {
+fn serve(
+    mut output: AppleOutput,
+    tap: Option<&Path>,
+    stop: &AtomicBool,
+    on_screen: &AtomicBool,
+    record: &Mutex<String>,
+) {
     if let Err(error) = output.open() {
         eprintln!("sound output: {error}");
     }
+    let mut playing = true;
+    let mut refused: Option<Instant> = None;
     while !stop.load(Ordering::Relaxed) {
-        output.service().ok();
+        if let Err(error @ OutputError::Fault) = output.service() {
+            eprintln!("sound output: {error}. The game plays on without sound.");
+        }
+        let on = on_screen.load(Ordering::Acquire);
+        if on != playing && refused.is_none_or(|at| at.elapsed() >= RETRY) {
+            let changed = if on {
+                output.resume()
+            } else {
+                output.suspend()
+            };
+            // A mix always stops, whatever its device says, but it may not get the device back.
+            playing = on && changed.is_ok();
+            if let Err(error) = changed {
+                if refused.is_none() {
+                    eprintln!("sound output: {error}");
+                }
+                refused = on.then(Instant::now);
+            } else {
+                refused = None;
+            }
+        }
         if let Some(tap) = tap {
             let request = tap.with_extension("request");
             if let Ok(seconds) = std::fs::read_to_string(&request) {
@@ -135,5 +186,38 @@ fn write(output: &AppleOutput, path: &Path, record: &str, seconds: Option<f64>) 
     let partial = path.with_extension("partial");
     if std::fs::write(&partial, bytes).is_ok() {
         drop(std::fs::rename(&partial, path));
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::{AppleOutput, AtomicBool, Device, Duration, Instant, Ordering};
+
+    /// The flag an iPhone's shell sets stops the output and starts it again.
+    #[test]
+    fn an_app_off_the_screen_is_quiet_until_it_returns() {
+        static ON_SCREEN: AtomicBool = AtomicBool::new(true);
+        let (handle, mix) = thrum_audio::Handle::new(thrum_audio::Config::default()).unwrap();
+        let make = move || {
+            let output = AppleOutput::stand_in(mix);
+            output.stand_in_set_device(1, true, true, false);
+            output.stand_in_set_default(Some(1), false);
+            output
+        };
+        let _device = Device::serving(make, None, &ON_SCREEN);
+        let wait = |pulling: bool| {
+            let since = Instant::now();
+            while handle.record().pulling != pulling {
+                assert!(since.elapsed() < Duration::from_secs(5), "{pulling}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait(true);
+        for _ in 0..2 {
+            ON_SCREEN.store(false, Ordering::Release);
+            wait(false);
+            ON_SCREEN.store(true, Ordering::Release);
+            wait(true);
+        }
     }
 }

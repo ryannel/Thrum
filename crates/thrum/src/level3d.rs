@@ -759,6 +759,33 @@ impl<'t> Level3d<'t> {
         (&self.built.index, self.built.mask(filter))
     }
 
+    /// Whether these layers, or every one, stand between an ear and a thing that sounds. The line
+    /// ends short of the thing. A box or model that holds the thing lets it through, because
+    /// that is what sounds; ground never does.
+    pub(crate) fn blocks(&self, ear: Vec3, to: Vec3, thing: Vec3, walls: Option<&Layers>) -> bool {
+        let filter = Filter {
+            layers: walls.cloned(),
+            except: None,
+        };
+        let mut blocked = false;
+        // A line that leaves the world meets nothing.
+        let _outside = self.each_ray(point(ear), point(to - ear), &filter, |piece, _, _| {
+            blocked |= !self.holds(piece, thing);
+        });
+        blocked
+    }
+
+    fn holds(&self, piece: usize, thing: Vec3) -> bool {
+        let source = &self.built.sources[piece];
+        match (&source.solid, &source.inside) {
+            (Solid::Box(centre, size, _), _) if source.entry.is_some() => {
+                Bounds3d::centered(*centre, *size).contains(thing)
+            }
+            (_, Some(placed)) => placed.holds(thing),
+            _ => false,
+        }
+    }
+
     pub(crate) fn layer_of(&self, piece: usize) -> Layer {
         self.built.layers[usize::from(self.built.sources[piece].bit)]
     }

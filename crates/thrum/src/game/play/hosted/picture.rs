@@ -14,14 +14,7 @@ use thrum_render::{
     runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
 };
 
-use super::{RunningGame, Source, TestGame, World, solids::Solids};
-
-impl TestGame {
-    /// Whether this game's scenes show a 3D world.
-    pub(in crate::game::play) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
-    }
-}
+use super::{RunningGame, Source, World, solids::Solids};
 
 pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
     FrameConfig {

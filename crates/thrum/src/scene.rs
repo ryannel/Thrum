@@ -106,6 +106,7 @@ pub(crate) struct Definition {
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
     pub(crate) ground: Option<crate::Ground>,
+    pub(crate) acoustics: Option<crate::Acoustics>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) lighting: Option<crate::Lighting2d>,
@@ -119,9 +120,12 @@ impl Definition {
         !self.tiles.is_empty() || self.level_limit.is_some()
     }
 
-    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky or a ground.
+    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky, a ground or acoustics.
     pub(crate) fn is_3d(&self) -> bool {
-        self.camera3d.is_some() || self.sky.is_some() || self.ground.is_some()
+        self.camera3d.is_some()
+            || self.sky.is_some()
+            || self.ground.is_some()
+            || self.acoustics.is_some()
     }
 
     pub(crate) fn level_limit(&self) -> usize {
@@ -419,6 +423,19 @@ impl<S: SceneType> Scene<S> {
     /// ```
     pub fn ground(&mut self, ground: crate::Ground) {
         self.definition.ground = Some(ground);
+    }
+
+    /// Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`
+    /// changes it while the scene runs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const ROCK: Layer = Layer::new("rock");
+    /// let mut scene = Scene::<()>::default();
+    /// scene.acoustics(Acoustics::open().walls(ROCK));
+    /// ```
+    pub fn acoustics(&mut self, acoustics: crate::Acoustics) {
+        self.definition.acoustics = Some(acoustics);
     }
 
     /// Choose the music this scene starts: on entry the screen's `Screen<Music>` says it.

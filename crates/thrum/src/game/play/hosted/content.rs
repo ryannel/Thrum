@@ -24,14 +24,6 @@ pub(super) fn ready(
     }
     game.hosted = true;
     game.authority.events.clear();
-    #[cfg(all(feature = "sound", target_os = "macos"))]
-    crate::sound::output::attach(
-        game.screen.speaker.get_mut(),
-        &assets.sounds,
-        &assets.tracks,
-        assets.store.as_deref(),
-        assets.sound_tap.clone(),
-    );
     Ok(())
 }
 
@@ -41,14 +33,51 @@ pub(in crate::game::play) fn report(outcome: &ReloadOutcome, tick: u64) -> Value
         "setting_clamps":outcome.setting_clamps.iter().map(crate::game::reload::SettingClamp::diagnostic).collect::<Vec<_>>()})
 }
 
-pub(super) fn replace(current: &mut RunningGame, mut next: TestGame) {
-    let _ended = current.finish_recording_at_reload();
-    // A data-only save keeps the browser page, mixer and cooked feed.
-    // Code changes start a new page and attach that page's output at boot.
-    #[cfg(all(feature = "sound", target_arch = "wasm32"))]
-    {
-        next.screen.speaker.get_mut().output = current.screen.speaker.get_mut().output.take();
+/// Keep the mix and its device, so that music and loops play on, and tell it what the next game
+/// is made of. In a browser, code changes start a new page, which makes its own at boot.
+#[cfg(all(
+    feature = "sound",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+fn keep_sound(
+    current: &mut RunningGame,
+    next: &mut TestGame,
+    assets: &crate::game::assets::Assets,
+) {
+    let deep = next.is_3d();
+    let speaker = next.screen.speaker.get_mut();
+    speaker.carry_on(current.screen.speaker.get_mut());
+    if let Some(output) = &mut speaker.output {
+        output.catalogue(&assets.sounds, &assets.tracks, deep);
+        return;
     }
+    #[cfg(not(target_arch = "wasm32"))]
+    crate::sound::output::attach(
+        speaker,
+        &assets.sounds,
+        &assets.tracks,
+        assets.store.as_deref(),
+        assets.sound_tap.clone(),
+        deep,
+    );
+}
+
+pub(super) fn replace(
+    current: &mut RunningGame,
+    mut next: TestGame,
+    assets: &crate::game::assets::Assets,
+) {
+    let _ended = current.finish_recording_at_reload();
+    #[cfg(all(
+        feature = "sound",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    keep_sound(current, &mut next, assets);
+    #[cfg(not(all(
+        feature = "sound",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )))]
+    let _ = assets;
     next.dev_link = current.dev_link.take();
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     #[cfg(feature = "multiplayer")]
@@ -144,7 +173,7 @@ pub(super) fn install(
     } else {
         0
     };
-    replace(&mut source.game.borrow_mut(), next);
+    replace(&mut source.game.borrow_mut(), next, &source.assets.catalog);
     if let Some(solids) = &mut source.solids {
         *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }
@@ -153,4 +182,65 @@ pub(super) fn install(
     source.rows.clear();
     source.changes.clear();
     source.reload_generation = source.reload_generation.saturating_add(1);
+}
+
+#[cfg(all(test, target_os = "macos", feature = "sound"))]
+mod tests {
+    use super::{RunningGame, replace};
+    use crate::{TestGame, game::assets::Assets, prelude::*};
+
+    const NIGHT: MusicAsset = MusicAsset::new("music/night", &[]);
+    const HUM: SoundAsset = SoundAsset::new("sounds/hum");
+
+    fn game() -> TestGame {
+        let mut game = Game::new("Night")
+            .scene(|scene: &mut Scene| {
+                scene.on_enter(|mut entities: Entities<'_>| {
+                    entities.spawn((Sound::looping(HUM),));
+                });
+                scene.each_frame(|mut music: Screen<'_, Music>| music.track = NIGHT);
+            })
+            .test()
+            .expect("a game");
+        game.step().expect("a tick");
+        game
+    }
+
+    fn picture(game: &mut TestGame) -> crate::__Heard {
+        game.screen().advance(seconds(0.1)).expect("a picture");
+        game.screen().__listen(4800)
+    }
+
+    /// The music and a loop go on from where they were when a saved change replaces the game.
+    #[test]
+    fn a_live_reload_plays_on() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound");
+        let product = |name: &str, file: &str| {
+            let bytes = std::fs::read(folder.join(file)).expect("a cooked fixture");
+            (name.to_owned(), bytes)
+        };
+        let mut before = game();
+        before.screen().__mix(vec![
+            product("music/night.music", "music-night.music"),
+            product("sounds/hum", "sounds-hum.sound"),
+        ]);
+        for _ in 0..4 {
+            picture(&mut before);
+        }
+        let position = picture(&mut before).music_position.expect("music plays");
+        let assets = Assets {
+            tracks: vec![("music/night".to_owned(), Vec::new())],
+            sounds: vec!["sounds/hum".to_owned()],
+            ..Assets::default()
+        };
+        #[cfg(feature = "multiplayer")]
+        let mut running = RunningGame::Solo(Box::new(before));
+        #[cfg(not(feature = "multiplayer"))]
+        let mut running: RunningGame = before;
+        replace(&mut running, game(), &assets);
+        let heard = picture(&mut running);
+        assert_eq!(heard.music_position, Some(position + 4800));
+        assert_eq!(heard.voiced_emitters, 1);
+        assert!(heard.samples.iter().any(|frame| frame[0].abs() > 0.05));
+    }
 }

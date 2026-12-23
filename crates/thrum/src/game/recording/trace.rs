@@ -400,7 +400,7 @@ impl Screen {
     // The test speaker and pad collect one-shot requests until read.
     // Only voices still playing are part of the before picture.
     fn clear_requests(game: &mut TestGame) {
-        game.screen.speaker.get_mut().played.clear();
+        drop(game.screen.speaker.get_mut().take_played());
         crate::frame::pad::clear_pulses(&game.screen.input.remap);
     }
 

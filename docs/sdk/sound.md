@@ -75,10 +75,14 @@ fn menu_click(mut audio: Audio<'_>) {
 `audio.play` returns a `PlaySound`, and each of its methods refines the play already said: `at` places
 it, `radius` says how far it carries, `volume` and `pitch` set it, and `pitch_between` picks a pitch
 between two values on this screen so repeated hits differ. A placed sound with no `radius` carries
-`HEARD_WITHIN`, 32 world units.
+`HEARD_WITHIN`, 32 world units. `radius(f32::INFINITY)` carries everywhere at full volume and still comes from
+its side.
+
+A footstep or a shot sounds false when the same recording repeats. `audio.play_any(&TAKES)` picks one of several
+recordings, and never the same one twice running.
 
 A sound played many times at once can be held to a number of voices. A play asked for while that many
-are sounding is dropped, and one asked for after a voice ends plays.
+are sounding is dropped, and one asked for after a voice ends plays. `limit(0)` turns a sound off.
 
 ```rust
 use thrum::prelude::*;
@@ -120,6 +124,67 @@ fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {
     }
 }
 ```
+
+## Hear a 3D scene
+
+```rust
+use thrum::prelude::*;
+
+const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
+const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+const ROCK: Layer = Layer::new("rock");
+
+#[derive(Event)]
+struct Step {
+    at: Vec3,
+}
+
+#[derive(Event)]
+struct Bang;
+
+#[derive(Component)]
+struct Door {
+    open: bool,
+}
+
+fn quarry(scene: &mut Scene) {
+    scene.acoustics(Acoustics::open().walls(ROCK));
+    scene.each_frame(noises);
+}
+
+fn noises(
+    steps: Events<'_, Step>,
+    bangs: Events<'_, Bang>,
+    doors: Query<'_, (Entity, &Door)>,
+    mut shown: Shown<'_, Sound>,
+    mut audio: Audio<'_>,
+) {
+    for step in steps.read() {
+        audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05);
+    }
+    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
+    for _ in bangs.read() {
+        audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels();
+    }
+    // Each door has the `Sound` of the machine behind it.
+    for (entity, door) in &doors {
+        shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 });
+    }
+}
+```
+
+In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
+follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
+a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+
+- Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
+- `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
+  door, a crate or anything else that is an entity, which the level does not know.
+- `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
+  they go with the scene.
+- A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
+  scene that says it runs.
 
 ## Make the music follow the fight
 
@@ -173,15 +238,32 @@ fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
 
 A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs to one screen.
 
+## Find out why a sound was not heard
+
+The first time a sound does not play for one of these reasons, the game says so in its output, once for each sound and
+reason:
+
+| Reason | What to do |
+|---|---|
+| `NotLoaded` | The game had only just started, or the store has no such recording. A loop and the music start as soon as theirs is there, and say so when they have waited two seconds. |
+| `TooMany` | The play is past its `limit`, or 48 louder sounds are playing. Play fewer, or give the sound a smaller radius. |
+| `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
+| `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
+
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
+reach and sounding. A test reads them with `screen.unheard()`.
+
 ## Hear sound in a test
 
 A test needs no device. After a picture, the test screen reports what it said:
 
 - `screen.sounds()` lists each `PlayedSound` the pictures started since the last read, in order, with
-  its `sound`, its place `at` (`None` for a sound heard as it is), `radius`, `volume`, `pitch` and
-  `limit`.
-- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at`,
-  the `volume` and `pitch` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
+  its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
+  `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
+- `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
+  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
+  the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.
 
 ```rust

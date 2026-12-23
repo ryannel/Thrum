@@ -6,7 +6,7 @@ use std::{
 
 use thrum_app::{
     GameError, Gpu, KeyCode, OutputMetrics,
-    ios::{MobileGame, MobileHost, MobileOptions, MobilePrepared, SceneRequest},
+    ios::{MobileControls, MobileGame, MobileHost, MobileOptions, MobilePrepared, SceneRequest},
 };
 
 use super::{
@@ -91,6 +91,16 @@ struct SdkMobile {
     script_path: Option<PathBuf>,
 }
 
+/// What the shell tells the game from the main thread.
+struct SdkControls;
+
+impl MobileControls for SdkControls {
+    #[cfg(feature = "sound")]
+    fn on_screen(&self, on: bool) {
+        crate::sound::output::apple::on_screen(on);
+    }
+}
+
 struct SdkPresentation {
     pending_capture: Option<PathBuf>,
     capture_session: u64,
@@ -102,7 +112,7 @@ impl MobileGame for SdkMobile {
     type World = World;
     type Scene = Source;
     type Presentation = SdkPresentation;
-    type Controls = ();
+    type Controls = SdkControls;
     type Input = SharedInput;
     type Readback = ();
 
@@ -130,7 +140,7 @@ impl MobileGame for SdkMobile {
                 witness_path: self.witness_path.clone(),
                 script_path: self.script_path.clone(),
             },
-            controls: (),
+            controls: SdkControls,
             input,
             output_metrics: true,
         })

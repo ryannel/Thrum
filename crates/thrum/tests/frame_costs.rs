@@ -445,21 +445,26 @@ fn idle(mut work: ResMut<'_, Work>) {
     work.sum = work.sum.wrapping_add(1);
 }
 
-struct Link {
-    game: thrum::TestGame,
+pub(super) struct Link {
+    pub(super) game: thrum::TestGame,
     tool: BufReader<TcpStream>,
     serial: u64,
 }
 
 impl Link {
     fn new(loops: u32) -> Self {
-        let mut game = Game::new("Costs")
+        let game = Game::new("Costs")
             .resource(Work { loops, sum: 0 })
             .scene(|scene: &mut Scene| {
                 scene.rules((busy, idle));
             })
             .test()
             .expect("the costs game starts");
+        Self::to(game)
+    }
+
+    /// Connect a tool to this game.
+    pub(super) fn to(mut game: thrum::TestGame) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
         let address = listener.local_addr().expect("the port's address");
         game.__dev_connect(address).expect("the dev link connects");
@@ -471,7 +476,7 @@ impl Link {
         }
     }
 
-    fn request(&mut self, mut request: Value) -> Value {
+    pub(super) fn request(&mut self, mut request: Value) -> Value {
         self.serial += 1;
         request["id"] = self.serial.into();
         let stream = self.tool.get_mut();

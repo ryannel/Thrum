@@ -195,7 +195,7 @@ pub(super) fn install_program(
         let source = host.source_mut();
         {
             let mut current = source.game.borrow_mut();
-            content::replace(&mut current, new_test_game);
+            content::replace(&mut current, new_test_game, &reader.catalog);
             if let Some(link) = current.dev_link.as_mut() {
                 link.cooked = stats;
             }

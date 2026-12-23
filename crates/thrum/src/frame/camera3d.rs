@@ -178,6 +178,10 @@ impl View {
         (self.rotation * Point::NEG_Z).to_array()
     }
 
+    pub(crate) fn right(self) -> [f32; 3] {
+        (self.rotation * Point::X).to_array()
+    }
+
     pub(crate) fn up(self) -> [f32; 3] {
         (self.rotation * Point::Y).to_array()
     }

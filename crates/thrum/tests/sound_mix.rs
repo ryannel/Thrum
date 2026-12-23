@@ -14,7 +14,7 @@ const HUNT: MusicLayer = MusicLayer::new("music/fight", 1);
 
 /// The fixtures are cooked from tones: beep 440 Hz for 1 s, tick 1 kHz for 10 ms, hum 220 Hz,
 /// and 1.75 s tracks whose layers are calm 300, hunt 500, boss 700 and drums 900 Hz; night is 350 Hz.
-fn products() -> Vec<(String, Vec<u8>)> {
+pub(super) fn products() -> Vec<(String, Vec<u8>)> {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/sound");
     [
         ("sounds/beep", "sounds-beep.sound"),
@@ -36,7 +36,7 @@ fn products() -> Vec<(String, Vec<u8>)> {
 const RATE: f32 = 48_000.0;
 
 /// The amplitude of one frequency in a channel, by Goertzel's filter.
-fn tone(samples: &[[f32; 2]], channel: usize, hz: f32) -> f32 {
+pub(super) fn tone(samples: &[[f32; 2]], channel: usize, hz: f32) -> f32 {
     let w = 2.0 * std::f32::consts::PI * hz / RATE;
     let coefficient = 2.0 * w.cos();
     let (mut previous, mut before) = (0.0_f32, 0.0_f32);
@@ -49,12 +49,12 @@ fn tone(samples: &[[f32; 2]], channel: usize, hz: f32) -> f32 {
     2.0 * power.max(0.0).sqrt() / samples.len() as f32
 }
 
-fn both(samples: &[[f32; 2]], hz: f32) -> f32 {
+pub(super) fn both(samples: &[[f32; 2]], hz: f32) -> f32 {
     tone(samples, 0, hz).max(tone(samples, 1, hz))
 }
 
 /// Draw this many pictures, one every 1/60 s, and pull the frames that time holds.
-fn play_for(game: &mut thrum::TestGame, pictures: u32) -> thrum::__Heard {
+pub(super) fn play_for(game: &mut thrum::TestGame, pictures: u32) -> thrum::__Heard {
     let mut samples = Vec::new();
     let mut heard = thrum::__Heard::default();
     for _ in 0..pictures {
@@ -553,4 +553,185 @@ fn the_compiler_keeps_the_mix_out_of_rules() {
     let diagnostic = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success());
     assert!(diagnostic.contains("Screen"), "{diagnostic}");
+}
+
+/// One frame function that says what a test puts here, once.
+type Say = Arc<Mutex<Option<Box<dyn FnOnce(&mut Audio<'_>, &mut Camera2d) + Send>>>>;
+
+fn stage(centre: impl Into<Vec2>) -> Result<(thrum::TestGame, Say)> {
+    let say = Say::default();
+    let said = Arc::clone(&say);
+    let centre = centre.into();
+    let mut game = Game::new("Stage")
+        .scene(move |scene: &mut Scene| {
+            scene.camera(Camera2d::fit(24.0, 18.0).centered_on(centre));
+            let said = Arc::clone(&said);
+            scene.each_frame(
+                move |mut audio: Audio<'_>, mut camera: Screen<'_, Camera2d>| {
+                    if let Some(say) = said.lock().unwrap().take() {
+                        say(&mut audio, &mut camera);
+                    }
+                },
+            );
+        })
+        .test()?;
+    game.screen().__mix(products());
+    Ok((game, say))
+}
+
+/// The scene starts, or the camera cuts, a long way from where it was, and a sound beside the
+/// camera in that same picture is heard.
+#[test]
+fn a_sound_beside_the_camera_after_a_cut_is_heard() -> Result {
+    let (mut game, say) = stage(vec2(500, 0))?;
+    *say.lock().unwrap() = Some(Box::new(|audio, _| drop(audio.play(BEEP).at(vec2(501, 0)))));
+    let heard = play_for(&mut game, 1);
+    assert_eq!(heard.started, 1, "in the first picture");
+    *say.lock().unwrap() = Some(Box::new(|audio, camera| {
+        *camera = camera.centered_on(vec2(-500, 0));
+        audio.play(TICK).at(vec2(-501, 0));
+        audio.play(TICK).at(vec2(500, 0));
+    }));
+    let heard = play_for(&mut game, 1);
+    assert_eq!(heard.started, 2, "after a cut, and only what is near");
+    assert_eq!(game.screen().sounds().len(), 2);
+    let unheard = game.screen().unheard();
+    assert_eq!((unheard.len(), unheard[0].why), (1, Unheard::OutOfRange));
+    Ok(())
+}
+
+#[test]
+fn a_radius_without_end_is_heard_from_anywhere() -> Result {
+    let (mut game, say) = stage(Vec2::ZERO)?;
+    *say.lock().unwrap() = Some(Box::new(|audio, _| {
+        drop(audio.play(BEEP).at(vec2(0, 9000)).radius(f32::INFINITY));
+    }));
+    let heard = play_for(&mut game, 4);
+    assert_eq!(heard.started, 1);
+    assert!(both(&heard.samples, 440.0) > 0.1);
+    game.spawn((
+        Sound::looping(HUM).radius(f32::INFINITY),
+        Transform2d::at(0, 9000),
+    ))?;
+    game.step()?;
+    assert_eq!(play_for(&mut game, 2).voiced_emitters, 1);
+    Ok(())
+}
+
+/// A play that is not heard is not among the sounds, and is said once with its reason.
+#[test]
+fn a_sound_that_did_not_play_says_why_once() -> Result {
+    const MISSING: SoundAsset = SoundAsset::new("sounds/missing");
+    let (mut game, say) = stage(Vec2::ZERO)?;
+    for _ in 0..3 {
+        *say.lock().unwrap() = Some(Box::new(|audio, _| {
+            audio.play(MISSING);
+            audio.play(BEEP).limit(0);
+            audio.play(HUM).limit(1);
+            audio.play(HUM).limit(1);
+            audio.play(TICK).at(vec2(40, 0));
+            audio.play(TICK).at(vec2(1, 0)).radius(0.0);
+        }));
+        drop(play_for(&mut game, 1));
+    }
+    let sounds = game.screen().sounds();
+    assert_eq!(
+        sounds.iter().map(|play| play.sound).collect::<Vec<_>>(),
+        [HUM],
+        "one hum had a voice, and it sounds on"
+    );
+    let unheard = game.screen().unheard();
+    let count = |sound, why| {
+        let same = |play: &&thrum::UnheardSound| play.sound == sound && play.why == why;
+        unheard.iter().filter(same).count()
+    };
+    assert_eq!(count(MISSING, Unheard::NotLoaded), 3);
+    assert_eq!(count(BEEP, Unheard::TooMany), 3);
+    assert_eq!(count(HUM, Unheard::TooMany), 5);
+    assert_eq!(count(TICK, Unheard::OutOfRange), 6);
+    let said = game.screen().diagnostics().to_vec();
+    let mut lines: Vec<_> = said.iter().map(String::as_str).collect();
+    lines.sort_unstable();
+    assert_eq!(
+        lines,
+        [
+            "sound sounds/beep did not play: too many were sounding at once",
+            "sound sounds/hum did not play: too many were sounding at once",
+            "sound sounds/missing did not play: its recording was not loaded yet",
+            "sound sounds/tick did not play: it was out of range",
+        ]
+    );
+    Ok(())
+}
+
+/// A loop waits for its recording, which takes a moment as a game starts, before it says so.
+#[test]
+fn a_loop_whose_recording_never_loads_says_so() -> Result {
+    let (mut game, _) = stage(Vec2::ZERO)?;
+    game.spawn((Sound::looping(SoundAsset::new("sounds/missing")),))?;
+    game.step()?;
+    drop(play_for(&mut game, 60));
+    assert!(game.screen().diagnostics().is_empty());
+    drop(play_for(&mut game, 120));
+    let said = game.screen().diagnostics().to_vec();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("not loaded yet"), "{said:?}");
+    Ok(())
+}
+
+#[test]
+fn takes_never_repeat_twice_running_and_each_line_keeps_its_own() -> Result {
+    const TAKES: [SoundAsset; 3] = [BEEP, TICK, HUM];
+    let mut game = Game::new("Steps")
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(|mut audio: Audio<'_>| {
+                for _ in 0..60 {
+                    audio.play_any(&TAKES).volume(0.5);
+                    audio.play_any(&TAKES[..2]);
+                    audio.play_any(&[TICK]).volume(0.1);
+                }
+            });
+        })
+        .test()?;
+    game.screen().advance(seconds(0.1))?;
+    let sounds = game.screen().sounds();
+    let line = |volume: f32| -> Vec<_> {
+        let mine = sounds.iter().filter(|play| play.volume == volume);
+        mine.map(|play| play.sound).collect()
+    };
+    for (volume, takes) in [(0.5, 3), (1.0, 2)] {
+        let order = line(volume);
+        assert_eq!(order.len(), 60);
+        assert!(order.windows(2).all(|pair| pair[0] != pair[1]), "{order:?}");
+        assert!(TAKES[..takes].iter().all(|take| order.contains(take)));
+    }
+    assert_eq!(line(0.1), [TICK; 60]);
+    Ok(())
+}
+
+/// `thrum mcp`'s status says what sounds, and how many plays did not and why.
+#[cfg(feature = "dev")]
+#[test]
+fn status_counts_the_sounds_that_did_not_play() -> Result {
+    let (mut game, say) = stage(Vec2::ZERO)?;
+    for _ in 0..3 {
+        *say.lock().unwrap() = Some(Box::new(|audio, _| {
+            audio.play(BEEP);
+            audio.play(TICK).limit(0);
+        }));
+        drop(play_for(&mut game, 1));
+    }
+    let mut link = super::frame_costs::Link::to(game);
+    let status = link.request(serde_json::json!({"request": "status"}));
+    assert_eq!(
+        status["result"]["sound"],
+        serde_json::json!({
+            "output": "playing",
+            "started": 3,
+            "unheard": [{"sound": "sounds/tick", "why": "too many at once", "times": 3}],
+            "music": null,
+            "loops": {"in_range": 0, "sounding": 0},
+        })
+    );
+    Ok(())
 }

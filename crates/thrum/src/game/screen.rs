@@ -6,13 +6,14 @@ use super::{
 };
 use crate::frame::ui::{Interface, TestActivation, TestTarget};
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub(super) struct SceneView {
     pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
     pub(super) camera3d: Option<crate::Camera3d>,
     pub(super) sky: crate::Sky,
     pub(super) ground: Option<crate::Ground>,
+    pub(super) acoustics: crate::Acoustics,
     pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
@@ -34,7 +35,9 @@ impl SceneView {
         if let Some(camera) = self.camera3d {
             screen.set_value(camera);
             screen.set_value(self.sky);
+            screen.set_value(self.acoustics.clone());
         }
+        screen.speaker.get_mut().drop_travelling();
         screen.looks.get_mut().particles = None;
         // A shader's values are this screen's, and a scene entered again starts at zero.
         if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
@@ -50,6 +53,11 @@ impl SceneView {
 }
 
 impl TestGame {
+    /// Whether this game's scenes show a 3D world.
+    pub(super) fn is_3d(&self) -> bool {
+        self.views.iter().any(|view| view.camera3d.is_some())
+    }
+
     pub(super) fn sync_input_state(&mut self) {
         self.test_picture_discarded = false;
         let state = &self.authority.state;
@@ -453,7 +461,7 @@ impl TestGame {
             .bounds(),
         );
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
-        let view = self.views[state.scene];
+        let view = &self.views[state.scene];
         let picture3d = view.camera3d.map(|_| super::camera3d::Picture {
             state,
             runtime: &self.runtime,
@@ -525,7 +533,7 @@ impl TestGame {
             report_flat_drawing(&mut self.screen, self.hosted);
         }
         self.screen.drawn_alpha = Some(alpha);
-        finish_sound(&mut self.screen, state, &page);
+        finish_sound(&mut self.screen, state, &page, dt, self.hosted);
         self.gather_lights(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
@@ -886,6 +894,25 @@ impl TestScreen<'_> {
         self.0.screen.speaker.get_mut().take_played()
     }
 
+    /// Read the sounds this screen's pictures played that were not heard since the last read, and
+    /// why. A test without a mix knows which were out of range or past a limit of zero.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const HORN: SoundAsset = SoundAsset::new("sounds/horn");
+    /// let mut game = Game::new("Sea")
+    ///     .scene(|scene: &mut Scene| {
+    ///         scene.each_frame(|mut audio: Audio| { audio.play(HORN).at(vec2(900, 0)); });
+    ///     })
+    ///     .test().unwrap();
+    /// game.screen().advance(seconds(0.1)).unwrap();
+    /// assert!(game.screen().sounds().is_empty());
+    /// assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+    /// ```
+    pub fn unheard(&mut self) -> Vec<crate::UnheardSound> {
+        self.0.screen.speaker.get_mut().take_unheard()
+    }
+
     /// Read each entity's sound as this screen heard it in its last picture.
     ///
     /// ```
@@ -936,10 +963,13 @@ impl TestScreen<'_> {
             })
             .collect();
         let mixer = Mixer::buffer().expect("a mix with default limits");
+        let deep = self.0.is_3d();
         self.0.screen.speaker.get_mut().output = Some(Output::new(
             Box::new(mixer),
             Box::new(Given(products)),
-            Vec::new(),
+            &[],
+            &[],
+            deep,
         ));
     }
 
@@ -993,6 +1023,7 @@ impl TestScreen<'_> {
         let samples = output.pull(frames).unwrap_or_default();
         let mut heard = output.heard();
         heard.samples = samples;
+        self.0.screen.speaker.get_mut().settle();
         heard
     }
 
@@ -1582,7 +1613,7 @@ impl TestGame {
     )]
     fn gather_lights(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
-        let view = self.views[state.scene];
+        let view = &self.views[state.scene];
         let screen = &mut self.screen;
         let ambient = screen
             .value::<crate::Lighting2d>()
@@ -1713,20 +1744,50 @@ fn settle_drawing(
 }
 
 /// Give the speaker what this picture's world and frame functions sound like.
+#[expect(
+    clippy::print_stderr,
+    reason = "publish the game-maker diagnostic in the hosted game"
+)]
 fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
     page: &thrum_core::sim::PublicationPage,
+    dt: f32,
+    hosted: bool,
 ) {
-    let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
-    let surroundings = screen.with_value::<crate::Mix, _>(|mix| {
-        crate::sound::surroundings(camera, &mix.cloned().unwrap_or_default())
+    use crate::sound::{Ear, Place, Surroundings};
+    let volumes = screen.with_value::<crate::Mix, _>(|mix| {
+        let mix = mix.cloned().unwrap_or_default();
+        [mix.master, mix.music, mix.effects]
     });
     let music = screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
-    screen
-        .speaker
-        .get_mut()
-        .finish(state, page, &music, surroundings);
+    let acoustics = screen
+        .with_value::<crate::Acoustics, _>(|acoustics| acoustics.cloned().unwrap_or_default());
+    let place = match screen.heard3d {
+        Some(view) => Place {
+            ear: Ear::deep(view),
+            level: Some((state.level3d.view(None, crate::Num::ZERO), &acoustics)),
+        },
+        None => Place {
+            ear: Ear::flat(screen.value::<crate::Camera2d>().unwrap_or_default()),
+            level: None,
+        },
+    };
+    let around = Surroundings {
+        place,
+        volumes,
+        seconds: screen.seconds_f64,
+        dt,
+        hosted,
+    };
+    let speaker = screen.speaker.get_mut();
+    speaker.finish(state, page, &music, around);
+    for line in speaker.take_notices() {
+        if hosted {
+            eprintln!("{line}");
+        }
+        screen.diagnostics.push(line);
+    }
 }
 
 /// Say once that a 3D scene shows none of what `Draw2d` drew.

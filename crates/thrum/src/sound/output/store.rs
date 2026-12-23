@@ -7,7 +7,7 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
         mpsc::{Receiver, Sender, channel},
     },
@@ -22,24 +22,35 @@ use super::{Product, Products};
 /// The store's products for the catalog's sound and track names.
 pub(crate) struct Loader {
     received: Receiver<Product>,
+    watched: Arc<Mutex<Watched>>,
     stop: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
 }
 
+/// The names to read, and whether they changed since the loader looked; `true` marks a track.
+#[derive(Default)]
+struct Watched {
+    names: Arc<[(String, bool)]>,
+    changed: bool,
+}
+
 impl Loader {
-    /// Start reading `store` for these names; `true` marks a track.
-    pub(crate) fn start(store: PathBuf, names: Vec<(String, bool)>) -> Self {
+    /// Start reading `store` for the names [`Products::watch`] gives.
+    pub(crate) fn start(store: PathBuf) -> Self {
         let (send, received) = channel();
+        let watched = Arc::new(Mutex::new(Watched::default()));
         let stop = Arc::new(AtomicBool::new(false));
         let thread = std::thread::Builder::new()
             .name("thrum-sound-loader".into())
             .spawn({
                 let stop = Arc::clone(&stop);
-                move || load(&AssetStore::new(store), &names, &send, &stop)
+                let watched = Arc::clone(&watched);
+                move || load(&AssetStore::new(store), &watched, &send, &stop)
             })
             .ok();
         Self {
             received,
+            watched,
             stop,
             thread,
         }
@@ -49,6 +60,14 @@ impl Loader {
 impl Products for Loader {
     fn poll(&mut self) -> Vec<Product> {
         self.received.try_iter().collect()
+    }
+
+    fn watch(&mut self, names: Vec<(String, bool)>) {
+        let mut watched = self.watched.lock().unwrap_or_else(PoisonError::into_inner);
+        *watched = Watched {
+            names: names.into(),
+            changed: true,
+        };
     }
 }
 
@@ -61,26 +80,33 @@ impl Drop for Loader {
     }
 }
 
-fn load(store: &AssetStore, names: &[(String, bool)], send: &Sender<Product>, stop: &AtomicBool) {
+fn load(store: &AssetStore, watched: &Mutex<Watched>, send: &Sender<Product>, stop: &AtomicBool) {
     let mut seen: Option<Head> = None;
-    let mut sent = HashMap::<&str, ContentHash>::new();
+    let mut sent = HashMap::<String, ContentHash>::new();
     while !stop.load(Ordering::Relaxed) {
+        let names = {
+            let mut watched = watched.lock().unwrap_or_else(PoisonError::into_inner);
+            if std::mem::take(&mut watched.changed) {
+                seen = None;
+            }
+            Arc::clone(&watched.names)
+        };
         if let Ok(Some(head)) = store.read_head()
             && seen != Some(head)
             && let Ok(manifest) = store.load_manifest(&head)
         {
             seen = Some(head);
-            for (name, music) in names {
+            for (name, music) in &*names {
                 let Some(entry) = manifest.resolve(name, &[Profile::Portable]) else {
                     continue;
                 };
-                if sent.get(name.as_str()) == Some(&entry.product) {
+                if sent.get(name) == Some(&entry.product) {
                     continue;
                 }
                 let Ok(bytes) = store.map(&entry.product) else {
                     continue;
                 };
-                sent.insert(name, entry.product);
+                sent.insert(name.clone(), entry.product);
                 let product = Product {
                     name: name.clone(),
                     music: *music,

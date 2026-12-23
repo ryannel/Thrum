@@ -1,0 +1,288 @@
+//! A 3D scene heard through AUDIO's mix, rendered to a buffer with no device.
+
+use std::sync::{Arc, Mutex};
+
+use thrum::{PlayedSound, TestGame, prelude::*};
+
+use crate::sound_mix::{both, play_for, products, tone};
+
+const HUM: SoundAsset = SoundAsset::new("sounds/hum");
+const BEEP: SoundAsset = SoundAsset::new("sounds/beep");
+const TICK: SoundAsset = SoundAsset::new("sounds/tick");
+const ROCK: Layer = Layer::new("rock");
+const GLASS: Layer = Layer::new("glass");
+
+/// What the frame function does in the next picture.
+type Said = Arc<Mutex<Option<Box<dyn FnOnce(&mut Audio<'_>) + Send>>>>;
+
+struct Range {
+    game: TestGame,
+    said: Said,
+    look: Arc<Mutex<([f32; 3], [f32; 3])>>,
+}
+
+impl Range {
+    /// A scene seen from 1.6 m up, looking along -z.
+    fn new(describe: impl Fn(&mut Scene) + 'static) -> Self {
+        let said = Said::default();
+        let look = Arc::new(Mutex::new(([0.0, 1.6, 0.0], [0.0, 1.6, -1.0])));
+        let (to_say, looking) = (Arc::clone(&said), Arc::clone(&look));
+        let mut game = Game::new("Range")
+            .scene(move |scene: &mut Scene| {
+                scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -1.0]));
+                describe(scene);
+                let (to_say, looking) = (Arc::clone(&to_say), Arc::clone(&looking));
+                scene.each_frame(
+                    move |mut audio: Audio<'_>, mut camera: Screen<'_, Camera3d>| {
+                        let (eye, target) = *looking.lock().unwrap();
+                        *camera = Camera3d::looking_at(eye, target);
+                        if let Some(say) = to_say.lock().unwrap().take() {
+                            say(&mut audio);
+                        }
+                    },
+                );
+            })
+            .test()
+            .expect("a 3D game");
+        game.screen().__mix(products());
+        Self { game, said, look }
+    }
+
+    fn say(&mut self, say: impl FnOnce(&mut Audio<'_>) + Send + 'static) {
+        *self.said.lock().unwrap() = Some(Box::new(say));
+        self.game.screen().advance(seconds(1.0 / 60.0)).unwrap();
+    }
+
+    fn played(&mut self, say: impl FnOnce(&mut Audio<'_>) + Send + 'static) -> Vec<PlayedSound> {
+        self.say(say);
+        self.game.screen().sounds()
+    }
+
+    fn look(&self, eye: [f32; 3], target: [f32; 3]) {
+        *self.look.lock().unwrap() = (eye, target);
+    }
+}
+
+/// A camera that turns on the spot hears a loop that stands still go round from its left to its
+/// right, and the side that is away from it grows quiet.
+#[test]
+fn a_sound_moves_from_left_to_right_as_the_camera_turns() -> Result {
+    let mut range = Range::new(|_| {});
+    range
+        .game
+        .spawn((Sound::looping(HUM), Transform3d::at(0, 1.6, -4)))?;
+    range.game.step()?;
+    // Facing right of it by a quarter turn puts the hum on the left; then the camera turns left.
+    let mut share = Vec::new();
+    for step in 0..=8 {
+        let turn = (90.0 - 22.5 * step as f32).to_radians();
+        range.look([0.0, 1.6, 0.0], [turn.sin(), 1.6, -turn.cos()]);
+        drop(play_for(&mut range.game, 6));
+        let heard = play_for(&mut range.game, 6);
+        let [left, right] = [0, 1].map(|ear| tone(&heard.samples, ear, 220.0));
+        share.push(right / (left + right));
+    }
+    assert!(share[0] < 0.2, "it starts on the left: {share:?}");
+    assert!((share[4] - 0.5).abs() < 0.01, "it is ahead: {share:?}");
+    assert!(share[8] > 0.8, "it ends on the right: {share:?}");
+    assert!(share.is_sorted(), "it moves one way: {share:?}");
+    let sounding = &range.game.screen().sounding()[0];
+    assert_eq!((sounding.at3d, sounding.at), (Some(vec3(0, 1.6, -4)), None));
+    Ok(())
+}
+
+#[test]
+fn distance_takes_the_treble_of_a_3d_sound() {
+    let mut range = Range::new(|_| {});
+    let mut level = |sound: SoundAsset, hz: f32, away: f32| {
+        range.say(move |audio| {
+            audio
+                .play(sound)
+                .at([0.0, 1.6, -away])
+                .radius(f32::INFINITY);
+        });
+        let heard = range.game.screen().__listen(48_000);
+        both(&heard.samples[..480], hz)
+    };
+    // Two kilometres off, the treble of a click has gone before the body of a hum has.
+    let click = level(TICK, 1000.0, 2000.0) / level(TICK, 1000.0, 1.0);
+    let hum = level(HUM, 220.0, 2000.0) / level(HUM, 220.0, 1.0);
+    assert!(hum > 0.7 && click < 0.55 * hum, "{hum} {click}");
+}
+
+/// Ground with its top at zero, a wall of rock 4 m ahead of the camera on its left, and a pane
+/// of glass on its right.
+fn yard(mut level: LevelMut3d<'_>) {
+    level.add_box(vec3(-4, 2, -4), vec3(6, 4, 0.5), ROCK);
+    level.add_box(vec3(4, 2, -4), vec3(6, 4, 0.5), GLASS);
+    level.add_box(vec3(0, 0.75, -14), vec3(1.5, 1.5, 1.5), ROCK);
+}
+
+const OPEN_STEP: [f32; 3] = [0.0, 0.0, -9.0];
+/// A machine that stands on the ground inside its own box of rock.
+const MACHINE: [f32; 3] = [0.0, 0.0, -14.0];
+const HIDDEN_STEP: [f32; 3] = [-4.0, 0.0, -9.0];
+/// The near face of the rock, where a shot from the camera lands.
+const RICOCHET: [f32; 3] = [-3.0, 1.5, -3.75];
+/// The far face.
+const HIDDEN_RICOCHET: [f32; 3] = [-3.0, 1.5, -4.25];
+const BEHIND_GLASS: [f32; 3] = [4.0, 1.0, -9.0];
+
+fn muffles(range: &mut Range, places: &'static [[f32; 3]]) -> Vec<f32> {
+    let played = range.played(move |audio| {
+        for &place in places {
+            audio.play(TICK).at(place);
+        }
+    });
+    played.iter().map(|sound| sound.muffle).collect()
+}
+
+#[test]
+fn a_wall_muffles_what_is_behind_it_and_nothing_in_plain_sight() -> Result {
+    const PLACES: [[f32; 3]; 6] = [
+        OPEN_STEP,
+        MACHINE,
+        RICOCHET,
+        HIDDEN_STEP,
+        HIDDEN_RICOCHET,
+        BEHIND_GLASS,
+    ];
+    let ground = |scene: &mut Scene| {
+        scene.ground(Ground::flat().on(Layer::new("ground")));
+        scene.on_enter(yard);
+    };
+    let mut open = Range::new(ground);
+    open.game.step()?;
+    assert_eq!(muffles(&mut open, &PLACES), [0.0, 0.0, 0.0, 1.0, 1.0, 1.0]);
+    let mut town = Range::new(move |scene| {
+        ground(scene);
+        scene.acoustics(Acoustics::open().walls(ROCK));
+    });
+    town.game.step()?;
+    assert_eq!(
+        muffles(&mut town, &PLACES),
+        [0.0, 0.0, 0.0, 1.0, 1.0, 0.0],
+        "only rock muffles"
+    );
+    let played = town.played(|audio| {
+        audio.play(TICK).at(HIDDEN_STEP).muffled(0.0);
+        audio.play(TICK).at(OPEN_STEP).muffled(0.7);
+        audio.play(TICK);
+    });
+    let muffles: Vec<_> = played.iter().map(|sound| sound.muffle).collect();
+    assert_eq!(muffles, [0.0, 0.7, 0.0], "a play's own word counts");
+    Ok(())
+}
+
+/// A wall between a hum and the camera takes most of the hum's level, softly, and the box the
+/// hum is inside does not count as one.
+#[test]
+fn a_loop_goes_quiet_behind_a_wall_and_comes_back() -> Result {
+    let mut range = Range::new(|scene| {
+        scene.on_enter(yard);
+        scene.on_enter(|mut level: LevelMut3d<'_>| {
+            level.add_box(vec3(-4, 1, -8), vec3(1, 1, 1), ROCK);
+        });
+    });
+    range
+        .game
+        .spawn((Sound::looping(HUM), Transform3d::at(-4, 1, -8)))?;
+    range.game.step()?;
+    let mut hear = |eye: [f32; 3]| {
+        range.look(eye, [-4.0, 1.0, -8.0]);
+        let first = play_for(&mut range.game, 1);
+        drop(first);
+        let early = range.game.screen().sounding()[0].muffle;
+        drop(play_for(&mut range.game, 18));
+        let heard = play_for(&mut range.game, 6);
+        let sounding = range.game.screen().sounding()[0].muffle;
+        (early, sounding, both(&heard.samples, 220.0))
+    };
+    let behind = hear([-4.0, 1.6, 0.0]);
+    assert_eq!((behind.0, behind.1), (1.0, 1.0), "judged as it starts");
+    let clear = hear([-12.0, 1.6, -8.0]);
+    assert!(clear.0 > 0.8 && clear.0 < 1.0, "it opens softly: {clear:?}");
+    assert_eq!(clear.1, 0.0);
+    let ratio = behind.2 / clear.2;
+    assert!((0.17..0.23).contains(&ratio), "{ratio}");
+    Ok(())
+}
+
+#[test]
+fn a_sound_that_travels_arrives_when_it_would() -> Result {
+    let mut range = Range::new(|_| {});
+    let far = |audio: &mut Audio<'_>| {
+        audio
+            .play(BEEP)
+            .at([0.0, 1.6, -34.3])
+            .radius(900.0)
+            .travels();
+    };
+    range.say(far);
+    let mut arrived = Vec::new();
+    for picture in 1..10 {
+        range.game.screen().advance(seconds(1.0 / 60.0))?;
+        if !range.game.screen().sounds().is_empty() {
+            arrived.push(picture);
+        }
+    }
+    assert_eq!(arrived, [6], "34.3 metres take a tenth of a second");
+
+    // The 129th has no room, and the ones on their way are gone when the game goes back.
+    range.say(move |audio| (0..129).for_each(|_| far(audio)));
+    let unheard = range.game.screen().unheard();
+    assert_eq!(unheard.len(), 1);
+    assert_eq!(unheard[0].why, Unheard::TooMany);
+    range.game.step()?;
+    range.game.rewind(1)?;
+    range.game.screen().advance(seconds(0.5))?;
+    assert!(range.game.screen().sounds().is_empty());
+    Ok(())
+}
+
+#[test]
+fn a_3d_scene_sounds_more_loops_than_a_flat_one() -> Result {
+    let mut range = Range::new(|_| {});
+    for index in 0..60 {
+        let place = Transform3d::at(index % 10, 1, index / 10);
+        range
+            .game
+            .spawn((Sound::looping(HUM).volume(0.01), place))?;
+    }
+    range.game.step()?;
+    let heard = play_for(&mut range.game, 2);
+    assert_eq!((heard.loops_in_range, heard.voiced_emitters), (60, 48));
+    let said = range.game.screen().diagnostics().join("\n");
+    assert!(said.contains("only the 48 loudest sound"), "{said}");
+
+    let mut flat = Game::new("Flat")
+        .scene(|scene: &mut Scene| scene.each_frame(|_: Audio<'_>| {}))
+        .test()?;
+    flat.screen().__mix(products());
+    for index in 0..60 {
+        flat.spawn((
+            Sound::looping(HUM).volume(0.01),
+            Transform2d::at(index % 10, 0),
+        ))?;
+    }
+    flat.step()?;
+    assert_eq!(play_for(&mut flat, 2).voiced_emitters, 16);
+    Ok(())
+}
+
+#[test]
+fn a_frame_function_cannot_change_acoustics_its_scene_never_said() {
+    let game = |says: bool| {
+        Game::new("Cave").scene(move |scene: &mut Scene| {
+            if says {
+                scene.acoustics(Acoustics::open());
+            }
+            scene.each_frame(|mut acoustics: Screen<'_, Acoustics>| {
+                *acoustics = Acoustics::open().walls(ROCK);
+            });
+        })
+    };
+    let refused = game(false).test().err().expect("a refusal").to_string();
+    assert!(refused.starts_with("T0218"), "{refused}");
+    assert!(game(true).test().is_ok());
+}
