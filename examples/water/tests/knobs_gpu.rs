@@ -32,7 +32,8 @@ fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
         profile.caustics = true;
         profile.shafts = true;
         let mut water =
-            water_with_spectrum(Some((-80.0, [-2.0, -2.0], 4.0)), profile, spectrum.clone());
+            water_with_spectrum(Some((-80.0, [-2.0, -2.0], 4.0)), profile, spectrum.clone())
+                .with_crest_wind([8.0, 0.0]);
         water.enable_foam([8.0, 0.0]).expect("mapped foam");
         // The profile the preset runs opened, so their compiled shaders serve these scenes too.
         let (device, queue) = gpu.device(
@@ -394,8 +395,17 @@ fn preset_change_keeps_query_answers_and_wake() {
         let foam = report.lock().expect("water report").foam.expect("foam report");
         (answers, history, resolved, foam.resets)
     };
-    let (held, held_history, held_quality, held_resets) = run(false);
-    let (changed, changed_history, changed_quality, changed_resets) = run(true);
+    // Each run has its own device and mostly waits for Metal to compile shaders, so they wait together.
+    let (
+        (held, held_history, held_quality, held_resets),
+        (changed, changed_history, changed_quality, changed_resets),
+    ) = std::thread::scope(|scope| {
+        let held = scope.spawn(|| run(false));
+        let cadence = scope.spawn(|| display_cadence_preserves_all_body_answers(&gpu));
+        let changed = run(true);
+        cadence.join().expect("display cadence run");
+        (held.join().expect("held run"), changed)
+    });
     // A change of preset re-samples the foam stocks into the new level size; it never clears them.
     assert_eq!(changed_resets, held_resets, "foam resets with and without the changes");
     assert!(held_quality.iter().all(|runs| *runs == Some(Selection::from(Preset::High))));
@@ -431,6 +441,5 @@ fn preset_change_keeps_query_answers_and_wake() {
             assert_eq!(a.bed, b.bed, "tick {tick}");
         }
     }
-    display_cadence_preserves_all_body_answers(&gpu);
 }
 }
