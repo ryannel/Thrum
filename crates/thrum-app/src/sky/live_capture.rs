@@ -56,9 +56,9 @@ fn live(
         .and_then(|value| value.parse().ok())
         .filter(|seconds: &f64| seconds.is_finite() && *seconds > 0.0 && *seconds <= 3600.0)
         .ok_or_else(|| format!("{LIVE_VARIABLE} must be a number of seconds up to 3600"))?;
-    let mut game = game().map_err(|error| error.to_string())?;
     #[cfg(live_shaders)]
-    drop(crate::engine_shaders::files(&game.reload_files()));
+    crate::engine_shaders::read();
+    let mut game = game().map_err(|error| error.to_string())?;
     let settle = capture::settle_frames(&mut game)?;
     let (device, queue, capabilities) = pollster::block_on(capture::headless_device_for(&game))
         .map_err(|error| error.to_string())?;
@@ -97,7 +97,7 @@ fn live(
             .map(|path| (path, Kinds::GAME)),
     );
     #[cfg(live_shaders)]
-    let files = files.chain(crate::engine_shaders::files(&[]));
+    let files = files.chain(crate::engine_shaders::files(&live.game.reload_files()));
     let watch = FileWatch::start(files.collect(), file_watch::TICK, Box::new(|_| {}))
         .map_err(|error| format!("cannot watch files: {error}"))?
         .ok_or("nothing to watch: set THRUM_PARAMS or THRUM_MATERIAL")?;

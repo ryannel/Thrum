@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{FileWatch, Kinds, MISSING_GRACE, Reload, TICK, deliver};
+use super::{FileWatch, Kinds, MISSING_GRACE, Reload, TICK, Watched, deliver};
 
 const TEST_TICK: Duration = Duration::from_millis(25);
 
@@ -49,6 +49,18 @@ impl Watching {
         std::thread::sleep(self.tick * 6);
         self.wakes.load(Ordering::SeqCst)
     }
+}
+
+#[test]
+fn a_file_saved_after_the_program_read_it_and_before_the_watch_started_is_delivered_once() {
+    let folder = thrum_test_support::Scratch::new("file-watch-early-save");
+    let file = folder.join("sky.wgsl");
+    std::fs::write(&file, "// Saved.\n").expect("save");
+    let now = Instant::now();
+    let watched = |read: &str| Watched::new(file.clone(), Kinds::GAME, now).since(read.to_owned());
+    let mut saved = watched("// Built.\n");
+    assert!(saved.poll(now) && !saved.poll(now));
+    assert!(!watched("// Saved.\n").poll(now));
 }
 
 #[test]

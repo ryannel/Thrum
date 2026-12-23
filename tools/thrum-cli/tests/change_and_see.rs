@@ -606,7 +606,10 @@ fn cpu_peer_with_limit(
                     );
                     json!({"world":"kept"})
                 }
-                "reload_engine_shaders" => json!({"files":[],"outcome":""}),
+                "reload_engine_shaders" => match fs::read_to_string(base.join("engine-shader")) {
+                    Ok(file) => json!({"files":[file],"outcome":"1 pipelines made"}),
+                    Err(_) => json!({}),
+                },
                 _ => panic!("{message}"),
             };
             writeln!(
@@ -694,6 +697,17 @@ fn published_pixels(agent: &mut Agent) {
     let shown = reload(agent);
     assert_eq!(shown["reloaded"], json!(["assets"]), "{shown}");
     assert_eq!(shown["compiled_units"], 0);
+    // A saved shader of the engine joins what else was reloaded.
+    let engine = dir.join("engine-shader");
+    fs::write(&engine, "value.wgsl").expect("save an engine shader");
+    let both = reload(agent);
+    assert_eq!(
+        both["engine_shaders"],
+        json!({"files":["value.wgsl"],"outcome":"1 pipelines made"}),
+        "{both}"
+    );
+    assert_eq!(both["reloaded"], json!(["engine_shaders"]), "{both}");
+    fs::remove_file(engine).expect("forget the engine shader");
     let after = store.read_head().expect("read cook").expect("new head");
     assert!(after.generation > before.generation);
     assert_eq!(shown["assets"]["generation"], after.generation);

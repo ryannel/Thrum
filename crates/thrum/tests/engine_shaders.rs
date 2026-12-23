@@ -5,7 +5,8 @@ use std::path::Path;
 
 use thrum_render::{
     live_shaders::{
-        ReloadError, install, recording, reload, report, retire, take_remake, watch_checkout,
+        ReloadError, install, last_read, recording, reload, report, retire, take_remake,
+        watch_checkout,
     },
     runtime::{ComputePipeline, DeviceSite},
 };
@@ -15,6 +16,10 @@ const VALUE: &str = "fn value() -> u32 {\n    return 1u;\n}\n";
 const MAIN: &str = "@group(0) @binding(0) var<storage, read_write> out: array<u32, 1>;
 @compute @workgroup_size(1) fn main() { out[0] = value(); }\n";
 
+/// Another file, which has the line that is edited, and a shader made from it.
+const OTHER: &str = "fn other() -> u32 {\n    return 1u;\n}\n";
+const OTHER_MAIN: &str = "@compute @workgroup_size(1) fn main() { _ = other(); }\n";
+
 struct Program {
     site: DeviceSite,
     queue: wgpu::Queue,
@@ -23,10 +28,10 @@ struct Program {
 
 impl Program {
     fn pipeline(&self, label: &str) -> ComputePipeline {
-        self.pipeline_with(label, true)
+        self.pipeline_with(label, &format!("{VALUE}{MAIN}"), true)
     }
 
-    fn pipeline_with(&self, label: &str, explicit: bool) -> ComputePipeline {
+    fn pipeline_with(&self, label: &str, text: &str, explicit: bool) -> ComputePipeline {
         let layout = self
             .site
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -38,7 +43,7 @@ impl Program {
             .site
             .create_shader_module(wgpu::ShaderModuleDescriptor {
                 label: Some("value shader"),
-                source: wgpu::ShaderSource::Wgsl(format!("{VALUE}{MAIN}").into()),
+                source: wgpu::ShaderSource::Wgsl(text.into()),
             });
         self.site.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
@@ -82,12 +87,15 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_last_good_shader()
     let file = checkout.join("crates/sea/src/value.wgsl");
     std::fs::create_dir_all(file.parent().expect("folder")).expect("folder");
     std::fs::write(&file, VALUE).expect("shader");
+    let other = checkout.join("crates/sky/src/other.wgsl");
+    std::fs::create_dir_all(other.parent().expect("folder")).expect("folder");
+    std::fs::write(&other, OTHER).expect("shader");
     let own = checkout.join("examples/scene/material.wgsl");
     std::fs::create_dir_all(own.parent().expect("folder")).expect("folder");
     std::fs::write(&own, "").expect("hook");
     assert_eq!(
         watch_checkout(checkout.as_ref(), &[own]),
-        std::slice::from_ref(&file)
+        [file.clone(), other]
     );
     let (device, queue) = thrum_test_support::device_without_gpu();
     let site = DeviceSite::untracked(device);
@@ -114,9 +122,12 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_last_good_shader()
     };
     let every_frame = program.pipeline("every frame");
     let built = program.draw(&every_frame);
+    let _other = program.pipeline_with("other", &format!("{OTHER}{OTHER_MAIN}"), true);
     assert!(reload().is_none(), "nothing was saved");
 
+    // A watch that starts now compares the file with this, so it delivers the save.
     save(&file, &VALUE.replace("1u", "2u"));
+    assert_eq!(last_read(&file).as_deref(), Some(VALUE));
     let reloaded = reload().expect("a save").expect("a good save");
     assert_eq!((reloaded.shaders, reloaded.pipelines), (1, 1));
     assert_eq!(reloaded.files, ["crates/sea/src/value.wgsl"]);
@@ -167,6 +178,7 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_last_good_shader()
     assert_eq!(told.pipelines, 2);
     assert!(report().is_none(), "it was told");
     assert!(install());
+    recording();
     assert_ne!(program.draw(&every_frame), good);
     assert_ne!(program.draw(&later), later_built);
 
@@ -175,8 +187,9 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_last_good_shader()
         recording();
         program.draw(&every_frame);
     }
+    assert!(!take_remake(), "both have run with their new shaders");
     // The other takes its layout from its shader, so its bind groups fit no new version.
-    let own_layout = program.pipeline_with("own layout", false);
+    let own_layout = program.pipeline_with("own layout", &format!("{VALUE}{MAIN}"), false);
     save(&file, VALUE);
     let reloaded = reload().expect("a save").expect("a good save");
     assert_eq!(reloaded.remake, ["later", "own layout"]);
@@ -189,4 +202,22 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_last_good_shader()
     save(&file, &VALUE.replace("1u", "4u"));
     let reloaded = reload().expect("a save").expect("a good save");
     assert_eq!((reloaded.shaders, reloaded.pipelines), (0, 0));
+
+    // A save so soon after a table was made that nothing shows yet that it is made only once.
+    let table = program.pipeline("table");
+    program.draw(&table);
+    save(&file, VALUE);
+    let reloaded = reload().expect("a save").expect("a good save");
+    assert!(reloaded.remake.is_empty() && install() && !take_remake());
+    for _ in 0..5 {
+        recording();
+    }
+    assert!(take_remake() && !take_remake());
+
+    std::fs::remove_file(&file).expect("delete");
+    let error = reload().expect("a loss").expect_err("no file");
+    assert!(matches!(error, ReloadError::Unreadable { .. }), "{error}");
+    std::fs::write(&file, VALUE).expect("shader");
+    let reloaded = reload().expect("a save").expect("the same text");
+    assert!(reloaded.unchanged && reload().is_none());
 }

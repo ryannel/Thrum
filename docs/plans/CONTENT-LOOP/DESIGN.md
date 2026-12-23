@@ -162,9 +162,12 @@ A Mac program built with `live-shaders` and run from its checkout follows the en
 pipeline is wgpu's own type.
 
 The engine joins each shader from many files, so a saved file is not a shader. `joined_text.rs` finds the changed lines
-inside every joined text that holds them. Those texts compile on up to six threads beside the frames. The next frame
-installs every new pipeline together and restarts the picture's history. A refused shader installs nothing, and its
-error names the file and line that was saved.
+inside every text that was joined from that file: one that holds at least half of the lines no other shader file has.
+Those texts compile on up to six threads beside the frames. The next frame installs every new pipeline together and
+restarts the picture's history. A refused shader installs nothing, and its error names the file and line that was saved.
+
+A save counts from launch. The program reads the files before it prepares the scene, and the watch compares with what was
+read. A save made after the build ended but before that is named on the terminal, because only a new build can show it.
 
 Some changes need more than a pipeline:
 

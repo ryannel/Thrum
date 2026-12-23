@@ -976,8 +976,6 @@ impl<G: WindowGame + 'static> App<G> {
                 .as_ref()
                 .is_some_and(|options| options.capture && options.output.is_some()),
         };
-        #[cfg(live_shaders)]
-        drop(crate::engine_shaders::files(&self.game.reload_files()));
         let gpu = pollster::block_on(recipe.create(FIRST_DEVICE_GENERATION, output, wake, false))?;
         if gpu.watch.is_lost() {
             return Err("initial device lost before preparation".to_owned());
@@ -2349,6 +2347,8 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     display_options: Option<WindowDisplayOptions>,
     game: impl FnOnce() -> Result<G, E>,
 ) {
+    #[cfg(live_shaders)]
+    crate::engine_shaders::read();
     // This is the native shell process boundary. Read settings once before
     // starting AppKit, rather than reading the environment in the event/render paths.
     let mut leased = false;

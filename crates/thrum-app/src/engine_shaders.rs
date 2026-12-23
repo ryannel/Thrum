@@ -22,8 +22,12 @@ static INSTANCE: LazyLock<wgpu::Instance> = LazyLock::new(|| {
     wgpu::Instance::new(descriptor)
 });
 
-/// The files to watch. The first call, before the first shader is made, decides them: `own` are the
-/// files the game reloads itself.
+/// Read the shader files as the program starts, before anything slow: a save from here on is shown.
+pub(crate) fn read() {
+    drop(files(&[]));
+}
+
+/// The files to watch, without the game's `own`, which it reloads itself.
 pub(crate) fn files(own: &[PathBuf]) -> impl Iterator<Item = (PathBuf, Kinds)> + use<> {
     live_shaders::before_compiling(hurry);
     live_shaders::watch(own)
