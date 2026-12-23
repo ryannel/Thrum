@@ -1,5 +1,5 @@
 use thrum_core::{profile::StateBytes, sim::RuleSetIdentity};
-use thrum_network::session::{Settings, World};
+use thrum_network::session::Settings;
 
 use super::{MatchTicket, RunningGame, guest_link, mode_identity};
 use crate::{
@@ -156,7 +156,8 @@ impl RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(mut listen) => {
                 listen.session.stop();
-                listen.session.advance(now, listen.session.world().tick());
+                let tick = listen.session.world().game.committed_tick();
+                listen.session.advance(now, tick);
                 Box::new(restore_home(listen.session.into_world())?)
             }
             Self::Guest(mut guest) => {
@@ -186,14 +187,16 @@ fn restore_home(mut world: MatchWorld) -> Result<TestGame> {
         .home
         .take()
         .ok_or_else(|| Error::invalid("session", "there is no solo session to return to"))?;
-    world.restore(tick, &bytes)?;
-    let mut game = world.game;
+    let mut game = world.go_home(tick, &bytes)?;
     game.return_to_solo_lobby();
     Ok(game)
 }
 
 impl TestGame {
-    pub(super) fn save_session_home(&mut self, identity: RuleSetIdentity) -> Result {
+    pub(in crate::game::multiplayer) fn save_session_home(
+        &mut self,
+        identity: RuleSetIdentity,
+    ) -> Result {
         let mut bytes = StateBytes::new(Settings::default().image_limit as usize);
         self.runtime
             .write_world_image_with(identity, &mut bytes, |sink| {

@@ -174,10 +174,7 @@ fn replace(path: &Path, bytes: &[u8], aside: Option<&Path>) -> std::io::Result<(
         let kept = aside.map(|aside| keep(path, aside)).transpose()?.flatten();
         std::fs::rename(&next, path).inspect_err(|_| {
             if let Some(kept) = kept {
-                // The old file goes back to its first name. When it still has it, these are one file and
-                // the rename does nothing, so the second name is dropped.
-                drop(std::fs::rename(&kept, path));
-                drop(std::fs::remove_file(&kept));
+                put_back(&kept, path);
             }
         })
     };
@@ -198,6 +195,16 @@ fn keep(path: &Path, aside: &Path) -> std::io::Result<Option<PathBuf>> {
         Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
         // A folder, or a volume without links.
         Err(_) => std::fs::rename(path, &aside).map(|()| Some(aside)),
+    }
+}
+
+/// Undo `keep`. The second name is dropped only once the file has its first again, so the player's one copy
+/// never goes.
+fn put_back(kept: &Path, path: &Path) {
+    // When both names are the same file already, this does nothing.
+    drop(std::fs::rename(kept, path));
+    if path.symlink_metadata().is_ok() {
+        drop(std::fs::remove_file(kept));
     }
 }
 

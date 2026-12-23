@@ -11,8 +11,22 @@ mod reconnecting {
         prediction,
         world::{MatchWorld, Role},
     };
+    use std::time::Duration;
+
+    use thrum_test_support::Scratch;
+
     use super::super::seats::two_seats;
-    use crate::{TestSetup, game::save::profile::Intake, input::frame::session::Wire, prelude::*};
+    use super::progress::{Own, counting, kept};
+    use crate::{
+        TestSetup,
+        game::{
+            multiplayer::{live::RunningGame, screen::Intent},
+            save::profile::Intake,
+        },
+        input::frame::session::Wire,
+        prelude::*,
+        save::Backend,
+    };
 
     /// A host and one live guest on a simulated carrier that can be cut.
     struct Table {
@@ -25,9 +39,12 @@ mod reconnecting {
     impl Table {
         fn new(host: TestSetup, guest: TestSetup) -> Self {
             let world = |setup: TestSetup, role| {
+                let identity = RuleSetIdentity([19; 32]);
+                let mut game = setup.start().unwrap();
+                game.save_session_home(identity).unwrap();
                 MatchWorld::new(
-                    setup.start().unwrap(),
-                    RuleSetIdentity([19; 32]),
+                    game,
+                    identity,
                     Settings::default().image_limit as usize,
                     role,
                 )
@@ -194,6 +211,27 @@ mod reconnecting {
         assert_ne!(game.my_player().expect("a new seat"), first);
         assert_eq!(table.host.world().game.players().count(), 2);
     }
+
+    /// The guest takes home what it earned, and none of the host's own progress.
+    #[test]
+    fn a_guest_who_leaves_keeps_the_progress_made_in_the_match() {
+        let folder = Scratch::new("guest-progress");
+        let mut guest = counting().test_setup();
+        guest.game.description.save_setup.backend = Backend::native(folder.path().to_owned());
+        let mut table = Table::new(counting().test_setup(), guest);
+        table.pulses(80);
+        let Table { guest, now, .. } = table;
+        let mut game = RunningGame::Guest(Box::new(guest));
+        let earned = kept(&game).1;
+        assert!(earned > 5, "{earned}");
+        *game.screen.session.intent.get_mut() = Some(Intent::Leave);
+        game.advance_match(Duration::from_micros(now)).unwrap();
+        assert!(!game.is_match());
+        assert_eq!(kept(&game), (0, earned));
+        assert_eq!(game.profile::<Own>(Player::FIRST).unwrap().0, earned);
+        game.step().unwrap();
+        assert_eq!(kept(&game), (1, earned + 1));
+    }
 }
 
 // platform-only tests: they host from the solo game, as only the Mac's shell does
@@ -201,10 +239,14 @@ mod reconnecting {
 mod hosting {
     use std::time::{Duration, Instant};
 
+    use thrum_test_support::Scratch;
+
     use super::super::{fixture_game, seats::two_seats};
+    use super::progress::{Own, Records, counting, kept};
     use crate::{
         game::multiplayer::{SessionState, live::RunningGame, screen::Intent},
         prelude::*,
+        save::Backend,
     };
 
     fn reason(game: &RunningGame) -> Option<&str> {
@@ -258,5 +300,96 @@ mod hosting {
         let why = reason(&game).unwrap();
         assert!(why.contains("grace"), "{why}");
         plays_on(&mut game);
+    }
+
+    /// The host takes home the shared progress and their own, also when no write of it reached the disk before.
+    #[test]
+    fn a_host_who_leaves_keeps_the_progress_made_in_the_match() {
+        for blocked in [false, true] {
+            let place = Scratch::new("host-progress");
+            let folder = place.join("saves");
+            if blocked {
+                // Nothing can be written below a plain file.
+                std::fs::write(&folder, "").unwrap();
+            }
+            let mut game = fixture_game(counting());
+            game.description.save_setup.backend = Backend::native(folder.clone());
+            let mut game = game.test().unwrap();
+            game.step().unwrap();
+            let mut game = RunningGame::Solo(Box::new(game));
+            *game.screen.session.intent.get_mut() = Some(Intent::Host);
+            let mut now = Duration::ZERO;
+            for _ in 0..40 {
+                game.advance_match(now).unwrap();
+                now += Duration::from_millis(17);
+            }
+            assert!(game.is_match());
+            let earned = game.saved::<Records>().unwrap().0;
+            assert!(earned > 5, "{earned}");
+            *game.screen.session.intent.get_mut() = Some(Intent::Leave);
+            game.advance_match(now).unwrap();
+            assert!(!game.is_match());
+            assert_eq!(game.saved::<Records>().unwrap().0, earned);
+            assert_eq!(game.profile::<Own>(Player::FIRST).unwrap().0, earned);
+            if blocked {
+                std::fs::remove_file(&folder).unwrap();
+            } else {
+                assert_eq!(kept(&game), (earned, earned));
+            }
+            game.step().unwrap();
+            drop(game);
+            let mut again = fixture_game(counting());
+            again.description.save_setup.backend = Backend::native(folder);
+            let again = again.test().unwrap();
+            assert_eq!(again.saved::<Records>().unwrap().0, earned + 1);
+            assert_eq!(again.profile::<Own>(Player::FIRST).unwrap().0, earned + 1);
+        }
+    }
+}
+
+#[cfg(all(feature = "play", target_os = "macos"))]
+mod progress {
+    use crate::{TestGame, prelude::*};
+
+    #[derive(Save, Default)]
+    pub(super) struct Records(pub(super) u32);
+    #[derive(Save, Default)]
+    pub(super) struct Own(pub(super) u32);
+
+    fn earn(
+        mut records: ResMut<'_, Records>,
+        mut own: ResMut<'_, PerPlayer<Own>>,
+        players: Players<'_>,
+    ) {
+        records.0 += 1;
+        for player in players.iter() {
+            if let Some(own) = own.get_mut(player) {
+                own.0 += 1;
+            }
+        }
+    }
+
+    /// A game whose every tick earns something, for the world and for each player.
+    pub(super) fn counting() -> Game {
+        Game::new("Counting")
+            .multiplayer(Multiplayer::players(1..=2))
+            .saved::<Records>(Slot::new("records"))
+            .profile::<Own>(Slot::new("own"))
+            .scene(|scene: &mut Scene| scene.rules(earn))
+    }
+
+    /// What the two slots of this machine hold.
+    pub(super) fn kept(game: &TestGame) -> (u32, u32) {
+        let records = match game.slot::<Records>(Slot::new("records")) {
+            Loaded::Ready(Records(records)) => records,
+            other => {
+                assert_eq!(other, Loaded::Missing);
+                0
+            }
+        };
+        let Loaded::Ready(Own(own)) = game.slot::<Own>(Slot::new("own")) else {
+            panic!("no profile is kept");
+        };
+        (records, own)
     }
 }

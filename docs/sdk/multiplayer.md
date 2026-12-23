@@ -428,7 +428,8 @@ Notice:
 - `can_host` is true on the Mac, which can host itself, and anywhere the game names a match service.
 - `join` takes a full ticket, or an invite code or link when the game names a service.
   `dropped_ticket` is text the player pasted or a link they opened.
-- `leave` returns to solo play.
+- `leave` returns to solo play as it was before the match, with the [progress](saves.md#keep-a-players-progress)
+  the player made in the match.
 
 ## Let players pause a match
 
