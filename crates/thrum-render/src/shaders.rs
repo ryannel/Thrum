@@ -621,8 +621,9 @@ shader_catalog! {
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
     LampMaps => format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
         crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("synthetic/raytrace/lamp_body.wgsl"),
         wgsl!("synthetic/raytrace/lamp_map.wgsl"),
         wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
     );

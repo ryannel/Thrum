@@ -6,7 +6,10 @@
 //! materials of the level's pieces, which stand still, follow the entities'.
 #[cfg(feature = "dev")]
 use std::cell::Cell;
-use std::{cell::RefCell, sync::Arc};
+use std::{
+    cell::RefCell,
+    sync::{Arc, LazyLock},
+};
 
 use glam::Vec3;
 use thrum_app::device_picture;
@@ -51,6 +54,18 @@ const MOON_COLOUR: [f32; 3] = [0.76, 1.0, 1.707];
 const MOST_SHINE: f32 = 400.0;
 /// The darkest light the eye adapts to, in EV at ISO 100.
 const DARKEST_EV: f32 = -2.0;
+
+/// The light of a star of the first magnitude, in lux.
+const FIRST_STAR: f32 = 1.0e-6;
+/// The stars, brighter than they are, as the Moon is, and the faint ones more so. In their own
+/// light a player sees none beside a full Moon.
+static STARS: LazyLock<Vec<[f32; 4]>> = LazyLock::new(|| {
+    let shown = |lux: f32| 30.0 * FIRST_STAR * (lux / FIRST_STAR).powf(0.8);
+    HARVARD_1908
+        .iter()
+        .map(|&[x, y, z, lux]| [x, y, z, shown(lux)])
+        .collect()
+});
 
 pub(super) struct Solids {
     capacity: u32,
@@ -387,7 +402,7 @@ impl Solids {
         let rows = entities + retained.level.rows();
         let mut scene = SyntheticScene::grid(1)?;
         scene.local_lights = vec![SyntheticPointLight::DARK; self.asked.lamps as usize];
-        scene.star_catalogue = Some(&HARVARD_1908);
+        scene.star_catalogue = Some(&STARS);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         scene.materials = std::iter::once(Ground::flat().material)
@@ -694,9 +709,13 @@ impl Solids {
             far,
         )?
         .with_history_epoch(game.screen.view3d_cuts);
-        let seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?
-            .with_celestial_basis(stars(sky))?
-            .with_celestial_epoch(game.screen.view3d_cuts);
+        let mut seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?;
+        // By day the sky outshines every star, and a view with none does not draw their pass.
+        if sky.toward_sun()[1] < 0.0 {
+            seen = seen
+                .with_celestial_basis(stars(sky))?
+                .with_celestial_epoch(game.screen.view3d_cuts);
+        }
         let air = air(sky, start.ground, eye.y)?;
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
@@ -771,15 +790,16 @@ fn lamp(look: &LightLook3d) -> SyntheticPointLight {
                 inner,
                 outer,
             }),
-        bulb: look.bulb.clamp(0.0, MAX_LIGHT_RADIUS),
+        body: look.body,
     }
 }
 
-/// The row of a model that is one thing with its lamp: as bright as a ball its size that gives the
-/// lamp's light, but never so bright that its colour is lost.
+/// The row of a model that is one thing with its lamp: its surface gives the lamp's light evenly,
+/// but never so bright that its colour is lost.
 fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRecord {
     let [r, g, b, _] = material.color.0.map(crate::Num::float);
-    let face = std::f32::consts::PI * look.bulb * look.bulb;
+    // A convex body shows a quarter of its surface, taken over every side it is seen from.
+    let face = look.surface / 4.0;
     let shine = (look.candela() / face.max(1e-4)).min(MOST_SHINE.max(GLOW * light));
     MaterialRecord {
         emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
@@ -1047,7 +1067,8 @@ mod tests {
             reach: 6.0,
             toward: None,
             angle: std::f32::consts::TAU,
-            bulb: 0.1,
+            body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
+            surface: std::f32::consts::PI * 0.04,
             glow: true,
         };
         let round = lamp(&bulb);
@@ -1065,6 +1086,17 @@ mod tests {
         assert!((shine(8.0) - 20.26).abs() < 0.1, "{}", shine(8.0));
         assert!(shine(0.0) < f32::EPSILON, "a lamp that is out is dark");
         assert!(shine(1e6) <= MOST_SHINE);
+    }
+
+    #[test]
+    fn the_stars_keep_their_order_and_the_faint_ones_gain_most() {
+        let mut order: Vec<_> = (0..HARVARD_1908.len()).collect();
+        order.sort_by(|a, b| HARVARD_1908[*a][3].total_cmp(&HARVARD_1908[*b][3]));
+        assert!(order.is_sorted_by(|a, b| STARS[*a][3] <= STARS[*b][3]));
+        let (faintest, brightest) = (order[0], order[order.len() - 1]);
+        let gain = |star: usize| STARS[star][3] / HARVARD_1908[star][3];
+        assert!(gain(faintest) > gain(brightest) && gain(brightest) > 10.0);
+        assert!(STARS[brightest][3] < 1e-3, "within what the renderer takes");
     }
 
     #[test]

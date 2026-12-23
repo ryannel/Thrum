@@ -15,8 +15,8 @@ you put in the world, and which parts of the look are drawn.
 | `Sky::night()` | Stars under a full Moon that casts shadows. |
 
 `.sun(height, bearing)` puts the Sun anywhere, in degrees; below -10 it is night and the Moon takes
-over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 hides a hill 2 km
-away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
+over. `.haze(amount)` fills the air: 0 is clear to 100 km, 0.15 a fair day and 1 all but hides a hill
+5 km away. It is the haze of a whole landscape, not a fog that fills a street. `.land(color)` gives the
 land out to the horizon a colour, which lights the scene from below; left out, it takes the colour of
 the scene's `Ground`.
 
@@ -31,6 +31,8 @@ fn moonless(scene: &mut Scene) {
     scene.sky(Sky { moon: 0.0, ..Sky::night() });
 }
 ```
+
+With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:
@@ -51,13 +53,14 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 Every picture is exposed for its light, as an eye adapts. Noon and dusk both read well, and dusk still
 reads as dusk. Walk under a roof by day and the room opens up over about a second while the window
 goes bright; step out and the glare settles. A lamp at night does the opposite. A camera cut takes the
-new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops.
+new light at once. `Look::exposure` makes every picture brighter or darker than that, in stops, by at most 8.
 
 ## Lamps
 
 `Light3d` is a lamp on an entity, at its `Transform3d`. `Light3d::point` shines all round and
 `Light3d::cone` ahead of its entity, as wide as the angle between its sides. Each takes a colour and a
-reach in metres, at which its light has faded to nothing. A shorter reach costs less.
+reach in metres, at which its light has faded to nothing. A shorter reach costs less. An `Angle` counts
+less than a whole turn, so for light all round use `point`, not a cone of 360 degrees.
 
 `.lumens` is how much light it gives, as on a bulb's box. A cone holds the same light in a smaller
 space, so it is brighter where it points.
@@ -111,12 +114,15 @@ fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame
 }
 ```
 
-`strength` multiplies the light, `reach` replaces the reach and `hide` puts the lamp out. In a test,
-`game.screen().lights3d()` returns the lamps the last picture showed.
+`of` returns a `ShownLight3d`: `strength` multiplies the light, `reach` replaces the reach and `hide` puts
+the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
+`LightLook3d` with its place `at`, its `lumens` and its `reach`.
 
-One picture shows at most 64 lamps. When a scene holds more, the ones that matter least from the
-camera are left out, and the screen's diagnostics and the game's output name the scene.
-`Look::lamps` raises the limit to at most 256. The 32 that matter most cast shadows.
+One picture shows at most 64 lit lamps; one that is out does not count. When a scene holds more, the
+ones that matter least from the camera are left out, and the screen's diagnostics and the game's
+output name the scene. `Look::lamps` raises the limit to at most 256. The 32 that matter most cast
+shadows. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
+where many stand together give each a short reach.
 
 ### Where a lamp shines through a wall
 

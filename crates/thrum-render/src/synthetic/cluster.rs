@@ -10,7 +10,9 @@ use std::cmp::Ordering;
 
 pub(super) use crate::shader_constants::{CLUSTER_X as X, CLUSTER_Y as Y, CLUSTER_Z as Z};
 const COUNT: usize = X * Y * Z;
-pub(super) const CAPACITY: usize = 32;
+/// The most lights one cell holds: as many as a scene made with the SDK may show, so that lamps
+/// which overlap are never cut from a cell, whose straight edges would show.
+pub(super) const CAPACITY: usize = 256;
 pub(super) const GPU_MAX_SOURCES: usize = 4;
 
 /// One finite-radius local source. Position is in world coordinates and intensity is linear
@@ -25,9 +27,10 @@ pub struct SyntheticPointLight {
     pub candela: [f32; 3],
     /// The cone the light leaves in. `None` shines all round.
     pub cone: Option<LightCone>,
-    /// The radius of the glowing body round the position, in world units. Nothing inside it
-    /// shades the light, so a lamp shines out of the bulb it is drawn with.
-    pub bulb: f32,
+    /// The box the glowing body fills, as the way from the position to the middle of three of its
+    /// faces, in world units and square to one another. Nothing inside the box shades the light,
+    /// so a lamp shines out of the model it is drawn with. All zero is a point.
+    pub body: [[f32; 3]; 3],
 }
 
 /// The spread of a light that shines one way.
@@ -64,21 +67,43 @@ impl LightCone {
 pub const MAX_CANDELA: f32 = 100_000.0;
 /// The largest reach a light may have, in world units.
 pub const MAX_LIGHT_RADIUS: f32 = 128.0;
+/// The least a light's body may measure from its middle to a face, in world units.
+const MIN_BODY: f32 = 1e-4;
 
 impl SyntheticPointLight {
-    /// A light that is off, all round and with no bulb: what an unused place holds, and what a
+    /// A light that is off, all round and with no body: what an unused place holds, and what a
     /// light names only its own values over.
     pub const DARK: Self = Self {
         position: [0.0; 3],
         radius: 1.0,
         candela: [0.0; 3],
         cone: None,
-        bulb: 0.0,
+        body: [[0.0; 3]; 3],
     };
 
     /// Whether it gives any light.
     pub(super) fn is_lit(&self) -> bool {
         self.radius > 0.0 && self.candela.iter().any(|channel| *channel > 0.0)
+    }
+
+    /// The body's axes, each scaled so that its product with an offset from the position is one at
+    /// the face it points at. A point has none.
+    pub(super) fn body_lanes(&self) -> [[f32; 4]; 3] {
+        self.body.map(|axis| {
+            let axis = Vec3::from_array(axis);
+            (axis / axis.length_squared().max(f32::MIN_POSITIVE))
+                .extend(0.0)
+                .to_array()
+        })
+    }
+
+    /// Whether the body is a point or a box with a size on every axis.
+    fn has_valid_body(&self) -> bool {
+        let sizes = self.body.map(|axis| Vec3::from_array(axis).length());
+        sizes.iter().all(|size| *size == 0.0)
+            || sizes
+                .iter()
+                .all(|size| (MIN_BODY..=MAX_LIGHT_RADIUS).contains(size))
     }
 
     /// How much its light matters to a picture taken from `eye`: brighter and nearer matters more.
@@ -106,12 +131,6 @@ impl SyntheticPointLight {
 struct Candidate {
     index: u32,
     score: f32,
-}
-
-#[derive(Clone, Copy)]
-struct Slot {
-    len: u8,
-    candidates: [Candidate; CAPACITY],
 }
 
 enum ScoreGeometry {
@@ -166,14 +185,6 @@ impl ScoreGeometry {
         }
     }
 }
-impl Default for Slot {
-    fn default() -> Self {
-        Self {
-            len: 0,
-            candidates: [Candidate::default(); CAPACITY],
-        }
-    }
-}
 
 /// GPU bytes and diagnosed quality degradation. Empty arrays carry one dummy
 /// record so all four bind-group entries remain valid on baseline WebGPU.
@@ -185,7 +196,9 @@ pub(super) struct ClusterTable {
     pub(super) dropped_references: usize,
     pub(super) dropped_sources: usize,
     pub(super) active: bool,
-    slots: Vec<Slot>,
+    /// How many lights each cell holds, and the room for [`Self::cell`] of them in every cell.
+    lens: Vec<u16>,
+    candidates: Vec<Candidate>,
     max_lights: usize,
 }
 
@@ -199,7 +212,8 @@ impl ClusterTable {
             dropped_references: 0,
             dropped_sources: 0,
             active: false,
-            slots: Vec::new(),
+            lens: Vec::new(),
+            candidates: Vec::new(),
             max_lights: 0,
         }
     }
@@ -214,7 +228,10 @@ impl ClusterTable {
         let mut table = Self::empty();
         table.max_lights = lights.len();
         if table.max_lights != 0 {
-            table.slots.resize(COUNT, Slot::default());
+            table.lens.resize(COUNT, 0);
+            table
+                .candidates
+                .resize(COUNT * table.cell(), Candidate::default());
             let [lights, heads, indices] = table.byte_capacities();
             table.lights.reserve(lights);
             table.heads.reserve(heads);
@@ -276,6 +293,11 @@ impl ClusterTable {
         Ok(())
     }
 
+    /// The most lights one cell of this table holds.
+    fn cell(&self) -> usize {
+        self.max_lights.min(CAPACITY)
+    }
+
     pub(super) fn capacities(&self) -> [u64; 3] {
         self.byte_capacities().map(|bytes| bytes as u64)
     }
@@ -285,7 +307,7 @@ impl ClusterTable {
         [
             self.max_lights.max(1) * size_of::<LocalSource>(),
             heads * size_of::<ClusterHead>(),
-            (COUNT * self.max_lights.min(CAPACITY)).max(1) * size_of::<u32>(),
+            (COUNT * self.cell()).max(1) * size_of::<u32>(),
         ]
     }
 
@@ -318,13 +340,12 @@ impl ClusterTable {
             self.active = false;
             return Ok(());
         }
-        if self.slots.len() == COUNT {
-            for slot in &mut self.slots {
-                slot.len = 0;
-            }
-        } else {
-            self.slots.resize(COUNT, Slot::default());
-        }
+        let cell = self.cell();
+        // Only a cell that may overflow needs to know which of its lights matter least.
+        let ranked = self.max_lights > cell;
+        self.lens.clear();
+        self.lens.resize(COUNT, 0);
+        self.candidates.resize(COUNT * cell, Candidate::default());
         let score_geometry = ScoreGeometry::new(view);
         self.lights.clear();
         self.heads.clear();
@@ -349,18 +370,23 @@ impl ClusterTable {
                         {
                             continue;
                         }
-                        let slot = &mut self.slots[(z * Y + y) * X + x];
+                        let at = (z * Y + y) * X + x;
+                        let slot = &mut self.candidates[at * cell..(at + 1) * cell];
                         let candidate = Candidate {
                             index,
-                            score: score(score_position, intensity, x, y, z, &score_geometry),
+                            score: if ranked {
+                                score(score_position, intensity, x, y, z, &score_geometry)
+                            } else {
+                                0.0
+                            },
                         };
-                        let len = usize::from(slot.len);
-                        if len < CAPACITY {
-                            slot.candidates[len] = candidate;
-                            slot.len += 1;
+                        let len = usize::from(self.lens[at]);
+                        if len < cell {
+                            slot[len] = candidate;
+                            self.lens[at] += 1;
                         } else {
                             dropped += 1;
-                            let worst = slot.candidates.iter().enumerate().min_by(|a, b| {
+                            let worst = slot.iter().enumerate().min_by(|a, b| {
                                 a.1.score
                                     .total_cmp(&b.1.score)
                                     .then_with(|| b.1.index.cmp(&a.1.index))
@@ -371,7 +397,7 @@ impl ClusterTable {
                                         == Ordering::Equal
                                         && candidate.index < weakest.index))
                             {
-                                slot.candidates[worst_index] = candidate;
+                                slot[worst_index] = candidate;
                             }
                         }
                     }
@@ -382,16 +408,18 @@ impl ClusterTable {
             self.lights
                 .extend_from_slice(bytes_of(&LocalSource::zeroed()));
         }
-        for slot in &mut self.slots {
-            let len = usize::from(slot.len);
-            slot.candidates[..len].sort_unstable_by_key(|candidate| candidate.index);
+        for (len, slot) in self.lens.iter().zip(self.candidates.chunks_exact_mut(cell)) {
+            let slot = &mut slot[..usize::from(*len)];
+            if ranked {
+                slot.sort_unstable_by_key(|candidate| candidate.index);
+            }
             let offset = u32::try_from(self.indices.len() / size_of::<u32>())
                 .map_err(|_| RenderError::ClusterIndexCapacity)?;
             self.heads.extend_from_slice(bytes_of(&ClusterHead {
                 offset,
-                count: u32::from(slot.len),
+                count: u32::from(*len),
             }));
-            for candidate in &slot.candidates[..len] {
+            for candidate in slot {
                 self.indices.extend_from_slice(bytes_of(&candidate.index));
             }
         }
@@ -410,7 +438,7 @@ fn validate(light: SyntheticPointLight) -> Result<(), RenderError> {
     if !light.position.iter().all(|v| v.is_finite())
         || !(0.0..=MAX_LIGHT_RADIUS).contains(&light.radius)
         || light.radius == 0.0
-        || !(0.0..=MAX_LIGHT_RADIUS).contains(&light.bulb)
+        || !light.has_valid_body()
         || !light.cone.is_none_or(LightCone::valid)
         || !light
             .candela
@@ -422,25 +450,32 @@ fn validate(light: SyntheticPointLight) -> Result<(), RenderError> {
     Ok(())
 }
 
+/// Six lanes for each of the sixteen lamps that light a ray's hit.
+pub(super) const HIT_LAMP_LANES: usize = 96;
+
 /// The lamps that a ray's hit is lit by: the ones that matter most from `eye`, packed for the
 /// ray config, and how many there are.
-pub(super) fn hit_lamps(lights: &[SyntheticPointLight], eye: Vec3) -> ([[f32; 4]; 48], u32) {
+pub(super) fn hit_lamps(
+    lights: &[SyntheticPointLight],
+    eye: Vec3,
+) -> ([[f32; 4]; HIT_LAMP_LANES], u32) {
     let mut lit: Vec<_> = lights.iter().filter(|light| light.is_lit()).collect();
-    let mut packed = [[0.0; 4]; 48];
-    let most = packed.len() / 3;
+    let mut packed = [[0.0; 4]; HIT_LAMP_LANES];
+    let most = packed.len() / 6;
     if lit.len() > most {
         lit.select_nth_unstable_by(most, |a, b| {
             b.matters_from(eye).total_cmp(&a.matters_from(eye))
         });
         lit.truncate(most);
     }
-    for (lanes, light) in packed.as_chunks_mut::<3>().0.iter_mut().zip(&lit) {
+    for (lanes, light) in packed.as_chunks_mut::<6>().0.iter_mut().zip(&lit) {
         let LocalSource {
             position_radius,
-            candela_bulb,
+            candela,
             cone,
         } = local_source(**light);
-        *lanes = [position_radius, candela_bulb, cone];
+        let [x, y, z] = light.body_lanes();
+        *lanes = [position_radius, candela, cone, x, y, z];
     }
     (packed, u32::try_from(lit.len()).unwrap_or(u32::MAX))
 }
@@ -454,9 +489,7 @@ fn local_source(light: SyntheticPointLight) -> LocalSource {
         position_radius: Vec3::from_array(light.position)
             .extend(light.radius)
             .to_array(),
-        candela_bulb: Vec3::from_array(light.candela)
-            .extend(light.bulb)
-            .to_array(),
+        candela: Vec3::from_array(light.candela).extend(0.0).to_array(),
         cone: light.cone.map_or([0.0, 0.0, 0.0, 1.0], LightCone::lane),
     }
 }
@@ -771,6 +804,36 @@ mod tests {
     }
 
     #[test]
+    fn a_cell_holds_every_lamp_a_scene_may_show() {
+        let view = SyntheticView::perspective(
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, -4.0],
+            [0.0, 1.0, 0.0],
+            1.0,
+            1.6,
+            0.1,
+            1000.0,
+        )
+        .expect("view");
+        let lights: Vec<_> = (0..CAPACITY)
+            .map(|at| SyntheticPointLight {
+                position: [(at % 16) as f32 * 0.1, 1.0, -4.0 - (at / 16) as f32 * 0.1],
+                radius: 12.0,
+                candela: [10.0; 3],
+                ..SyntheticPointLight::DARK
+            })
+            .collect();
+        for count in [64, CAPACITY] {
+            let table = ClusterTable::build(&lights[..count], &view).expect("a crowd");
+            assert_eq!(table.dropped_references, 0);
+            let fullest = table.lens.iter().max().expect("cells");
+            assert_eq!(usize::from(*fullest), count);
+            let [_, _, indices] = table.byte_capacities();
+            assert!(table.indices.len() <= indices);
+        }
+    }
+
+    #[test]
     fn rebuilt_overflow_matches_fresh_view_without_old_references() {
         let mut lights = vec![
             SyntheticPointLight {
@@ -804,7 +867,8 @@ mod tests {
         let view = SyntheticView::default();
         let mut table = ClusterTable::build(&[light], &view).expect("dark prepare");
         let capacities = [
-            table.slots.capacity(),
+            table.lens.capacity(),
+            table.candidates.capacity(),
             table.lights.capacity(),
             table.heads.capacity(),
             table.indices.capacity(),
@@ -815,7 +879,8 @@ mod tests {
         assert_eq!(
             capacities,
             [
-                table.slots.capacity(),
+                table.lens.capacity(),
+                table.candidates.capacity(),
                 table.lights.capacity(),
                 table.heads.capacity(),
                 table.indices.capacity(),
@@ -833,7 +898,7 @@ mod tests {
             ..SyntheticPointLight::DARK
         };
         let mut table = ClusterTable::build_gpu(&[light], &view).expect("GPU source");
-        assert!(table.slots.is_empty());
+        assert!(table.lens.is_empty() && table.candidates.is_empty());
         assert_eq!(table.bounds.len(), 32);
         assert_eq!(table.heads.len(), 8);
         light.candela = [2.0; 3];
@@ -875,18 +940,39 @@ mod tests {
             position: [0.0, 0.0, f32::from(z)],
             radius: 5.0,
             candela: [10.0; 3],
-            bulb: 0.1,
+            body: [[0.1, 0.0, 0.0], [0.0, 0.5, 0.0], [0.0, 0.0, 0.1]],
             ..SyntheticPointLight::DARK
         };
         let mut lights: Vec<_> = (0..20).rev().map(lamp).collect();
         lights.push(SyntheticPointLight::DARK);
         let (packed, count) = hit_lamps(&lights, Vec3::ZERO);
         assert_eq!(count, 16);
-        let mut away: Vec<_> = packed.iter().step_by(3).map(|lane| lane[2]).collect();
+        let mut away: Vec<_> = packed.iter().step_by(6).map(|lane| lane[2]).collect();
         away.sort_by(f32::total_cmp);
         assert_eq!(away, (0..16_u8).map(f32::from).collect::<Vec<_>>());
-        assert_eq!(packed[1], [10.0, 10.0, 10.0, 0.1]);
+        assert_eq!(packed[1], [10.0, 10.0, 10.0, 0.0]);
+        for (lane, half) in [(3, 0.1), (4, 0.5), (5, 0.1)] {
+            let face = packed[lane][lane - 3] * half;
+            assert!((face - 1.0).abs() < 1e-5, "one at each face: {face}");
+        }
         assert_eq!(hit_lamps(&[SyntheticPointLight::DARK], Vec3::ZERO).1, 0);
+    }
+
+    #[test]
+    fn a_body_is_a_point_or_a_whole_box() {
+        let light = |body| SyntheticPointLight {
+            body,
+            ..SyntheticPointLight::DARK
+        };
+        assert!(validate(light([[0.0; 3]; 3])).is_ok());
+        assert_eq!(light([[0.0; 3]; 3]).body_lanes(), [[0.0; 4]; 3]);
+        let tube = [[0.03, 0.0, 0.0], [0.0, 0.03, 0.0], [0.0, 0.0, 0.75]];
+        assert!(validate(light(tube)).is_ok());
+        let mut flat = tube;
+        flat[1] = [0.0; 3];
+        assert!(validate(light(flat)).is_err());
+        flat[1][1] = f32::NAN;
+        assert!(validate(light(flat)).is_err());
     }
 
     #[test]

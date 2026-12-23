@@ -155,6 +155,34 @@ fn a_glowing_model_and_its_lamp_are_one_thing() -> Result {
 }
 
 #[test]
+fn a_lamp_that_is_out_takes_no_place_and_keeps_its_model_dark() -> Result {
+    let mut game = game(
+        |mut entities| {
+            let bulb = Model::sphere(0.1).material(Material::glowing(WARM));
+            for index in 0..12 {
+                let lumens = if index % 4 == 3 { 300 } else { 0 };
+                let at = Transform3d::at(0, 0, -index);
+                entities.spawn((at, bulb, Light3d::glow(3).lumens(lumens)));
+            }
+        },
+        Look::standard().lamps(4),
+    )?;
+    let shown = game.screen().lights3d();
+    assert_eq!(shown.len(), 12, "each model still learns how bright it is");
+    let lit: Vec<bool> = shown.iter().map(|lamp| lamp.lumens > 0.0).collect();
+    assert_eq!(lit[..4], [true, true, true, false], "the lit ones first");
+    assert!(
+        !game
+            .screen()
+            .diagnostics()
+            .iter()
+            .any(|line| line.contains("Light3d")),
+        "three lit lamps are within a limit of four"
+    );
+    Ok(())
+}
+
+#[test]
 fn past_the_limit_the_lamps_nearest_the_camera_stay_and_the_scene_is_named() -> Result {
     let mut game = game(
         |mut entities| {
@@ -176,7 +204,7 @@ fn past_the_limit_the_lamps_nearest_the_camera_stay_and_the_scene_is_named() -> 
         .collect();
     assert_eq!(told.len(), 1, "{told:?}");
     assert!(
-        told[0].contains("8 more lights than the 4") && told[0].contains("Look::lamps"),
+        told[0].contains("8 more lit lamps than the 4") && told[0].contains("Look::lamps"),
         "{told:?}"
     );
     Ok(())

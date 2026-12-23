@@ -1110,7 +1110,7 @@ impl TestGame {
             let lamps = &looks.lamps;
             status["look"] = json!({
                 "parts": parts,
-                "lamps": {"shown": lamps.lights.len(), "left_out": lamps.dropped, "most": self.look.lamps},
+                "lamps": {"shown": lamps.lit, "left_out": lamps.dropped, "most": self.look.lamps},
             });
         }
         if let Some(adapter) = self

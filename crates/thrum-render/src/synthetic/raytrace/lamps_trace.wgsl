@@ -11,11 +11,12 @@ fn trace(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.z >= refresh.count.x { return; }
     let row = refresh.maps[id.z];
     let direction = lamp_map_direction((vec2<f32>(id.xy)+0.5-LAMP_MAP_GUTTER)/LAMP_MAP_SIDE);
+    let clear = lamp_body_exit(mat3x3<f32>(row[1].xyz,row[2].xyz,row[3].xyz),direction);
     var query: ray_query;
     rayQueryInitialize(&query,scene_structure,
-        RayDesc(RAY_FLAG_FORCE_OPAQUE,1u,row[1].x,max(row[0].w,row[1].x),row[0].xyz,direction));
+        RayDesc(RAY_FLAG_FORCE_OPAQUE,1u,clear,max(row[0].w,clear),row[0].xyz,direction));
     while rayQueryProceed(&query) {}
     let hit = rayQueryGetCommittedIntersection(&query);
     let away = select(LAMP_CLEAR,hit.t,hit.kind != RAY_QUERY_INTERSECTION_NONE);
-    textureStore(distances,id.xy,u32(row[1].y),vec4(away,0.0,0.0,0.0));
+    textureStore(distances,id.xy,u32(row[1].w),vec4(away,0.0,0.0,0.0));
 }

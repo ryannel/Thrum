@@ -10,11 +10,14 @@ use super::{
     EventCursor, FrameArgument, FrameContext,
     light::LightIndex,
     look::{Color, IdentityHasher, Looks, Shown},
+    model::Solid,
 };
 use crate::{Angle, Entity, Model, Num, Pose3d, Transform3d, data::Stored};
 
-/// The radius of a light on an entity that shows no model, in metres.
-const BARE_BULB: f32 = 0.05;
+/// The size of a light on an entity that shows no model, in metres.
+const BARE_BULB: f32 = 0.1;
+/// The least and the most a lamp's body measures along any axis, in metres.
+const BODY: [f32; 2] = [0.002, 200.0];
 /// How far from the middle of a cone its light is whole, as a share of its half angle.
 const WHOLE_CONE: f32 = 0.6;
 
@@ -89,7 +92,9 @@ impl Light3d {
     }
 
     /// A lamp that shines the way its entity faces, in a cone `angle` wide between its sides.
-    /// Turn it with [`Transform3d::facing`]. The same lumens in a narrower cone are brighter.
+    /// Turn it with [`Transform3d::facing`]. The same lumens in a narrower cone are brighter. An
+    /// [`Angle`] counts less than a whole turn, so 360 degrees is no cone at all: for light all
+    /// round use [`point`](Self::point).
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -187,8 +192,10 @@ pub struct LightLook3d {
     /// fn narrow(light: &thrum::LightLook3d) -> bool { light.angle < 0.5 }
     /// ```
     pub angle: f32,
-    /// The radius of the body the light leaves.
-    pub(crate) bulb: f32,
+    /// The box round the body the light leaves: the way from [`Self::at`] to three of its faces.
+    pub(crate) body: [[f32; 3]; 3],
+    /// The surface of that body, in square metres.
+    pub(crate) surface: f32,
     /// The light and the entity's model are one thing.
     pub(crate) glow: bool,
 }
@@ -218,8 +225,11 @@ impl LightLook3d {
 #[derive(Default)]
 pub(crate) struct ScreenLights3d {
     dressing: HashMap<Entity, Dressing, BuildHasherDefault<IdentityHasher>>,
-    /// The picture's lights, the most important first when there are more than it shows.
+    /// The picture's lights, the most important first when there are more than it shows, and then
+    /// the lamps that are out and whose models go dark with them.
     pub(crate) lights: Vec<LightLook3d>,
+    /// How many of them give light. The rest are out, and stand after these.
+    pub(crate) lit: usize,
     /// Lights the last picture left out for the limit.
     pub(crate) dropped: usize,
     index: LightIndex<Light3d>,
@@ -270,7 +280,10 @@ impl ScreenLights3d {
                 self.lights.push(look);
             }
         }
-        self.dropped = self.lights.len().saturating_sub(scene.limit);
+        // A lamp that is out takes no place from one that is lit.
+        self.lights.sort_by_key(|light| light.lumens <= 0.0);
+        self.lit = self.lights.partition_point(|light| light.lumens > 0.0);
+        self.dropped = self.lit.saturating_sub(scene.limit);
         if self.dropped == 0 {
             self.limit_reported = false;
             return None;
@@ -280,15 +293,16 @@ impl ScreenLights3d {
             let away: f32 = (0..3).map(|i| (light.at[i] - scene.eye[i]).powi(2)).sum();
             light.lumens / (1.0 + away)
         };
-        self.lights.sort_by(|a, b| {
+        self.lights[..self.lit].sort_by(|a, b| {
             matters(b)
                 .total_cmp(&matters(a))
                 .then(a.entity.cmp(&b.entity))
         });
-        self.lights.truncate(scene.limit);
+        self.lights.drain(scene.limit..self.lit);
+        self.lit = scene.limit;
         (!std::mem::replace(&mut self.limit_reported, true)).then(|| {
             format!(
-                "Light3d: the scene {} holds {} more lights than the {} a picture shows, so the ones that matter least from the camera are out. Light fewer, or raise the count with Look::lamps(..).",
+                "Light3d: the scene {} holds {} more lit lamps than the {} a picture shows, so the ones that matter least from the camera are out. Light fewer, or raise the count with Look::lamps(..).",
                 scene.label, self.dropped, scene.limit
             )
         })
@@ -314,23 +328,24 @@ fn shown(
         || model.is_some_and(|model| own.material(model.material).glow > Num::ZERO);
     let lumens = light.lumens.float() * dressing.strength;
     let reach = dressing.reach.unwrap_or(light.reach.float());
-    if reach <= 0.0 || !reach.is_finite() || !lumens.is_finite() {
+    if !reach.is_finite() || !lumens.is_finite() {
         return None;
     }
     let (pose, scale) = own.place(pose);
-    let (mut at, mut bulb) = (pose.position, BARE_BULB);
+    let mut at = pose.position;
+    let (mut solid, mut size) = (Solid::Sphere, [BARE_BULB; 3]);
     if let Some(model) = model {
-        let size = model.size.f32();
-        let size: [f32; 3] = std::array::from_fn(|axis| size[axis] * scale[axis].abs());
-        bulb = size.iter().map(|axis| axis * axis).sum::<f32>().sqrt() / 2.0;
-        if model.standing {
-            let up = pose.rotation.rotate(crate::vec3(0, 1, 0)).f32();
-            at = std::array::from_fn(|axis| at[axis] + up[axis] * size[1] / 2.0);
-        }
+        solid = model.solid;
+        let own = model.size.f32();
+        size = std::array::from_fn(|axis| own[axis] * scale[axis].abs());
+        let middle = model.centre().f32();
+        let [x, y, z] = std::array::from_fn(|axis| middle[axis] * scale[axis]);
+        let away = pose.rotation.rotate(crate::vec3(x, y, z)).f32();
+        at = std::array::from_fn(|axis| at[axis] + away[axis]);
     }
     // A hidden or spent light stays in the list when its model is one with it, so that the
     // model goes dark too.
-    let out = dressing.hidden || lumens <= 0.0;
+    let out = dressing.hidden || own.hides() || lumens <= 0.0 || reach <= 0.0;
     if out && !glow {
         return None;
     }
@@ -342,7 +357,7 @@ fn shown(
         entity,
         at,
         color,
-        lumens: if out || own.hides() { 0.0 } else { lumens },
+        lumens: if out { 0.0 } else { lumens },
         reach,
         toward: light
             .cone
@@ -350,9 +365,38 @@ fn shown(
         angle: light.cone.map_or(std::f32::consts::TAU, |angle| {
             angle.turns_f32().rem_euclid(1.0) * std::f32::consts::TAU
         }),
-        bulb,
+        body: std::array::from_fn(|axis| {
+            let mut unit = [0; 3];
+            unit[axis] = 1;
+            let [x, y, z] = unit;
+            let [least, most] = BODY;
+            let half = if size[axis].is_nan() {
+                least
+            } else {
+                size[axis].clamp(least, most)
+            } / 2.0;
+            pose.rotation
+                .rotate(crate::vec3(x, y, z))
+                .f32()
+                .map(|part| part * half)
+        }),
+        surface: surface(solid, size),
         glow,
     })
+}
+
+/// The surface of a shape as large as `size`, in square metres. A round shape that a frame function
+/// stretched is taken as round again across the mean of its two widths.
+fn surface(solid: Solid, [x, y, z]: [f32; 3]) -> f32 {
+    use std::f32::consts::PI;
+    let across = x.midpoint(z);
+    match solid {
+        Solid::Cuboid | Solid::Asset(_) => 2.0 * (x * y + y * z + z * x),
+        Solid::Sphere => PI * (x * y + y * z + z * x) / 3.0,
+        Solid::Capsule => PI * across * y.max(across),
+        Solid::Cylinder => PI * across * (y + across / 2.0),
+        Solid::Cone => PI * across / 2.0 * (across / 2.0 + y.hypot(across / 2.0)),
+    }
 }
 
 impl Shown<'_, Light3d> {
@@ -441,5 +485,59 @@ impl ShownLight3d<'_> {
     /// ```
     pub fn hide(&mut self) {
         self.set(|dressing| dressing.hidden = true);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Material;
+
+    fn lamp(model: Option<Model>, at: Transform3d) -> LightLook3d {
+        let light = Light3d::point(Color::WHITE, 8);
+        let pose = Pose3d::sample(at, None, 1.0, false, false);
+        let models = super::super::model::ModelDressings::default();
+        shown(Entity(1), &light, pose, model, &models, None).expect("a lit lamp")
+    }
+
+    #[test]
+    fn a_lamp_shines_from_the_middle_of_a_model_from_a_file() {
+        const POST: crate::ModelAsset =
+            crate::ModelAsset::new("post", [-0.1, 0.0, -0.1], [0.1, 2.0, 0.5]);
+        // Turned to face +x, what lies behind the post's origin lies towards -x.
+        let at = Transform3d::at(3, 0, 0).facing(crate::vec3(1, 0, 0));
+        let look = lamp(Some(Model::new(POST)), at);
+        for (axis, at) in [2.8, 1.0, 0.0].into_iter().enumerate() {
+            assert!((look.at[axis] - at).abs() < 1e-4, "{:?}", look.at);
+        }
+    }
+
+    #[test]
+    fn a_lamps_body_is_its_models_own_box_and_no_wider() {
+        let tube = Model::cuboid(0.06, 0.06, 1.5).material(Material::glowing(Color::WHITE));
+        // Turned to face +x, the tube lies along x.
+        let look = lamp(
+            Some(tube),
+            Transform3d::at(0, 1, 0).facing(crate::vec3(1, 0, 0)),
+        );
+        let reach = |along: [f32; 3]| {
+            let across = |axis: &[f32; 3]| (0..3).map(|i| axis[i] * along[i]).sum::<f32>().abs();
+            look.body.iter().map(across).fold(0.0, f32::max)
+        };
+        assert!((reach([1.0, 0.0, 0.0]) - 0.75).abs() < 1e-4);
+        assert!((reach([0.0, 1.0, 0.0]) - 0.03).abs() < 1e-4);
+        assert!((reach([0.0, 0.0, 1.0]) - 0.03).abs() < 1e-4);
+        assert!((look.surface - 0.3672).abs() < 1e-3, "{}", look.surface);
+
+        let person = lamp(
+            Some(Model::capsule(0.25, 1.8).standing()),
+            Transform3d::at(0, 0, 0),
+        );
+        assert!((person.at[1] - 0.9).abs() < 1e-5);
+        assert!((person.body[1][1] - 0.9).abs() < 1e-5 && (person.body[0][0] - 0.25).abs() < 1e-5);
+        let ball = lamp(Some(Model::sphere(0.1)), Transform3d::ORIGIN);
+        assert!((ball.surface - std::f32::consts::PI * 0.04).abs() < 1e-4);
+        let bare = lamp(None, Transform3d::ORIGIN);
+        assert!((bare.body[0][0] - BARE_BULB / 2.0).abs() < 1e-6);
     }
 }

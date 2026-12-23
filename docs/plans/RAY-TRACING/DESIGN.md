@@ -143,7 +143,8 @@ edge. A Sun direction more than 30° under the triangle (the dive limit) gathers
 Compute traces a map round each of the 32 lamps that matter most from the camera: 256 texels square, every direction
 from the lamp folded on to it, each texel the distance to the first caster in reach. The light step reads it over three
 texels and compares each with the plane of the surface it lights, so an edge is soft and no surface shades itself. Rays
-start at the lamp's `bulb` radius, so the body it is drawn with casts no shadow of its own light.
+start where they leave the box that the lamp's own body fills (`SyntheticPointLight::body`), so that body casts no shadow
+of its own light and a wall beside a long lamp still does.
 
 A new lamp's map is traced before its first picture. After that the `lamp maps` setting, eight by default, says how many
 are traced again for each picture: the two nearest lamps, then lamps that moved, then the oldest. A map is read from where

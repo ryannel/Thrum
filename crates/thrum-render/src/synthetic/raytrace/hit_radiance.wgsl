@@ -15,9 +15,9 @@ struct RayHitConfig {
     view_proj: mat4x4<f32>,
     // x: trace_sun_shadow (1 or 0), y: lamps, z: reserved, w: reserved.
     flags: vec4<u32>,
-    // Three lanes a lamp, as LocalSource in synthetic.wgsl: place and reach, candela and the
-    // body's radius, and the cone.
-    lamps: array<vec4<f32>, 48>,
+    // Six lanes a lamp: place and reach, candela and the cone, as LocalSource in synthetic.wgsl,
+    // then the axes of the lamp's own body.
+    lamps: array<vec4<f32>, 96>,
 }
 
 struct RayHitRadiance {
@@ -128,12 +128,21 @@ fn ray_hit_lamp_blocked(origin: vec3<f32>, toward: vec3<f32>, reach: f32) -> boo
     return rayQueryGetCommittedIntersection(&query).kind != RAY_QUERY_INTERSECTION_NONE;
 }
 
+fn ray_hit_lamp_body(lamp: u32) -> mat3x3<f32> {
+    let first = lamp * 6u + 3u;
+    return mat3x3<f32>(
+        ray_hit_config.lamps[first].xyz,
+        ray_hit_config.lamps[first + 1u].xyz,
+        ray_hit_config.lamps[first + 2u].xyz,
+    );
+}
+
 // Whether a hit is on a lamp's own body, whose light the lamp already gives.
 fn ray_hit_on_lamp(hit_point: vec3<f32>) -> bool {
     for (var i = 0u; i < ray_hit_config.flags.y; i += 1u) {
-        let offset = hit_point - ray_hit_config.lamps[i * 3u].xyz;
-        let body = ray_hit_config.lamps[i * 3u + 1u].w * 1.02;
-        if dot(offset, offset) <= body * body { return true; }
+        let offset = hit_point - ray_hit_config.lamps[i * 6u].xyz;
+        let depth = lamp_body_depth(ray_hit_lamp_body(i), offset);
+        if depth > 0.0 && depth <= 1.02 { return true; }
     }
     return false;
 }
@@ -142,9 +151,9 @@ fn ray_hit_on_lamp(hit_point: vec3<f32>) -> bool {
 fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < ray_hit_config.flags.y; i += 1u) {
-        let place = ray_hit_config.lamps[i * 3u];
-        let source = ray_hit_config.lamps[i * 3u + 1u];
-        let cone = ray_hit_config.lamps[i * 3u + 2u];
+        let place = ray_hit_config.lamps[i * 6u];
+        let source = ray_hit_config.lamps[i * 6u + 1u];
+        let cone = ray_hit_config.lamps[i * 6u + 2u];
         let offset = place.xyz - hit_point;
         let distance_squared = dot(offset, offset);
         let facing = dot(offset, world_normal);
@@ -152,9 +161,9 @@ fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>) -> vec
         let distance = sqrt(distance_squared);
         let toward = offset / distance;
         let beam = clamp(cone.w - dot(cone.xyz, toward), 0.0, 1.0);
-        let clear = distance - source.w - 0.002;
-        if beam <= 0.0 || clear <= 0.0 { continue; }
-        if ray_hit_lamp_blocked(hit_point + world_normal * 0.002, toward, clear) { continue; }
+        if beam <= 0.0 { continue; }
+        let clear = distance - lamp_body_exit(ray_hit_lamp_body(i), toward) - 0.002;
+        if clear > 0.0 && ray_hit_lamp_blocked(hit_point + world_normal * 0.002, toward, clear) { continue; }
         let radial = distance / place.w;
         let fade = max(0.0, 1.0 - radial * radial * radial * radial);
         sum += source.rgb * (beam * beam * fade * fade * facing / distance

@@ -114,15 +114,9 @@ impl Plan {
                 traced: self.frame,
             });
             let [x, y, z] = light.position;
-            *row = [
-                [x, y, z, light.radius],
-                [
-                    light.bulb,
-                    f32::from(u8::try_from(map).unwrap_or(0)),
-                    0.0,
-                    0.0,
-                ],
-            ];
+            let [mut first, second, third] = light.body_lanes();
+            first[3] = f32::from(u8::try_from(map).unwrap_or(0));
+            *row = [[x, y, z, light.radius], first, second, third];
         }
         refresh.count[0] = u32::try_from(due.len()).unwrap_or(0);
         for (_, index, _, map) in mapped {

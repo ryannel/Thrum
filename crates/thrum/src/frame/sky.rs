@@ -34,13 +34,14 @@ pub struct Sky {
     /// ```
     pub sun_bearing: f32,
     /// How hazy the air is, from 0 to 1. At 0 hills stand clear 100 km away, at 0.15 it is a fair
-    /// day, and at 1 they are lost within 2 km and the Sun is a pale disc.
+    /// day, and at 1 they are all but lost within 5 km and the Sun is a pale disc.
     ///
     /// ```
     /// fn thicken(mut sky: thrum::Screen<thrum::Sky>) { sky.haze = 0.8; }
     /// ```
     pub haze: f32,
-    /// How bright the Moon is at night, from 0 for none to 1 for a full one.
+    /// How bright the Moon is at night, from 0 for none to 1 for a full one. It is all that lights
+    /// the ground at night, beside the scene's lamps.
     ///
     /// ```
     /// fn new_moon(mut sky: thrum::Screen<thrum::Sky>) { sky.moon = 0.0; }
@@ -84,7 +85,8 @@ impl Sky {
         Self::clear().sun(-6.0, 310.0).haze(0.3)
     }
 
-    /// A clear night of stars under a full Moon, high over the viewer's right shoulder.
+    /// A clear night of stars under a full Moon, high over the viewer's right shoulder. With no
+    /// Moon only the stars show: what no lamp lights is black.
     ///
     /// ```
     /// use thrum::Sky;
@@ -138,7 +140,7 @@ impl Sky {
     /// How far a dark hill can be told from the sky behind it, in metres.
     pub(crate) fn visual_range(self) -> f32 {
         const CLEAR: f32 = 100_000.0;
-        const THICK: f32 = 2_000.0;
+        const THICK: f32 = 5_000.0;
         let haze = if self.haze.is_finite() {
             self.haze.clamp(0.0, 1.0)
         } else {
@@ -276,9 +278,9 @@ mod tests {
     fn haze_shortens_the_view_and_a_bad_number_leaves_the_air_clear() {
         let range = |haze| Sky::clear().haze(haze).visual_range();
         assert!((range(0.0) - 100_000.0).abs() < 1.0);
-        assert!((range(1.0) - 2_000.0).abs() < 1.0);
-        assert!((range(0.15) - 55_600.0).abs() < 100.0);
-        assert!(range(7.0) >= 1_999.0 && (range(f32::NAN) - 100_000.0).abs() < 1.0);
+        assert!((range(1.0) - 5_000.0).abs() < 1.0);
+        assert!((range(0.15) - 63_800.0).abs() < 100.0);
+        assert!(range(7.0) >= 4_999.0 && (range(f32::NAN) - 100_000.0).abs() < 1.0);
     }
 
     #[test]

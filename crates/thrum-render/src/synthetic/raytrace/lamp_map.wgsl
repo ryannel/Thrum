@@ -3,7 +3,7 @@ struct LampMaps {
 }
 struct LampMapRefresh {
     count: vec4<u32>,
-    maps: array<array<vec4<f32>,2>,32>,
+    maps: array<array<vec4<f32>,4>,32>,
 }
 
 // The octahedral map round a lamp: every direction from it on one square, with a gutter that
