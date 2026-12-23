@@ -22,6 +22,12 @@ pub struct RainImpactReport {
     pub splashes: usize,
     /// Ring records in the world-aligned local pair.
     pub rings: usize,
+    /// Streaks in the total that end on a moving surface.
+    pub moving_streaks: usize,
+    /// Splash emitters in the total that ride a moving surface.
+    pub moving_splashes: usize,
+    /// World drops withheld from the lake because a moving surface intercepted them.
+    pub intercepted: usize,
 }
 
 /// A world-tick source shared by water queries and the view. Writers
@@ -216,7 +222,7 @@ struct Contacts {
     crossing: DropScratch,
     events: Vec<Event>,
     spray: Vec<Event>,
-    streaks: usize,
+    report: RainImpactReport,
 }
 
 impl Contacts {
@@ -307,7 +313,7 @@ impl Contacts {
     ) -> bool {
         self.events.clear();
         self.spray.clear();
-        self.streaks = 0;
+        self.report = RainImpactReport::default();
         rings.clear();
         let origin = window.origin();
         let history = tiles.field().history;
@@ -326,6 +332,7 @@ impl Contacts {
                     .iter()
                     .any(|body| body.intercepts(impact, history, &mut self.crossing))
             {
+                self.report.intercepted += 1;
                 continue;
             }
             let drop = impact.drop;
@@ -377,6 +384,7 @@ impl Contacts {
                 });
             }
         }
+        let world=(self.events.len(),self.spray.len());
         self.on_deck(tiles, model, view.impacts(), window, view.time);
         // An extreme profile can exceed the prepared bound. Keep the whole
         // periodic share in this case. A sliced list would leave orphan rings.
@@ -384,9 +392,13 @@ impl Contacts {
             self.events.clear();
             self.spray.clear();
             rings.clear();
+            self.report=RainImpactReport::default();
             return false;
         }
-        self.streaks = self.events.len();
+        self.report.streaks=self.events.len();
+        self.report.splashes=self.spray.len();
+        self.report.moving_streaks=self.events.len()-world.0;
+        self.report.moving_splashes=self.spray.len()-world.1;
         self.events.append(&mut self.spray);
         true
     }
@@ -457,9 +469,8 @@ impl Local {
 
     pub(super) fn report(&self) -> RainImpactReport {
         RainImpactReport {
-            streaks: self.contacts.streaks,
-            splashes: self.contacts.events.len() - self.contacts.streaks,
             rings: self.rings.len(),
+            ..self.contacts.report
         }
     }
 
@@ -547,7 +558,7 @@ impl Local {
     ) -> f32 {
         self.rings.clear();
         self.contacts.events.clear();
-        self.contacts.streaks = 0;
+        self.contacts.report = RainImpactReport::default();
         self.residual = 0;
         settings.handover = [0.0; 4];
         settings.local_field = [0.0; 4];
@@ -648,7 +659,7 @@ impl Local {
         // The shader removes the share already in flight as coupled drops.
         (self.residual, settings.streak[0]) = residual_bins(settings.handover[3]);
         settings.events = [
-            self.contacts.streaks as f32,
+            self.contacts.report.streaks as f32,
             self.residual as f32,
             SHUTTER as f32,
             SPLASH_SEGMENTS as f32,

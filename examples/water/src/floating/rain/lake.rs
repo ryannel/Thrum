@@ -179,6 +179,34 @@ impl DeckRain {
 }
 #[cfg(test)]
 mod tests {
+    use super::super::{PLANK, SEAM};
+    use thrum_rain_model::MovingReceiver;
+
+    // Weight by exposed area so subdividing a single bright triangle
+    // cannot make a nearly dry deck pass.
+    fn exposed(deck: &MovingReceiver, class: usize) -> f64 {
+        let mut wet = 0.;
+        let mut area = 0.;
+        for ((p, store), &kg) in deck
+            .patches()
+            .iter()
+            .zip(deck.stores())
+            .zip(deck.received())
+        {
+            if p.class == class && p.local[0].abs() > 1.4 && kg > 0. {
+                let fraction = if class == PLANK {
+                    store.fill
+                } else {
+                    store.surface / deck.classes()[class].relief
+                };
+                area += p.area;
+                wet += p.area * fraction;
+            }
+        }
+        assert!(area > 0.);
+        wet / area
+    }
+
     #[test]
     fn both_boats_take_the_same_front_and_keep_independent_water_accounts() {
         use crate::{
@@ -201,6 +229,7 @@ mod tests {
         let mut sides = [[0.; 2]; 2];
         let mut aft = [[0.; 2]; 2];
         let mut high = 0.0_f64;
+        let mut early = [[0.; 2]; 2];
         for tick in 1..=960 {
             boat.step(tick, dt, &map.lock().unwrap());
             receive(&mut state, tick, dt);
@@ -216,11 +245,16 @@ mod tests {
                     if p.class == super::super::CABIN && p.normal[2].abs() > 0.85 {
                         sides[i][usize::from(p.normal[2] > 0.)] += kg;
                     }
-                    if p.class == super::super::PLANK && p.local[0].abs() > 1.4 {
+                    if p.class == PLANK && p.local[0].abs() > 1.4 {
                         aft[i][usize::from(p.local[0] > 0.)] += kg;
                     }
                 }
                 if matches!(tick, 1 | 124 | 358 | 594 | 960) {
+                    let fill = [exposed(b, PLANK), exposed(b, SEAM)];
+                    if tick == 124 {
+                        early[i] = fill;
+                    }
+                    eprintln!("tick {tick} hull {i}, open planks and caulk {fill:.5?}");
                     let front = lake.history.latest().unwrap();
                     let v = b
                         .pose_at(lake.history.end().unwrap())
@@ -238,6 +272,12 @@ mod tests {
         }
         eprintln!(
             "hulls {total:?}, runoff {runoff:?}, walls {sides:?}, aft/fore {aft:?}, error {high:e}"
+        );
+        assert!(
+            early
+                .iter()
+                .all(|&[planks, seams]| planks > 0.3 && seams > planks),
+            "exposed wood should begin to darken and joints should gloss first in two seconds, got {early:?}"
         );
         assert!(high < 1e-9);
         assert!(total.into_iter().all(|v| v > 0.1));

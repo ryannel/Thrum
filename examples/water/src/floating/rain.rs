@@ -110,28 +110,30 @@ fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
             ..Profile::default()
         },
     )?;
+    // The thin optical layer on finished timber takes a few microns
+    // before the relief starts filling. Rates are kg/(m² s), depths m.
     let wood = GroundClass {
-        soak: 0.00006,
-        pores: 0.000_042,
+        soak: 0.006,
+        pores: 0.000_010,
         porosity: 0.78,
         relief: 0.000_036,
         ..GroundClass::bare(0.)
     };
     let caulk = GroundClass {
-        relief: 0.000_009,
+        relief: 0.000_005,
         ..GroundClass::bare(0.)
     };
     // A non-porous finish holds a thin adherent film even on a vertical
     // pane. There is no colour absorption. Excess drains overboard.
     let finish = GroundClass {
-        soak: 0.00008,
+        soak: 0.008,
         pores: 0.000_008,
         relief: 0.000_012,
         ..GroundClass::bare(0.)
     };
     let scupper = GroundClass {
-        pores: 0.000_008,
-        relief: 0.000_014,
+        pores: 0.000_004,
+        relief: 0.000_009,
         ..wood
     };
     MovingReceiver::new(

@@ -98,28 +98,51 @@ fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
                 hits.streaks > 0 && hits.splashes > 0 && hits.rings > 0,
                 "wet {wet} tick {tick} {hits:?}"
             );
+            assert!(
+                hits.moving_streaks > 0 && hits.moving_splashes > 0 && hits.intercepted > 0,
+                "moving drops and a dry hull footprint, got {hits:?}"
+            );
+            assert!(hits.splashes > hits.moving_splashes, "open lake splashes");
             result.push((f.image(), hits));
         }
         result
     };
     let dry = run(false);
     let storm = run(true);
-    for ((before, expected), (after, got)) in dry.iter().zip(&storm) {
+    for (i, ((before, expected), (after, got))) in dry.iter().zip(&storm).enumerate() {
         assert_eq!(
             expected, got,
             "the material view cannot change the weather clock"
         );
         let mut darker = 0;
         let mut brighter = 0;
-        for (a, b) in before
+        let mut foredeck = 0;
+        for (pixel, (a, b)) in before
             .as_chunks::<4>()
             .0
             .iter()
             .zip(after.as_chunks::<4>().0)
+            .enumerate()
         {
             let green = i16::from(b[1]) - i16::from(a[1]);
             darker += usize::from(green < -2);
             brighter += usize::from(green > 2);
+            // At tick 124 the right strip of the downwind foredeck
+            // fills this window beside the rail. Count timber only.
+            if i == 0
+                && (60..128).contains(&(pixel % 384))
+                && (148..206).contains(&(pixel / 384))
+                && a[0].saturating_sub(a[1]) > 25
+                && green < -4
+            {
+                foredeck += 1;
+            }
+        }
+        if i == 0 {
+            assert!(
+                foredeck > 750,
+                "the timber still reads dry, {foredeck} darker pixels"
+            );
         }
         assert!(
             darker > 20,
