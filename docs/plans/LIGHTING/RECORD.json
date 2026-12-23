@@ -468,6 +468,16 @@
         "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 2 Must Fix ",
         "at": "2026-12-22T23:40:45Z"
       }
+    },
+    "WP8": {
+      "definitions": "97f95cd581a144224a485238f12cd226ab11a4941a7f6fd98567fc86293f3e96",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Design LIGHTING WP8, \"A lamp behind a wall does not light through it, on the Mac and in Chrome without rays\", which is o",
+        "at": "2026-12-23T01:09:04Z"
+      },
+      "label": "visual-battery"
     }
   },
   "tasks": [
@@ -498,11 +508,16 @@
     {
       "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with its 2 Must Fix findings.",
       "at": "2026-12-22T23:40:45Z"
+    },
+    {
+      "task": "Design LIGHTING WP8, \"A lamp behind a wall does not light through it, on the Mac and in Chrome without rays\", which is only a heading today. The owner's visual battery Codex session found the fault in play and will build it. The owner, 22 December 2026: \"If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.\"\n\nWhat a player sees today: in the connected interior walk, a moving orange glint shows on the polished floor of the closed part of the room, at player.door tick 846 (14.1 s). The line from the floor to the lamp crosses the left door jamb, well outside the opening. In 36 of 36 Metal frames the glint matches the unshadowed lamp. Evidence in /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/ : door-lamp-spot.mp4, usDoor9-423.jpg, usDoor9-glint.json. Chrome has not been captured yet.\n\nWhat it should be: walls and other solid things block a lamp's light and its highlight, on portable Metal and in Chrome WebGPU, for lamps that move and doors that move, without light leaking at contact or shadows swimming.\n\nSettle these:\n- Whether it truly depends on WP2 and WP5, as the module list says. If a lamp's direct light can be blocked without room bounce, drop the dependency, so it can be built first.\n- How a leading engine does this at this scale, what a lamp costs per frame, and how lamps that don't move or matter little stay cheap. The number of shadowed lamps and their sharpness are quality settings. A scene that asks for none pays nothing and keeps its exact images.\n- The boundary with RAY-TRACING's lamp shadows, so one scene setting picks a method and both answer alike, and with LIGHTING WP14's cap on many lamps.\n- The bar is a shipped high-end game, judged whole and in motion at 1x with an inspection list, Mac and Chrome.\n\nMark it as built by that Codex session, held for it, and outside the first release's 40 places (docs/plans/NORTH-STAR.md), which stay as they are. LIGHTING WP4 is being built now, and WP18 and WP19 are being revised; leave them alone.",
+      "at": "2026-12-23T01:09:04Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-22T23:40:45Z"
+    "host": "codex",
+    "at": "2026-12-23T01:09:04Z"
   },
   "design_history": [
     {
