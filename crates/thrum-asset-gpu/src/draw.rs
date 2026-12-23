@@ -37,7 +37,7 @@ pub(crate) struct Pipelines {
     queue: wgpu::Queue,
     mesh: MeshPipelines,
     /// Built only when the configuration places a model that wears its own materials.
-    models: Option<ModelPipelines>,
+    models: Option<Box<ModelPipelines>>,
     pub(crate) skin: Option<crate::skin::draw::Pipelines>,
     #[cfg(target_os = "macos")]
     measure_skin: bool,
@@ -736,7 +736,7 @@ impl Pipelines {
                 .meshes
                 .iter()
                 .any(|placement| placement.own_materials)
-                .then(|| model::rigid(surface, target)),
+                .then(|| Box::new(model::rigid(surface, target))),
             skin: (!config.skinned.is_empty()).then(|| {
                 let selection = config
                     .skinning
@@ -1858,9 +1858,12 @@ impl Pipelines {
         view: impl FnOnce(&'a ModelPipelines) -> Option<ModelPass<'a>>,
     ) {
         let visible = |mesh: &BoundMesh| mesh.view.visible.get();
-        bound.draw_models(pass, self.models.as_ref().and_then(view), visible, |mesh| {
-            mesh.indirect.as_ref()
-        });
+        bound.draw_models(
+            pass,
+            self.models.as_deref().and_then(view),
+            visible,
+            |mesh| mesh.indirect.as_ref(),
+        );
     }
 
     fn draw_meshes(
