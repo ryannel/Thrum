@@ -1501,9 +1501,10 @@ impl Catalog {
 
     pub(crate) fn named(&self, name: &str) -> Result<Arc<Prepared>> {
         let mut matches = self.0.iter().filter(|value| value.name == name);
-        let value = matches
-            .next()
-            .ok_or_else(|| Error::invalid(name, "no prefab by that name"))?;
+        let value = matches.next().ok_or_else(|| {
+            let known = self.0.iter().map(|value| value.name);
+            crate::error::unknown_name("prefab", name, known)
+        })?;
         if matches.next().is_some() {
             return Err(Error::invalid(name, "prefab name is ambiguous"));
         }

@@ -641,10 +641,10 @@ fn missing<T>() -> Error {
 }
 
 pub(crate) fn edit_value(panel: &mut Panel, key: &str, value: &Json) -> Result<SettingValue> {
-    let id = panel
-        .controls
-        .lookup(key)
-        .map_err(|error| control_error(&error))?;
+    let id = panel.controls.find(key).ok_or_else(|| {
+        let known = panel.controls.specs().iter().map(thrum_controls::Spec::key);
+        crate::error::unknown_name("setting", key, known)
+    })?;
     match value {
         Json::Number(value) => panel
             .controls

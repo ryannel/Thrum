@@ -50,6 +50,8 @@ pub struct Column {
     #[cfg(feature = "dev")]
     pub(crate) inspect: InspectColumn,
     #[cfg(feature = "dev")]
+    pub(crate) shape: fn() -> crate::dev::FieldValue,
+    #[cfg(feature = "dev")]
     pub(crate) edit: PrepareComponentEdit,
     register: fn(&mut ComponentRegistry, ComponentSchemaId) -> Result,
     pub(crate) publish: fn(&mut ComponentRegistry, bool) -> Result,
@@ -88,6 +90,8 @@ impl Column {
                     })
                     .ok()
             },
+            #[cfg(feature = "dev")]
+            shape: T::dev_shape,
             #[cfg(feature = "dev")]
             edit: |content, bindings, world, handle, field, value| {
                 if TypeId::of::<T>() == TypeId::of::<crate::Player>()
@@ -295,6 +299,9 @@ pub(crate) enum Parameter {
     GlyphIdentity(String),
     #[cfg(feature = "multiplayer")]
     ConfirmedOnly(&'static str),
+    /// The events a rule reads, which a trace counts.
+    #[cfg(feature = "dev")]
+    Events(String, TypeId, &'static str),
 }
 
 impl Parameter {
@@ -313,6 +320,8 @@ impl Parameter {
             Self::Space => "Space2d",
             #[cfg(feature = "multiplayer")]
             Self::ConfirmedOnly(name) => name,
+            #[cfg(feature = "dev")]
+            Self::Events(name, ..) => name,
         }
     }
 }
@@ -539,6 +548,8 @@ impl Signature {
                 | Parameter::GlyphIdentity(_) => {}
                 #[cfg(feature = "multiplayer")]
                 Parameter::ConfirmedOnly(_) => {}
+                #[cfg(feature = "dev")]
+                Parameter::Events(..) => {}
             }
         }
         columns
@@ -585,6 +596,8 @@ impl Signature {
                 | Parameter::Character(..)
                 | Parameter::CharacterIdentity(_)
                 | Parameter::Random(_) => continue,
+                #[cfg(feature = "dev")]
+                Parameter::Events(..) => continue,
             };
             return Err(Error::refused(
                 "T0241",
@@ -730,7 +743,114 @@ impl Signature {
     }
 }
 
+/// One thing a query asks of an entity, and how many live entities fail it.
+#[cfg(feature = "dev")]
+pub(crate) struct Requirement {
+    /// The requirement as the rule writes it, such as `With<Frozen>`.
+    pub(crate) text: String,
+    /// The requirement as a statement about the entities that fail it.
+    pub(crate) failing: String,
+    /// Live entities that fail it.
+    pub(crate) excluded: usize,
+    /// Live entities that fail it and nothing else.
+    pub(crate) alone: usize,
+}
+
+/// How many live entities a query matched, and what kept the others out.
+#[cfg(feature = "dev")]
+pub(crate) struct Matches {
+    pub(crate) matched: usize,
+    pub(crate) entities: usize,
+    pub(crate) requirements: Vec<Requirement>,
+}
+
+#[cfg(feature = "dev")]
+impl Matches {
+    /// The requirements to look at when nothing matched: those that alone kept entities out, or
+    /// else those most entities fail.
+    pub(crate) fn blame(&self) -> Vec<&Requirement> {
+        let most = |count: fn(&Requirement) -> usize| {
+            let top = self.requirements.iter().map(count).max().unwrap_or(0);
+            let rows = self.requirements.iter();
+            rows.filter(move |row| top > 0 && count(row) == top)
+                .collect::<Vec<_>>()
+        };
+        let alone = most(|row| row.alone);
+        if alone.is_empty() {
+            most(|row| row.excluded)
+        } else {
+            alone
+        }
+    }
+}
+
 impl Projection {
+    /// Count the live entities this query matches and what each requirement keeps out.
+    #[cfg(feature = "dev")]
+    pub(crate) fn matches_in(
+        &self,
+        world: &thrum_core::sim::WorldRead<'_>,
+        entities: &[(crate::Entity, thrum_core::Handle)],
+        disabled: impl Fn(crate::Entity) -> bool,
+    ) -> Matches {
+        let required = self.access.iter().filter(|item| item.required);
+        let columns: Vec<_> = required
+            .map(|item| (if item.write { "&mut " } else { "&" }, item.column, true))
+            .chain(self.present.iter().map(|&column| ("With", column, true)))
+            .chain(self.absent.iter().map(|&column| ("Without", column, false)))
+            .collect();
+        let mut requirements: Vec<_> = columns
+            .iter()
+            .map(|(form, column, wanted)| {
+                let name = crate::dev::short_type(column.name);
+                let text = if form.starts_with('&') {
+                    format!("{form}{name}")
+                } else {
+                    format!("{form}<{name}>")
+                };
+                let verb = if *wanted { "without" } else { "with" };
+                (text, format!("{verb} {name}"))
+            })
+            .chain((self.visibility != 3).then(|| {
+                if self.visibility & 1 != 0 {
+                    ("enabled".to_owned(), "disabled".to_owned())
+                } else {
+                    ("Disabled".to_owned(), "not disabled".to_owned())
+                }
+            }))
+            .map(|(text, failing)| Requirement {
+                text,
+                failing,
+                excluded: 0,
+                alone: 0,
+            })
+            .collect();
+        let mut matched = 0;
+        for &(entity, handle) in entities {
+            let seen = self.visibility & if disabled(entity) { 2 } else { 1 } != 0;
+            let failed: Vec<_> = columns
+                .iter()
+                .map(|(_, column, wanted)| world.has_component(handle, column.key) != *wanted)
+                .chain((self.visibility != 3).then_some(!seen))
+                .enumerate()
+                .filter_map(|(index, failed)| failed.then_some(index))
+                .collect();
+            for &index in &failed {
+                requirements[index].excluded += 1;
+            }
+            match failed.as_slice() {
+                [] => matched += 1,
+                [only] => requirements[*only].alone += 1,
+                _ => {}
+            }
+        }
+        Matches {
+            matched,
+            entities: entities.len(),
+            requirements,
+        }
+    }
+
     fn matches(&self, disabled: bool, present: &impl Fn(ComponentKey) -> bool) -> bool {
         self.visibility & if disabled { 2 } else { 1 } != 0
             && self

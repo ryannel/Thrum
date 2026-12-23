@@ -112,7 +112,14 @@ impl Game {
                 let name = scene.label.rsplit("::").next()?;
                 (name == label).then_some((index, names))
             })
-            .ok_or_else(|| Error::invalid(label, "no scene with this name is registered"))?;
+            .ok_or_else(|| {
+                let scenes = self.description.scenes.iter();
+                let known = scenes.filter_map(|scene| {
+                    let (_, scene) = scene.as_ref().ok()?;
+                    scene.label.rsplit("::").next()
+                });
+                crate::error::unknown_name("scene", label, known)
+            })?;
         if index == 0 && !text.contains('(') {
             Ok((self.first)())
         } else {

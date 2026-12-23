@@ -696,6 +696,12 @@ impl<T: Data + Default> Data for PerPlayer<T> {
         Err(crate::dev::field_missing(field))
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_shape() -> crate::dev::FieldValue {
+        let row = || crate::dev::fields_value([("value", T::dev_shape())]);
+        crate::dev::fields_value([("<seat>", row()), ("departed", serde_json::json!([row()]))])
+    }
+
     fn update_players(&mut self, players: Players<'_>, new_tick: bool) {
         if new_tick {
             self.departed.clear();

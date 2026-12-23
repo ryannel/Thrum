@@ -134,3 +134,57 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// Refuse a name the running game does not have, naming the closest ones it does.
+pub(crate) fn unknown_name<'a>(
+    kind: &str,
+    name: &str,
+    known: impl IntoIterator<Item = &'a str>,
+) -> Error {
+    const SHOWN: usize = 5;
+    let last = |name: &str| name.rsplit("::").next().unwrap_or(name).to_lowercase();
+    let asked = last(name);
+    let mut known: Vec<_> = known
+        .into_iter()
+        .map(|known| {
+            let candidate = last(known);
+            let apart = !(candidate.contains(&asked) || asked.contains(&candidate));
+            (apart, edit_distance(&asked, &candidate), known)
+        })
+        .collect();
+    known.sort_unstable();
+    known.dedup();
+    let total = known.len();
+    let nearest: Vec<_> = known.iter().take(SHOWN).map(|row| row.2).collect();
+    Error::invalid(
+        name,
+        if nearest.is_empty() {
+            format!("no {kind} by that name, and this game has none")
+        } else if total <= SHOWN {
+            format!(
+                "no {kind} by that name. This game has {}",
+                nearest.join(", ")
+            )
+        } else {
+            format!(
+                "no {kind} by that name. The nearest of {total} are {}",
+                nearest.join(", ")
+            )
+        },
+    )
+}
+
+fn edit_distance(left: &str, right: &str) -> usize {
+    let right: Vec<char> = right.chars().collect();
+    let mut row: Vec<usize> = (0..=right.len()).collect();
+    for (index, a) in left.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = index + 1;
+        for (column, b) in right.iter().enumerate() {
+            let replaced = diagonal + usize::from(a != *b);
+            diagonal = row[column + 1];
+            row[column + 1] = replaced.min(diagonal + 1).min(row[column] + 1);
+        }
+    }
+    row[right.len()]
+}

@@ -350,6 +350,12 @@ pub trait Actions: Data + crate::frame::input::ScreenActions + Default {
     /// fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
     /// ```
     const ACTION_BYTES: usize;
+    /// Each bound field and what it is: `button`, `axis`, `stick` or `heading`.
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_kinds() -> &'static [(&'static str, &'static str)] {
+        &[]
+    }
     #[cfg(feature = "dev")]
     #[doc(hidden)]
     fn dev_control(
@@ -436,6 +442,11 @@ pub trait LocalActions: crate::frame::input::ScreenActions + Default {}
 /// assert_eq!(<Axis as ActionField>::AXIS_BITS, 16);
 /// ```
 pub trait ActionField: Clone + Default {
+    /// What the dev link calls this field.
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    const DEV_KIND: &'static str = "value";
+
     #[cfg(feature = "dev")]
     #[doc(hidden)]
     // Returns the typed edit for the queue. An idle axis or stick is a release.
@@ -498,6 +509,9 @@ pub trait ActionField: Clone + Default {
 }
 
 impl ActionField for Button {
+    #[cfg(feature = "dev")]
+    const DEV_KIND: &'static str = "button";
+
     #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         match *edit {
@@ -597,6 +611,9 @@ fn unpack_axis(cursor: &mut Cursor<'_>) -> Num {
 
 impl ActionField for Axis {
     #[cfg(feature = "dev")]
+    const DEV_KIND: &'static str = "axis";
+
+    #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         let (x, _) = edit.direction()?;
         *self = Self::of(x);
@@ -628,6 +645,9 @@ impl ActionField for Axis {
 }
 
 impl ActionField for Stick {
+    #[cfg(feature = "dev")]
+    const DEV_KIND: &'static str = "stick";
+
     #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         let (x, y) = edit.direction()?;
@@ -663,6 +683,9 @@ impl ActionField for Stick {
 }
 
 impl ActionField for Heading {
+    #[cfg(feature = "dev")]
+    const DEV_KIND: &'static str = "heading";
+
     #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         use crate::dev::ActionEdit;

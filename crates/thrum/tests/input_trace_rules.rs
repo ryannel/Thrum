@@ -33,6 +33,14 @@ struct Flare {
     #[bind(Key::F)]
     signal: Button,
 }
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Component)]
+struct Frozen;
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Component)]
+struct Fuse {
+    ticks: u32,
+}
 mod rules {
     use super::*;
     #[cfg(all(feature = "dev", feature = "ui"))]
@@ -132,6 +140,26 @@ mod rules {
     pub(super) fn late() {}
     pub(super) fn count(mut total: ResMut<'_, Total>) {
         total.0 += 1;
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
+    pub(super) fn thaw(
+        at: Query<'_, (&mut Transform2d, &Fuse), With<Frozen>>,
+        heard: Events<'_, Signal>,
+    ) {
+        assert!(at.iter().next().is_none() && heard.read().next().is_none());
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn look(at: Query<'_, &Transform2d, Without<Frozen>>) {
+        assert_eq!(at.iter().count(), 2);
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn first(tick: Tick) -> bool {
+        tick.number() == Tick::test(1).number()
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn furnish(mut entities: Entities<'_>) {
+        entities.spawn((Frozen, Fuse { ticks: 3 }));
     }
 }
 fn base() -> thrum::NewGame {
@@ -325,6 +353,64 @@ fn every_skip_reason_stays_in_written_order() -> Result {
         }
         assert_eq!(rows.len(), 3);
     }
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn a_rule_that_changed_nothing_says_what_it_was_given() -> Result {
+    fn world() -> Game {
+        base()
+            .resource(Pair::default())
+            .component::<Frozen>()
+            .component::<Fuse>()
+            .scene(|scene: &mut Scene| {
+                scene.rules((
+                    rules::spawn.when(rules::first),
+                    rules::furnish.when(rules::first),
+                    rules::thaw,
+                    rules::look,
+                ));
+            })
+    }
+    let mut game = world().test()?;
+    game.start_recording()?;
+    game.step_ticks(2)?;
+    let text = world().trace_input(game.finish_recording().unwrap(), 2, None, [640, 480])?;
+    let report: Value = serde_json::from_str(&text).unwrap();
+    let rows = report["rules"].as_array().unwrap();
+    assert!(
+        rows[0].get("queries").is_none(),
+        "a skipped rule read nothing: {report}"
+    );
+    let thaw = &rows[2];
+    assert_eq!(
+        thaw["queries"],
+        serde_json::json!([{
+            "name": "parameter 1 (Query<(&mut Transform2d, &Fuse), With<Frozen>>)", "matched": 0, "of": 3,
+            "needs": ["&mut Transform2d", "&Fuse", "With<Frozen>", "enabled"],
+            "excluded_by": [{"needs": "&mut Transform2d", "excluded": 1, "alone": 1}],
+        }]),
+        "{report}"
+    );
+    assert_eq!(thaw["events"][0]["waiting"], 0, "{report}");
+    let why = thaw["why"].as_str().unwrap();
+    assert!(
+        why.contains("With<Frozen>>)` matched none of 3 entities"),
+        "{why}"
+    );
+    assert!(why.contains("but &mut Transform2d"), "{why}");
+    assert!(
+        why.contains("(Events<Signal>)` had no Signal event"),
+        "{why}"
+    );
+    assert_eq!(rows[3]["queries"][0]["matched"], 2, "{report}");
+    assert!(
+        rows[3]["why"]
+            .as_str()
+            .unwrap()
+            .contains("Without<Frozen>>)` matched 2 entities")
+    );
     Ok(())
 }
 

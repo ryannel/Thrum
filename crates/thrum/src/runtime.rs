@@ -20,6 +20,8 @@ pub(crate) trait Value: Send + Sync {
     #[cfg(feature = "dev")]
     fn read_fields(&self) -> crate::dev::FieldValue;
     #[cfg(feature = "dev")]
+    fn shape(&self) -> crate::dev::FieldValue;
+    #[cfg(feature = "dev")]
     fn read_field(&self, field: &[String]) -> Result<crate::dev::FieldValue>;
     #[cfg(feature = "dev")]
     fn edit_field(&mut self, field: &[String], value: &crate::dev::FieldValue) -> Result;
@@ -52,6 +54,10 @@ impl<T: Data> Value for T {
     #[cfg(feature = "dev")]
     fn read_fields(&self) -> crate::dev::FieldValue {
         self.dev_read()
+    }
+    #[cfg(feature = "dev")]
+    fn shape(&self) -> crate::dev::FieldValue {
+        T::dev_shape()
     }
     #[cfg(feature = "dev")]
     fn read_field(&self, field: &[String]) -> Result<crate::dev::FieldValue> {
@@ -733,9 +739,10 @@ impl State {
         let mut values = self
             .dev_resources()
             .filter(|(value, _)| crate::dev::names_match(value.name(), name));
-        let found = values
-            .next()
-            .ok_or_else(|| crate::Error::invalid(name, "no active resource by that name"))?;
+        let found = values.next().ok_or_else(|| {
+            let known = self.dev_resources().map(|(value, _)| value.name());
+            crate::error::unknown_name("active resource", name, known)
+        })?;
         if values.any(|(value, _)| value.id() != found.0.id()) {
             return Err(crate::Error::invalid(
                 name,

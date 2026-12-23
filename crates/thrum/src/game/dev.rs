@@ -1,3 +1,5 @@
+mod catalog;
+
 use super::recording::DevEdit;
 use std::collections::{BTreeMap, HashMap};
 
@@ -773,11 +775,7 @@ impl TestGame {
                     json!({"prefabs": prefabs, "unassigned": unassigned}),
                 ))
             }
-            Request::Catalog => Ok(Reply::Now(json!({
-                "prefabs": self.authority.program.prefabs.keys_and_names().map(|(_, name)| name).collect::<Vec<_>>(),
-                "components": self.authority.program.columns.iter().map(|column| column.name).collect::<Vec<_>>(),
-                "resources": self.authority.state.dev_resources().map(|(value, _)| value.name()).collect::<Vec<_>>(),
-            }))),
+            Request::Catalog => self.dev_catalog().map(Reply::Now),
             Request::Settings => self.dev_settings_value().map(Reply::Now),
             Request::WatchEntity {
                 entity,
@@ -979,6 +977,7 @@ impl TestGame {
         let mut status = json!({
             "version": dev::VERSION,
             "digest": (in_match || self.recording.is_some()).then(|| format!("{:016x}", self.digest())),
+            "scene": self.authority.program.dev_place(self.authority.state.scene, self.authority.state.phase),
             "paused": self.authority.state.paused(),
             "game_tick": self.authority.state.tick_number(self.runtime.tick()),
             "profile_work": self.authority.profile.as_ref().map_or(0, dev::Profile::work),
@@ -1382,9 +1381,10 @@ impl TestGame {
             .iter()
             .copied()
             .filter(|column| dev::names_match(column.name, name));
-        let column = found
-            .next()
-            .ok_or_else(|| Error::invalid(name, "no component by that name"))?;
+        let column = found.next().ok_or_else(|| {
+            let known = columns.iter().map(|column| column.name);
+            crate::error::unknown_name("component", name, known)
+        })?;
         if found.next().is_some() {
             return Err(Error::invalid(
                 name,
@@ -1517,7 +1517,13 @@ impl TestGame {
                 })
             })
             .collect();
-        json!({"entity": format!("{:032x}", id.0), "components": fields})
+        let has: Vec<_> = program
+            .columns
+            .iter()
+            .filter(|column| world.has_component(handle, column.key))
+            .map(|column| column.name)
+            .collect();
+        json!({"entity": format!("{:032x}", id.0), "has": has, "components": fields})
     }
 
     fn dev_prefab_counts(

@@ -1524,6 +1524,26 @@ impl Program {
         self.slots.len()
     }
 
+    /// Each scene's label, phases and entry fields, for the catalogue of a running game.
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_scenes(&self) -> serde_json::Value {
+        self.scenes
+            .iter()
+            .zip(&self.names.0)
+            .map(|(scene, names)| {
+                let phases: Vec<_> = names.phase_values.iter().map(|p| p.read_fields()).collect();
+                serde_json::json!({"name": scene.label, "phases": phases, "fields": (names.shape)()})
+            })
+            .collect()
+    }
+
+    /// The running scene's label and phase.
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_place(&self, scene: usize, phase: Option<usize>) -> serde_json::Value {
+        let phase = phase.map(|phase| self.names.0[scene].phase_values[phase].read_fields());
+        serde_json::json!({"name": self.scenes[scene].label, "phase": phase})
+    }
+
     pub(crate) fn read_scene(&self, name: &str, bytes: &[u8]) -> Result<crate::runtime::ValueRef> {
         let scene = self
             .scenes
