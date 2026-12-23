@@ -881,6 +881,53 @@ impl Body {
         }
     }
 
+    /// A gait change can find a swinging foot inside a contact interval.
+    /// Wait for that foot to reach the ground before locking it.
+    fn contact_down(
+        &self,
+        locomotion: &Locomotion,
+        at: &Snapshot,
+        i: usize,
+        state: &mut Foot,
+        clearance: f32,
+    ) -> bool {
+        let set = locomotion.set();
+        let changed = self.current.playing != at.playing;
+        // Where the loop played before reached at this tick: a clip played once stops at its end.
+        let shown_phase = if set.loops()[self.current.playing].role() == LoopRole::Once {
+            at.reached.min(ONCE_END)
+        } else {
+            at.reached
+        };
+        let down = set.contact(at.playing, i).down(at.phase);
+        // A foot still held at the change stays where it is when the new gait has it down too.
+        if changed
+            && down
+            && state.held.is_none()
+            && !set.contact(self.current.playing, i).down(shown_phase)
+        {
+            state.wait = true;
+        }
+        // A waiting foot lands as soon as landing cannot stop it short or slide it: when it
+        // reaches the floor, or when the change has decayed and the shown foot is the clip's
+        // own planted foot. A loop that holds the foot down for its whole cycle, as the idle
+        // does, therefore still takes it.
+        let settled = at
+            .transition
+            .as_ref()
+            .is_none_or(|t| t.finished(self.ticks_since(t.start, at.tick, 0.0)));
+        // Reaching the floor is a landing after the change, not at it, so the change itself
+        // keeps the foot's rate.
+        let touched = !changed && clearance < LAND_HEIGHT * self.scale;
+        if !down || settled || touched {
+            state.wait = false;
+        } else if state.held.is_none() && state.release.is_none() && !changed {
+            // A contact that starts just after a change finds the foot still coming down.
+            state.wait = true;
+        }
+        down && !state.wait
+    }
+
     /// The feet and the ground fit at `at`'s tick: fit the body to the ground and turn it to
     /// what it watches, then hold a foot that lands, keep one that stays down, and release one
     /// that lifts or whose leg would overreach.
@@ -919,12 +966,6 @@ impl Body {
         let mut feet = at.feet;
         let mut landed = [None; MAX_FEET];
         let changed = self.current.playing != at.playing;
-        // Where the loop played before reached at this tick: a clip played once stops at its end.
-        let shown_phase = if set.loops()[self.current.playing].role() == LoopRole::Once {
-            at.reached.min(ONCE_END)
-        } else {
-            at.reached
-        };
         for (i, l) in set.legs().iter().enumerate() {
             let (leaned, clip_model_rotation) = clip_feet[i];
             let flat = world
@@ -939,38 +980,12 @@ impl Body {
             let clip_position = world.transform_point3(Vec3::new(leaned.x, heights[i], leaned.z))
                 + Vec3::Y * offset;
             let clip_rotation = turn * world_rotation * clip_model_rotation;
-            let down = set.contact(at.playing, i).down(at.phase);
             let state = &mut feet[i];
-            // A foot still held at the change stays where it is when the new gait has it down too.
-            if changed
-                && down
-                && state.held.is_none()
-                && !set.contact(self.current.playing, i).down(shown_phase)
-            {
-                state.wait = true;
-            }
+            let down = self.contact_down(locomotion, at, i, state, heights[i] - floors[i]);
             let clip_rate = state
                 .clip
                 .map_or(Vec3::ZERO, |last| (clip_position - last) / self.dt);
             state.clip = Some(clip_position);
-            // A waiting foot lands as soon as landing cannot stop it short or slide it: when it
-            // reaches the floor, or when the change has decayed and the shown foot is the clip's
-            // own planted foot. A loop that holds the foot down for its whole cycle, as the idle
-            // does, therefore still takes it.
-            let settled = at
-                .transition
-                .as_ref()
-                .is_none_or(|t| t.finished(self.ticks_since(t.start, at.tick, 0.0)));
-            // Reaching the floor is a landing after the change, not at it, so the change itself
-            // keeps the foot's rate.
-            let touched = !changed && heights[i] - floors[i] < LAND_HEIGHT * self.scale;
-            if !down || settled || touched {
-                state.wait = false;
-            } else if state.held.is_none() && state.release.is_none() && !changed {
-                // A contact that starts just after a change finds the foot still coming down.
-                state.wait = true;
-            }
-            let down = down && !state.wait;
             let release =
                 |(position, rotation): (Vec3, Quat), velocity: Vec3, seconds: f32, lift: f32| {
                     Some(Release {
@@ -1046,9 +1061,12 @@ impl Body {
                     // A foot the new gait has partway through its swing is still on the ground:
                     // it steps up and over to where the gait lands it, rather than skimming there.
                     state.release = match self.first_step(locomotion, at, i) {
-                        Some(seconds) if changed => {
-                            release((position, rotation), Vec3::ZERO, seconds, FIRST_STEP_HEIGHT * self.scale)
-                        }
+                        Some(seconds) if changed => release(
+                            (position, rotation),
+                            Vec3::ZERO,
+                            seconds,
+                            FIRST_STEP_HEIGHT * self.scale,
+                        ),
                         _ => release((position, rotation), Vec3::ZERO, RELEASE_SECONDS, 0.0),
                     };
                 }
