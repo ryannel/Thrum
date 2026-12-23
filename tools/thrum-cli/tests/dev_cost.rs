@@ -12,7 +12,9 @@ fn allocations_and_profiler_work_follow_active_subscriptions() {
     let status = json!({"request": "status"});
     let discover = |game: &mut Game| {
         let catalog = game.request(json!({"request": "catalog"}));
-        assert_eq!(catalog["result"]["prefabs"], json!(["crate", "enemy"]));
+        let prefabs = catalog["result"]["prefabs"].as_array().unwrap();
+        let names: Vec<_> = prefabs.iter().map(|row| &row["name"]).collect();
+        assert_eq!(names, ["crate", "enemy"]);
         catalog["tick"].clone()
     };
     assert_eq!(discover(&mut game), 0);

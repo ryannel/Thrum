@@ -1,5 +1,7 @@
 //! A single replay tick. Direct writes are visible on return. A structural
 //! barrier, when present, supersedes that observation before the next slot.
+mod matches;
+
 use super::{
     AccessMode, Bindings, Candidate, Column, Slot, Step, Transition, WorldRead, collect_entities,
 };
@@ -35,6 +37,7 @@ struct Observation {
     level: Option<Value>,
     level3d: Option<Value>,
     transition: Value,
+    inputs: matches::Inputs,
 }
 
 #[derive(Default)]
@@ -223,6 +226,7 @@ impl RuleTrace {
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
             level3d: crate::level3d::edits(sig).then(|| c.state.level3d.recipe.trace_pieces()),
             transition: transition(c),
+            inputs: matches::Inputs::count(sig, world, c),
         };
         for param in &sig.0 {
             if let Parameter::Exclusive(_, a) = param {
@@ -300,6 +304,9 @@ impl RuleTrace {
             }
         }
         row["reads"] = Value::Array(reads);
+        if row["ran"] == true {
+            item.inputs.describe(row);
+        }
         self.barrier(world, c, bindings);
     }
 
@@ -307,7 +314,13 @@ impl RuleTrace {
         if let Some(item) = &self.current {
             let row = self.rows.last_mut().expect("rule");
             if row["ran"] == true {
-                row["changes"] = Value::Array(item.changes(&item.fields(world, c, bindings), c));
+                let changes = item.changes(&item.fields(world, c, bindings), c);
+                row["why"] = if changes.is_empty() {
+                    item.inputs.explain().into()
+                } else {
+                    Value::Null
+                };
+                row["changes"] = Value::Array(changes);
             }
         }
     }

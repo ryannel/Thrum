@@ -154,6 +154,7 @@ impl Broker {
                 self.reject(
                     client,
                     id,
+                    "watch-unavailable",
                     "Attach to a watched solo game and await one receipt at a time",
                 );
             }
@@ -168,7 +169,7 @@ impl Broker {
                 self.observation = None;
                 reader.events.push_back(json!({"id":id,"result":true}));
             } else {
-                self.reject(client, id, "The thrum run watcher receipt expired or belongs to another turn. Check status and retry the experiment.");
+                self.reject(client, id, "watch-unavailable", "The thrum run watcher receipt expired or belongs to another turn. Check status and retry the experiment.");
             }
             return;
         }
@@ -199,13 +200,30 @@ impl Broker {
                         && Some(route.id) == message["subscription"].as_u64())
                     .then_some(key)
                 });
-                let Some(key) = key else { return };
+                let Some(key) = key else {
+                    self.reject(
+                        client,
+                        id,
+                        "no-subscription",
+                        &format!(
+                            "No subscription of yours has ID {}. Use the `id` that starting it replied with",
+                            message["subscription"]
+                        ),
+                    );
+                    return;
+                };
                 message["subscription"] = key.into();
                 self.routes.remove(&key);
                 false
             }
-            _ => {
-                self.reject(client, id, "Unsupported tools request");
+            other => {
+                let named = other.unwrap_or("without a name");
+                self.reject(
+                    client,
+                    id,
+                    "unknown-request",
+                    &format!("Unsupported tools request {named}"),
+                );
                 return;
             }
         };
@@ -221,6 +239,7 @@ impl Broker {
             self.reject(
                 client,
                 id,
+                "not-attached",
                 "The game is not attached or has too many requests",
             );
             return;
@@ -238,11 +257,11 @@ impl Broker {
         self.outgoing.push_back(message.to_string());
     }
 
-    fn reject(&mut self, client: &str, id: u64, message: &str) {
+    fn reject(&mut self, client: &str, id: u64, code: &str, message: &str) {
         if let Some(observer) = self.clients.get_mut(client) {
             observer
                 .events
-                .push_back(json!({"id": id, "error": message}));
+                .push_back(json!({"id": id, "error": message, "error_code": code}));
         }
     }
 
@@ -258,7 +277,7 @@ impl Broker {
             let reply = if !observer.observe {
                 json!({"id":id,"result":result})
             } else if self.observation.is_some() {
-                json!({"id":id,"error":"Use one experiment at a time on this game"})
+                json!({"id":id,"error":"Use one experiment at a time on this game","error_code":"watch-unavailable"})
             } else {
                 self.observation = Some(Observation {
                     client: client.to_owned(),

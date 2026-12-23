@@ -303,7 +303,7 @@ fn check_refuses_invalid_shader_before_any_game_compile() {
     )
     .expect("save invalid hook");
     let refused = agent.call("check", &json!({}));
-    assert_eq!(refused["reason"], "startup-refused", "{refused}");
+    assert_eq!(refused["error_code"], "T0617", "{refused}");
     assert_eq!(refused["line"], 2);
     assert_eq!(refused["column"], 11);
     assert!(
@@ -1065,7 +1065,7 @@ fn warm_pipeline_compiles_only_code_and_refuses_without_disconnecting() {
         "fn shade_sprite(s:SpriteSample)->vec4f{\nreturn ??;}",
     );
     let bad = reload(&mut agent);
-    assert_eq!(bad["code"], "T0617", "{bad}");
+    assert_eq!(bad["error_code"], "T0617", "{bad}");
     assert_eq!(bad["line"], 2);
     assert!(bad["column"].as_u64().unwrap() > 0);
     assert!(bad["file"].as_str().unwrap().ends_with("sea.wgsl"));

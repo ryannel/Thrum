@@ -183,10 +183,11 @@ function activate() {
             send("catalog", {}, message => {
                 if (!message.result) return;
                 catalog = message.result;
-                options($("prefab"), catalog.prefabs);
+                const names = rows => rows.map(row => row.name);
+                options($("prefab"), names(catalog.prefabs));
                 $("prefab").add(new Option("No prefab", ""));
-                options($("filter"), catalog.components, "Any component");
-                options($("projection"), catalog.components);
+                options($("filter"), names(catalog.components), "Any component");
+                options($("projection"), names(catalog.components));
                 const health = [...$("projection").options].find(option => /health/i.test(option.textContent));
                 if (health) health.selected = true;
                 readTable();

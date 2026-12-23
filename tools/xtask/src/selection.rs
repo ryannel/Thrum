@@ -98,6 +98,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         reader: "every_cooked_pipeline_goes_through_the_seam_and_escapes_nothing scans that folder",
     },
     Edge {
+        path: "docs/design/maturity.json",
+        package: "thrum-cli",
+        reader: "the tool embeds the ledger's capabilities, and its tests read them as `thrum describe` prints them",
+    },
+    Edge {
         path: "docs/sdk/",
         package: "thrum-cli",
         reader: "the named-command and dev-link message tests read the SDK guides",
@@ -1416,7 +1421,6 @@ mod tests {
         for path in [
             "README.md",
             "docs/plans/GATE-TIME/DONE.json",
-            "docs/design/maturity.json",
             ".agents/skills/thrum-engineering/SKILL.md",
             ".github/workflows/ci.yml",
             "scripts/repo_check.py",

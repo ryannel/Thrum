@@ -350,6 +350,11 @@ impl<T: Data, const N: usize> Data for List<T, N> {
         Ok(list)
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_shape() -> crate::dev::FieldValue {
+        crate::dev::sequence_shape(T::dev_shape(), "most", N)
+    }
+
     fn update_players(&mut self, players: Players<'_>, new_tick: bool) {
         for item in self.iter_mut() {
             item.update_players(players, new_tick);

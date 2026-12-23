@@ -2,6 +2,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use crate::refusal::Refusal;
+
 pub(crate) const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub(crate) const REVISION: &str = env!("THRUM_TOOL_REVISION");
 pub(crate) const SDK: &str = env!("THRUM_SDK_PACKAGE");
@@ -63,7 +65,7 @@ pub(super) fn backend_resolution_help(diagnostic: &str, web: bool) -> Option<Str
     }
 }
 
-pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, String> {
+pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Value, Refusal> {
     resolved_dependency(info, game, |package| is_sdk(&package["name"]))
         .or_else(|| {
             // Older checkout tools used this name. A registry crate with
@@ -75,14 +77,19 @@ pub(super) fn resolved_thrum<'a>(info: &'a Value, game: &Value) -> Result<&'a Va
                         .is_some_and(|s| s.starts_with("git+"))
             })
         })
-        .ok_or_else(|| "the game must depend on thrum".into())
+        .ok_or_else(|| Refusal::new("no-game", "the game must depend on thrum"))
 }
 
-pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<&'a str, String> {
+pub(super) fn wasm_bindgen_version<'a>(info: &'a Value, game: &Value) -> Result<&'a str, Refusal> {
     let sdk = resolved_thrum(info, game)?;
     resolved_dependency(info, sdk, |p| p["name"] == "wasm-bindgen")
         .and_then(|binding| binding["version"].as_str())
-        .ok_or_else(|| "Cargo did not resolve wasm-bindgen for the SDK's web runner".into())
+        .ok_or_else(|| {
+            Refusal::new(
+                "no-game",
+                "Cargo did not resolve wasm-bindgen for the SDK's web runner",
+            )
+        })
 }
 
 pub(super) fn resolved_dependency<'a>(
@@ -108,11 +115,12 @@ pub(crate) fn require_match(
     info: &Value,
     game: &Value,
     legacy: Option<&Path>,
-) -> Result<(), String> {
+) -> Result<(), Refusal> {
+    let mismatch = |message: String| Refusal::new("no-game", message);
     let engine = resolved_thrum(info, game)?;
     let version = engine["version"]
         .as_str()
-        .ok_or("Cargo metadata omitted the thrum version")?;
+        .ok_or_else(|| mismatch("Cargo metadata omitted the thrum version".to_owned()))?;
     let source = engine["source"].as_str();
     if let Some((git, revision)) = source
         .and_then(|s| s.strip_prefix("git+"))
@@ -122,17 +130,17 @@ pub(crate) fn require_match(
             return Ok(());
         }
         let url = git.split_once('?').map_or(git, |(url, _)| url);
-        return Err(format!(
+        return Err(mismatch(format!(
             "tool thrum {VERSION} at {REVISION} does not match game thrum {version} at {revision}. Install the matching tool with: cargo install --locked --git {url} --rev {revision} thrum-cli"
-        ));
+        )));
     }
     if PACKAGED == "yes" && source.and_then(registry_index).is_some() {
         return if version == VERSION {
             Ok(())
         } else {
-            Err(format!(
+            Err(mismatch(format!(
                 "tool thrum {VERSION} does not match game thrum {version}. Install the matching tool with: cargo install thrum-cli --version {version}"
-            ))
+            )))
         };
     }
     let path = engine["manifest_path"].as_str().map(Path::new);
@@ -144,8 +152,8 @@ pub(crate) fn require_match(
     {
         return Ok(());
     }
-    Err(format!(
+    Err(mismatch(format!(
         "tool thrum {VERSION} at {REVISION} requires a matching git source, but the game resolved thrum {version} from {}. Install the tool for its declared revision with cargo install --locked --git {URL} --rev {REVISION} thrum-cli.",
         source.unwrap_or("a local path")
-    ))
+    )))
 }

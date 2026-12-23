@@ -150,6 +150,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut wire_roles = Vec::new();
     let mut field_bindings = Vec::new();
     let mut dev_bindings = Vec::new();
+    let mut dev_kinds = Vec::new();
     let mut touch_controls = Vec::new();
     let mut field_table = Vec::new();
     let mut mouse_look = false;
@@ -187,6 +188,9 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     touch_controls.push(binding);
                 }
             }
+            dev_kinds.push(quote! {
+                (stringify!(#field_name), <#ty as ::thrum::__derive::ActionField>::DEV_KIND)
+            });
             dev_bindings.push(quote! {
                 stringify!(#field_name) => {
                     let edit = ::thrum::__derive::ActionField::dev_control(&mut self.#field_name, edit)?;
@@ -256,6 +260,10 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 const ACTION_BYTES: usize = 0_usize #(.saturating_add(#action_bytes))*;
 
                 ::thrum::__derive::dev_fields! {
+                    fn dev_kinds() -> &'static [(&'static str, &'static str)] {
+                        &[#(#dev_kinds),*]
+                    }
+
                     fn dev_control(
                         &mut self,
                         field: &str,
@@ -498,6 +506,27 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
             }
         }
     });
+    let shapes = variants.iter().map(|(path, fields)| {
+        let keys = members(fields);
+        let types = types(fields);
+        let variant = has_variants.then(|| {
+            let path: syn::Path = syn::parse2(path.clone()).expect("generated variant path");
+            let name = &path.segments.last().expect("variant name").ident;
+            quote!((
+                "$variant",
+                ::thrum::__derive::DevValue::from(stringify!(#name))
+            ),)
+        });
+        quote!(::thrum::__derive::fields_value([
+            #variant
+            #((stringify!(#keys), <#types as ::thrum::Data>::dev_shape())),*
+        ]))
+    });
+    let shape = if has_variants {
+        quote!(::thrum::__derive::variants_shape(::std::vec![#(#shapes),*]))
+    } else {
+        quote!(#(#shapes)*)
+    };
     let decoded = if has_variants {
         quote! {
             match fields.get("$variant").and_then(|value| value.as_str()) {
@@ -544,6 +573,10 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
                         }
                     }
                     match self { #(#edit_fields,)* }
+                }
+
+                fn dev_shape() -> ::thrum::__derive::FieldValue {
+                    #shape
                 }
             }
     }

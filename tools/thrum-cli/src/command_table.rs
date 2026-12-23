@@ -10,18 +10,73 @@ use serde_json::{Value, json};
 
 use crate::ProcessEnvironment;
 
+mod builtin;
+
+/// One `--flag` of a command, as `thrum <command> --help` and `thrum describe` show it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flag {
+    pub(crate) name: &'static str,
+    pub(crate) value: Option<&'static str>,
+    pub(crate) help: &'static str,
+}
+
+impl Flag {
+    /// A flag that takes no value.
+    #[must_use]
+    pub const fn new(name: &'static str, help: &'static str) -> Self {
+        Self {
+            name,
+            value: None,
+            help,
+        }
+    }
+
+    /// A flag that takes a value, named as the help shows it, such as `<file>` or `text|json`.
+    #[must_use]
+    pub const fn taking(name: &'static str, value: &'static str, help: &'static str) -> Self {
+        Self {
+            name,
+            value: Some(value),
+            help,
+        }
+    }
+}
+
+/// The flag of every command that finishes: with `json`, one document on standard output.
+pub(crate) const FORMAT: Flag = Flag::taking(
+    "--message-format",
+    "text|json",
+    "Print text (default) or one JSON document, a refusal included",
+);
+
 /// Flags the proof and capture harnesses pass to `run`, `serve` and `shot`.
-const PROOF_FLAGS: [&str; 10] = [
-    "--proof-window",
-    "--capture-fixed",
-    "--capture-realtime",
-    "--capture-plan",
-    "--window-interface-proof",
-    "--window-witness",
-    "--window-pointer-proof",
-    "--shot-size",
-    "--shot-witness",
-    "--shot-density",
+const PROOF_FLAGS: &[Flag] = &[
+    Flag::taking(
+        "--proof-window",
+        "<folder>",
+        "Open a proof window and write its frames",
+    ),
+    Flag::taking("--capture-fixed", "<folder>", "Capture at fixed ticks"),
+    Flag::taking(
+        "--capture-realtime",
+        "<folder>",
+        "Capture on the game's clock",
+    ),
+    Flag::taking("--capture-plan", "<file>", "What to capture"),
+    Flag::taking(
+        "--window-interface-proof",
+        "<file>",
+        "Record what the interface did",
+    ),
+    Flag::taking("--window-witness", "<file>", "Record what the window did"),
+    Flag::taking(
+        "--window-pointer-proof",
+        "<file>",
+        "Record what the pointer did",
+    ),
+    Flag::taking("--shot-size", "<width>x<height>", "A shot's size in pixels"),
+    Flag::taking("--shot-witness", "<file>", "Record what a shot drew"),
+    Flag::taking("--shot-density", "<scale>", "A shot's pixels per point"),
 ];
 
 /// Errors raised when assembling or validating the tool's command table.
@@ -76,6 +131,22 @@ pub struct CliContext<'a> {
     pub stdout: &'a mut dyn Write,
     /// Standard error sink.
     pub stderr: &'a mut dyn Write,
+    /// Whether the command line asked for `--message-format json`.
+    pub json: bool,
+}
+
+impl CliContext<'_> {
+    /// Report that the game, a file or a build was refused, in the format asked for.
+    pub fn refuse(&mut self, error: &str) -> ExitCode {
+        let error: Box<dyn std::error::Error> = error.into();
+        crate::fail_to(error.as_ref(), self.json, self.stdout, self.stderr)
+    }
+
+    /// Report that the command line was not understood.
+    pub fn misread(&mut self, error: &str) -> ExitCode {
+        let refusal = crate::refusal::Refusal::new("invalid-command", error);
+        crate::fail_to(&refusal, self.json, self.stdout, self.stderr)
+    }
 }
 
 /// Handler for a module-contributed CLI command.
@@ -114,6 +185,7 @@ pub(crate) enum BuiltinCli {
     Mcp,
     Docs,
     Inspect,
+    Describe,
     Help,
 }
 
@@ -126,21 +198,26 @@ pub(crate) enum CliRun {
 /// The CLI half of a command table entry.
 #[derive(Clone)]
 pub struct CliEntry {
-    pub(crate) flags: &'static [&'static str],
-    pub(crate) extra_flags: &'static [&'static str],
+    pub(crate) summary: &'static str,
+    pub(crate) flags: &'static [Flag],
+    /// Flags of the repository's own harnesses, which the help keeps apart.
+    pub(crate) extra_flags: &'static [Flag],
     pub(crate) help: Vec<HelpLine>,
     pub(crate) validate: Option<ArgValidator>,
     pub(crate) run: CliRun,
 }
 
 impl CliEntry {
-    /// Define a CLI command contributed by a module folder.
+    /// Define a CLI command contributed by a module folder. `summary` is the sentence its
+    /// `--help` opens with.
     pub fn new(
-        flags: &'static [&'static str],
+        summary: &'static str,
+        flags: &'static [Flag],
         help: &'static [&'static str],
         run: CliHandler,
     ) -> Self {
         Self {
+            summary,
             flags,
             extra_flags: &[],
             help: help
@@ -161,11 +238,13 @@ impl CliEntry {
 
     fn builtin(
         kind: BuiltinCli,
-        flags: &'static [&'static str],
-        extra_flags: &'static [&'static str],
+        summary: &'static str,
+        flags: &'static [Flag],
+        extra_flags: &'static [Flag],
         help: &[(usize, &'static str)],
     ) -> Self {
         Self {
+            summary,
             flags,
             extra_flags,
             help: help
@@ -185,9 +264,14 @@ impl CliEntry {
         self.flags
             .iter()
             .chain(self.extra_flags.iter())
-            .copied()
+            .map(|flag| flag.name)
             .chain(["--help"])
             .collect()
+    }
+
+    /// Whether the command answers with one JSON document when asked.
+    pub(crate) fn answers_in_json(&self) -> bool {
+        self.flags.iter().any(|flag| flag.name == FORMAT.name)
     }
 }
 
@@ -197,11 +281,23 @@ pub(crate) enum McpRun {
     Module(McpHandler),
 }
 
+/// Arguments that a tool needs only when another argument has one value.
+#[derive(Debug, Clone, Copy)]
+pub struct Need {
+    /// The deciding argument, as a dotted path such as `group.by`.
+    pub field: &'static str,
+    /// The value that brings the need.
+    pub value: &'static str,
+    /// The arguments then needed, beside the deciding one.
+    pub needs: &'static [&'static str],
+}
+
 /// The MCP half of a command table entry.
 #[derive(Clone)]
 pub struct McpEntry {
     pub(crate) description: &'static str,
     pub(crate) input_schema: Value,
+    pub(crate) needs: &'static [Need],
     pub(crate) run: McpRun,
 }
 
@@ -211,14 +307,23 @@ impl McpEntry {
         Self {
             description,
             input_schema,
+            needs: &[],
             run: McpRun::Module(run),
         }
+    }
+
+    /// Name the arguments that one operation needs, which JSON Schema for tools cannot say.
+    #[must_use]
+    pub fn with_needs(mut self, needs: &'static [Need]) -> Self {
+        self.needs = needs;
+        self
     }
 
     pub(crate) fn builtin(description: &'static str, input_schema: Value) -> Self {
         Self {
             description,
             input_schema,
+            needs: &[],
             run: McpRun::Builtin,
         }
     }
@@ -451,7 +556,66 @@ impl CommandTable {
         {
             return Ok(());
         }
-        Err(format!("unexpected argument {option}"))
+        let known = self
+            .find_cli(name)
+            .map(CliEntry::accepted_flags)
+            .unwrap_or_default();
+        let near = crate::refusal::nearest(flag, known, 1);
+        let hint = near
+            .first()
+            .map_or_else(String::new, |near| format!("Did you mean {near}? "));
+        Err(format!(
+            "unexpected argument {option}. {hint}`thrum {name} --help` lists the flags"
+        ))
+    }
+
+    /// What `thrum <command> --help` prints: what it is for, its usage, flags and exit codes.
+    pub(crate) fn command_help(&self, name: &str) -> Option<String> {
+        use fmt::Write as _;
+        let cli = self.find_cli(name)?;
+        let mut text = format!("thrum {name}: {}\n", cli.summary);
+        for (index, line) in cli.help.iter().enumerate() {
+            let lead = if index == 0 { "usage:" } else { "      " };
+            let _written = write!(text, "\n{lead} {}", line.text);
+        }
+        let named = |flag: &Flag| match flag.value {
+            Some(value) => format!("{} {value}", flag.name),
+            None => flag.name.to_owned(),
+        };
+        let help = Flag::new("--help", "Print this");
+        let flags: Vec<_> = cli.flags.iter().chain([&help]).collect();
+        let width = flags
+            .iter()
+            .map(|flag| named(flag).len())
+            .max()
+            .unwrap_or(0);
+        let width = width.min(36);
+        text.push_str("\n\nflags:");
+        for flag in flags {
+            let _written = write!(text, "\n  {:width$}  {}", named(flag), flag.help);
+        }
+        if !cli.extra_flags.is_empty() {
+            let names: Vec<_> = cli.extra_flags.iter().map(|flag| flag.name).collect();
+            let _written = write!(
+                text,
+                "\n\nThrum's own test harnesses also pass {}.",
+                names.join(", ")
+            );
+        }
+        text.push_str("\n\nexit codes:");
+        for ending in crate::refusal::Ending::ALL {
+            let _written = write!(text, "\n  {}  {}", ending.code(), ending.meaning());
+        }
+        let _written = write!(
+            text,
+            "\n\n`thrum docs <name>` looks up anything named here, and `thrum describe` lists what Thrum offers."
+        );
+        Some(text)
+    }
+
+    /// Every entry, in table order.
+    pub(crate) fn entries(&self) -> &[CommandEntry] {
+        &self.entries
     }
 }
 
@@ -474,158 +638,21 @@ pub fn module_folder_counts() -> Vec<(&'static str, usize)> {
 }
 
 fn builtin_entries() -> Vec<CommandEntry> {
-    let mut mcp_tools = crate::mcp::schemas::builtin_tools().into_iter();
-    let mut take_mcp = |expected: &str| {
-        let (name, entry) = mcp_tools
-            .next()
-            .unwrap_or_else(|| panic!("missing built-in MCP tool `{expected}`"));
-        assert_eq!(name, expected, "built-in MCP tool order mismatch");
-        entry
-    };
-
-    let mut entries = vec![
-        CommandEntry::cli(
-            "new",
-            CliEntry::builtin(
-                BuiltinCli::New,
-                &["--template"],
-                &[],
-                &[(
-                    0,
-                    "thrum new <folder> [--template 2d|platformer|top-down|multiplayer]",
-                )],
-            ),
-        ),
-        CommandEntry::cli(
-            "run",
-            CliEntry::builtin(
-                BuiltinCli::Run,
-                &[
-                    "--mac",
-                    "--web",
-                    "--ios",
-                    "--offscreen",
-                    "--scene",
-                    "--record",
-                    "--replay",
-                    "--replay-start",
-                    "--host",
-                    "--bind",
-                    "--join",
-                    "--slot-directory",
-                    "--pad-script",
-                    "--pad-trace",
-                ],
-                &PROOF_FLAGS,
-                &[
-                    (
-                        1,
-                        "thrum run [--mac|--web|--ios] [--scene <name>] [--record <file>|--replay <file>]",
-                    ),
-                    (2, "thrum run --offscreen [--scene <name>]"),
-                    (4, "thrum run [--mac|--web] [--host|--join <ticket>]"),
-                    (5, "thrum run --ios --join <invite link|code|ticket>"),
-                ],
-            ),
-        ),
-        CommandEntry::cli(
-            "serve",
-            CliEntry::builtin(
-                BuiltinCli::Serve,
-                &["--port", "--bind", "--slot-directory", "--match-trace"],
-                &PROOF_FLAGS,
-                &[(3, "thrum serve [--port <port>|--bind <address>]")],
-            ),
-        ),
-        CommandEntry::mcp("start", take_mcp("start")),
-        CommandEntry::mcp("reload", take_mcp("reload")),
-        CommandEntry::mcp("stop", take_mcp("stop")),
-        CommandEntry::mcp("experiment", take_mcp("experiment")),
-        CommandEntry::both(
-            "check",
-            CliEntry::builtin(
-                BuiltinCli::Check,
-                &["--message-format"],
-                &[],
-                &[(6, "thrum check [--message-format text|json]")],
-            ),
-            take_mcp("check"),
-        ),
-        CommandEntry::both(
-            "inspect",
-            CliEntry::builtin(
-                BuiltinCli::Inspect,
-                &["--message-format"],
-                &[],
-                &[(13, "thrum inspect [<file>] [--message-format text|json]")],
-            ),
-            take_mcp("inspect"),
-        ),
-        CommandEntry::cli(
-            "shot",
-            CliEntry::builtin(
-                BuiltinCli::Shot,
-                &["--scene", "--record", "--replay"],
-                &PROOF_FLAGS,
-                &[(8, "thrum shot <file>")],
-            ),
-        ),
-        CommandEntry::cli(
-            "export",
-            CliEntry::builtin(
-                BuiltinCli::Export,
-                &["--mac", "--web", "--ios", "--server", "--out"],
-                &[],
-                &[(
-                    7,
-                    "thrum export --mac|--web|--ios|--server [--out <folder>]",
-                )],
-            ),
-        ),
-        CommandEntry::cli(
-            "trace",
-            CliEntry::builtin(
-                BuiltinCli::Trace,
-                &[
-                    "--live",
-                    "--tick",
-                    "--input",
-                    "--pictures",
-                    "--costs",
-                    "--web",
-                    "--width",
-                    "--height",
-                    "--message-format",
-                ],
-                &[],
-                &[(
-                    9,
-                    "thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]",
-                )],
-            ),
-        ),
-        CommandEntry::cli(
-            "tools",
-            CliEntry::builtin(BuiltinCli::Tools, &[], &[], &[(10, "thrum tools")]),
-        ),
-        CommandEntry::cli(
-            "mcp",
-            CliEntry::builtin(BuiltinCli::Mcp, &[], &[], &[(11, "thrum mcp")]),
-        ),
-        CommandEntry::cli(
-            "docs",
-            CliEntry::builtin(
-                BuiltinCli::Docs,
-                &["--full"],
-                &[],
-                &[(12, "thrum docs [<chapter>|--full]")],
-            ),
-        ),
-        CommandEntry::cli("help", CliEntry::builtin(BuiltinCli::Help, &[], &[], &[])),
-    ];
-
-    for (name, mcp) in mcp_tools {
-        entries.push(CommandEntry::mcp(name, mcp));
-    }
+    let mut tools = crate::mcp::schemas::builtin_tools();
+    let mut entries: Vec<_> = builtin::commands()
+        .into_iter()
+        .map(|(name, cli)| {
+            match tools.iter().position(|(tool, _)| *tool == name) {
+                // A command and a tool of one name are one entry.
+                Some(at) => CommandEntry::both(name, cli, tools.remove(at).1),
+                None => CommandEntry::cli(name, cli),
+            }
+        })
+        .collect();
+    entries.extend(
+        tools
+            .into_iter()
+            .map(|(name, mcp)| CommandEntry::mcp(name, mcp)),
+    );
     entries
 }

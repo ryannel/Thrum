@@ -102,6 +102,13 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
         ))
     }
 
+    /// The shape of what `dev_read` returns: a type name, or an object of field shapes.
+    #[cfg(feature = "dev")]
+    #[doc(hidden)]
+    fn dev_shape() -> crate::dev::FieldValue {
+        crate::dev::short_type(std::any::type_name::<Self>()).into()
+    }
+
     /// Synchronize seat-indexed resource fields with the current roster.
     #[doc(hidden)]
     ///
@@ -643,6 +650,14 @@ impl<T: Data> Data for Option<T> {
         }
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_shape() -> crate::dev::FieldValue {
+        match T::dev_shape() {
+            serde_json::Value::String(name) => format!("Option<{name}>").into(),
+            shape => serde_json::json!({"optional": shape}),
+        }
+    }
+
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         if let Some(value) = self {
             value.update_players(players, new_tick);
@@ -717,6 +732,11 @@ impl<T: Data, const N: usize> Data for [T; N] {
         Ok(items.map(|item| item.expect("one value per array item")))
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_shape() -> crate::dev::FieldValue {
+        crate::dev::sequence_shape(T::dev_shape(), "length", N)
+    }
+
     fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {
         for value in self {
             value.update_players(players, new_tick);
@@ -773,6 +793,11 @@ macro_rules! tuple_data {
                 let count = [$(stringify!($index)),+].len();
                 let values = crate::dev::array(value, count..=count)?;
                 Ok(($($ty::dev_decode(&values[$index])?,)+))
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_shape() -> crate::dev::FieldValue {
+                serde_json::Value::Array(vec![$($ty::dev_shape()),+])
             }
 
             fn update_players(&mut self, players: crate::Players<'_>, new_tick: bool) {

@@ -430,6 +430,7 @@ fn per_player_edits_admit_only_the_value_of_an_occupied_seat() {
         .as_array()
         .unwrap()
         .iter()
+        .map(|row| &row["name"])
         .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
         .unwrap();
     let paused = game.request(json!({"request":"pause"}));

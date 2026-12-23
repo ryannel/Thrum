@@ -13,6 +13,7 @@ use crate::{
     Result,
     args::GameCommand,
     catalog,
+    refusal::Refusal,
     rules::{Cargo, has_kind, probe::messages, text},
     source, tools_page,
 };
@@ -41,18 +42,21 @@ pub(crate) fn prerequisites(compiler: &OsStr) -> Result<()> {
         .output()?;
     let library = String::from_utf8_lossy(&target.stdout);
     if !target.status.success() || !Path::new(library.trim()).is_dir() {
-        return Err(
-            "missing the aarch64-apple-ios-sim Rust target. Install it with rustup target add aarch64-apple-ios-sim"
-                .into(),
-        );
+        return Err(Refusal::new(
+            "missing-tool",
+            "missing the aarch64-apple-ios-sim Rust target. Install it with rustup target add aarch64-apple-ios-sim",
+        )
+        .into());
     }
     let sdk = Command::new("xcrun")
         .args(["--sdk", "iphonesimulator", "--show-sdk-path"])
         .output()?;
     if !sdk.status.success() || String::from_utf8_lossy(&sdk.stdout).trim().is_empty() {
-        return Err(
-            "missing Xcode iOS Simulator SDK. Install Xcode and select it with xcode-select".into(),
-        );
+        return Err(Refusal::new(
+            "missing-tool",
+            "missing Xcode iOS Simulator SDK. Install Xcode and select it with xcode-select",
+        )
+        .into());
     }
     Ok(())
 }

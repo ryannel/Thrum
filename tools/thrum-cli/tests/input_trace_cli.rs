@@ -130,7 +130,14 @@ fn mcp_accepts_saved_or_live_sources_and_returns_structured_diagnostics() {
         assert_eq!(schema["properties"][name]["type"], kind);
     }
     for (answer, code) in answers[1..].iter().zip([
-        "T0901", "T0902", "T0902", "T0903", "T0903", "T0903", "T0903", "T0902",
+        "invalid-arguments",
+        "T0902",
+        "T0902",
+        "T0903",
+        "T0903",
+        "T0903",
+        "invalid-arguments",
+        "T0902",
     ]) {
         assert_eq!(answer["isError"], true, "{answer}");
         assert_eq!(answer["structuredContent"]["error_code"], code);
@@ -156,7 +163,16 @@ fn a_range_must_fit_the_turn_and_only_reads_a_live_recording() {
         json!({"jsonrpc":"2.0","id":id,"method":"tools/call","params":{"name":"trace_input","arguments":arguments}})
     }).collect::<Vec<_>>();
     for (answer, code) in mcp(&requests).iter().zip([
-        "T0901", "T0901", "T0901", "T0901", "T0903", "T0903", "T0903", "T0903", "T0903", "T0903",
+        "invalid-arguments",
+        "invalid-arguments",
+        "invalid-arguments",
+        "T0901",
+        "T0903",
+        "T0903",
+        "T0903",
+        "T0903",
+        "T0903",
+        "T0903",
         "T0902",
     ]) {
         assert_eq!(answer["isError"], true, "{answer}");
@@ -288,7 +304,7 @@ fn check_live_refusal(inspect: bool) {
         serde_json::from_slice::<Value>(&output.stdout).expect("structured refusal")
     };
     fs::write(&marker, "http://192.0.2.1:42").expect("foreign marker");
-    assert_eq!(run()["error_code"], "T0902");
+    assert_eq!(run()["error_code"], "no-running-game");
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).expect("local test server");
     let address = format!("http://{}", listener.local_addr().expect("local address"));
     fs::write(&marker, &address).expect("write tools marker");

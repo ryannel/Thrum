@@ -63,10 +63,10 @@ impl Session<'_> {
     pub(super) fn query_trace(&mut self, query: &Value) -> Value {
         match self.trace_run(query) {
             Ok(result) => result,
-            Err(error) => serde_json::from_str::<Value>(&error.to_string())
-                .ok()
-                .filter(|v| v.get("error_code").is_some())
-                .unwrap_or_else(|| refusal("T0902", error.to_string())),
+            Err(error) => match crate::refusal::document(error.as_ref()) {
+                told if told["error_code"] == "refused" => refusal("T0902", error.to_string()),
+                told => told,
+            },
         }
     }
 
@@ -283,12 +283,6 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
         match arg.as_str() {
             "--web" => query["target"] = json!("chrome-webgpu"),
             "--live" if query.get("live").is_none() => query["live"] = true.into(),
-            "--message-format=json" | "--message-format=text" => {}
-            "--message-format" => {
-                if !matches!(args.next().map(String::as_str), Some("json" | "text")) {
-                    return Err(refusal("T0903", "Use --message-format json or text."));
-                }
-            }
             "--costs" => query["costs"] = json!(true),
             "--pictures" | "--tick" | "--input" | "--width" | "--height" => {
                 let code = if arg == "--tick" { "T0901" } else { "T0903" };
@@ -335,6 +329,7 @@ pub(crate) fn cli(
     env: &ProcessEnvironment,
     args: &[String],
     as_json: bool,
+    out: &mut dyn io::Write,
 ) -> Result<()> {
     let (result, pictures) = match options(args) {
         Ok((query, pictures)) => (Session::new(table, game, env).query_trace(&query), pictures),
@@ -356,18 +351,17 @@ pub(crate) fn cli(
     if let Some(directory) = pictures {
         pixels::write(&mut report["screen"]["pixels"], &directory)?;
     }
-    let mut out = io::stdout().lock();
     if as_json {
         writeln!(out, "{report}")?;
     } else {
-        explain(&mut out, &report)?;
+        explain(out, &report)?;
     }
     Ok(())
 }
 
 // Keep a plain trace useful without a JSON viewer. Name the reader and show
 // the old and new values at the rule barrier, before another rule can write.
-fn explain(out: &mut impl io::Write, report: &Value) -> io::Result<()> {
+fn explain(out: &mut dyn io::Write, report: &Value) -> io::Result<()> {
     let routing = &report["routing"];
     writeln!(
         out,
@@ -419,6 +413,26 @@ fn explain(out: &mut impl io::Write, report: &Value) -> io::Result<()> {
             rule["rule"].as_str().unwrap_or_default(),
             rule["skip"].as_str().unwrap_or("ran")
         )?;
+        for query in rule["queries"].as_array().into_iter().flatten() {
+            writeln!(
+                out,
+                "    {}  matched {} of {}",
+                query["name"].as_str().unwrap_or_default(),
+                query["matched"],
+                query["of"]
+            )?;
+        }
+        for events in rule["events"].as_array().into_iter().flatten() {
+            writeln!(
+                out,
+                "    {}  {} waiting",
+                events["name"].as_str().unwrap_or_default(),
+                events["waiting"]
+            )?;
+        }
+        if let Some(why) = rule["why"].as_str() {
+            writeln!(out, "    Changed nothing. {why}")?;
+        }
         for reader in rule["reads"].as_array().into_iter().flatten() {
             let kind = reader["kind"].as_str().unwrap_or_default();
             if let Some(ty) = reader["map"].as_str().or(reader["type"].as_str()) {
@@ -487,7 +501,9 @@ mod tests {
         let report = serde_json::json!({"tick":12,"digest":"edited","recorded_digest":"old","routing":{"source":"probe","handlers":[{"handler":"game::port"}],
         "events":[{"event":{"Key":["Enter",true]},"disposition":"activated","label":"Set sail","node":8}]},
         "rules":[{"rule":"game::steer","skip":null,"reads":[{"kind":"Inputs","map":"game::Pilot","seat":0,"bound_fields":["dock"]}],
-        "changes":[{"path":"resource/Cargo","before":{"ammo":3},"after":{"ammo":2}}]},{"rule":"game::wait","skip":"paused"}],
+        "changes":[{"path":"resource/Cargo","before":{"ammo":3},"after":{"ammo":2}}]},{"rule":"game::wait","skip":"paused"},
+        {"rule":"game::thaw","skip":null,"queries":[{"name":"parameter 1 (Query<&Ice>)","matched":0,"of":3}],
+        "why":"`parameter 1 (Query<&Ice>)` matched none of 3 entities: 3 of 3 are without Ice."}],
         "screen":{"changes":[],"pixels":{"changed_pixels":0,"bounds":null}}});
         let mut bytes = Vec::new();
         super::explain(&mut bytes, &report).unwrap();
@@ -502,6 +518,8 @@ mod tests {
             r#"bindings ["dock"]"#,
             r#"resource/Cargo  {"ammo":3} -> {"ammo":2}"#,
             "game::wait  paused",
+            "parameter 1 (Query<&Ice>)  matched 0 of 3",
+            "Changed nothing. `parameter 1 (Query<&Ice>)` matched none",
             "0 changed pixels",
         ] {
             assert!(text.contains(part), "{text}");

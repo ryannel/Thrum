@@ -342,13 +342,13 @@ impl Connection {
         while !self.closed && frames < MAX_TURN_REQUESTS && read < MAX_IO_PER_TURN {
             if let Some(end) = self.input.iter().position(|byte| *byte == b'\n') {
                 frames += 1;
-                let frame = serde_json::from_slice(&self.input[..end]);
+                let frame = serde_json::from_slice::<Value>(&self.input[..end]);
                 self.input.drain(..=end);
-                match frame {
-                    Ok(frame) => envelopes.push(frame),
-                    Err(error) => {
-                        self.send(&json!({"error": format!("invalid dev request: {error}")}));
-                    }
+                match frame.map(|frame| (frame["id"].as_u64(), Envelope::deserialize(frame))) {
+                    Ok((_, Ok(envelope))) => envelopes.push(envelope),
+                    // The caller waits on its id, so a request that names one is answered with it.
+                    Ok((id, Err(error))) => self.refuse(id, &error),
+                    Err(error) => self.refuse(None, &error),
                 }
                 continue;
             }
@@ -367,6 +367,17 @@ impl Connection {
             }
         }
         envelopes
+    }
+
+    fn refuse(&mut self, id: Option<u64>, error: &serde_json::Error) {
+        let mut reply = json!({
+            "error": format!("invalid dev request: {error}"),
+            "error_code": "invalid-request",
+        });
+        if let Some(id) = id {
+            reply["id"] = id.into();
+        }
+        self.send(&reply);
     }
 
     pub(crate) fn send(&mut self, message: &Value) {
@@ -420,7 +431,47 @@ impl Connection {
 #[cfg(test)]
 mod tests {
     use super::{Connection, Duration, Request, TcpStream};
+    use serde_json::Value;
     use std::{io::Write as _, net::TcpListener};
+
+    #[test]
+    fn a_malformed_request_is_answered_under_its_own_id() -> std::io::Result<()> {
+        let listener = TcpListener::bind("127.0.0.1:0")?;
+        let mut writer = TcpStream::connect(listener.local_addr()?)?;
+        let (reader, _) = listener.accept()?;
+        reader.set_nonblocking(true)?;
+        let mut link = Connection::new(Some(reader));
+        for (request, reason) in [
+            (r#"{"id":3,"request":"entities"}"#, "missing field `group`"),
+            (
+                r#"{"id":4,"request":"entities","group":{},"limit":1}"#,
+                "`by`",
+            ),
+            (r#"{"id":5,"request":"dance"}"#, "unknown variant `dance`"),
+            (
+                r#"{"id":6,"request":"input","seat":0,"map":"M","field":"f","edit":{}}"#,
+                "`kind`",
+            ),
+        ] {
+            writer.write_all(request.as_bytes())?;
+            writer.write_all(b"\n")?;
+            link.wait_for_input(Duration::from_secs(1))?;
+            assert!(link.receive().is_empty(), "{request}");
+            let sent: Vec<u8> = link.output.drain(..).collect();
+            let reply: Value = serde_json::from_slice(&sent)?;
+            let id: Value = serde_json::from_str::<Value>(request)?["id"].clone();
+            assert_eq!(reply["id"], id);
+            assert_eq!(reply["error_code"], "invalid-request");
+            assert!(reply["error"].as_str().unwrap().contains(reason), "{reply}");
+        }
+        writer.write_all(b"not json\n")?;
+        link.wait_for_input(Duration::from_secs(1))?;
+        assert!(link.receive().is_empty());
+        let sent: Vec<u8> = link.output.drain(..).collect();
+        let reply: Value = serde_json::from_slice(&sent)?;
+        assert!(reply.get("id").is_none(), "{reply}");
+        Ok(())
+    }
 
     #[test]
     fn waiting_for_input_leaves_framing_and_disconnect_to_the_pump() -> std::io::Result<()> {

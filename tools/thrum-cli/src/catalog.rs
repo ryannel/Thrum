@@ -744,8 +744,6 @@ fn sheet_slot_refusal(root: &Path, groups: &[SheetGroup], json_mode: bool) -> St
 
 fn diagnostic(value: &Value, json_mode: bool) -> String {
     if json_mode {
-        let mut value = value.clone();
-        value["reason"] = json!("startup-refused");
         return value.to_string();
     }
     let text = |name| value[name].as_str().unwrap_or_default();

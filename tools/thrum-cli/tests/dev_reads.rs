@@ -172,6 +172,7 @@ fn per_player_reads_project_the_committed_value_of_an_occupied_seat() {
         .as_array()
         .unwrap()
         .iter()
+        .map(|row| &row["name"])
         .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
         .unwrap();
     let whole = game.request(json!({"request":"resource", "name":name}));
@@ -201,6 +202,7 @@ fn active_scene_entry_is_discoverable_and_read_only() {
     let resources = catalog["result"]["resources"].as_array().unwrap();
     let room = resources
         .iter()
+        .map(|row| &row["name"])
         .find(|name| name.as_str().unwrap().ends_with("::Room"))
         .unwrap();
     let field = json!({"request": "resource", "name": room, "field": ["number"]});
@@ -226,11 +228,11 @@ fn active_scene_entry_is_discoverable_and_read_only() {
     assert_eq!(read["result"], json!({"number": active["shop"]}));
     let catalog = game.request(json!({"request": "catalog"}));
     let resources = catalog["result"]["resources"].as_array().unwrap();
-    assert!(!resources.contains(room));
+    assert!(resources.iter().all(|row| row["name"] != *room));
     assert!(
         resources
             .iter()
-            .any(|name| name.as_str().unwrap().ends_with("::Shop"))
+            .any(|row| row["name"].as_str().unwrap().ends_with("::Shop"))
     );
     assert_eq!(game.oracle("scene"), active);
 }
@@ -244,6 +246,7 @@ fn departed_value_has_the_typed_lifetime_and_player_identity() {
         .as_array()
         .unwrap()
         .iter()
+        .map(|row| &row["name"])
         .find(|name| name.as_str().unwrap().contains("::PerPlayer<"))
         .unwrap();
     let whole = json!({"request": "resource", "name": name});

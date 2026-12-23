@@ -3,14 +3,20 @@
 use std::process::ExitCode;
 
 use serde_json::{Value, json};
-use thrum_cli::command_table::{CliContext, CliEntry, CommandEntry, McpContext, McpEntry};
+use thrum_cli::command_table::{CliContext, CliEntry, CommandEntry, Flag, McpContext, McpEntry};
 
 pub(super) fn entries() -> Vec<CommandEntry> {
     vec![
         CommandEntry::cli(
             "sample-echo",
             CliEntry::new(
-                &["--tag", "--exit"],
+                "Echo words from a test module folder.",
+                const {
+                    &[
+                        Flag::taking("--tag", "<label>", "A label to echo"),
+                        Flag::taking("--exit", "<code>", "The exit code to end with"),
+                    ]
+                },
                 &["thrum sample-echo [--tag <label>] [--exit <code>] <words...>"],
                 run_echo,
             ),
@@ -34,7 +40,8 @@ pub(super) fn entries() -> Vec<CommandEntry> {
         CommandEntry::both(
             "sample-dual",
             CliEntry::new(
-                &["--label"],
+                "Echo a label from both CLI and MCP.",
+                const { &[Flag::taking("--label", "<text>", "The label to echo")] },
                 &["thrum sample-dual [--label <text>]"],
                 run_dual_cli,
             ),

@@ -66,28 +66,25 @@ fn prints_the_index_every_chapter_and_the_full_book_byte_equal() {
     let chapters = chapters();
     assert!(chapters.len() >= 20, "{chapters:?}");
     for chapter in &chapters {
-        let output = docs(&[chapter]);
+        let output = docs(&[chapter, "--full"]);
         assert!(output.status.success(), "{chapter}");
         assert!(
             output.stdout == fs::read(book().join(format!("{chapter}.md"))).expect("chapter"),
-            "thrum docs {chapter} differs from the tracked chapter"
+            "thrum docs {chapter} --full differs from the tracked chapter"
         );
     }
 }
 
 #[test]
-fn refuses_an_unknown_chapter_with_the_list_of_chapters() {
-    let output = docs(&["no-such-chapter"]);
-    assert!(!output.status.success());
+fn refuses_an_unknown_name_with_the_nearest_ones() {
+    let output = docs(&["sprits"]);
+    assert_eq!(output.status.code(), Some(2));
     let error = String::from_utf8_lossy(&output.stderr);
-    assert!(error.contains("no chapter no-such-chapter"), "{error}");
-    assert!(
-        error.contains(&format!("Chapters: {}", chapters().join(", "))),
-        "{error}"
-    );
+    assert!(error.contains("nothing named `sprits`"), "{error}");
+    assert!(error.contains("sprites"), "{error}");
     for engine_page in ["water", "rain"] {
         assert!(
-            !docs(&[engine_page]).status.success(),
+            !docs(&[&format!("chapter:{engine_page}")]).status.success(),
             "{engine_page} is no chapter"
         );
     }

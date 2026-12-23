@@ -493,13 +493,14 @@ impl Maps {
         if self.players[seat] != Some(player) {
             self.reset_seat(seat, Some(player));
         }
+        let names: Vec<_> = self.maps.iter().map(|(map, _)| map.name).collect();
         let mut maps = self
             .maps
             .iter_mut()
             .filter(|(map, _)| crate::dev::names_match(map.name, &action.map));
         let (map, values) = maps
             .next()
-            .ok_or_else(|| Error::invalid(&action.map, "no action map by that name"))?;
+            .ok_or_else(|| crate::error::unknown_name("action map", &action.map, names))?;
         if maps.next().is_some() {
             return Err(Error::invalid(&action.map, "action map name is ambiguous"));
         }
@@ -510,6 +511,15 @@ impl Maps {
             sampled.filter(|_| player == Player::FIRST),
         )?;
         Ok((map.name, map.capture.0, edit))
+    }
+
+    /// Every action map with its bound fields, for the catalogue of a running game.
+    #[cfg(feature = "dev")]
+    pub(crate) fn dev_actions(&self) -> serde_json::Value {
+        self.maps
+            .iter()
+            .map(|(map, values)| serde_json::json!({"map": map.name, "fields": values.actions()}))
+            .collect()
     }
     pub(crate) fn capture(&self, player: Player) -> Frame {
         let seat = player.seat();
@@ -627,6 +637,8 @@ trait MapValues: Send + Sync {
     #[cfg(feature = "dev")]
     fn fields(&self, seat: usize) -> serde_json::Value;
     #[cfg(feature = "dev")]
+    fn actions(&self) -> serde_json::Value;
+    #[cfg(feature = "dev")]
     fn dev_control(
         &mut self,
         seat: usize,
@@ -693,6 +705,25 @@ impl<A: Actions> MapValues for Values<A> {
         self.admitted[seat].dev_read()
     }
     #[cfg(feature = "dev")]
+    fn actions(&self) -> serde_json::Value {
+        A::dev_kinds()
+            .iter()
+            .map(|&(name, kind)| {
+                let edits: &[_] = match kind {
+                    "button" => &["press", "hold", "release"],
+                    _ => &["steer", "release"],
+                };
+                let bindings = A::FIELDS
+                    .iter()
+                    .find(|field| field.name == name)
+                    .map_or(&[][..], |field| field.bindings);
+                serde_json::json!({
+                    "name": name, "kind": kind, "edits": edits, "bindings": bindings,
+                })
+            })
+            .collect()
+    }
+    #[cfg(feature = "dev")]
     fn dev_control(
         &mut self,
         seat: usize,
@@ -700,6 +731,27 @@ impl<A: Actions> MapValues for Values<A> {
         edit: &crate::dev::ActionEdit,
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit> {
+        let kinds = A::dev_kinds();
+        let Some(&(_, kind)) = kinds.iter().find(|(name, _)| *name == field) else {
+            let known = kinds.iter().map(|&(name, _)| name);
+            return Err(crate::error::unknown_name("bound action", field, known));
+        };
+        let steers = matches!(edit, crate::dev::ActionEdit::Steer { .. });
+        let presses = matches!(
+            edit,
+            crate::dev::ActionEdit::Press | crate::dev::ActionEdit::Hold { .. }
+        );
+        if kind == "button" && steers || kind != "button" && presses {
+            let use_instead = if steers {
+                "press, hold or release"
+            } else {
+                "steer or release"
+            };
+            return Err(Error::invalid(
+                field,
+                format!("this action is a {kind}. Use an edit of kind {use_instead}"),
+            ));
+        }
         let device = sampled.map(DeviceInput::tick::<A>);
         self.admitted[seat].dev_control(field, edit, device.as_ref())
     }

@@ -263,7 +263,7 @@ def drive(mcp, game, output, target):
     source = game / "src/rules.rs"
     source.write_text(source.read_text().replace("    clock.ordinary += 1;",
                        "    let _planted = 2.0_f32 * 8.0;\n    clock.ordinary += 1;"))
-    checked = mcp.tool("check")
+    checked = mcp.tool("check", refused=True)
     assert not checked["success"], checked
     float_finding, = [finding for finding in checked["findings"]
                       if finding["code"] == "clippy::float_arithmetic"]

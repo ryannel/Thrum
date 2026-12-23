@@ -65,6 +65,49 @@ pub(crate) fn names_match(full: &str, name: &str) -> bool {
     full == name || full.rsplit("::").next() == Some(name)
 }
 
+/// A type's name without lifetimes or the modules its parts live in, as in `PerPlayer<Score>`.
+pub(crate) fn short_type(full: &str) -> String {
+    let full = full.replace("'_, ", "").replace("<'_>", "");
+    let mut short = String::new();
+    let mut word = String::new();
+    for character in full.chars() {
+        if character.is_alphanumeric() || matches!(character, '_' | ':') {
+            word.push(character);
+        } else {
+            short.push_str(word.rsplit("::").next().unwrap_or_default());
+            word.clear();
+            short.push(character);
+        }
+    }
+    short + word.rsplit("::").next().unwrap_or_default()
+}
+
+/// The shape of a sequence: `name` over a plain item, or the item's own shape beside its length.
+pub(crate) fn sequence_shape(item: Value, length: &str, count: usize) -> Value {
+    match item {
+        Value::String(item) if length == "length" => format!("[{item}; {count}]").into(),
+        Value::String(item) => format!("List<{item}, {count}>").into(),
+        item => serde_json::json!({"list": item, length: count}),
+    }
+}
+
+/// The shape of an enum: its variants' names when they hold nothing, or each variant's fields.
+#[doc(hidden)]
+pub fn variants_shape(variants: Vec<FieldValue>) -> FieldValue {
+    if variants
+        .iter()
+        .all(|variant| variant.as_object().is_some_and(|fields| fields.len() == 1))
+    {
+        let names: Vec<_> = variants
+            .into_iter()
+            .map(|mut variant| variant["$variant"].take())
+            .collect();
+        serde_json::json!({ "$variant": names })
+    } else {
+        serde_json::json!({ "one_of": variants })
+    }
+}
+
 pub(crate) trait ComponentEdit: Send + Sync {
     fn apply(&self, entity: crate::Entity, changes: &mut crate::entity::Changes);
 }

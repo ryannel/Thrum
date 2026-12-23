@@ -201,7 +201,7 @@ fn over_slot_limit_refuses_check_run_shot_and_export_with_same_message() {
         "thrum check json must refuse 8 slots: {json_stderr}"
     );
     let parsed: serde_json::Value = serde_json::from_str(&json_stdout).expect("parse refusal json");
-    assert_eq!(parsed["code"].as_str(), Some("T0618"));
+    assert_eq!(parsed["error_code"].as_str(), Some("T0618"));
     assert_eq!(parsed["sheet_slots"]["used"].as_u64(), Some(8));
     assert_eq!(parsed["sheet_slots"]["limit"].as_u64(), Some(7));
     assert_eq!(

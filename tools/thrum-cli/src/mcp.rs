@@ -15,10 +15,13 @@ use crate::{
     args::{GameCommand, Mode},
     command_table::{CommandTable, McpContext, McpRun},
     launch::{self, AgentGame},
-    prepared_game, source,
+    prepared_game,
+    refusal::{self, Refusal, nearest},
+    source,
     tools_page::Bridge,
 };
 
+mod arguments;
 mod experiment;
 pub(crate) use experiment::motion;
 pub(crate) mod schemas;
@@ -129,7 +132,10 @@ fn rpc_error(id: &Value, code: i32, message: &str) -> Value {
 }
 
 fn tool_result(name: &str, mut result: Value) -> Value {
-    let failed = result.get("error").is_some();
+    let failed = result.get("error").is_some() || result["success"] == false;
+    if failed {
+        result = refusal::shaped(result);
+    }
     let png = match name {
         "picture" => result.get_mut("result"),
         "experiment" if failed => result.pointer_mut("/running/frame"),
@@ -233,42 +239,139 @@ impl<'a> Session<'a> {
             "tools/list" => json!({"tools": self.table.mcp_tool_schemas()}),
             "tools/call" => {
                 let name = params["name"].as_str().unwrap_or_default();
-                let Some(tool) = self.table.find_mcp(name) else {
-                    return Some(rpc_error(id, -32602, "Unknown Thrum tool"));
-                };
                 let arguments = params
                     .get("arguments")
                     .cloned()
                     .unwrap_or_else(|| json!({}));
-                let outcome = match tool.run {
-                    McpRun::Builtin => self.call(name, arguments),
-                    McpRun::Module(handler) => {
-                        if arguments.is_object() {
-                            let context = McpContext {
-                                directory: self.game,
-                                environment: self.environment,
-                            };
-                            handler(&context, &arguments).map_err(Into::into)
-                        } else {
-                            Err("expected tool arguments as an object".into())
-                        }
-                    }
-                };
-                match outcome {
-                    Ok(result) => tool_result(name, result),
-                    Err(error) => json!({"isError": true,
-                        "content": [{"type": "text", "text": error.to_string()}]}),
-                }
+                let outcome = self.checked_call(name, arguments);
+                let result = outcome.unwrap_or_else(|error| refusal::document(error.as_ref()));
+                tool_result(name, result)
             }
             _ => return Some(rpc_error(id, -32601, "Method not found")),
         };
         Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
     }
 
-    fn call(&mut self, name: &str, input: Value) -> Result<Value> {
-        if !input.is_object() {
-            return Err("expected tool arguments as an object".into());
+    /// Run a tool whose arguments fit its schema. Everything else is refused here, at once.
+    fn checked_call(&mut self, name: &str, mut arguments: Value) -> Result<Value> {
+        let Some(tool) = self.table.find_mcp(name) else {
+            let known: Vec<_> = self
+                .table
+                .entries()
+                .iter()
+                .filter(|entry| entry.mcp.is_some())
+                .map(|entry| entry.name)
+                .collect();
+            let near = nearest(name, known.iter().copied(), 3);
+            let near = if near.is_empty() { known } else { near };
+            return Err(Refusal::new(
+                "unknown-tool",
+                format!(
+                    "there is no tool `{name}`. The nearest are {}",
+                    near.join(", ")
+                ),
+            )
+            .with("nearest", near)
+            .into());
+        };
+        // Some clients send null for an argument they leave out.
+        if let Some(fields) = arguments.as_object_mut() {
+            let shapes = &tool.input_schema["properties"];
+            fields.retain(|name, value| {
+                !value.is_null() || !shapes[name.as_str()]["type"].is_string()
+            });
         }
+        arguments::check(name, tool, &arguments)?;
+        match tool.run {
+            McpRun::Builtin => self.call(name, arguments),
+            McpRun::Module(handler) => {
+                let context = McpContext {
+                    directory: self.game,
+                    environment: self.environment,
+                };
+                handler(&context, &arguments).map_err(Into::into)
+            }
+        }
+    }
+
+    /// The running game's catalog, one section of it, or one entry of a section.
+    fn catalog(&mut self, input: &Value) -> Result<Value> {
+        let mut reply = self
+            .batch(vec![json!({"request": "catalog"})])?
+            .pop()
+            .expect("one reply");
+        let name = input["name"].as_str();
+        let Some(section) = input["section"].as_str() else {
+            if name.is_some() {
+                return Err(Refusal::new(
+                    "invalid-arguments",
+                    "catalog: `section` is needed with `name`",
+                )
+                .with("field", "section")
+                .into());
+            }
+            return Ok(reply);
+        };
+        if reply.get("error").is_some() {
+            return Ok(reply);
+        }
+        let mut rows = reply["result"][section].take();
+        if let Some(name) = name {
+            let list = rows.as_array().map(Vec::as_slice).unwrap_or_default();
+            let key = |row: &'_ Value| -> Option<String> {
+                let name = ["name", "key", "map"]
+                    .into_iter()
+                    .find_map(|key| row[key].as_str())?;
+                Some(name.to_owned())
+            };
+            let kept: Vec<_> = list
+                .iter()
+                .filter(|row| {
+                    key(row).is_some_and(|known| {
+                        known == name || known.rsplit("::").next() == Some(name)
+                    })
+                })
+                .cloned()
+                .collect();
+            if kept.is_empty() {
+                let known: Vec<_> = list.iter().filter_map(key).collect();
+                let near = nearest(name, known.iter().map(String::as_str), 5);
+                let near = if near.is_empty() {
+                    known.iter().map(String::as_str).take(5).collect()
+                } else {
+                    near
+                };
+                return Err(Refusal::new(
+                    "unknown-name",
+                    format!(
+                        "this game has no `{name}` among its {section}. The nearest are {}",
+                        near.join(", ")
+                    ),
+                )
+                .with("nearest", near)
+                .into());
+            }
+            rows = kept.into();
+        }
+        reply["result"] = json!({section: rows});
+        Ok(reply)
+    }
+
+    /// Look something up in the book that this tool was built with.
+    fn docs(&self, input: &Value) -> Result<Value> {
+        if let Some(words) = input["search"].as_str() {
+            return Ok(crate::search_document(
+                words,
+                &crate::book::search(self.table, words),
+            ));
+        }
+        let full = input["full"] == true;
+        let name = input["name"].as_str();
+        let found = crate::book::find(self.table, name, full && name.is_some())?;
+        Ok(crate::found_document(&found))
+    }
+
+    fn call(&mut self, name: &str, input: Value) -> Result<Value> {
         let automatic = self.auto_reload
             && (name == "picture" || name == "time" && input["operation"] == "step");
         if name == "reload" || automatic {
@@ -301,6 +404,15 @@ impl<'a> Session<'a> {
                 return Ok(json!({"stopped": stopped}));
             }
             "check" => return Ok(self.check()),
+            "catalog" => return self.catalog(&input),
+            "docs" => return self.docs(&input),
+            "describe" => {
+                return Ok(crate::describe::document(
+                    self.table,
+                    input["section"].as_str(),
+                    input["name"].as_str(),
+                )?);
+            }
             "inspect" => return Ok(crate::inspect::run_mcp(self.game, &input)),
             "log" => return Ok(json!({"errors": std::mem::take(&mut self.errors)})),
             "events" => {
@@ -491,7 +603,11 @@ impl<'a> Session<'a> {
                 message["session"] = self.generation.into();
                 if message["event"] == "disconnected" && requests == "status" {
                     self.remember(message);
-                    return Err("the game disconnected before answering status".into());
+                    return Err(Refusal::new(
+                        "no-answer",
+                        "the game disconnected before answering status",
+                    )
+                    .into());
                 }
                 if message.get("error_code").is_some() {
                     if self.errors.len() == MAX_EVENTS {
@@ -514,23 +630,30 @@ impl<'a> Session<'a> {
             }
             if start.elapsed() >= deadline {
                 if requests == "await_edits" {
-                    return Err("timed out waiting for the thrum run watcher to finish its source scan and cooked publication".into());
+                    return Err(Refusal::new("no-answer", "timed out waiting for the thrum run watcher to finish its source scan and cooked publication").into());
                 }
                 if requests == "status" {
-                    return Err("the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.".into());
+                    return Err(Refusal::new("no-answer", "the game did not answer status. A Mac window needs an active display to draw. For a watched window, restore the display and attach to the same thrum run again.").into());
                 }
                 if let Some(asked) = asked {
                     let reached = reached.map_or_else(
                         || "reported no tick".to_owned(),
                         |tick| format!("reached tick {tick}"),
                     );
-                    return Err(format!(
+                    return Err(Refusal::new("no-answer", format!(
                         "the replay {reached} of the tick {asked} asked for, and committed no tick for {:.1} s",
                         deadline.as_secs_f64()
-                    )
+                    ))
                     .into());
                 }
-                return Err(format!("the game did not answer {requests}").into());
+                return Err(Refusal::new(
+                    "no-answer",
+                    format!(
+                        "the game did not answer {requests} in {:.0} s",
+                        deadline.as_secs_f64()
+                    ),
+                )
+                .into());
             }
             match &self.running {
                 Some(Connection::Owned(game)) => game
@@ -571,11 +694,7 @@ impl<'a> Session<'a> {
             },
         ) {
             Ok(result) => result,
-            Err(error) => serde_json::from_str(&error.to_string()).unwrap_or_else(|_| {
-                json!({"success": false, "findings": [{
-                    "code": "startup-refused", "message": error.to_string()
-                }]})
-            }),
+            Err(error) => refusal::document(error.as_ref()),
         }
     }
 
@@ -590,7 +709,11 @@ impl<'a> Session<'a> {
         owner: Option<&AgentGame>,
     ) -> Result<Value> {
         if self.running.is_some() {
-            return Err("stop the current game before starting another".into());
+            return Err(Refusal::new(
+                "already-running",
+                "stop the current game before starting another",
+            )
+            .into());
         }
         self.experiments = experiment::History::default();
         let target = input["target"].as_str().unwrap_or("offscreen");
@@ -801,11 +924,16 @@ impl<'a> Session<'a> {
     }
 
     fn poll_link(&mut self, pending: &[Value], wait: bool) -> Result<(VecDeque<Value>, bool)> {
-        match self.running.as_mut().ok_or("start a game first")? {
+        let running = self.running.as_mut().ok_or_else(|| {
+            Refusal::new("no-running-game", "start a game first, with the start tool")
+        })?;
+        match running {
             Connection::Owned(game) => {
                 if let Some(status) = game.exited()? {
                     self.running.take();
-                    return Err(format!("the game exited: {status}").into());
+                    return Err(
+                        Refusal::new("no-answer", format!("the game exited: {status}")).into(),
+                    );
                 }
                 let bridge: &Bridge = &game.tools.bridge;
                 bridge
