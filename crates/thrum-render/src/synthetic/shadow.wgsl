@@ -24,7 +24,10 @@ fn caster_at(vertex_index: u32, slot: u32) -> vec4<f32> {
     let local = mesh_vertices[vertex_index].a.xyz;
     let instance = instances[slot];
     if instance.ids.w == 0u || shadow_rejects_width(shadow_cast_width(instance), shadow_view.minimum_cast_width.x) { return vec4(2.0, 2.0, 2.0, 1.0); }
-    var clip = shadow_view.light_view_proj * presented_model(slot) * vec4(local, 1.0);
+    // Named first: folded into the product, the call rounds differently in
+    // Chrome, and registered images move.
+    let model = presented_model(slot);
+    var clip = shadow_view.light_view_proj * model * vec4(local, 1.0);
     // Air cascades retain upstream blockers. The refracted view is local.
     // Clamping its individual vertices would bend large receivers like the
     // riverbed across the depth boundary, making them shadow themselves.
