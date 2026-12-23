@@ -887,7 +887,7 @@ def run_warm_and_loop(
                 "seat": 0,
                 "map": "Pilot",
                 "field": "steer",
-                "edit": {"kind": "steer", "x": 0.0},
+                "edit": {"kind": "release"},
             },
         )
         client.call("time", {"operation": "step", "ticks": 1})

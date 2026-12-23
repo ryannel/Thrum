@@ -381,6 +381,21 @@ fn button_edges_follow_the_presser_screen_across_pause_and_resume() {
     let pause = json!({"request": "pause"});
     let resume = json!({"request": "resume"});
     let step = json!({"request": "step", "ticks": 1});
+    // The link refuses what a paused screen would ignore, and keeps nothing of it.
+    let refused = |game: &mut Game, kind| {
+        let told = game.exchange(input(kind));
+        assert_eq!(told["error_code"], "T0401", "{told}");
+        assert!(
+            told["error"].as_str().unwrap().contains("`ticks`"),
+            "{told}"
+        );
+    };
+    let paused_tap = |game: &mut Game, device: &mut Game| {
+        refused(game, "hold");
+        game.request(input("release"));
+        device.oracle("fire_down");
+        device.oracle("fire_up");
+    };
     let tap = |game: &mut Game, device: &mut Game| {
         game.request(input("hold"));
         game.request(input("release"));
@@ -397,24 +412,22 @@ fn button_edges_follow_the_presser_screen_across_pause_and_resume() {
     };
 
     paired(&mut game, &mut device, &pause);
-    tap(&mut game, &mut device);
-    game.request(input("press"));
+    paused_tap(&mut game, &mut device);
+    refused(&mut game, "press");
     paired(&mut game, &mut device, &resume);
     assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
 
     paired(&mut game, &mut device, &pause);
-    tap(&mut game, &mut device);
+    paused_tap(&mut game, &mut device);
     assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 0);
-    game.request(input("hold"));
+    refused(&mut game, "hold");
     device.oracle("fire_down");
     paired(&mut game, &mut device, &resume);
     // Repeating a held key cannot re-arm a down that was ignored in pause.
-    game.request(input("hold"));
     device.oracle("fire_down");
     let held = paired(&mut game, &mut device, &step);
     assert_eq!(held["fire_presses"], 0);
     assert_eq!(held["fire_held"], false);
-    game.request(input("release"));
     device.oracle("fire_up");
     tap(&mut game, &mut device);
     assert_eq!(paired(&mut game, &mut device, &step)["fire_presses"], 1);
@@ -511,7 +524,8 @@ fn link_and_keys_match_while_inactive_returning_to_play_and_steering_during_paus
     for game in [&mut linked, &mut device] {
         game.request(json!({"request": "pause"}));
     }
-    controls(&mut linked, &mut device, true);
+    device.oracle("fire_down");
+    device.oracle("axis_down");
     for game in [&mut linked, &mut device] {
         game.request(json!({"request": "step", "ticks": 1}));
     }
@@ -519,7 +533,6 @@ fn link_and_keys_match_while_inactive_returning_to_play_and_steering_during_paus
     for game in [&mut linked, &mut device] {
         game.request(json!({"request": "resume"}));
     }
-    controls(&mut linked, &mut device, true);
     check(&paired(&mut linked, &mut device, "tick"), false);
     controls(&mut linked, &mut device, false);
     controls(&mut linked, &mut device, true);
@@ -822,10 +835,18 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
 fn explicitly_timed_steering_waits_for_and_expires_after_a_game_tick() {
     let mut game = Game::start(true, None);
     game.request(json!({"request": "pause"}));
-    game.request(json!({
+    let mut steer = json!({
         "request": "input", "seat": 0, "map": "Pad", "field": "move_x",
-        "edit": {"kind": "steer", "x": 1}, "ticks": 1,
-    }));
+        "edit": {"kind": "steer", "x": 1},
+    });
+    // Without its length it is refused, and does not stand in the way of the timed one.
+    let told = game.exchange(steer.clone());
+    assert!(
+        told["error"].as_str().unwrap().contains("`ticks`"),
+        "{told}"
+    );
+    steer["ticks"] = 1.into();
+    game.request(steer);
     assert_eq!(state(&mut game)["axis"], 0.0);
     game.request(json!({"request": "step", "ticks": 1}));
     assert_eq!(state(&mut game)["axis"], 1.0);
