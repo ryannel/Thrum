@@ -1280,8 +1280,8 @@
             "rust-toolchain.toml"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "At 943481829, all 11 stop_settle tests and the 80 animation cases passed. A sloped restart reproduced a backwards knee and a 41.5 cm tick jump. The hinge fix reduces the measured maximum to 8.9 cm. All 9,920 four-legged poses matched f5517c348. See .orchestrate/evidence/ANIMATION/WP22/README.md and cpu/stop-tests.log.",
           "verdict": "",
           "review": ""
         },
@@ -1290,8 +1290,8 @@
           "statement": "In the clearing on the Mac, with no new assets, a two-legged walker comes to a long stop on flat ground (through a crouched stop, an upright stand and a re-crouch) and on a slope, a two-legged character in a staggered standing stance holds its stagger, another starts moving again mid-settle, and a four-legged animal stops alongside as before, each driven only by committed motion and stance.",
           "inspect": "From a short T2 `realtime` take in the clearing on the Mac played at 1x, showing the walkers and four-legged animal from three-quarters side with their feet clearly visible: 1. Seen whole in motion at 1x, does the walker come to a halt, gather its trailing foot, shift between crouch and stand and step off again as one balanced body with weight as in the reference, rather than freezing mid-stride or skating? 2. Through the long stop, upright stand and re-crouch, does a supporting foot stay planted throughout while any stale foot lifts and plants cleanly onto the standing pose, with no slide, pop or frozen stride split? 3. Stopping on the slope, does the walker settle onto the slope with each sole on the surface, no foot clipping into the hill during its step, an upright torso and lowered hips rather than a rigid straight leg or repeated stepping? 4. Does the character in the deliberate staggered stance hold its staggered footing without pulling its ankles abreast, and does the walker that moves off mid-settle redirect its lifted foot smoothly into the stride while its supporting foot stays planted? 5. Does the four-legged animal stopping alongside keep its hooves planted where it halted, looking as it did before?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Watched the complete 1280 \u00d7 720 Metal T2 realtime take at 1\u00d7. The walker finishes the stride with a weight shift, keeps a planted support through the crouch and stand, settles on the bank and redirects the lifted foot without a snap. The second stance stays staggered and the deer stays planted. Some stiffness remains in the crouched stop. See .orchestrate/evidence/ANIMATION/WP22/metal/motion.mp4 and WP22/README.md.",
           "verdict": "",
           "review": ""
         },
@@ -1300,8 +1300,8 @@
           "statement": "In the clearing in hardware Chrome, with no new assets, a two-legged walker comes to a long stop on flat ground (through a crouched stop, an upright stand and a re-crouch) and on a slope, a two-legged character in a staggered standing stance holds its stagger, another starts moving again mid-settle, and a four-legged animal stops alongside as before, each driven only by committed motion and stance.",
           "inspect": "From the same short T2 `realtime` take in hardware Chrome played at 1x, showing the walkers and four-legged animal from three-quarters side with their feet clearly visible: 1. Seen whole in motion at 1x, does the walker come to a halt, gather its trailing foot, shift between crouch and stand and step off again as one balanced body with weight as in the reference, matching Metal with no frozen mid-stride split or skating? 2. Through the long stop, upright stand and re-crouch, does a supporting foot stay planted throughout while any stale foot lifts and plants cleanly onto the standing pose, with no slide, pop or frozen stride split? 3. Stopping on the slope, does the walker settle onto the slope with each sole on the surface, no foot clipping into the hill during its step, an upright torso and lowered hips rather than a rigid straight leg or repeated stepping? 4. Does the character in the deliberate staggered stance hold its staggered footing without pulling its ankles abreast, and does the walker that moves off mid-settle redirect its lifted foot smoothly into the stride while its supporting foot stays planted? 5. Does the four-legged animal stopping alongside keep its hooves planted where it halted, looking as it did before?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": "Watched the complete hardware Chrome WebGPU T2 realtime take at 1\u00d7. The two separate steps into stance, slope contact, interrupted step, deliberate stagger and stationary hooves agree with Metal. The moving feet partly overlap at restart. The 21 fixed pairs supplement that view. See .orchestrate/evidence/ANIMATION/WP22/chrome/motion.mp4, WP22/watch.html and WP22/README.md.",
           "verdict": "",
           "review": ""
         }
