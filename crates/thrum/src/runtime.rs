@@ -1003,26 +1003,6 @@ pub(crate) struct Authority {
     pub(crate) inputs: crate::player::TickInputs,
 }
 
-impl Authority {
-    /// Whether the running operation only builds the scene's level.
-    #[cfg(feature = "dev")]
-    pub(crate) fn builds_level(&self) -> bool {
-        matches!(
-            *self.operation.lock().expect("operation"),
-            Operation::Level(_)
-        )
-    }
-
-    #[cfg(not(feature = "dev"))]
-    #[expect(
-        clippy::unused_self,
-        reason = "a game without its tools never builds one"
-    )]
-    pub(crate) const fn builds_level(&self) -> bool {
-        false
-    }
-}
-
 impl TickGame for Authority {
     type Error = crate::Error;
     type Candidate = Candidate;

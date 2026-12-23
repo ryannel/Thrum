@@ -1928,6 +1928,48 @@ impl Program {
         Ok(())
     }
 
+    fn run_step(
+        &self,
+        authority: &Authority,
+        step: &mut Step,
+        call: &mut Call<'_, '_, '_>,
+    ) -> Result {
+        #[cfg(feature = "dev")]
+        {
+            let level = match &*authority.operation.lock().expect("operation") {
+                Operation::Level(built) => Some(Arc::clone(built)),
+                _ => None,
+            };
+            if let Some(built) = level {
+                return self.build_level(&built, step, call);
+            }
+        }
+        self.execute(authority, step, call)
+    }
+
+    /// Build the scene's level alone, as entering the scene in the world that stands would, and
+    /// then end the operation so that nothing is kept.
+    #[cfg(feature = "dev")]
+    fn build_level(
+        &self,
+        built: &Mutex<Option<crate::level3d::Recipe>>,
+        step: &mut Step,
+        call: &mut Call<'_, '_, '_>,
+    ) -> Result {
+        match step {
+            Step::Manual => call.candidate.state.level3d.clear(),
+            Step::EnterScene(when, rule) if *when == call.candidate.state.scene => {
+                self.rule(rule, Landing::EnteringScene, 0, call)
+            }
+            Step::SelectPhase => {
+                let level = (*call.candidate.state.level3d.recipe).clone();
+                *built.lock().expect("built level") = Some(level);
+                Err(Error::invalid("level", "it was built to be compared"))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn execute(
         &self,
         authority: &Authority,
@@ -1953,8 +1995,6 @@ impl Program {
                     Operation::Manual(invocation) => {
                         self.invoke(invocation, Landing::Rules, call)?;
                     }
-                    #[cfg(feature = "dev")]
-                    Operation::Level(_) => call.candidate.state.level3d.clear()?,
                     _ => {}
                 }
             }
@@ -2089,18 +2129,9 @@ impl Program {
             Step::Install => self.install(authority, call)?,
             Step::EnterScene(when, rule)
                 if *when == scene
-                    && (matches!(call.candidate.transition, Some(Transition::Scene(..)))
-                        || authority.builds_level()) =>
+                    && matches!(call.candidate.transition, Some(Transition::Scene(..))) =>
             {
                 self.rule(rule, Landing::EnteringScene, 0, call)?;
-            }
-            #[cfg(feature = "dev")]
-            Step::SelectPhase if authority.builds_level() => {
-                if let Operation::Level(built) = &*authority.operation.lock().expect("operation") {
-                    let level = (*call.candidate.state.level3d.recipe).clone();
-                    *built.lock().expect("built level") = Some(level);
-                }
-                return Err(Error::invalid("level", "it was built to be compared"));
             }
             Step::SelectPhase
                 if matches!(call.candidate.transition, Some(Transition::Scene(..))) =>
@@ -2377,7 +2408,7 @@ fn dispatch(
     // step ends with the same check before the next rule can run.
     let outcome = authority
         .program
-        .execute(authority, &mut step, &mut call)
+        .run_step(authority, &mut step, &mut call)
         .and_then(|()| authority.program.check_family_changes(&mut call));
     #[cfg(feature = "dev")]
     if let Some(mut trace) = candidate.trace.take() {

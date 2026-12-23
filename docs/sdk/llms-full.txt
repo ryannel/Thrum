@@ -3752,6 +3752,20 @@ character there with `game.set(hero, Transform3d::at(0, 0, 2))`, where `hero` is
 To look at a test's world, run `thrum shot target/yard.png`, or give an agent the running game with
 [`thrum mcp`](agent.md).
 
+## When it does not look right
+
+Nothing refuses these, because each can be what a game wants:
+
+| What you see | What to look at |
+|---|---|
+| The character falls through the floor | The ground or the piece is on no layer, or not on the one `move_shape(..).on(..)` names: `Ground::flat().on(GROUND)`. |
+| A block is drawn and the character walks through it | It was put in with `level.place`, or it is an entity. Use `level.add`. |
+| The screen shows the inside of a shape | A first-person character has a `Model`. Leave it off, or hide it in a frame function with `shown.of(hero).hide()`. |
+| W walks toward the camera or to one side | The rule uses `walk.go` as it is. Use `walk.look.walk(walk.go)`, and give the camera the same look with `.look(Walk::LOOK)`. |
+| A step stops the character | It is higher than 0.3 m. Lower it, or set `.step_up(metres)` on the move. |
+| Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
+| The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |
+
 # Run on the Mac, in Chrome and on the simulator
 
 `thrum run` builds the game, cooks its art and starts it. Run it from the game's folder. While the
@@ -8573,7 +8587,7 @@ command that built the game.
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
 | T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
-| T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
+| T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground, or it runs with a scene that has a ground and no camera. | Give every scene that shows a world the same kind of camera, with `scene.camera`. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |

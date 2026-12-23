@@ -196,12 +196,8 @@ rule_package = true
 rules_module = true
 allowed_workspace_dependencies = ["thrum-engine"]
 
-[packages.template-3d]
-manifest = "examples/template-3d/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-engine"]
-
-[packages.template-first-person]
-manifest = "examples/template-first-person/Cargo.toml"
+[packages.thrum-templates]
+manifest = "tools/thrum-cli/templates/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.crowd-sdk]

@@ -174,9 +174,9 @@ mod tests {
             panic!("the first piece is the hill");
         };
         *hill = hill.clone().material(Terrain::plain());
-        let mut bytes = StateBytes::new(4_096);
-        bytes.record(|digest| plain.write_image(&mut DataWriter::new(digest)));
-        assert_eq!(read(&bytes.into_bytes().unwrap(), 1).unwrap(), plain);
+        let mut old = StateBytes::new(4_096);
+        old.record(|digest| plain.write_image(&mut DataWriter::new(digest)));
+        assert_eq!(read(&old.into_bytes().unwrap(), 1).unwrap(), plain);
 
         let floor = Floor(Some(Layer::new("floor")));
         let (here, there) = (level.clone().hold(floor), read(&bytes, 4).unwrap());

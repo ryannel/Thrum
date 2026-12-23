@@ -3528,20 +3528,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "template-3d"
-version = "0.1.0"
-dependencies = [
- "thrum-engine",
-]
-
-[[package]]
-name = "template-first-person"
-version = "0.1.0"
-dependencies = [
- "thrum-engine",
-]
-
-[[package]]
 name = "termcolor"
 version = "1.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4105,6 +4091,13 @@ name = "thrum-stones"
 version = "0.1.0"
 dependencies = [
  "thrum-app",
+]
+
+[[package]]
+name = "thrum-templates"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
 ]
 
 [[package]]

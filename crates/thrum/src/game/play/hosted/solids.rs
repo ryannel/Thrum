@@ -36,7 +36,7 @@ const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
 const GROUND_WIDTH: f32 = 8_000.0;
 /// The most rows one model draws.
-pub(super) const PARTS: usize = 3;
+pub(super) const PARTS: u32 = 3;
 /// How much brighter than sunlit white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
 
@@ -127,7 +127,7 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
             basis: columns.map(|column| column.to_array()),
         })
     };
-    let pieces: [Option<Part>; PARTS] = match model.solid {
+    let pieces: [Option<Part>; PARTS as usize] = match model.solid {
         Solid::Capsule => {
             let across = size[0];
             let straight = (size[1] - across).max(0.0);
@@ -293,7 +293,7 @@ impl Solids {
         retained
             .level
             .follow(&state.level3d.recipe, &mut retained.materials, |material| {
-                changed.push(material)
+                changed.push(material);
             });
         into.extract(source, [0.0; 3], |sink| {
             if game.views[state.scene].ground.is_some() {

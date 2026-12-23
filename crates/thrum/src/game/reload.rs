@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use thrum_core::{
-    profile::{StateBytes, StateDecodeError, StateReader},
+    profile::{StateBytes, StateDecodeError},
     sim::{GameRuntime, RuleSetIdentity},
 };
 
@@ -507,7 +507,7 @@ impl TestGame {
     #[cfg(feature = "dev")]
     fn follow_level(&mut self, before: &[u8]) -> Result {
         let limit = self.authority.program.level(self.authority.state.scene).1;
-        let before = StateReader::new(before, IMAGE_LIMIT)
+        let before = thrum_core::profile::StateReader::new(before, IMAGE_LIMIT)
             .and_then(|mut reader| crate::level3d::Recipe::read_image(&mut reader, usize::MAX));
         let (Ok(before), Some(after)) = (before, self.entry_level()) else {
             return Ok(());
@@ -722,6 +722,11 @@ mod tests {
         );
         Ok(())
     }
+}
+
+#[cfg(all(test, feature = "dev"))]
+mod level_tests {
+    use crate::prelude::*;
 
     const SOLID: Layer = Layer::new("solid");
 

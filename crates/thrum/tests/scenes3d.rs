@@ -436,6 +436,10 @@ fn a_part_is_shown_where_its_parent_is_shown() -> Result {
     #[derive(Component)]
     struct Figure;
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a frame function takes its parameters by value"
+    )]
     fn bow(figures: Query<'_, Entity, With<Figure>>, mut shown: Shown<'_, Model>) {
         for figure in &figures {
             shown.of(figure).offset([0.0, 1.0, 0.0]);
