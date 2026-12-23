@@ -21,7 +21,10 @@
       "output": 9615,
       "turns": 1
     },
-    "at": "2026-12-23T03:22:22Z"
+    "at": "2026-12-23T03:22:22Z",
+    "items_owed": [
+      "WP20"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -497,6 +500,16 @@
         "at": "2026-12-23T01:09:04Z"
       },
       "label": "visual-battery"
+    },
+    "WP20": {
+      "definitions": "73268dcec18da953eddfed12c6576e2851e31140b0d0663830936ab259aac2c7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Add one LIGHTING work package: a smooth thing in a room reflects the room, on the Mac and in Chrome, without rays. The o",
+        "at": "2026-12-23T04:00:21Z"
+      },
+      "label": "visual-battery"
     }
   },
   "tasks": [
@@ -536,11 +549,16 @@
     {
       "task": "The design review of LIGHTING at .orchestrate/evidence/LIGHTING/design-review.md asked for changes, with one Must Fix finding on WP19: the rain yard's grass is drawn by files WP19 may not edit. Two earlier reviews also found that WP19 was judged on land its factor doesn't reach, so check every scene and file WP19 names against what the code draws there before you finish. Leave WP8, which is being designed separately.",
       "at": "2026-12-23T01:36:00Z"
+    },
+    {
+      "task": "Add one LIGHTING work package: a smooth thing in a room reflects the room, on the Mac and in Chrome, without rays. The owner's visual battery Codex session found the gap in play and will build it. The owner, 22 December 2026: \"If it finds any missing features it will ask you to plan them ... and then it should work as the builder its self.\"\n\nWhat a player sees today: a polished sphere in a furnished storeroom with a solid ceiling shows blue sky, the Sun and open ground, through the whole approach and turn. It is the same on Metal and in Chrome, and still there with WP4's screen reflections on, at 73c0bf9d7. The takes are /Users/ryannel/Workspace/thrum/.orchestrate/evidence/CLOUDS/player-battery/store-after-wp4/metal.mp4 and chrome.mp4, clearest at 10 to 15 s.\n\nWhat a player should see: nearby walls, ceiling and furnishings in enclosed directions, and the outdoors only through real openings, steady as the view turns and as they walk between rooms.\n\nWhat the plan has already: a miss in WP4 falls to the environment times `open_sky`, which is 1 without probes. WP2 and WP5 give it a value, which dims the sky in a room but shows no walls. WP9 is a heading for Mac rays. Nothing covers Chrome, or a Mac without rays.\n\nSettle these:\n- The method, judged against what leading engines ship for this without rays, such as captured local reflections corrected for the room's shape. Say who places them, when they are captured or refreshed, what happens when a door opens or the hour changes, and how a surface moves between two of them.\n- One order for a glossy direction: ray, screen, local, then environment, with each direction answered once, and how that sits with `open_sky`, WP2, WP5 and WP9.\n- Whether it can be built before WP2 and WP5. Prefer that, if it is honest.\n- What it costs per frame and in memory, its quality setting, and that a scene that asks for none pays nothing and keeps its exact images. It must fit the portable binding limits.\n- The bar is a shipped high-end game: plausible over accurate, judged whole and in motion at 1x with an inspection list, on the Mac and in Chrome.\n\nMark it as built by that Codex session alone, and parked or held so unattended builders don't take it, as WP8 is. It sits outside the first release's 40 places (docs/plans/NORTH-STAR.md), which stay as they are. Leave the other packages alone.",
+      "at": "2026-12-23T04:00:21Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
-    "host": "claude",
-    "at": "2026-12-23T01:36:00Z"
+    "host": "codex",
+    "at": "2026-12-23T04:00:21Z"
   },
   "design_history": [
     {
