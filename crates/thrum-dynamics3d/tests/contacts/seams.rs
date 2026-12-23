@@ -2,8 +2,9 @@
 //! one whole floor, while a real step, wall or open edge still stops them.
 use thrum_core::{StableId, profile::Number as N};
 use thrum_dynamics3d::{
-    Body, BodyEntry, BodyShape, BodyStep, ContactEventKind, ContactTarget, Contacts, FixedLevel,
-    Heightfield, LevelInput, MeshPlacement, MeshSource, PieceBuilder, Settings, Turn, Vector3,
+    Body, BodyEntry, BodyShape, BodyStep, CompoundShape, ContactEventKind, ContactTarget, Contacts,
+    FixedLevel, Heightfield, LevelInput, MeshPlacement, MeshSource, PartShape, PieceBuilder,
+    Settings, ShapePart, Turn, UnitTurn, Vector3,
 };
 
 use super::{flat_heightfield_level, n, v};
@@ -695,5 +696,116 @@ fn a_finely_divided_edge_still_stops_a_crate_at_its_corners() {
             reached <= allowed,
             "{case}: {reached:?} past the divided edge, {allowed:?} allowed"
         );
+    }
+}
+
+/// A crate's lowest share of its speed, and greatest rise, as it slides from x -2 over 4 m of
+/// `ground` whose join is at x 0.
+fn slide_over(
+    ground: &[Body],
+    level: Option<&FixedLevel>,
+    (speed, ticks): (f32, u64),
+    yaw: (f32, f32),
+) -> (N, N) {
+    let turn = headed(yaw, [1.0, 0.0, 0.0, 0.0]);
+    let mut bodies: Vec<_> = ground
+        .iter()
+        .zip([1, 20])
+        .map(|(body, id)| BodyEntry {
+            id: StableId(id),
+            body: body
+                .clone()
+                .with_material(N::ZERO, N::ZERO)
+                .expect("smooth"),
+        })
+        .collect();
+    let at = bodies.len();
+    // Between the two identities, so that the crate is each side of a contact in turn.
+    bodies.push(BodyEntry {
+        id: StableId(9),
+        body: frictionless_crate(n(0.5), v(-2.0, 0.5, 0.13), turn, v(speed, 0.0, 0.0)),
+    });
+    let input = level.map(|level| LevelInput {
+        level,
+        layers: 1,
+        friction: N::ZERO,
+        restitution: N::ZERO,
+        piece_ids: None,
+    });
+    let (mut contacts, mut step, mut events) = (Contacts::new(), BodyStep::new(), Vec::new());
+    let (mut kept, mut rose) = (N::ONE, N::ZERO);
+    for tick in 0..ticks {
+        let settings = Settings::default();
+        step.step_with_level(
+            tick,
+            &settings,
+            &mut bodies,
+            input,
+            &mut contacts,
+            &mut events,
+        )
+        .expect("step");
+        kept = kept.min(bodies[at].body.linear.x / n(speed));
+        rose = rose.max(bodies[at].body.position.y - n(0.5));
+    }
+    (kept, rose)
+}
+
+/// Static and kinematic boxes laid side by side are one floor, as level boxes are, whether they
+/// are two bodies, two parts of one, or a body beside the level. A kerb still stops the crate.
+#[test]
+fn boxes_side_by_side_carry_a_crate_as_one_floor() {
+    let half = v(5.0, 0.5, 5.0);
+    let slab = BodyShape::Cuboid { half_extents: half };
+    let fixed = |x: f32, top: f32| {
+        let middle = Vector3::new(n(x), n(top) - n(0.5), N::ZERO);
+        Body::fixed(slab.clone(), middle, Turn::IDENTITY).expect("slab")
+    };
+    let part = |id, x: f32| ShapePart {
+        id,
+        shape: PartShape::Cuboid { half_extents: half },
+        offset: v(x, 0.0, 0.0),
+        turn: UnitTurn::IDENTITY,
+    };
+    let pair = CompoundShape::new(&[part(1, -5.0), part(2, 5.0)]).expect("two parts");
+    let whole = Body::fixed(BodyShape::Compound(pair), v(0.0, -0.5, 0.0), Turn::IDENTITY);
+    let lift = Body::kinematic(slab.clone(), v(5.0, -0.5, 0.0), Turn::IDENTITY).expect("lift");
+    let beside = PieceBuilder::default()
+        .solid_box(
+            0,
+            v(-5.0, -0.5, 0.0),
+            [v(5.0, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 5.0)],
+        )
+        .expect("piece");
+    let beside = FixedLevel::assemble(&[beside]);
+    let floors: [(&str, Vec<Body>, Option<&FixedLevel>); 6] = [
+        ("two bodies", vec![fixed(-5.0, 0.0), fixed(5.0, 0.0)], None),
+        ("two parts", vec![whole.expect("whole")], None),
+        ("body and lift", vec![fixed(-5.0, 0.0), lift.clone()], None),
+        ("level and lift", vec![lift], Some(&beside)),
+        (
+            "2 mm crack",
+            vec![fixed(-5.0, 0.0), fixed(5.002, 0.0)],
+            None,
+        ),
+        ("2 mm lip", vec![fixed(-5.0, 0.0), fixed(5.0, 0.002)], None),
+    ];
+    for pace in [(1.0_f32, 240), (5.0, 48), (20.0, 12)] {
+        let speed = pace.0;
+        for yaw in [(1.0_f32, 0.0_f32), (0.92, 0.391_918), (0.6, 0.8)] {
+            for (name, ground, level) in &floors {
+                let (kept, rose) = slide_over(ground, *level, pace, yaw);
+                assert!(
+                    kept >= n(0.98) && rose <= n(0.003),
+                    "{name} at {speed} m/s, yaw {yaw:?}: kept {kept:?} of its speed, rose {rose:?}"
+                );
+            }
+            let kerb = [fixed(-5.0, 0.0), fixed(5.0, 0.02)];
+            let (kept, _) = slide_over(&kerb, None, pace, yaw);
+            assert!(
+                kept <= n(0.7),
+                "kerb at {speed} m/s, yaw {yaw:?}: kept {kept:?}"
+            );
+        }
     }
 }

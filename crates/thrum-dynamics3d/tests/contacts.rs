@@ -376,7 +376,10 @@ fn sphere_drop_bounce_heights() {
 
 #[test]
 fn awake_rest_for_600_ticks_on_box_mesh_and_heightfield() {
-    let settings = Settings::default();
+    let settings = Settings {
+        sleep_delay: n(1_000.0),
+        ..Settings::default()
+    };
     let levels = [
         ("box", flat_box_level()),
         ("mesh", flat_mesh_level()),
