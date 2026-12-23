@@ -53,7 +53,7 @@ The target records and paired release costs are kept in the [WP2 evidence folder
 The cost runs use an eight-tick history in both games and count allocations in the process,
 including the SDK's rule workers.
 
-[Example E](../plans/GAME-SDK/DESIGN.md#e-the-swarm-games-core-loop)
+Example E
 
 [proofs]: ../../.orchestrate/evidence/GAME-SDK/WP2/
 

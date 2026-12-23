@@ -70,7 +70,7 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 ending in `-run` drive a simulation headlessly for the checks on each target.
 
 A folder under `docs/plans/` that isn't in these tables belongs to work that is finished or closed. Its design still explains
-why the code is as it is. Every `DONE.json` and `RECORD.json` is a frozen ledger that some checks read.
+why the code is as it is.
 
 ## Rulings between modules
 

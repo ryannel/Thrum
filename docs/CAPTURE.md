@@ -14,7 +14,7 @@ records).
 rustup run stable cargo build --locked --offline --release -p v1-game
 rustup run stable cargo build --locked --offline -p thrum-cook
 target/debug/thrum-cook cook examples/v1-game/assets/showcase tmp/t2-capture-m0/valley
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP to agent_loop.py}" lock gpu --worktree . -- \
+python3 scripts/device_lock.py gpu -- \
   python3 scripts/capture_v1_runtime.py --binary target/release/v1-game \
     --store tmp/t2-capture-m0/valley --output tmp/t2-capture-m0/pan --case pan --mode realtime
 ```
@@ -125,8 +125,8 @@ out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/eviden
 export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
 export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
 python3 scripts/river_bend.py prepare ../valley-showcase
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP}" lock --worktree . gpu -- python3 scripts/visual_battery.py capture "$out" --suite transition --target metal
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP}" lock --worktree . chrome -- python3 scripts/visual_battery.py capture "$out" --suite transition --target chrome
+python3 scripts/device_lock.py gpu -- python3 scripts/visual_battery.py capture "$out" --suite transition --target metal
+python3 scripts/device_lock.py chrome -- python3 scripts/visual_battery.py capture "$out" --suite transition --target chrome
 python3 scripts/visual_battery.py build "$out" --suite transition --previous "$(dirname "$out")/player-02"
 ```
 
@@ -166,7 +166,7 @@ python3 scripts/weather_battery.py --output tmp/sky --event ridge --review   # o
 ```
 
 Print the headless CPU survey without a GPU via `cargo run --release -p water-scene --example weather_survey -- squall 1800 30`.
-See [CLOUDS/DESIGN.md](plans/CLOUDS/DESIGN.md#what-counts-as-a-pass) for acceptance criteria.
+See [the clouds design](plans/CLOUDS/DESIGN.md#a-storm-moving-across-the-valley) for how the weather is modelled.
 
 ### Weather in play
 
@@ -212,7 +212,7 @@ and `python3 scripts/nav_conformance.py store --output RECORD`. For wildlife her
 ```sh
 sh examples/v1-game/web/build.sh
 rustup run stable cargo build --locked --offline -p thrum-cook
-python3 "${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP}" lock gpu --worktree . -- \
+python3 scripts/device_lock.py gpu -- \
   node scripts/capture_v1_browser.mjs --mode realtime --output tmp/t2-capture-m1/my-route
 python3 scripts/package_v1_browser.py --output tmp/t2-capture-m1/my-route
 ```
@@ -226,8 +226,7 @@ composition are excluded from captured pixels.
 ## iOS simulator submitted-output workflow
 
 ```sh
-ORCHESTRATE_SCRIPT="${ORCHESTRATE_LOOP:?Set ORCHESTRATE_LOOP}" \
-  python3 "$ORCHESTRATE_LOOP" lock simulator --worktree . -- \
+python3 scripts/device_lock.py simulator -- \
   python3 scripts/capture_v1_simulator.py --case all --output tmp/t2-capture-m2/my-route
 python3 scripts/package_v1_simulator.py --session tmp/t2-capture-m2/my-route/01-pan
 ```

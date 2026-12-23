@@ -200,8 +200,7 @@ python3 scripts/session_match.py memory steady
 
 For sockets, use a Mac with Node.js, Chrome, the workspace's `wasm-bindgen` CLI (the version is in the
 [starter setup](../examples/starter/README.md)), and Xcode with the iPhone 18 Pro simulator runtime installed.
-Export `ORCHESTRATE_SCRIPT` with your installed `agent_loop.py` path so the command can admit Chrome and the
-simulator under their resource locks. Run the full reference match with one headless Mac host, two native
+The command takes the locks of Chrome and the simulator by itself. Run the full reference match with one headless Mac host, two native
 Mac clients, a headless Chrome page and an iPhone simulator client. It runs those clients together for ten
 minutes through A0's loopback relay and prints the saved JSON record path when the checks pass.
 

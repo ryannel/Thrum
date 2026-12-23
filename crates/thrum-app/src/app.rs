@@ -7,6 +7,7 @@ mod display;
 mod display_link;
 pub use display_link::thermal_state;
 mod edit_flow;
+mod frame_class;
 #[cfg(feature = "interface")]
 mod interface;
 #[cfg(feature = "interface")]
@@ -379,7 +380,9 @@ impl<G: WindowGame + 'static> App<G> {
                 // become temporarily unavailable while its configuration stays valid.
                 return Ok(());
             }
+            self.show_to_frame_threads(false);
         } else {
+            self.show_to_frame_threads(true);
             let previous =
                 std::mem::replace(&mut self.window_visibility, WindowVisibility::Visible);
             if held || previous != WindowVisibility::Occluded {
@@ -387,6 +390,12 @@ impl<G: WindowGame + 'static> App<G> {
             }
         }
         self.invalidate_surface()
+    }
+
+    /// An unattended window takes nothing from the owner's own work, so its threads keep
+    /// the class they started at.
+    fn show_to_frame_threads(&self, shown: bool) {
+        frame_class::on_show(shown && self.placement.unattended().is_none());
     }
 
     fn toggle_for_proof(&mut self, request: OutputRequest) {
@@ -893,6 +902,8 @@ impl<G: WindowGame + 'static> App<G> {
                 governor_proof || self.config.window_always_on_top,
             )?;
         }
+        frame_class::install();
+        self.show_to_frame_threads(true);
         self.prepare_transition_window(&window)?;
         if physical {
             background::verify_built_in(&window)?;

@@ -91,7 +91,7 @@ cd "$work/audition"
 mkdir -p tmp
 target=mac-metal
 resource=gpu
-python3 "$ORCHESTRATE_SCRIPT" lock "$resource" -- caffeinate -d -i \
+python3 scripts/device_lock.py "$resource" -- caffeinate -d -i \
   python3 -B "$family/capture.py" run --target "$target" \
   --output "tmp/$target" --store "$work/$target/proof-store"
 python3 -B "$family/capture.py" retain --target "$target" \

@@ -415,7 +415,7 @@ Two things could be asked of a view's air. One is this module's.
 **Transport accuracy is `ATMOSPHERE`'s, and stays where it is.** With air from the plane a view's volume
 is, by construction, the aerial pass's volume for an observer at the plane's height. It is as accurate as
 the air of a main camera standing on the water, no more and no less.
-[`ATMOSPHERE`](../ATMOSPHERE/DESIGN.md#numerical-acceptance) bounds that product's storage against its own
+[`ATMOSPHERE`](../ATMOSPHERE/DESIGN.md#environment-identity-and-products) bounds that product's storage against its own
 integrator (P10) and its decoding against its own stored texels (H4), and says that no test bounds solar
 aerial transport against an independent reference. A view inherits exactly that. This module promises no
 transport bound, and none of its items compares a view with an independent quadrature. In part E's stand-in
@@ -444,7 +444,7 @@ Chrome's own. Two comparisons keep what is stored apart from how it is read.
   colour, plus `Q` for each filtered read of
   the volume whose value enters that fragment's colour, four in the plain decoder and eighteen in the
   shadowed one as they stand. `Q` is one stored step of the volume carried through the decode, as
-  [`ATMOSPHERE`'s handoff](../ATMOSPHERE/DESIGN.md#numerical-acceptance) defines it. The test works the
+  [`ATMOSPHERE`'s handoff](../ATMOSPHERE/DESIGN.md#environment-identity-and-products) defines it. The test works the
   allowance out and prints it beside the difference.
 
 **What that rejects.** Part E, as in-scatter on a black panel, in stored steps of 0.098%, for a line 10° up:
@@ -670,7 +670,7 @@ the lead batches for every module. No work package waits for that window.
 
 Under [decisions 10 and 13](../VISION.md#decisions), keep the existing game SDK, dev link and game
 rules authoritative. Engine work must run with all three external checkouts absent.
-For [GAME-SDK WP94](../GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96), a
+For GAME-SDK WP94, a
 point on the pool has two answers. The main view shows the receiver. The mirror can show an object
 outside the main frustum. Track 15 D6 gives the reader the reflected primitive and how much of its
 colour reached that point. WATERS owns wet coverage and water weighting under D5.

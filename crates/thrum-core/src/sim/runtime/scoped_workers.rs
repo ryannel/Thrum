@@ -67,6 +67,7 @@ impl Mailbox {
                 .unwrap_or_else(PoisonError::into_inner);
             let job = state.pending.take().expect("notified job");
             drop(state);
+            crate::sim::frame_threads::starting();
             let panic = catch_unwind(AssertUnwindSafe(|| (job.run)(job.data))).err();
             let mut state = lock(&self.state);
             state.panic = panic;
@@ -154,7 +155,7 @@ impl Pool {
     }
 }
 
-pub(super) fn run<T: Send>(jobs: &mut [T], run: impl Fn(&mut T) + Send + Sync) {
+pub(in crate::sim) fn run<T: Send>(jobs: &mut [T], run: impl Fn(&mut T) + Send + Sync) {
     if jobs.len() < 2 * MIN_ROWS_PER_CHUNK {
         jobs.iter_mut().for_each(run);
     } else {

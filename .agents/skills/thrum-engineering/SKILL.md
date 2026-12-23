@@ -71,15 +71,13 @@ the matching section before you write code that does one of these jobs.
 **Writing a test.** [Patterns' Tests](references/patterns.md#tests) has the layout and GPU test admission.
 - Prove a behaviour on [the smallest world](references/patterns.md#the-smallest-world) that shows it, and test
   [logic on the CPU](references/patterns.md#logic-without-a-device). Open a device only for what a GPU alone can show.
-- `./dev check` runs no GPU tests. Run `./dev gpu-tests --changed` for the crates you touch, and
-  `./dev gpu-tests -p <package>` before you push a rendering change.
-  A change to a shared render or GPU crate also runs `./dev gpu-tests --short` (mapped in
-  `.config/shared-gpu-checks.tsv`).
-- A case that fails under load and passes alone moves to the main tier until it is fixed. A case that also fails alone
-  needs diagnosis.
+- `./dev quick` runs a new CPU test with nothing to register. It opens no GPU, and neither does `./dev check`: run
+  `./dev gpu-tests --changed` before you push a rendering change, and `./dev gpu-tests --short` after a change to a
+  shared render or GPU crate.
+- A case that fails under load and passes alone is too slow or waits on the clock: make it smaller.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
-- A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test). Add one only when nothing smaller shows the fault.
+- A full-size or long run is [a long test](references/patterns.md#a-long-test). Add one only when nothing smaller shows the fault.
 - When [starting child programs](references/patterns.md#starting-child-programs), pass a new script to an already-scanned interpreter or symlink/hard-link to a tracked or once-warmed executable; never write or copy a per-test executable to run directly.
 
 | Job | Adopted shape | Reference |
@@ -126,7 +124,7 @@ only what changed, and doesn't read back from the GPU to make progress.
 `=version`. Look for a proven crate before building a general subsystem; build your own where a specialised path is
 the point and can show its win.
 
-**Done.** A code change is done when `./dev check` passes; documentation-only work uses `./dev check-docs`. Claims
+**Done.** Work with `./dev quick`. A code change is done when `./dev check` passes; documentation-only work uses `./dev check-docs`. Claims
 about devices, frame time or visuals come only from runs on the targets in `ORCHESTRATE.md`. Status is the
 capability's one-line row in `docs/design/maturity.json`, with implementation, correctness, visuals and device kept
 apart and `rests_on` naming what proved them; a landing edits it only when it changes what the row

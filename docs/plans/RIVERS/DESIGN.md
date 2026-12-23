@@ -5,12 +5,12 @@
 [the water system, `WATERS`](../WATERS/DESIGN.md) · [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C07, C08,
 C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water.
 [The module list's brief](../ARCHITECTURE.md#rivers-and-puddles) and
-[what `WATERS` leaves to this module](../WATERS/DESIGN.md#what-the-later-modules-build-on) are where this design
+[what `WATERS` leaves to this module](../WATERS/DESIGN.md#the-shape) are where this design
 started. Where it differs from either, [the rulings](../ARCHITECTURE.md#seam-rulings-for-rivers) hold.
 
 ## The routed reach
 
-At the dock and on the banks, the [current water design](../WATERS/DESIGN.md#water-in-play-16-december-2026)
+At the dock and on the banks, the [current water design](../WATERS/DESIGN.md#the-system-as-it-runs)
 defines the shared fields and frame contract. This section supersedes the earlier assumption that
 only a manually selected flow or an imposed source level can change a spring-fed reach. The
 discharge samples still come from the steady solver. The game can now supply a volume every tick.
@@ -33,7 +33,7 @@ The browser reads a prepared product. There is no per-frame iteration to steady 
 
 The Alder scene builds the wind spectrum at its own 24 m fetch. The chart supplies
 the independent current-driven bands. Turning off chart registration leaves that
-local wind field in place. The [surface lighting](../WATERS/DESIGN.md#wind-and-light-on-the-walks)
+local wind field in place. The [surface lighting](../WATERS/DESIGN.md#the-surface-and-the-frame-contract)
 carries the short slopes with the flow and filters them over the pixel footprint.
 
 ### Storage, inflow and recession
@@ -158,7 +158,7 @@ words, at the display's full refresh.
 | **R4** Foam where the flow breaks: white below a ledge, behind a rock and down a steep chute, trailing downstream in streaks that thin and vanish; none on a glide or a pool but what drifts in | Head lost from none to a metre in a step; the same water type as the lake; calm to gale | Foam painted where the artist saw rapids, or foam from the surface's present shape. Rejected by a trail that outlives a source turned off, and by a rock moved in the ground, whose foam must move with it |
 | **R5** Water gathers and turns over the rock, tears into accelerating masses of white water and throws spray above a churning pool. The [waterfall inspection](#waterfall-inspection) sets the island's look. | Falls of 0.75 m to 12 m, 0.005 to 1 m²/s per metre of lip, through the receiving level's range. Island views from 2 m to 200 m. | A transparent wall carrying evenly spaced bright lines, or a flat stripe where it hits the pool. Both were visible in the 28 November review. |
 | **R6** A river answers its source: raise the lake and its outlet runs deeper, wider and faster, the fall thickens and the foam grows; lower it and the river thins | The source's level through its declared range; a spring's flow through the range the game declares | One prepared flow with the level added. Rejected by discharge at two lake levels against the outlet's own sill, and by a waterline that must move up the bank |
-| **R7** One water: the river has the lake's light, foam, query, mirror and view from beneath, and no seam where it leaves the lake, lands below a fall or meets the sea | The joins of [WP6](../WATERS/DESIGN.md#cues), with a solved chart; a swell at the mouth; dawn to night; a gorge in shadow | A river drawn by its own shader. Rejected by the surface either side of each join, and by a fall in a gorge's shadow, which the Sun must not light |
+| **R7** One water: the river has the lake's light, foam, query, mirror and view from beneath, and no seam where it leaves the lake, lands below a fall or meets the sea | The joins of WP6, with a solved chart; a swell at the mouth; dawn to night; a gorge in shadow | A river drawn by its own shader. Rejected by the surface either side of each join, and by a fall in a gorge's shadow, which the Sun must not light |
 | **R8** Rings on running water: a stone dropped in a pool sends rings that stay with the pool's water, beside a riffle that runs | A pool at 0.2 m/s beside a riffle at 1.5 m/s in one window, with rings on both at once | Rings carried at one speed for the whole window. Rejected by the centre of each set of rings after five seconds |
 
 ## Research and selection
@@ -203,7 +203,7 @@ The original river study follows. The WP6 decision after the 29 November trials 
 - **The older Thrum designs.** The dynamics design
   holds two results kept here: a sheet's thickness is its discharge over its speed, and a steady fall on a
   steady pool presses steadily and raises no ring each tick. Its cohorts, ancestry and work ledger are not
-  selected, for [the reasons `WATERS` gives](../WATERS/DESIGN.md#judged-from-first-principles).
+  selected, for [the reasons `WATERS` gives](../WATERS/DESIGN.md#the-decisions-that-bind).
 - **Not read:** the Far Cry 5 water talk (no slides found), any account of Red Dead Redemption 2's or
   Ghost of Tsushima's falls, Peytavie et al. 2019 beyond its abstract, and measurements of a fall's breakup.
   A search for river or waterfall talks at GDC and SIGGRAPH in 2023 to 2026 found none beyond those above.
@@ -700,7 +700,7 @@ Retain resolved short slopes in the shallows and the quieter pool through the tw
 gains and footprint filtering. Keep wave energy shared with queries. Use the existing two layers
 and fetches. A uniform roughness increase hides both the direction and the bank.
 
-Use the [same replay as WATERS](../WATERS/DESIGN.md#river-bend-mirrors-wp49).
+Use the [same replay as WATERS](../WATERS/DESIGN.md#mirror-views-scenery-the-camera-cannot-see).
 Judge the first four seconds of the Godot clip for the shifting bright centre between dark
 banks, the Thrum still for the rejected smooth image and Red Dead Redemption 2 for running water.
 The prototype's wind is art-directed. For WATERS WP49 and RIVERS WP17, retain player-speed
@@ -1417,7 +1417,7 @@ Estimates, unmeasured.
 | Plunges | Tick | A record and a birth for each segment | Negligible |
 | The current ladder | Tick, for each region whose currents differ | One more transform back for each carriage current beyond the first at each ladder depth, inside the profile's 16 solves a level; choosing the currents is CPU work when regions are labelled | Up to four times a still region's step where a pool and a riffle share a window; nothing on still water or a uniform current. WP6.8 records it |
 
-Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#cost-account): `scripts/water_cost.py`, with scenes this
+Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#checks): `scripts/water_cost.py`, with scenes this
 module adds, and `scripts/river_cost.py` for the solve. Shared-load timings are tripwires. The owner
 requires a clean matched comparison for WP6.8 against the whole-frame interval below.
 
@@ -1536,7 +1536,7 @@ with their verdicts. A failed budget or geometry limit ends the candidate unmerg
 
 ## Proof and builder handoff
 
-[`WATERS`' handoff](../WATERS/DESIGN.md#proof-and-builder-handoff) holds here word for word: targets, capture,
+[`WATERS`' handoff](../WATERS/DESIGN.md#checks) holds here word for word: targets, capture,
 cost records, looks, the `gpu` lock, exact baselines, tests that hold no game content, Broadsides and
 dependencies. In addition:
 
@@ -1845,7 +1845,7 @@ own coverage, so that an empty gather contributes nothing. Hits fade toward the 
 made them, so nothing switches at the screen's edge. Which gathered texels stand in for the unseen bed, and
 how the weight falls off, are the builder's, judged by WP14.2's dives. No new pass, target or view is added:
 the gather is already whole-screen while the lens is admitted, and the cost stays within
-[`WATERS`' under-water row](../WATERS/DESIGN.md#cost-account).
+[`WATERS`' under-water row](../WATERS/DESIGN.md#checks).
 
 The [lens cut](../../../crates/thrum-water/src/underwater/bed.wgsl) pools 128 points in each
 third of the lower view. A single blade of grass crossing the old six samples could turn the

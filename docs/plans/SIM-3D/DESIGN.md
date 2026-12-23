@@ -4,7 +4,7 @@
 and [its second design review](../../../.orchestrate/evidence/SIM-3D/design-review.md).
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md). C01, C02,
 C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md), [the rules profile](../SIM-2D/DESIGN.md#mechanisms) and
-[what the game SDK asks](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character) govern.
+[what the game SDK asks](../GAME-SDK/DESIGN.md#3d-scenes) govern.
 
 ## The request
 
@@ -31,7 +31,7 @@ ground is, and they move a character over hills, steps and solid models. Every d
 from the same inputs gets the same answers, bit for bit, so a match shares its world by input alone and a
 player's own character can be run ahead against the ground it stands on.
 
-**Consumer.** The game SDK, in [`GAME-SDK` WP16 and WP17](../GAME-SDK/DESIGN.md#the-work-packages): its
+**Consumer.** The game SDK, in `GAME-SDK` WP16 and WP17: its
 `Space3d` is this module's collider index, one for each layer, its `Level3d` is this module's fixed collision,
 and its `move_shape` is this module's kinematic move. Every 3D game reaches the module through the SDK.
 
@@ -188,7 +188,7 @@ of zero area keep their miss rule.
 
 **What touching means, here and in the SDK.** Two shapes *touch* where the gap between them, or the depth of
 one in the other, is no more than **the contact tolerance**, one constant of the rule set. That is
-[the SDK's meaning](../GAME-SDK/DESIGN.md#7-space-and-the-level) word for word, and the distance and depth
+the SDK's meaning word for word, and the distance and depth
 tests are how either side measures it. Write **T** for the measured contact tolerance, 1/64 of a world
 unit. For separation greater than T the pair is apart. For penetration deeper than T it overlaps at distance
 zero. Within T of geometric tangency the nonnegative reported gap may be zero or positive, within T of the
@@ -793,7 +793,7 @@ Six things in this design are the SDK's to read when WP16 gets its items:
   from the leg's length over its time, as on a slide, and the SDK divides by no leg's time that is nothing.
   The crossing of a climbed step takes less of the tick than its motion alone would give, because the rise
   and the descent share its time, and the last leg before a snap likewise. A slide and a stop keep the times
-  [section 7 of the SDK's design](../GAME-SDK/DESIGN.md#7-space-and-the-level) works through.
+  section 7 of the SDK's design works through.
 - A path box for the index of colliders that moved is widened by the tolerance and then cut back to the query
   domain, for the boxes built and for the box asked with.
 - A ray's hit takes its `depth` from the depth test, asked with a sphere of no radius at the ray's start.

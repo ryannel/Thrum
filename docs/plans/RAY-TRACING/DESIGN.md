@@ -40,7 +40,7 @@ The owner, 12 December 2026, as the lead's task gives it: "Ray-traced reflection
 under the same quality-settings rule", where the rule is "Never delete meaningful quality because it is
 expensive: keep it as a setting more powerful machines can enable." This reverses
 [decisions 23 and 31](../ARCHITECTURE.md#owner-decisions), which kept rays to shadows and occlusion. Water
-makes the reflected ray and uses the answer ([its design](../WATERS/DESIGN.md#reflection-by-ray-wp39)); this
+makes the reflected ray and uses the answer; this
 module says what the ray sees.
 
 Mesh shaders are [MESH-SHADING](../MESH-SHADING/DESIGN.md). This design is ray tracing.
@@ -581,7 +581,7 @@ absent the value is 1.
 [decision 34](../ARCHITECTURE.md#owner-decisions) on 27 November 2026: "Yes, add screen-space ambient
 occlusion to the default path". The request, its resolution to one method, the fragment's read and the
 application described here pass to `ATMOSPHERE`
-([its design](../ATMOSPHERE/DESIGN.md#ambient-occlusion-on-the-default-path-wp14)), which adds a screen-space
+([its design](../ATMOSPHERE/DESIGN.md#ambient-occlusion)), which adds a screen-space
 method for every recipe. This module keeps the rays, the filter and the channel. A scene resolves to one
 method: where it asked for traced and rays run, it traces as described here and records no screen-space
 pass, so traced occlusion replaces the screen-space method and never multiplies it.

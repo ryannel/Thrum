@@ -779,7 +779,7 @@ for rigid placements, `SkinnedPlacement`s via `ResidentSkin` / `Pipelines::bind_
 WP7's `DrawResidency.sampled_textures`). When `occlusion_texture` is present on a placement,
 `material_record` sets bit 0 of `MaterialRecord.flags[0]` (`(material.flags.x & 1u) != 0u`,
 marking an occlusion-only `orm_textures` binding where only `orm.r` carries occlusion; `0` when
-absent), which [`ATMOSPHERE`'s forward light step](../ATMOSPHERE/DESIGN.md#cooked-surface-material-occlusion-seam)
+absent), which [`ATMOSPHERE`'s forward light step](../ATMOSPHERE/DESIGN.md#ambient-occlusion)
 (`material_lighting.wgsl` and `wetness.rs`) uses to replace `orm.gb` with `vec2(1.0)` so
 `roughness` (`material.surface.y`), `metalness` (`material.surface.z`), direct Sun and local
 lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, hooked, skinned and
@@ -880,7 +880,7 @@ Requesting counts or allocations alone never triggers four-target identity rende
 
 ## Editing a layered material (WP11)
 
-Track 15 M1 follows WP4 (and transitively CONTENT-LOOP WP23), WP5 and [GAME-SDK WP76](../GAME-SDK/DESIGN.md#inspect-replay-and-change-an-external-scene)
+Track 15 M1 follows WP4 (and transitively CONTENT-LOOP WP23), WP5 and GAME-SDK WP76
 on Mac Metal and hardware Chrome WebGPU across `Indirect` and `Direct`, adding no new public `thrum` SDK
 spellings ([track 15 interface rule](../ARCHITECTURE.md#left-for-a-later-planner-track-15)). Before freezing the
 `thrum-asset-gpu` layered-material interface, try typed parameter schemas and per-placement overrides in two

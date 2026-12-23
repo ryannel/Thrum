@@ -232,7 +232,7 @@ contract's text changes.
 ## Proof and builder handoff
 
 Register the crate in `.config/architecture.toml`. Add commands and MCP tools only in this module's folder,
-through [the command table](../GAME-SDK/DESIGN.md#the-tools-command-table-wp119). Change no recording,
+through [the command table](../GAME-SDK/DESIGN.md#the-tool). Change no recording,
 save or trace format. Write each landing's ledger line by
 [the five rules](../../design/MATURITY.md#what-a-landing-writes).
 

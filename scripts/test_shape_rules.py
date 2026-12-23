@@ -65,6 +65,7 @@ pub fn open_device() {}
     def test_tidy_drops_the_rows_of_cpu_tests(self):
         older = ("engine::it\tparse\tcpu\tworkspace\tcrates/engine/tests/it.rs\n"
                  "engine::it\tpublication\tdevice\tworkspace\tcrates/engine/tests/it.rs\n"
+                 "engine::it\tcapture\tdevice\ttarget:script/cost.py\tcrates/engine/tests/it.rs\n"
                  "engine\topen\tworkspace\n"
                  "engine::it\tpublication\tfeature:engine:trace\n")
         rows = [line for line in shapes.device_tests.tidied(older).splitlines() if not line.startswith("#")]
@@ -656,12 +657,15 @@ slow-timeout = { period = "10s" }
         self.assertIn("string-errors", errors)
 
     def test_the_pattern_entries_exist_and_name_their_rules(self):
-        patterns = (Path(shapes.ROOT) / shapes.PATTERNS).read_text()
-        for rule in ("limit-exempt", "test-binary", "device-tests", "layering"):
-            section = shapes.RULES[rule][1]
-            self.assertIn(f'<a id="{section}"></a>', patterns)
-            entry = patterns.split(f'<a id="{section}"></a>', 1)[1].split("<a id=", 1)[0]
-            self.assertIn(f"`{rule}`", entry, rule)
+        sections, name = {}, None
+        for line in (Path(shapes.ROOT) / shapes.PATTERNS).read_text().splitlines():
+            if line.startswith("## "):
+                name = line[3:].lower().replace(" ", "-")
+            elif line.startswith("<a id="):
+                name = line.split('"')[1]
+            sections[name] = sections.get(name, "") + line
+        for rule, (_, section, _) in shapes.RULES.items():
+            self.assertIn(f"`{rule}`", sections.get(section, ""), rule)
 
 
 if __name__ == "__main__":

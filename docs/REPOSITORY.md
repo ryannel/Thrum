@@ -10,9 +10,8 @@
 | `scripts/` | Small repository/document validation tools |
 | `.config/architecture.toml` | Registered workspace packages and allowed dependency edges |
 | `.agents/skills/` | Focused engine-design and repository workflows |
-| `docs/plans/` | The vision, the roadmap, the map of where things live, and a folder for each module with its design. The `DONE.json` files belong to the queue that closed on 23 December 2026 and are frozen, because repository checks read them |
+| `docs/plans/` | The vision, the roadmap, the map of where things live, and a folder for each module with its design. |
 | `docs/design/` | Contracts, accepted decisions, specifications and the maturity ledger |
-| `docs/evidence/` | Frozen: the merge refuses a new or changed file here. It holds the last records a script still reads until they move to fixtures, and copies `evidence_store.py restore` writes, which Git ignores. Run records and reviews go in the working folder, `.orchestrate/evidence/<MODULE>/` |
 | `docs/asset-tools/` | Context for agents that make assets: what the AI asset tools can do and where they fall short, with the research behind it. Read when making assets; not a method or a gate |
 | `docs/provenance/` | Import origins and historical context, not working dependencies, and each module's record of what it copied or translated, from where and under what licence, as `<MODULE>.md` |
 | `tmp/<task>/` | Ignored, owned disposable work with a bounded lifetime |

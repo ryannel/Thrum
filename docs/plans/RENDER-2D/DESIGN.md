@@ -102,8 +102,8 @@ Unity, Unreal and Bevy do.
 | Which lamps are lit, and what light means in play | A script | A script | A blueprint | The game | **Game.** No engine answers a rule that asks how bright a place is. A rule that needs it reads its own lights and measures the distance; what is drawn is for show |
 | Shadows cast by walls, sprites lit by a normal map, a light that reaches only named layers (a "light mask") | `LightOccluder2D`, normal maps, light masks | `ShadowCaster2D`, normal maps, target sorting layers | Through its 3D lights | None | **Engine, and not planned now.** The game asked for none of them: falloff and an ambient level light its night. Each is an addition to mechanism 10's light buffer, designed here when a game asks |
 | Blend modes beyond alpha and additive | `CanvasItemMaterial` blend modes | A shader's blend state | A material's blend mode | A custom material | **Engine, and not planned now.** The game wanted multiply so it could cut darkness by hand, which ambient light now does. Additive, which the pass has had since WP1, gets its SDK call in WP13 |
-| A shader or a colour grade over the whole screen (the title of entry 4) | A full-screen `ColorRect` with a shader | Renderer features and volumes | Post-process materials | A post-process node, written by hand | **Engine, and not planned now.** Lights, [the fade](../GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101) and shader values cover what the game reported. A stage over the whole picture is designed here when a game shows what it cannot reach without one |
-| More than seven sheets (entry 1) | No count | Sprite Atlas packs sprites into shared pages | No count | No count | **Engine.** [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) packs a game's sheets into shared products, so the eight slots of [mechanism 5](#5-one-pass-one-draw) stay and no longer count a game's images |
+| A shader or a colour grade over the whole screen (the title of entry 4) | A full-screen `ColorRect` with a shader | Renderer features and volumes | Post-process materials | A post-process node, written by hand | **Engine, and not planned now.** Lights, the fade and shader values cover what the game reported. A stage over the whole picture is designed here when a game shows what it cannot reach without one |
+| More than seven sheets (entry 1) | No count | Sprite Atlas packs sprites into shared pages | No count | No count | **Engine.** [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#content-art-and-levels) packs a game's sheets into shared products, so the eight slots of [mechanism 5](#5-one-pass-one-draw) stay and no longer count a game's images |
 
 <a id="what-the-three-demo-games-asked-for-wp16-and-wp17"></a>
 
@@ -168,7 +168,7 @@ R34 within one layer, R36), which is `GAME-SDK`'s to plan. An iOS app for a seco
 Any change to the 3D scene's output.
 
 Off-screen rows are still the GPU's to clip, but a level's tiles no longer arrive as rows of the whole
-level: from [`GAME-SDK` WP56](../GAME-SDK/DESIGN.md#a-level-draws-every-tile-it-has-within-a-limit-the-scene-sets-wp56)
+level: from `GAME-SDK` WP56
 the SDK gives each picture frame rows for the cells in view.
 
 **Words used here.** A **scene kind** is 2D or 3D. A **sheet** is a set of sprite images cooked together: its
@@ -518,7 +518,7 @@ never change when a sheet arrives, changes or leaves.
 The eight count sheet products, not a game's images. A game written on the SDK had one product for each
 image, so it could hold seven beside the SDK's own, and its eighth stopped it at startup
 ([what the story-led game asked for](#what-the-story-led-game-asked-for)). From `GAME-SDK` WP100 the SDK's
-cook [packs a game's sheets](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) of one kind and density
+cook [packs a game's sheets](../GAME-SDK/DESIGN.md#content-art-and-levels) of one kind and density
 into one product, which the source form of [mechanism 8](#8-sheets) already allows: many images, each with
 its own grid. So the count, the pass and its layouts stay as they are, and a lit scene has room for
 [its ninth texture](#10-light-and-darkness).
@@ -718,7 +718,7 @@ product exists. An embedded sheet is rebuilt from its retained bytes after devic
 ### 9. What a game reaches through the SDK
 
 A game maker never names a sprite row. They write against `thrum`, the SDK's crate, and
-[its design](../GAME-SDK/DESIGN.md#9-frame-functions-looks-and-the-interface) already says how a screen changes
+[its design](../GAME-SDK/DESIGN.md#input-and-the-screen) already says how a screen changes
 what it shows: a frame function dresses a look through `Shown<L>` and draws through `Draw2d`, for one picture,
 and can never change the world. The sprite essentials are more words on those two and on `Color`. They add no
 frame parameter, no look and no second way to draw.
@@ -859,7 +859,7 @@ history, so a discarded frame has nothing to roll back. A lit scene binds nine t
 the eight sheet slots and the buffer, inside WebGPU's default of sixteen.
 
 **What a game writes.** `GAME-SDK`'s design is the authority for the names, as for the sprite calls, and
-[its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets) carries them from
+[its reference](../../sdk/README.md) carries them from
 19 December 2026. Each kind of state keeps one owner:
 
 | State | The call | Owner | Lasts |
@@ -888,7 +888,7 @@ that declares no lighting submits the same bytes as before.
 
 ### 11. Values a game gives its shader
 
-[The sprite shader](../GAME-SDK/DESIGN.md#an-agents-change-and-see-loop-wp90-with-wp30-and-wp93) is one
+The sprite shader is one
 WGSL function of the game's, `shade_sprite`, which `GAME-SDK` WP90 added to this module's pass under
 [ruling 19 of track 8](../ARCHITECTURE.md#seam-rulings-for-track-8). It could read a sprite's colour, its
 place on the sprite, its tint and its place in the world, and nothing the game knows. Two additions.

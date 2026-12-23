@@ -27,13 +27,13 @@ earlier `THRUM-ALIGNMENT` mapping of the TypeScript lake lab is superseded.
 
 ## The sea
 
-This record adds a named `E1.water` profile. It sits beside the [prescribed sea](../PLAY-ENVIRONMENT-SPEC.md#e1-analytic-sea-and-shallow-river),
+This record adds a named `E1.water` profile. It sits beside the earlier prescribed sea,
 and does not replace it or WATER.md's inland designs.
 
 The [water decision](E1-GPU-WATER.md) owns where water runs, body forces, replay and multiplayer sharing. In short:
 all water simulation runs on the GPU, the network carries causes rather than water state, and water needs no exact
 replay. [WATERS' design](../../plans/WATERS/DESIGN.md) owns the methods, and [SEA's](../../plans/SEA/DESIGN.md) the wave
-field's, with [the verdict on each choice](../../plans/WATERS/DESIGN.md#judged-from-first-principles) this record
+field's, with [the verdict on each choice](../../plans/WATERS/DESIGN.md#the-decisions-that-bind) this record
 used to make:
 
 * **Authority.** The GPU sea is the authority: analytic long waves (at most 192 components, wavelength at least
@@ -68,7 +68,7 @@ used to make:
 This record selects a weather-driven volumetric sky as the visible `E1.clouds` provider. ENVIRONMENT.md's projected optical-depth field stays as the meaning of cloud shade, and is what a scene with shade alone builds.
 
 [CLOUDS' design](../../plans/CLOUDS/DESIGN.md) owns the methods, with
-[the verdict on each choice](../../plans/CLOUDS/DESIGN.md#judged-from-first-principles) this record used to make:
+[the reason for each choice](../../plans/CLOUDS/DESIGN.md#decisions-that-bind) this record used to make:
 
 * **One medium, not two paths.** Broadsides built a procedural sky and a baked library and meant to offer each, and a hybrid, as sky types. Thrum has one density in m⁻¹ that every consumer reads and one light. Convective cells, a layered deck and shapes cooked from density volumes are sources of that one field, and which a sky has is the game's data: weather alone, shapes alone or both run the same code. G5 cooks the volumes as content-addressed products: KTX2 BC4 on desktop, R8 or EAC slices on iPhone, and R8 for the portable recipe.
 * **Authority.** The E1 cloud source is a deterministic weather field: a function of seed, parameters, integrated wind travel and weather time, with any shapes the game directs. Its outputs are coverage, type, base, top, age and column optical depth `τ`. A CPU evaluator answers point queries headless. A test asserts the GPU weather map matches it within a measured tolerance. Wind travel is integrated per tick, never computed as mean wind × absolute time, and is shown at the display's time each frame. Rain and precipitation would derive from this field.

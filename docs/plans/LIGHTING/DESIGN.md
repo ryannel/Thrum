@@ -113,7 +113,7 @@ set:
   selects it.
 
 Each resolves through one function before any candidate allocates, as
-[ambient occlusion does](../ATMOSPHERE/DESIGN.md#ambient-occlusion-on-the-default-path-wp14). `Screen` resolves on every recipe and device.
+[ambient occlusion does](../ATMOSPHERE/DESIGN.md#ambient-occlusion). `Screen` resolves on every recipe and device.
 `Probes` resolves to the probe volume where a ray provider is admitted for the scene (hardware ray queries as
 [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8) is admitted, or the compute tracer from
 `RAY-TRACING` WP11), and otherwise to `Screen` with the admission's reason. `Probes` includes the screen-space
@@ -160,7 +160,7 @@ the sky's diffuse light, and the hit returns the bytes it returned.
 Since `33d0b7320` on `main` (20 December 2026, by the Codex session working on water, air and weather) every
 opaque receiver is shaded through `opaque_radiance`, the water example's hull, dock and shore among them, and
 that function evaluates the environment once
-([`ATMOSPHERE`'s rule](../ATMOSPHERE/DESIGN.md#one-environment-evaluation-per-opaque-receiver)). A scene with no
+([`ATMOSPHERE`'s rule](../ATMOSPHERE/DESIGN.md#ambient-occlusion)). A scene with no
 ambient occlusion calls `indirect_radiance`. A scene with screen-space or traced occlusion calls
 `ambient_indirect`, which returns `AmbientResponse { indirect, loss }`:
 
@@ -226,7 +226,7 @@ as it reads occlusion.
   the reach on 20 December 2026: about 40 pixels of tinted floor at a red wall's foot from 5 m, the same at a
   reach of 1 m and 2 m.
 - **What it reads** is the frame's scene colour after opaque geometry, in the storage scale it was written
-  with. A history sample rescales by the ratio of storage scales or resets (RENDER-SPEC section 4).
+  with. A history sample rescales by the ratio of storage scales or resets ([C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4)).
 - **What it cannot see** it does not answer: a blocker off screen, behind another surface or beyond the reach
   contributes occlusion as today, if any, and no colour. That is the level `Screen` is, and why `Probes` exists.
 
@@ -248,7 +248,7 @@ hit, which is this volume from the last update. A miss returns the sky's radianc
 the scene's ground colour below the horizon. It never returns the environment's diffuse product, which is
 already averaged over a hemisphere and which the probe would average again. Every ray provider returns the
 same light for a miss. `raytrace/batch.wgsl` returns the diffuse product today, and [`ATMOSPHERE`
-WP33](../ATMOSPHERE/DESIGN.md#the-ground-below-the-horizon-and-ordinary-air-wp33) changes it. A probe blends
+WP33](../ATMOSPHERE/DESIGN.md#the-ground-below-the-horizon) changes it. A probe blends
 the new rays into what it holds, faster when what it sees has changed. So light bounces once more each update
 with no second mechanism, a change in the Sun or the weather arrives over a few frames, and a probe inside a
 closed room converges to dark.

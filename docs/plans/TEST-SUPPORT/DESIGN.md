@@ -260,7 +260,7 @@ reads the engineering skill. So the skill carries the habits, and the settings s
   about forty words from its 1,657. `AGENTS.md` and `CLAUDE.md` get nothing.
 - **The entries.** The Tests section of the patterns reference gains one entry for each line, under fixed
   anchors, because `GATE-TIME` WP12's rule messages link to them: `the-smallest-world`, `logic-without-a-device`,
-  `simulated-time`, `an-existing-test-binary` and `a-main-tier-test`. An entry says what to write, with the call
+  `simulated-time`, `an-existing-test-binary` and `a-long-test`. An entry says what to write, with the call
   or command to copy, and what a builder does when the habit cannot hold. For a full-size or long run that is: it
   needs a done-when item that says what only it can show, so a builder with none writes the proposal in its
   module's log for a planner. The entries state no limit of their own. The ten-second bound, the tiers and the
@@ -431,14 +431,11 @@ in `wgsl_records`. The fix addresses the measured dominant costs under three con
 - **Processor time first, bounded and declared threads second.** Cutting redundant CPU work comes first, because
   under 105-thread load extra threads contend for the same 14 cores. `wgsl_single_declaration` validates no
   function bodies, so `bound_records_have_one_declaration` runs single-threaded (`W = 1`, with no
-  `threads-required` or `--thrum-merge-weight` override in `.config/nextest.toml`) within 2.0 s of user-and-system
+  `threads-required` override in `.config/nextest.toml`) within 2.0 s of user-and-system
   processor time. `wgsl_records` must still parse and validate every distinct whole composed shader with Naga's
   `Validator`; if, after removing redundant work, `all_production_buffer_structs_match_rust_records` uses a worker
   pool (`W > 1`), bound it to a fixed width `W <= 4` (never `available_parallelism()`) and declare matching
-  `threads-required = W` in `profile.default` and `--thrum-merge-weight=W` in `profile.merge-first` and
-  `profile.merge-rerun` of `.config/nextest.toml` (in identical rule order, as `scripts/test_merge_verify.py`
-  enforces), keeping processor time per declared thread at or below 2.5 s (at most a quarter of the merge retry's
-  10.0 s per-thread bound) and total processor time across threads at or below 8.0 s.
+  `threads-required = W` in `.config/nextest.toml`, keeping processor time per declared thread at or below 2.5 s  and total processor time across threads at or below 8.0 s.
 
 ## Interfaces
 
@@ -451,7 +448,7 @@ in `wgsl_records`. The fix addresses the measured dominant costs under three con
 | The kit: readback, the prologue, the wait, scratch folders, the PPM writer and the counting allocator type; the record reflection check through the `render` feature | Every GPU test under `crates/` and in the kit scenes |
 | The rules `test-readback` and `test-deadline`, each a count that can only fall | Every builder who writes a GPU test: read back and wait through the kit |
 | The small target, `thrum_test_support::target`: a colour target, and a depth target where asked, at the kit's one small size, with the size as a constant | Every new GPU test that draws, and `GATE-TIME` WP9 and WP3 where they shrink a target |
-| The block on writing a test in the engineering skill, and the five pattern entries under the anchors `the-smallest-world`, `logic-without-a-device`, `simulated-time`, `an-existing-test-binary` and `a-main-tier-test` | Every builder who writes a test. `GATE-TIME` WP12, whose rule messages link to the entries and which adds each rule's name to its entry |
+| The block on writing a test in the engineering skill, and the five pattern entries under the anchors `the-smallest-world`, `logic-without-a-device`, `simulated-time`, `an-existing-test-binary` and `a-long-test` | Every builder who writes a test. `GATE-TIME` WP12, whose rule messages link to the entries and which adds each rule's name to its entry |
 | The cross-target type-check, `scripts/check_cross_target.sh`, and the main-branch check `cross-target` that runs it. From WP9 it also lints the iPhone build and the game's shipped Mac feature set, warnings denied ([mechanism 7a](#shipped-configurations)) | Every module that writes a test: a change that breaks the Linux or Windows build of one is its module's to fix. From WP9, every module with code under an iPhone condition or under `cfg(not(feature = "creation-counters"))`: a break there is found on main and is its module's to fix. `GATE-TIME`, which owns the tiers, names the check with the main tier's others |
 
 ## Files each work package touches

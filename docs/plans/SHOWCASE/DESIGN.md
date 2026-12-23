@@ -639,7 +639,7 @@ Chrome at all six stops, so Chrome gets no inspection of its own here; `ATMOSPHE
 motion. Culling is the exception to "by eye": an object wrongly hidden as it clears the new lip would vanish
 alike on both targets and from both baselines, so it is proved by equality with Direct. While the terrain is
 open the builder looks at the six stops for any other entry of
-[`ATMOSPHERE`'s list](../ATMOSPHERE/DESIGN.md#closing-g3s) whose cause is the terrain's mesh, fixes it in the
+[`ATMOSPHERE`'s list](../ATMOSPHERE/DESIGN.md#known-limits) whose cause is the terrain's mesh, fixes it in the
 same regeneration, and records in the log the ones whose cause is not, for WP6. The bar is that module's: time
 of day as in Red Dead Redemption 2 or Horizon Forbidden West.
 

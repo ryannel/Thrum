@@ -15,7 +15,7 @@ python3 scripts/paired_timing.py time --walk forest --recipe apple-tile --first 
 ```
 
 The command builds both checkouts, cooks each one's content with its own cooker, and prints the report. It also takes
-the `gpu` lock for the turns when it runs under orchestrate, so don't wrap it in a lock yourself. Update the checkout of
+the `gpu` lock for the turns by itself, so don't wrap it in a lock yourself. Update the checkout of
 `main` with `git -C tmp/paired-timing/main checkout --detach origin/main`. Both checkouts must hold this command. The
 first forest run on a Mac restores its plants with Blender, which takes about three minutes and is then kept.
 

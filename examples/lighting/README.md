@@ -14,7 +14,7 @@ Run `python3 examples/lighting/generate_meshes.py` to regenerate the boxes and g
 ```sh
 cargo build --locked --offline --release -p lighting-scene -p thrum-cook
 target/release/thrum-cook cook examples/lighting/assets tmp/lighting/store
-python3 "$ORCHESTRATE_LOOP" lock gpu --worktree . -- env THRUM_ASSET_STORE=tmp/lighting/store \
+python3 scripts/device_lock.py gpu -- env THRUM_ASSET_STORE=tmp/lighting/store \
   THRUM_LIGHTING_INSPECT=tmp/lighting/run target/release/lighting-scene
 python3 examples/lighting/package_inspection.py tmp/lighting/run tmp/lighting/review
 ```

@@ -676,7 +676,7 @@ an untinted legacy mesh and independently swapped wind weights.
 On the close walk a change of Sun direction should pick out the opposite edges of bark furrows and
 mineral ridges. Two branches sharing one patch of colour should flex differently without opening a
 joint. Keep the WP1 Mount Shann bar for both. This extends the existing design after reading the
-[render rules](../../design/RENDER-SPEC.md), the cooker and the foliage draw at `bf79042d6`.
+[render rules](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-with-e1-and-v4), the cooker and the foliage draw at `bf79042d6`.
 
 ### From a project to a family
 

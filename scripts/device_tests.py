@@ -40,7 +40,8 @@ def test_names(text):
 def read_rows(text):
     """Each row as (line number, binary, case, [build]), and the numbers of rows of the older form.
 
-    The older form had five fields, `binary, case, cpu|device, builds, source`; a CPU row is dropped.
+    The older form had five fields, `binary, case, cpu|device, builds, source`; a CPU row is dropped, and
+    so is a `target:` build, which no run on this Mac held.
     """
     rows, older = [], []
     for number, line in enumerate(text.splitlines(), 1):
@@ -51,7 +52,10 @@ def read_rows(text):
             older.append(number)
             if fields[2] == "cpu":
                 continue
-            fields = [fields[0], fields[1], fields[3]]
+            builds = [build for build in fields[3].split(", ") if not build.startswith("target:")]
+            if not builds:
+                continue
+            fields = [fields[0], fields[1], ", ".join(builds)]
         if len(fields) != 3 or any(not field or field != field.strip() for field in fields):
             raise ValueError(f"{INVENTORY}:{number}: expected `binary ID, case, builds` between tabs")
         rows.append((number, fields[0], fields[1], fields[2].split(", ")))

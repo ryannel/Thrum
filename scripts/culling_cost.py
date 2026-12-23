@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Capture-off paired valley route costs. Run under agent_loop.py lock gpu."""
+"""Capture-off paired valley route costs. Run under scripts/device_lock.py gpu."""
 import argparse
 import json
 import os

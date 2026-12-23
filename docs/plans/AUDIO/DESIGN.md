@@ -6,7 +6,7 @@ On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track w
 On 13 December 2026 [a lost device is found again](#a-lost-device-is-found-again) was added to mechanism 10, as WP6, from the code review of 12 December (finding AU1-1).
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
-[the Game SDK's audio entry](../GAME-SDK/DESIGN.md#audio) is what the first consumer expects.
+[the Game SDK's audio entry](../../sdk/sound.md) is what the first consumer expects.
 
 ## The request
 
@@ -35,8 +35,8 @@ piece of music would never be in step. [Mechanism 13](#13-music-in-layers) is th
 waiting for one ([the module list](../ARCHITECTURE.md#off-the-v1-path-track-7)). It waits for no other module.
 `GAME-SDK` WP18 waits for [WP4 here](#the-work-packages).
 
-This design is not a blind study. Read for it: [the SDK's audio entry](../GAME-SDK/DESIGN.md#audio) and
-[its interface request](../GAME-SDK/DESIGN.md#interfaces); C11; the earlier family design
+This design is not a blind study. Read for it: [the SDK's audio entry](../../sdk/sound.md) and
+its interface request; C11; the earlier family design
 `docs/design/modules/AUDIO-UI.md`, which this design replaces for sound;
 `thrum-asset` and `thrum-cook` as built; `thrum-app`'s shells; the source of `cpal` 0.18.2; and
 [a planning probe](../../../.orchestrate/evidence/AUDIO/planning-probe.md) run on the Mac and in Chrome. The
@@ -645,7 +645,7 @@ their transitions on a beat, which stay [not built](#purpose-and-scope).
   turn down the wrong recording, and no rule of AUDIO's can know which place a caller's code means. A caller
   that wants the new list adds it as a track of its own. For the SDK a changed list is a change to its asset
   catalog, so it reaches a game only with a catalog built from it
-  ([its entry](../GAME-SDK/DESIGN.md#layers-and-saved-sounds)).
+  ([its entry](../../sdk/sound.md)).
 - **A rebuilt mix goes on from where the old one stopped.** The handle can rebuild a mix
   ([mechanism 2](#2-the-game-side-says-what-should-be-heard)), and in Chrome every output closed and opened
   again is one. For music, "where they stopped" in [mechanism 10](#10-sound-outputs) means all of this, for
