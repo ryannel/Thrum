@@ -1570,7 +1570,7 @@
     {
       "id": "WP24",
       "name": "Sky reflections on rough surfaces cost a fraction of what they did to keep current, and look the same from noon through twilight, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "Red Dead Redemption 2 and Horizon Forbidden West for sky light on glossy and rough surfaces from noon through twilight: a reflection that softens evenly with roughness, with no spots, grain, blocks or seams, and that follows the Sun without a step. The build with the old tap counts at the same pose, Sun and material is the control that shows what changed; it is not the bar.",
       "items": [
         {
@@ -1579,8 +1579,8 @@
           "target": "mac-metal",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --locked --offline -p thrum-render --features creation-counters --lib -E 'test(/atmosphere::reflection::tests::/) | test(/atmosphere::products::tests::reflection::/) | test(/chart_schedule/) | test(/chart_cadence_gpu/)' --no-tests=fail --test-threads 1",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP24/README.md: 32 of 32 on Metal at the final code (wp24-1.log). No tolerance widened; closed-form differences given.",
           "verdict": "",
           "review": ""
         },
@@ -1589,8 +1589,8 @@
           "statement": "On matched full refreshes of the valley, the seven reflection levels together, with any pass added to feed them charged to them, take less GPU time at the median than the old tap counts do, under a clear sky and under the sky overlay, in both run orders with identical diagnostics under comparable load. The passes that read the cube cost the same within repeat variation. Record: per-level and summed medians for both builds and both skies, the taps a texel takes at each level, and the count of matched refreshes.",
           "target": "mac-metal",
           "ask": "1. What did the seven levels cost before and after at the median, clear and overlaid, in each run order, and how many matched refreshes stand behind each figure? 2. Is every pass the new filter added counted in the after figure? 3. Do the reader passes show no rise beyond repeat variation? 4. Can both Mac recipes and Chrome restore the original filter at every cadence through the shipped quality control?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP24/README.md, cost/: 0.16 ms against 0.69-0.70 clear, 0.16-0.19 against 0.68-0.75 under cloud, 539 matched refreshes an arm, both orders; reader pass within repeat variation at low load.",
           "verdict": "",
           "review": ""
         },
@@ -1599,8 +1599,8 @@
           "statement": "On both Mac recipes the sky's reflection on glossy to fully rough surfaces reads as it did with the old tap counts, from noon through twilight, under cloud, and in motion. Record: T2 fixed captures of each view beside its control, and a T2 realtime take of the clock and the scrub.",
           "target": "mac-metal",
           "inspect": "Look at surfaces that reflect the sky across the roughness range, from glossy to fully rough, including one that reads level 6 alone: at noon; at the twilight stop with the bright horizon behind the camera's reflection; under the sky overlay with broken cloud; with the game clock running through twilight and through a time-of-day scrub; and the valley as a player sees it at the twilight stop. Compare each with the old-count control at the same pose. 1. Seen as a player sees it, at 1x and in motion, do the reflections pass as sky reflections in a shipped high-end game, and is the valley's look unchanged? 2. Does the reflected horizon soften evenly as roughness rises, with no separate spots, sparkle or grain along it? 3. Is every rough surface free of square blocks, cube-face edges and seams? 4. Is each surface as bright and as coloured as its control, with none visibly darker, brighter or more blurred? 5. With the clock running and through the scrub, does the reflection follow the Sun with no step, flash or level that lags the others? 6. Under the sky overlay, do cloud and clear sky both appear in the reflection where the control shows them?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP24/README.md, portable/, apple-tile/, valley/, motion.txt: stills and realtime takes on both recipes beside the original taps.",
           "verdict": "",
           "review": ""
         },
@@ -1609,8 +1609,8 @@
           "statement": "In hardware Chrome the sky's reflection on glossy to fully rough surfaces reads as it did with the old tap counts at the twilight stop and through the scrub. Record: T2 fixed captures beside their controls and a T2 realtime take of the scrub.",
           "target": "chrome-webgpu",
           "inspect": "Look at the same surfaces as WP24.3 in hardware Chrome, at the twilight stop and through the 1.5-degree-per-submission scrub, each beside its old-count control. 1. Seen at 1x and in motion, do the reflections pass as sky reflections in a shipped high-end game? 2. Does the reflected horizon soften evenly as roughness rises, with no spots, sparkle or grain? 3. Is every rough surface free of square blocks, cube-face edges and seams? 4. Through the scrub, does the level-6 surface follow the Sun with no step or flash beyond its control's?",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP24/README.md, chrome/: stills and the scrub in hardware Chrome beside the original taps.",
           "verdict": "",
           "review": ""
         },
@@ -1619,8 +1619,8 @@
           "statement": "A maker can select the original reflection counts, select the cheaper filter and restore the original counts on both targets. A change during a spread refresh leaves the encoding and source of each published level consistent. Guard: CPU round trip and partial refresh schedule.",
           "target": "mac-metal",
           "check": "python3 scripts/valley_cost.py guard reflection-quality",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/ATMOSPHERE/WP24/quality-guard.log: 3 of 3.",
           "verdict": "",
           "review": ""
         }
