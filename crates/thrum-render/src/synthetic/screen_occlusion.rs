@@ -154,6 +154,17 @@ struct BounceTarget {
     resolve: [wgpu::BindGroup; 2],
 }
 
+impl Target {
+    pub(super) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        for view in &self.history.values {
+            tally.texture("contact shading history", view.texture());
+        }
+        for view in self.bounce.iter().flat_map(|bounce| &bounce.history.values) {
+            tally.texture("bounced light history", view.texture());
+        }
+    }
+}
+
 impl Pipelines {
     pub(super) fn outputs(&self) -> Outputs {
         Outputs {

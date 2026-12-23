@@ -78,6 +78,10 @@ pub(crate) struct Noise {
 }
 
 impl Noise {
+    pub(crate) fn tally(&self, tally: &mut thrum_render::memory::MemoryTally) {
+        tally.texture("cloud noise", &self.texture);
+    }
+
     pub(crate) fn new(device: &DeviceSite, size: u32, label: &str) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),

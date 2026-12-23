@@ -1188,6 +1188,15 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// This is where a contribution commits what [`Self::encode_upload`] staged; the default
     /// has nothing to commit.
     fn submitted(&mut self, _history_advanced: bool) {}
+
+    /// GPU memory this contribution holds, under the name of what it draws, for a tool that asks
+    /// where memory went. The default says that it keeps no account.
+    fn memory(&self) -> Vec<crate::memory::MemoryHeld> {
+        vec![crate::memory::MemoryHeld::unknown(
+            std::any::type_name::<Self>(),
+            "this part of the scene keeps no account of its memory",
+        )]
+    }
 }
 
 pub(crate) struct ContributedHit {

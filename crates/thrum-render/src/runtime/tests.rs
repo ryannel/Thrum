@@ -3,6 +3,8 @@ mod creation_sites;
 #[cfg(not(target_arch = "wasm32"))]
 mod device;
 #[cfg(not(target_arch = "wasm32"))]
+mod leave_out;
+#[cfg(not(target_arch = "wasm32"))]
 mod simulate_draw;
 #[cfg(not(target_arch = "wasm32"))]
 mod submitted_capture;

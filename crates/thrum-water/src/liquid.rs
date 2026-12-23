@@ -150,6 +150,21 @@ impl<F> SceneContribution for Liquid<F>
 where
     F: FnMut(&ContributionFrame, f32, &mut Vec<Vertex>) + Send + 'static,
 {
+    fn pass_owners(
+        &self,
+        pass: thrum_render::timing::ContributedPass,
+    ) -> thrum_render::timing::PassOwners {
+        use thrum_render::timing::{ContributedPass, PassOwners};
+        match pass {
+            ContributedPass::Upload
+            | ContributedPass::Compute
+            | ContributedPass::Effect(_)
+            | ContributedPass::AfterOpaque(_) => PassOwners::system("water"),
+            // It draws in passes of its own, never in the scene's.
+            _ => PassOwners::none(),
+        }
+    }
+
     fn passes(&self) -> ContributionPasses {
         ContributionPasses {
             upload: true,

@@ -197,6 +197,7 @@ thrum-render	runtime::tests::device::view_history::m2_temporal_passes_preserve_n
 thrum-render	runtime::tests::device::web_frame_admission::web_frame_admission_releases_completed_targets_and_refuses_stale_completions	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::invalid_lighting_retains_upload_work_after_cpu_scene_mutation	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::lagging_or_replayed_publication_is_shed_before_camera_scene_mutation_or_submission	feature:thrum-render:creation-counters, workspace
+thrum-render	runtime::tests::leave_out::a_shadowed_pixel_is_lit_with_the_shadow_left_out_and_dark_again_after	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::refused_policy_keeps_changed_rows_pending_for_a_same_source_retry	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::simulate_draw::overlay::simulate_draw_gpu_refreshes_registered_sky_overlay_only_when_written	feature:thrum-render:creation-counters, workspace
 thrum-render	runtime::tests::simulate_draw::simulate_draw_gpu_orders_clears_blends_and_retains_each_layer	feature:thrum-render:creation-counters, workspace

@@ -204,6 +204,15 @@ fn level_groups(
 }
 
 impl WeatherMap {
+    pub(crate) fn tally(&self, tally: &mut thrum_render::memory::MemoryTally) {
+        for texture in &self.textures {
+            tally.texture("weather map", texture);
+        }
+        for buffer in self.column_cache.iter().chain(&self.puff_sources) {
+            tally.buffer("weather map", buffer);
+        }
+    }
+
     pub(crate) fn set_maximum_age(&mut self, age: f64) {
         self.profile.maximum_age = age;
     }

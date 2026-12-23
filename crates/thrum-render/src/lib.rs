@@ -40,6 +40,7 @@ mod live_pipeline;
 #[cfg(live_shaders)]
 pub mod live_shaders;
 pub mod look;
+pub mod memory;
 mod pass_key;
 pub mod present;
 mod records;

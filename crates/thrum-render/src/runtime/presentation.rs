@@ -64,6 +64,7 @@ pub(super) fn encode_surface_pass(
     encoder: &mut wgpu::CommandEncoder,
     timing_requested: bool,
     readback: bool,
+    depth: bool,
     report: &mut DriveReport,
 ) -> (bool, Option<RenderError>) {
     match (presenter, slot.presentation.as_ref(), surface) {
@@ -71,9 +72,10 @@ pub(super) fn encode_surface_pass(
             let surface = (presenter, binding, surface.view, surface.extent);
             let timings = timing_requested.then_some(&mut slot.timing.queries);
             let encoded = match (prepared, &slot.target) {
-                (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) => {
-                    scene.encode_surface(target, encoder, surface, timings, readback, interface)
-                }
+                (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) => scene
+                    .encode_surface(
+                        target, encoder, surface, timings, readback, depth, interface,
+                    ),
                 (PreparedRenderer::TwoD(scene), FrameTarget::TwoD(target)) => {
                     scene.present(encoder, target, timings, readback, surface, interface)
                 }

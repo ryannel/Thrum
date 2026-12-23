@@ -4,7 +4,7 @@ use super::Instant;
 use super::{FrameError, FrameHost, FrameSample, FrameWorld, SceneSource};
 use crate::extract::SourceTick;
 use crate::present::SurfacePresenter;
-use crate::synthetic::{CaptureSource, PixelReadback, readback::CopyTiming};
+use crate::synthetic::{CaptureSource, DepthPlane, PixelReadback, readback::CopyTiming};
 
 /// Operational capture working-set policy, validated before allocation.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +43,9 @@ pub struct SubmittedImage {
     /// Values encode storage scale, inverse gain, EV100, incident lux, flags,
     /// submitted serial lo/hi and display selectors.
     pub exposure_gpu_words: Option<[u32; 8]>,
+    /// The nearest opaque surface of every scene pixel, from the same submission, when the session
+    /// asked for it with [`FrameHost::enable_depth_capture`].
+    pub depth: Option<DepthPlane>,
     /// Capture session selected by the caller.
     pub session: u64,
     /// Exact committed publication sampled by extraction.
@@ -86,6 +89,51 @@ impl SubmittedImage {
         }
         Some(half::f16::from_bits(maximum).to_f32())
     }
+
+    /// How this picture was exposed, or `None` for a 2D scene, which has no meter.
+    #[must_use]
+    pub fn exposure(&self) -> Option<SubmittedExposure> {
+        let words = self.exposure_gpu_words?;
+        let [scale, inverse_gain, ev100, illuminance] =
+            [words[0], words[1], words[2], words[3]].map(f32::from_bits);
+        Some(SubmittedExposure {
+            storage_scale: scale,
+            gain: inverse_gain.recip(),
+            ev100,
+            illuminance,
+        })
+    }
+
+    /// The scene's light at a pixel, before exposure and the display curve: linear Rec. 709
+    /// channels in candela per square metre. `None` outside the picture or for another stage than
+    /// [`CaptureSource::SceneLinear`].
+    #[must_use]
+    pub fn light_at(&self, [x, y]: [u32; 2]) -> Option<[f32; 3]> {
+        let [width, height] = self.extent;
+        if self.pixel_source != CaptureSource::SceneLinear || x >= width || y >= height {
+            return None;
+        }
+        let scale = self.exposure()?.storage_scale;
+        let at = (y as usize * width as usize + x as usize) * 8;
+        let pixel = self.rgba.get(at..at + 6)?;
+        Some(std::array::from_fn(|channel| {
+            let bits = u16::from_le_bytes([pixel[channel * 2], pixel[channel * 2 + 1]]);
+            half::f16::from_bits(bits).to_f32() / scale
+        }))
+    }
+}
+
+/// How one submitted 3D picture was exposed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SubmittedExposure {
+    /// What the renderer multiplies light by before storing it.
+    pub storage_scale: f32,
+    /// What the display curve multiplies stored light by.
+    pub gain: f32,
+    /// Exposure value at ISO 100.
+    pub ev100: f32,
+    /// Light the meter measured, in lux.
+    pub illuminance: f32,
 }
 
 impl AsRef<[u8]> for SubmittedImage {
@@ -112,6 +160,8 @@ struct Slot {
     retired: bool,
     timing_collected: bool,
     copy_ns: Option<f64>,
+    /// Depth that arrived before its pixels.
+    depth: Option<DepthPlane>,
 }
 
 #[derive(Clone, Copy)]
@@ -120,6 +170,7 @@ pub(super) struct TapSpec {
     session: u64,
     started_at: Instant,
     limits: CaptureLimits,
+    depth: bool,
 }
 
 impl TapSpec {
@@ -219,6 +270,10 @@ impl Tap {
         std::sync::Arc::ptr_eq(&self.owner, owner)
     }
 
+    pub(super) fn copies_depth(&self) -> bool {
+        self.spec.depth
+    }
+
     pub(super) fn pending(&self) -> bool {
         self.slots.iter().any(|slot| slot.reserved)
     }
@@ -305,6 +360,11 @@ impl Tap {
                     super::FrameTarget::ThreeD(_) => target.readback(device),
                 }
             };
+            if self.spec.depth
+                && let Some(target) = target.three_d()
+            {
+                readback = readback.with_depth(device, target.extent());
+            }
             readback.copy_timing = self.spare_timers.pop();
             self.slots.push(Slot {
                 readback,
@@ -313,6 +373,7 @@ impl Tap {
                 retired: false,
                 timing_collected: false,
                 copy_ns: None,
+                depth: None,
             });
         }
         self.free_cpu.extend(
@@ -380,6 +441,7 @@ impl Tap {
             slot.reserved = true;
             slot.timing_collected = false;
             slot.copy_ns = None;
+            slot.depth = None;
             slot.readback.set_copy_timing_requested(timing_requested);
             Some((index, &mut slot.readback))
         } else {
@@ -445,7 +507,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         session: u64,
         limits: CaptureLimits,
     ) -> Result<(), FrameError> {
-        self.enable_submitted_capture_at(session, limits, None)
+        self.enable_submitted_capture_at(session, limits, None, false)
     }
 
     /// Enable the existing tap at a prepared engine stage. Stage changes prepare
@@ -462,7 +524,32 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         limits: CaptureLimits,
         source: CaptureSource,
     ) -> Result<(), FrameError> {
-        self.enable_submitted_capture_at(session, limits, Some(source))
+        self.enable_submitted_capture_at(session, limits, Some(source), false)
+    }
+
+    /// Enable a one-picture tap of the scene's light before its display curve, with its exposure
+    /// and its opaque depth from the same submission, for a tool that asks about a pixel. The
+    /// frame history survives the change of targets.
+    /// # Errors
+    /// Refuses a 2D scene, a device that cannot copy depth, an active session, pending frames, or a
+    /// target preparation failure.
+    pub fn enable_depth_capture(&mut self, session: u64) -> Result<(), FrameError> {
+        if self.prepared.three_d().is_none() {
+            return Err(FrameError::InvalidState("a 2D scene has no depth to copy"));
+        }
+        let limits = CaptureLimits {
+            staging_slots: 1,
+            cpu_buffers: 1,
+            ..CaptureLimits::default()
+        };
+        self.enable_submitted_capture_at(session, limits, Some(CaptureSource::SceneLinear), true)?;
+        if !self.slots[0].target.copies_depth() {
+            self.disable_submitted_capture();
+            return Err(FrameError::InvalidState(
+                "this device cannot copy the scene's depth",
+            ));
+        }
+        Ok(())
     }
 
     fn enable_submitted_capture_at(
@@ -470,6 +557,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         session: u64,
         limits: CaptureLimits,
         source: Option<CaptureSource>,
+        depth: bool,
     ) -> Result<(), FrameError> {
         if self.submitted_capture.is_some() {
             return Err(FrameError::InvalidState("capture session already enabled"));
@@ -479,6 +567,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             session,
             started_at: Instant::now(),
             limits,
+            depth,
         };
         let source = spec.source_for_format(self.presenter.as_ref().map(|p| p.profile().format));
         let _region = self
@@ -492,7 +581,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             && matches!(self.prepared, super::PreparedRenderer::TwoD(_));
         let replacement = if sprite_sdr
             || source == CaptureSource::Edr
-            || self.slots[0].target.capture_source() == source
+            || (self.slots[0].target.capture_source() == source
+                && (!depth || self.slots[0].target.copies_depth()))
         {
             let extent = capture_extent(source, &self.slots[0].target, self.presenter.as_ref());
             validate_capture_budget(extent, source, limits)?;
@@ -504,6 +594,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 ));
             }
             let mut slots = super::preparation::TargetPreparation::new(&self.prepared)
+                .with_depth_copy(depth)
                 .prepare_slots(
                     &self.queue,
                     self.render_extent,
@@ -884,6 +975,12 @@ impl Tap {
                     slot.copy_ns = copy_ns;
                     slot.timing_collected = true;
                 }
+                if slot.depth.is_none() {
+                    let std::task::Poll::Ready(depth) = slot.readback.try_collect_depth()? else {
+                        return Ok(false);
+                    };
+                    slot.depth = depth;
+                }
                 slot.readback.try_collect_into(generation, &mut rgba)
             })();
             match collect {
@@ -912,6 +1009,7 @@ impl Tap {
                 rgba,
                 pixel_source: tap.source,
                 exposure_gpu_words: slot.readback.exposure_gpu_words(),
+                depth: slot.depth.take(),
                 session: tap.session,
                 source: stamp.source,
                 history_epoch: stamp.history_epoch,

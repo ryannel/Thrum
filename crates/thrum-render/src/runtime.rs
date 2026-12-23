@@ -58,6 +58,10 @@ pub use frame_timing::NumberedFrameAdmission;
 pub use frame_timing::{FrameSlotObservation, FrameSlotPoll};
 mod governor;
 mod interface;
+#[cfg(not(target_arch = "wasm32"))]
+mod leave_out;
+mod picture_part;
+pub use picture_part::PicturePart;
 mod preparation_inputs;
 pub use governor::GovernorFrame;
 use interface::prepare_interface;
@@ -93,7 +97,7 @@ pub use extent::{ExtentPrepareInputs, PreparedExtent};
 #[cfg(not(target_arch = "wasm32"))]
 pub use extent_transition::{ExtentRequest, ExtentTransition};
 pub use pipeline::{ComputePipeline, RenderPipeline};
-pub use submitted_capture::{CaptureLimits, SubmittedImage};
+pub use submitted_capture::{CaptureLimits, SubmittedExposure, SubmittedImage};
 #[cfg(target_os = "macos")]
 pub use surface_switch::SurfaceLease;
 pub use surface_switch::{SurfaceSwitch, SurfaceSwitchOutcome, SurfaceSwitchRecord};
@@ -876,6 +880,8 @@ pub struct FrameHost<W: FrameWorld, V: SceneSource<W::Page>> {
     #[cfg(target_arch = "wasm32")]
     pending_receiver: Option<governor::PendingReceiver>,
     repreparation: governor::Repreparation,
+    #[cfg(not(target_arch = "wasm32"))]
+    left_out: Option<leave_out::LeftOut>,
     creations: creation::Ledger,
     initial_preparation: InitialPreparation,
     #[cfg(feature = "creation-counters")]
@@ -1574,6 +1580,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             #[cfg(target_arch = "wasm32")]
             pending_receiver: None,
             repreparation: governor::Repreparation::Ready,
+            #[cfg(not(target_arch = "wasm32"))]
+            left_out: None,
             creations: capabilities.site().ledger(),
             initial_preparation: InitialPreparation::Pending,
             #[cfg(feature = "creation-counters")]
@@ -2181,9 +2189,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         } else {
             crate::synthetic::RenderScale::Native
         };
-        self.scene.view = self
-            .view_with_history_reset(&frame_scene.view)
-            .with_render_scale(scale);
+        #[cfg(not(target_arch = "wasm32"))]
+        let view = match self.left_out {
+            Some(left) => left.dress(frame_scene.view)?,
+            None => frame_scene.view,
+        };
+        #[cfg(target_arch = "wasm32")]
+        let view = frame_scene.view;
+        self.scene.view = self.view_with_history_reset(&view).with_render_scale(scale);
         self.prepared
             .synchronize_history(&self.queue, authority.epoch, authority.timeline);
         let view_update_start = Instant::now();
@@ -2447,6 +2460,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             &mut encoder,
             sample.timing_requested,
             capture_slot.is_some(),
+            capture_slot.is_some()
+                && self
+                    .submitted_capture
+                    .as_ref()
+                    .is_some_and(submitted_capture::Tap::copies_depth),
             report,
         );
         let (direct_commands, prepared_draws) = command_recording::take_draw_counts();

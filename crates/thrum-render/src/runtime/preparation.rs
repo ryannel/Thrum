@@ -13,8 +13,9 @@ use crate::{
     present::{SurfacePresenter, SurfaceProfile},
     sprite::{PreparedSprites, SpriteTarget, interface::SpriteInputs},
     synthetic::{
-        CaptureSource, FrameLighting, OffscreenTarget, PreparedSynthetic, RetainedRayMeshes,
-        SceneTimingLayout, SyntheticScene, SyntheticTargetInputs,
+        CaptureSource, ForwardObservationRequest, ForwardObservationSelection, FrameLighting,
+        OffscreenTarget, PreparedSynthetic, RetainedRayMeshes, SceneTimingLayout, SyntheticScene,
+        SyntheticTargetInputs, select_forward_observation_for_capabilities,
     },
     timing::{GpuTimings, TimingRecords},
 };
@@ -131,6 +132,8 @@ pub(super) struct TargetPreparation {
     timing: Option<SceneTimingLayout>,
     // Timed passes of a 2D slot. A 3D slot counts its target's compiled graphs.
     sprite_passes: u32,
+    /// Prepare 3D slots that can copy their depth to a capture.
+    copy_depth: bool,
 }
 
 impl TargetPreparation {
@@ -182,7 +185,14 @@ impl TargetPreparation {
             timing,
             capabilities: prepared.capabilities().clone(),
             sprite_passes: prepared.sprite_pass_count(),
+            copy_depth: false,
         }
+    }
+
+    /// The same slots, able to copy their depth beside a captured picture.
+    pub(super) fn with_depth_copy(mut self, copy_depth: bool) -> Self {
+        self.copy_depth = copy_depth;
+        self
     }
 
     #[cfg(not(target_arch = "wasm32"))]
@@ -289,6 +299,11 @@ impl FrameTarget {
             Self::ThreeD(target) => target.readback(device),
             Self::TwoD(target) => target.readback(device),
         }
+    }
+
+    pub(super) fn copies_depth(&self) -> bool {
+        self.three_d()
+            .is_some_and(|target| target.forward_observation_selection().depth)
     }
 
     pub(super) fn storage_report(&self) -> String {
@@ -815,12 +830,23 @@ impl TargetPreparation {
                     if let Some(limits) = capture_limits {
                         validate_capture_budget(compiled.capture_extent(), source, limits)?;
                     }
-                    let mut target = OffscreenTarget::from_compiled_graph(
+                    let observed = if self.copy_depth {
+                        select_forward_observation_for_capabilities(
+                            ForwardObservationRequest::DEPTH,
+                            capabilities,
+                            true,
+                            false,
+                        )
+                    } else {
+                        ForwardObservationSelection::default()
+                    };
+                    let mut target = OffscreenTarget::from_compiled_graph_with_observation(
                         capabilities.device(),
                         prepared,
                         extent,
                         source,
                         compiled,
+                        observed,
                     )
                     .map_err(|error| FrameError::gpu("scene target", error))?;
                     if let Some((first, _, _)) = targets.first() {
@@ -919,10 +945,23 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         &mut self,
         mut contribution: Box<dyn SceneContribution>,
     ) -> Result<(), FrameError> {
+        let staged = self.stage_scene_again(Some(contribution.as_mut()))?;
+        self.contribution = Some(contribution);
+        self.commit_scene_again(staged);
+        self.contribution_error = None;
+        Ok(())
+    }
+
+    /// Prepare the scene from its current requests, with `contribution` in it, beside the one that
+    /// draws now.
+    pub(super) fn stage_scene_again(
+        &mut self,
+        mut contribution: Option<&mut dyn SceneContribution>,
+    ) -> Result<SceneTransition, FrameError> {
         let capabilities = self.prepared.capabilities().clone();
         let selection = contribution_admission(
             self.scene.ray_admission(&capabilities),
-            contribution.supports_candidate_preparation(),
+            supports_candidates(contribution.as_deref()),
         );
         let extent = self.render_extent;
         let frame = self.replacement_frame(extent, self.visual_lighting)?;
@@ -939,15 +978,17 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 frame: &frame,
                 exposure: self.prepared.fallback_exposure(),
             },
-            Some(contribution.as_ref()),
+            contribution.as_deref(),
         );
         self.presenter = presenter;
         let mut staged = staged?;
-        if staged.contribution.is_none() {
+        if staged.contribution.is_none()
+            && let Some(contribution) = contribution.as_deref_mut()
+        {
             // Direct Maps admission keeps the original attachment hook and error policy.
             if let Some(slots) = rebuild_3d_contribution(
                 &mut staged.scene.prepared,
-                contribution.as_mut(),
+                contribution,
                 &queue,
                 &self.scene,
                 extent,
@@ -957,15 +998,17 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
                 staged.scene.slots = slots;
             }
         }
-        self.contribution = Some(contribution);
+        Ok(staged)
+    }
+
+    /// Draw a staged scene from the next frame, with new histories.
+    pub(super) fn commit_scene_again(&mut self, staged: SceneTransition) {
         self.commit_3d_transition(staged, || true);
         self.visual_owner = Arc::new(());
         self.reset_replacement_history();
         if let Some(governor) = &mut self.governor {
             governor.refresh();
         }
-        self.contribution_error = None;
-        Ok(())
     }
 }
 

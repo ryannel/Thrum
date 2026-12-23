@@ -109,6 +109,14 @@ pub(in crate::synthetic) struct Target {
     lights: Mutex<Option<(wgpu::Tlas, LightGroups)>>,
 }
 
+impl Target {
+    pub(in crate::synthetic) fn tally(&self, tally: &mut crate::memory::MemoryTally) {
+        for view in self.history.samples.iter().chain(&self.history.filtered) {
+            tally.texture("contact shading history", view.texture());
+        }
+    }
+}
+
 pub(super) fn trace_source() -> &'static str {
     concat!(
         wgsl!("synthetic/raytrace/ambient_common.wgsl"),
