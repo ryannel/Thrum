@@ -53,7 +53,12 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
             let tint=1.+grain+0.16*seed*(1.-average);
             base=mix(base*vec3(tint,0.87*tint,0.79*tint),vec3(0.008,0.006,0.004),line);
             // Rounded shoulders at the caulk and a fine variation in polish.
-            let bevel=0.24*(1.-smoothstep(0.0016,0.004,edge))*sign(d)*coarse;
+            // The two lips have opposite slopes. Integrate their signed
+            // coverage over the footprint so a narrow wet joint cannot
+            // flip its entire highlight as the pixel centre crosses it.
+            let left=max(0.,min(-d+radius,0.004)-max(-d-radius,0.0019));
+            let right=max(0.,min(d+radius,0.004)-max(d-radius,0.0019));
+            let bevel=0.24*(right-left)*coarse/footprint;
             n=normalize(n-(bevel+0.071*grain)*plank_gradient(n,x,y,du));
             roughness=mix(0.285-0.12*grain,0.65,line);
         }

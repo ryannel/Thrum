@@ -587,7 +587,7 @@ impl Passage {
 
     fn lookout(self) -> (f32, f32, f32, f32, f32) {
         match self.event {
-            Event::Tower if self.quartering() => (-53.7, -32., 31., 128., 15.),
+            Event::Tower if self.quartering() => (128., -31., 31., 128., 15.),
             Event::Tower if self.paired_launches() => (-24., -8., 31., 128., 15.),
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
