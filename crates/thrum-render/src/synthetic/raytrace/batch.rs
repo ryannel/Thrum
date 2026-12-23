@@ -43,9 +43,9 @@ pub(crate) struct RayBatchResult {
     pub distance: f32,
     /// `0` = miss, `1` = front face, `2` = back face.
     pub hit_kind: u32,
-    pub _pad0: u32,
-    pub _pad1: u32,
-    pub _pad2: u32,
+    pub padding0: u32,
+    pub padding1: u32,
+    pub padding2: u32,
 }
 
 /// Hardware ray-query batch provider backed by `ray_hit_radiance_raw`.

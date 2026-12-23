@@ -1001,6 +1001,11 @@ mod tests {
         proj * view
     }
 
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the coordinates are checked to lie inside the image"
+    )]
     fn rasterize_box(
         depth: &mut [f32],
         extent: [u32; 2],

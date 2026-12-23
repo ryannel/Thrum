@@ -903,6 +903,7 @@ impl SceneContext<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "creation-counters")]
     impl Target {
         /// The occlusion and bounce history sides the next light step reads.
         pub(in crate::synthetic) fn latest(
