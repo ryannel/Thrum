@@ -1,3 +1,8 @@
 [alias]
 xtask = "run --locked --offline --package xtask --"
 play = "run --locked --offline --package xtask -- play"
+
+[env]
+# A game's rules run on the main thread, which has 8 MiB on macOS and Linux. Test threads get the same: at 2 MiB
+# the unoptimised test programs run out while they read a save near its size limit.
+RUST_MIN_STACK = "8388608"
