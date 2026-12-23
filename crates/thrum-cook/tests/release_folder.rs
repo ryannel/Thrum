@@ -45,8 +45,8 @@ impl Project {
 
     fn write(&self, path: &str, bytes: &str) {
         let path = self.root.join(path);
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
-        std::fs::write(path, bytes).unwrap();
+        std::fs::create_dir_all(path.parent().expect("a parent folder")).expect("a parent folder");
+        std::fs::write(path, bytes).expect("the project's files");
     }
 
     fn describe(&self, description: &Value) {
@@ -56,8 +56,9 @@ impl Project {
     /// Cook the one texture in every profile, in `colour`.
     fn paint(&self, colour: [u8; 3]) {
         let source = self.root.join("source");
-        std::fs::create_dir_all(source.join("textures")).unwrap();
-        demo::write_checker_png(&source.join("textures/checker.png"), 16, colour).unwrap();
+        std::fs::create_dir_all(source.join("textures")).expect("the project's files");
+        demo::write_checker_png(&source.join("textures/checker.png"), 16, colour)
+            .expect("the project's files");
         let mut cooker = Cooker::open(CookConfig {
             source,
             store: self.root.join("store"),
@@ -65,8 +66,8 @@ impl Project {
             quality: Quality::Fast,
             durability: Durability::Process,
         })
-        .unwrap();
-        assert_eq!(cooker.cook_all().unwrap().failed, Vec::new());
+        .expect("the cooker");
+        assert_eq!(cooker.cook_all().expect("cooked").failed, Vec::new());
     }
 
     fn run(&self) -> Output {
@@ -81,7 +82,7 @@ impl Project {
             ])
             .current_dir(&self.root)
             .output()
-            .unwrap()
+            .expect("the command")
     }
 
     /// Every file of a release folder that was made, by path.
@@ -112,9 +113,9 @@ impl Drop for Project {
 }
 
 fn collect(root: &Path, inside: &str, files: &mut BTreeMap<String, Vec<u8>>) {
-    for entry in std::fs::read_dir(root.join(inside)).unwrap() {
-        let entry = entry.unwrap();
-        let name = entry.file_name().into_string().unwrap();
+    for entry in std::fs::read_dir(root.join(inside)).expect("the project's files") {
+        let entry = entry.expect("the project's files");
+        let name = entry.file_name().into_string().expect("a file name");
         let path = if inside.is_empty() {
             name
         } else {
@@ -123,7 +124,10 @@ fn collect(root: &Path, inside: &str, files: &mut BTreeMap<String, Vec<u8>>) {
         if entry.path().is_dir() {
             collect(root, &path, files);
         } else {
-            files.insert(path, std::fs::read(entry.path()).unwrap());
+            files.insert(
+                path,
+                std::fs::read(entry.path()).expect("the project's files"),
+            );
         }
     }
 }
@@ -143,17 +147,21 @@ fn description() -> Value {
 
 /// What `index.html` carries for the page's script.
 fn page(files: &BTreeMap<String, Vec<u8>>) -> Value {
-    let index = std::str::from_utf8(&files["index.html"]).unwrap();
+    let index = std::str::from_utf8(&files["index.html"]).expect("the page's JSON");
     let (_, rest) = index
         .split_once(r#"<script id="release" type="application/json">"#)
-        .unwrap();
-    serde_json::from_str(rest.split_once("</script>").unwrap().0).unwrap()
+        .expect("the page's JSON");
+    serde_json::from_str(rest.split_once("</script>").expect("the page's JSON").0)
+        .expect("the page's JSON")
 }
 
 fn sizes(files: &BTreeMap<String, Vec<u8>>, list: &str) -> BTreeMap<String, u64> {
-    let named = page(files)["sizes"].as_str().unwrap().to_owned();
-    let sizes: Value = serde_json::from_slice(&files[&named]).unwrap();
-    serde_json::from_value(sizes[list].clone()).unwrap()
+    let named = page(files)["sizes"]
+        .as_str()
+        .expect("the page's JSON")
+        .to_owned();
+    let sizes: Value = serde_json::from_slice(&files[&named]).expect("the page's JSON");
+    serde_json::from_value(sizes[list].clone()).expect("the page's JSON")
 }
 
 /// Names whose content differs between two folders under one address, and names only in the second.

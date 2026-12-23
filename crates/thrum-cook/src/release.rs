@@ -241,7 +241,7 @@ pub fn release_folder(config: &ReleaseConfig) -> Result<ReleaseReport, ReleaseEr
 
 /// The finished files by their paths in the folder.
 struct Folder {
-    files: BTreeMap<String, Vec<u8>>,
+    files: Files,
     report: ReleaseReport,
 }
 
@@ -332,11 +332,14 @@ fn assemble(config: &ReleaseConfig, description: &Description) -> Result<Folder,
     Ok(Folder { files, report })
 }
 
+/// Files by their paths in the folder, or by their names inside one of its parts.
+type Files = BTreeMap<String, Vec<u8>>;
+
 /// The Wasm and every script by name, and the names among them that the scene brought.
 fn scene_files(
     bound: &Path,
     description: &Description,
-) -> Result<(BTreeMap<String, Vec<u8>>, Vec<String>), ReleaseError> {
+) -> Result<(Files, Vec<String>), ReleaseError> {
     let mut files = BTreeMap::new();
     let mut take = |what, name: &str| -> Result<(), ReleaseError> {
         check_name(name)?;
@@ -393,7 +396,7 @@ fn walk(root: &Path, inside: &str, found: &mut Vec<String>) -> Result<(), Releas
     Ok(())
 }
 
-fn data_files(root: &Path, data: &Data) -> Result<BTreeMap<String, Vec<u8>>, ReleaseError> {
+fn data_files(root: &Path, data: &Data) -> Result<Files, ReleaseError> {
     let mut files = BTreeMap::new();
     for name in data.start.iter().chain(&data.later) {
         check_name(name)?;
@@ -411,7 +414,7 @@ fn data_files(root: &Path, data: &Data) -> Result<BTreeMap<String, Vec<u8>>, Rel
 }
 
 /// The store's files as the page's client asks for them, by their paths in the folder.
-fn store_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, ReleaseError> {
+fn store_files(root: &Path) -> Result<Files, ReleaseError> {
     let refused = |source| ReleaseError::Store {
         path: root.to_owned(),
         source,
@@ -440,7 +443,7 @@ fn store_files(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, ReleaseError> {
 /// The store client's transport over the cooked files, keeping each one it hands out.
 struct StoreFiles {
     store: AssetStore,
-    asked: RefCell<BTreeMap<String, Vec<u8>>>,
+    asked: RefCell<Files>,
 }
 
 impl StoreFiles {
@@ -448,13 +451,11 @@ impl StoreFiles {
         let (name, bytes) = if let Some(hex) = path.strip_prefix("/cas/") {
             let shard = hex.get(..2).unwrap_or_default();
             let file = self.store.root().join("cas").join(shard).join(hex);
-            (format!("store/cas/{hex}"), fs::read(file))
+            (format!("store/cas/{hex}"), fs::read(file)?)
         } else {
-            let bytes = fs::read(self.store.head_path());
-            let name = bytes.as_deref().map(short_name).unwrap_or_default();
-            (format!("store/head-{name}"), bytes)
+            let head = fs::read(self.store.head_path())?;
+            (format!("store/head-{}", short_name(&head)), head)
         };
-        let bytes = bytes.map_err(AssetError::Io)?;
         self.asked.borrow_mut().insert(name, bytes.clone());
         Ok(bytes)
     }
@@ -547,7 +548,7 @@ fn check_name(name: &str) -> Result<(), ReleaseError> {
 }
 
 /// Put one of the page's own files beside the others under its content's name.
-fn place(files: &mut BTreeMap<String, Vec<u8>>, bytes: &[u8], extension: &str) -> String {
+fn place(files: &mut Files, bytes: &[u8], extension: &str) -> String {
     let path = format!("page/{}.{extension}", short_name(bytes));
     files.insert(path.clone(), bytes.to_vec());
     path
@@ -558,18 +559,16 @@ fn short_name(bytes: &[u8]) -> String {
 }
 
 /// One name for a set of files: it changes when any name or content in it does.
-fn content_name(files: &BTreeMap<String, Vec<u8>>) -> String {
-    let mut listing = String::new();
-    for (name, bytes) in files {
-        listing.push_str(&format!("{name}\n{}\n", ContentHash::of(bytes).to_hex()));
-    }
+fn content_name(files: &Files) -> String {
+    let listing: String = files
+        .iter()
+        .flat_map(|(name, bytes)| [name.clone(), "\n".into(), ContentHash::of(bytes).to_hex()])
+        .collect();
     short_name(listing.as_bytes())
 }
 
 fn json(value: &impl Serialize) -> String {
-    serde_json::to_value(value)
-        .map(|value| value.to_string())
-        .unwrap_or_default()
+    serde_json::json!(value).to_string()
 }
 
 fn escape(text: &str) -> String {
