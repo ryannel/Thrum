@@ -14,7 +14,7 @@
 //! WebGPU requires without `indirect-first-instance`.
 
 use super::buckets::{
-    BucketError, BucketKey, BucketLimits, Buckets, PipelineClass, SEGMENT_ALIGN, Segment,
+    BucketError, BucketKey, BucketLimits, Buckets, CLASSES, PipelineClass, SEGMENT_ALIGN, Segment,
 };
 use super::forward::CameraDraw;
 use super::mesh_arena::{ArenaLimits, MeshArena, MeshId};
@@ -24,27 +24,35 @@ use super::{
     MESH_COORDINATE_LIMIT, RenderError, SyntheticMesh, SyntheticMeshChoice, SyntheticScene,
 };
 use crate::abi::InstanceRecord;
-use crate::visibility::{MemberInputs, MemberShape};
+use crate::visibility::{MemberCounts, MemberInputs, MemberShape};
 
-/// `Buckets` in `visibility.wgsl`: four words, then 64 four-word segments.
+/// `Buckets` in `visibility.wgsl`: four words, then `MAX_BUCKETS` segments.
 const TABLE_BYTES: u64 = size_of::<crate::records::Buckets>() as u64;
 
-/// Each logical slot's admitted mesh row. Every slot names a row the arena
-/// holds.
+/// Each logical slot's admitted mesh row, for the rows that name none of their
+/// own. Every slot names a row the arena holds.
 #[derive(Clone)]
 pub(super) struct MeshSelection {
     pub(super) slots: Vec<MeshId>,
     pub(super) aloft: Vec<MeshId>,
 }
 
+/// The mesh a row draws: its own choice, or its slot's prepared one.
+pub(super) fn drawn_mesh(instance: &InstanceRecord, prepared: MeshId) -> MeshId {
+    instance
+        .mesh()
+        .and_then(|mesh| MeshId::selected(mesh as usize).ok())
+        .unwrap_or(prepared)
+}
+
 pub(super) fn grounded_caster_draws<'a>(
     draws: &'a [CasterDraw],
-    keys: &'a [BucketKey],
+    segments: &'a [Segment],
     aloft: &'a [MeshId],
 ) -> impl Iterator<Item = &'a CasterDraw> {
     draws
         .iter()
-        .filter(move |draw| !aloft.contains(&keys[draw.bucket as usize].mesh))
+        .filter(move |draw| !aloft.contains(&segments[draw.bucket as usize].key.mesh))
 }
 
 /// Build the arena and check every slot's choice: the admitted selection
@@ -83,7 +91,12 @@ pub(super) fn admit_meshes(
     );
     let rows = geometry
         .iter()
-        .map(|mesh| {
+        .enumerate()
+        .map(|(index, mesh)| {
+            // An added mesh the arena had no room for keeps its place.
+            if index >= meshes.meshes.len() && mesh.indices.is_empty() {
+                return Ok(arena.insert_empty());
+            }
             let id = arena
                 .insert(&mesh.vertices, &mesh.indices)
                 .map_err(RenderError::Arena)?;
@@ -105,6 +118,9 @@ pub(super) fn admit_meshes(
     if meshes.updates.is_some() {
         arena.enable_live(declared.is_some());
     }
+    for _ in rows.len()..meshes.capacity() {
+        arena.insert_empty();
+    }
     let aloft = scene
         .aloft_mesh_rows
         .iter()
@@ -124,15 +140,8 @@ pub(super) fn admit_meshes(
     Ok((arena, Some(MeshSelection { slots, aloft })))
 }
 
-/// The classes in pipeline-array order.
-const CLASSES: [PipelineClass; 3] = [
-    PipelineClass::Ordinary,
-    PipelineClass::Mirrored,
-    PipelineClass::TwoSided,
-];
-
 impl PipelineClass {
-    fn index(self) -> usize {
+    pub(super) fn index(self) -> usize {
         match self {
             Self::Ordinary => 0,
             Self::Mirrored => 1,
@@ -162,6 +171,23 @@ impl PipelineClass {
     }
 }
 
+type DrawRange = (std::ops::Range<u32>, i32);
+
+fn draw_ranges(arena: &MeshArena) -> Result<Vec<DrawRange>, RenderError> {
+    arena
+        .rows()
+        .iter()
+        .map(|row| {
+            let base = row.draw_base_vertex().map_err(RenderError::Arena)?;
+            let end = row
+                .first_index
+                .checked_add(row.index_count)
+                .ok_or(RenderError::MeshIndexRange)?;
+            Ok((row.first_index..end, base))
+        })
+        .collect()
+}
+
 pub(super) struct TargetMembers {
     members: wgpu::Buffer,
     table: wgpu::Buffer,
@@ -183,6 +209,8 @@ impl TargetMembers {
 
 pub(super) struct BucketRoute {
     buckets: Buckets,
+    /// The mesh each slot was prepared with, and the one its row draws.
+    prepared_meshes: Vec<MeshId>,
     slot_meshes: Vec<MeshId>,
     /// The laid-out member list Direct draws from: physical rows, padded.
     members: wgpu::Buffer,
@@ -196,9 +224,8 @@ pub(super) struct BucketRoute {
     dry_forward: Option<[[wgpu::RenderPipeline; 2]; 3]>,
     depth: Option<[[wgpu::RenderPipeline; 2]; 3]>,
     ambient_receiver: Option<[[wgpu::RenderPipeline; 2]; 3]>,
-    /// Each segment's checked index range and base vertex, from the arena's
-    /// fixed rows: checked once at preparation.
-    ranges: Vec<(std::ops::Range<u32>, i32)>,
+    /// Each arena row's checked index range and base vertex.
+    ranges: Vec<DrawRange>,
     /// The Sun caster draws for the current layout: every bucket's active
     /// members, never the camera-visible list. Rebuilt when members change.
     caster_draws: Vec<CasterDraw>,
@@ -224,13 +251,7 @@ impl BucketRoute {
         &mut self,
         arena: &MeshArena,
     ) -> Result<Vec<super::shadow::CasterBox>, RenderError> {
-        for (key, range) in self.buckets.keys().iter().zip(&mut self.ranges) {
-            let row = arena.row(key.mesh).ok_or(RenderError::MissingMeshRow)?;
-            *range = (
-                row.first_index..row.first_index + row.index_count,
-                row.draw_base_vertex().map_err(RenderError::Arena)?,
-            );
-        }
+        self.ranges = draw_ranges(arena)?;
         self.lay_out_casters();
         self.slot_meshes
             .iter()
@@ -243,9 +264,9 @@ impl BucketRoute {
             .collect()
     }
 
-    /// Check the selection against the arena and the scene, fix its buckets
-    /// (every class of every selected mesh, so a class change never needs a
-    /// new segment) and lay out the first frame's members.
+    /// Check the selection against the arena and the scene, reserve buckets for
+    /// every class of every mesh a row can take, and lay out the first frame's
+    /// members.
     pub(super) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -265,11 +286,15 @@ impl BucketRoute {
             return Err(RenderError::MissingMeshRow);
         }
         let limits = BucketLimits::of(&device.limits());
-        let meshes: std::collections::BTreeSet<MeshId> = selection.slots.iter().copied().collect();
-        let keys = meshes
-            .into_iter()
-            .flat_map(|mesh| CLASSES.map(|class| BucketKey { mesh, class }));
-        let mut buckets = Buckets::new(keys, instances.len(), limits).map_err(bucket_error)?;
+        let cubes: std::collections::BTreeSet<MeshId> = selection
+            .slots
+            .iter()
+            .copied()
+            .filter(|mesh| *mesh == MeshId::CUBE || *mesh == MeshId::CUBE_REVERSED)
+            .collect();
+        let drawable = arena.selected_count() + cubes.len();
+        let mut buckets = Buckets::new(arena.rows().len(), drawable, instances.len(), limits)
+            .map_err(bucket_error)?;
         let slots =
             u64::try_from(instances.len()).map_err(|_| RenderError::BucketMemberCapacity)?;
         let segment_bytes = slots
@@ -296,31 +321,25 @@ impl BucketRoute {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        for (slot, instance) in (0..).zip(instances) {
+        let slot_meshes: Vec<MeshId> = selection
+            .slots
+            .iter()
+            .zip(instances)
+            .map(|(&prepared, instance)| drawn_mesh(instance, prepared))
+            .collect();
+        for ((slot, instance), &mesh) in (0..).zip(instances).zip(&slot_meshes) {
             buckets
-                .set(slot, Self::key(selection.slots[slot as usize], instance))
+                .set(slot, Self::key(mesh, instance))
                 .map_err(bucket_error)?;
         }
-        let ranges = buckets
-            .keys()
-            .iter()
-            .map(|key| {
-                let row = arena.row(key.mesh).ok_or(RenderError::MissingMeshRow)?;
-                let base = row.draw_base_vertex().map_err(RenderError::Arena)?;
-                let end = row
-                    .first_index
-                    .checked_add(row.index_count)
-                    .ok_or(RenderError::MeshIndexRange)?;
-                Ok((row.first_index..end, base))
-            })
-            .collect::<Result<Vec<_>, RenderError>>()?;
         let pipelines = |draw| {
             CLASSES
                 .map(|class| [false, true].map(|flipped| pipeline(class.primitive(flipped), draw)))
         };
         let mut route = Self {
             buckets,
-            slot_meshes: selection.slots.clone(),
+            prepared_meshes: selection.slots.clone(),
+            slot_meshes,
             members,
             table,
             segment_bytes,
@@ -328,7 +347,7 @@ impl BucketRoute {
             dry_forward: None,
             depth: occlusion.then(|| pipelines(CameraDraw::Depth)),
             ambient_receiver: ambient.then(|| pipelines(CameraDraw::AmbientReceiver)),
-            ranges,
+            ranges: draw_ranges(arena)?,
             caster_draws: Vec::new(),
             aloft: selection.aloft.clone(),
             height_caster_draws: (!selection.aloft.is_empty()).then(Vec::new),
@@ -352,6 +371,32 @@ impl BucketRoute {
             mesh,
             class: PipelineClass::of(instance),
         })
+    }
+
+    /// Take each changed row's mesh, and give the slot that mesh's caster box.
+    /// A mesh the arena does not hold leaves the slot as it was.
+    pub(super) fn follow_meshes(
+        &mut self,
+        arena: &MeshArena,
+        instances: &[InstanceRecord],
+        changed_slots: &[u32],
+        boxes: &mut [super::CasterBox],
+    ) {
+        for &slot in changed_slots {
+            let slot = slot as usize;
+            let Some((instance, &prepared)) =
+                instances.get(slot).zip(self.prepared_meshes.get(slot))
+            else {
+                continue;
+            };
+            let mesh = drawn_mesh(instance, prepared);
+            if mesh != self.slot_meshes[slot]
+                && let Some(row) = arena.row(mesh)
+            {
+                self.slot_meshes[slot] = mesh;
+                boxes[slot] = super::CasterBox::from_mesh(row);
+            }
+        }
     }
 
     /// Follow an instance upload: re-key the changed slots and lay out the
@@ -384,13 +429,11 @@ impl BucketRoute {
             .layout(upload.slot_to_physical())
             .map_err(bucket_error)?
         {
-            let bytes: Vec<u8> = self
-                .buckets
-                .members()
-                .iter()
-                .flat_map(|member| bytemuck::cast::<u32, [u8; 4]>(*member))
-                .collect();
-            queue.write_buffer(&self.members, 0, &bytes);
+            queue.write_buffer(
+                &self.members,
+                0,
+                bytemuck::cast_slice(self.buckets.members()),
+            );
             queue.write_buffer(&self.table, 0, &self.table_bytes());
             self.lay_out_casters();
         }
@@ -399,56 +442,58 @@ impl BucketRoute {
 
     fn lay_out_casters(&mut self) {
         self.caster_draws.clear();
-        for (bucket, (segment, (indices, base_vertex))) in
-            (0..).zip(self.buckets.segments().iter().zip(&self.ranges))
-        {
-            if segment.len != 0 {
-                self.caster_draws.push(CasterDraw {
-                    bucket,
-                    member_offset: segment.start * 4,
-                    indices: indices.clone(),
-                    base_vertex: *base_vertex,
-                    instances: segment.len,
-                });
-            }
+        for (bucket, segment) in (0..).zip(self.buckets.segments()) {
+            let (indices, base_vertex) = &self.ranges[segment.key.mesh.row() as usize];
+            self.caster_draws.push(CasterDraw {
+                bucket,
+                member_offset: segment.start * 4,
+                indices: indices.clone(),
+                base_vertex: *base_vertex,
+                instances: segment.len,
+            });
         }
         if let Some(grounded) = &mut self.height_caster_draws {
             grounded.clear();
             grounded.extend(
-                grounded_caster_draws(&self.caster_draws, self.buckets.keys(), &self.aloft)
+                grounded_caster_draws(&self.caster_draws, self.buckets.segments(), &self.aloft)
                     .cloned(),
             );
         }
     }
 
-    /// The uniform table `visibility.wgsl`'s `Buckets` declares.
+    /// The part of `visibility.wgsl`'s `Buckets` that the live segments use.
     fn table_bytes(&self) -> Vec<u8> {
         let segments = self.segments();
-        let mut table = crate::records::Buckets {
-            count: u32::try_from(segments.len()).unwrap_or(u32::MAX),
-            mask_base: self.groups(),
-            ..bytemuck::Zeroable::zeroed()
-        };
-        for (record, segment) in table.segments.iter_mut().zip(segments) {
-            *record = crate::records::Segment {
+        let counts = self.counts();
+        let mut table = Vec::with_capacity(16 + size_of_val(segments));
+        // Count, first mask word's group and two padding words.
+        for word in [counts.buckets, counts.groups, 0, 0] {
+            table.extend_from_slice(bytemuck::bytes_of(&word));
+        }
+        for segment in segments {
+            table.extend_from_slice(bytemuck::bytes_of(&crate::records::Segment {
                 first_group: segment.start / SEGMENT_ALIGN,
                 groups: segment.capacity / SEGMENT_ALIGN,
                 mesh: segment.key.mesh.row(),
                 padding: 0,
-            };
+            }));
         }
-        bytemuck::bytes_of(&table).to_vec()
+        table
     }
 
-    /// Workgroups in the current member list.
-    pub(super) fn groups(&self) -> u32 {
-        u32::try_from(self.buckets.members().len()).unwrap_or(u32::MAX) / SEGMENT_ALIGN
+    /// Workgroups and buckets of the current member list.
+    pub(super) fn counts(&self) -> MemberCounts {
+        let count = |value: usize| u32::try_from(value).unwrap_or(u32::MAX);
+        MemberCounts {
+            groups: count(self.buckets.members().len()) / SEGMENT_ALIGN,
+            buckets: count(self.segments().len()),
+        }
     }
 
     /// The compaction's fixed shape.
     pub(super) fn shape(&self) -> Result<MemberShape, RenderError> {
         Ok(MemberShape {
-            buckets: u32::try_from(self.segments().len())
+            buckets: u32::try_from(self.buckets.capacity())
                 .map_err(|_| RenderError::BucketMemberCapacity)?,
             worst_members: u32::try_from(self.buckets.worst_member_bytes() / 4)
                 .map_err(|_| RenderError::BucketMemberCapacity)?,
@@ -511,11 +556,8 @@ impl BucketRoute {
         .ok_or(RenderError::GraphPassMismatch)?;
         let buffers = arena.buffers().ok_or(RenderError::GraphPassMismatch)?;
         pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for ((bucket, segment), (indices, base)) in (0_u64..).zip(self.segments()).zip(&self.ranges)
-        {
-            if indirect.is_none() && segment.len == 0 {
-                continue;
-            }
+        for (bucket, segment) in (0_u64..).zip(self.segments()) {
+            let (indices, base) = &self.ranges[segment.key.mesh.row() as usize];
             if let Some((materials, default)) = materials {
                 use super::mesh_rows::material::RowMaterial;
                 let binding = match materials.select(segment.key.mesh) {
@@ -563,11 +605,8 @@ impl BucketRoute {
     ) -> Result<(), RenderError> {
         let buffers = arena.buffers().ok_or(RenderError::GraphPassMismatch)?;
         pass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
-        for ((bucket, segment), (indices, base)) in (0_u64..).zip(self.segments()).zip(&self.ranges)
-        {
-            if segment.len == 0 {
-                continue;
-            }
+        for (bucket, segment) in (0_u64..).zip(self.segments()) {
+            let (indices, base) = &self.ranges[segment.key.mesh.row() as usize];
             if let Some((materials, default)) = materials {
                 use super::mesh_rows::material::RowMaterial;
                 let binding = match materials.select(segment.key.mesh) {

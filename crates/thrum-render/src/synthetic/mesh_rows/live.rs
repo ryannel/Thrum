@@ -1,9 +1,11 @@
 //! Host-owned allocation, bounded recording and submit-only retirement.
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
 use super::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows, Publication, ROW_WRITE_BYTES};
-use crate::synthetic::mesh_arena::{ArenaLimits, MeshArena, MeshId, MeshRow};
+use crate::synthetic::mesh_arena::{
+    ArenaBuffers, ArenaLimits, MeshArena, MeshId, MeshRow, VERTEX_BYTES,
+};
 use crate::synthetic::raytrace::MeshStructure;
 
 #[derive(Default)]
@@ -62,6 +64,66 @@ struct Replacement {
     build_ray: bool,
 }
 
+fn geometry_bytes(geometry: &MeshRowGeometry) -> u64 {
+    (geometry.vertices.len() + geometry.indices.len()) as u64
+}
+
+/// Queue at most `budget` bytes of one row's vertices, then indices, after the
+/// `skip` bytes already written, and return how many.
+fn write_geometry(
+    queue: &wgpu::Queue,
+    buffers: &ArenaBuffers,
+    replacement: &Replacement,
+    skip: u64,
+    budget: u64,
+) -> Result<u64, MeshRowError> {
+    let (geometry, row) = (&replacement.geometry, replacement.row);
+    let mut offset = 0;
+    let mut written = 0;
+    for (bytes, buffer, destination) in [
+        (
+            &geometry.vertices,
+            &buffers.vertices,
+            u64::from(row.base_vertex) * VERTEX_BYTES,
+        ),
+        (
+            &geometry.indices,
+            &buffers.indices,
+            u64::from(row.first_index) * 4,
+        ),
+    ] {
+        let start = skip.saturating_sub(offset).min(bytes.len() as u64);
+        let count = (bytes.len() as u64 - start).min(budget - written);
+        if count != 0 {
+            let range = usize::try_from(start).map_err(|_| MeshRowError::Capacity)?
+                ..usize::try_from(start + count).map_err(|_| MeshRowError::Capacity)?;
+            queue.write_buffer(buffer, destination + start, &bytes[range]);
+            written += count;
+        }
+        offset += bytes.len() as u64;
+    }
+    Ok(written)
+}
+
+/// The row's ray structure, made once and built by the frame that needs it.
+fn ray_structure(
+    arena: &MeshArena,
+    device: &wgpu::Device,
+    replacement: &mut Replacement,
+) -> Result<MeshStructure, MeshRowError> {
+    if let Some(structure) = &replacement.ray {
+        return Ok(structure.clone());
+    }
+    let mesh = &replacement.geometry.mesh;
+    let normals = arena.ray_hit_normals().then(|| {
+        let positions: Vec<[f32; 3]> = mesh.vertices.iter().map(|vertex| vertex.position).collect();
+        crate::synthetic::raytrace::RayNormals::from_triangles(&positions, &mesh.indices)
+    });
+    let structure = MeshStructure::new_with_normals(device, replacement.row, normals)
+        .map_err(|_| MeshRowError::Capacity)?;
+    Ok(replacement.ray.insert(structure).clone())
+}
+
 pub(in crate::synthetic) struct LiveRows {
     current: Vec<Arc<crate::synthetic::SyntheticMesh>>,
     updates: MeshRows,
@@ -74,6 +136,22 @@ pub(in crate::synthetic) struct LiveRows {
     cursor: u64,
     recorded: u64,
     switching: bool,
+    additions: Additions,
+}
+
+/// Meshes on their way into spare rows, first come first served. Nothing drew
+/// those rows before, so each switches in with the write that completes it.
+#[derive(Default)]
+struct Additions {
+    /// One per queued mesh, or `None` for one the arena had no room for.
+    rows: VecDeque<Option<Replacement>>,
+    /// Bytes of the first mesh that earlier frames submitted.
+    cursor: u64,
+    /// This recording's bytes, and how many meshes from the front it finished.
+    recorded: u64,
+    finished: usize,
+    /// Bytes of the first unfinished mesh, once this recording is submitted.
+    next_cursor: u64,
 }
 
 impl LiveRows {
@@ -94,13 +172,14 @@ impl LiveRows {
     pub(in crate::synthetic) fn observe(&self, arena: &MeshArena, elapsed: std::time::Duration) {
         if let Some(mut state) = self.updates.state() {
             let report = &mut state.report;
-            report.last_write_bytes = self.recorded;
-            report.max_write_bytes = report.max_write_bytes.max(self.recorded);
+            let written = self.recorded + self.additions.recorded;
+            report.last_write_bytes = written;
+            report.max_write_bytes = report.max_write_bytes.max(written);
             report.high_water = [self.vertices.end, self.indices.end];
             report.reserved_bytes = arena
                 .buffers()
                 .map_or(0, |gpu| gpu.vertices.size() + gpu.indices.size());
-            let times = if self.recorded == 0 {
+            let times = if written == 0 {
                 &mut report.steady_times
             } else {
                 &mut report.write_times
@@ -130,6 +209,7 @@ impl LiveRows {
             cursor: 0,
             recorded: 0,
             switching: false,
+            additions: Additions::default(),
         }
     }
 
@@ -141,8 +221,9 @@ impl LiveRows {
         self.switching
     }
 
+    /// Whether this recording changed a row of the arena.
     pub(super) fn geometry_switched(&self) -> bool {
-        self.switching && !self.rows.is_empty()
+        (self.switching && !self.rows.is_empty()) || self.additions.finished != 0
     }
 
     fn retire(&mut self, row: MeshRow) {
@@ -228,8 +309,65 @@ impl LiveRows {
         true
     }
 
-    /// Replay discarded writes. Cursor and retirement change only in submitted.
+    /// Record this frame's writes and switches, and return whether a published
+    /// replacement switched: what a row already drew has changed.
     pub(in crate::synthetic) fn record(
+        &mut self,
+        arena: &mut MeshArena,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<bool, MeshRowError> {
+        let switched = self.record_publication(arena, device, queue)?;
+        self.record_additions(arena, device, queue)?;
+        Ok(switched)
+    }
+
+    /// Write added meshes within what the publication left of this frame's
+    /// bytes. A discarded frame's additions are written again by the next.
+    fn record_additions(
+        &mut self,
+        arena: &mut MeshArena,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Result<(), MeshRowError> {
+        self.additions.recorded = 0;
+        self.additions.finished = 0;
+        self.additions.next_cursor = 0;
+        let updates = self.updates.clone();
+        let mut state = updates.state().ok_or(MeshRowError::UnknownMesh)?;
+        let first = state.current.len();
+        for place in self.additions.rows.len()..state.added.len() {
+            let added = &mut state.added[place];
+            let row = self.allocate(first + place, added.geometry.clone()).ok();
+            added.refused = row.is_none();
+            self.additions.rows.push_back(row);
+        }
+        drop(state);
+        let buffers = arena.buffers().ok_or(MeshRowError::Capacity)?.clone();
+        let mut submitted = self.additions.cursor;
+        for addition in &mut self.additions.rows {
+            if let Some(addition) = addition {
+                let budget = ROW_WRITE_BYTES - self.recorded - self.additions.recorded;
+                let written = write_geometry(queue, &buffers, addition, submitted, budget)?;
+                self.additions.recorded += written;
+                if submitted + written < geometry_bytes(&addition.geometry) {
+                    self.additions.next_cursor = submitted + written;
+                    break;
+                }
+                arena.switch(addition.id, addition.row)?;
+                if arena.ray_demand() {
+                    let structure = ray_structure(arena, device, addition)?;
+                    arena.install_mesh_structure(addition.id, structure);
+                }
+            }
+            submitted = 0;
+            self.additions.finished += 1;
+        }
+        Ok(())
+    }
+
+    /// Replay discarded writes. Cursor and retirement change only in submitted.
+    fn record_publication(
         &mut self,
         arena: &mut MeshArena,
         device: &wgpu::Device,
@@ -270,52 +408,12 @@ impl LiveRows {
         let buffers = arena.buffers().ok_or(MeshRowError::Capacity)?;
         let mut offset = 0;
         for replacement in &mut self.rows {
-            for (bytes, buffer, destination) in [
-                (
-                    &replacement.geometry.vertices,
-                    &buffers.vertices,
-                    u64::from(replacement.row.base_vertex) * 48,
-                ),
-                (
-                    &replacement.geometry.indices,
-                    &buffers.indices,
-                    u64::from(replacement.row.first_index) * 4,
-                ),
-            ] {
-                let start = self.cursor.saturating_sub(offset).min(bytes.len() as u64);
-                let count = (bytes.len() as u64 - start).min(ROW_WRITE_BYTES - self.recorded);
-                if count != 0 {
-                    queue.write_buffer(
-                        buffer,
-                        destination + start,
-                        &bytes[usize::try_from(start).map_err(|_| MeshRowError::Capacity)?
-                            ..usize::try_from(start + count)
-                                .map_err(|_| MeshRowError::Capacity)?],
-                    );
-                    self.recorded += count;
-                }
-                offset += bytes.len() as u64;
-            }
+            let before = self.cursor.saturating_sub(offset);
+            let budget = ROW_WRITE_BYTES - self.recorded;
+            self.recorded += write_geometry(queue, buffers, replacement, before, budget)?;
+            offset += geometry_bytes(&replacement.geometry);
             if arena.ray_demand() && self.cursor < offset && self.cursor + self.recorded >= offset {
-                if replacement.ray.is_none() {
-                    let normals = arena.ray_hit_normals().then(|| {
-                        let positions: Vec<[f32; 3]> = replacement
-                            .geometry
-                            .mesh
-                            .vertices
-                            .iter()
-                            .map(|vertex| vertex.position)
-                            .collect();
-                        crate::synthetic::raytrace::RayNormals::from_triangles(
-                            &positions,
-                            &replacement.geometry.mesh.indices,
-                        )
-                    });
-                    replacement.ray = Some(
-                        MeshStructure::new_with_normals(device, replacement.row, normals)
-                            .map_err(|_| MeshRowError::Capacity)?,
-                    );
-                }
+                ray_structure(arena, device, replacement)?;
                 replacement.build_ray = true;
             }
         }
@@ -323,13 +421,48 @@ impl LiveRows {
     }
 
     pub(in crate::synthetic) fn pending_ray_builds(&self) -> impl Iterator<Item = &MeshStructure> {
+        let added = self.additions.rows.iter().take(self.additions.finished);
         self.rows
             .iter()
             .filter(|row| row.build_ray)
+            .chain(added.flatten())
             .filter_map(|row| row.ray.as_ref())
     }
 
     pub(in crate::synthetic) fn submitted(&mut self) {
+        self.submitted_publication();
+        self.submitted_additions();
+    }
+
+    fn submitted_additions(&mut self) {
+        let updates = self.updates.clone();
+        let Some(mut state) = updates.state() else {
+            return;
+        };
+        state.report.submitted_bytes += std::mem::take(&mut self.additions.recorded);
+        for _ in 0..std::mem::take(&mut self.additions.finished) {
+            self.additions.rows.pop_front();
+            let Some(added) = state.added.pop_front() else {
+                break;
+            };
+            // A refused mesh keeps its place, empty, so later indices hold.
+            let mesh = if added.refused {
+                let row = state.current.len();
+                state.refused.push(row);
+                Arc::new(crate::synthetic::SyntheticMesh {
+                    vertices: Vec::new(),
+                    indices: Vec::new(),
+                })
+            } else {
+                added.geometry.mesh
+            };
+            state.current.push(Arc::clone(&mesh));
+            self.current.push(mesh);
+        }
+        self.additions.cursor = std::mem::take(&mut self.additions.next_cursor);
+    }
+
+    fn submitted_publication(&mut self) {
         let updates = self.updates.clone();
         let Some(mut state) = updates.state() else {
             return;

@@ -1,0 +1,139 @@
+//! The scene's material table, and the rows of it that change while it runs.
+//!
+//! The table is made once, as long as the scene's list. A changed row is a
+//! queue write into it, so no pipeline, bind group or scene is made again, and
+//! the values ray hits shade with come from the same copy.
+
+use crate::abi::{MATERIAL_BYTES, MaterialRecord, TextureClasses};
+
+use super::{PreparedSynthetic, RenderError, storage_buffer};
+
+pub(super) struct LiveMaterials {
+    buffer: wgpu::Buffer,
+    /// What the GPU table holds after the writes queued so far.
+    uploaded: Vec<MaterialRecord>,
+    /// Reused list of the rows one update changes.
+    changed: Vec<usize>,
+    classes: TextureClasses,
+    /// The shaders were composed with light passing through surfaces.
+    translucent: bool,
+}
+
+impl LiveMaterials {
+    pub(super) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        materials: &[MaterialRecord],
+        classes: TextureClasses,
+    ) -> Result<Box<Self>, RenderError> {
+        let mut bytes = Vec::with_capacity(size_of_val(materials));
+        for material in materials {
+            bytes.extend_from_slice(&pack(material, &classes)?);
+        }
+        Ok(Box::new(Self {
+            buffer: storage_buffer(
+                device,
+                queue,
+                "synthetic materials",
+                &bytes,
+                size_of_val(materials) as u64,
+            ),
+            uploaded: materials.to_vec(),
+            changed: Vec::with_capacity(materials.len()),
+            translucent: materials.iter().any(transmits),
+            classes,
+        }))
+    }
+
+    pub(super) fn buffer(&self) -> &wgpu::Buffer {
+        &self.buffer
+    }
+
+    pub(super) fn translucent(&self) -> bool {
+        self.translucent
+    }
+
+    /// Linear colour a ray hit reflects with, before any image's mean.
+    pub(super) fn base_color(&self, material: u32) -> [f32; 3] {
+        self.uploaded.get(material as usize).map_or(
+            crate::contribution::DEFAULT_REFLECTION_COLOUR,
+            |material| {
+                let [red, green, blue, _] = material.base_rgba;
+                [red, green, blue]
+            },
+        )
+    }
+
+    /// Radiance a ray hit gives off by itself.
+    pub(super) fn emission(&self, material: u32) -> [f32; 3] {
+        self.uploaded
+            .get(material as usize)
+            .map_or([0.0; 3], |material| {
+                let [red, green, blue, _] = material.emissive_cutoff;
+                [red, green, blue]
+            })
+    }
+
+    /// Queue the rows that changed, neighbours together. A row this preparation
+    /// cannot shade goes back to its last valid value, and is counted.
+    fn update(
+        &mut self,
+        queue: &wgpu::Queue,
+        materials: &mut [MaterialRecord],
+    ) -> Result<usize, RenderError> {
+        if materials.len() != self.uploaded.len() {
+            return Err(RenderError::MaterialTableCapacity);
+        }
+        let mut refused = 0;
+        self.changed.clear();
+        for (row, (material, held)) in materials.iter_mut().zip(&mut self.uploaded).enumerate() {
+            if material == held {
+                continue;
+            }
+            if pack(material, &self.classes).is_err() || (transmits(material) && !self.translucent)
+            {
+                *material = *held;
+                refused += 1;
+            } else {
+                *held = *material;
+                self.changed.push(row);
+            }
+        }
+        for run in self.changed.chunk_by(|row, next| row + 1 == *next) {
+            let rows = run[0]..run[0] + run.len();
+            queue.write_buffer(
+                &self.buffer,
+                (rows.start * MATERIAL_BYTES) as u64,
+                bytemuck::cast_slice(&self.uploaded[rows]),
+            );
+        }
+        Ok(refused)
+    }
+}
+
+/// Encode a row this single opaque closure can shade: no flags, no images.
+fn pack(
+    material: &MaterialRecord,
+    classes: &TextureClasses,
+) -> Result<[u8; MATERIAL_BYTES], RenderError> {
+    if material.flags != [0; 4] || material.texture_layers != [0; 4] {
+        return Err(RenderError::UnsupportedSyntheticMaterial);
+    }
+    Ok(material.pack(classes)?)
+}
+
+fn transmits(material: &MaterialRecord) -> bool {
+    material.transmission[3] > 0.0
+}
+
+impl PreparedSynthetic {
+    /// Upload the material rows that differ from the table on the GPU, and
+    /// return how many were refused and put back.
+    pub(crate) fn upload_materials(
+        &mut self,
+        queue: &wgpu::Queue,
+        materials: &mut [MaterialRecord],
+    ) -> Result<usize, RenderError> {
+        self.live_materials.update(queue, materials)
+    }
+}

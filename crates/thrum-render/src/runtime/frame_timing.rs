@@ -341,7 +341,7 @@ impl FrameSlot {
         if let (PreparedRenderer::ThreeD(scene), FrameTarget::ThreeD(target)) =
             (prepared, &mut self.target)
         {
-            target.map_culling_stats(scene.camera_culling(), scene.active_instance_count());
+            target.map_culling_stats(scene);
             if timed {
                 self.timing.layout =
                     Some(SceneTimingLayout::from(&**scene).for_target(target, readback));

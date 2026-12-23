@@ -384,6 +384,32 @@ fn sun_cascade_layout_cast_width_uses_triangles_and_covers_texel_centres() {
         let width = geometry.width();
         assert!((1.5..=2.0).contains(&width), "{name} cast width {width}");
     }
+    // One vertex a rounding step out of place leaves a crack, and a cup has no
+    // lid at all. Both still cast like the solid they stand for.
+    let mut cracked = Geometry::default();
+    cracked.radial(true);
+    let corner = &mut cracked.vertices[cracked.indices[40] as usize].position[0];
+    *corner = corner.next_up();
+    let mut cup = Geometry::default();
+    cup.box_at(Vec3::ZERO, Vec3::splat(2.0));
+    cup.indices.truncate(30);
+    assert_eq!(cracked.width(), sphere.width());
+    assert!((cup.width() - 2.0).abs() < 1e-5, "cup {}", cup.width());
+    // A bent sheet and a bent strip hold no ball: the sheet is as wide as its
+    // face, the strip as its breadth.
+    for (breadth, expected) in [(3.0, 3.0), (0.05, 0.05)] {
+        let mut bent = Geometry::default();
+        bent.quad(
+            [[-2.0, 0.0], [-2.0, 1.0], [0.0, 1.0], [0.0, 0.0]]
+                .map(|[x, z]| Vec3::new(x, 0.0, z * breadth)),
+        );
+        bent.quad(
+            [[0.0, 0.0], [0.0, 1.0], [2.0, 1.0], [2.0, 0.0]]
+                .map(|[x, z]| Vec3::new(x, x * 0.02, z * breadth)),
+        );
+        let width = bent.width();
+        assert!((width - expected).abs() < 1e-5, "bent sheet {width}");
+    }
     for geometry in [&box_mesh, &sphere, &post] {
         let scale = CAST_WIDTH_TEXELS / geometry.width();
         for elevation in [10.0_f32, 35.0, 60.0] {
@@ -463,7 +489,7 @@ pub(super) fn review_cactus() -> Geometry {
 
 #[test]
 fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
-    use crate::synthetic::buckets::{BucketKey, PipelineClass};
+    use crate::synthetic::buckets::{BucketKey, PipelineClass, Segment};
     use crate::synthetic::mesh_arena::ArenaLimits;
     use crate::synthetic::mesh_route::{admit_meshes, grounded_caster_draws};
     use crate::synthetic::{SyntheticMeshChoice, SyntheticMeshes, SyntheticScene};
@@ -513,12 +539,17 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
     let expression = width_rejection_expression();
     let outlines = outline_count(fit.count, RECEIVER_REACH);
     let drawings: Vec<_> = drawing_layers(fit.count, outlines).collect();
-    let keys: Vec<_> = selection
+    let segments: Vec<_> = selection
         .slots
         .iter()
-        .map(|&mesh| BucketKey {
-            mesh,
-            class: PipelineClass::Ordinary,
+        .map(|&mesh| Segment {
+            key: BucketKey {
+                mesh,
+                class: PipelineClass::Ordinary,
+            },
+            start: 0,
+            len: 1,
+            capacity: 256,
         })
         .collect();
     let draws = [0, 1].map(|bucket| CasterDraw {
@@ -528,7 +559,7 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
         base_vertex: 0,
         instances: 1,
     });
-    let grounded: Vec<_> = grounded_caster_draws(&draws, &keys, &selection.aloft)
+    let grounded: Vec<_> = grounded_caster_draws(&draws, &segments, &selection.aloft)
         .map(|draw| draw.bucket)
         .collect();
     assert_eq!(

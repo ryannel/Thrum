@@ -120,6 +120,11 @@ impl CasterBox {
         }
     }
 
+    /// The farthest the box reaches from its instance's origin on each axis.
+    pub(super) fn axis_reach(self) -> [f32; 3] {
+        std::array::from_fn(|axis| self.center[axis].abs() + self.half[axis])
+    }
+
     pub(super) fn world_cast_width(local: f32, instance: &InstanceRecord) -> f32 {
         let scale = instance.current[..3]
             .iter()
@@ -128,10 +133,35 @@ impl CasterBox {
         local * scale
     }
 
+    /// The ball a turning or scaling box stays inside all tick, around its
+    /// instance's origin, or `None` for a box that only moves. Turning a basis
+    /// changes no length in it, so the row's two stored shapes bound every one
+    /// between them.
+    fn swept(self, instance: &InstanceRecord) -> Option<f32> {
+        instance.basis_blends().then(|| {
+            let side = self.axis_reach();
+            // The farthest corner, exact for a box without shear.
+            let reach = |model: &[[f32; 4]; 4]| {
+                let [x, y, z] = std::array::from_fn(|axis| {
+                    Vec4::from_array(model[axis]).truncate() * side[axis]
+                });
+                let square = x.length_squared() + y.length_squared() + z.length_squared();
+                (square + 2.0 * (x.dot(y).abs() + y.dot(z).abs() + z.dot(x).abs())).sqrt()
+            };
+            reach(&instance.current).max(reach(&instance.previous))
+        })
+    }
+
     /// The box's half-extent along `axis` and its centre at each translation
     /// endpoint, both in world units. The unit box reproduces the legacy cube
-    /// arithmetic exactly.
-    fn along(self, axis: Vec3, instance: &InstanceRecord) -> (f32, [Vec3; 2]) {
+    /// arithmetic exactly. A turning or scaling box counts as its
+    /// [swept](Self::swept) ball, so the bounds hold at every presentation alpha.
+    fn along(self, axis: Vec3, instance: &InstanceRecord, swept: Option<f32>) -> (f32, [Vec3; 2]) {
+        if let Some(reach) = swept {
+            let centers = [instance.previous[3], instance.current[3]]
+                .map(|center| Vec4::from_array(center).truncate());
+            return (reach * axis.length(), centers);
+        }
         let columns = std::array::from_fn::<_, 3, _>(|index| {
             let column = instance.current[index];
             Vec3::new(column[0], column[1], column[2])
@@ -231,10 +261,11 @@ impl FittedShadow {
     }
 
     fn contains_caster(&self, instance: &InstanceRecord, caster: CasterBox) -> bool {
+        let swept = caster.swept(instance);
         self.matrices[..self.count as usize]
             .iter()
             .chain(std::iter::once(&self.matrices[HEIGHT_LAYER]))
-            .all(|matrix| matrix_contains_caster(*matrix, instance, caster))
+            .all(|matrix| matrix_contains_caster(*matrix, instance, caster, swept))
     }
 
     fn caster_view(&self, index: usize, base: usize) -> ShadowView {
@@ -271,9 +302,14 @@ struct CascadeFit {
     texel: f32,
 }
 
-fn matrix_contains_caster(matrix: Mat4, instance: &InstanceRecord, caster: CasterBox) -> bool {
+fn matrix_contains_caster(
+    matrix: Mat4,
+    instance: &InstanceRecord,
+    caster: CasterBox,
+    swept: Option<f32>,
+) -> bool {
     let row = matrix.row(2);
-    let (extent, centers) = caster.along(row.truncate(), instance);
+    let (extent, centers) = caster.along(row.truncate(), instance, swept);
     centers.iter().all(|center| {
         let depth = row.truncate().dot(*center) + row.w;
         depth - extent >= -1e-4 && depth + extent <= 1.0 + 1e-4
@@ -938,7 +974,7 @@ fn caster_depth_bounds(
     let mut maximum = f32::NEG_INFINITY;
     for (slot, instance) in instances.iter().enumerate() {
         let caster = casters.map_or(CasterBox::UNIT, |casters| casters[slot]);
-        let (extent, centers) = caster.along(depth_axis, instance);
+        let (extent, centers) = caster.along(depth_axis, instance, caster.swept(instance));
         for center in centers {
             let depth = depth_axis.dot(center) + offset;
             minimum = minimum.min(depth - extent);
@@ -995,6 +1031,36 @@ mod tests {
                 .transform_point3(transform.transform_point3(local))
                 .z;
             assert!(depth >= low - 1e-5 && depth <= high + 1e-5);
+        }
+    }
+
+    #[test]
+    fn caster_bounds_hold_a_turning_box_all_tick() {
+        let pose = |yaw: f32, stretch: f32| {
+            let turn = glam::Mat3::from_rotation_z(yaw);
+            (turn * glam::Mat3::from_diagonal(Vec3::new(stretch, 1.0, 0.3))).to_cols_array_2d()
+        };
+        let mut instance = InstanceRecord::identity(0, 0);
+        instance.current[3][..3].copy_from_slice(&[4.0, 1.0, 0.0]);
+        instance.blend_basis(pose(0.0, 3.0), pose(1.4, 2.0));
+        let caster = CasterBox {
+            center: [0.5, 0.0, 0.0],
+            ..CasterBox::UNIT
+        };
+        let rotation = light_rotation(Vec3::new(0.3, -0.8, 0.6).normalize());
+        let (low, high) =
+            caster_depth_bounds(rotation, (&[instance], Some(&[caster]))).expect("one caster");
+        for alpha in [0.0, 0.2, 0.5, 0.9, 1.0] {
+            let model = Mat4::from_cols_array_2d(&instance.presented(alpha));
+            for corner in 0..8 {
+                let side = |axis: usize| {
+                    let sign = if corner >> axis & 1 == 0 { -1.0 } else { 1.0 };
+                    caster.center[axis] + sign * caster.half[axis]
+                };
+                let at = model.transform_point3(Vec3::new(side(0), side(1), side(2)));
+                let depth = -rotation.transform_point3(at).z;
+                assert!(depth >= low - 1e-5 && depth <= high + 1e-5);
+            }
         }
     }
 

@@ -946,10 +946,10 @@ fn member_indexed_buckets_match_the_flat_list() {
         segments.push([start / WORKGROUP, groups, mesh, 0]);
     }
     let total_groups = u32::try_from(members.len()).expect("small") / WORKGROUP;
-    // Uniform bucket table: count, mask base, padding, then 64 segments.
+    // Uniform bucket table: count, mask base, padding, then MAX_BUCKETS segments.
     let mut table = vec![3, total_groups, 0, 0];
     table.extend(segments.concat());
-    table.resize(4 + 64 * 4, 0);
+    table.resize(4 + crate::shader_constants::MAX_BUCKETS * 4, 0);
     let device = &fixture.device;
     let words =
         |values: &[u32]| -> Vec<u8> { values.iter().flat_map(|v| v.to_le_bytes()).collect() };

@@ -56,6 +56,16 @@ impl CullingCounts {
     }
 }
 
+/// What one frame drew with, kept until its counts arrive.
+#[derive(Clone, Copy)]
+struct CountedDraws {
+    mode: CullMode,
+    active: u32,
+    /// Argument records the frame wrote. Later ones are left from frames that
+    /// drew more buckets.
+    records: u32,
+}
+
 /// One frame slot's count buffer and its mapping state.
 pub(in crate::synthetic) struct CullingStats {
     buffer: wgpu::Buffer,
@@ -64,7 +74,7 @@ pub(in crate::synthetic) struct CullingStats {
     /// route, whose drawn count is their sum.
     args_bytes: u64,
     mapping: Arc<AtomicU8>,
-    frame: Option<(CullMode, u32)>,
+    frame: Option<CountedDraws>,
     /// This frame copies and maps: the buffer was free when it was encoded.
     armed: bool,
 }
@@ -184,7 +194,7 @@ impl PreparedSynthetic {
                 .map_err(RenderError::Timing)?;
         }
         let submission = queue.submit([encoder.finish()]);
-        target.map_culling_stats(self.camera_culling(), self.active_instance_count());
+        target.map_culling_stats(self);
         Ok(CountedFrame { target, submission })
     }
 }
@@ -252,15 +262,23 @@ impl OffscreenTarget {
     }
 
     /// After the host submits this slot: map an armed frame's count,
-    /// recording its mode and active prefix. Nothing waits on the mapping.
-    pub(crate) fn map_culling_stats(&mut self, mode: CullMode, active: u32) {
+    /// recording its mode, active prefix and how many argument records it wrote.
+    /// Nothing waits on the mapping.
+    pub(crate) fn map_culling_stats(&mut self, scene: &PreparedSynthetic) {
         let Some(stats) = self.culling_stats.as_mut() else {
             return;
         };
         if !std::mem::take(&mut stats.armed) {
             return;
         }
-        stats.frame = Some((mode, active));
+        stats.frame = Some(CountedDraws {
+            mode: scene.camera_culling(),
+            active: scene.active_instance_count(),
+            records: scene
+                .visibility
+                .as_ref()
+                .map_or(0, crate::visibility::VisibilityPrepared::live_records),
+        });
         stats.mapping.store(PENDING, Ordering::Release);
         let mapping = Arc::clone(&stats.mapping);
         stats
@@ -286,7 +304,7 @@ impl OffscreenTarget {
         if state != READY {
             return None;
         }
-        let records = usize::try_from(stats.args_bytes / ARGS_BYTES).unwrap_or(0);
+        let stride = usize::try_from(stats.args_bytes / ARGS_BYTES).unwrap_or(0);
         let counts = stats
             .buffer
             .slice(..)
@@ -300,16 +318,18 @@ impl OffscreenTarget {
                         .map_or(0, u32::from_le_bytes)
                 };
                 // Each list's records, summed over buckets.
-                let count = |list: usize| {
-                    (0..records)
-                        .map(|record| word((list * records + record) * 5 + COUNT_WORD))
-                        .fold(0_u32, u32::saturating_add)
-                };
-                frame.map(|(mode, active)| CullingCounts {
-                    mode,
-                    active,
-                    drawn: count(0),
-                    prepass: count(1),
+                frame.map(|frame| {
+                    let count = |list: usize| {
+                        (0..stride.min(frame.records as usize))
+                            .map(|record| word((list * stride + record) * 5 + COUNT_WORD))
+                            .fold(0_u32, u32::saturating_add)
+                    };
+                    CullingCounts {
+                        mode: frame.mode,
+                        active: frame.active,
+                        drawn: count(0),
+                        prepass: count(1),
+                    }
                 })
             });
         stats.buffer.unmap();

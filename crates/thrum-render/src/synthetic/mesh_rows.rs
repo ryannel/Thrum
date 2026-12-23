@@ -123,6 +123,20 @@ pub(super) struct State {
     pub(super) base_colour_rows: Vec<bool>,
     pub(super) identity: Option<RowPublicationIdentity>,
     pub(super) pending: Option<Publication>,
+    /// Places for meshes beyond `current`, taken in order.
+    pub(super) spare: usize,
+    /// Meshes added and not yet submitted, in index order after `current`.
+    pub(super) added: std::collections::VecDeque<Added>,
+    /// Rows whose added mesh the arena had no room for.
+    pub(super) refused: Vec<usize>,
+}
+
+/// One added mesh on its way to the arena.
+#[derive(Debug)]
+pub(super) struct Added {
+    pub(super) geometry: MeshRowGeometry,
+    /// The arena could not hold it; its place stays empty.
+    pub(super) refused: bool,
 }
 
 /// Identity of the content publication shown by the row reader.
@@ -160,31 +174,117 @@ impl MeshRows {
 
     /// Retain the prepared geometry's identity across device reconstruction.
     pub fn from_geometry(meshes: &[MeshRowGeometry]) -> Self {
+        Self::holding(
+            meshes
+                .iter()
+                .map(|geometry| Arc::clone(&geometry.mesh))
+                .collect(),
+        )
+    }
+
+    fn holding(current: Vec<Arc<SyntheticMesh>>) -> Self {
         Self(ReaderRef::new(ReaderCell::new(State {
             next_publication: 0,
             report: MeshRowReport::default(),
             binding_limit: None,
-            current: meshes
-                .iter()
-                .map(|geometry| Arc::clone(&geometry.mesh))
-                .collect(),
+            current,
             pending: None,
             base_colour_rows: Vec::new(),
             identity: None,
+            spare: 0,
+            added: std::collections::VecDeque::new(),
+            refused: Vec::new(),
         })))
     }
 
     /// Start with the same admitted geometry used by the scene's selection.
     pub fn new(meshes: Vec<SyntheticMesh>) -> Self {
-        Self(ReaderRef::new(ReaderCell::new(State {
-            next_publication: 0,
-            report: MeshRowReport::default(),
-            binding_limit: None,
-            current: meshes.into_iter().map(Arc::new).collect(),
-            pending: None,
-            base_colour_rows: Vec::new(),
-            identity: None,
-        })))
+        Self::holding(meshes.into_iter().map(Arc::new).collect())
+    }
+
+    /// Keep `count` places for meshes [added](Self::add) while the scene runs.
+    /// Set before preparation. Their bytes come out of the arena's reservation
+    /// ([`Self::with_binding_limit`]).
+    #[must_use]
+    pub fn with_spare_meshes(self, count: usize) -> Self {
+        if let Some(mut state) = self.state() {
+            state.spare = count;
+        }
+        self
+    }
+
+    /// How many meshes a row can choose among: those here now, and every place
+    /// kept for more.
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.state().map_or(0, |state| {
+            state.current.len() + state.added.len() + state.spare
+        })
+    }
+
+    /// Add a mesh to the running scene, and return the index a row names it by
+    /// ([`RenderRow::with_mesh`](crate::extract::RenderRow::with_mesh)).
+    ///
+    /// A mesh of up to 1 MiB ([`ROW_WRITE_BYTES`]) added before a picture is
+    /// drawn is in that picture; a larger one arrives over the next few, and
+    /// until then its rows draw nothing. Nothing is prepared again and no
+    /// history is lost. [`Self::mesh_status`] says when it has arrived.
+    ///
+    /// ```
+    /// use thrum_render::synthetic::{SyntheticMesh, SyntheticVertex};
+    /// use thrum_render::synthetic::mesh_rows::{MeshRowGeometry, MeshRowStatus, MeshRows};
+    ///
+    /// let triangle = SyntheticMesh {
+    ///     vertices: [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    ///         .map(|position| SyntheticVertex {
+    ///             position,
+    ///             normal: [0.0, 0.0, 1.0],
+    ///             uv: [0.0; 2],
+    ///             tangent: [1.0, 0.0, 0.0, 1.0],
+    ///         })
+    ///         .to_vec(),
+    ///     indices: vec![0, 1, 2],
+    /// };
+    /// let meshes = MeshRows::new(vec![triangle.clone()]).with_spare_meshes(1);
+    /// let another = MeshRowGeometry::new(triangle, 1 << 20)?;
+    /// assert_eq!(meshes.add(another.clone()), Ok(1));
+    /// assert_eq!(meshes.mesh_status(1), Some(MeshRowStatus::Writing));
+    /// assert!(meshes.add(another).is_err(), "the one spare place is taken");
+    /// # Ok::<(), thrum_render::synthetic::mesh_rows::MeshRowError>(())
+    /// ```
+    ///
+    /// # Errors
+    /// Refuses a mesh when no spare place is left.
+    pub fn add(&self, mesh: MeshRowGeometry) -> Result<u32, MeshRowError> {
+        let mut state = self.state().ok_or(MeshRowError::Capacity)?;
+        let index = u32::try_from(state.current.len() + state.added.len())
+            .map_err(|_| MeshRowError::Capacity)?;
+        state.spare = state.spare.checked_sub(1).ok_or(MeshRowError::Capacity)?;
+        state.added.push_back(Added {
+            geometry: mesh,
+            refused: false,
+        });
+        Ok(index)
+    }
+
+    /// Where the mesh at `index` stands: still being written, here, or refused
+    /// because the arena's reservation is full. `None` if there is no such mesh.
+    #[must_use]
+    pub fn mesh_status(&self, index: u32) -> Option<MeshRowStatus> {
+        let state = self.state()?;
+        let row = index as usize;
+        let waiting = row
+            .checked_sub(state.current.len())
+            .map(|place| state.added.get(place));
+        match waiting {
+            Some(None) => None,
+            Some(Some(added)) if !added.refused => Some(MeshRowStatus::Writing),
+            None if !state.refused.contains(&row) => Some(MeshRowStatus::Committed),
+            _ => Some(MeshRowStatus::Refused {
+                row,
+                reason: MeshRowError::Capacity,
+            }),
+        }
     }
 
     /// Declare the bytes to reserve for each of the arena's two buffers, for a

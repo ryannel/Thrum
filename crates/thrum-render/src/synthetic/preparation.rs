@@ -1,6 +1,9 @@
 //! One preparation transaction for the primary scene's resources and pipelines.
 
 use super::forward::CameraDraw;
+use super::live_materials::LiveMaterials;
+use super::mesh_route::drawn_mesh;
+use super::upload::Tables;
 use super::{
     AirShadowPrepared, ArenaLimits, BucketRoute, CasterBox, CasterCulling, CasterInputs,
     ClusterCompute, ClusterTable, ContributionPasses, CullMode, CullingSelection, DEPTH_FORMAT,
@@ -225,22 +228,13 @@ impl PreparedSynthetic {
         {
             return Err(RenderError::TransformHistoryCapacity);
         }
-        let mut packed_materials = Vec::with_capacity(
-            usize::try_from(material_bytes).map_err(|_| RenderError::MaterialTableCapacity)?,
-        );
-        for material in &scene.materials {
-            // This is a single opaque static closure, not admission for all PBR flags.
-            if material.flags != [0; 4] || material.texture_layers != [0; 4] {
-                return Err(RenderError::UnsupportedSyntheticMaterial);
-            }
-            packed_materials.extend_from_slice(&material.pack(&classes)?);
-        }
-        let material_base_colors: Vec<[f32; 3]> = scene
-            .materials
-            .iter()
-            .map(|m| [m.base_rgba[0], m.base_rgba[1], m.base_rgba[2]])
-            .collect();
-        let mut packed_instances = PackedInstances::new(&scene.instances, material_count)?;
+        let tables = Tables {
+            materials: material_count,
+            meshes: meshes.map_or(0, |_| {
+                u32::try_from(mesh_arena.selected_count()).unwrap_or(u32::MAX)
+            }),
+        };
+        let mut packed_instances = PackedInstances::new(&scene.instances, tables)?;
         let needs_structure = traced_forward
             || scene.ray_structure
             || scene.view.traced_geometry()
@@ -275,19 +269,18 @@ impl PreparedSynthetic {
             .is_some()
             .then(|| device.push_error_scope(wgpu::ErrorFilter::OutOfMemory));
         let validation_scope = device.push_error_scope(wgpu::ErrorFilter::Validation);
-        let material_buffer = storage_buffer(
-            device,
-            queue,
-            "synthetic materials",
-            &packed_materials,
-            material_bytes,
-        );
+        let live_materials = LiveMaterials::new(device, queue, &scene.materials, classes.clone())?;
         let caster_boxes = meshes
             .map(|selection| {
                 selection
                     .slots
                     .iter()
-                    .map(|&mesh| mesh_arena.row(mesh).map(CasterBox::from_mesh))
+                    .zip(&scene.instances)
+                    .map(|(&prepared, instance)| {
+                        mesh_arena
+                            .row(drawn_mesh(instance, prepared))
+                            .map(CasterBox::from_mesh)
+                    })
                     .collect::<Option<Vec<_>>>()
                     .ok_or(RenderError::MissingMeshRow)
             })
@@ -304,7 +297,7 @@ impl PreparedSynthetic {
             instance_buffer,
             packed_instances,
             &scene.instances,
-            material_count,
+            tables,
             instance_count,
         );
         let view_alignment = limits.min_uniform_buffer_offset_alignment.max(1);
@@ -626,7 +619,7 @@ impl PreparedSynthetic {
         let materials = material_group(
             device,
             &material_layout,
-            &material_buffer,
+            live_materials.buffer(),
             [&views[0], &views[1], &views[2], &views[3]],
             &sampler,
         );
@@ -635,7 +628,12 @@ impl PreparedSynthetic {
             .as_ref()
             .and_then(|selection| selection.updates.as_ref())
             .and_then(|reader| {
-                mesh_rows::material::RowMaterials::new(device, reader, material_buffer, views)
+                mesh_rows::material::RowMaterials::new(
+                    device,
+                    reader,
+                    live_materials.buffer().clone(),
+                    views,
+                )
             });
         let bind_group_layouts: [Option<&wgpu::BindGroupLayout>; 4] = [
             Some(&view_layout),
@@ -665,10 +663,7 @@ impl PreparedSynthetic {
         let fail_traced_pipeline = traced_forward && capabilities.fail_traced_pipeline;
         #[cfg(not(feature = "creation-counters"))]
         let fail_traced_pipeline = false;
-        let translucent = scene
-            .materials
-            .iter()
-            .any(|material| material.transmission[3] > 0.0);
+        let translucent = live_materials.translucent();
         let prepare_shader = |wetness| {
             scene_source::prepare(
                 device,
@@ -909,7 +904,7 @@ impl PreparedSynthetic {
                         views: shadow.caster_views(),
                     },
                 );
-                culling.set_member_groups(route.groups());
+                culling.set_member_counts(route.counts());
                 let groups = culling
                     .lists()
                     .map(|(list, _)| {
@@ -1108,7 +1103,7 @@ impl PreparedSynthetic {
                 .map(|updates| mesh_rows::LiveRows::new(updates, &mut mesh_arena)),
             mesh_arena,
             queue: queue.clone(),
-            material_base_colors,
+            live_materials,
             ray_structure,
             hit_radiance,
             hit_radiance_selection,

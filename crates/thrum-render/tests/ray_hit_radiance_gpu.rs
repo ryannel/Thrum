@@ -24,12 +24,15 @@ fn radiance_at_a_hit_matches_scene_geometry_lighting_motion_edits_and_mask() {
             HitRadianceProducts, RAY_MASK_CAST_SHADOW, RAY_MASK_OCCLUDE_AMBIENT,
             RAY_MASK_REFLECTED, RayInstances, RayNormals, SceneContribution, SceneSurface,
         },
-        extract::SourceTick,
+        abi::MaterialRecord,
+        extract::{ExtractReport, RenderExtractor, RenderRow, SourceTick},
         graph::{AccessKind, ResourceDescriptor, ResourceScope},
         present::SurfaceProfile,
-        runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SurfaceOutput},
+        runtime::{
+            FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SurfaceOutput,
+        },
         synthetic::{
-            FrameLighting, SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene,
+            FrameLighting, PictureRows, SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene,
             SyntheticVertex, SyntheticView,
             mesh_rows::{MeshRowGeometry, MeshRowStatus, MeshRows},
         },
@@ -100,6 +103,55 @@ fn radiance_at_a_hit_matches_scene_geometry_lighting_motion_edits_and_mask() {
 
         fn tick_due_time(&self) -> Option<Duration> {
             None
+        }
+    }
+
+    /// The fixture's rows, with a material and a row each picture sets itself.
+    struct Live {
+        base: Source,
+        glow: Option<f32>,
+        placed: Option<RenderRow>,
+    }
+
+    impl std::ops::Deref for Live {
+        type Target = Source;
+        fn deref(&self) -> &Source {
+            &self.base
+        }
+    }
+
+    impl std::ops::DerefMut for Live {
+        fn deref_mut(&mut self) -> &mut Source {
+            &mut self.base
+        }
+    }
+
+    impl SceneSource<SourceTick> for Live {
+        fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
+            self.base.extract(into, page)
+        }
+
+        fn frame(
+            &self,
+            source: SourceTick,
+            alpha: f32,
+            extent: [u32; 2],
+            lighting: Option<FrameLighting>,
+        ) -> Result<SceneFrame, FrameError> {
+            self.base.frame(source, alpha, extent, lighting)
+        }
+
+        fn sample_materials(&self, _: SourceTick, _: f32, materials: &mut [MaterialRecord]) {
+            if let Some(glow) = self.glow {
+                materials[1].base_rgba = [0.0, 0.0, 0.0, 1.0];
+                materials[1].emissive_cutoff = [0.0, 0.0, glow, 0.0];
+            }
+        }
+
+        fn sample_rows(&self, _: SourceTick, _: f32, rows: &mut PictureRows<'_>) {
+            if let Some(row) = self.placed {
+                assert!(rows.place(row));
+            }
         }
     }
 
@@ -606,12 +658,15 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let edit_v1 = box_mesh([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
     let edit_v2 = box_mesh([5.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
 
+    let added_mesh = mover_mesh.clone();
+
     let rows_reader = MeshRows::from_geometry(&[
         MeshRowGeometry::new(panel_mesh.clone(), max_binding).unwrap(),
         MeshRowGeometry::new(wall_mesh.clone(), max_binding).unwrap(),
         MeshRowGeometry::new(mover_mesh.clone(), max_binding).unwrap(),
         MeshRowGeometry::new(edit_v1.clone(), max_binding).unwrap(),
-    ]);
+    ])
+    .with_spare_meshes(1);
     rows_reader
         .declare_base_colours(vec![false, false, false, false])
         .unwrap();
@@ -701,7 +756,11 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             surface: Some(surface),
         },
         SteppingWorld { tick: 0 },
-        source,
+        Live {
+            base: source,
+            glow: None,
+            placed: None,
+        },
         scene,
         1.0,
     ))
@@ -720,7 +779,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert!(host.hit_radiance_selection().enabled);
 
     let mut frame_ms = 0u64;
-    let mut trace = |host: &mut FrameHost<SteppingWorld, Source>,
+    let mut trace = |host: &mut FrameHost<SteppingWorld, Live>,
                      rays: &[ProbeRay]|
      -> Vec<ProbeAnswer> {
             let mut padded = vec![
@@ -891,6 +950,40 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         "switch frame: new colour (red) reflected: {:?}",
         after_edit[1].radiance
     );
+
+    //    A mesh added now, in a row this picture places itself, with a material
+    //    changed now: the same frame's rays hit it and see its glow.
+    let index = rows_reader
+        .add(MeshRowGeometry::new(added_mesh, max_binding).unwrap())
+        .expect("spare place");
+    let placed = RenderRow::new(2, 9, 2, [50.0, 20.0, 0.0], 1).with_mesh(index);
+    let glow_rays = [
+        ProbeRay {
+            origin: [50.0, 20.0, 5.0],
+            reach: 100.0,
+            direction: [0.0, 0.0, -1.0],
+            _pad: 0.0,
+        },
+        mover_rays[0],
+    ];
+    // The panel stands behind the mover, so a hit has to be at its front face.
+    let mover_stands = |answer: &ProbeAnswer| (answer.distance - 4.0).abs() < 0.02;
+    host.continuous_source_mut().placed = Some(placed);
+    let glows = [2_000.0, 4_000.0].map(|glow| {
+        host.continuous_source_mut().glow = Some(glow);
+        let answers = trace(&mut host, &glow_rays);
+        assert_eq!(answers[0].hit, 1, "glow {glow}");
+        assert!(!mover_stands(&answers[1]), "the placed row covers its slot");
+        answers[0].radiance
+    });
+    let ratio = glows[1][2] / glows[0][2];
+    assert!((ratio - 2.0).abs() < 0.05, "emission at a hit: {glows:?}");
+    assert!(glows[0][2] > 5.0 * glows[0][0], "only the glow: {glows:?}");
+    // The next picture lets the row go back to where the tick has it.
+    host.continuous_source_mut().placed = None;
+    let released = trace(&mut host, &glow_rays);
+    assert_eq!(released[0].hit, 0);
+    assert!(mover_stands(&released[1]));
 
     // 6. Instance that clears reflected bit is not hit.
     shared.lock().unwrap().panel_mask = RAY_MASK_CAST_SHADOW | RAY_MASK_OCCLUDE_AMBIENT;

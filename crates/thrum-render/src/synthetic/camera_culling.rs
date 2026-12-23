@@ -164,7 +164,7 @@ pub(super) fn prepare(
         route.shape()?,
         mode,
     );
-    prepared.set_member_groups(route.groups());
+    prepared.set_member_counts(route.counts());
     Ok(Some(prepared))
 }
 

@@ -124,10 +124,10 @@ pub(crate) struct VisibilityPrepared {
     key: PipelineKey,
 }
 
-/// The member-indexed compaction's fixed shape and its current layout.
+/// The member-indexed compaction's fixed shape.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct MemberShape {
-    /// Buckets, each with its own argument record (at most 64).
+    /// The most buckets with members at once, each with an argument record.
     pub(crate) buckets: u32,
     /// The largest member list any layout can need, in slots.
     pub(crate) worst_members: u32,
@@ -135,11 +135,19 @@ pub(crate) struct MemberShape {
     pub(crate) segment_bytes: u64,
 }
 
+/// How much of the shape the current member list uses.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct MemberCounts {
+    /// Workgroups in the member list.
+    pub(crate) groups: u32,
+    /// Buckets with members.
+    pub(crate) buckets: u32,
+}
+
 #[derive(Clone)]
 struct MemberCompaction {
     shape: MemberShape,
-    /// Workgroups in the current member list.
-    groups: u32,
+    counts: MemberCounts,
 }
 
 /// The route's member list and uniform bucket table, bound by member targets.
@@ -336,7 +344,10 @@ impl VisibilityPrepared {
             count: pipeline(&format!("count{suffix}")),
             offsets: pipeline(&format!("offsets{suffix}")),
             scatter: pipeline(&format!("scatter{suffix}")),
-            members: shape.map(|shape| MemberCompaction { shape, groups: 0 }),
+            members: shape.map(|shape| MemberCompaction {
+                shape,
+                counts: MemberCounts::default(),
+            }),
             layout: layout.into_raw(),
             meshes,
             params,
@@ -394,12 +405,19 @@ impl VisibilityPrepared {
         u64::from(records.max(1)) * ARGS_BYTES
     }
 
-    /// The bucket route: record the current member list's workgroup count.
+    /// The bucket route: record how much the current member list uses.
     /// The member list and table themselves are the route's queue writes.
-    pub(crate) fn set_member_groups(&mut self, groups: u32) {
+    pub(crate) fn set_member_counts(&mut self, counts: MemberCounts) {
         if let Some(members) = &mut self.members {
-            members.groups = groups;
+            members.counts = counts;
         }
+    }
+
+    /// Argument records the current frame writes; later ones are left over.
+    pub(crate) fn live_records(&self) -> u32 {
+        self.members
+            .as_ref()
+            .map_or(1, |members| members.counts.buckets)
     }
 
     /// The bucket route: bytes each draw binds at its bucket's offset.
@@ -796,7 +814,7 @@ impl VisibilityPrepared {
         timings: Option<&mut GpuTimings>,
     ) -> Result<bool, TimingError> {
         let (groups, records) = match &self.members {
-            Some(members) => (members.groups.max(1), members.shape.buckets),
+            Some(members) => (members.counts.groups.max(1), members.counts.buckets),
             None => (self.groups(), 1),
         };
         let phase = target.phase;

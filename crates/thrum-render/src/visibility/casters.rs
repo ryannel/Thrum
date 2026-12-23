@@ -7,7 +7,9 @@
 //! the frustum test; each pass gets its own list and argument records in
 //! the bucket route's segment layout. Unculled casters are the oracle.
 
-use super::{MemberInputs, MemberShape, MeshRecord, WORDS, WORKGROUP, binding, storage};
+use super::{
+    MemberCounts, MemberInputs, MemberShape, MeshRecord, WORDS, WORKGROUP, binding, storage,
+};
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, GraphError, ResourceDescriptor, ResourceId,
     ResourceScope,
@@ -45,8 +47,7 @@ pub(crate) struct CasterCulling {
     scatter: wgpu::ComputePipeline,
     lists: Vec<CasterList>,
     shape: MemberShape,
-    /// Workgroups in the route's current member list.
-    groups: u32,
+    counts: MemberCounts,
 }
 
 /// Graph identities of each Sun pass's list and records.
@@ -164,13 +165,13 @@ impl CasterCulling {
             scatter: pipeline("scatter_members"),
             lists,
             shape,
-            groups: 0,
+            counts: MemberCounts::default(),
         }
     }
 
-    /// Record the route's current member-list workgroup count.
-    pub(crate) fn set_member_groups(&mut self, groups: u32) {
-        self.groups = groups;
+    /// Record how much the route's current member list uses.
+    pub(crate) fn set_member_counts(&mut self, counts: MemberCounts) {
+        self.counts = counts;
     }
 
     /// Bytes each draw binds at its bucket's offset.
@@ -271,14 +272,14 @@ impl CasterCulling {
         let Some(mut pass) = compiled.begin_compute(encoder, generation, timings)? else {
             return Ok(false);
         };
-        let groups = self.groups.max(1);
+        let groups = self.counts.groups.max(1);
         for layer in layers {
             let list = &self.lists[layer];
             pass.set_bind_group(0, &list.group, &[]);
             pass.set_pipeline(&self.count);
             pass.dispatch_workgroups(groups, 1, 1);
             pass.set_pipeline(&self.offsets);
-            pass.dispatch_workgroups(self.shape.buckets, 1, 1);
+            pass.dispatch_workgroups(self.counts.buckets, 1, 1);
             pass.set_pipeline(&self.scatter);
             pass.dispatch_workgroups(groups, 1, 1);
         }

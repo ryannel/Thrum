@@ -180,6 +180,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/view_aux.wgsl"),
             $crate::shaders::wgsl!(@file "records/instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/mesh_vertex.wgsl"),
             $crate::shaders::wgsl!(@file "records/history.wgsl"),
             $crate::shaders::wgsl!("records/shadow_cascades.wgsl"),
@@ -300,6 +301,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/history.wgsl"),
             $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
             $crate::shaders::wgsl!(@file "synthetic/history_gpu.wgsl"),
         )
     };
@@ -321,6 +323,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/shadow_view.wgsl"),
             $crate::shaders::wgsl!(@file "records/instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/mesh_vertex.wgsl"),
             $crate::shaders::wgsl!(@file "synthetic/shadow.wgsl"),
         )
@@ -380,6 +383,7 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "records/view.wgsl"),
             $crate::shaders::wgsl!(@file "records/instance.wgsl"),
             $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
             $crate::shaders::wgsl!(@file "visibility.wgsl"),
         )
     };

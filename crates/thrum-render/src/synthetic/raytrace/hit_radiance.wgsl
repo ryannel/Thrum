@@ -7,6 +7,8 @@
 struct RayHitRecord {
     color: vec3<f32>,
     normal_offset: u32,
+    emission: vec3<f32>,
+    padding: u32,
 }
 
 struct RayHitConfig {
@@ -142,7 +144,7 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> 
     // composed indirect-light query by position (probe volume when active,
     // environment_diffuse otherwise).
     let indirect = ray_hit_indirect_irradiance(hit_point, world_normal);
-    let surface = record.color * RAY_HIT_INV_PI * (direct + indirect);
+    let surface = record.color * RAY_HIT_INV_PI * (direct + indirect) + record.emission;
     let clip = ray_hit_config.view_proj * vec4<f32>(hit_point, 1.0);
     let aerial_uv = select(
         vec2<f32>(0.5, 0.5),

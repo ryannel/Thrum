@@ -215,6 +215,34 @@ pub trait SceneSource<P> {
         _lights: &mut [crate::synthetic::SyntheticPointLight],
     ) {
     }
+
+    /// Sample the scene's material table for this picture. The slice is the
+    /// prepared table and holds what the last picture left, so write only the
+    /// rows that change. Its length is the capacity the scene declared
+    /// ([`SyntheticScene::reserve_materials`]). A changed row is uploaded with
+    /// the picture, and rays that hit it see the same values. A row the renderer
+    /// cannot shade goes back to its last valid value and is counted among the
+    /// frame's dropped rows. Light can pass through a surface
+    /// ([`MaterialRecord::transmission`](crate::abi::MaterialRecord::transmission))
+    /// only if some material of the prepared scene lets it.
+    fn sample_materials(
+        &self,
+        _source: SourceTick,
+        _alpha: f32,
+        _materials: &mut [crate::abi::MaterialRecord],
+    ) {
+    }
+
+    /// Place rows for this picture alone, after [`Self::frame`] has settled the
+    /// camera: things that follow the eye, or that a frame function moves
+    /// without waiting for a tick.
+    fn sample_rows(
+        &self,
+        _source: SourceTick,
+        _alpha: f32,
+        _rows: &mut crate::synthetic::PictureRows<'_>,
+    ) {
+    }
 }
 
 /// Load-time selection of the prepared scene half.
@@ -1736,6 +1764,13 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             replacement
                 .prepared
                 .synchronize_history(queue, authority.epoch, authority.timeline);
+            self.changed_slots.clear();
+            let count = u32::try_from(self.scene.instances.len())
+                .map_err(|_| FrameError::InvalidState("scene instance slots exceed u32"))?;
+            self.changed_slots.extend(0..count);
+            if let Some(prepared) = replacement.prepared.three_d_mut() {
+                prepared.follow_meshes(&self.scene.instances, &self.changed_slots);
+            }
             // Fit current view/cascades before instance packing uses caster bounds.
             replacement
                 .prepared
@@ -1747,10 +1782,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                     alpha,
                 )
                 .map_err(|error| FrameError::gpu("replacement frame", error))?;
-            self.changed_slots.clear();
-            let count = u32::try_from(self.scene.instances.len())
-                .map_err(|_| FrameError::InvalidState("scene instance slots exceed u32"))?;
-            self.changed_slots.extend(0..count);
             replacement
                 .prepared
                 .upload_instances(queue, &self.scene.instances, &self.changed_slots)
@@ -2391,7 +2422,9 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.last_scene_apply = applied;
             applied
         };
+        let dropped_picture = self.sample_scene_tables(frame.source, frame.presentation_alpha)?;
         self.restore_upload_slots()?;
+        self.follow_meshes();
         self.last_extracted = frame.extracted;
         let lighting = frame_scene.lighting;
         let lamp_reset = self.prepared.commit_lamp_quality(&self.queue);
@@ -2520,6 +2553,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                         + frame.extracted.dropped_duplicate
                         + frame.extracted.dropped_invalid
                         + dropped_invalid
+                        + dropped_picture
                         + uploaded.dropped_invalid
                         + self.prepared.dropped_light_sources(),
                 )
@@ -2547,6 +2581,32 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .as_ref()
                 .map_or(self.render_extent, SurfacePresenter::extent),
         )
+    }
+
+    /// Give each changed row its mesh before the Sun's view is fitted to it.
+    fn follow_meshes(&mut self) {
+        if let Some(prepared) = self.prepared.three_d_mut() {
+            prepared.follow_meshes(&self.scene.instances, &self.changed_slots);
+        }
+    }
+
+    /// Take this picture's materials and the rows it places itself, and return
+    /// how many the scene refused.
+    fn sample_scene_tables(&mut self, source: SourceTick, alpha: f32) -> Result<usize, FrameError> {
+        self.source
+            .sample_materials(source, alpha, &mut self.scene.materials);
+        let refused = self.prepared.three_d_mut().map_or(Ok(0), |prepared| {
+            prepared
+                .upload_materials(&self.queue, &mut self.scene.materials)
+                .map_err(|error| FrameError::gpu("material update", error))
+        })?;
+        let sampler = &self.source;
+        let dropped = self.scene.apply_picture_rows(
+            self.extractor.frame(),
+            &mut self.changed_slots,
+            |rows| sampler.sample_rows(source, alpha, rows),
+        );
+        Ok(refused + dropped)
     }
 
     fn restore_upload_slots(&mut self) -> Result<(), FrameError> {

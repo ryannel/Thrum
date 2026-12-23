@@ -70,8 +70,16 @@ impl MeshId {
     /// selects it by index-buffer offset alone, as the fixture always has.
     pub(super) const CUBE_REVERSED: Self = Self(1);
 
+    /// Rows before the scene's own meshes.
+    const BUILT_IN: usize = 2;
+
     pub(super) fn row(self) -> u32 {
         self.0
+    }
+
+    /// The row at `index`, which the caller read from this arena.
+    pub(super) fn at(index: usize) -> Self {
+        Self(u32::try_from(index).unwrap_or(u32::MAX))
     }
 
     pub(super) fn selected(index: usize) -> Result<Self, ArenaError> {
@@ -282,6 +290,24 @@ impl MeshArena {
                 .limits
                 .live_reservation(self.vertices.len(), self.indices.len());
         }
+    }
+
+    /// Add a row that draws nothing until a mesh switches into it.
+    pub(super) fn insert_empty(&mut self) -> MeshId {
+        self.rows.push(MeshRow {
+            first_index: 0,
+            index_count: 0,
+            base_vertex: 0,
+            vertex_count: 0,
+            bounds: [[0.0; 3]; 2],
+            cast_width: 0.0,
+        });
+        MeshId::at(self.rows.len() - 1)
+    }
+
+    /// How many rows hold the scene's own meshes, after the two cubes.
+    pub(super) fn selected_count(&self) -> usize {
+        self.rows.len() - MeshId::BUILT_IN
     }
 
     pub(super) fn retain_geometry(&mut self, geometry: Vec<std::sync::Arc<super::SyntheticMesh>>) {

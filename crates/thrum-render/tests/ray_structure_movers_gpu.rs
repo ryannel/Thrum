@@ -53,10 +53,22 @@ mod metal {
             }
             scene.instances[0].previous[3] = [-100.0 - frame as f32 * 10.0, 1.0, 0.0, 1.0];
             scene.instances[0].current[3] = [-110.0 - frame as f32 * 10.0, 1.0, 0.0, 1.0];
+            // One mover also turns and grows, unevenly.
+            let pose = |step: f32| {
+                (glam::Mat3::from_rotation_z(step * 0.7)
+                    * glam::Mat3::from_diagonal(glam::Vec3::new(1.0 + step * 0.1, 1.0, 2.0)))
+                .to_cols_array_2d()
+            };
+            scene.instances[5].blend_basis(pose(frame as f32), pose(frame as f32 + 1.0));
+            if frame == 6 {
+                // A row takes another mesh on any tick, with nothing prepared.
+                scene.instances[0].set_mesh(Some(0));
+                meshes.slots[0] = SyntheticMeshChoice::Mesh(0);
+            }
             scene.instances[9000].set_generation(u32::from(frame % 2 == 0));
             scene.instances[9001].set_generation(u32::from(frame % 2 != 0));
             if frame == 4 {
-                // Slot mesh changes use the renderer's admitted reprepare path.
+                // A slot's own prepared mesh changes by preparing again.
                 meshes.slots[0] = SyntheticMeshChoice::Mesh(1);
                 meshes.slots[631] = SyntheticMeshChoice::Cube;
                 scene.meshes = Some(Arc::new(meshes.clone()));
@@ -87,7 +99,7 @@ mod metal {
                 .encode(&mut encoder, caps.generation(), &target, None)
                 .expect("draw and build");
             let slot = &scene.instances[0];
-            let centre = if frame < 4 { 2.0 } else { -2.0 };
+            let centre = if (4..6).contains(&frame) { -2.0 } else { 2.0 };
             let hit =
                 slot.previous[3][0] + alpha * (slot.current[3][0] - slot.previous[3][0]) + centre;
             let origins =
@@ -118,13 +130,18 @@ mod metal {
                 let motion = (0..5u32)
                     .filter(|&class| step >= 0.01 * (1u32 << class) as f32)
                     .fold(0u8, |mask, class| mask | (0b1000 << class));
-                assert_eq!(
-                    (row.slot, row.mesh_row, row.mask),
-                    (slot.logical_slot(), mesh, 3 | motion)
-                );
-                let mut model = slot.current;
-                for (position, previous) in model[3][..3].iter_mut().zip(slot.previous[3]) {
-                    *position = previous + alpha * (*position - previous);
+                assert_eq!((row.slot, row.mesh_row), (slot.logical_slot(), mesh));
+                if slot.basis_blends() {
+                    // Its corners move further than its centre.
+                    assert_eq!(row.mask & (3 | motion), 3 | motion);
+                } else {
+                    assert_eq!(row.mask, 3 | motion);
+                }
+                let mut model = slot.presented(alpha);
+                for ((position, previous), current) in
+                    model[3][..3].iter_mut().zip(slot.previous[3]).zip(slot.current[3])
+                {
+                    *position = previous + alpha * (current - previous);
                 }
                 for axis in 0..3 {
                     assert_eq!(

@@ -104,10 +104,7 @@ fn opaque_depth_store_and_star_pass_follow_the_current_target_view() {
                             .finish_render(41, &encoder)
                             .expect("close timestamp batch");
                         let submission = queue.submit([encoder.finish()]);
-                        target.map_culling_stats(
-                            prepared.camera_culling(),
-                            prepared.active_instance_count(),
-                        );
+                        target.map_culling_stats(&prepared);
                         wait(&device, submission);
                         assert_eq!(
                             readback.try_collect(41).unwrap().unwrap().len(),

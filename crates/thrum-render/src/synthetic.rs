@@ -60,6 +60,7 @@ pub use forward_observation::{
 };
 pub(crate) mod frame_stats;
 mod history_gpu;
+mod live_materials;
 mod mesh_arena;
 mod mesh_route;
 pub mod mesh_rows;
@@ -133,7 +134,7 @@ pub(crate) use frame_stats::{SceneTimingLayout, validate_pass_timings};
 use history_gpu::TransformHistory;
 use mesh_arena::{ArenaLimits, MeshArena};
 use mesh_route::{BucketRoute, MeshSelection, admit_meshes};
-pub use scene_apply::SceneApplyReport;
+pub use scene_apply::{PictureRows, SceneApplyReport};
 use shadow::{CasterBox, CasterDraw, CasterDraws, ShadowPrepared, ShadowTarget};
 use stars::{StarPrepared, StarTarget};
 use upload::{InstanceUpload, PackedInstances};
@@ -172,7 +173,9 @@ pub struct SyntheticScene {
     pub wetness: Option<crate::wetness::WetnessProvider>,
     /// Allocate a world-space cloud sky overlay for a scene contribution.
     pub sky_overlay: bool,
-    /// Nonempty storage-buffer material table.
+    /// Nonempty storage-buffer material table. Its length is the most rows the
+    /// running scene can hold: [`Self::reserve_materials`] adds spare ones, and
+    /// [`crate::runtime::SceneSource::sample_materials`] fills and changes them.
     pub materials: Vec<MaterialRecord>,
     /// Nonempty indexed draw instances.
     pub instances: Vec<InstanceRecord>,
@@ -211,6 +214,10 @@ pub struct SyntheticScene {
     /// horizon. The mark is fixed at preparation and survives row replacement.
     /// Preparation refuses indices outside the selected mesh table.
     pub aloft_mesh_rows: Vec<u32>,
+    /// The extraction `instances` last followed.
+    applied: Option<u64>,
+    /// Slots the last picture placed for itself.
+    pictured: Vec<u32>,
 }
 
 pub use mesh_arena::MeshVertex as SyntheticVertex;
@@ -238,8 +245,9 @@ pub enum SyntheticMeshChoice {
 ///
 /// The choice belongs to the slot, not to an entity: it survives short
 /// uploads, inactive slots, physical compaction and class changes, and an
-/// entity that reuses a slot draws that slot's mesh. Changing a slot's mesh
-/// means preparing again.
+/// entity that reuses a slot draws that slot's mesh. A row overrules it by
+/// naming a mesh of its own ([`InstanceRecord::set_mesh`] and
+/// [`crate::extract::RenderRow::with_mesh`]), on any tick.
 ///
 /// Preparation checks the whole selection before any GPU work and refuses it
 /// when:
@@ -258,6 +266,17 @@ pub struct SyntheticMeshes {
     pub slots: Vec<SyntheticMeshChoice>,
     /// Optional publication handshake for bounded live replacement of these rows.
     pub updates: Option<mesh_rows::MeshRows>,
+}
+
+impl SyntheticMeshes {
+    /// How many meshes a row can choose among: the authored ones, and any
+    /// spare places [`mesh_rows::MeshRows::with_spare_meshes`] reserved.
+    #[must_use]
+    pub fn capacity(&self) -> usize {
+        self.updates
+            .as_ref()
+            .map_or(self.meshes.len(), mesh_rows::MeshRows::capacity)
+    }
 }
 
 /// The largest admitted mesh coordinate magnitude. Upload admits transform
@@ -323,7 +342,26 @@ impl SyntheticScene {
             star_catalogue: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
+            applied: None,
+            pictured: Vec::new(),
         }
+    }
+
+    /// Make room for `spare` more materials while the scene runs. A spare row
+    /// is a plain white one until the game samples its own.
+    ///
+    /// ```
+    /// use thrum_render::synthetic::SyntheticScene;
+    ///
+    /// let mut scene = SyntheticScene::grid(1)?;
+    /// let authored = scene.materials.len();
+    /// scene.reserve_materials(32);
+    /// assert_eq!(scene.materials.len(), authored + 32);
+    /// # Ok::<(), thrum_render::error::RenderError>(())
+    /// ```
+    pub fn reserve_materials(&mut self, spare: usize) {
+        self.materials
+            .resize(self.materials.len() + spare, MaterialRecord::default());
     }
 
     /// Generate a bounded regular grid. Instance IDs remain stable; one draw
@@ -394,6 +432,8 @@ impl SyntheticScene {
             star_catalogue: None,
             meshes: None,
             aloft_mesh_rows: Vec::new(),
+            applied: None,
+            pictured: Vec::new(),
             ray_structure: false,
             ray_hit_radiance: false,
         })
@@ -630,7 +670,7 @@ pub struct PreparedSynthetic {
     /// shared vertices.
     mesh_arena: MeshArena,
     queue: wgpu::Queue,
-    material_base_colors: Vec<[f32; 3]>,
+    live_materials: Box<live_materials::LiveMaterials>,
     ray_structure: Option<raytrace::SceneStructure>,
     hit_radiance: Option<raytrace::HitRadianceState>,
     hit_radiance_selection: HitRadianceSelection,
@@ -1420,11 +1460,7 @@ impl PreparedSynthetic {
     }
 
     fn entity_reflection_color(&self, mesh: mesh_arena::MeshId, material: u32) -> [f32; 3] {
-        let base = self
-            .material_base_colors
-            .get(material as usize)
-            .copied()
-            .unwrap_or(crate::contribution::DEFAULT_REFLECTION_COLOUR);
+        let base = self.live_materials.base_color(material);
         let row_mean = self
             .row_materials
             .as_ref()
@@ -1900,6 +1936,13 @@ impl PreparedSynthetic {
             .as_ref()
             .map(|p| (p.rays_per_frame(), p.memory_bytes()))
     }
+    /// Take the mesh each changed row draws, before anything fits a view to it.
+    pub(crate) fn follow_meshes(&mut self, instances: &[InstanceRecord], changed_slots: &[u32]) {
+        if let (Some(route), Some(boxes)) = (&mut self.bucket_route, &mut self.caster_boxes) {
+            route.follow_meshes(&self.mesh_arena, instances, changed_slots, boxes);
+        }
+    }
+
     /// Update sorted, distinct changed slots before the next queue submission.
     /// The caller submits each frame before preparing another one; queue writes
     /// are ordered after prior submitted frames. Malformed presentation rows
@@ -1913,29 +1956,34 @@ impl PreparedSynthetic {
         instances: &[InstanceRecord],
         changed_slots: &[u32],
     ) -> Result<InstanceUploadReport, RenderError> {
+        self.follow_meshes(instances, changed_slots);
         let shadow = self.shadow.as_ref();
         let boxes = self.caster_boxes.as_deref();
-        let report =
-            self.instance_upload
-                .replace(queue, instances, changed_slots, |slot, instance| {
-                    instance.is_active()
-                        && shadow.is_some_and(|shadow| {
-                            !shadow.contains_caster(instance, caster_box(boxes, slot))
-                        })
-                })?;
+        let report = self.instance_upload.replace(
+            queue,
+            instances,
+            changed_slots,
+            boxes,
+            |slot, instance| {
+                instance.is_active()
+                    && shadow.is_some_and(|shadow| {
+                        !shadow.contains_caster(instance, caster_box(boxes, slot))
+                    })
+            },
+        )?;
         if let Some(visibility) = &mut self.visibility {
             visibility.set_active(queue, self.instance_upload.active_count());
         }
         if let Some(route) = &mut self.bucket_route {
             route.update(queue, &self.instance_upload, instances, changed_slots)?;
             if let Some(visibility) = &mut self.visibility {
-                visibility.set_member_groups(route.groups());
+                visibility.set_member_counts(route.counts());
             }
             if let Some((culling, _)) = &mut self.caster_culling {
-                culling.set_member_groups(route.groups());
+                culling.set_member_counts(route.counts());
             }
             for slot in &mut self.secondary {
-                slot.set_caster_member_groups(route.groups());
+                slot.set_caster_member_counts(route.counts());
             }
         }
         Ok(report)
