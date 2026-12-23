@@ -346,6 +346,10 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   a straight line.
 - **A row is a position and a basis.** `RenderRow` in `thrum-render/src/extract.rs` takes the position in 64-bit floats
   and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
+- **A model from a file is a copy in a list.** The tool cooks each glTF and writes its constants
+  (`thrum-cli/src/catalog.rs`). `hosted/props.rs` lists the picture's copies with their clips, and `ModelInstances` in
+  `thrum-asset-gpu` draws the list, one draw for each part and pass however many copies there are. Only the generated
+  `art.rs` names that code, so a game without models links none of it.
 - **The camera belongs to the screen.** `Solids::frame` gives the view and the sky's Sun that the last picture's frame
   functions left. No rule reads either.
 - **Collision is the engine's.** `space3d.rs` and `level3d.rs` put [SIM-3D](../SIM-3D/DESIGN.md)'s portable queries and
@@ -355,8 +359,9 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 - **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
 
-Limits: a sound on an attached entity is heard from that entity's own transform, not from its place on its parent; and
-every entity is visited for every page. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
+Limits: a sound on an attached entity is heard from that entity's own transform, not from its place on its parent;
+every entity is visited for every page; and every model under `assets/` is loaded when the game starts.
+[The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 
 ## The tool
