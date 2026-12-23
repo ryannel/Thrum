@@ -169,12 +169,14 @@ class Surface:
                 nested.append((child, True, False))
             shape = payload.get("kind")
             fields = payload.get("fields", [])
+            layout = None
             if isinstance(shape, dict):
                 layout, data = next(iter(shape.items()))
                 fields = data if layout == "tuple" else data.get("fields", [])
             for child in fields:
                 if child is not None:
-                    nested.append((child, kind == "variant", True))
+                    # A variant's own example shows what it holds: `Flat(camera)`.
+                    nested.append((child, kind == "variant", (kind, layout) != ("variant", "tuple")))
         for path_id in referenced_paths(signature):
             self.check_path(path_id, label)
         if self.examples and self.needs_example(entry, kind, inherited):

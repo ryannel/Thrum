@@ -1,9 +1,13 @@
-"""Bound the space rustc's incremental state takes in this checkout's `target/`.
+"""Look after this checkout's `target/`. `./dev` runs this before it builds.
 
-`./dev` runs this before it builds. It keeps the state of the crates built last, up to 8 GiB
-(`THRUM_INCREMENTAL_CAP` in bytes), looks once an hour, and never touches a folder Cargo is building in.
+On a Mac `target` is a link to `target.noindex`, a name Spotlight passes over. It reads every object file
+otherwise, and while one checkout built that kept about three of an M3 Max's fourteen cores busy.
+
+rustc's incremental state is bounded: the crates built last are kept, up to 8 GiB (`THRUM_INCREMENTAL_CAP`
+in bytes). That looks once an hour and never touches a folder Cargo is building in.
 """
 
+import ctypes
 import os
 from pathlib import Path
 import shutil
@@ -22,6 +26,24 @@ EVERY = 3600
 CARGO_LOCKS = (".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock")
 # Folders inside an output folder that never hold another output folder.
 UNIT_FOLDERS = {"build", "deps", ".fingerprint", "incremental", "examples", "doc", "nextest"}
+
+
+def hide_from_spotlight(target):
+    """Put the build folder under a name Spotlight passes over, with a link in its place.
+
+    An existing folder and the link change places in one step, so a build that is running goes on.
+    """
+    if target.is_symlink():
+        return
+    hidden = target.with_name(target.name + ".noindex")
+    if not target.exists():
+        hidden.mkdir(exist_ok=True)
+        target.symlink_to(hidden.name)
+    elif not hidden.exists() and not hidden.is_symlink():
+        hidden.symlink_to(hidden.name)
+        swap = 2  # RENAME_SWAP in <sys/stdio.h>
+        if ctypes.CDLL(None).renamex_np(os.fsencode(target), os.fsencode(hidden), swap):
+            hidden.unlink()  # A volume that can't swap keeps the folder it has.
 
 
 def output_folders(target):
@@ -118,8 +140,11 @@ def bound_incremental(target, cap, now=None):
 def main():
     if fcntl is None:
         return
+    target = Path("target")
+    if sys.platform == "darwin":
+        hide_from_spotlight(target)
     cap = int(os.environ.get("THRUM_INCREMENTAL_CAP") or DEFAULT_CAP)
-    removed = bound_incremental(Path("target"), cap)
+    removed = bound_incremental(target, cap)
     if removed:
         print(f"removed {removed / GIB:.1f} GiB of old incremental state", file=sys.stderr)
 

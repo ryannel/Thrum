@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-"${THRUM_PYTHON:-python3}" scripts/incremental_bound.py
+"${THRUM_PYTHON:-python3}" scripts/build_folder.py
 # Disposable scheduled checkouts keep only dependency artifacts between tips.
 # Bound competing compilers and omit symbols, preserving assertions and overflow checks.
 case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in

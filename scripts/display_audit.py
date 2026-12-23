@@ -42,7 +42,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 NATIVE = {".m", ".mm", ".c", ".cc", ".cpp", ".swift"}
 SCRIPT = {".py", ".js", ".mjs", ".cjs", ".ts", ".sh", ".rb"}
-SKIP_DIRS = {".git", "target", "node_modules", ".build", "DerivedData", "__pycache__"}
+SKIP_DIRS = {".git", "target", "target.noindex", "node_modules", ".build", "DerivedData", "__pycache__"}
 MAX_BYTES = 4 << 20
 # Instantiating the API: Objective-C allocates the class, Swift constructs it, C reaches it through
 # the runtime. A file that only names the API in a comment or a message cannot create a display.
