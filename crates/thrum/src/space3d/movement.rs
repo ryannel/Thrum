@@ -1,8 +1,8 @@
 use smallvec::SmallVec;
 use thrum_core::profile::StateEncode;
 use thrum_sim3d::{
-    DOMAIN_BOUND, MAX_MOVE_MOTION, MoveContact, MoveIndex, MoveResult, MoveScene, MoveSettings,
-    MoveSurface, MoveTarget, Shape, Vector3, move_shape,
+    DOMAIN_BOUND, MAX_MOVE_CONTACTS, MAX_MOVE_MOTION, MoveContact, MoveIndex, MoveResult,
+    MoveScene, MoveSettings, MoveSurface, MoveTarget, Shape, Vector3, move_shape,
 };
 
 use crate::{
@@ -462,7 +462,7 @@ pub struct Moved3d {
     /// ```
     pub position: Vec3,
     path: Path<Vec3>,
-    hits: SmallVec<[Hit3d; 8]>,
+    hits: SmallVec<[Hit3d; MAX_MOVE_CONTACTS]>,
     /// The nearest floor, wall and ceiling at the endpoint.
     rest: [Option<Hit3d>; 3],
     result: Option<MoveResult>,

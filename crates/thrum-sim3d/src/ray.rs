@@ -2,6 +2,7 @@ use thrum_core::profile::Number;
 
 use crate::{
     QueryError, Shape, SweepGap, Vector3,
+    apart::apart,
     hull::{Hull, Vertex, box_axes},
     n,
     pair::pair,
@@ -53,6 +54,22 @@ pub(crate) fn validate_ray(start: Vector3, motion: Vector3) -> Result<(), QueryE
 }
 
 pub(crate) fn ray_validated(start: Vector3, motion: Vector3, shape: Shape) -> Option<RayHit> {
+    let point = Shape::Sphere {
+        center: start,
+        radius: Number::ZERO,
+    };
+    // A ray may touch within the tolerance past its end.
+    if apart(point, motion, shape, SweepGap::Tolerance.units()) {
+        debug_assert!(
+            exact(start, motion, shape).is_none(),
+            "{start:?} meets {shape:?}"
+        );
+        return None;
+    }
+    exact(start, motion, shape)
+}
+
+fn exact(start: Vector3, motion: Vector3, shape: Shape) -> Option<RayHit> {
     if let Shape::Cuboid { center, half_edges } = shape
         && half_edges
             .into_iter()

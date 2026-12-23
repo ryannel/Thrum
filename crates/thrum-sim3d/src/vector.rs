@@ -24,17 +24,20 @@ impl Vector3 {
     ];
 
     /// Make a vector from three profile coordinates.
+    #[inline]
     pub const fn new(x: Number, y: Number, z: Number) -> Self {
         Self { x, y, z }
     }
 
     /// Scalar product.
+    #[inline]
     pub fn dot(self, rhs: Self) -> Number {
         (self.x * rhs.x + self.y * rhs.y) + self.z * rhs.z
     }
 
     /// Vector product in the right-handed coordinate frame.
     #[must_use]
+    #[inline]
     pub fn cross(self, rhs: Self) -> Self {
         Self::new(
             self.y * rhs.z - self.z * rhs.y,
@@ -44,6 +47,7 @@ impl Vector3 {
     }
 
     /// Euclidean length.
+    #[inline]
     pub fn length(self) -> Number {
         let squared = self.dot(self);
         if squared > Number::ZERO || self == Self::ZERO {
@@ -54,10 +58,12 @@ impl Vector3 {
         scale * scaled.dot(scaled).sqrt()
     }
 
+    #[inline]
     pub(crate) fn max_component(self) -> Number {
         self.x.abs().max(self.y.abs()).max(self.z.abs())
     }
 
+    #[inline]
     pub(crate) fn unit(self) -> Option<Self> {
         let scale = self.max_component();
         if scale == Number::ZERO {
@@ -67,6 +73,7 @@ impl Vector3 {
         Some(scaled / scaled.dot(scaled).sqrt())
     }
 
+    #[inline]
     pub(crate) fn is_finite(self) -> bool {
         [self.x, self.y, self.z].iter().all(StateEncode::is_finite)
     }
@@ -75,6 +82,7 @@ impl Vector3 {
 impl Add for Vector3 {
     type Output = Self;
 
+    #[inline]
     fn add(self, rhs: Self) -> Self {
         Self::new(self.x + rhs.x, self.y + rhs.y, self.z + rhs.z)
     }
@@ -83,6 +91,7 @@ impl Add for Vector3 {
 impl Sub for Vector3 {
     type Output = Self;
 
+    #[inline]
     fn sub(self, rhs: Self) -> Self {
         Self::new(self.x - rhs.x, self.y - rhs.y, self.z - rhs.z)
     }
@@ -91,6 +100,7 @@ impl Sub for Vector3 {
 impl Mul<Number> for Vector3 {
     type Output = Self;
 
+    #[inline]
     fn mul(self, rhs: Number) -> Self {
         Self::new(self.x * rhs, self.y * rhs, self.z * rhs)
     }
@@ -99,6 +109,7 @@ impl Mul<Number> for Vector3 {
 impl Div<Number> for Vector3 {
     type Output = Self;
 
+    #[inline]
     fn div(self, rhs: Number) -> Self {
         Self::new(self.x / rhs, self.y / rhs, self.z / rhs)
     }
@@ -107,6 +118,7 @@ impl Div<Number> for Vector3 {
 impl Neg for Vector3 {
     type Output = Self;
 
+    #[inline]
     fn neg(self) -> Self {
         Self::ZERO - self
     }

@@ -25,11 +25,13 @@ impl Number {
     pub const ONE: Self = Self(1.0);
 
     /// Round an authored literal once to binary32.
+    #[inline]
     pub const fn literal(value: f32) -> Self {
         Self(value)
     }
 
     /// Convert an integer with binary32 rounding.
+    #[inline]
     pub fn from_i32(value: i32) -> Self {
         Self(value as f32)
     }
@@ -38,52 +40,64 @@ impl Number {
         clippy::cast_possible_truncation,
         reason = "profile specifies Rust saturating conversion"
     )]
+    #[inline]
     pub fn to_i32(self) -> i32 {
         self.0 as i32
     }
     /// Convert a device axis through the input wire's canonical quantization.
     #[expect(clippy::cast_possible_truncation, reason = "bounded wire quantization")]
+    #[inline]
     pub fn from_axis(axis: f32) -> Self {
         let quantized = (f64::from(axis.clamp(-1.0, 1.0)) * 32767.0).round() as i16;
         Self(f32::from(quantized) / 32767.0)
     }
     /// Stored binary32 bits, including the sign of zero.
+    #[inline]
     pub fn to_bits(self) -> u32 {
         self.0.to_bits()
     }
     /// Square root, rounded once.
+    #[inline]
     pub fn sqrt(self) -> Self {
         Self(self.0.sqrt())
     }
     /// Absolute value.
+    #[inline]
     pub fn abs(self) -> Self {
         Self(self.0.abs())
     }
     /// Floor.
+    #[inline]
     pub fn floor(self) -> Self {
         Self(self.0.floor())
     }
     /// Ceiling.
+    #[inline]
     pub fn ceil(self) -> Self {
         Self(self.0.ceil())
     }
     /// Truncation toward zero.
+    #[inline]
     pub fn trunc(self) -> Self {
         Self(self.0.trunc())
     }
     /// Round ties away from zero.
+    #[inline]
     pub fn round(self) -> Self {
         Self(self.0.round())
     }
     /// Comparison-based minimum, choosing the right operand on equality.
+    #[inline]
     pub fn min(self, other: Self) -> Self {
         if self < other { self } else { other }
     }
     /// Comparison-based maximum, choosing the right operand on equality.
+    #[inline]
     pub fn max(self, other: Self) -> Self {
         if self > other { self } else { other }
     }
     /// Comparison-based clamp.
+    #[inline]
     pub fn clamp(self, low: Self, high: Self) -> Self {
         self.max(low).min(high)
     }
@@ -93,6 +107,7 @@ macro_rules! arithmetic {
     ($trait:ident, $method:ident, $op:tt) => {
         impl $trait for Number {
             type Output = Self;
+            #[inline]
             fn $method(self, rhs: Self) -> Self { Self(self.0 $op rhs.0) }
         }
     };
@@ -103,6 +118,7 @@ arithmetic!(Mul, mul, *);
 arithmetic!(Div, div, /);
 impl Neg for Number {
     type Output = Self;
+    #[inline]
     fn neg(self) -> Self {
         Self(-self.0)
     }

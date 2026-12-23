@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use thrum_core::profile::Number;
 
@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     Shape, SweepGap, SweepHit, Vector3, n,
-    pair::{Pair, pair},
+    pair::{Pair, near_pair, pair},
     query::order,
     sweep::sweep_validated,
     tree::Bounds,
@@ -19,6 +19,18 @@ pub(super) struct Scene<'a> {
     pub(super) settings: MoveSettings,
     mover: Shape,
     pair_tests: Cell<usize>,
+    around: RefCell<Around>,
+}
+
+/// How many neighbours of one pose are kept. More than that are asked again.
+const AROUND: usize = 12;
+
+/// What stood around the last pose asked about. A move asks several questions of the pose it
+/// begins, turns and ends at, and the pairs are the costly part of each.
+#[derive(Default)]
+struct Around {
+    position: Option<Vector3>,
+    found: [Option<(MoveTarget, Shape, Pair)>; AROUND],
 }
 
 #[derive(Clone, Copy)]
@@ -35,6 +47,7 @@ impl Scene<'_> {
             settings,
             mover,
             pair_tests: Cell::new(0),
+            around: RefCell::default(),
         }
     }
 
@@ -45,6 +58,14 @@ impl Scene<'_> {
     fn test(&self, mover: Shape, shape: Shape) -> Pair {
         self.pair_tests.set(self.pair_tests.get() + 1);
         pair(mover, shape)
+    }
+
+    /// The pair if its gap is no more than `gap`.
+    fn test_near(&self, mover: Shape, shape: Shape, gap: Number) -> Option<Pair> {
+        let pair = near_pair(mover, shape, gap);
+        self.pair_tests
+            .set(self.pair_tests.get() + usize::from(pair.is_some()));
+        pair
     }
 
     fn shape(&self, position: Vector3) -> Shape {
@@ -70,14 +91,32 @@ impl Scene<'_> {
         }
     }
 
+    /// Give everything within a gap no wider than the skin, in source order.
     fn near(&self, position: Vector3, gap: Number, mut visit: impl FnMut(MoveTarget, Shape, Pair)) {
-        let mover = self.shape(position);
-        self.visit(Bounds::shape(mover).widen(gap), |target, shape| {
-            let pair = self.test(mover, shape);
+        let mut around = self.around.borrow_mut();
+        if around.position != Some(position) {
+            *around = Around::default();
+            let mover = self.shape(position);
+            let mut count = 0;
+            self.visit(Bounds::shape(mover).widen(skin()), |target, shape| {
+                if let Some(pair) = self.test_near(mover, shape, skin()) {
+                    if let Some(kept) = around.found.get_mut(count) {
+                        *kept = Some((target, shape, pair));
+                    }
+                    count += 1;
+                    if pair.gap <= gap {
+                        visit(target, shape, pair);
+                    }
+                }
+            });
+            around.position = (count <= AROUND).then_some(position);
+            return;
+        }
+        for &(target, shape, pair) in around.found.iter().flatten() {
             if pair.gap <= gap {
                 visit(target, shape, pair);
             }
-        });
+        }
     }
 
     pub(super) fn surface(
@@ -266,12 +305,9 @@ impl Scene<'_> {
             let after = self.shape(end);
             let mut clear = before.validate_motion_end(motion).is_ok() && after.validate().is_ok();
             self.visit(Bounds::shape(after), |_, shape| {
-                if clear {
-                    let after = self.test(after, shape);
-                    if after.gap == Number::ZERO {
-                        let before = self.test(before, shape);
-                        clear = before.gap == Number::ZERO && after.depth <= before.depth;
-                    }
+                if clear && let Some(after) = self.test_near(after, shape, Number::ZERO) {
+                    let before = self.test(before, shape);
+                    clear = before.gap == Number::ZERO && after.depth <= before.depth;
                 }
             });
             if clear {

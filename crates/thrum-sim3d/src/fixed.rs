@@ -11,7 +11,7 @@ use thrum_core::profile::Number;
 use crate::{
     DOMAIN_BOUND, QueryCounts, QueryError, RayHit, RayMode, Shape, SweepGap, SweepHit, SweepMode,
     Vector3, n,
-    pair::pair,
+    pair::near_pair,
     query::{Hits, center, order},
     ray::{ray_validated, validate_ray},
     sweep::{sweep_validated, validate_motions},
@@ -101,7 +101,7 @@ impl FixedLevel {
         let point = center(shape);
         out.clear();
         let counts = self.visit(Bounds::shape(shape), layers, |id, struck| {
-            if pair(shape, struck).gap == Number::ZERO {
+            if near_pair(shape, struck, Number::ZERO).is_some() {
                 let offset = center(struck) - point;
                 out.push(FixedNeighbor {
                     id,
@@ -179,7 +179,7 @@ impl FixedLevel {
     ) -> Result<(), QueryError> {
         shape.validate()?;
         self.visit(Bounds::shape(shape).widen(gap), layers, |id, struck| {
-            if pair(shape, struck).gap <= gap {
+            if near_pair(shape, struck, gap).is_some() {
                 found(id);
             }
         });

@@ -4,7 +4,7 @@ use thrum_core::profile::{Number, StateEncode};
 
 use crate::{
     QueryError, RayHit, Shape, SweepGap, SweepHit, Vector3,
-    pair::pair,
+    pair::near_pair,
     predicates::squared_gap,
     query::{Hits, center},
     ray::{ray_validated, validate_ray},
@@ -150,7 +150,7 @@ impl ColliderIndex {
         let point = center(shape);
         out.clear();
         let counts = self.visit(Bounds::shape(shape), omit.as_slice(), |collider| {
-            if pair(shape, collider.shape).gap == Number::ZERO {
+            if near_pair(shape, collider.shape, Number::ZERO).is_some() {
                 out.push(neighbor(collider, point));
             }
         });
@@ -294,7 +294,7 @@ impl ColliderIndex {
     ) -> Result<(), QueryError> {
         shape.validate()?;
         self.visit(Bounds::shape(shape).widen(gap), &[], |collider| {
-            if pair(shape, collider.shape).gap <= gap {
+            if near_pair(shape, collider.shape, gap).is_some() {
                 found(collider.slot);
             }
         });
