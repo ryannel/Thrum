@@ -893,6 +893,32 @@ The earlier line of this design that "the cooker's version is in every action ke
 read as a new one" was true only while someone bumped the version; from WP12 it holds by construction for
 what the three parts cover. A change in a library the list leaves out, or in the compiler, is not covered.
 
+## Saved engine shaders
+
+A saved shader file of the engine shows in a running Mac program, in a window and in the offscreen hosts that agents use. It
+is for programs that run from a checkout. `./dev scene`, `./dev starter` and a game's development build select the
+`live-shaders` feature of `thrum-app`; an ordinary build, a shipped build, a browser and a phone hold none of it, and their
+pipelines are wgpu's own types.
+
+**The save is carried into the joined text.** The engine's shaders are joined and rewritten by Rust from hundreds of files,
+so reading the files again would mean running that Rust again. Instead `DeviceSite::create_shader_module` keeps the joined
+text of each shader, and a save exchanges the changed lines in every text that holds them. Lines that the Rust code
+rewrites while it joins can't be found again. Such a save is refused by name and needs a build, as do preludes generated from
+Rust constants, a new file, and a change to the bindings that Rust declares.
+
+**Only the pipelines change.** `DeviceSite::{render, compute, mesh}` return `RenderPipeline` and `ComputePipeline`, which in
+these builds follow their shaders. The file watch that reloads parameters and the material hook compiles the new shaders
+and pipelines on its own thread, and the next frame installs all of them at once and resets the picture's history. No
+texture, buffer or world state is made again. A refused shader or pipeline installs nothing, and its message is led back
+from the joined text to the file, line and column.
+
+**A table made once needs a new device.** Cloud noise, for example, is made while the scene is prepared. When a save
+changes a pass that has stopped running, the graphics device is replaced by the path that already recovers a lost one,
+which makes everything again from the saved text while the world carries on.
+
+**Trials use the same place.** `THRUM_SHADER_EDITS` names find-and-replace edits that are applied to every joined text at
+launch. [Paired timing](../../PAIRED-TIMING.md) uses it to time several edits against the shaders as they are.
+
 ## Browser texture selection (WP24)
 
 A game choosing files before its first download needs the ordered profiles its live loader can

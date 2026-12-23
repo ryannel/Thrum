@@ -74,6 +74,9 @@ pub(crate) enum Request {
     ReloadShader {
         shaders: BTreeMap<String, String>,
     },
+    /// Bring the running picture up to the engine's saved shader files.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    ReloadEngineShaders,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     ReloadEffects {
         effects: BTreeMap<String, Value>,
@@ -242,6 +245,10 @@ pub(crate) struct EntityWatch {
     pub(crate) field: Vec<String>,
 }
 
+#[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+pub(crate) type EngineShaders =
+    Option<Result<thrum_render::live_shaders::Reloaded, thrum_render::live_shaders::ReloadError>>;
+
 pub(crate) struct Connection {
     stream: Option<TcpStream>,
     input: Vec<u8>,
@@ -260,6 +267,9 @@ pub(crate) struct Connection {
     pub(crate) pending_content: Option<u64>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) pending_shader: Option<(u64, BTreeMap<String, String>)>,
+    /// The request that waits for the engine's shaders, and where a helper thread reports them.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    pub(crate) pending_engine_shaders: Option<(u64, std::sync::mpsc::Receiver<EngineShaders>)>,
     pub(crate) adapter: Option<Value>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) cooked: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
@@ -300,6 +310,8 @@ impl Connection {
             pending_content: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_shader: None,
+            #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+            pending_engine_shaders: None,
             adapter: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             cooked: None,

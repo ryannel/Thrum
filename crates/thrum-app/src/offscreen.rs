@@ -92,6 +92,9 @@ pub struct Offscreen<G: Game> {
     lifecycle: WorldLifecyclePolicy,
     replay_pending: bool,
     picture: crate::next_picture::NextPicture,
+    /// Dropped with the host, after which no save compiles.
+    #[cfg(live_shaders)]
+    _engine_shaders: Option<crate::file_watch::FileWatch>,
 }
 
 /// Explicit boundary diagnostic, never enabled by the ordinary game loop.
@@ -199,13 +202,18 @@ impl<G: Game> Offscreen<G> {
             )
             .await?;
         self.host.publish_device(&mut candidate)?;
+        self.adopt_device(capabilities);
+        Ok(())
+    }
+
+    /// Draw on the device the host now uses, starting with the game's whole presentation state.
+    fn adopt_device(&mut self, capabilities: &DeviceCapabilities) {
         self.output = presenter_output(capabilities.site(), self.extent, self.format);
         self.view = self
             .output
             .create_view(&wgpu::TextureViewDescriptor::default());
         self.device = capabilities.site().clone();
         self.replay_pending = true;
-        Ok(())
     }
 
     /// Prepare through `Game::prepare`, including its resident world lane.
@@ -246,6 +254,8 @@ impl<G: Game> Offscreen<G> {
         if extent.contains(&0) {
             return Err(OffscreenError::EmptyExtent);
         }
+        #[cfg(live_shaders)]
+        let engine_shaders = crate::engine_shaders::follow(&game.reload_files());
         let prepared = pollster::block_on(game.prepare(
             Gpu {
                 device,
@@ -270,6 +280,8 @@ impl<G: Game> Offscreen<G> {
             lifecycle: WorldLifecyclePolicy::default(),
             replay_pending: false,
             picture: crate::next_picture::NextPicture::default(),
+            #[cfg(live_shaders)]
+            _engine_shaders: engine_shaders,
         })
     }
 
@@ -456,6 +468,19 @@ impl<G: Game> Offscreen<G> {
     }
 
     fn drive(&mut self, observation: Duration) -> Result<DriveReport, OffscreenError> {
+        #[cfg(live_shaders)]
+        if let Some(opened) = crate::engine_shaders::remake(
+            &mut self.host,
+            self.game.hardware_requests(),
+            Some(SurfaceProfile {
+                format: self.format,
+                extent: self.extent,
+            }),
+        )
+        .map_err(OffscreenError::Frame)?
+        {
+            self.adopt_device(&opened.capabilities);
+        }
         #[cfg(feature = "interface")]
         if self.game.wants_interface_input() {
             self.game.interface_tick(observation);

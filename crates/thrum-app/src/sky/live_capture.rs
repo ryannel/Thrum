@@ -56,6 +56,8 @@ fn live(
         .filter(|seconds: &f64| seconds.is_finite() && *seconds > 0.0 && *seconds <= 3600.0)
         .ok_or_else(|| format!("{LIVE_VARIABLE} must be a number of seconds up to 3600"))?;
     let game = game().map_err(|error| error.to_string())?;
+    #[cfg(live_shaders)]
+    drop(crate::engine_shaders::files(&game.reload_files()));
     let (device, queue, capabilities) = pollster::block_on(capture::headless_device_for(&game))
         .map_err(|error| error.to_string())?;
     let extent = config.window_size;
@@ -71,6 +73,8 @@ fn live(
         outcome: String::new(),
         awaiting: false,
         drawn: None,
+        #[cfg(live_shaders)]
+        frames: 0,
     };
     // The window applies the file and reloads the game once it is up; so does this.
     live.reload_params(false)?;
@@ -88,17 +92,15 @@ fn live(
     live.reload_game();
     live.settle()?;
     live.write("start")?;
-    let files = params
-        .into_iter()
-        .map(|path| (path, Kinds::PARAMS))
-        .chain(
-            live.game
-                .reload_files()
-                .into_iter()
-                .map(|path| (path, Kinds::GAME)),
-        )
-        .collect();
-    let watch = FileWatch::start(files, file_watch::TICK, Box::new(|| {}))
+    let files = params.into_iter().map(|path| (path, Kinds::PARAMS)).chain(
+        live.game
+            .reload_files()
+            .into_iter()
+            .map(|path| (path, Kinds::GAME)),
+    );
+    #[cfg(live_shaders)]
+    let files = files.chain(crate::engine_shaders::files(&[]));
+    let watch = FileWatch::start(files.collect(), file_watch::TICK, Box::new(|_| {}))
         .map_err(|error| format!("cannot watch files: {error}"))?
         .ok_or("nothing to watch: set THRUM_PARAMS or THRUM_MATERIAL")?;
     let end = Instant::now() + Duration::from_secs_f64(seconds);
@@ -112,11 +114,17 @@ fn live(
             std::thread::sleep(IDLE_FRAME);
             continue;
         }
+        #[cfg(live_shaders)]
+        if kinds.shaders() {
+            live.reload_shaders()?;
+        }
         file_watch::deliver(&mut live, kinds, true)?;
         live.settle()?;
         let label = match (kinds.params(), kinds.game()) {
             (true, true) => "params+game",
             (true, false) => "params",
+            #[cfg(live_shaders)]
+            _ if kinds.shaders() => "shaders",
             _ => "game",
         };
         live.write(label)?;
@@ -141,9 +149,35 @@ struct Live {
     awaiting: bool,
     /// The content generation last reported drawn.
     drawn: Option<u64>,
+    /// Frames drawn since the graphics device was made.
+    #[cfg(live_shaders)]
+    frames: u64,
 }
 
 impl Live {
+    /// Compile the saved engine shaders. The next frame shows them.
+    #[cfg(live_shaders)]
+    fn reload_shaders(&mut self) -> Result<(), String> {
+        while self.frames < thrum_render::live_shaders::FRAMES_BEFORE_RELOAD {
+            self.draw()?;
+        }
+        let host = self.host.as_mut().ok_or("no host")?;
+        let _ = write!(
+            self.outcome,
+            "; engine: {}",
+            crate::engine_shaders::reload(self.name)
+        );
+        let remade = crate::engine_shaders::remake(host, Game::hardware_requests(&self.game), None)
+            .map_err(|error| error.to_string())?;
+        if remade.is_some() {
+            let whole = Game::replay(&self.game);
+            SkyGame::apply(host, whole).map_err(|error| error.to_string())?;
+            capture::wait_drawn(&mut self.game, host)?;
+            self.frames = 0;
+        }
+        Ok(())
+    }
+
     /// Render one frame: a frame boundary at which uploads and a prepared material install.
     fn frame(&mut self) -> Result<Vec<u8>, String> {
         let host = self.host.as_mut().ok_or("no host")?;
@@ -162,6 +196,10 @@ impl Live {
     /// Note content generations drawn or kept since the last frame, and completed frames'
     /// ambient occlusion.
     fn observe(&mut self) {
+        #[cfg(live_shaders)]
+        {
+            self.frames += 1;
+        }
         if let Some(host) = self.host.as_mut() {
             drop(self.game.drain_completed(host));
         }

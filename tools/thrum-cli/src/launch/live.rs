@@ -451,7 +451,9 @@ impl AgentGame {
             return refusal("this session cannot reload a solo game");
         };
         let was_unconfirmed = self.code_unconfirmed;
-        let result = live.promote(self);
+        let result = live
+            .promote(self)
+            .and_then(|reply| self.reload_engine_shaders(reply));
         self.live = Some(live);
         result.unwrap_or_else(|error| {
             let mut item = refusal(&error.to_string());
@@ -463,6 +465,25 @@ impl AgentGame {
             }
             item
         })
+    }
+
+    /// Bring a Mac game up to the engine's own saved shaders, after everything else. Code that
+    /// opened the game again was built from them.
+    fn reload_engine_shaders(&self, mut reply: Value) -> Result<Value> {
+        if self.native.is_none() || reply["world"] == "restarted_host" {
+            return Ok(reply);
+        }
+        let engine = request(
+            &self.tools.bridge,
+            json!({"request":"reload_engine_shaders"}),
+        )?;
+        if let Some(files) = engine["files"].as_array().filter(|files| !files.is_empty()) {
+            reply["engine_shaders"] = json!({"files":files,"outcome":engine["outcome"]});
+            if let Some(reloaded) = reply["reloaded"].as_array_mut() {
+                reloaded.push("engine_shaders".into());
+            }
+        }
+        Ok(reply)
     }
 
     pub(super) fn run_edits(mut self) -> Result<()> {

@@ -21,6 +21,9 @@ pinned-metal = ["thrum-render/pinned-metal"]
 browser-capture = []
 interface = ["dep:thrum-ui", "objc2-app-kit/NSResponder", "objc2-app-kit/NSPasteboard"]
 creation-counters = ["thrum-render/creation-counters"]
+# Show a saved engine shader in the running Mac program. `./dev scene` and a game's development
+# build select it.
+live-shaders = ["thrum-render/live-shaders"]
 # The Mac shell's gamepad route: GameController input and Core Haptics rumble.
 gamepad = []
 

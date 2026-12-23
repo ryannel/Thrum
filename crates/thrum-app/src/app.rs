@@ -972,6 +972,8 @@ impl<G: WindowGame + 'static> App<G> {
                 .as_ref()
                 .is_some_and(|options| options.capture && options.output.is_some()),
         };
+        #[cfg(live_shaders)]
+        drop(crate::engine_shaders::files(&self.game.reload_files()));
         let gpu = pollster::block_on(recipe.create(FIRST_DEVICE_GENERATION, output, wake, false))?;
         if gpu.watch.is_lost() {
             return Err("initial device lost before preparation".to_owned());
@@ -1717,13 +1719,23 @@ impl<G: WindowGame + 'static> App<G> {
                     .reload_files()
                     .into_iter()
                     .map(|path| (path, Kinds::GAME)),
-            )
-            .collect();
+            );
+        #[cfg(live_shaders)]
+        let files = files.chain(crate::engine_shaders::files(&[]));
+        let files = files.collect();
         let wake = wake.clone();
+        #[cfg(live_shaders)]
+        let name = self.config.name;
         FileWatch::start(
             files,
             file_watch::TICK,
-            Box::new(move || {
+            Box::new(move |kinds| {
+                #[cfg(live_shaders)]
+                if kinds.shaders() {
+                    crate::engine_shaders::reload(name);
+                }
+                #[cfg(not(live_shaders))]
+                let _ = kinds;
                 let _ = wake.send_event(UserEvent::FilesSaved);
             }),
         )

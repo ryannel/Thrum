@@ -16,7 +16,12 @@ use std::{
 };
 
 /// Interval between metadata reads. A save is delivered after its bytes hold for one tick.
+#[cfg(not(live_shaders))]
 pub(crate) const TICK: Duration = Duration::from_millis(100);
+/// Interval between metadata reads in a build that also compiles what was saved, which takes the
+/// larger part of the time a person waits.
+#[cfg(live_shaders)]
+pub(crate) const TICK: Duration = Duration::from_millis(50);
 /// How long a file may stay missing, as in a delete-then-create save, before the reload runs
 /// and reports it.
 pub(crate) const MISSING_GRACE: Duration = Duration::from_millis(500);
@@ -30,6 +35,9 @@ impl Kinds {
     pub(crate) const PARAMS: Self = Self(1);
     /// The game's own files, which [`crate::Game::reload`] reads.
     pub(crate) const GAME: Self = Self(2);
+    /// The engine's own shader files, in a build that reloads them.
+    #[cfg(live_shaders)]
+    pub(crate) const SHADERS: Self = Self(4);
     /// Everything `L` reloads.
     pub(crate) const ALL: Self = Self(3);
 
@@ -39,6 +47,11 @@ impl Kinds {
 
     pub(crate) const fn game(self) -> bool {
         self.0 & Self::GAME.0 != 0
+    }
+
+    #[cfg(live_shaders)]
+    pub(crate) const fn shaders(self) -> bool {
+        self.0 & Self::SHADERS.0 != 0
     }
 
     pub(crate) const fn is_empty(self) -> bool {
@@ -161,13 +174,14 @@ pub(crate) struct FileWatch {
 
 impl FileWatch {
     /// Baseline `files` on the calling thread, then watch them every `tick`, calling `wake`
-    /// after each settled change. Returns `None` when there is nothing to watch.
+    /// with the kinds of each settled change. `wake` runs on the watching thread, so slow work there
+    /// delays only the next save. Returns `None` when there is nothing to watch.
     /// # Errors
     /// The thread could not be spawned.
     pub(crate) fn start(
         files: Vec<(PathBuf, Kinds)>,
         tick: Duration,
-        wake: Box<dyn Fn() + Send>,
+        wake: Box<dyn Fn(Kinds) + Send>,
     ) -> std::io::Result<Option<Self>> {
         if files.is_empty() {
             return Ok(None);
@@ -191,7 +205,7 @@ impl FileWatch {
                         .fold(0, |all, kind| all | kind);
                     if changed != 0 {
                         shared.fetch_or(changed, Ordering::AcqRel);
-                        wake();
+                        wake(Kinds(changed));
                     }
                 }
             })?;
