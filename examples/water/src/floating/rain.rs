@@ -80,11 +80,15 @@ fn samples(faces: &mut Vec<MovingPatch>, [a, b, c]: [DVec3; 3], deck: bool) {
 }
 
 fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
-    let cabin = draw::rain_shell();
+    let mut cabin = draw::rain_shell();
     let mut patches = Vec::new();
     for &face in &cabin {
         samples(&mut patches, face.map(DVec3::from_array), false);
     }
+    draw::rain_hatches(|face, lid| {
+        samples(&mut patches, face.map(DVec3::from_array), lid);
+        cabin.push(face);
+    });
     let rows = shell::rings(KEEL);
     shell::deck(rows.last().expect("upper ring"), |p| {
         samples(&mut patches, p.map(glam::Vec3::as_dvec3), true);
@@ -99,7 +103,7 @@ fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
                 triangles: shell::geometry(KEEL),
             },
             Shelter {
-                name: "wheelhouse".into(),
+                name: "wheelhouse and hatches".into(),
                 share: 0.,
                 triangles: cabin,
             },
@@ -174,6 +178,7 @@ mod tests {
         assert!(receipt.balance_error().abs() < 1e-9);
         let mut exposed = [0.; 2];
         let mut covered = 0.;
+        let mut hatch = [0.; 2];
         let mut roof = 0.;
         let mut seams = 0.;
         for ((p, mass), store) in boat
@@ -187,7 +192,15 @@ mod tests {
                 if x.abs() < 0.65 && z.abs() < 0.48 {
                     assert_eq!(*mass, 0., "water inside wheelhouse at {p:?}");
                     covered += p.area;
-                } else if x.abs() > 1.4 && z.abs() < 0.5 {
+                } else if (-2.35..-1.43).contains(&x) && z.abs() < 0.5 && y < 1.55 {
+                    assert_eq!(*mass, 0., "water through the after hatch at {p:?}");
+                    hatch[0] += p.area;
+                } else if (1.49..1.87).contains(&x) && z.abs() < 0.30 && y < 1.4 {
+                    assert_eq!(*mass, 0., "water through the fore hatch at {p:?}");
+                } else if x.abs() > 1.4 && z.abs() < 0.5 && *mass > 0. {
+                    if x < 0. && y > 1.62 {
+                        hatch[1] += p.area;
+                    }
                     assert!(*mass > 0. && store.fill > 0., "dry open plank at {p:?}");
                     exposed[usize::from(x > 0.)] += p.area;
                 }
@@ -202,6 +215,10 @@ mod tests {
         assert!(
             covered > 0.9 && roof > 1.8 && exposed.iter().all(|v| *v > 0.65) && seams > 0.08,
             "covered {covered} roof {roof} exposed {exposed:?} caulk {seams}"
+        );
+        assert!(
+            hatch.iter().all(|&a| a > 0.70),
+            "covered timber and wet lid {hatch:?}"
         );
         assert_eq!(boat.water_exposure([0., 0., 0.]), 0.);
         assert_eq!(boat.water_exposure([0., 0., 1.1]), 1.);
