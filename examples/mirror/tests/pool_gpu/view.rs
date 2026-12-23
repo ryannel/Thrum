@@ -86,6 +86,7 @@ fn lit_scene(view: &SyntheticView) -> SyntheticScene {
         position: [2.0, 2.5, 4.0],
         radius: 8.0,
         candela: [500.0, 350.0, 50.0],
+        ..SyntheticPointLight::DARK
     }];
     scene
 }
@@ -120,6 +121,7 @@ fn terrain_scene(view: &SyntheticView) -> SyntheticScene {
         position: [-3784.0, 3400.0, -1900.0],
         radius: 100.0,
         candela: [10_000.0, 1000.0, 100.0],
+        ..SyntheticPointLight::DARK
     }];
     scene
 }

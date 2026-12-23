@@ -24,7 +24,7 @@ fn ambient_occlusion_never_changes_direct_light() {
     scene.sun_shadow_method = SunShadowMethod::Traced;
     scene.lamp_shadows = true;
     scene.local_lights = vec![
-        SyntheticPointLight { position: [0.8, 1.2, -1.0], candela: [600.0, 420.0, 240.0], radius: 4.0 },
+        SyntheticPointLight { position: [0.8, 1.2, -1.0], candela: [600.0, 420.0, 240.0], radius: 4.0, ..SyntheticPointLight::DARK },
     ];
     let direct = fixture::sun(Vec3::new(-0.4, 0.5, 0.7), 8_000.0);
     let (mut reference, mut target) = fixture::prepare(&device, &caps, &queue, &scene, direct);

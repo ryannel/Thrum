@@ -9,6 +9,9 @@
 @group(0) @binding(13) var bounce_history_out: texture_storage_2d<rgba32float, write>;
 @group(0) @binding(14) var bounce_input: texture_2d<f32>;
 
+// How bright a sample may be, over the exposure's white, before it counts as a lamp's body.
+const BRIGHTEST_BOUNCE: f32 = 2.0;
+
 var<private> bounce_sum: vec3<f32>;
 var<private> bounce_weight: f32;
 
@@ -41,8 +44,12 @@ fn sample_contact(position: vec2<f32>, delta: vec3<f32>, falloff: f32, cosine: f
     // A glint or a lamp seen on screen is bounded as one bright sample: its
     // weight falls once it is brighter than the exposure's white.
     let luminance = dot(radiance, vec3(0.2126, 0.7152, 0.0722));
-    let bound = share / (1.0 + luminance / max(bounce_exposure.y, 1e-30));
-    bounce_sum += radiance * (bound * facing);
+    let white = max(bounce_exposure.y, 1e-30);
+    let bound = share / (1.0 + luminance / white);
+    // Where nothing but a lamp's own body blocks, its weight cancels out, and a few samples of it
+    // would paint streaks on the ceiling above. Its light is the lamp's to give.
+    let kept = 1.0 - smoothstep(BRIGHTEST_BOUNCE, 3.0 * BRIGHTEST_BOUNCE, luminance / white);
+    bounce_sum += radiance * (kept * bound * facing);
     bounce_weight += bound;
 }
 

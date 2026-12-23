@@ -13,8 +13,11 @@ struct RayHitRecord {
 
 struct RayHitConfig {
     view_proj: mat4x4<f32>,
-    // x: trace_sun_shadow (1 or 0), y: reserved, z: reserved, w: reserved.
+    // x: trace_sun_shadow (1 or 0), y: lamps, z: reserved, w: reserved.
     flags: vec4<u32>,
+    // Three lanes a lamp, as LocalSource in synthetic.wgsl: place and reach, candela and the
+    // body's radius, and the cone.
+    lamps: array<vec4<f32>, 48>,
 }
 
 struct RayHitRadiance {
@@ -112,10 +115,59 @@ fn ray_hit_sun_visibility(hit_point: vec3<f32>, world_normal: vec3<f32>, ray_dis
     );
 }
 
+// Metal cannot assign a ray query again, so each ray has a call of its own.
+fn ray_hit_lamp_blocked(origin: vec3<f32>, toward: vec3<f32>, reach: f32) -> bool {
+    var query: ray_query;
+    let flags = RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_TERMINATE_ON_FIRST_HIT;
+    rayQueryInitialize(
+        &query,
+        ray_hit_structure,
+        RayDesc(flags, RAY_HIT_CAST_SHADOW_MASK, 0.0, reach, origin, toward),
+    );
+    while rayQueryProceed(&query) {}
+    return rayQueryGetCommittedIntersection(&query).kind != RAY_QUERY_INTERSECTION_NONE;
+}
+
+// Whether a hit is on a lamp's own body, whose light the lamp already gives.
+fn ray_hit_on_lamp(hit_point: vec3<f32>) -> bool {
+    for (var i = 0u; i < ray_hit_config.flags.y; i += 1u) {
+        let offset = hit_point - ray_hit_config.lamps[i * 3u].xyz;
+        let body = ray_hit_config.lamps[i * 3u + 1u].w * 1.02;
+        if dot(offset, offset) <= body * body { return true; }
+    }
+    return false;
+}
+
+// The light of the scene's lamps on a hit. Each one in reach costs a shadow ray.
+fn ray_hit_lamp_irradiance(hit_point: vec3<f32>, world_normal: vec3<f32>) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    for (var i = 0u; i < ray_hit_config.flags.y; i += 1u) {
+        let place = ray_hit_config.lamps[i * 3u];
+        let source = ray_hit_config.lamps[i * 3u + 1u];
+        let cone = ray_hit_config.lamps[i * 3u + 2u];
+        let offset = place.xyz - hit_point;
+        let distance_squared = dot(offset, offset);
+        let facing = dot(offset, world_normal);
+        if distance_squared >= place.w * place.w || facing <= 0.0 { continue; }
+        let distance = sqrt(distance_squared);
+        let toward = offset / distance;
+        let beam = clamp(cone.w - dot(cone.xyz, toward), 0.0, 1.0);
+        let clear = distance - source.w - 0.002;
+        if beam <= 0.0 || clear <= 0.0 { continue; }
+        if ray_hit_lamp_blocked(hit_point + world_normal * 0.002, toward, clear) { continue; }
+        let radial = distance / place.w;
+        let fade = max(0.0, 1.0 - radial * radial * radial * radial);
+        sum += source.rgb * (beam * beam * fade * fade * facing / distance
+            / max(distance_squared, 0.01));
+    }
+    return sum;
+}
+
 // Trace one closest-hit ray against reflected instances and return the lit
 // physical radiance (unscaled by environment_storage_scale) plus front-face flag,
-// hazed by the air along the ray.
-fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayHitRaw {
+// hazed by the air along the ray. A gather of diffuse light does not see the lamps' own bodies,
+// whose light it takes at each hit instead.
+fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32, see_lamps: bool) -> RayHitRaw {
     var query: ray_query;
     rayQueryInitialize(
         &query,
@@ -144,7 +196,8 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> 
     // composed indirect-light query by position (probe volume when active,
     // environment_diffuse otherwise).
     let indirect = ray_hit_indirect_irradiance(hit_point, world_normal);
-    let surface = record.color * RAY_HIT_INV_PI * (direct + indirect) + record.emission;
+    let surface = record.color * RAY_HIT_INV_PI * (direct + ray_hit_lamp_irradiance(hit_point, world_normal) + indirect)
+        + select(vec3<f32>(0.0), record.emission, see_lamps || !ray_hit_on_lamp(hit_point));
     let clip = ray_hit_config.view_proj * vec4<f32>(hit_point, 1.0);
     let aerial_uv = select(
         vec2<f32>(0.5, 0.5),
@@ -165,6 +218,6 @@ fn ray_hit_radiance_raw(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> 
 // Trace one closest-hit ray against reflected instances and return the lit
 // radiance in the scene target's storage encoding, hazed by the air along the ray.
 fn ray_hit_radiance(origin: vec3<f32>, direction: vec3<f32>, reach: f32) -> RayHitRadiance {
-    let raw = ray_hit_radiance_raw(origin, direction, reach);
+    let raw = ray_hit_radiance_raw(origin, direction, reach, true);
     return RayHitRadiance(raw.hit, raw.distance, raw.radiance * environment_storage_scale());
 }

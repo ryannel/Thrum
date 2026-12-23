@@ -9,7 +9,11 @@ fn scene_storage_scale() -> f32 { return scene_exposure.x; }
 @group(1) @binding(18) var<uniform> environment_light: EnvironmentLight;
 struct LocalSource {
     position_radius: vec4<f32>,
-    candela: vec4<f32>,
+    // The radius of the glowing body, which does not shade its own light.
+    candela_bulb: vec4<f32>,
+    // An axis scaled so that its product with the direction from the light, plus w, runs from zero
+    // at the cone's edge to one inside it. All round is zero and one.
+    cone: vec4<f32>,
 }
 @group(1) @binding(1) var<storage, read> local_lights: array<LocalSource>;
 @group(1) @binding(2) var<storage, read> cluster_heads: array<ClusterHead>;
@@ -147,7 +151,8 @@ fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
         let fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
         let radial = distance/radius;
         let fade = max(0.0,1.0-radial*radial*radial*radial);
-        let irradiance = source.candela.rgb*(fade*fade/max(distance_squared,0.000001));
+        let beam = clamp(source.cone.w-dot(source.cone.xyz,l),0.0,1.0);
+        let irradiance = source.candela_bulb.rgb*(beam*beam*fade*fade/max(distance_squared,0.0001));
         sum += direct_brdf(base,metalness,roughness,n,l,v,irradiance,h,fresnel_power);
     }
     return sum;

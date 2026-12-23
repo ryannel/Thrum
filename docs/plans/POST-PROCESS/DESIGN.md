@@ -198,6 +198,11 @@ A third meter beside fixed gain and the incident meter, selected by the camera's
 
 The weather's overcast adaptation is the incident meter's and does not change.
 
+**What is built** is the form for outdoor games, as the `eye` stage of the camera chain, which the public SDK's 3D games ask for.
+It leaves the incident answer alone within a stop and follows the picture wholly from three, both under a roof and among lamps.
+`synthetic/camera_eye.wgsl` reads the picture, and `synthetic/exposure_light.wgsl` holds the rule that it shares with the
+incident meter. After a cut it corrects the exposure of the picture it has just read, so nothing flashes.
+
 **In the forest (WP4.5)** the pair is the same walk on the incident meter alone. A fault as plain there, such as bare earth between tufts,
 is named with its owner and doesn't fail the meter. Shade too dark to read is the fault this meter is for, so it is never excused that way.
 WP4.4 proves the meter in Chrome, in the lighting example.
@@ -289,8 +294,8 @@ discarded frame commits no adaptation. While a game is paused the meter holds.
 
 **The standard's meter.** The incident meter reads flat ground. At 7 degrees of Sun a wall facing it receives several times more, and
 under the ground meter it clipped to white. With `SyntheticView::with_sun_facing_meter` the meter reads at least half of the Sun's
-light however low it is, so nothing changes above 30 degrees. The meter does not see a scene's own lamps, so nightglow, which opens
-the exposure to starlight, stays out of the standard: a lamplit scene went white with it.
+light however low it is, so nothing changes above 30 degrees. The incident meter does not see a scene's own lamps, so nightglow, which opens
+the exposure to starlight, stays out of the standard: a lamplit scene went white with it. A scene that asks for the eye may have both.
 
 ## One curve for every display (WP7)
 

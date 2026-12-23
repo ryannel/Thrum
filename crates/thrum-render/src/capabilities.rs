@@ -251,6 +251,8 @@ impl GlobalIlluminationSelection {
 pub enum CameraStage {
     /// HDR lens bloom after reconstruction.
     Bloom,
+    /// Exposure that follows how bright the picture is.
+    Eye,
 }
 
 impl CameraStage {
@@ -259,6 +261,7 @@ impl CameraStage {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Bloom => "bloom",
+            Self::Eye => "eye",
         }
     }
 }
@@ -275,11 +278,16 @@ impl std::fmt::Display for CameraStage {
 pub struct CameraChainRequest {
     /// Prepare HDR lens bloom after reconstruction.
     pub bloom: bool,
+    /// Let an incident exposure follow the picture's own light under a roof and near lamps.
+    pub eye: bool,
 }
 
 impl CameraChainRequest {
     /// Empty request: no camera chain stage is prepared.
-    pub const NONE: Self = Self { bloom: false };
+    pub const NONE: Self = Self {
+        bloom: false,
+        eye: false,
+    };
 
     /// Request bloom.
     #[must_use]
@@ -288,10 +296,17 @@ impl CameraChainRequest {
         self
     }
 
+    /// Request an exposure that follows the picture as an eye does.
+    #[must_use]
+    pub const fn with_eye(mut self) -> Self {
+        self.eye = true;
+        self
+    }
+
     /// Whether any stage is requested.
     #[must_use]
     pub const fn any(self) -> bool {
-        self.bloom
+        self.bloom || self.eye
     }
 
     /// Whether no stage is requested.
@@ -305,6 +320,8 @@ impl CameraChainRequest {
     pub const fn first_stage(self) -> Option<CameraStage> {
         if self.bloom {
             Some(CameraStage::Bloom)
+        } else if self.eye {
+            Some(CameraStage::Eye)
         } else {
             None
         }
@@ -360,6 +377,8 @@ pub struct CameraChainSelection {
     pub requested: CameraChainRequest,
     /// Whether bloom is prepared for presented views.
     pub bloom: bool,
+    /// Whether the exposure follows the picture.
+    pub eye: bool,
 }
 
 impl CameraChainSelection {
@@ -369,13 +388,14 @@ impl CameraChainSelection {
         Self {
             requested,
             bloom: requested.bloom,
+            eye: requested.eye,
         }
     }
 
     /// Whether any stage of the camera chain is prepared.
     #[must_use]
     pub const fn any(self) -> bool {
-        self.bloom
+        self.bloom || self.eye
     }
 
     /// Validate per-picture camera effects against the stages prepared for the scene.

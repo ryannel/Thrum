@@ -16,8 +16,7 @@ use thrum_asset_gpu::AwaitDrawnError;
 #[cfg(target_os = "macos")]
 use thrum_render::{
     capabilities::{
-        DeviceCapabilities, DeviceRecipe, HardwareFeature, HardwareLaunchError, HardwareRequest,
-        OpenedDevice, Recipe,
+        DeviceCapabilities, HardwareFeature, HardwareLaunchError, HardwareRequest, OpenedDevice,
     },
     present::SurfaceProfile,
     runtime::{CaptureLimits, FrameConfig, FrameHost, SurfaceOutput},
@@ -444,31 +443,18 @@ async fn open_headless(
     hardware: &[HardwareRequest],
     prefer_apple_tile_with: &[HardwareFeature],
 ) -> Result<(wgpu::Device, wgpu::Queue, DeviceCapabilities), HeadlessDeviceError> {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
-        mut capabilities,
+        capabilities,
         ..
-    } = DeviceRecipe {
-        hardware,
-        ..DeviceRecipe::default()
-    }
-    .open(&instance, None)
-    .await
-    .map_err(|error| match error {
-        HardwareLaunchError::Adapter(error) => HeadlessDeviceError::Adapter(error),
-        HardwareLaunchError::Device { source, .. } => HeadlessDeviceError::Device(source),
-        _ => unreachable!("the headless sky kit requests only optional registered hardware"),
-    })?;
-    if prefer_apple_tile_with
-        .iter()
-        .any(|&feature| capabilities.hardware_enabled(feature))
-    {
-        capabilities = capabilities.with_preferred_recipe(Recipe::AppleTile);
-    }
+    } = crate::offscreen::open_metal(hardware, prefer_apple_tile_with)
+        .await
+        .map_err(|error| match error {
+            HardwareLaunchError::Adapter(error) => HeadlessDeviceError::Adapter(error),
+            HardwareLaunchError::Device { source, .. } => HeadlessDeviceError::Device(source),
+            _ => unreachable!("the headless sky kit requests only optional registered hardware"),
+        })?;
     Ok((device, queue, capabilities))
 }
 

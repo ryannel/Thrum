@@ -495,6 +495,10 @@ impl BloomTarget {
         })
     }
 
+    pub(crate) fn input_view(&self) -> &wgpu::TextureView {
+        &self.input_view
+    }
+
     pub(crate) fn output_view(&self) -> &wgpu::TextureView {
         &self.output_view
     }

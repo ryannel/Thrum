@@ -59,6 +59,9 @@ enum SunShadowReadback {
     Enabled,
 }
 
+/// The time between two pictures when a view does not say.
+const PICTURE_SECONDS: f32 = 1.0 / 60.0;
+
 /// One checked, unjittered camera sample with an explicit cut flag. A future
 /// V2 view packet owns the broader identity and history contract.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,6 +88,7 @@ pub struct SyntheticView {
     render_scale: super::RenderScale,
     sun_shadow_profile: Option<(u32, f32)>,
     camera_effects: crate::capabilities::CameraEffects,
+    picture_seconds: f32,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
 }
@@ -123,6 +127,7 @@ impl Default for SyntheticView {
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
+            picture_seconds: PICTURE_SECONDS,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         }
@@ -287,6 +292,7 @@ impl SyntheticView {
             render_scale: super::RenderScale::Native,
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
+            picture_seconds: PICTURE_SECONDS,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         })
@@ -660,6 +666,22 @@ impl SyntheticView {
 
     pub(crate) fn camera_cut(&self) -> bool {
         self.discontinuity == ViewDiscontinuity::CameraCut
+    }
+
+    /// Say how long after the picture before it this one is shown, which paces the camera's eye.
+    /// A view that is not told takes a sixtieth of a second.
+    #[must_use]
+    pub fn with_picture_seconds(mut self, seconds: f32) -> Self {
+        self.picture_seconds = seconds;
+        self
+    }
+
+    pub(super) const fn eye(&self) -> Vec3 {
+        self.camera
+    }
+
+    pub(crate) const fn picture_seconds(&self) -> f32 {
+        self.picture_seconds
     }
 
     pub(crate) fn history_reset(&self) -> bool {

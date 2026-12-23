@@ -289,6 +289,7 @@ pub(crate) fn lit_view_scene() -> (SyntheticScene, FrameLighting, SyntheticView)
         position: [100.0, 50.5, 999.5],
         radius: 1.0,
         candela: [10_000.0, 1000.0, 100.0],
+        ..SyntheticPointLight::DARK
     }];
     scene.materials.push(thrum_render::abi::MaterialRecord {
         base_rgba: [0.0, 0.0, 0.0, 1.0],

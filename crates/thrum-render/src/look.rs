@@ -28,8 +28,9 @@ use crate::{
     capabilities::{
         AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
         CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
-        GlobalIlluminationMethod, GlobalIlluminationRequest, GlobalIlluminationSelection,
-        HardwareFeature, HardwareRequest, Recipe, ReflectionsRequest, ReflectionsSelection,
+        GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
+        GlobalIlluminationSelection, HardwareFeature, HardwareRequest, RayStructureSelection,
+        Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
     },
     error::RenderError,
     synthetic::{Reconstruction, SdrToneMap, SyntheticScene, SyntheticView},
@@ -80,6 +81,8 @@ pub struct Look {
     pub global_illumination: GlobalIlluminationRequest,
     /// Reflections of what the camera sees in smooth surfaces.
     pub reflections: ReflectionsRequest,
+    /// Shadows of local lights. Without hardware rays a light shines through what is in its way.
+    pub lamp_shadows: bool,
     /// Camera stages to prepare, such as bloom.
     pub camera_chain: CameraChainRequest,
     /// The strength of those stages.
@@ -130,6 +133,7 @@ impl Look {
             },
             global_illumination: GlobalIlluminationRequest::Probes { reach: REACH_M },
             reflections: ReflectionsRequest::Screen,
+            lamp_shadows: true,
             camera_chain: CameraChainRequest::NONE.with_bloom(),
             camera_effects: CameraEffects {
                 bloom_intensity: BLOOM,
@@ -151,6 +155,7 @@ impl Look {
             ambient_occlusion: AmbientOcclusionRequest::Off,
             global_illumination: GlobalIlluminationRequest::Off,
             reflections: ReflectionsRequest::Off,
+            lamp_shadows: false,
             camera_chain: CameraChainRequest::NONE,
             camera_effects: CameraEffects {
                 bloom_intensity: 0.0,
@@ -163,16 +168,18 @@ impl Look {
     }
 
     fn uses_rays(&self) -> bool {
-        matches!(
-            self.ambient_occlusion,
-            AmbientOcclusionRequest::Radius {
-                preferred: AmbientOcclusionMethod::Traced,
-                ..
-            }
-        ) || matches!(
-            self.global_illumination,
-            GlobalIlluminationRequest::Probes { .. }
-        )
+        self.lamp_shadows
+            || matches!(
+                self.ambient_occlusion,
+                AmbientOcclusionRequest::Radius {
+                    preferred: AmbientOcclusionMethod::Traced,
+                    ..
+                }
+            )
+            || matches!(
+                self.global_illumination,
+                GlobalIlluminationRequest::Probes { .. }
+            )
     }
 
     /// Hardware to ask for when opening the device. Nothing here is required: a device without
@@ -198,7 +205,8 @@ impl Look {
             || self.reflections != ReflectionsRequest::Off
     }
 
-    /// Ask `scene` for this look's features before it is prepared.
+    /// Ask `scene` for this look's features before it is prepared, once its local lights are in
+    /// place.
     ///
     /// # Errors
     /// Refuses camera effects whose stage the look does not name.
@@ -207,6 +215,8 @@ impl Look {
         scene.ambient_occlusion = self.ambient_occlusion;
         scene.global_illumination = self.global_illumination;
         scene.reflections = self.reflections;
+        // A scene with no local light has nothing to shade.
+        scene.lamp_shadows = self.lamp_shadows && !scene.local_lights.is_empty();
         scene.camera_chain = self.camera_chain;
         scene.view = scene.view.with_camera_effects(self.camera_effects)?;
         Ok(())
@@ -274,8 +284,144 @@ pub struct ResolvedLook {
     pub global_illumination: GlobalIlluminationSelection,
     /// Reflections: request and method.
     pub reflections: ReflectionsSelection,
+    /// Shadows of the Sun and of local lights: requests, methods and fallback.
+    pub shadows: ShadowSelection,
     /// Camera stages prepared.
     pub camera_chain: CameraChainSelection,
+}
+
+/// One part of a look on a device, in words: what was asked, what was chosen and why it differs.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LookPart {
+    /// The part's name.
+    pub part: &'static str,
+    /// What the look asks for.
+    pub asked: &'static str,
+    /// What draws it on this device.
+    pub chosen: &'static str,
+    /// Why the choice is not what was asked for.
+    pub why: Option<&'static str>,
+}
+
+fn ray_reason(selection: RayStructureSelection) -> &'static str {
+    match selection {
+        RayStructureSelection::NotRequested => "no part of the scene asked for rays",
+        RayStructureSelection::Enabled => "rays are on",
+        RayStructureSelection::MissingRayQuery => "this device offers no hardware rays",
+        RayStructureSelection::UnsupportedRecipe => "this device's recipe draws without rays",
+        RayStructureSelection::UnsupportedContribution => "something in the scene cannot be traced",
+        RayStructureSelection::PreparationFailed => "the ray structure could not be made",
+    }
+}
+
+impl ResolvedLook {
+    /// Each part of `look` with what this device draws it with, for a tool that explains a
+    /// picture.
+    #[must_use]
+    pub fn parts(&self, look: &Look) -> Vec<LookPart> {
+        const OFF: &str = "off";
+        let occlusion = |method| match method {
+            AmbientOcclusionMethod::ScreenSpace => "gathered from the screen",
+            AmbientOcclusionMethod::Traced => "traced with rays",
+        };
+        let edges = match look.sampling {
+            Sampling::Spatial => "one sample a pixel",
+            Sampling::Taau => "rebuilt over frames by TAAU",
+            Sampling::Recipe => "rebuilt over frames at full size",
+            Sampling::Governed => "rebuilt over frames at the size that holds the display's rate",
+        };
+        let exposure = |eye| {
+            if eye {
+                "follows the daylight and what the camera sees"
+            } else {
+                "follows the daylight"
+            }
+        };
+        let bounce = self.global_illumination;
+        let lamps = self.shadows;
+        vec![
+            LookPart {
+                part: "edges",
+                asked: edges,
+                chosen: match self.reconstruction {
+                    Reconstruction::Off => "one sample a pixel",
+                    Reconstruction::Taau => "TAAU",
+                    Reconstruction::MetalFx => "MetalFX",
+                    Reconstruction::Reference => "reference samples",
+                },
+                why: (look.sampling == Sampling::Governed
+                    && self.reconstruction == Reconstruction::Taau)
+                    .then_some("only MetalFX changes size, so this device draws at full size"),
+            },
+            LookPart {
+                part: "contact shading",
+                asked: match self.ambient_occlusion.requested {
+                    AmbientOcclusionRequest::Off => OFF,
+                    AmbientOcclusionRequest::Radius { preferred, .. } => occlusion(preferred),
+                },
+                chosen: self.ambient_occlusion.method.map_or(OFF, occlusion),
+                why: self.ambient_occlusion.fallback.map(ray_reason),
+            },
+            LookPart {
+                part: "bounced light",
+                asked: match look.global_illumination {
+                    GlobalIlluminationRequest::Off => OFF,
+                    GlobalIlluminationRequest::Screen { .. } => "from what the camera sees",
+                    GlobalIlluminationRequest::Probes { .. } => "from the whole scene, by rays",
+                },
+                chosen: match bounce.method {
+                    None => OFF,
+                    Some(GlobalIlluminationMethod::Screen) => "from what the camera sees",
+                    Some(GlobalIlluminationMethod::Probes) => "from the whole scene, by rays",
+                },
+                why: bounce.fallback.map(|reason| match reason {
+                    GlobalIlluminationFallback::RayStructure(reason) => ray_reason(reason),
+                    GlobalIlluminationFallback::NoRayProvider => {
+                        "nothing on this device lights the probes"
+                    }
+                }),
+            },
+            LookPart {
+                part: "reflections",
+                asked: match look.reflections {
+                    ReflectionsRequest::Off => OFF,
+                    ReflectionsRequest::Screen => "of what the camera sees",
+                },
+                chosen: if self.reflections.method.is_some() {
+                    "of what the camera sees"
+                } else {
+                    OFF
+                },
+                why: None,
+            },
+            LookPart {
+                part: "lamp shadows",
+                asked: if look.lamp_shadows {
+                    "traced with rays"
+                } else {
+                    OFF
+                },
+                chosen: if lamps.lamps { "traced with rays" } else { OFF },
+                why: if look.lamp_shadows && !lamps.requested_lamps {
+                    Some("the scene holds no lamp")
+                } else {
+                    lamps.fallback.map(ray_reason)
+                },
+            },
+            LookPart {
+                part: "exposure",
+                asked: exposure(look.camera_chain.eye),
+                chosen: exposure(self.camera_chain.eye),
+                why: None,
+            },
+            LookPart {
+                part: "bloom",
+                asked: if look.camera_chain.bloom { "on" } else { OFF },
+                chosen: if self.camera_chain.bloom { "on" } else { OFF },
+                why: None,
+            },
+        ]
+    }
 }
 
 impl fmt::Display for ResolvedLook {
@@ -326,6 +472,9 @@ impl fmt::Display for ResolvedLook {
         } else {
             ", bloom off"
         })?;
+        if self.shadows.lamps {
+            f.write_str(", lamp shadows traced")?;
+        }
         match self.recipe {
             Some(recipe) => write!(f, "; {recipe:?} recipe"),
             None => Ok(()),
@@ -394,13 +543,12 @@ mod tests {
     /// The one line an agent reads names what ran and why a feature fell back.
     #[test]
     fn a_resolved_look_reads_as_one_line() {
-        use crate::capabilities::RayStructureSelection;
-
         let look = Look::standard();
         let mut resolved = ResolvedLook {
             recipe: Some(Recipe::Portable),
             reconstruction: Reconstruction::Taau,
             ambient_occlusion: AmbientOcclusionSelection {
+                requested: look.ambient_occlusion,
                 method: Some(AmbientOcclusionMethod::ScreenSpace),
                 ..Default::default()
             },
@@ -410,6 +558,11 @@ mod tests {
             )
             .expect("bounce"),
             reflections: ReflectionsSelection::resolve(look.reflections),
+            shadows: ShadowSelection::resolve(
+                Default::default(),
+                true,
+                RayStructureSelection::MissingRayQuery,
+            ),
             camera_chain: CameraChainSelection::resolve(look.camera_chain),
         };
         assert_eq!(
@@ -417,6 +570,22 @@ mod tests {
             "reconstruction TAAU, occlusion screen-space, bounced light screen-space (no \
              probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on; \
              Portable recipe"
+        );
+        let parts = resolved.parts(&look);
+        let lamps = parts.iter().find(|part| part.part == "lamp shadows");
+        assert_eq!(
+            lamps,
+            Some(&LookPart {
+                part: "lamp shadows",
+                asked: "traced with rays",
+                chosen: "off",
+                why: Some("this device offers no hardware rays"),
+            })
+        );
+        assert!(
+            parts.iter().all(|part| part.asked == part.chosen
+                || part.why.is_some()
+                || part.part == "edges")
         );
         resolved.global_illumination = GlobalIlluminationSelection::default();
         assert!(resolved.to_string().contains("bounced light off"));

@@ -182,7 +182,7 @@ mod layout_tests {
         let source = format!(
             "const RAY_HIT_INV_PI: f32 = 0.31830988618;\n\
              struct RayHitRaw {{ hit: bool, front_face: bool, distance: f32, radiance: vec3<f32> }}\n\
-             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32) -> RayHitRaw {{ return RayHitRaw(false, true, 1.0, vec3(0.0)); }}\n\
+             fn ray_hit_radiance_raw(_o: vec3<f32>, _d: vec3<f32>, _r: f32, _l: bool) -> RayHitRaw {{ return RayHitRaw(false, true, 1.0, vec3(0.0)); }}\n\
              struct EnvironmentReflection {{ radiance: vec3<f32>, split_sum: vec2<f32> }}\n\
              fn environment_reflection(_d: vec3<f32>, _r: f32, _c: f32) -> EnvironmentReflection {{ return EnvironmentReflection(vec3(0.1), vec2(0.0)); }}\n{}\n{}",
             wgsl!("synthetic/raytrace/batch_records.wgsl"),

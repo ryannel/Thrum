@@ -33,6 +33,7 @@ fn shadow_pipelines_are_closed_when_each_generation_is_ready() {
         position: [0.8, 1.8, 1.0],
         radius: 5.0,
         candela: [600.0; 3],
+        ..SyntheticPointLight::DARK
     }];
     scene.star_catalogue = Some(&[[0.0, 1.0, 0.0, 0.001]]);
     let lighting = |elevation| {

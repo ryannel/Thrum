@@ -37,6 +37,7 @@ pub async fn create_light_list_probe(count: u32, ties: bool) -> Result<BrowserLi
             position: [0.0, 0.0, 0.5],
             radius: 128.0,
             candela: [if ties { 1.0 } else { f32::from(i + 1) }; 3],
+            ..SyntheticPointLight::DARK
         })
         .collect();
     let start = js_sys::Date::now();

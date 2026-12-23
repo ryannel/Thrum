@@ -77,6 +77,7 @@ mod scene {
                 position: LAMP,
                 radius: 9.0,
                 candela: [16.0, 10.0, 4.5],
+                ..PointLight::DARK
             }])
             .with_meshes_and_material(
                 meshes,

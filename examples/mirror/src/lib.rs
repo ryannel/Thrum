@@ -80,6 +80,7 @@ pub fn build_with_pool(pool: Pool) -> Result<SkyGame, Box<dyn Error>> {
         position: [-3.3, LAMP_BASE + 2.05, LAMP_Z - 0.1],
         radius: 9.0,
         candela: [420.0, 220.0, 76.0],
+        ..SyntheticPointLight::DARK
     }])
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;
     Ok(game

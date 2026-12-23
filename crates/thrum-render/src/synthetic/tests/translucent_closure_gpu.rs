@@ -356,6 +356,7 @@ pub(super) fn verify() {
                 position: [0.0, 1.5, -0.8],
                 radius: 6.0,
                 candela: [120.0, 80.0, 30.0],
+                ..SyntheticPointLight::DARK
             }];
             scene
         };

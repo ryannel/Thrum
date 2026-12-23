@@ -60,9 +60,10 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
   Metal. It needs the guide-buffer prepass (C07) and a denoiser. WP9 is a heading for reflections by ray.
 - **Thick subsurface scattering** for skin, wax and snow. WP7 is a heading, with
   [the mechanism chosen](#thick-subsurface-wp7-a-heading).
-- **Bounce from lamps and glowing surfaces that are off screen, in WP1 to WP6.** A ray hit is lit by the Sun and the indirect
-  query, as `RAY-TRACING` built it: lamp clusters belong to the camera's view. On screen, lamps and emission
-  bounce through the screen-space gather, because it reads lit colour.
+- **Bounce from more than sixteen lamps, or from any lamp off screen without rays.** Lamp clusters belong to the camera's view, so
+  a ray's hit is lit by the sixteen lamps that matter most from the camera, each with its shadow ray. A device with no
+  rays bounces only what is on screen, through the screen-space gather, because that reads lit colour. Neither counts a lamp's
+  own glowing body, whose light the lamp already gives.
 - **Bounced light on water, clouds, particles and the air.** A medium and water's own optics read the
   environment as a source (C08), and those modules change nothing here. `ATMOSPHERE` WP32 is a held heading for
   the air.
@@ -243,7 +244,7 @@ builder's, and the cost account bounds them.
 
 **Lighting a probe.** Each frame a share of the probes sends a fixed number of rays in directions that rotate
 by the frame's index. Each ray returns [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8):
-the Sun under its shadow, the air along the ray, the hit's reflection colour, and the indirect query at the
+the Sun and the nearest lamps under their shadows, the air along the ray, the hit's reflection colour, and the indirect query at the
 hit, which is this volume from the last update. A miss returns the sky's radiance in the ray's direction, with
 the scene's ground colour below the horizon. It never returns the environment's diffuse product, which is
 already averaged over a hemisphere and which the probe would average again. Every ray provider returns the

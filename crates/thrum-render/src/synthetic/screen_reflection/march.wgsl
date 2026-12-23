@@ -285,5 +285,12 @@ fn screen_reflection(
     let blur_px = min(roughness * roughness * travelled / (hit_view_depth * reflection_frame.pixel.x),
         REFLECTION_MAX_BLUR * extent.y);
     let stored = reflection_sample_colour(hit_texel.rgb, hit_px, hit_view_depth, blur_px, entered_behind, pixel_position.xy);
-    return vec4<f32>(stored.rgb / max(reflection_exposure.x, 1e-30), fade * stored.a);
+    let radiance = stored.rgb / max(reflection_exposure.x, 1e-30);
+    // One ray that lands on a lamp's body stands for a whole lobe on a rougher surface, and draws a
+    // speck there. The lamp's own highlight already shows its light, so only a smooth surface
+    // mirrors a body far above the exposure's white.
+    let mirror = roughness * roughness;
+    let brightest = max(1.0, 0.04 / max(mirror * mirror, 1e-6)) * max(reflection_exposure.y, 1e-30);
+    let luminance = dot(radiance, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return vec4<f32>(radiance * min(1.0, brightest / max(luminance, 1e-30)), fade * stored.a);
 }

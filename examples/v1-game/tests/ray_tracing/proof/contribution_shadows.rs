@@ -70,6 +70,7 @@ pub(crate) fn prove_contributions() {
                 position: [0.0, 1.1, -2.0],
                 radius: 5.0,
                 candela: [950.0; 3],
+                ..SyntheticPointLight::DARK
             }];
         }
         let mut host = pollster::block_on(EngineHost::new(

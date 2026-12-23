@@ -284,6 +284,7 @@ fn slot_local_lights_match_the_ordinary_view_with_the_main_camera_away() {
             position: [0.0, 0.0, -0.2],
             radius: 3.0,
             candela: [500.0, 100.0, 20.0],
+            ..crate::synthetic::SyntheticPointLight::DARK
         }];
         let light = SyntheticLight {
             irradiance: [0.0; 3],

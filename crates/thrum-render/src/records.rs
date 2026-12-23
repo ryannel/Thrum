@@ -135,7 +135,8 @@ records! {
     }
     LocalSource {
         position_radius: [f32; 4],
-        candela: [f32; 4],
+        candela_bulb: [f32; 4],
+        cone: [f32; 4],
     }
     ClusterHead { offset: u32, count: u32 }
     Bounds { lo: [u32; 4], hi: [u32; 4] }
@@ -253,7 +254,8 @@ records! {
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
     LampShadowQuality { ray_limit: u32 }
     RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], padding: u32 }
-    RayHitConfig { view_proj: Matrix, flags: [u32; 4] }
+    // `flags.y` counts the lamps, each the three lanes of a `LocalSource`.
+    RayHitConfig { view_proj: Matrix, flags: [u32; 4], lamps: [[f32; 4]; 48] }
     SpriteView {
         clip_per_world: [f32; 2],
         centre_high: [f32; 2],

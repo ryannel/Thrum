@@ -159,7 +159,7 @@ fn traced(
                 "        if dot(n,l) > 0.0 && distance_squared > 1e-12 {
             if lamp_rays < lamp_shadow_quality.ray_limit {
                 lamp_rays += 1u;
-                if lamp_blocked(world_position, geometric_normal, source.position_radius.xyz) { continue; }
+                if lamp_blocked(world_position, geometric_normal, source) { continue; }
             } else {
                 atomicAdd(&unshadowed_lamp_references, 1u);
             }

@@ -22,6 +22,7 @@ mod metal {
             position: position.to_array(),
             radius,
             candela,
+            ..SyntheticPointLight::DARK
         }
     }
 

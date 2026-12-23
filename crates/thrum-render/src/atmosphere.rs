@@ -111,9 +111,12 @@ impl Aerosol {
     pub const HAZY: Self = Self::with_visual_range(30_000.0);
 
     /// Continental aerosol that, with clean air, leaves 2% contrast at `metres`.
-    const fn with_visual_range(metres: f32) -> Self {
+    /// Molecules alone leave it at 330 km, the most this gives.
+    #[must_use]
+    pub const fn with_visual_range(metres: f32) -> Self {
+        let aerosol = 3.912 / metres - CLEAN_AIR_550_PER_M;
         Self {
-            extinction_550_per_m: 3.912 / metres - CLEAN_AIR_550_PER_M,
+            extinction_550_per_m: if aerosol > 0.0 { aerosol } else { 0.0 },
             angstrom_exponent: 1.3,
             scattered: Self::CLEAN_SCATTERED,
             asymmetry: Self::CLEAN_ASYMMETRY,

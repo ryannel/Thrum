@@ -160,6 +160,7 @@ pub fn build_journey(
             position: [-2.8, 2.57, -3.2],
             radius: 14.0,
             candela: [2200.0, 1150.0, 380.0],
+            ..SyntheticPointLight::DARK
         }
     };
     let mut mover = mover::Mover::new(lamp.position);

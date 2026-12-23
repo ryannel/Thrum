@@ -36,6 +36,7 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) uses_shadow_rays: bool,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) bloom: Option<super::camera_bloom::BloomPipelines>,
+    pub(super) eye: Option<super::camera_eye::EyePipelines>,
     pub(super) screen_reflection: Option<super::screen_reflection::Pipelines>,
     pub(super) ambient: Option<super::raytrace::ambient::Pipelines>,
     pub(super) soft_sun: Option<super::raytrace::soft::SoftPipelines>,
@@ -103,6 +104,7 @@ impl PreparedSynthetic {
                 .as_ref()
                 .map(|screen| screen.pipelines.clone()),
             bloom: self.bloom.clone(),
+            eye: self.eye.clone(),
             screen_reflection: self
                 .screen_reflection
                 .as_ref()

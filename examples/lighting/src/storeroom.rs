@@ -87,5 +87,6 @@ pub(super) fn furnish(meshes: &mut Vec<MeshPlacement>, transmission: bool) -> Sy
         position: [2.32, FLOOR + 2.57, -14.56],
         radius: 5.0,
         candela: [2200.0, 1150.0, 380.0],
+        ..SyntheticPointLight::DARK
     }
 }

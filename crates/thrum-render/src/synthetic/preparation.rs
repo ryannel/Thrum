@@ -1045,6 +1045,9 @@ impl PreparedSynthetic {
         let bloom = camera_chain
             .bloom
             .then(|| super::camera_bloom::BloomPipelines::new(capabilities.site()));
+        let eye = camera_chain
+            .eye
+            .then(|| super::camera_eye::EyePipelines::new(capabilities.site(), &exposure_resolve));
         let mut pipeline_error = None;
         for scope in [Some(validation_scope), memory_scope, internal_scope]
             .into_iter()
@@ -1118,6 +1121,7 @@ impl PreparedSynthetic {
             global_illumination,
             camera_chain,
             bloom,
+            eye,
             reflections,
             screen_occlusion,
             screen_reflection,

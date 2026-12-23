@@ -411,7 +411,7 @@ Sun goes out when the disc's centre meets the ridge. That is WP3's stated limit.
 
 **Lamps.** A scene may ask for lamp shadows. Then, in `local_radiance`, each lamp in the fragment's cluster
 list that is in range and that the surface faces traces one any-hit ray to the lamp's position, stopping short
-of it. A lamp has no size in the engine, so its shadow is hard. The count of rays a fragment may trace for
+of it. A lamp may name the radius of the body its light leaves, and the ray ends at that body, so the body casts no shadow of its own light. The shadow is hard. The count of rays a fragment may trace for
 lamps is a runtime quality value whose default is the cluster list's capacity; a lamp beyond it is unshadowed
 at that fragment, and counted.
 
@@ -654,8 +654,9 @@ simplified hit fails off screen.
 - both times the reflection colour;
 - then the air between the hit and the origin, once.
 
-A hit has no sky, exposure or cloud shade of its own (C08). Lamps do not light a hit: their clusters belong to
-the camera's view, and a hit may lie outside it. A hit shows no reflection of its own, and water is not in the
+A hit has no sky, exposure or cloud shade of its own (C08). The lamps' clusters belong to
+the camera's view, and a hit may lie outside it, so the function's uniform carries the sixteen lamps that matter
+most from the camera, and each one in reach lights the hit past one any-hit ray. A hit shows no reflection of its own, and water is not in the
 structure, so nothing bounces twice.
 
 **The hit table.** With the scene structure, the structure pass writes one record for each instance: its

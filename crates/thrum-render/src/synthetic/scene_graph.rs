@@ -909,6 +909,16 @@ impl super::SyntheticTargetInputs {
             graph.dependency(pre_tone_last, reflection_pass)?;
             pre_tone_last = reflection_pass;
         }
+        let mut eye = None;
+        if self.eye.is_some() {
+            eye = Some(super::camera_eye::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                (&pre_tone.colour, pre_tone_last),
+                &exposure_sample,
+            )?);
+        }
         let mut pre_tone = pre_tone;
         let bloom = if self.bloom.is_some() {
             let bloom = super::camera_bloom::BloomResources::append_graph(
@@ -934,6 +944,9 @@ impl super::SyntheticTargetInputs {
             ray_structure.filter(|_| self.traced_view),
             !edr_surface,
         )?;
+        if let Some(eye) = eye {
+            graph.dependency(eye, display_pass)?;
+        }
         if pre_tone_last != colour_producer {
             graph.select_producer(pre_tone_last, display_pass, &pre_tone.colour)?;
         }
@@ -1977,6 +1990,9 @@ impl super::SyntheticTargetInputs {
             PassKey::CameraBloom(stage) => B::new(id, PassKind::Render, move |frame, pass| {
                 frame.camera_bloom(stage, pass)
             }),
+            PassKey::CameraEye => {
+                B::new(id, PassKind::Compute, |frame, pass| frame.camera_eye(pass))
+            }
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

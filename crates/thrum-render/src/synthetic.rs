@@ -41,6 +41,7 @@ mod cluster_probe;
 #[cfg(feature = "creation-counters")]
 pub use cluster_probe::LightListProbe;
 pub(crate) mod camera_bloom;
+pub(crate) mod camera_eye;
 mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
@@ -123,7 +124,7 @@ pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
 use air_shadow::{AirShadowPrepared, AirShadowTarget};
 use cluster::ClusterTable;
-pub use cluster::SyntheticPointLight;
+pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
 use cluster_gpu::ClusterCompute;
 pub(crate) use contributed::CONTRIBUTION_COMPUTE;
 #[cfg(target_os = "macos")]
@@ -496,6 +497,7 @@ pub struct PreparedSynthetic {
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
     camera_chain: crate::capabilities::CameraChainSelection,
     bloom: Option<camera_bloom::BloomPipelines>,
+    eye: Option<camera_eye::EyePipelines>,
     reflections: crate::capabilities::ReflectionsSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     screen_reflection: Option<screen_reflection::ScreenReflection>,
@@ -1694,8 +1696,14 @@ impl PreparedSynthetic {
                 self.atmosphere.is_some(),
             ),
         );
+        if let Some(hits) = &mut self.hit_radiance {
+            hits.lamps = cluster::hit_lamps(&scene.local_lights, view.eye());
+        }
         if !self.secondary.is_empty() {
             self.secondary_sources.clone_from(&scene.local_lights);
+        }
+        if let Some(eye) = &self.eye {
+            eye.update(queue, view.picture_seconds(), view.history_reset());
         }
         if let Some(bloom) = &target.bloom {
             bloom.update(queue, view.camera_effects().bloom_intensity);
@@ -2177,6 +2185,7 @@ pub struct OffscreenTarget {
     ambient: Option<raytrace::ambient::Target>,
     screen_occlusion: Option<screen_occlusion::Target>,
     bloom: Option<camera_bloom::BloomTarget>,
+    eye: Option<camera_eye::EyeTarget>,
     screen_reflection: Option<screen_reflection::Target>,
     capture_source: CaptureSource,
     device: wgpu::Device,
@@ -2452,6 +2461,15 @@ impl OffscreenTarget {
             native.as_deref(),
             taau.as_ref(),
         )?;
+        let eye = prepared.prepare_eye_target(
+            device,
+            [
+                bloom.as_ref().map(camera_bloom::BloomTarget::input_view),
+                native.as_deref().map(NativeBinding::output_view),
+                taau.as_ref().map(|taau| &taau.output),
+            ],
+            &scene_view,
+        );
         let display = prepared.prepare_target_display(
             device,
             &ids,
@@ -2572,6 +2590,7 @@ impl OffscreenTarget {
             ambient,
             screen_occlusion,
             bloom,
+            eye,
             screen_reflection,
             device: device.clone(),
             prepared_owner: Arc::clone(&prepared.owner),
