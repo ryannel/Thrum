@@ -1725,12 +1725,12 @@
       }
     },
     "WP10": {
-      "definitions": "838b73e1d83472445d7f86cdd673356c81b8e2bc0f5bed8cf78e14acc5c45979",
+      "definitions": "0c410317ef1b5568d331a6786ba4d333c4c5bddaa7350a65dfda6eeaf15d249c",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Close one gap in the connected rain design in PUDDLES, raised by the owner's visual battery Codex session, which will bu",
-        "at": "2026-12-22T14:17:44Z"
+        "task": "Unblock PUDDLES WP10. All five items are built, proved and merged (26b4afc80) by the owner's visual battery Codex sessio",
+        "at": "2026-12-23T05:04:21Z"
       }
     },
     "WP11": {
@@ -1857,11 +1857,15 @@
     {
       "task": "Close one gap in the connected rain design in PUDDLES, raised by the owner's visual battery Codex session, which will build WP10 to WP14.\n\nThe gap: near the player, where drops are sparse enough to follow by eye, a player can see a streak reach the ground at one place while an unrelated splash appears at another. The design's streaks and its rain-impact splashes are separate hash schedules that share only a rate, and no WP10 item requires them to agree drop by drop.\n\nWhat the player should see: close to them, a streak they can pick out ends where and when its own splash, or its ring on water, begins. That includes the first and last drops at a shelter edge while the edge moves with the wind. Farther away, or in rain too dense to follow a single drop, matching rates are enough.\n\nDecide how the design achieves this, change the design and WP10's items so it is proved on Metal and in Chrome WebGPU, and say how it carries to the moving deck (WP11) and the drips (WP13). Judge it by how it looks in motion at 1x; the bar is a shipped high-end game, not physical accuracy. Keep PARTICLES WP1 on its hold, change no shared contract, and leave work packages in progress as they are. WP10 to WP14 stay marked as built by that Codex session.\n\nA second design review of PUDDLES, at b56a00ad9, is running while you work. It is checking the Chrome binding fix, not this gap. Keep that fix as it stands and fit within its buffer and texture limits.",
       "at": "2026-12-22T14:17:44Z"
+    },
+    {
+      "task": "Unblock PUDDLES WP10. All five items are built, proved and merged (26b4afc80) by the owner's visual battery Codex session. Only WP10.5's check stops it, and no engine fault was found. Read .orchestrate/evidence/PUDDLES/WP10-handoff.md.\n\nThe check reuses a cost record only while the files it fingerprints are unchanged. LIGHTING WP4 landed afterwards, so the check measured again, on a Mac at load 60 to 107, and wrote record 796cfede with 85 tripped wires and no investigations, 75 of them also in the accepted record. That record isn't fit to explain: Off measured slower than Medium and Ultra on GPU time in three of four views. Any later landing in those files will do the same again.\n\nThe item itself says no timing figure decides it. The owner's rule is that wires prompt an investigation and are never gates, and that measuring comes later, on a quiet Mac.\n\nSettle how WP10.5 is proved, so that it judges the accepted record at the revision it was measured on, with its investigations, and doesn't demand a new measurement because other work landed. Keep what the item protects: a real paired record exists, its binding counts are inside the limits, and every tripped wire in it is answered. Say whether water_cost.py's other users have the same trap; if they do, name it for its owner rather than fixing it here. Restore the published WP10.5 evidence to the accepted record, d16bbceb, or say exactly what the next run must do to restore it. Ultra's CPU cost on paving is a known finding and stays open; name where its follow-up belongs.",
+      "at": "2026-12-23T05:04:21Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-22T14:17:44Z"
+    "host": "codex",
+    "at": "2026-12-23T05:04:21Z"
   },
   "design_history": [
     {

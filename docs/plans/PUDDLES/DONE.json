@@ -947,7 +947,7 @@
     {
       "id": "WP10",
       "name": "Walk from shelter into wind-driven rain: slanted streaks, splashes, rings and darkening ground agree with the passing front, on the Mac and in Chrome",
-      "status": "blocked",
+      "status": "not_started",
       "depends_on": [
         "ENVIRONMENT:WP2"
       ],
@@ -963,8 +963,8 @@
             "crates/thrum-cloud-model/"
           ],
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -986,8 +986,8 @@
           ],
           "lock": "gpu",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -996,8 +996,8 @@
           "statement": "On Mac Metal, walking from open-sided shelter into a passing wind-driven storm front shows slanted streaks, surface drop splashes, water rings and darkening ground that agree in motion at 1x \u2014 drop by drop close to the player (including first and last drops as wind shifts a shelter edge) and by matching rates farther away and in heavy rain. Record: a T2 `realtime` walk at normal viewing size from beneath the open-sided roof across sparse onset, a wind-slant shift moving the shelter edge over paving and a puddle, peak squall and clearing out to the lake margin, plus consecutive-frame contact strips, T2 `fixed` stills and native-size crops at the moving windward eave edge, the leeward wall shadow, open paving and the puddle/lake water.",
           "inspect": "Watch the T2 `realtime` walk at 1x normal speed first, then check the consecutive-frame strips, `fixed` stills and native-size crops to confirm what 1x motion shows. 1. Seen whole at 1x as a player walks out from shelter, do the rain in the air, on the ground and on the water read together as one plausible wind-driven shower at the level of The Last of Us Part II and Red Dead Redemption 2? Say what gives it away where not. 2. Close to the player where single drops can be picked out by eye (during sparse onset or clearing and along the shelter fringe), does a streak end where and when its own splash on ground/roof/wall, or its own splash and expanding ring on a puddle or lake margin, begins \u2014 including the first newly blown-in drops and last retreating drops while wind moves the shelter edge, with no orphan splashes or rings popping ahead of arriving streaks and no already-born water rings clipped off when wind eases? 3. Do falling streaks slant with the wind, blow partway under the windward open eave while keeping leeward shelter and wall lee dry, splash on exposed roofs and windward walls rather than passing through solid geometry, and stay anchored in world space as the camera walks and turns? 4. Farther away and in rain too dense to follow a single drop, do coupled near impacts hand over smoothly without a visible window seam or pop into matching-rate streaks and `RainBands` rings while ground darkening and sheen advance with the arriving rain shaft? 5. Are streaks and splashes lit naturally by the scene's sky, Sun shadow and aerial haze without glowing darkly or neon-white in shade or low light?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -1020,8 +1020,8 @@
           ],
           "lock": "chrome",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         },
@@ -1030,24 +1030,14 @@
           "statement": "The wind-driven front walk at `e6d6d2f7b` has paired CPU and Metal samples under load at 2560x1440 for Off, Medium and Ultra rain impacts at the eave, peak, paving and lake, on tick and repeat frames. Forward and water-surface sampled texture counts fit both the recorded device limit and Portable's 16. Each tripwire from those samples has a finding and follow-up for that take. No timing figure decides the item. Record: verify the published measurement and investigations against accepted take `d16bbceb79464f9c8143843b9e7288c6` at its measured revision.",
           "check": "PYTHONPATH=scripts python3 .orchestrate/evidence/PUDDLES/WP10/verify_cost.py",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "",
           "review": ""
         }
       ],
       "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0,
-      "blocked": {
-        "reason": "needs_context",
-        "what": "WP10.5's check needs the visual battery Codex session to write investigations for the 85 open wires in cost record `796cfede63714b2883d10187d29eb310` and update the WP10 evidence to match.",
-        "work": {
-          "commit": "5f6940aa4e88910093d81bde2a4243da1345f69e",
-          "branch": "build/puddles",
-          "pushed": true
-        },
-        "handoff": ".orchestrate/evidence/PUDDLES/WP10-handoff.md"
-      }
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP11",
