@@ -84,6 +84,9 @@ class Scene:
             THRUM_SCENE_ASSETS=str(assets),
             THRUM_CAPTURE_PNG=str(out / "live.png"),
             THRUM_CAPTURE_LIVE=str(LIVE_SECONDS),
+            # One exact frame a save, so an edit that changes nothing leaves the picture alone. A
+            # settled picture goes on converging between saves.
+            THRUM_CAPTURE_SETTLE="0",
         )
         self.log = open(out / "starter.log", "w")
         self.process = subprocess.Popen(
@@ -135,7 +138,7 @@ def diagnostic_checks(capture, stderr):
         "misspelt control": all(text in stderr for text in (
             'no control is named "sun.elevaton"', 'did you mean "sun.elevation"?')),
         "renamed asset": all(text in capture for text in (
-            "mesh meshes/rock with texture textures/white", "asset unavailable",
+            "mesh meshes/rock with texture textures/white", "meshes/rock: unavailable; tried",
             "restore the named asset under assets/ and save again")),
         "material compile": all(text in capture for text in (
             "material.wgsl:", "expected", "fix the reported material hook and save it again")),

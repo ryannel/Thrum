@@ -188,7 +188,18 @@ try {
     `Running page did not receive the required hardware adapter: ${JSON.stringify(results.pageAdapter)}`);
   results.title=await evaluate('document.title');
   assert(results.title==='Thrum starter','page ignored the configured scene title');
+  // The standard look builds up over frames, so a still scene's picture settles without repeating
+  // byte for byte. `apart` is the mean difference in display codes: a kept picture stays within
+  // SAME, and an edit moves it past CHANGED.
+  const SETTLE_MS=2000,SAME=2,CHANGED=5;
+  const apart=(a,b)=>{
+    assert(a.length===b.length,'compared captures differ in size');
+    let sum=0;
+    for(let i=0;i<a.length;i++) sum+=Math.abs(a[i]-b[i]);
+    return sum/(a.length*3/4);
+  };
   const capture=async name=>{
+    await delay(SETTLE_MS);
     await evaluate('game.begin_capture()');
     const image=await until(()=>evaluate('(()=>{const c=game.capture();return c?{rgba:btoa(Array.from({length:Math.ceil(c.rgba.length/8192)},(_,i)=>String.fromCharCode(...c.rgba.subarray(i*8192,(i+1)*8192))).join("")),identity:c.identity,width:document.querySelector("canvas").width,height:document.querySelector("canvas").height}:null})()'),'submitted image');
     await evaluate('game.end_capture()');
@@ -250,7 +261,7 @@ try {
       await until(async()=> (await latest()) > changedBoundary + 150, 'recent window replaced after load change', 180000);
       const loaded = await gpuRows();
       const changed = await capture('profiler-load');
-      assert(hash(changed)!==hash(before), 'load change did not change submitted scene pixels');
+      assert(apart(changed,before)>0, 'load change did not change submitted scene pixels');
       results.load = { baseline, loaded, boundary, changedBoundary, newest:await latest(), edit:`${layers} independently optimized rock shells; ${position.count * layers} source vertices` };
       if(supported) {
         const number = text => Number(/([\d.]+) ms/.exec(text)?.[1] ?? NaN);
@@ -360,7 +371,7 @@ try {
       const t=await evaluate('document.querySelector("#status").textContent');return /generation 2 drawn/.test(t)&&t;
     },'recooked generation');
     const after=await capture('asset-edit');
-    assert(hash(before)!==hash(after),'asset edit pixels unchanged');
+    assert(apart(before,after)>CHANGED,'asset edit pixels unchanged');
     const texture=Buffer.alloc(4*4*4);
     for(let i=0;i<texture.length;i+=4){
       texture[i]=255;
@@ -373,13 +384,13 @@ try {
       const t=await evaluate('document.querySelector("#status").textContent');return /generation 3 drawn/.test(t)&&t;
     },'texture recook');
     const textured=await capture('texture-edit');
-    assert(hash(after)!==hash(textured),'texture edit pixels unchanged');
+    assert(apart(after,textured)>CHANGED,'texture edit pixels unchanged');
     await fs.rename(gltf,gltf+'.removed');
     results.refused=await until(async()=>{
       const t=await evaluate('document.querySelector("#status").textContent');return /generation 3 drawn/.test(t)&&/rock|mesh/.test(t)&&/fix/.test(t)&&t;
     },'refused placement retaining generation');
     const kept=await capture('asset-refused');
-    assert(hash(textured)===hash(kept),'refused edit replaced last good image');
+    assert(apart(textured,kept)<SAME,'refused edit replaced last good image');
     assert(await evaluate('globalThis.__creatorReloadWitness===game'),'asset edits reloaded the page or replaced its running scene');
     results.samePageAndScene=true;
     await screenshot('refused');
@@ -389,7 +400,7 @@ try {
       return /generation 5 drawn/.test(status) && !/stays drawn|fix the named asset/.test(status) && status;
     },'fixed generation with refusal cleared',15000);
     const restored=await capture('asset-restored');
-    assert(hash(restored)===hash(textured),'fixed edit did not restore the pre-refusal pixels');
+    assert(apart(restored,textured)<SAME,'fixed edit did not restore the pre-refusal pixels');
     assert(await evaluate('globalThis.__creatorReloadWitness===game'),'fixing an edit replaced the running page or scene');
     await screenshot('restored');
   }
@@ -403,7 +414,7 @@ try {
     await drawn();
     await screenshot('tab-return');
     const returned=await capture('tab-return-canvas');
-    assert(hash(returned)===hash(before),'tab return changed the still scene');
+    assert(apart(returned,before)<SAME,'tab return changed the still scene');
     await cdp.call('Emulation.setDeviceMetricsOverride',{ width:480,height:900,deviceScaleFactor:1,mobile:false },sid);
     await delay(200);
     await screenshot('narrow');
