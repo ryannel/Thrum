@@ -1,6 +1,12 @@
 //! Motion and birth contracts, and the device-only parts of preparing and submitting them.
 
+mod bindings;
 mod births;
+#[cfg(target_os = "macos")]
+mod fixture;
+mod gpu_absent;
+mod gpu_candidate;
+mod gpu_time;
 mod motion;
 
 #[global_allocator]

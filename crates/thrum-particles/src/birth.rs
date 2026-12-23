@@ -132,7 +132,7 @@ impl Birth {
         if index >= self.count {
             return None;
         }
-        let seed = seed(self.cause, tick, index);
+        let seed = mix(birth_key(self.cause, tick) ^ index);
         let mut state = seed;
         let mut signed = || {
             state = state.wrapping_add(0x9e37_79b9);
@@ -184,7 +184,7 @@ fn mix(mut x: u32) -> u32 {
     x ^ (x >> 16)
 }
 
-fn seed(cause: u64, tick: u64, index: u32) -> u32 {
+pub(crate) fn birth_key(cause: u64, tick: u64) -> u32 {
     let halves = |v: u64| {
         let [a, b, c, d, e, f, g, h] = v.to_le_bytes();
         [
@@ -192,9 +192,8 @@ fn seed(cause: u64, tick: u64, index: u32) -> u32 {
             u32::from_le_bytes([e, f, g, h]),
         ]
     };
-    let key = halves(cause)
+    halves(cause)
         .into_iter()
         .chain(halves(tick))
-        .fold(0x243f_6a88, |key, word| mix(key ^ word));
-    mix(key ^ index)
+        .fold(0x243f_6a88, |key, word| mix(key ^ word))
 }

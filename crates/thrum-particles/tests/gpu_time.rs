@@ -1,0 +1,68 @@
+thrum_test_support::macos_gpu_test! {
+fn submitted_births_repeat_across_a_hold_and_survive_discard_and_capture() {
+    use super::fixture::{Fixture,particle_member,same};
+    let Some(gpu)=thrum_test_support::gpu("particle display time",Some(wgpu::Backend::Metal)) else {return;};
+    let mut f=Fixture::portable(&gpu);
+    let status=f.attach(particle_member(true),None);
+    let empty=f.draw(0);
+    let first=f.draw(11);
+    assert_eq!(status.status().accepted,11);
+    assert_ne!(first,empty,"a positive visible control");
+    let held=f.draw(11);
+    same(&first,&held,"held endpoint");
+    f.host.world_mut().phase=Some(0.33);
+    let phase=f.draw(11);
+    assert_ne!(phase,first,"display phase changes the placed drops");
+    same(&phase,&f.draw(11),"same sub-tick display phase");
+    f.host.world_mut().phase=None;
+    f.discard(22);
+    assert_eq!(status.status().accepted,11,"discard published a birth");
+    f.host.capture_pixels().unwrap();
+    assert_eq!(status.status().accepted,11,"capture published a birth");
+    let after=f.draw(22);
+    assert_eq!(status.status().accepted,22);
+    same(&after,&f.draw(22),"discard followed by resubmission");
+    let budget=format!("0/{}",thrum_particles::BUDGET);
+    f.host.set_quality_knob(&budget,0).unwrap();
+    let off=f.draw(23);
+    assert_eq!(status.status().accepted,23,"drawing off must not suppress the source");
+    f.host.set_quality_knob(&budget,100).unwrap();
+    let on=f.draw(23);
+    assert_ne!(on,off);
+    same(&on,&f.draw(23),"re-upload after the disabled draw");
+    f.discard(93);
+    let detached=f.host.capture_pixels().unwrap();
+    assert_eq!(status.status().accepted,23);
+    assert_ne!(detached,on,"a later capture ages the existing births");
+    let wrapped=f.draw(93);
+    assert_ne!(wrapped,detached,"only a submitted advance can refill the window");
+    same(&wrapped,&f.draw(93),"whole ring turnover");
+    assert_eq!(status.status().full,0);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+fn a_new_device_has_both_pipelines_before_its_first_empty_frame() {
+    use super::fixture::{Fixture,particle_member,same};
+    let Some(gpu)=thrum_test_support::gpu("particle replacement",Some(wgpu::Backend::Metal)) else {return;};
+    let mut f=Fixture::portable(&gpu);
+    let status=f.attach(particle_member(true),None);
+    let empty=f.draw(0);
+    let live=f.draw(9);
+    assert_ne!(live,empty);
+    f.replace(&gpu);
+    let ready=f.host.creation_checkpoint();
+    assert_eq!(ready.generation,2);
+    for pass in ["particle flight and light","particle coverage"] {
+        assert_eq!(ready.named_pipelines.get(pass),Some(&1),"{pass}: {ready}");
+    }
+    let fresh=f.draw(9);
+    assert_eq!(status.status().accepted,0);
+    same(&empty,&fresh,"initial reset picture after replacement");
+    assert_ne!(fresh,f.draw(18));
+    assert_eq!(status.status().accepted,9);
+    let played=f.host.creation_checkpoint();
+    assert_eq!(played.violations,0);
+    assert_eq!(ready.named_pipelines,played.named_pipelines);
+}
+}

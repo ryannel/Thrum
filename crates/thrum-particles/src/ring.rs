@@ -17,6 +17,8 @@ pub struct Record {
 
 #[derive(Clone, Copy, Debug, Default)]
 struct Window {
+    /// Circular birth record offset. Each record spans one or more particles.
+    first: u32,
     /// Offset in a circular device array. Only appends write into it.
     start: u32,
     /// Particles addressable throughout the displayed interval.
@@ -70,6 +72,37 @@ impl Ring {
         self.committed.range(self.skip..).chain(&self.append)
     }
 
+    /// Both rings have two endpoints' worth of slots. Keep birth records
+    /// contiguous even when one record spans many particle slots.
+    pub(crate) fn range(&self) -> [u32; 4] {
+        let records = self.committed.len() - self.skip + self.append.len();
+        [
+            self.draw.first,
+            u32::try_from(records).expect("bounded ring"),
+            self.draw.start,
+            self.draw.count,
+        ]
+    }
+
+    /// Skip the part of the window already uploaded on the last submission.
+    /// If even one old birth survived, its tail is still the next slot.
+    pub(crate) fn uploads(&self, fresh: bool) -> (u32, u32, impl Iterator<Item = &Record>) {
+        let kept = if fresh {
+            0
+        } else {
+            self.committed.len() - self.skip
+        };
+        let bound = 2 * self.kind.capacity;
+        let record = (self.draw.first + u32::try_from(kept).expect("bounded ring")) % bound;
+        let particle = if kept == 0 {
+            self.draw.start
+        } else {
+            (self.window.start + self.window.count) % bound
+        };
+        let tail = self.committed.range(self.skip + kept..).chain(&self.append);
+        (record, particle, tail)
+    }
+
     // Reserve a birth for the longest possible lifetime of its kind. This
     // policy needs no per-particle retirement or feedback from the GPU.
     pub(crate) fn advance(&mut self, tick: u64, dt: f32, final_tick: bool) {
@@ -84,6 +117,7 @@ impl Ring {
                 break;
             }
             self.draw.count -= record.birth.count;
+            self.draw.first = (self.draw.first + 1) % (2 * self.kind.capacity);
             self.draw.start = (self.draw.start + record.birth.count) % (2 * self.kind.capacity);
             if self.skip < self.committed.len() {
                 self.skip += 1;
