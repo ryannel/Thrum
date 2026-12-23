@@ -216,11 +216,14 @@ function results(){
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   node(list,'h2','Next three');
   node(list,'small',count(Object.keys(ranking.coverage).length,'review')+' · Choose a moment to inspect the evidence.');
-  if(!ranking.findings.length)node(list,'p','No defects reported.');
-  ranking.findings.forEach((finding,i)=>{
-    if(i===3)node(list,'h2','Remaining findings');
+  if(!ranking.findings.length)node(list,'p','No engine defects reported.');
+  ranking.findings.concat(ranking.fixtures||[]).forEach((finding,i)=>{
+    if(i===ranking.findings.length)node(list,'h2','Fixture observations');
+    else if(i===3)node(list,'h2','Remaining findings');
     const card=node(list,'details','');
-    node(card,'summary',(i+1)+' · '+finding.key.replaceAll('-',' '));
+    const number=finding.reason?'':(i+1)+' · ';
+    node(card,'summary',number+finding.key.replaceAll('-',' '));
+    if(finding.reason)node(card,'p',finding.reason);
     node(card,'small','Impact '+finding.impact+'/5 · '+count(finding.reviewers,'reviewer')+' · '+count(finding.scenes,'scene'));
     for(const r of finding.evidence){
       const b=node(card,'button',r.view+' · '+(r.tick/60).toFixed(2)+' s ↗');

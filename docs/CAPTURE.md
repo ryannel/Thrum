@@ -499,6 +499,11 @@ an optional JSON dictionary such as `{"second-name":"first-name"}` saved as
 `aliases.json` in the round directory. Reuse the same key when a fault recurs in another scene,
 backend or round. Keep unrelated problems separate.
 
+If a replay shows the cause is in the test clip, asset or route, keep the original
+votes. In the round's `fixture-notes.json`, map the grouped issue key to the evidence
+that explains the observation. The ranking lists these sightings separately from
+engine defects. Leave uncertain cases in the ranking while you investigate.
+
 ```sh
 python3 scripts/visual_battery.py rank "$out" --shared
 ```

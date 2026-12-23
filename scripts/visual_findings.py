@@ -16,7 +16,7 @@ def label(text):
     return text
 
 
-def rank(data, reviews, aliases):
+def rank(data, reviews, aliases, fixtures=None):
     visits = {f"{s['id']}/{target}": s for s in data['shots'] for target in s['views']}
     names, groups = {}, defaultdict(list)
     for review in reviews:
@@ -43,7 +43,15 @@ def rank(data, reviews, aliases):
             key = label(issue['key'])
             groups[label(aliases.get(key, key))].append(dict(issue, reviewer=name))
 
+    if fixtures is None:
+        fixtures = {}
+    if not isinstance(fixtures, dict) or any(
+        key not in groups or not isinstance(reason, str) or not reason.strip()
+        for key, reason in fixtures.items()
+    ):
+        raise ValueError('each fixture note needs a grouped issue key and an explanation')
     findings = []
+    separate = []
     for key, rows in groups.items():
         # One vote per person, even after merging synonyms or repeated sightings.
         votes = defaultdict(int)
@@ -53,13 +61,18 @@ def rank(data, reviews, aliases):
         scenes = len({r['view'].split('/')[0] for r in rows})
         support = len(votes)
         rows.sort(key=lambda r: (-r['impact'], r['view'], r['tick'], r['reviewer']))
-        findings.append(dict(key=key, impact=impact, scenes=scenes, reviewers=support, evidence=rows))
+        item = dict(key=key, impact=impact, scenes=scenes, reviewers=support, evidence=rows)
+        if key in fixtures:
+            separate.append(dict(item, reason=fixtures[key]))
+        else:
+            findings.append(item)
     def priority(item):
         release = any(visits[e['view']].get('release') for e in item['evidence'])
         return -item['impact'], -item['reviewers'], -item['scenes'], not release, item['key']
 
     findings.sort(key=priority)
-    return dict(round=data['round'], coverage=names, findings=findings)
+    return dict(round=data['round'], coverage=names, findings=findings,
+                fixtures=sorted(separate, key=lambda row: row['key']))
 
 
 def plain(text):
@@ -74,11 +87,19 @@ def evidence_lines(data, result, prefix=''):
     level = '###' if prefix else '##'
     routes = {s['id']: s['passage'] for s in data['shots']}
     lines = [level + ' Next three', '']
-    for index, item in enumerate(result['findings']):
-        if index == 3:
+    if not result['findings']:
+        lines += ['No engine defects reported.', '']
+    for index, item in enumerate(result['findings'] + result['fixtures']):
+        fixture = 'reason' in item
+        if fixture and index == len(result['findings']):
+            lines += [level + ' Fixture observations', '']
+        elif not fixture and index == 3:
             lines += [level + ' Remaining findings', '']
-        lines += [f"{level}# {index+1}. {item['key'].replace('-', ' ').capitalize()}",
+        number = '' if fixture else f'{index+1}. '
+        lines += [f"{level}# {number}{item['key'].replace('-', ' ').capitalize()}",
                   f"Impact {item['impact']:g}/5 · {count(item['reviewers'], 'reviewer')} · {count(item['scenes'], 'scene')}", '']
+        if fixture:
+            lines += [plain(item['reason']), '']
         for row in item['evidence']:
             view, tick = row['view'], row['tick']
             route = routes[view.split('/')[0]]
@@ -86,14 +107,16 @@ def evidence_lines(data, result, prefix=''):
                       f"on `{route}` · {plain(row['reviewer'])} · {row['impact']}/5",
                       f"  {plain(row['seen'])} **Recheck** — {plain(row['expect'])}"]
         lines.append('')
-    if not result['findings']:
-        lines.append('No defects reported.')
     return lines
 
 
 def report(root, reviews, aliases, *, shared=False):
     data = json.loads((root / 'round.json').read_text())
-    result = rank(data, reviews, aliases)
+    notes = root / 'fixture-notes.json'
+    fixtures = json.loads(notes.read_bytes()) if notes.exists() else {}
+    if not isinstance(fixtures, dict):
+        raise ValueError('expected a dictionary of fixture notes')
+    result = rank(data, reviews, aliases, fixtures)
     lines = ['# Visual review', '', f"Engine `{data['commit'][:9]}` · {count(len(reviews), 'reviewer')}",
              '', 'Median impact first, then independent reviewers, then distinct scenes. Release scenes break ties.',
              '']

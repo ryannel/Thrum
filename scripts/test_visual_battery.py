@@ -237,6 +237,34 @@ class Review(unittest.TestCase):
             rows = json.loads((path / 'ranked.json').read_text())['findings']
             self.assertEqual([r['key'] for r in rows], list('dcba'))
 
+    def test_proven_fixture_issues_keep_all_sightings_outside_engine_priorities(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'round'
+            path.mkdir()
+            player(path, self.run_data, None)
+            a = self.review('A', observation('stride', 5), observation('flash', 2))
+            b = self.review('B', observation('shoe', 4))
+            for ballot in (a, b):
+                (path / f"review-{ballot['reviewer']}.json").write_text(json.dumps(ballot))
+            (path / 'aliases.json').write_text(json.dumps({'shoe': 'stride'}))
+            notes = path / 'fixture-notes.json'
+            reason = 'The source clip has the same reversed rotation.'
+            notes.write_text(json.dumps({'stride': reason}))
+            shared_report(path)
+            result = json.loads((path / 'ranked.json').read_text())
+            self.assertEqual([item['key'] for item in result['findings']], ['flash'])
+            self.assertEqual(len(result['fixtures'][0]['evidence']), 2)
+            self.assertEqual(result['fixtures'][0]['reason'], reason)
+            self.assertIn(reason, (path.parent / 'FINDINGS.md').read_text())
+            self.assertNotIn(reason, (path / 'watch.html').read_text())
+            self.assertIn(reason, (path / 'ranked.html').read_text())
+            self.assertEqual(json.loads((path / 'review-A.json').read_text()), a)
+            for bad in [{'stride': ' '}, {'shoe': reason}, {'unknown': reason}, ['stride'], None]:
+                notes.write_text(json.dumps(bad))
+                with self.assertRaisesRegex(ValueError, 'fixture'):
+                    shared_report(path)
+            self.assertEqual(json.loads((path / 'ranked.json').read_text()), result)
+
     def test_shared_reproduction_history_survives_parallel_updates_and_retries(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp)
