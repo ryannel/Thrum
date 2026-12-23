@@ -1,35 +1,41 @@
-use thrum_test_support::Scratch;
+/// A game that counts its ticks. Only the Mac's shell writes a recording to a file as it plays.
+#[cfg(all(feature = "play", target_os = "macos"))]
+mod laps {
+    use crate::{RulesModule, prelude::*};
 
-use super::Recording;
-use crate::{RulesModule, prelude::*};
+    #[derive(Resource, Default)]
+    pub(super) struct Laps(pub(super) u32);
 
-#[derive(Resource, Default)]
-struct Laps(u32);
+    mod rules {
+        use super::Laps;
+        use crate::prelude::*;
 
-mod rules {
-    use super::Laps;
-    use crate::prelude::*;
+        pub(super) fn lap(mut laps: ResMut<'_, Laps>) {
+            laps.0 += 1;
+        }
+    }
 
-    pub(super) fn lap(mut laps: ResMut<'_, Laps>) {
-        laps.0 += 1;
+    pub(super) fn game() -> Game {
+        Game::new("Laps")
+            .add(RulesModule::declared(
+                module_path!(),
+                "crate::game::recording::tests::laps::rules",
+                Some("laps"),
+                None,
+                (None, None, "thrum-engine", None),
+            ))
+            .resource(Laps::default())
+            .scene(|scene: &mut Scene| scene.rules(rules::lap))
     }
 }
 
-fn game() -> Game {
-    Game::new("Laps")
-        .add(RulesModule::declared(
-            module_path!(),
-            "crate::game::recording::tests::rules",
-            Some("laps"),
-            None,
-            (None, None, "thrum-engine", None),
-        ))
-        .resource(Laps::default())
-        .scene(|scene: &mut Scene| scene.rules(rules::lap))
-}
-
+#[cfg(all(feature = "play", target_os = "macos"))]
 #[test]
 fn a_recording_cut_off_in_its_last_line_opens_up_to_the_line_before() {
+    use super::Recording;
+    use laps::{Laps, game};
+    use thrum_test_support::Scratch;
+
     let folder = Scratch::new("cut-recording");
     let file = folder.join("laps.run");
     let mut played = game().test().unwrap();
@@ -80,8 +86,13 @@ fn a_recording_cut_off_in_its_last_line_opens_up_to_the_line_before() {
     }
 }
 
+#[cfg(all(feature = "play", target_os = "macos"))]
 #[test]
 fn a_recording_that_cannot_be_written_ends_and_play_goes_on() {
+    use super::Recording;
+    use laps::game;
+    use thrum_test_support::Scratch;
+
     let folder = Scratch::new("full-recording");
     let file = folder.join("laps.run");
     let mut played = game().test().unwrap();
