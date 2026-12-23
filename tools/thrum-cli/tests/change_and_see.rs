@@ -606,6 +606,7 @@ fn cpu_peer_with_limit(
                     );
                     json!({"world":"kept"})
                 }
+                "reload_engine_shaders" => json!({"files":[],"outcome":""}),
                 _ => panic!("{message}"),
             };
             writeln!(
