@@ -24805,7 +24805,7 @@ use thrum::Surface;
 fn landed_on(hit: Hit3d) -> bool { hit.surface == Surface::Floor }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Surface>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Swept`
 
