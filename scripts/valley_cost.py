@@ -10,6 +10,7 @@ import platform
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -83,6 +84,29 @@ def current(pointer):
     return FOLDER / key
 
 
+def environment(output):
+    config = {k: v for k, v in os.environ.items() if not k.startswith(("THRUM_WATER_", "THRUM_VALLEY_"))}
+    return dict(config, THRUM_REQUIRE_GPU="1", THRUM_WATER_QUALITY="high", THRUM_RECIPE="portable",
+                THRUM_WATER_RECIPE="portable", THRUM_WATER_OUTPUT=str(output), THRUM_WATER_PROOF="valley-cost")
+
+
+def launch(program, config, route, arm, run):
+    env = dict(config, THRUM_VALLEY_ARM=arm, THRUM_VALLEY_TAKE=run, THRUM_WATER_WALK=route)
+    subprocess.run([program, "--nocapture"], cwd=ROOT / "examples/water", env=env, check=True)
+
+
+def warm():
+    """Draw every arm once and keep nothing.
+
+    Metal caches compiled shaders for this build. An arm's first launch can take minutes and a
+    later one seconds, so a take after this fits the device lock's time limit.
+    """
+    program = build()
+    with tempfile.TemporaryDirectory() as folder:
+        for arm in replay.ARMS:
+            launch(program, environment(folder), replay.REACHES[0], arm, "warm")
+
+
 def record(counting):
     parent = current("current.json") if counting else None
     rev, fingerprint = source()
@@ -100,18 +124,14 @@ def record(counting):
                        and stamps["executable_sha256"] == metadata["executable_sha256"],
                        "the timing run used a different driver")
     write(target / "manifest.json", metadata)
-    config = {k: v for k, v in os.environ.items() if not k.startswith(("THRUM_WATER_", "THRUM_VALLEY_"))}
-    config.update(THRUM_REQUIRE_GPU="1", THRUM_WATER_QUALITY="high", THRUM_RECIPE="portable",
-                  THRUM_WATER_RECIPE="portable", THRUM_WATER_OUTPUT=str(target),
-                  THRUM_WATER_PROOF="valley-cost")
+    config = environment(target)
     for route in replay.REACHES:
         for arm in series(counting):
             name = f"{route}-{arm}"
             run = f"{identifier}-{name}"
             begin, load = time.time_ns(), os.getloadavg()
             print(f"{run}  load {load[0]:.1f}", flush=True)
-            env = dict(config, THRUM_VALLEY_ARM=arm, THRUM_VALLEY_TAKE=run, THRUM_WATER_WALK=route)
-            subprocess.run([program, "--nocapture"], cwd=ROOT / "examples/water", env=env, check=True)
+            launch(program, config, route, arm, run)
             end = time.time_ns()
             original = target / (name + ".json")
             data = original.read_bytes()
@@ -241,6 +261,7 @@ def main():
     modes = parser.add_subparsers(dest="action", required=True)
     guard = modes.add_parser("guard")
     guard.add_argument("subject", choices=CASES)
+    modes.add_parser("warm")
     modes.add_parser("record")
     modes.add_parser("record-work")
     check = modes.add_parser("verify")
@@ -252,6 +273,8 @@ def main():
             subprocess.run([sys.executable, "-m", "unittest", "test_water_cost.ValleyReplay",
                             "test_water_cost.ValleyRevision"],
                            cwd=ROOT / "scripts", check=True)
+    elif args.action == "warm":
+        warm()
     elif args.action in {"record", "record-work"}:
         record(args.action == "record-work")
     elif args.package == ["WATERS", "WP50", "mac-metal"]:

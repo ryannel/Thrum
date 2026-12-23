@@ -156,7 +156,9 @@ To put your own surveyed river on the map, start from
 
 `python3 scripts/valley_cost.py guard replay` checks the CPU surveys, instancing and comparator.
 `python3 scripts/valley_cost.py guard chart-support` checks the prepared indices against
-exhaustive small charts. With a clean revision, run `python3 scripts/valley_cost.py record`
+exhaustive small charts. After a build, run `python3 scripts/valley_cost.py warm` under the
+shared GPU lock, so that Metal has compiled every arm's shaders.
+With a clean revision, run `python3 scripts/valley_cost.py record`
 under the shared GPU lock on Metal. The command builds the release driver. Each control
 gets a separate 32-submission warmup followed by the same 191 submitted views.
 `python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal` reads the last complete local
