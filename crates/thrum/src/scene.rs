@@ -515,6 +515,21 @@ impl<S: SceneType> Scene<S> {
         self.definition.resources.push(physics);
     }
 
+    /// Set what the 3D rigid-body step steps with: gravity, the report threshold and the
+    /// sub-steps. A scene that names `physics3d::step` and sets nothing gets gravity of 9.81
+    /// downward, four sub-steps and no threshold.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
+    /// ```
+    pub fn physics3d(&mut self, physics: crate::Physics3d) {
+        let physics: ValueRef = Arc::new(physics);
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Physics3d>().is_none());
+        self.definition.resources.push(physics);
+    }
+
     /// Describe the glyphs of maps loaded in this scene.
     ///
     /// ```

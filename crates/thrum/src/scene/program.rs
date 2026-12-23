@@ -607,7 +607,7 @@ impl Program {
             }
         }
         let staging = if prefabs.is_empty() {
-            crate::prefab::staging::Staging::default()
+            crate::prefab::staging::Staging::unused(&columns)
         } else {
             crate::prefab::staging::Staging::new(&columns, capacity)
         };
@@ -726,29 +726,27 @@ impl Program {
                         add_access(&mut accesses, column, mode);
                     }
                 }
-                let body_col = Column::of::<crate::Body2d>();
-                let collider_col = Column::of::<crate::Collider2d>();
-                let transform_col = Column::of::<Transform2d>();
-                let writes_body = accesses
-                    .iter()
-                    .any(|&(c, m)| c.key == body_col.key && m == AccessMode::Write);
-                let writes_collider = accesses
-                    .iter()
-                    .any(|&(c, m)| c.key == collider_col.key && m == AccessMode::Write);
-                if writes_body {
-                    if columns.iter().any(|c| c.key == collider_col.key) {
-                        add_access(&mut accesses, collider_col, AccessMode::Read);
+                for hooks in crate::physics::bodies(&columns) {
+                    let [body, collider, at] =
+                        [hooks.body, hooks.collider, hooks.transform].map(|column| column());
+                    let writes = [body, collider].map(|column| {
+                        accesses
+                            .iter()
+                            .any(|&(c, m)| c.key == column.key && m == AccessMode::Write)
+                    });
+                    let mut reach = |column: Column, mode| {
+                        if columns.iter().any(|known| known.key == column.key) {
+                            add_access(&mut accesses, column, mode);
+                        }
+                    };
+                    if writes[0] {
+                        reach(collider, AccessMode::Read);
                     }
-                    if columns.iter().any(|c| c.key == transform_col.key) {
-                        add_access(&mut accesses, transform_col, AccessMode::Read);
+                    if writes[1] {
+                        reach(body, AccessMode::Write);
                     }
-                }
-                if writes_collider {
-                    if columns.iter().any(|c| c.key == body_col.key) {
-                        add_access(&mut accesses, body_col, AccessMode::Write);
-                    }
-                    if columns.iter().any(|c| c.key == transform_col.key) {
-                        add_access(&mut accesses, transform_col, AccessMode::Read);
+                    if writes[0] || writes[1] {
+                        reach(at, AccessMode::Read);
                     }
                 }
             }

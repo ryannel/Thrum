@@ -14,7 +14,7 @@
 //! }
 //! let _ = Game::new("yard").scene(yard);
 //! ```
-use std::cell::RefCell;
+use std::{cell::RefCell, sync::Arc};
 
 use thrum_core::{
     StableId,
@@ -24,7 +24,7 @@ use thrum_sim2d::{
     Shape,
     bodies::{
         Body, BodyEntry, BodyKind, BodyShape, BodyStep, ContactEventKind, Contacts, Rotation,
-        Settings,
+        Settings, StepError, StepStats,
     },
 };
 
@@ -35,6 +35,12 @@ use crate::{
     space::{Geometry, from_planar, planar},
     vec2,
 };
+
+mod rigid;
+
+#[doc(hidden)]
+pub use rigid::Hooks;
+pub(crate) use rigid::{Rigid, bodies, check_edited, refused, settle_written};
 
 /// Stable identities at and above this are the level's pieces, so a body always comes
 /// first in a pair it makes with the level.
@@ -152,6 +158,7 @@ impl Body2d {
     pub fn density(mut self, density: impl Into<Num>) -> Self {
         self.density = density.into();
         self.given_mass = Num::ZERO;
+        self.shaped = false;
         self
     }
 
@@ -162,6 +169,7 @@ impl Body2d {
     #[must_use]
     pub fn mass(mut self, mass: impl Into<Num>) -> Self {
         self.given_mass = mass.into();
+        self.shaped = false;
         self
     }
 
@@ -214,6 +222,7 @@ impl Body2d {
     #[must_use]
     pub fn upright(mut self) -> Self {
         self.upright = true;
+        self.shaped = false;
         self.body.angular = N::ZERO;
         self
     }
@@ -391,10 +400,37 @@ impl Body2d {
     pub fn wake(&mut self) {
         self.body.wake();
     }
+}
 
-    /// Give the body its shape, mass, place and turn from the entity it is spawned or
-    /// replaced on, preserving pending forces, velocities and material properties.
-    pub(crate) fn shaped_by(mut self, collider: Collider2d, at: Transform2d) -> Self {
+impl Body2d {
+    /// Whether a fixed body's collider changed since the last step.
+    pub(crate) fn support_changed(&self) -> bool {
+        self.kind == Kind::Fixed && self.acceleration != Vec2::ZERO
+    }
+}
+
+impl Rigid for Body2d {
+    type Collider = Collider2d;
+    type Transform = Transform2d;
+    const REMEDY: &'static str =
+        "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.";
+
+    fn fault(body: Option<Self>, collider: Option<Collider2d>) -> Option<String> {
+        let mass = |body: Self| {
+            let mass = if body.given_mass == Num::ZERO {
+                body.density
+            } else {
+                body.given_mass
+            };
+            body.is_dynamic() && mass <= 0
+        };
+        fault(body.is_some(), collider).or_else(|| {
+            let light = body.is_some_and(mass);
+            light.then(|| String::from("a Body2d whose density or mass is not above zero"))
+        })
+    }
+
+    fn shaped_by(mut self, collider: Collider2d, at: Transform2d) -> Self {
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
         };
@@ -431,14 +467,13 @@ impl Body2d {
         self
     }
 
-    /// Update an existing entity's body shape and mass when its `Collider2d` changes,
-    /// preserving its current solver pose, `placed`/`turned` baseline (so same-tick
-    /// `Transform2d` edits are still seen by `physics::step`), pending forces/torques,
-    /// and marking a `Fixed` body as a changed support.
-    pub(crate) fn reshaped_by(
+    /// The solver's place and the transform it was last seen at stay as they are, so the step
+    /// still sees a transform edited in the same tick.
+    fn reshaped_by(
         mut self,
         old_collider: Option<Collider2d>,
         collider: Collider2d,
+        _: Transform2d,
     ) -> Self {
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
@@ -486,31 +521,20 @@ impl Body2d {
     /// Mark a fixed body's shape as changed so the next step wakes sleeping islands
     /// previously resting on it or newly overlapped by it. Uses `acceleration`, which
     /// fixed bodies do not otherwise use and `physics::step` clears each tick.
-    pub(crate) fn mark_support_changed(&mut self) {
+    fn mark_support_changed(&mut self) {
         if self.kind == Kind::Fixed {
             self.acceleration = vec2(1, 0);
         }
     }
 
-    /// Whether a fixed body's collider changed since the last step.
-    pub(crate) fn support_changed(&self) -> bool {
-        self.kind == Kind::Fixed && self.acceleration != Vec2::ZERO
-    }
-
-    /// Whether a written `Body2d` needs shaping against its entity's collider and pose:
-    /// unshaped, mismatched collider shape, or copied from another entity/kind/pose.
-    pub(crate) fn needs_shaping(&self, old: Option<&Self>, collider: Collider2d) -> bool {
+    fn needs_shaping(&self, old: &Self, _: Collider2d, _: Transform2d) -> bool {
         !self.shaped
-            || !self.matches_collider(collider)
-            || old.is_some_and(|prev| {
-                self.kind != prev.kind
-                    || !self.placed.same_encoding(&prev.placed)
-                    || !self.turned.same_encoding(&prev.turned)
-            })
+            || self.kind != old.kind
+            || !self.placed.same_encoding(&old.placed)
+            || !self.turned.same_encoding(&old.turned)
     }
 
-    /// Whether the body's solver shape matches `collider`.
-    pub(crate) fn matches_collider(&self, collider: Collider2d) -> bool {
+    fn matches_collider(&self, collider: Collider2d, _: Transform2d) -> bool {
         body_shape(collider.geometry()).is_ok_and(|shape| self.body.shape() == shape)
     }
 }
@@ -584,6 +608,11 @@ fn angle_of(rotation: Rotation, geometry: Geometry) -> Angle {
 }
 
 impl Data for Body2d {
+    fn rigid() -> Option<&'static Hooks> {
+        const HOOKS: Hooks = Hooks::of::<Body2d>();
+        Some(&HOOKS)
+    }
+
     const SCHEMA: &'static str = "thrum::physics::Body2d(thrum-sim2d body, kind, shaped, density, mass, upright, acceleration, placed, turned)";
     const MAX_ENCODED_BYTES: usize = 512;
 
@@ -629,6 +658,24 @@ impl Data for Body2d {
             acceleration: reader.field("acceleration")?,
             placed: reader.field("placed")?,
             turned: reader.field("turned")?,
+        })
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        serde_json::json!({
+            "kind": match self.kind {
+                Kind::Fixed => "fixed",
+                Kind::Kinematic => "kinematic",
+                Kind::Dynamic => "dynamic",
+            },
+            "asleep": self.asleep(),
+            "velocity": self.velocity().dev_read(),
+            "spin": self.spin().dev_read(),
+            "mass": self.mass_now().dev_read(),
+            "upright": self.upright,
+            "bounce": Num(self.body.restitution).dev_read(),
+            "friction": Num(self.body.friction).dev_read(),
         })
     }
 }
@@ -745,44 +792,131 @@ impl Physics2d {
     }
 }
 
-/// Every pair's contact, the level's included: the step's own world state.
+/// Every pair's contact, the level's included: the step's own world state. Beside it is what
+/// the last step did, for a person or an agent to read, which is not part of the world.
 /// ```
 /// fn kept(contacts: &thrum::physics::PhysicsContacts) -> bool {
 ///     *contacts == thrum::physics::PhysicsContacts::default()
 /// }
 /// ```
 #[doc(hidden)]
-#[derive(Clone, Debug, PartialEq)]
-pub struct PhysicsContacts(Contacts);
+#[derive(Clone, Debug)]
+pub struct PhysicsContacts {
+    contacts: Contacts,
+    last: StepStats,
+}
+impl PhysicsContacts {
+    fn of(contacts: Contacts) -> Self {
+        Self {
+            contacts,
+            last: StepStats::default(),
+        }
+    }
+}
 impl Default for PhysicsContacts {
     fn default() -> Self {
-        Self(Contacts::editable())
+        Self::of(Contacts::editable())
+    }
+}
+impl PartialEq for PhysicsContacts {
+    fn eq(&self, other: &Self) -> bool {
+        self.contacts == other.contacts
     }
 }
 
 impl Data for PhysicsContacts {
+    fn provided() -> Option<Self> {
+        Some(Self::default())
+    }
+
     const SCHEMA: &'static str = "thrum::physics::PhysicsContacts(editable thrum-sim2d contacts)";
 
     fn same_encoding(&self, other: &Self) -> bool {
         let digest = |contacts: &Self| {
             let mut digest = thrum_core::profile::Digest::default();
-            contacts.0.encode(&mut digest);
+            contacts.contacts.encode(&mut digest);
             digest.finish()
         };
         digest(self) == digest(other)
     }
 
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
-        self.0.encode(writer.digest);
+        self.contacts.encode(writer.digest);
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         Contacts::decode(reader.0)
-            .map(Self)
+            .map(Self::of)
             .map_err(|_| InvalidData)
+    }
+
+    /// What the last step did and each touching pair, the hardest pressed first.
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        let last = &self.last;
+        let mut pairs: Vec<Resting> = Vec::new();
+        let loads = self.contacts.touching_loads();
+        for ((a, b), (points, impulse)) in self.contacts.touching_pairs().zip(loads) {
+            let impulse = f32::from_bits(impulse.to_bits());
+            Resting::add(&mut pairs, (Entity(a.0), entity_of(b)), points, impulse);
+        }
+        serde_json::json!({
+            "last_step": {
+                "awake": last.awake, "asleep": last.asleep, "woke": last.woke, "slept": last.slept,
+                "contacts": last.solved,
+                "deepest_overlap": Num(last.deepest).dev_read(),
+            },
+            "resting": Resting::read(pairs),
+        })
     }
 }
 impl crate::Resource for PhysicsContacts {}
+
+/// A touching pair as the dev link reads it.
+#[cfg(feature = "dev")]
+pub(crate) struct Resting {
+    pair: (Entity, Option<Entity>),
+    points: usize,
+    impulse: f32,
+}
+
+#[cfg(feature = "dev")]
+impl Resting {
+    /// The most pairs one read lists.
+    const LISTED: usize = 32;
+
+    /// Add a contact to the pair it is part of, which is the last one if it is known.
+    pub(crate) fn add(
+        pairs: &mut Vec<Self>,
+        pair: (Entity, Option<Entity>),
+        points: usize,
+        impulse: f32,
+    ) {
+        match pairs.last_mut() {
+            Some(last) if last.pair == pair => {
+                last.points += points;
+                last.impulse += impulse;
+            }
+            _ => pairs.push(Self {
+                pair,
+                points,
+                impulse,
+            }),
+        }
+    }
+
+    pub(crate) fn read(mut pairs: Vec<Self>) -> crate::dev::FieldValue {
+        pairs.sort_by(|a, b| b.impulse.total_cmp(&a.impulse));
+        let hardest = pairs.iter().take(Self::LISTED).map(|resting| {
+            let (a, b) = resting.pair;
+            let b = b.map_or_else(|| "level".into(), |b| b.dev_read());
+            serde_json::json!({
+                "a": a.dev_read(), "b": b, "points": resting.points, "impulse": resting.impulse,
+            })
+        });
+        serde_json::json!({"pairs": pairs.len(), "hardest": hardest.collect::<Vec<_>>()})
+    }
+}
 
 /// What happened to a pair in a tick.
 /// ```
@@ -1001,7 +1135,7 @@ pub fn step(
     mut events: Emit<'_, Contact2d>,
     level: Level2d<'_>,
     tick: Tick,
-) {
+) -> crate::Result {
     SCRATCH.with(|scratch| {
         let scratch = &mut *scratch.borrow_mut();
         run(
@@ -1012,8 +1146,8 @@ pub fn step(
             &mut events,
             &level,
             tick,
-        );
-    });
+        )
+    })
 }
 
 fn run(
@@ -1024,7 +1158,7 @@ fn run(
     events: &mut Emit<'_, Contact2d>,
     level: &Level2d<'_>,
     tick: Tick,
-) {
+) -> crate::Result {
     let dt = tick.dt().0;
     scratch.entries.clear();
     scratch.carried.clear();
@@ -1068,11 +1202,11 @@ fn run(
                 Kind::Fixed => {
                     body.position = position;
                     body.rotation = rotation;
-                    contacts.0.moved_support(entity.stable());
+                    contacts.contacts.moved_support(entity.stable());
                 }
             }
         } else if body2d.support_changed() {
-            contacts.0.moved_support(entity.stable());
+            contacts.contacts.moved_support(entity.stable());
         }
         let mut entry = BodyEntry::new(entity.stable(), body);
         entry.acceleration = planar(body2d.acceleration);
@@ -1087,12 +1221,13 @@ fn run(
     let stepped = scratch.step.step(
         &settings,
         &mut scratch.entries,
-        &mut contacts.0,
+        &mut contacts.contacts,
         &mut scratch.events,
     );
-    if stepped.is_err() {
-        // A refused step changes nothing; the bodies stand where they were.
-        return;
+    stepped.map_err(|error| refusal(error, &scratch.entries))?;
+    contacts.last = scratch.step.stats();
+    if let Some(lost) = scratch.entries.iter().find(|entry| !entry.body.is_finite()) {
+        return Err(refusal(StepError::Body(lost.id), &scratch.entries));
     }
     for carried in &scratch.carried {
         let body = &mut scratch.entries[carried.rank].body;
@@ -1144,46 +1279,77 @@ fn run(
             impulse: Num(event.impulse),
         });
     }
+    Ok(())
 }
 
-/// The name the rigid-body step is registered by.
-pub(crate) const STEP_NAME: &str = "thrum::physics::step";
+/// Say which body the solver refused, and why.
+fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
+    match error {
+        StepError::Body(id) => {
+            let body = entries.iter().find(|entry| entry.id == id);
+            let why = match body.map(|entry| entry.body) {
+                Some(body) if body.is_finite() => format!(
+                    "its body reaches outside the world a step covers, from {:?}",
+                    from_planar(body.position)
+                ),
+                _ => String::from(
+                    "a place, turn, velocity or push of its body is not a finite number",
+                ),
+            };
+            refused(STEP_NAME, entity_of(id), &why)
+        }
+        StepError::Settings => refused(
+            STEP_NAME,
+            None,
+            "the scene's Physics2d has a gravity or a report threshold that is not a finite number",
+        ),
+        StepError::Duplicate(_) => refused(STEP_NAME, None, &error.to_string()),
+    }
+}
 
-/// Give a scene that names the step what the step steps with: the scene's `Physics2d`,
-/// or the default, and the resource that holds every pair's contact. A scene names the
-/// step once.
+/// The names the rigid-body steps are registered by.
+const STEP_NAME: &str = "thrum::physics::step";
+pub(crate) const STEP3D_NAME: &str = "thrum::physics3d::step";
+
+/// Whether a rule is one of the SDK's rigid-body steps.
+pub(crate) fn is_step(rule: &str) -> bool {
+    rule == STEP_NAME || rule == STEP3D_NAME
+}
+
+/// Give a scene that names a step what the step steps with: the scene's settings, or the
+/// defaults, and the resource that holds every pair's contact. A scene names a step once.
 pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate::Result {
-    let named = definition
-        .main
-        .iter()
-        .filter(|(_, rule)| rule.invoke.name == STEP_NAME)
-        .count();
-    if named == 0 {
-        return Ok(());
-    }
-    if named > 1 {
-        return Err(crate::Error::refused(
-            "T0250",
-            definition.label,
-            "physics::step is named more than once in the scene's rules",
-            "Name the step once, between the rules that apply forces and the rules that read contacts.",
-        ));
-    }
-    let has = |definition: &crate::scene::Definition, id: std::any::TypeId| {
-        definition
-            .resources
+    let steps: [(&str, crate::runtime::ValueRef); 2] = [
+        (STEP_NAME, Arc::new(Physics2d::default())),
+        (STEP3D_NAME, Arc::new(crate::Physics3d::default())),
+    ];
+    for (name, settings) in steps {
+        let mut named = definition
+            .main
             .iter()
-            .any(|known| known.any().type_id() == id)
-    };
-    if !has(definition, std::any::TypeId::of::<Physics2d>()) {
-        definition
-            .resources
-            .push(std::sync::Arc::new(Physics2d::default()));
-    }
-    if !has(definition, std::any::TypeId::of::<PhysicsContacts>()) {
-        definition
-            .resources
-            .push(std::sync::Arc::new(PhysicsContacts::default()));
+            .filter(|(_, rule)| rule.invoke.name == name);
+        let Some((_, step)) = named.next() else {
+            continue;
+        };
+        if named.next().is_some() {
+            let short = name.trim_start_matches("thrum::");
+            return Err(crate::Error::refused(
+                "T0250",
+                definition.label,
+                format!("{short} is named more than once in the scene's rules"),
+                "Name the step once, between the rules that apply forces and the rules that read contacts.",
+            ));
+        }
+        // Only the step's own signature leads to its contacts, so that a game without it does
+        // not carry the solver that reads them.
+        let provided = step.invoke.signature.provided().chain([settings]);
+        for value in provided.collect::<Vec<_>>() {
+            let id = value.any().type_id();
+            let known = &mut definition.resources;
+            if !known.iter().any(|known| known.any().type_id() == id) {
+                known.push(value);
+            }
+        }
     }
     Ok(())
 }
@@ -1191,7 +1357,7 @@ pub(crate) fn complete_scene(definition: &mut crate::scene::Definition) -> crate
 /// What is wrong with an entity's body and collider, if anything: a body with no
 /// collider, a body whose collider has an offset, a polygon of more than eight points or
 /// that is not convex, or a polygon with no body.
-pub(crate) fn fault(body: bool, collider: Option<Collider2d>) -> Option<String> {
+fn fault(body: bool, collider: Option<Collider2d>) -> Option<String> {
     let Some(collider) = collider else {
         return body.then(|| String::from("a Body2d with no Collider2d"));
     };

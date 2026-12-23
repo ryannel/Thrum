@@ -358,6 +358,8 @@ pub enum BodyError {
     InvalidShape,
     /// The place or turn is not finite, or the turn is not unit.
     InvalidPose,
+    /// A velocity, force or torque is not finite.
+    InvalidMotion,
     /// Linear or angular damping is negative or not finite.
     InvalidDamping,
     /// Friction is negative or not finite.
@@ -377,6 +379,7 @@ impl fmt::Display for BodyError {
             Self::InvalidCentre => "body centre of mass is not finite",
             Self::InvalidShape => "body shape must have finite sizes above zero",
             Self::InvalidPose => "body place or turn is not finite or turn is not unit",
+            Self::InvalidMotion => "body velocity, force or torque is not finite",
             Self::InvalidDamping => "body damping must be finite and nonnegative",
             Self::InvalidFriction => "body friction must be finite and nonnegative",
             Self::InvalidRestitution => "body restitution must be finite and within [0, 1]",
@@ -676,21 +679,64 @@ impl BodyState {
         self.torque = self.torque + torque;
     }
 
+    /// Take the kind, mass, centre of mass and inertia of another body, as when this one gets
+    /// another shape, and keep everything else. An upright body still does not turn.
+    pub fn with_mass_of(mut self, made: &Self) -> Self {
+        self.kind = made.kind;
+        self.inverse_mass = made.inverse_mass;
+        self.centre = made.centre;
+        self.inverse_inertia = if self.upright {
+            Inertia::ZERO
+        } else {
+            made.inverse_inertia
+        };
+        self.disturb();
+        self
+    }
+
+    /// Keep the turn the body has: contacts and pushes move it and never tip it over.
+    pub fn with_upright(mut self) -> Self {
+        self.upright = true;
+        self.inverse_inertia = Inertia::ZERO;
+        self.angular = Vector3::ZERO;
+        self.torque = Vector3::ZERO;
+        self
+    }
+
+    /// Say what is wrong with the state, for a step that refused it.
+    ///
+    /// # Errors
+    /// The first of its values that no step takes.
+    pub fn check(&self) -> Result<(), BodyError> {
+        let positive = |value: N| value.is_finite() && value >= N::ZERO;
+        let wrong = if !vec_is_finite(self.position) || !self.turn.is_unit() {
+            BodyError::InvalidPose
+        } else if !(positive(self.linear_damping) && positive(self.angular_damping)) {
+            BodyError::InvalidDamping
+        } else if !positive(self.friction) {
+            BodyError::InvalidFriction
+        } else if !positive(self.restitution) || self.restitution > N::ONE {
+            BodyError::InvalidRestitution
+        } else if !self.is_finite() {
+            BodyError::InvalidMotion
+        } else if self.kind != BodyKind::Dynamic {
+            return Ok(());
+        } else if self.inverse_mass <= N::ZERO {
+            BodyError::NonFiniteMass
+        } else if if self.upright {
+            self.inverse_inertia != Inertia::ZERO
+        } else {
+            self.inverse_inertia.inverse().is_none()
+        } {
+            BodyError::InvalidInertia
+        } else {
+            return Ok(());
+        };
+        Err(wrong)
+    }
+
     fn is_valid(&self) -> bool {
-        self.is_finite()
-            && self.turn.is_unit()
-            && self.linear_damping >= N::ZERO
-            && self.angular_damping >= N::ZERO
-            && self.friction >= N::ZERO
-            && self.restitution >= N::ZERO
-            && self.restitution <= N::ONE
-            && (self.kind != BodyKind::Dynamic
-                || (self.inverse_mass > N::ZERO
-                    && if self.upright {
-                        self.inverse_inertia == Inertia::ZERO
-                    } else {
-                        self.inverse_inertia.inverse().is_some()
-                    }))
+        self.check().is_ok()
     }
 }
 
@@ -787,10 +833,7 @@ impl Body {
 
     /// Keep the turn the body has: contacts and pushes move it and never tip it over.
     pub fn with_upright(mut self) -> Self {
-        self.upright = true;
-        self.inverse_inertia = Inertia::ZERO;
-        self.angular = Vector3::ZERO;
-        self.torque = Vector3::ZERO;
+        self.state = self.state.with_upright();
         self
     }
 
