@@ -176,7 +176,7 @@ pub struct AtmosphereFrame {
     night_aerial_gain: f32,
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
-    ground: [f32; 3],
+    ground: Option<[f32; 3]>,
     view_volume: bool,
     medium: Option<VolumeMedium>,
     overlay_exposure_adaptation: bool,
@@ -225,7 +225,7 @@ impl AtmosphereFrame {
             night_aerial_gain: 1.0,
             simulation_time_seconds: 0.0,
             aerosol: None,
-            ground: PLANET_GROUND,
+            ground: None,
             view_volume: false,
             medium: None,
             overlay_exposure_adaptation: false,
@@ -262,24 +262,30 @@ impl AtmosphereFrame {
         if !colour.iter().all(|channel| (0.0..=1.0).contains(channel)) {
             return Err(RenderError::InvalidLighting);
         }
-        self.ground = colour;
+        self.ground = Some(colour);
         Ok(self)
     }
 
     /// The land's colour below the horizon.
     #[must_use]
     pub fn ground_colour(self) -> [f32; 3] {
-        self.ground
+        self.ground.unwrap_or(PLANET_GROUND)
+    }
+
+    /// Whether the scene named its land with [`Self::with_ground_colour`].
+    pub(crate) fn names_ground(self) -> bool {
+        self.ground.is_some()
     }
 
     /// The observer record's ground lane: the tint over the planet's own grey, zero when a scene
     /// names no ground, then the radiance the ground returns for each lux, by luminance.
     fn ground_record(self) -> [f32; 4] {
-        let [r, g, b] = std::array::from_fn(|i| self.ground[i] / PLANET_GROUND[i] - 1.0);
-        let luminance = if self.ground == PLANET_GROUND {
+        let ground = self.ground_colour();
+        let [r, g, b] = std::array::from_fn(|i| ground[i] / PLANET_GROUND[i] - 1.0);
+        let luminance = if ground == PLANET_GROUND {
             PLANET_GROUND[0]
         } else {
-            Vec3::from_array(self.ground).dot(crate::light::LUMA)
+            Vec3::from_array(ground).dot(crate::light::LUMA)
         };
         [r, g, b, luminance / std::f32::consts::PI]
     }
