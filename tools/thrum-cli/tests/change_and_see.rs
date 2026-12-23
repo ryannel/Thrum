@@ -699,11 +699,11 @@ fn published_pixels(agent: &mut Agent) {
     assert_eq!(shown["compiled_units"], 0);
     // A saved shader of the engine joins what else was reloaded.
     let engine = dir.join("engine-shader");
-    fs::write(&engine, "crates/sea/value.wgsl").expect("save an engine shader");
+    fs::write(&engine, "value.wgsl").expect("save an engine shader");
     let both = reload(agent);
     assert_eq!(
         both["engine_shaders"],
-        json!({"files":["crates/sea/value.wgsl"],"outcome":"1 pipelines made"}),
+        json!({"files":["value.wgsl"],"outcome":"1 pipelines made"}),
         "{both}"
     );
     assert_eq!(both["reloaded"], json!(["engine_shaders"]), "{both}");
