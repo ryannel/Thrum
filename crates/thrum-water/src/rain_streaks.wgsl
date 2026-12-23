@@ -69,7 +69,9 @@ fn rain_contact(rain: RainSurface, vertex: u32, index: u32) -> RainStreakVertex 
     let age = record.phase.x;
     let origin_bits = bitcast<vec3<u32>>(record.head_size.xyz);
     let key = origin_bits.x ^ (origin_bits.y * 1597u) ^ (origin_bits.z * 8663u);
-    let seed = streak_hash(key);
+    // Moving contacts keep a body-local birth seed as the boat translates
+    // and turns. Static contacts retain their original world-space key.
+    let seed = select(streak_hash(key), -1.0 - record.phase.z, record.phase.z < 0.0);
     let normal = record.tail_weight.xyz;
     let incident = vec3(record.phase.y, -1.0, record.phase.w);
     // Velocity components are in units of terminal fall speed. A gust
@@ -143,6 +145,7 @@ fn rain_surface_spray(rain: RainSurface, vertex: u32, bin: u32) -> RainStreakVer
     let rate = (f32(bin) + streak_hash(seed + 2u)) * rain.streak.x;
     if rate >= rain_remaining(rain, p, tile.x * tile.y) { return blank; }
     let base = vec3(p.x, tile.z, p.y);
+    if rain.moving.y > 0.0 && rate >= rain_remaining(rain, p, tile.x * tile.y * rain_moving(rain,base,rain.wind.z)) { return blank; }
     let clip = view.view_proj * vec4(base, 1.0);
     if clip.w <= 0.1 || any(abs(clip.xy) > vec2(clip.w * 1.05 + 0.18)) { return blank; }
 
@@ -228,7 +231,16 @@ fn rain_surface_spray(rain: RainSurface, vertex: u32, bin: u32) -> RainStreakVer
         let rate = (f32(instance / 3u) + hg) * rain.streak.x;
         let tile = rain_tile(rain, world.xz);
         if rate >= tile.x || world.y < tile.z { return blank; }
-        exposure = rain_slanted(rain, world, fall_speed);
+        exposure = 1.0;
+        if world.y < rain.region.w && all(rain.grid.xy > vec2(0.0)) {
+            if all(rain.streak.zw == vec2(0.0)) {
+                exposure = rain_calm(rain, world.xz, world.y);
+            } else {
+                exposure = rain_intervals(world,rain.streak.zw / fall_speed,
+                    vec4f(rain.canopy.xyz,rain.region.w),rain.grid.xy,u32(rain.tiles.w));
+            }
+        }
+        if rain.moving.y > 0.0 { exposure *= rain_moving(rain,world,fall_speed); }
         let remainder = rain_remaining(rain, world.xz, tile.x * exposure);
         if rate >= remainder { return blank; }
     } else {

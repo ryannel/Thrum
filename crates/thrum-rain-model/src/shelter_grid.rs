@@ -7,6 +7,9 @@ mod blocks;
 
 type Point = [f64; 3];
 
+// A receiver forms its own lower endpoint and cannot shelter itself.
+const RECEIVER_END: f64 = 1.0 - 1.0e-10;
+
 /// First intersection of a falling line segment with one prepared shelter.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ShelterHit {
@@ -317,18 +320,43 @@ impl ShelterGrid {
     /// even when the path spans multiple columns or the roof has thickness.
     pub fn crossings(&self, start: Point, end: Point, hits: &mut Vec<ShelterHit>) {
         hits.clear();
+        self.any_crossing(start, end, |hit| {
+            if let Some(old) = hits.iter_mut().find(|h| h.shelter == hit.shelter) {
+                if hit.fraction < old.fraction {
+                    *old = hit;
+                }
+            } else {
+                hits.push(hit);
+            }
+            false
+        });
+        hits.sort_unstable_by(|a, b| {
+            a.fraction
+                .total_cmp(&b.fraction)
+                .then(a.shelter.cmp(&b.shelter))
+        });
+    }
+
+    // Full contact queries need the first face of each shelter. A
+    // visibility query can stop at any opaque face above its receiver.
+    fn any_crossing(
+        &self,
+        start: Point,
+        end: Point,
+        mut accept: impl FnMut(ShelterHit) -> bool,
+    ) -> bool {
         if end[1] > self.ceiling
             || start[1] < self.floor
             || start[1] < end[1]
             || self.misses(start, end, 0.0)
         {
-            return;
+            return false;
         }
         let delta = diff(end, start);
         let local = |p: Point, k: usize| (p[2 * k] - self.origin[k]) / self.step;
         let [x, z] = [local(start, 0), local(start, 1)];
         let [dx, dz] = [delta[0] / self.step, delta[2] / self.step];
-        self.blocks.visit(
+        self.blocks.any(
             [x, start[1], z],
             [dx, delta[1], dz],
             self.size,
@@ -346,25 +374,16 @@ impl ShelterGrid {
                         if let Some(hit) =
                             self.faces[entry.face].hit(layer.id, entry.face, start, delta)
                             && (enter..=exit).contains(&hit.fraction)
+                            && accept(hit)
                         {
-                            if let Some(old) = hits.iter_mut().find(|h| h.shelter == layer.id) {
-                                if hit.fraction < old.fraction {
-                                    *old = hit;
-                                }
-                            } else {
-                                hits.push(hit);
-                            }
+                            return true;
                         }
                         link = entry.next;
                     }
                 }
+                false
             },
-        );
-        hits.sort_unstable_by(|a, b| {
-            a.fraction
-                .total_cmp(&b.fraction)
-                .then(a.shelter.cmp(&b.shelter))
-        });
+        )
     }
 
     /// Fraction of rain which reaches a point with the given falling velocity.
@@ -400,7 +419,7 @@ impl ShelterGrid {
 
     // A lake can occupy most of the domain. Reject an entire bundle of
     // edge rays outside the occupied columns before walking individual cells.
-    fn misses(&self, a: Point, b: Point, pad: f64) -> bool {
+    pub(crate) fn misses(&self, a: Point, b: Point, pad: f64) -> bool {
         (0..2).any(|k| {
             let i = k * 2;
             a[i].max(b[i]) + pad < self.low[k] || a[i].min(b[i]) - pad > self.high[k]
@@ -457,19 +476,44 @@ impl ShelterGrid {
         Some((face.normal.map(|n| n * sign), face.area))
     }
 
-    pub(crate) fn upwind(&self, point: Point, velocity: Point, hits: &mut Vec<ShelterHit>) {
-        hits.clear();
+    fn upwind_start(&self, point: Point, velocity: Point) -> Option<Point> {
         if point[1] >= self.ceiling || velocity[1] >= 0.0 {
-            return;
+            return None;
         }
         let dt = (self.ceiling - point[1]) / velocity[1];
-        let start = [
+        Some([
             point[0] + dt * velocity[0],
             self.ceiling,
             point[2] + dt * velocity[2],
-        ];
+        ])
+    }
+
+    pub(crate) fn attenuate(
+        &self,
+        mut flux: f64,
+        point: Point,
+        velocity: Point,
+        hits: &mut Vec<ShelterHit>,
+    ) -> f64 {
+        if self.has_partial() {
+            self.upwind(point, velocity, hits);
+            for hit in hits {
+                flux *= hit.share;
+            }
+        } else if let Some(start) = self.upwind_start(point, velocity)
+            && self.any_crossing(start, point, |h| h.share == 0. && h.fraction < RECEIVER_END)
+        {
+            return 0.;
+        }
+        flux
+    }
+
+    pub(crate) fn upwind(&self, point: Point, velocity: Point, hits: &mut Vec<ShelterHit>) {
+        let Some(start) = self.upwind_start(point, velocity) else {
+            hits.clear();
+            return;
+        };
         self.crossings(start, point, hits);
-        // A receiver forms its own lower endpoint and cannot shelter itself.
-        hits.retain(|hit| hit.fraction < 1.0 - 1.0e-10);
+        hits.retain(|hit| hit.fraction < RECEIVER_END);
     }
 }

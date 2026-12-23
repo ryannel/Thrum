@@ -138,6 +138,8 @@ fn launch(settings: Settings) {
                             let has = |value| query.split(['?', '&']).any(|s| s == value);
                             if has("measure=weather") {
                                 expose_weather(scene.weather, scene.report);
+                            } else if has("observe=boat") {
+                                observe_boat(scene.weather.expect("storm"), scene.report);
                             } else if has("observe=weather") {
                                 observe_front(scene.weather);
                             }
@@ -315,6 +317,36 @@ fn append_front(data: &js_sys::Array, frame: thrum_clouds::FrontReport) {
 
 // Only the fixed verification route reads these receipts. Normal play
 // and the motion capture have no inspection callback.
+#[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
+fn observe_boat(weather: thrum_clouds::WeatherInput, report: water_scene::SharedReport) {
+    let read = wasm_bindgen::closure::Closure::<dyn Fn() -> js_sys::Array>::new(move || {
+        let data = js_sys::Array::new();
+        append_front(&data, weather.front_report().expect("submitted front"));
+        let report = report.lock().expect("water report");
+        let rain = report.rain_impacts.expect("moving rain");
+        let [fine, coarse] = report.rain_drops.expect("rain bands");
+        for n in [
+            rain.streaks,
+            rain.splashes,
+            rain.rings,
+            fine,
+            coarse,
+            rain.moving_streaks,
+            rain.moving_splashes,
+            rain.intercepted,
+        ] {
+            data.push(&u32::try_from(n).expect("prepared rain budget").into());
+        }
+        data
+    });
+    js_sys::Reflect::set(
+        &js_sys::global(),
+        &"waterBoatFrame".into(),
+        &read.into_js_value(),
+    )
+    .expect("launch readout");
+}
+
 #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
 fn observe_bank(scene: &water_scene::island::Storm) {
     let report = scene.report.clone();

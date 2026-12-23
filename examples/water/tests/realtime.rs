@@ -121,7 +121,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let dive_site = super::settings().dive();
     let dive = dive_site.is_some();
     let yard = matches!(super::settings(), super::Settings::RainYard(_));
+    let launches = super::rain_storm::launch_view();
     let take = match super::settings() {
+        super::Settings::OpenSea => launches.clone().map(|name| (name, 16.)),
         super::Settings::Walk { site, .. } => Some((
             format!("{site:?}"),
             if matches!(site, water_scene::shore::Site::Reef(_)) {
@@ -298,6 +300,9 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
         .expect("rain yard");
         yard_map = Some(map);
         (game, report)
+    } else if let Some(view) = &launches {
+        let scene = super::rain_storm::launches(view);
+        (scene.game, scene.report)
     } else {
         super::proof_game(true)
     };
@@ -309,11 +314,12 @@ pub(super) fn capture(gpu: &thrum_test_support::Gpu, directory: &Path) -> Value 
     let temporal_walk = temporal && channel && (route == "shore-walk" || connected_island);
     let temporal_beach = temporal && surf && route == "beach-stability";
     let (extent, interval, opportunities, max_submissions) = if let Some((_, seconds)) = &take {
-        let rate = if matches!(super::settings(), super::Settings::SlantedShelter) {
-            30.0
-        } else {
-            WALK_HZ
-        };
+        let rate =
+            if launches.is_some() || matches!(super::settings(), super::Settings::SlantedShelter) {
+                30.0
+            } else {
+                WALK_HZ
+            };
         (WALK_EXTENT, *seconds, rate, WALK_MAX)
     } else if wind_sweep {
         ([2560, 1440], 33.0, 24.0, 800)

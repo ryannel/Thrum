@@ -1754,12 +1754,7 @@ fn surface_pipelines(
         )
     });
     let rain_streaks = rain_streaks_layout.map(|streak_layout| {
-        let shader = module(
-            source.clone()
-                + UNUSED_UNDERSIDE
-                + include_str!("rain_intervals.wgsl")
-                + include_str!("rain_streaks.wgsl"),
-        );
+        let shader = module(source.clone() + UNUSED_UNDERSIDE + include_str!("rain_streaks.wgsl"));
         create_pipeline(
             surface,
             streak_layout,

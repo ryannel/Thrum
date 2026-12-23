@@ -75,16 +75,44 @@ impl Launch {
         )
     }
 
+    // The rain samples exactly the same endpoint as the rigid body
+    // and its water contacts. The draw interpolates those endpoints.
+    pub(crate) fn rain_poses(
+        &self,
+    ) -> impl Fn() -> [thrum_rain_model::ReceiverMotion; 2] + Send + use<> {
+        let fleet = std::sync::Arc::clone(&self.craft.fleet);
+        move || {
+            let fleet = fleet.lock().expect("launch");
+            std::array::from_fn(|i| {
+                let b = &fleet.current[i];
+                thrum_rain_model::ReceiverMotion {
+                    position: b.position.to_array(),
+                    rotation: b.rotation.to_array(),
+                    velocity: b.velocity.to_array(),
+                    angular: b.angular.to_array(),
+                }
+            })
+        }
+    }
+
     // Mount a stabilised camera on the hull. Use the same two simulation
     // endpoints and the same interpolation as the draw contribution.
-    pub(crate) fn lookout(&self) -> impl Fn(f32) -> [f32; 3] + use<> {
+    pub(crate) fn lookout(&self, quarter: bool) -> impl Fn(f32) -> [f32; 3] + use<> {
         let fleet = std::sync::Arc::clone(&self.craft.fleet);
         move |alpha| {
             let fleet = fleet.lock().expect("launch");
-            let i = fleet.current.len() - 1;
+            let i = if quarter { 0 } else { fleet.current.len() - 1 };
             let (last, now) = (&fleet.previous[i], &fleet.current[i]);
             let t = f64::from(alpha);
             let position = last.position.lerp(now.position, t);
+            if quarter {
+                // Look across the lead boat toward the Sun. Holding that
+                // bearing shows both the wet seams and the lee moving as
+                // the boat turns. The onboard view looks the other way.
+                return (position + DVec3::new(-3.4, 3.4, -2.656))
+                    .as_vec3()
+                    .to_array();
+            }
             let attitude = last.rotation.slerp(now.rotation, t);
             // The bracket is fixed 59 cm above the deck datum.
             let eye = f64::from(DECK) + 0.59;

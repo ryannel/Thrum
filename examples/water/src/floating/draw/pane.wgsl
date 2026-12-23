@@ -10,7 +10,7 @@
 
     let l=light.direction_to_light.xyz;
     let black=vec3(0.0);
-    let roughness=0.082;
+    let roughness=wet_local_material(input.body,input.object_position,0.0,black,0.082,1.0).a;
     let direct=receiver_direct(black,0.,roughness,n,l,v,
         sun_irradiance(input.world)*sun.factor,input.world,sun.depth);
     let sky=indirect_radiance(black,0.,roughness,n,v,1.,input.world,input.position);

@@ -42,7 +42,152 @@ fn running_scene_drains_metal_answers_and_draws_the_fleet() {
             }
         }
     }
+    moving_deck_rain_wetness(&test_gpu);
 }
+}
+
+#[cfg(target_os = "macos")]
+fn moving_deck_rain_wetness(gpu: &thrum_test_support::Gpu) {
+    use std::time::Duration;
+    use thrum_render::wetness::WetnessProvider;
+    use water_scene::clouds::passage::Passage;
+    // Leave the storm, clocks, material layout, boat physics and water
+    // unchanged. The control returns each original material at the hook.
+    const DRY: &str =
+        "fn wet_material(p:vec3f,n:vec3f,b:vec3f,r:f32,m:f32)->vec4f{return vec4f(b,r);}";
+    let run = |passage: &str, size, targets: &[u32], wet: bool| {
+        let take = passage.parse::<Passage>().expect("storm route");
+        let scene = take.build(true).expect("two launches beneath a front");
+        let game = if wet {
+            scene.game
+        } else {
+            scene.game.with_wetness(
+                WetnessProvider::new(DRY, 1, vec![[0.; 4]], Vec::new()).expect("identity material"),
+            )
+        };
+        let mut f = support::Fixture::from_game(gpu, size, game, scene.report);
+        let mut result = Vec::new();
+        let mut tick = 0_u32;
+        let time = |i: u32| Duration::from_nanos(u64::from(i) * 16_666_667);
+        f.frame_without_timings(0.);
+        for &target in targets {
+            while tick + 3 < target {
+                tick += 3;
+                f.host
+                    .advance_without_rendering(time(tick))
+                    .expect("advance launch");
+            }
+            tick = target;
+            let sample = f.frame(time(tick).as_secs_f64());
+            assert!(
+                sample
+                    .gpu_pass_ns
+                    .as_ref()
+                    .expect("Metal timings")
+                    .passes()
+                    .iter()
+                    .any(|p| p.name.ends_with(thrum_water::RAIN_STREAKS_PASS))
+            );
+            let hits = f
+                .report
+                .lock()
+                .expect("rain report")
+                .rain_impacts
+                .expect("near rain on both receivers");
+            assert!(
+                hits.streaks > 0 && hits.splashes > 0 && hits.rings > 0,
+                "wet {wet} tick {tick} {hits:?}"
+            );
+            assert!(
+                hits.moving_streaks > 0 && hits.moving_splashes > 0 && hits.intercepted > 0,
+                "moving drops and a dry hull footprint, got {hits:?}"
+            );
+            assert!(hits.splashes > hits.moving_splashes, "open lake splashes");
+            result.push((f.image(), hits));
+        }
+        result
+    };
+    let onboard = |wet| run("tower.pair.at1450", [384, 216], &[124, 358], wet);
+    let dry = onboard(false);
+    let storm = onboard(true);
+    for (i, ((before, expected), (after, got))) in dry.iter().zip(&storm).enumerate() {
+        assert_eq!(
+            expected, got,
+            "the material view cannot change the weather clock"
+        );
+        let mut darker = 0;
+        let mut brighter = 0;
+        let mut foredeck = 0;
+        for (pixel, (a, b)) in before
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(after.as_chunks::<4>().0)
+            .enumerate()
+        {
+            let green = i16::from(b[1]) - i16::from(a[1]);
+            darker += usize::from(green < -2);
+            brighter += usize::from(green > 2);
+            // At tick 124 the right strip of the downwind foredeck
+            // fills this window beside the rail. Count timber only.
+            if i == 0
+                && (60..128).contains(&(pixel % 384))
+                && (148..206).contains(&(pixel / 384))
+                && a[0].saturating_sub(a[1]) > 25
+                && green < -4
+            {
+                foredeck += 1;
+            }
+        }
+        if i == 0 {
+            assert!(
+                foredeck > 750,
+                "the timber still reads dry, {foredeck} darker pixels"
+            );
+        }
+        assert!(
+            darker > 20,
+            "wet wood, {darker} pixels darker and {brighter} brighter"
+        );
+    }
+    let quarter = |wet| {
+        run("tower.quarter.at1450", [1920, 1080], &[124], wet)
+            .pop()
+            .expect("downwind")
+    };
+    let (dry, expected) = quarter(false);
+    let (storm, observed) = quarter(true);
+    assert_eq!(expected, observed);
+    caulk_highlight(&dry, &storm);
+}
+
+// This joint runs diagonally in the Sun reflection between the forward
+// hatch and the rail. Integrate across the full pixel footprint as the
+// centre crosses rows. Sampling just one lip strobes along the wet line.
+fn caulk_highlight(dry: &[u8], storm: &[u8]) {
+    let mut gain = [0_i32; 117];
+    for (offset, g) in gain.iter_mut().enumerate() {
+        let x = 696 + offset;
+        let y = (557 * 40 + 28 - 7 * offset) / 40;
+        for row in y - 2..=y + 2 {
+            let at = 4 * (row * 1920 + x) + 1;
+            *g += i32::from(storm[at]) - i32::from(dry[at]);
+        }
+    }
+    let lit = gain.iter().filter(|&&v| v > 10).count();
+    let total = gain.iter().sum::<i32>();
+    let ripple = gain
+        .array_windows()
+        .map(|&[a, b, c]| (a - 2 * b + c).abs())
+        .sum::<i32>();
+    assert!(
+        lit > 100,
+        "wet caulk did not catch the light ({lit} columns)"
+    );
+    assert!(
+        6 * ripple < total,
+        "a dotted highlight (variation {ripple}, gain {total})"
+    );
 }
 
 #[derive(Default)]

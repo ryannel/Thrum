@@ -5,6 +5,8 @@ use thrum_render::wetness::WetnessProvider;
 use thrum_water_model::{CanopyGrid, Map, NO_HOLLOW};
 
 mod mirror;
+mod moving;
+pub use moving::MovingWetness;
 mod shore;
 mod spatial;
 pub(super) use mirror::{FilmIndex, MirrorFilm};

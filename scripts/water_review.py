@@ -15,7 +15,7 @@ def source_state(root, scene, showcase):
         paths.extend(['crates/thrum-river-model', 'tests/fixtures/rivers'])
     if scene.startswith('rain-'):
         paths.extend(['crates/thrum-rain-model', 'tests/fixtures/puddles'])
-    if scene == 'rain-slanted-shelter':
+    if scene in ('rain-slanted-shelter', 'rain-moving-boat'):
         paths.extend(['crates/thrum-app', 'crates/thrum-cloud-model', 'crates/thrum-clouds',
                       'crates/thrum-render', 'crates/thrum-asset-gpu'])
     if showcase:

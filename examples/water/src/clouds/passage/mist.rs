@@ -90,10 +90,7 @@ impl Local {
     }
 
     pub(super) fn lookout(&self) -> Option<impl Fn(f32) -> [f32; 3] + use<>> {
-        self.motion
-            .launch
-            .as_ref()
-            .map(crate::floating::Launch::lookout)
+        self.motion.launch.as_ref().map(|boat| boat.lookout(false))
     }
 
     pub(super) fn radiation(&self) -> Option<thrum_cloud_model::GroundRadiation> {

@@ -393,6 +393,17 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("fixed record");
         return;
     }
+    if mode == "fixed"
+        && let Some(view) = rain_storm::launch_view()
+    {
+        std::fs::write(
+            directory.join("fixed.json"),
+            serde_json::to_vec_pretty(&rain_storm::boat_checkpoints(gpu, &directory, &view))
+                .expect("boat checkpoints"),
+        )
+        .expect("fixed record");
+        return;
+    }
     if mode == "fixed" && matches!(settings(), Settings::SlantedShelter) {
         std::fs::write(
             directory.join("fixed.json"),
@@ -400,6 +411,14 @@ fn driver(gpu: &thrum_test_support::Gpu) {
                 .expect("storm checkpoints"),
         )
         .expect("fixed record");
+        return;
+    }
+    if mode == "rain-moving-boat-cost" {
+        std::fs::write(
+            directory.join("rain-moving-boat-cost.json"),
+            serde_json::to_vec_pretty(&rain_storm::boat_cost(gpu)).expect("boat costs"),
+        )
+        .expect("boat cost record");
         return;
     }
     if mode == "rain-slanted-shelter-cost" {

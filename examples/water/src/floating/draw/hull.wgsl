@@ -19,6 +19,7 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
     let metal = select(0.0, 0.96, input.colour.r < 0.0);
     let glass = input.colour.b < 0.0;
     var base = abs(input.colour);
+    var joint = 0.0;
     var roughness = select(select(0.32, 0.215, metal > 0.0), 0.094, glass);
     let x=dpdx(p);
     let y=dpdy(p);
@@ -40,6 +41,7 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
             let overlap=clamp(0.0019+radius-edge,0.,min(0.0038,footprint));
             let average=smoothstep(width*0.5,width,footprint);
             let line=mix(overlap/footprint,0.0038/width,average);
+            joint=line;
             let seed=sin(21.57*index+0.4);
             let wave=3.6*q.x+seed*3.8;
             let arc=2.2*sin(wave)+3.4*sin(0.61*wave+board);
@@ -51,7 +53,12 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
             let tint=1.+grain+0.16*seed*(1.-average);
             base=mix(base*vec3(tint,0.87*tint,0.79*tint),vec3(0.008,0.006,0.004),line);
             // Rounded shoulders at the caulk and a fine variation in polish.
-            let bevel=0.24*(1.-smoothstep(0.0016,0.004,edge))*sign(d)*coarse;
+            // The two lips have opposite slopes. Integrate their signed
+            // coverage over the footprint so a narrow wet joint cannot
+            // flip its entire highlight as the pixel centre crosses it.
+            let left=max(0.,min(-d+radius,0.004)-max(-d-radius,0.0019));
+            let right=max(0.,min(d+radius,0.004)-max(d-radius,0.0019));
+            let bevel=0.24*(right-left)*coarse/footprint;
             n=normalize(n-(bevel+0.071*grain)*plank_gradient(n,x,y,du));
             roughness=mix(0.285-0.12*grain,0.65,line);
         }
@@ -62,6 +69,9 @@ fn floating_colour(input: FloatingFragment) -> vec3<f32> {
         base *= 1.0-0.24*wet;
         roughness *= 1.0-0.36*wet;
     }
+    let rain=wet_local_material(input.body,q,joint,base,roughness,select(metal,1.0,glass));
+    base=rain.rgb;
+    roughness=rain.a;
     // Normal variation over thin polished rails broadens the GGX lobe
     // instead of producing isolated, arbitrarily hot pixels.
     let a=roughness*roughness;

@@ -51,6 +51,7 @@ enum Observer {
     Across,
     Follow,
     Pair,
+    Quarter,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -107,6 +108,9 @@ impl FromStr for Passage {
                 {
                     observer = Observer::Pair;
                 }
+                "quarter" if observer == Observer::Fixed && event == Event::Tower => {
+                    observer = Observer::Quarter;
+                }
                 "solar" if !solar => solar = true,
                 "broken" if matches!(event, Event::Hollow { broken: false }) => {
                     event = Event::Hollow { broken: true };
@@ -151,8 +155,10 @@ impl FromStr for Passage {
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(
-                if matches!(observer, Observer::Trail | Observer::Pair)
-                    || matches!(event, Event::Crossing { .. } | Event::Drift)
+                if matches!(
+                    observer,
+                    Observer::Trail | Observer::Pair | Observer::Quarter
+                ) || matches!(event, Event::Crossing { .. } | Event::Drift)
                 {
                     1
                 } else if event == Event::Mist {
@@ -231,6 +237,13 @@ pub struct Forcing {
     pub station: [f64; 2],
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Atmosphere {
+    Off,
+    Live,
+    DryFront,
+}
+
 impl Passage {
     /// Duration of the full comparison, in weather seconds.
     #[must_use]
@@ -279,11 +292,15 @@ impl Passage {
     }
 
     pub(crate) fn following(self) -> bool {
-        matches!(self.observer, Observer::Follow | Observer::Pair)
+        self.observer == Observer::Follow || self.paired_launches()
     }
 
     pub(crate) fn paired_launches(self) -> bool {
-        self.observer == Observer::Pair
+        matches!(self.observer, Observer::Pair | Observer::Quarter)
+    }
+
+    pub(crate) fn quartering(self) -> bool {
+        self.observer == Observer::Quarter
     }
 
     pub(crate) fn crossing(self) -> bool {
@@ -570,6 +587,7 @@ impl Passage {
 
     fn lookout(self) -> (f32, f32, f32, f32, f32) {
         match self.event {
+            Event::Tower if self.quartering() => (128., -31., 31., 128., 15.),
             Event::Tower if self.paired_launches() => (-24., -8., 31., 128., 15.),
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
@@ -597,7 +615,9 @@ impl Passage {
             let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
             t * t * (3.0 - 2.0 * t)
         };
-        let (pan, tilt) = if self.paired_launches() && self.event == Event::Tower {
+        let (pan, tilt) = if self.quartering() {
+            (0., 0.)
+        } else if self.paired_launches() && self.event == Event::Tower {
             // Check the approaching boat, follow it aft, then look up into the rain.
             let deck = ease(0.7, 1.4) - ease(2.2, 1.6);
             (
@@ -666,22 +686,47 @@ impl Passage {
         if self.local_mist() {
             return self.mist_scene(enabled);
         }
-        self.outdoor_scene(enabled, crate::shore::valley::Surface::Live)
+        let mode = if enabled {
+            Atmosphere::Live
+        } else {
+            Atmosphere::Off
+        };
+        self.outdoor_scene(mode, crate::shore::valley::Surface::Live)
+    }
+
+    /// Keep both hulls, the wave forcing, sky, camera and the complete
+    /// cloud evolution while omitting precipitation on the surface.
+    ///
+    /// # Errors
+    /// Returns an error outside a paired storm or if scene preparation fails.
+    pub fn dry_launches(self) -> Result<Scene, Box<dyn Error>> {
+        if self.event != Event::Tower || !self.paired_launches() {
+            return Err("dry control needs both launches beneath a front".into());
+        }
+        self.outdoor_scene(Atmosphere::DryFront, crate::shore::valley::Surface::Live)
     }
 
     fn outdoor_scene(
         self,
-        enabled: bool,
+        mode: Atmosphere,
         surface: crate::shore::valley::Surface,
     ) -> Result<Scene, Box<dyn Error>> {
+        let mut setup = None;
         let (game, report) = if let Some(site) = self.site() {
-            let mut bank = crate::shore::weather_shore(site, self, surface)?;
+            let wet =
+                mode == Atmosphere::Live && self.paired_launches() && self.event == Event::Tower;
+            let mut bank = crate::shore::weather_shore(site, self, surface, wet)?;
             let launch = bank.take_launch();
             let shore = bank.survey;
             let game = if let Some(mut ride) = launch {
-                shore
-                    .game
-                    .and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
+                let game = if let Some(deck) = bank.rain {
+                    let wet = deck.wet.provider();
+                    setup = Some(deck.setup(ride.boat.rain_poses(), shore.map));
+                    shore.game.with_wetness(wet)
+                } else {
+                    shore.game
+                };
+                game.and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
             } else {
                 shore.game
             };
@@ -694,14 +739,15 @@ impl Passage {
         } else {
             game
         };
-        self.install(game, report, enabled)
+        self.install(game, report, mode, setup)
     }
 
     fn install(
         self,
         game: thrum_app::sky::SkyGame,
         report: crate::SharedReport,
-        enabled: bool,
+        mode: Atmosphere,
+        setup: Option<crate::floating::RainSetup>,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
             game: light_scene(game, crate::quality::launch())?,
@@ -709,9 +755,14 @@ impl Passage {
             weather: None,
             ground: None,
         };
-        if enabled {
+        if mode != Atmosphere::Off {
             let (source, state) = self.weather()?;
-            let (game, input) = install_front(scene.game, source, state, None)?;
+            let rain = match setup {
+                Some(make) => FrontRain::Surface(make(source.clone(), &state)),
+                None if mode == Atmosphere::DryFront => FrontRain::Off,
+                None => FrontRain::Sky,
+            };
+            let (game, input) = install_front(scene.game, source, state, rain)?;
             scene.game = game;
             scene.weather = Some(input);
         }
@@ -722,18 +773,24 @@ impl Passage {
 // Receivers consume the committed interval before the next endpoint is published.
 pub(crate) type SurfaceRain = Box<dyn FnMut(&mut State, u64, f64) + Send>;
 
+pub(crate) enum FrontRain {
+    Sky,
+    Surface(SurfaceRain),
+    Off,
+}
+
 pub(crate) fn install_front(
     game: thrum_app::sky::SkyGame,
     source: Front,
     mut state: State,
-    mut receive: Option<SurfaceRain>,
+    rain: FrontRain,
 ) -> Result<(thrum_app::sky::SkyGame, thrum_clouds::WeatherInput), Box<dyn Error>> {
     let (config, sky) = Selection::walk_quality();
     let shade = Shade::new(config)?.with_sky_following_extent(sky)?;
-    let shade = if receive.is_some() {
-        shade.with_surface_rain()
-    } else {
-        shade
+    let (shade, mut receive) = match rain {
+        FrontRain::Sky => (shade, None),
+        FrontRain::Surface(update) => (shade.with_surface_rain(), Some(update)),
+        FrontRain::Off => (shade.with_surface_rain(), None),
     };
     let provider = shade.provider()?;
     let input = shade.input();

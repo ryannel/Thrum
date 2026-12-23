@@ -9,6 +9,7 @@ use crate::floating::section::{
 };
 use glam::{Vec3, vec3};
 pub(super) use pilot::panes;
+pub(in crate::floating) use pilot::rain_shell;
 use rails::tube;
 use std::f32::consts::TAU;
 
@@ -122,6 +123,35 @@ fn handrails(out: &mut Vec<Vertex>) {
     );
 }
 
+// The raised after cover and fore hatch intercept a drop before it
+// reaches the deck below. Keep their geometry with the ordinary draw.
+fn hatches(out: &mut Vec<Vertex>) {
+    block(
+        out,
+        vec3(-1.88, 1.438, 0.0),
+        vec3(0.98, 0.308, 1.115),
+        BRIGHT,
+    );
+    block(
+        out,
+        vec3(-1.88, 1.607, 0.0),
+        vec3(1.015, 0.048, 1.132),
+        WOOD,
+    );
+    block(out, vec3(1.68, 1.41, 0.0), vec3(0.4, 0.166, 0.62), COAMING);
+    block(out, vec3(1.68, 1.512, 0.0), vec3(0.33, 0.047, 0.51), GLASS);
+}
+
+pub(in crate::floating) fn rain_hatches(mut visit: impl FnMut([[f64; 3]; 3], bool)) {
+    let mut vertices = Vec::new();
+    hatches(&mut vertices);
+    for face in vertices.as_chunks::<3>().0 {
+        let lid =
+            face[0].colour.map(f32::to_bits) == WOOD.map(f32::to_bits) && face[0].normal[1] > 0.5;
+        visit(face.map(|v| v.position.map(f64::from)), lid);
+    }
+}
+
 fn fittings(out: &mut Vec<Vertex>) {
     let post = |i: usize, side: f32| {
         let (x, w) = OFFSETS[i];
@@ -151,20 +181,7 @@ fn fittings(out: &mut Vec<Vertex>) {
             rails::fender(out, f, cap_rail(3));
         }
     }
-    block(
-        out,
-        vec3(-1.88, 1.438, 0.0),
-        vec3(0.98, 0.308, 1.115),
-        BRIGHT,
-    );
-    block(
-        out,
-        vec3(-1.88, 1.607, 0.0),
-        vec3(1.015, 0.048, 1.132),
-        WOOD,
-    );
-    block(out, vec3(1.68, 1.41, 0.0), vec3(0.4, 0.166, 0.62), COAMING);
-    block(out, vec3(1.68, 1.512, 0.0), vec3(0.33, 0.047, 0.51), GLASS);
+    hatches(out);
     tube(
         out,
         vec3(-2.47, 1.24, 0.),

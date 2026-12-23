@@ -12,6 +12,9 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
         "",
         "storm",
         "tower.at3001",
+        "tower.quarter.pair",
+        "tower.quarter.rate2",
+        "mist.quarter",
         "squall.walk.rate60",
         "tower.rate0",
         "squall.at300.at301",
@@ -28,6 +31,11 @@ fn the_passage_is_unambiguous_and_the_walk_runs_in_real_time() {
     ] {
         assert!(s.parse::<Passage>().is_err(), "{s}");
     }
+    let quarter = "tower.quarter.at1450".parse::<Passage>().unwrap();
+    let pair = "tower.pair.at1450".parse::<Passage>().unwrap();
+    assert!(quarter.quartering() && quarter.paired_launches() && quarter.following());
+    assert_eq!(quarter.forcing().parameters, pair.forcing().parameters);
+    assert_eq!(quarter.forcing().station, pair.forcing().station);
     let take = "tower.solar.seed1.walk.at901".parse::<Passage>().unwrap();
     assert_eq!(take.forcing().parameters.time_scale, 1.0);
     assert_eq!(take.forcing().seed, 1);

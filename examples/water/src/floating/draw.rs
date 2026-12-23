@@ -7,6 +7,7 @@ mod pane;
 mod streams;
 pub(super) use dock::DockDraw;
 use launch::craft;
+pub(super) use launch::{rain_hatches, rain_shell};
 pub(in crate::floating) use streams::liquid_mesh;
 mod secondary;
 
@@ -842,6 +843,7 @@ fn colour_pipelines(
             [
                 surface.shader_source,
                 include_str!("draw.wgsl"),
+                thrum_water::wet_ground::MovingWetness::custom_shader(surface.wetness),
                 material,
                 pane::shader(geometry, false),
                 sun_source(surface.sun_path.is_some(), surface.shadow.is_some()),
