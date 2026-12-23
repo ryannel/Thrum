@@ -241,7 +241,11 @@ fn compile(
     edition: &Edition,
     tuned: bool,
 ) -> Result<MacParts> {
-    let inputs = direct::Inputs::read(cargo, &[&edition.fixed, cargo.assets.inventory()])?;
+    let inputs = direct::Inputs::read(
+        cargo,
+        cargo.directory,
+        &[&edition.fixed, cargo.assets.inventory()],
+    )?;
     let target_dir = Path::new(text(cargo.metadata, "target_directory")?).join("thrum-mac-reload");
     if let Some(engine) = ENGINE.recall(&target_dir, &inputs)
         && let Some(parts) = engine.save(cargo, session, generation, edition)?
@@ -388,11 +392,15 @@ fn compile(
 
 /// Name the code, file and line of each error in the game library, as the rules check does.
 fn refusal(cargo: &Cargo<'_>, messages: &[Value], text: String) -> Box<dyn std::error::Error> {
-    let root = crate::rules::target(cargo.game)
-        .ok()
-        .and_then(|target| target["src_path"].as_str());
-    if let Some(root) = root.filter(|_| cargo.structured_findings) {
-        let findings = compiler_findings(messages, Path::new(root));
+    if cargo.structured_findings {
+        // Cargo names a package's files from the workspace it belongs to.
+        let workspace = Path::new(cargo.metadata["workspace_root"].as_str().unwrap_or("/"));
+        let game = Path::new(cargo.game["manifest_path"].as_str().unwrap_or("/")).parent();
+        let findings = compiler_findings(messages, |file| {
+            let file = workspace.join(file);
+            game.is_some_and(|game| file.starts_with(game))
+                .then_some(file)
+        });
         if !findings.is_empty() {
             return serde_json::json!({"success": false, "findings": findings, "rendered": text})
                 .to_string()

@@ -1,6 +1,6 @@
 //! Game-owned forces on real Metal and long-duration fixed-tick energy bounds.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 use glam::DVec3;
 use std::sync::{Arc, Mutex};
 use thrum_sea_model::{Component, LongWaves, Sample};

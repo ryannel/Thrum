@@ -1,9 +1,9 @@
 //! A contribution that knows only the public scene and wgpu seams.
 
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-mod support;
+use crate::support;
 
 #[cfg(feature = "creation-counters")]
 mod metal {

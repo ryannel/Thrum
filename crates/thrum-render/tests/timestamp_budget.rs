@@ -1,9 +1,9 @@
 //! Metal timestamp limits, ownership through submission, and admission order.
 
 #[cfg(target_os = "macos")]
-pub mod ray_support;
+use crate::ray_support;
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 mod metal {

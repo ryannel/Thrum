@@ -786,8 +786,9 @@ impl TestGame {
                     self.recording = None;
                 }
                 self.storage.notices.push(format!(
-                    "T0905: the recording ends before tick {}, and play goes on: {error}",
-                    entry.tick
+                    "T0905: the recording ends before tick {}, and play goes on: {}",
+                    entry.tick,
+                    error.why()
                 ));
             }
             if !retained {

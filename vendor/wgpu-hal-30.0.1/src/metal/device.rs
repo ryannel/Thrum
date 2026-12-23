@@ -11,10 +11,9 @@ use objc2_foundation::{ns_string, NSError, NSRange, NSString, NSUInteger};
 use objc2_metal::{
     MTLAccelerationStructure, MTLAccelerationStructureInstanceOptions, MTLBinaryArchive, MTLBuffer,
     MTLCaptureManager, MTLCaptureScope, MTLCompileOptions, MTLComputePipelineDescriptor,
-    MTLComputePipelineState, MTLCounterSampleBufferDescriptor, MTLCounterSet, MTLDepthClipMode,
-    MTLDepthStencilDescriptor, MTLDevice, MTLFunction,
-    MTLIndirectAccelerationStructureInstanceDescriptor, MTLLanguageVersion, MTLLibrary,
-    MTLMeshRenderPipelineDescriptor, MTLMutability, MTLPackedFloat3, MTLPackedFloat4x3,
+    MTLCounterSampleBufferDescriptor, MTLCounterSet, MTLDepthClipMode, MTLDepthStencilDescriptor,
+    MTLDevice, MTLFunction, MTLIndirectAccelerationStructureInstanceDescriptor, MTLLanguageVersion,
+    MTLLibrary, MTLMeshRenderPipelineDescriptor, MTLMutability, MTLPackedFloat3, MTLPackedFloat4x3,
     MTLPipelineBufferDescriptorArray, MTLPixelFormat, MTLPrimitiveTopologyClass,
     MTLRenderPipelineColorAttachmentDescriptorArray, MTLRenderPipelineDescriptor, MTLResource,
     MTLResourceID, MTLResourceOptions, MTLSamplerAddressMode, MTLSamplerDescriptor,
@@ -24,7 +23,9 @@ use objc2_metal::{
 };
 use parking_lot::{Condvar, Mutex, RwLock};
 
-use super::{adapter::MAX_BUFFERS, conv, PassthroughShader, ShaderModuleSource};
+use super::{
+    adapter::MAX_BUFFERS, conv, together::Compiled, PassthroughShader, ShaderModuleSource,
+};
 use crate::{auxil::map_naga_stage, DropCallback, DropGuard, TlasInstance};
 
 type DeviceResult<T> = Result<T, crate::DeviceError>;
@@ -37,9 +38,54 @@ type DeviceResult<T> = Result<T, crate::DeviceError>;
 /// require workarounds gated on this flag.
 const IS_WATCHOS_ILP32: bool = cfg!(target_pointer_width = "32");
 
+/// A stage's Metal function, or the source Metal compiles it from.
+enum StageCode {
+    Function(Retained<ProtocolObject<dyn MTLFunction>>),
+    Source {
+        stage: naga::ShaderStage,
+        source: alloc::string::String,
+        function: alloc::string::String,
+        preserve_invariance: bool,
+    },
+}
+
+impl StageCode {
+    fn compile(
+        &self,
+        shared: &super::AdapterShared,
+    ) -> Result<Retained<ProtocolObject<dyn MTLFunction>>, crate::PipelineError> {
+        let (stage, source, function, preserve_invariance) = match self {
+            Self::Function(function) => return Ok(function.clone()),
+            Self::Source {
+                stage,
+                source,
+                function,
+                preserve_invariance,
+            } => (*stage, source, function, *preserve_invariance),
+        };
+        let options = MTLCompileOptions::new();
+        options.setLanguageVersion(shared.private_caps.msl_version);
+        if preserve_invariance {
+            options.setPreserveInvariance(true);
+        }
+        let library = shared
+            .device
+            .newLibraryWithSource_options_error(&NSString::from_str(source), Some(&options))
+            .map_err(|err| {
+                log::debug!("Naga generated shader:\n{source}");
+                crate::PipelineError::Linkage(map_naga_stage(stage), format!("Metal: {err}"))
+            })?;
+        library
+            .newFunctionWithName(&NSString::from_str(function))
+            .ok_or_else(|| {
+                log::error!("Function '{function}' does not exist");
+                crate::PipelineError::EntryPoint(stage)
+            })
+    }
+}
+
 struct CompiledShader {
-    library: Retained<ProtocolObject<dyn MTLLibrary>>,
-    function: Retained<ProtocolObject<dyn MTLFunction>>,
+    code: StageCode,
     wg_size: MTLSize,
     wg_memory_sizes: Vec<u32>,
 
@@ -274,27 +320,9 @@ impl super::Device {
                     &source
                 );
 
-                let options = MTLCompileOptions::new();
-                options.setLanguageVersion(self.shared.private_caps.msl_version);
-
                 // https://developer.apple.com/documentation/metal/mtlcompileoptions/preserveinvariance
                 let preserve_invariance =
                     available!(macos = 11.0, ios = 13.0, tvos = 14.0, visionos = 1.0);
-                if preserve_invariance {
-                    options.setPreserveInvariance(true);
-                }
-
-                let library = self
-                    .shared
-                    .device
-                    .newLibraryWithSource_options_error(
-                        &NSString::from_str(&source),
-                        Some(&options),
-                    )
-                    .map_err(|err| {
-                        log::debug!("Naga generated shader:\n{source}");
-                        crate::PipelineError::Linkage(stage_bit, format!("Metal: {err}"))
-                    })?;
 
                 let ep_index = module
                     .entry_points
@@ -311,13 +339,6 @@ impl super::Device {
                     height: ep.workgroup_size[1] as _,
                     depth: ep.workgroup_size[2] as _,
                 };
-
-                let function = library
-                    .newFunctionWithName(&NSString::from_str(translated_ep_name))
-                    .ok_or_else(|| {
-                        log::error!("Function '{translated_ep_name}' does not exist");
-                        crate::PipelineError::EntryPoint(naga_stage)
-                    })?;
 
                 // collect sizes indices, immutable buffers, and work group memory sizes
                 let ep_info = &module_info.get_entry_point(ep_index);
@@ -380,7 +401,7 @@ impl super::Device {
                 super::stage_record::observe(|| super::StageTranslation {
                     stage: naga_stage,
                     entry_point: stage.entry_point.to_owned(),
-                    source,
+                    source: source.clone(),
                     language_version: self.shader_language_version(),
                     preserve_invariance,
                     record: super::StageRecord {
@@ -393,8 +414,12 @@ impl super::Device {
                 });
 
                 Ok(CompiledShader {
-                    library,
-                    function,
+                    code: StageCode::Source {
+                        stage: naga_stage,
+                        source,
+                        function: translated_ep_name.to_owned(),
+                        preserve_invariance,
+                    },
                     wg_size,
                     wg_memory_sizes,
                     sized_bindings,
@@ -434,11 +459,12 @@ impl super::Device {
                 ([x, y, z], vec![], vec![], 0)
             };
         Ok(CompiledShader {
-            library: shader.library.clone(),
-            function: shader
-                .library
-                .newFunctionWithName(&NSString::from_str(entry_point))
-                .ok_or(crate::PipelineError::EntryPoint(naga_stage))?,
+            code: StageCode::Function(
+                shader
+                    .library
+                    .newFunctionWithName(&NSString::from_str(entry_point))
+                    .ok_or(crate::PipelineError::EntryPoint(naga_stage))?,
+            ),
             wg_size: MTLSize {
                 width: size[0] as usize,
                 height: size[1] as usize,
@@ -461,7 +487,11 @@ impl super::Device {
             file,
         )
         .map_err(|e| crate::ShaderError::Compilation(format!("Metallib: {e:?}")))?;
-        Ok(PassthroughShader { library, stage_records, num_workgroups })
+        Ok(PassthroughShader {
+            library,
+            stage_records,
+            num_workgroups,
+        })
     }
 
     fn set_buffers_mutability(
@@ -1452,6 +1482,7 @@ impl crate::Device for super::Device {
             let vs_info;
             let ts_info;
             let ms_info;
+            let mut stages = Vec::new();
 
             // Create the pipeline descriptor and do vertex/mesh pipeline specific setup
             let descriptor = match desc.vertex_processor {
@@ -1518,7 +1549,7 @@ impl crate::Device for super::Device {
                             naga::ShaderStage::Vertex,
                         )?;
 
-                        descriptor.setVertexFunction(Some(&vs.function));
+                        stages.push((naga::ShaderStage::Vertex, vs.code));
 
                         if supports_mutability {
                             Self::set_buffers_mutability(
@@ -1532,7 +1563,6 @@ impl crate::Device for super::Device {
                             sizes_slot: desc.layout.per_stage_map.vs.sizes_buffer,
                             sized_bindings: vs.sized_bindings,
                             vertex_buffer_mappings,
-                            library: Some(vs.library),
                             raw_wg_size: MTLSize {
                                 width: 0,
                                 height: 0,
@@ -1614,7 +1644,7 @@ impl crate::Device for super::Device {
                             primitive_class,
                             naga::ShaderStage::Task,
                         )?;
-                        unsafe { descriptor.setObjectFunction(Some(&ts.function)) };
+                        stages.push((naga::ShaderStage::Task, ts.code));
                         if supports_mutability {
                             Self::set_buffers_mutability(
                                 &descriptor.meshBuffers(),
@@ -1626,7 +1656,6 @@ impl crate::Device for super::Device {
                             sizes_slot: desc.layout.per_stage_map.ts.sizes_buffer,
                             sized_bindings: ts.sized_bindings,
                             vertex_buffer_mappings: vec![],
-                            library: Some(ts.library),
                             raw_wg_size: ts.wg_size,
                             work_group_memory_sizes: ts.wg_memory_sizes,
                         });
@@ -1643,7 +1672,7 @@ impl crate::Device for super::Device {
                             primitive_class,
                             naga::ShaderStage::Mesh,
                         )?;
-                        unsafe { descriptor.setMeshFunction(Some(&ms.function)) };
+                        stages.push((naga::ShaderStage::Mesh, ms.code));
                         if supports_mutability {
                             Self::set_buffers_mutability(
                                 &descriptor.meshBuffers(),
@@ -1655,7 +1684,6 @@ impl crate::Device for super::Device {
                             sizes_slot: desc.layout.per_stage_map.ms.sizes_buffer,
                             sized_bindings: ms.sized_bindings,
                             vertex_buffer_mappings: vec![],
-                            library: Some(ms.library),
                             raw_wg_size: ms.wg_size,
                             work_group_memory_sizes: ms.wg_memory_sizes,
                         });
@@ -1685,7 +1713,7 @@ impl crate::Device for super::Device {
                         naga::ShaderStage::Fragment,
                     )?;
 
-                    unsafe { descriptor.setFragmentFunction(Some(&fs.function)) };
+                    stages.push((naga::ShaderStage::Fragment, fs.code));
                     if supports_mutability {
                         Self::set_buffers_mutability(
                             &descriptor.fragmentBuffers(),
@@ -1698,7 +1726,6 @@ impl crate::Device for super::Device {
                         sizes_slot: desc.layout.per_stage_map.fs.sizes_buffer,
                         sized_bindings: fs.sized_bindings,
                         vertex_buffer_mappings: vec![],
-                        library: Some(fs.library),
                         raw_wg_size: MTLSize {
                             width: 0,
                             height: 0,
@@ -1803,45 +1830,70 @@ impl crate::Device for super::Device {
             }
 
             // Create the pipeline from descriptor
-            let raw = match descriptor {
-                MetalGenericRenderPipelineDescriptor::Standard(d) => {
-                    use super::archive::create_pipeline;
-                    create_pipeline(
-                        &self.shared.device,
-                        desc.cache,
-                        |archives| d.setBinaryArchives(archives),
-                        |archive| archive.addRenderPipelineFunctionsWithDescriptor_error(&d),
-                        |options| {
-                            if options.is_empty() {
-                                self.shared.device.newRenderPipelineStateWithDescriptor_error(&d)
-                            } else {
-                                self.shared.device
-                                    .newRenderPipelineStateWithDescriptor_options_reflection_error(
-                                        &d, options, None,
-                                    )
-                            }
+            let shared = self.shared.clone();
+            let create = move |cache: Option<&super::PipelineCache>| {
+                for (stage, code) in &stages {
+                    let function = code.compile(&shared)?;
+                    let function = Some(&*function);
+                    match (&descriptor, stage) {
+                        (_, naga::ShaderStage::Fragment) => unsafe {
+                            descriptor.setFragmentFunction(function)
                         },
-                    )
+                        (MetalGenericRenderPipelineDescriptor::Standard(d), _) => {
+                            d.setVertexFunction(function)
+                        }
+                        (
+                            MetalGenericRenderPipelineDescriptor::Mesh(d),
+                            naga::ShaderStage::Task,
+                        ) => unsafe { d.setObjectFunction(function) },
+                        (MetalGenericRenderPipelineDescriptor::Mesh(d), _) => unsafe {
+                            d.setMeshFunction(function)
+                        },
+                    }
                 }
-                MetalGenericRenderPipelineDescriptor::Mesh(d) => super::archive::create_pipeline(
-                    &self.shared.device,
-                    desc.cache.filter(|_| available!(macos = 15.0, ios = 18.0, visionos = 2.0)),
-                    |archives| d.setBinaryArchives(archives),
-                    |archive| archive.addMeshRenderPipelineFunctionsWithDescriptor_error(&d),
-                    |options| {
-                        self.shared.device
-                            .newRenderPipelineStateWithMeshDescriptor_options_reflection_error(
-                                &d, options, None,
-                            )
-                    },
-                ),
-            }
-            .map_err(|e| {
-                crate::PipelineError::Linkage(
-                    wgt::ShaderStages::VERTEX | wgt::ShaderStages::FRAGMENT,
-                    format!("new_render_pipeline_state: {e:?}"),
-                )
-            })?;
+                match &descriptor {
+                    MetalGenericRenderPipelineDescriptor::Standard(d) => {
+                        super::archive::create_pipeline(
+                            &shared.device,
+                            cache,
+                            |archives| d.setBinaryArchives(archives),
+                            |archive| archive.addRenderPipelineFunctionsWithDescriptor_error(d),
+                            |options| {
+                                if options.is_empty() {
+                                    shared.device.newRenderPipelineStateWithDescriptor_error(d)
+                                } else {
+                                    shared.device
+                                        .newRenderPipelineStateWithDescriptor_options_reflection_error(
+                                            d, options, None,
+                                        )
+                                }
+                            },
+                        )
+                    }
+                    MetalGenericRenderPipelineDescriptor::Mesh(d) => super::archive::create_pipeline(
+                        &shared.device,
+                        cache.filter(|_| available!(macos = 15.0, ios = 18.0, visionos = 2.0)),
+                        |archives| d.setBinaryArchives(archives),
+                        |archive| archive.addMeshRenderPipelineFunctionsWithDescriptor_error(d),
+                        |options| {
+                            shared.device
+                                .newRenderPipelineStateWithMeshDescriptor_options_reflection_error(
+                                    d, options, None,
+                                )
+                        },
+                    ),
+                }
+                .map_err(|e| {
+                    crate::PipelineError::Linkage(
+                        wgt::ShaderStages::VERTEX | wgt::ShaderStages::FRAGMENT,
+                        format!("new_render_pipeline_state: {e:?}"),
+                    )
+                })
+            };
+            let raw = match desc.cache {
+                Some(cache) => Compiled::ready(create(Some(cache))?),
+                None => Compiled::build(desc.label, move || autoreleasepool(|_| create(None)))?,
+            };
 
             self.counters.render_pipelines.add(1);
 
@@ -1892,15 +1944,12 @@ impl crate::Device for super::Device {
                 naga::ShaderStage::Compute,
             )?;
 
-            descriptor.setComputeFunction(Some(&cs.function));
-
             // https://developer.apple.com/documentation/metal/mtlpipelinebufferdescriptor/mutability
             if available!(macos = 10.13, ios = 11.0, tvos = 11.0, visionos = 1.0) {
                 Self::set_buffers_mutability(&descriptor.buffers(), cs.immutable_buffer_mask);
             }
 
             let cs_info = super::PipelineStageInfo {
-                library: Some(cs.library),
                 immediates: desc.layout.immediates_infos.cs,
                 sizes_slot: desc.layout.per_stage_map.cs.sizes_buffer,
                 sized_bindings: cs.sized_bindings,
@@ -1913,26 +1962,35 @@ impl crate::Device for super::Device {
                 descriptor.setLabel(Some(&NSString::from_str(name)));
             }
 
-            let raw = super::archive::create_pipeline(
-                &self.shared.device,
-                desc.cache,
-                |archives| descriptor.setBinaryArchives(archives),
-                |archive| archive.addComputePipelineFunctionsWithDescriptor_error(&descriptor),
-                |options| {
-                    self.shared.device
-                        .newComputePipelineStateWithDescriptor_options_reflection_error(
-                            &descriptor, options, None,
-                        )
-                },
-            );
-
-            let raw: Retained<ProtocolObject<dyn MTLComputePipelineState>> =
-                raw.map_err(|e: Retained<NSError>| {
+            let (shared, code) = (self.shared.clone(), cs.code);
+            let create = move |cache: Option<&super::PipelineCache>| {
+                descriptor.setComputeFunction(Some(&*code.compile(&shared)?));
+                super::archive::create_pipeline(
+                    &shared.device,
+                    cache,
+                    |archives| descriptor.setBinaryArchives(archives),
+                    |archive| archive.addComputePipelineFunctionsWithDescriptor_error(&descriptor),
+                    |options| {
+                        shared
+                            .device
+                            .newComputePipelineStateWithDescriptor_options_reflection_error(
+                                &descriptor,
+                                options,
+                                None,
+                            )
+                    },
+                )
+                .map_err(|e: Retained<NSError>| {
                     crate::PipelineError::Linkage(
                         wgt::ShaderStages::COMPUTE,
                         format!("new_compute_pipeline_state: {e:?}"),
                     )
-                })?;
+                })
+            };
+            let raw = match desc.cache {
+                Some(cache) => Compiled::ready(create(Some(cache))?),
+                None => Compiled::build(desc.label, move || autoreleasepool(|_| create(None)))?,
+            };
 
             self.counters.compute_pipelines.add(1);
 

@@ -1,6 +1,6 @@
 //! Submitted poses and ray answers for the moving 10,000-slot scene.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(feature = "creation-counters")]
 mod metal {

@@ -4,10 +4,7 @@ use std::io::Write;
 
 use thrum_core::profile::Number;
 use thrum_sim3d::{Collider, ColliderIndex, RayMode, Shape, SweepGap, SweepMode, Vector3};
-use thrum_test_support::{CountingAllocator, allocations};
-
-#[global_allocator]
-static ALLOCATOR: CountingAllocator = CountingAllocator;
+use thrum_test_support::allocations;
 
 fn measured<T>(
     reported: &mut Vec<&'static str>,

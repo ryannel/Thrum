@@ -1028,6 +1028,32 @@ impl TestGame {
         }
     }
 
+    /// Whether sound is playing, what is, and every play that was not heard with its reason.
+    fn sound_status(&self) -> Value {
+        let mut speaker = self.screen.speaker.borrow_mut();
+        speaker.settle();
+        let music = speaker.music().track;
+        let unheard: Vec<_> = speaker
+            .tally
+            .unheard_sounds()
+            .map(|(sound, why, times)| json!({"sound": sound, "why": why.name(), "times": times}))
+            .collect();
+        let mut status = json!({
+            "output": "none",
+            "started": speaker.tally.started,
+            "unheard": unheard,
+            "music": (!music.is_silence()).then(|| format!("{music:?}")),
+        });
+        #[cfg(feature = "sound")]
+        if let Some(output) = &mut speaker.output {
+            let heard = output.heard();
+            status["output"] = json!(if heard.playing { "playing" } else { "silent" });
+            status["loops"] =
+                json!({"in_range": heard.loops_in_range, "sounding": heard.voiced_emitters});
+        }
+        status
+    }
+
     fn dev_status_value(&self) -> Value {
         #[cfg(feature = "multiplayer")]
         let (in_match, role, windowed_host, can_edit_shared, can_edit_world, seat, ticket) = {
@@ -1077,6 +1103,7 @@ impl TestGame {
             "can_edit_shared": can_edit_shared,
             "can_edit_world": can_edit_world,
             "seat": seat,
+            "sound": self.sound_status(),
         });
         if let Some(adapter) = self
             .dev_link
@@ -1096,6 +1123,10 @@ impl TestGame {
             let stats = stats.lock().expect("cooked asset stats");
             status["assets"] = json!({"generation":stats.drawn,"manifest":stats.drawn_manifest_hash.map(|hash|hash.to_string()),
                 "device_generation":stats.drawn_device_generation,"failures":stats.failures,"error":stats.errors.last()});
+            if let Some(models) = stats.instances {
+                status["assets"]["models"] = json!({"shown":models.shown,"in_view":models.in_view,"poses":models.poses,
+                    "main_draws":models.main_draws,"draws":models.draws});
+            }
         }
         if self.trace_live.is_some()
             && let Some(recording) = &self.recording
@@ -1394,6 +1425,17 @@ impl TestGame {
                 "hold or steer for 1 to 120 ticks, press for 1, or release without a duration",
             ));
         }
+        // A key that goes down during a pause is never read as play. Without a duration this edit
+        // would do nothing, and a hold would block the next one until its release.
+        if !(matches!(edit, ActionEdit::Release) || edit.places_look())
+            && action.ticks.is_none()
+            && self.authority.state.paused_after(&self.inputs.pause)
+        {
+            return Err(Error::invalid(
+                "dev input",
+                "the game is paused, so give `ticks`: how many stepped ticks a hold or steer lasts, or 1 for a press. Without `ticks`, resume the game first",
+            ));
+        }
         let pending = &mut self
             .dev_link
             .as_mut()
@@ -1405,15 +1447,7 @@ impl TestGame {
                 "too many events before the next sample",
             ));
         }
-        let screen = &self.screen.input;
-        // An explicitly timed action is queued for eligible game ticks. Without
-        // a duration, play presses still obey the device's ordinary pause gate.
-        let epoch = (matches!(edit, ActionEdit::Release)
-            || edit.places_look()
-            || action.ticks.is_some()
-            || screen.accepts_play_presses())
-        .then(|| screen.binding_epoch(context))
-        .flatten();
+        let epoch = self.screen.input.binding_epoch(context);
         pending.push(LinkedAction {
             action,
             player,

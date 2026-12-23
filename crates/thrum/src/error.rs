@@ -96,6 +96,13 @@ impl Error {
         }
     }
 
+    /// What was refused and why, for a message that has a code and a remedy of its own.
+    pub(crate) fn why(&self) -> String {
+        let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
+            self;
+        format!("{object}: {cause}")
+    }
+
     pub(crate) fn refused(
         code: &'static str,
         object: impl Into<String>,
@@ -148,7 +155,9 @@ pub(crate) fn unknown_name<'a>(
         .into_iter()
         .map(|known| {
             let candidate = last(known);
-            let apart = !(candidate.contains(&asked) || asked.contains(&candidate));
+            // A short name that happens to sit inside a longer word says nothing about it.
+            let within = asked.contains(&candidate) && candidate.len() * 2 > asked.len();
+            let apart = !(candidate.contains(&asked) || within);
             (apart, edit_distance(&asked, &candidate), known)
         })
         .collect();

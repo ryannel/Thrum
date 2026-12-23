@@ -46,21 +46,50 @@ class Fixture(unittest.TestCase):
 fn publication() { open_device(); }
 #[cfg_attr(feature = "trace", test)]
 fn measure() { open_device(); }
+#[test]
+#[ignore = "long: drift"]
+fn soak() { open_device(); }
 pub fn open_device() {}
 """)
-        self.write(".config/long-tests.txt", "engine features=trace it\n")
+        self.write(".config/long-tests.txt", "engine features=trace it\nengine it release\n")
         good = "engine::it\tpublication\tworkspace, feature:engine:trace\nengine::it\tmeasure\tfeature:engine:trace\n"
+        good += "engine::it\tsoak\tignored:workspace, long:engine:it:release\n"
         self.write(shapes.device_tests.INVENTORY, good)
         self.assertEqual(self.sites("refused"), [])
-        for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: remove the line"),
+        for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: run"),
+                         ("engine::pool_gpu\tpublication\tworkspace", "engine::pool_gpu is no longer a test target: run"),
                          ("engine::it\tpublication\tworkspace", "is listed twice"),
+                         ("engine\tpublication\tignored:workspace", "disagrees with the test, which is not ignored"),
+                         ("engine\tsoak\tworkspace", "disagrees with the test, which is ignored"),
                          ("engine\tmeasure\tfeature:engine:gone", "no build is named feature:engine:gone"),
                          ("engine::it\tparse\tcpu\tworkspace\ttests/it.rs", "a CPU test needs no row")):
             with self.subTest(row=row):
                 self.write(shapes.device_tests.INVENTORY, good + row + "\n")
                 refused = self.sites("refused")
-                self.assertEqual([(path, line) for path, line, *_ in refused], [(shapes.device_tests.INVENTORY, 3)])
+                self.assertEqual([(path, line) for path, line, *_ in refused], [(shapes.device_tests.INVENTORY, 4)])
                 self.assertIn(why, refused[0][3])
+
+    def test_a_deleted_test_file_names_its_rows_in_a_quick_run(self):
+        self.write("crates/engine/tests/pool_gpu.rs", "#[test]\nfn draws() {}\n")
+        self.write("crates/engine/tests/it.rs", "#[test]\nfn draws() {}\n")
+        self.write(shapes.device_tests.INVENTORY, "engine::pool_gpu\tdraws\tworkspace\n")
+        moved = "crates/engine/tests/pool_gpu.rs"
+        self.assertEqual(self.found("device-tests", moved), [])
+        (self.root / moved).unlink()
+        self.assertIn(f"{shapes.device_tests.INVENTORY}:1: device-tests: engine::pool_gpu draws: engine::pool_gpu is no longer",
+                      "\n".join(self.found("device-tests", moved)))
+        self.assertEqual(self.found("device-tests", "docs/words.md"), [])
+
+    def test_the_command_a_failing_test_prints_adds_its_row(self):
+        before = "engine::it\tparse\tworkspace\n"
+        row = ["engine::it", "gpu::draws", "feature:engine:trace,other/trace"]
+        after = shapes.device_tests.added(before, row)
+        self.assertEqual([line for line in after.splitlines() if not line.startswith("#")],
+                         ["\t".join(row), "engine::it\tparse\tworkspace"])
+        self.assertEqual(shapes.device_tests.added(after, row), after)
+        for wrong in (row[:2], [*row[:2], ""], ["engine::it", "gpu draws", "workspace"]):
+            with self.assertRaises(ValueError):
+                shapes.device_tests.added(before, wrong)
 
     def test_tidy_drops_the_rows_of_cpu_tests(self):
         older = ("engine::it\tparse\tcpu\tworkspace\tcrates/engine/tests/it.rs\n"
@@ -629,27 +658,30 @@ slow-timeout = { period = "10s" }
         self.write(".config/nextest.toml", config + "\n" + table.format(after=2))
         self.passes("limit-exempt")
 
-    def test_test_binary_counts_the_targets_that_could_join_it(self):
+    def test_test_binary_refuses_a_second_target_without_a_reason(self):
         self.write("crates/engine/tests/it.rs", "mod scene_more;\n")
         self.write("crates/engine/tests/scene.rs", "#[test]\nfn settles() {}\n")
         self.write("crates/engine/tests/flow/main.rs", "mod helper;\n")
         self.write("crates/engine/tests/flow/helper.rs", "")
         self.write("crates/engine/tests/support/mod.rs", "")
         self.write("crates/listed/Cargo.toml", '[package]\nname = "listed"\nautotests = false\n\n'
-                   '[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n'
+                   '# Apart: too short a reason\n[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n'
                    '[[test]]\nname = "probe"\nrequired-features = ["probe"]\n\n'
-                   '[[test]]\nname = "page"\nharness = false\n')
+                   '# Apart: a wasm32 program the browser runner loads whole,\n# as a page.\n'
+                   '[[test]]\npath = "tests/page.rs"\nname = "page"\n')
         self.write("crates/listed/tests/support/kept.rs", "")
         self.write("crates/listed/tests/ignored.rs", "")
-        # A helper module, `it`, a file under autotests = false, a feature's tests and a harness are not counted.
-        self.assertEqual(sorted(path for path, _ in self.sites("test-binary")),
-                         ["crates/engine/tests/flow/main.rs", "crates/engine/tests/scene.rs", "crates/listed/Cargo.toml"])
+        # A helper module, `it`, a file under autotests = false and a target with its reason are not counted.
+        self.assertEqual(sorted(self.sites("test-binary")),
+                         [("crates/engine/tests/flow/main.rs", 1), ("crates/engine/tests/scene.rs", 1),
+                          ("crates/listed/Cargo.toml", 7), ("crates/listed/Cargo.toml", 11)])
         self.committed()
         self.passes("test-binary")
         self.write("crates/engine/tests/drift.rs", "#[test]\nfn drifts() {}\n")
         errors = self.refused("test-binary")
         self.assertIn("crates/engine/tests/drift.rs:1: test-binary: 1 above historical file count 0", errors)
-        self.assertIn("add the test to the package's `it` target", errors)
+        self.assertIn("`mod <file>;` in tests/it.rs", errors)
+        self.assertIn("`# Apart: ", errors)
         self.assertIn("patterns.md#an-existing-test-binary", errors)
 
     def test_a_refusal_does_not_hide_another_rules_errors(self):

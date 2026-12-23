@@ -1,9 +1,9 @@
 //! Whitewater in the ordinary example, using submitted Metal stocks and depth.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
-use support::Fixture;
+use crate::support::Fixture;
 use thrum_water::{
     foam::Witness,
     query::{BodyQuery, QueryPoint},
@@ -78,7 +78,7 @@ fn ten_minutes_moored_on_the_sea_and_the_lake() {
     let _serial = DEVICE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    support::island::with_cooked_island("ten_minutes_moored_on_the_sea_and_the_lake", || {
+    support::island::with_cooked_island("foam_scene_gpu::ten_minutes_moored_on_the_sea_and_the_lake", || {
         let Some(gpu) = thrum_test_support::gpu("whitewater calm", Some(wgpu::Backend::Metal)) else {
             return;
         };
@@ -134,7 +134,7 @@ fn wind_sweep_raises_the_mean_foam_cover() {
     let _serial = DEVICE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    support::island::with_cooked_island("wind_sweep_raises_the_mean_foam_cover", || {
+    support::island::with_cooked_island("foam_scene_gpu::wind_sweep_raises_the_mean_foam_cover", || {
         let Some(gpu) = thrum_test_support::gpu("whitewater wind", Some(wgpu::Backend::Metal)) else {
             return;
         };
@@ -264,7 +264,7 @@ fn a_calm_beach_births_nothing() {
     let _serial = DEVICE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    support::island::with_cooked_island("a_calm_beach_births_nothing", || {
+    support::island::with_cooked_island("foam_scene_gpu::a_calm_beach_births_nothing", || {
         let Some(gpu) = thrum_test_support::gpu("calm shore power", Some(wgpu::Backend::Metal)) else {
             return;
         };
@@ -278,7 +278,7 @@ fn beach_births_rise_with_the_wind() {
     let _serial = DEVICE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    support::island::with_cooked_island("beach_births_rise_with_the_wind", || {
+    support::island::with_cooked_island("foam_scene_gpu::beach_births_rise_with_the_wind", || {
         let Some(gpu) = thrum_test_support::gpu("shore power by wind", Some(wgpu::Backend::Metal)) else {
             return;
         };
@@ -323,7 +323,7 @@ fn the_film_leaves_ground_depth() {
     let _serial = DEVICE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    support::island::with_cooked_island("the_film_leaves_ground_depth", || {
+    support::island::with_cooked_island("foam_scene_gpu::the_film_leaves_ground_depth", || {
         let Some(gpu) = thrum_test_support::gpu("shore film", Some(wgpu::Backend::Metal)) else {
             return;
         };

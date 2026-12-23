@@ -59,6 +59,9 @@ appear at any tick. A glowing model is bright by itself and lights nothing aroun
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
 
+A model from a glTF file is a `Model` too, with its own materials and clips:
+[show models from files](models.md).
+
 ## Change a look on the screen alone
 
 A frame function changes how one entity looks in this picture with `Shown<Model>`, as
@@ -100,8 +103,9 @@ fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
 }
 ```
 
-An entity that is [attached](prefabs.md#attach-and-detach-things) to another is drawn at its place on it: it turns, moves and
-hides as its parent does, between ticks and after a frame function has dressed the parent.
+An entity that is [attached](prefabs.md#attach-and-detach-things) to another is drawn at its place on
+it: it turns, moves and hides as its parent does, between ticks and after a frame function has dressed
+the parent.
 
 ## Cameras
 
@@ -151,9 +155,9 @@ neither does a box from `level.add_box`, which nobody sees.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top
-of the player's look, for a starting direction or a gun's kick. `shake`, `cut`, `ease_to` and `follow` are the calls that
-[effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and
-the camera lands with it.
+of the player's look, for a starting direction or a gun's kick. `shake`, `cut`, `ease_to` and `follow`
+are the calls that [effects](effects.md) teach for a `Camera2d`. Teleport a character with
+`Transform3d::teleport` and the camera lands with it.
 
 `camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
 meets the ground. A [local action](input.md#keep-menu-keys-on-the-screen) says when to pick, and a

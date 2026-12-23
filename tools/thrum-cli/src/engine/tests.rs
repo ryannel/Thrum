@@ -28,7 +28,7 @@ impl Folder {
             folder: self.0.join("cache").join(name),
             root: self.0.join("cache"),
             limit: 10_000,
-            checkout: false,
+            checkout: None,
         }
     }
 
@@ -46,6 +46,8 @@ impl Drop for Folder {
 const ENGINE: &str = "00112233445566aa";
 const SCRIPT: &str = "00112233445566bb";
 const GAME: &str = "00112233445566cc";
+/// A package beside the game, which only that game names.
+const HELPER: &str = "00112233445566dd";
 
 fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -87,6 +89,7 @@ fn cargo(target: &Path, folders: bool, text: &str) -> Vec<Value> {
     };
     write(&generated.join("generated.rs"), text);
     let game = out("game", GAME, &format!("libgame-{GAME}.rlib"));
+    let helper = out("helper", HELPER, &format!("libhelper-{HELPER}.rlib"));
     let own = target.parent().unwrap().join("Cargo.toml");
     vec![
         json!({"reason": "build-script-executed", "package_id": "registry+x#engine@1.0.0",
@@ -96,11 +99,13 @@ fn cargo(target: &Path, folders: bool, text: &str) -> Vec<Value> {
             "filenames": [library, program, shared]}),
         json!({"reason": "compiler-artifact", "package_id": "path+file:///x#game@0.1.0",
             "manifest_path": own, "fresh": false, "filenames": [game]}),
+        json!({"reason": "compiler-artifact", "package_id": "path+file:///beside/helper#0.1.0",
+            "manifest_path": "/beside/helper/Cargo.toml", "fresh": false, "filenames": [helper]}),
     ]
 }
 
 fn build(shared: &Shared, target: &Path, folders: bool) -> bool {
-    let first = shared.fill(target).unwrap();
+    let first = shared.fill(target, || ()).unwrap();
     let compiled = !target.join("debug").exists();
     let artifacts = if compiled {
         cargo(target, folders, "built")
@@ -137,7 +142,10 @@ fn a_second_game_starts_with_the_first_ones_engine_and_none_of_its_own_files() {
             found
         };
         let mut expected = files(&one);
-        expected.retain(|path| !path.to_string_lossy().contains(GAME));
+        expected.retain(|path| {
+            let path = path.to_string_lossy();
+            !path.contains(GAME) && !path.contains(HELPER)
+        });
         assert_eq!(files(&two), expected);
         for path in &expected {
             let times =
@@ -183,10 +191,50 @@ fn games_starting_at_once_wait_for_one_build() {
 }
 
 #[test]
+fn a_game_says_at_once_that_it_waits_for_another_games_build() {
+    let root = Folder::new("waiting");
+    let shared = root.shared("live");
+    let one = root.game("one");
+    let lock = shared.fill(&one, || panic!("nobody else builds")).unwrap();
+    let (heard, waits) = std::sync::mpsc::channel();
+    std::thread::scope(|scope| {
+        let two = scope.spawn(|| {
+            let waiting = move || heard.send(()).unwrap();
+            let first = root.shared("live").fill(&root.game("two"), waiting);
+            first.unwrap().is_none()
+        });
+        // The first build still holds its lock here.
+        waits.recv_timeout(Duration::from_secs(8)).unwrap();
+        let artifacts = cargo(&one, true, "built");
+        shared
+            .keep(one.parent().unwrap(), &one, &artifacts, lock)
+            .unwrap();
+        assert!(two.join().unwrap());
+    });
+}
+
+#[test]
+fn only_an_engine_checkouts_own_packages_are_shared_by_path() {
+    let root = Folder::new("shares");
+    let shared = Shared {
+        checkout: Some("/engine".into()),
+        ..root.shared("live")
+    };
+    let shares = |shared: &Shared, path: &str| {
+        let artifact = json!({"package_id": format!("path+file://{path}#0.1.0")});
+        shared.shares(Path::new("/engine/tmp/game"), &artifact)
+    };
+    assert!(shares(&shared, "/engine/crates/thrum"));
+    assert!(!shares(&shared, "/engine/tmp/game/rules"));
+    assert!(!shares(&shared, "/beside/helper"));
+    assert!(!shares(&root.shared("live"), "/engine/crates/thrum"));
+}
+
+#[test]
 fn a_failed_first_build_leaves_the_next_game_to_build() {
     let root = Folder::new("failed");
     let shared = root.shared("live");
-    let lock = shared.fill(&root.game("one")).unwrap();
+    let lock = shared.fill(&root.game("one"), || ()).unwrap();
     assert!(lock.is_some());
     drop(lock);
     assert!(build(&shared, &root.game("two"), true));
@@ -196,7 +244,7 @@ fn a_failed_first_build_leaves_the_next_game_to_build() {
 fn a_checkouts_rebuilt_unit_replaces_the_kept_one() {
     let root = Folder::new("checkout");
     let shared = Shared {
-        checkout: true,
+        checkout: Some("/elsewhere".into()),
         ..root.shared("live")
     };
     let (one, two) = (root.game("one"), root.game("two"));
@@ -206,7 +254,7 @@ fn a_checkouts_rebuilt_unit_replaces_the_kept_one() {
     shared
         .keep(one.parent().unwrap(), &one, &artifacts, None)
         .unwrap();
-    assert!(shared.fill(&two).unwrap().is_none());
+    assert!(shared.fill(&two, || ()).unwrap().is_none());
     let library = format!("debug/build/engine/{ENGINE}/out/libengine-{ENGINE}.rlib");
     assert_eq!(fs::read_to_string(two.join(library)).unwrap(), "edited");
 }
@@ -314,6 +362,17 @@ fn the_persons_settings_are_read_as_cargo_reads_them() {
     assert_eq!(moved.folder.unwrap(), elsewhere);
     assert!(settings(&[]).folder.unwrap().starts_with(&home));
     assert!(settings(&[("THRUM_ENGINE_CACHE", "off")]).folder.is_none());
+
+    // A setting that cannot be used is not ignored in silence.
+    let right = settings(&[("THRUM_ENGINE_CACHE_GIB", "20")]);
+    assert_eq!(right.ignored, Vec::<String>::new());
+    let wrong = settings(&[
+        ("THRUM_ENGINE_CACHE", "beside/me"),
+        ("THRUM_ENGINE_CACHE_GIB", "20 GB"),
+    ]);
+    assert!(wrong.folder.is_none() && wrong.limit.is_none());
+    assert!(wrong.ignored[0].starts_with("THRUM_ENGINE_CACHE is beside/me"));
+    assert!(wrong.ignored[1].starts_with("THRUM_ENGINE_CACHE_GIB is 20 GB"));
 }
 
 #[test]

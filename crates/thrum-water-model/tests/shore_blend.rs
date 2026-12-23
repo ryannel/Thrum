@@ -1,5 +1,5 @@
 //! Simultaneous wavelength and stage blends, compared with fresh individual solves.
-mod support;
+use crate::support;
 use support::shore::{bed, config};
 use thrum_water_model::{Lag, ShoreTransform};
 

@@ -1,8 +1,6 @@
 //! WATERS' mirror preparation and runtime knobs on Metal.
 #[cfg(target_os = "macos")]
-use support::mirrors;
-#[cfg(target_os = "macos")]
-mod support;
+use crate::support::mirrors;
 
 thrum_test_support::macos_gpu_test! {
 fn omitted_capability_and_live_knob_endpoints() {

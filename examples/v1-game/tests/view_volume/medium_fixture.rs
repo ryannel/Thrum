@@ -1,4 +1,4 @@
-use crate::fixture::{Gpu, Witness};
+use super::fixture::{Gpu, Witness};
 use thrum_render::{
     atmosphere::{AtmosphereFrame, ViewVolumeMediumTarget},
     synthetic::SyntheticScene,
@@ -76,7 +76,7 @@ pub(crate) fn render_and_probe<T>(
         }
         gpu.queue.submit([encoder.finish()]);
     }
-    let witness = crate::fixture::render(gpu, &mut prepared, &mut target, scene, light);
+    let witness = super::fixture::render(gpu, &mut prepared, &mut target, scene, light);
     (witness, probe(&prepared))
 }
 

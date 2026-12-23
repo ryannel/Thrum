@@ -1,0 +1,176 @@
+# Show models from files
+
+Put a glTF model, a `.glb` or a `.gltf` with its files beside it, anywhere under `assets/` and run
+the game. The tool cooks it with its materials, images, skins and clips, and writes a `ModelAsset`
+constant for it into `src/art.rs`: `assets/props/fox.glb` becomes `art::props::FOX`. One line shows it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn build(mut entities: Entities) {
+    entities.spawn((Transform3d::at(2, 0, -3), Model::new(art::props::CRATE)));
+}
+```
+
+The compiler checks the name. Rename or delete the file and every use of it is a compile error, which
+offers the nearest name there is:
+
+```text
+error[E0425]: cannot find value `CRAET` in module `art::props`
+  |
+9 |     entities.spawn((Transform3d::ORIGIN, Model::new(art::props::CRAET)));
+  |                                                                 ^^^^^ help: a constant with a similar name exists: `CRATE`
+```
+
+## Place and size
+
+A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
+author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+
+| Call | What it does |
+| --- | --- |
+| `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
+| `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
+| `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
+| `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
+
+`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
+the box around it.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn oak(at: Vec3, autumn: bool) -> impl Spawn {
+    let leaves = if autumn { Color::hex(0xffb060) } else { Color::WHITE };
+    let oak = Model::new(art::OAK).standing().height(6).material(Material::own(leaves));
+    (Transform3d::at(at.x, at.y, at.z), oak, oak.collider())
+}
+```
+
+The collider is what a ray from the pointer meets, so a model with one can be picked:
+`space.ray(..)` with [`camera.ray(point)`](scenes3d.md#cameras) finds it as it finds a shape
+([3D levels](levels3d.md)).
+
+A thousand copies of one model take one draw for each of its materials, so a forest of one tree costs
+little more to draw than its triangles.
+
+## Play a clip
+
+Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
+`art::fox::RUN`. A model stands still until something names a clip.
+
+For a thing that always moves, name the clip where you make it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn mill() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(art::MILL).playing(art::mill::TURN.speed(0.5)))
+}
+```
+
+A rule changes what a model plays with `play`. Say in every tick what should play: a clip that plays
+already goes on, and a new one blends out of the old.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::fox;
+
+#[derive(Component)]
+struct Fox {
+    speed: Num,
+    bites: Timer,
+}
+
+fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    for (fox, mut model) in &mut foxes {
+        if fox.bites.running(tick) {
+            model.play(fox::BITE.once().blend(seconds(0.05)), tick);
+        } else if fox.speed > 0.1 {
+            model.play(fox::RUN.speed(fox.speed / 4), tick);
+        } else {
+            model.play(fox::IDLE, tick);
+        }
+    }
+}
+```
+
+| Call on a clip | What it does |
+| --- | --- |
+| nothing | Plays over and over, after a blend of 0.2 seconds. |
+| `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
+| `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
+| `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
+
+A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.
+`clip.length()` is a clip's own length, for a timer or a cooldown that lasts as long. `model.rest()`
+stops the model and stands it as its file has it. The clip and its moment are part of the world, so
+every player, save and replay sees the same pose.
+
+A frame function plays a clip on one screen alone, in place of the world's:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+#[derive(Component)]
+struct Clerk;
+
+fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    for clerk in &clerks {
+        shown.of(clerk).play(art::clerk::WAVE);
+    }
+}
+```
+
+`shown.of(entity)` also turns, offsets, scales, tints, paints, flashes and hides a model, as it does a
+[shape](scenes3d.md#change-a-look-on-the-screen-alone). In a test, `model_look(entity)` has the
+`clip` the last picture showed and the seconds into it.
+
+## Edit while the game runs
+
+Save a model or one of its images while the game runs and the picture changes by itself. An edit that
+keeps the model's size and its clips needs no build. One that changes either, or adds or renames a
+file, changes `src/art.rs`, so the tool builds the game and puts it into the same window.
+
+An entity keeps the scale it was made with, so a crate whose file grew taller stands taller.
+
+## What a model may have
+
+Thrum draws triangles with one set of texture coordinates for each image, the metal and rough
+materials of glTF with normal, occlusion and emissive maps, cut-outs, and two-sided surfaces. It plays
+clips that move, turn or scale nodes, and skins of up to 255 joints.
+
+When the tool cooks a file that asks for more, it says so once, by the name of the model, with what to
+do about it:
+
+```text
+props/fox: vertex colours are ignored; bake them into the base colour texture
+```
+
+| In the file | What Thrum does |
+| --- | --- |
+| Blended transparency | Cuts it out where it is less than half opaque. Glass comes out as a hole or a solid. |
+| Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
+| Vertex colours | Leaves them out. Bake them into a texture. |
+| Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
+| Lights and cameras | Leaves them out. Place them in the scene. |
+| Points and lines | Leaves them out. |
+
+A file that cannot be read at all stops the tool with
+[T0619](errors.md), which names the file. A name with no file, or a clip of another model, is
+[T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
+the tool's output, and the model stands at rest.
+
+A game with no models in `assets/` carries none of the code that draws them.

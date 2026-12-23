@@ -611,14 +611,14 @@ mod tests {
             (include_str!("engine.rs"), "/// The wrapper Cargo would use"),
         ] {
             let read = &source[source.find("fn from_vars").unwrap()..source.find(end).unwrap()];
-            let names: Vec<_> = read
+            let mut names = read
                 .split('"')
                 .filter(|word| {
                     word.starts_with("THRUM_")
                         && word.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
                 })
-                .collect();
-            assert!(!names.is_empty());
+                .peekable();
+            assert!(names.peek().is_some());
             for name in names {
                 assert!(
                     ENVIRONMENT.iter().any(|(known, ..)| *known == name),

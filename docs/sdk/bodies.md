@@ -1,10 +1,13 @@
-# Rigid bodies in 2D
+# Rigid bodies
 
 A rigid body is a thing the engine moves for you: it falls, meets other bodies and the level, bounces,
 slides, spins, comes to rest and tells you how hard it met something. Rocks that tumble, crates a
 character shoves and a lift that carries them are bodies. A prefab gets a body the same way a spawn does:
 list `Body2d` among its components. This chapter gives a prefab a body, puts the step
 among a scene's rules, moves bodies from rules and reads their contacts.
+
+It is written for 2D. A 3D game has the same bodies under the same names, with `3d` for `2d`, and
+[Bodies in 3D](#bodies-in-3d) says what differs.
 
 The step is tuned for things near a metre across, measured in world units: a crate of 1, a rock of 0.5 to 2,
 a person 1.8 tall. Much smaller or much larger things still work, but settle less well.
@@ -56,12 +59,12 @@ A dynamic body's mass and turning inertia come from its shape and `.density(d)`,
 otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()` reads the mass, and it is
 right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
 approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
-slows a body down a little every tick, as air would. `.moving(velocity)` and `.spinning(turns_per_second)`
-start a body in motion.
+slows a body down a little every tick, as air would, and a ball on level ground rolls for ever without it.
+`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion.
 
 The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
 a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
-that is not convex, and a polygon on an entity with no body.
+that is not convex, a density or mass that is not above zero, and a polygon on an entity with no body.
 
 ## Put the step in a scene
 
@@ -273,6 +276,190 @@ fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
 }
 ```
 
+## When a step is refused
+
+A step that cannot be taken stops the game with T0252, the entity and the reason, and the world stays as the
+last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the world:
+a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what falls
+below the level, as this rule does, or catch it with a floor.
+
+```rust
+use thrum::prelude::*;
+
+fn lost(bodies: Query<'_, (Entity, &Transform2d), With<Body2d>>, mut entities: Entities<'_>) {
+    for (body, at) in &bodies {
+        if at.position.y < -100 {
+            entities.despawn(body);
+        }
+    }
+}
+```
+
+## See what a pile is doing
+
+`thrum mcp` reads a running game's bodies. Its `resource` tool reads `PhysicsContacts` in a 2D game and
+`PhysicsContacts3d` in a 3D one: how many bodies the last step found awake and asleep, how many it woke and
+put to sleep, how many contacts it solved and the deepest overlap it left, and then the pairs that touch, the
+hardest pressed first, each with its two entities, its contact points and its impulse. Its `entity` tool reads
+one body's kind, velocity, spin, mass and whether it sleeps. What a step costs is the time of the rule
+`physics::step` or `physics3d::step` in the `profile` tool.
+
+## Bodies in 3D
+
+`Body3d` goes beside a `Collider3d` and a `Transform3d`. `scene.physics3d(..)`, `Physics3d`, `physics3d::step`
+and `Contact3d` do what this chapter says of their 2D twins, with the same defaults: gravity of 9.81 metres a
+second a second down, four sub-steps, a density of 1, a friction of 0.6 and no bounce. Units are metres, and the
+calls of a body are the same ones, by the same names.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+/// The hardest blow so far.
+#[derive(Resource, Default)]
+struct Hardest(Num);
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.physics3d(Physics3d::default().report_above(20));
+    scene.on_enter(stack);
+    scene.rules((throw, physics3d::step, thump));
+}
+
+fn stack(mut entities: Entities) {
+    for level in 0..10 {
+        entities.spawn((
+            Transform3d::at(0, Num::from(level) + num(0.5), 0),
+            Body3d::dynamic(),
+            Collider3d::cuboid(1, 1, 1),
+            Model::cuboid(1, 1, 1),
+        ));
+    }
+}
+
+fn throw(mut entities: Entities, tick: Tick) {
+    if tick.every(seconds(5)) {
+        entities.spawn((
+            Transform3d::at(-8, 3, 0),
+            Body3d::dynamic().density(8).moving(vec3(20, 2, 0)),
+            Collider3d::sphere(0.6),
+            Model::sphere(0.6),
+        ));
+    }
+}
+
+fn thump(contacts: Events<Contact3d>, mut hardest: ResMut<Hardest>) {
+    for contact in contacts.read().filter(|contact| contact.kind == ContactKind::Pressed) {
+        hardest.0 = hardest.0.max(contact.impulse);
+    }
+}
+
+#[test]
+fn the_stack_comes_to_rest() -> Result {
+    let mut game = Game::new("Yard").resource(Hardest::default()).scene(yard).test()?;
+    game.step_for(seconds(2))?;
+    for body in game.find::<With<Body3d>>() {
+        assert!(game.get::<Body3d>(body)?.asleep());
+    }
+    Ok(())
+}
+```
+
+What differs in 3D:
+
+- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box or a compound of up to eight of them,
+  each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
+  origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
+  come from where its parts are. `Collider3d` has no polygon.
+- **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
+  turns a top half a turn a second.
+- **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
+  in it: they begin and end like any other, with `contact.sensor` true and no impulse. Give a doorway that never
+  moves `Body3d::fixed()`. A sensor does not report the level.
+- **The level** is every solid piece of it: terrain, solid models, boxes and the scene's ground, which is solid once
+  it is on a layer, as in `Ground::flat().on(GROUND)`. All of it has a friction of 0.6 and no bounce. A body can
+  roll over the seams of a terrain or a row of boxes without tripping on them.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Doorway;
+
+#[derive(Resource, Default)]
+struct Entered(u32);
+
+fn hammer(at: Vec3) -> impl Spawn {
+    let shape = Collider3d::compound(&[
+        Collider3d::cuboid(0.1, 1, 0.1),
+        Collider3d::cuboid(0.5, 0.25, 0.25).offset(0, 0.6, 0),
+    ]);
+    (
+        Transform3d::at(at.x, at.y, at.z),
+        Body3d::dynamic().mass(4).spinning(vec3(0, 0, 1)),
+        shape,
+    )
+}
+
+fn doorway() -> impl Spawn {
+    (Transform3d::at(4, 1, 0), Body3d::fixed(), Collider3d::cuboid(1, 2, 2).sensor(), Doorway)
+}
+
+fn count(contacts: Events<Contact3d>, doors: Query<(), With<Doorway>>, mut entered: ResMut<Entered>) {
+    for contact in contacts.read() {
+        let door = contact.entities().any(|entity| doors.get(entity).is_some());
+        if contact.sensor && door && contact.kind == ContactKind::Began {
+            entered.0 += 1;
+        }
+    }
+}
+```
+
+A character pushes crates in the same two ways as in 2D. An upright dynamic body is steered by its velocity and is
+pushed back; a kinematic one goes where the level's `move_shape` lets it, and pushes whatever is in its way.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+
+const GROUND: Layer = Layer::new("ground");
+
+fn worker(_: Joined) -> impl Spawn {
+    (
+        Transform3d::at(0, 0, 0),
+        Body3d::dynamic().mass(70).upright(),
+        Collider3d::capsule(0.4, 1.8).standing(),
+    )
+}
+
+fn walk(body: &mut Body3d, input: &Walk) {
+    let fall = body.velocity().y;
+    body.set_velocity(vec3(input.x * 4, fall, 0));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.players().spawn(worker).control(walk);
+    scene.rules(physics3d::step);
+}
+```
+
+### Fast bodies in 3D
+
+A fast small body does not pass through a thin wall. The step sweeps each body along its way through the tick, so
+a ball thrown at 200 metres a second stops at a wall of four centimetres, whether the wall is the level's, fixed or
+dynamic, and a ball that only flies past the corner of a crate is not touched by it. Two limits remain. The sweep
+follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a thin wall
+for a tick, though never its middle. And a tick reports the places where bodies end, so a sensor thinner than a
+body's way in one tick can be missed: make a gate as deep as the fastest thing goes in a tick, which is one metre at
+60 metres a second.
+
 ## A character among bodies, in a match
 
 In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
@@ -331,12 +518,14 @@ fn confirmed(scene: &mut Scene) {
 ## What is not built
 
 - Joints, which pin two bodies together, are not built.
-- A body has one shape; a body of several shapes is not built.
+- In 2D a body has one shape; a body of several shapes is not built. In 3D it is.
 - Which bodies meet which, by layer, is not built: every body meets every other.
 - A body's own report threshold is not built; the scene's threshold is the only one.
 - A body cannot pass up through a one-way piece; to a body it is a thin solid shelf.
 - `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
   as if it were not turned, and a polygon by the circle around it.
-- Nothing stops two small bodies moving fast from passing through each other.
+- In 2D nothing stops two small bodies moving fast from passing through each other. In 3D the step does.
+- A body on an entity with a parent is not built. The step takes an entity's `Transform2d` or `Transform3d` for a
+  place in the world, and a child's is its place on its parent, so put bodies on entities with no parent.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)

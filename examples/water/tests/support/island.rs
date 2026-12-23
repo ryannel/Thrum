@@ -67,10 +67,19 @@ pub(crate) fn with_cooked_island(name: &str, test: impl FnOnce()) {
 }
 
 pub(crate) fn fixture(gpu: &thrum_test_support::Gpu, draw_water: bool) -> (Fixture, SharedMap) {
+    fixture_from(gpu, draw_water, 4)
+}
+
+/// The island seen from one of its cameras since the first frame, so that history has no cut in it.
+pub(crate) fn fixture_from(
+    gpu: &thrum_test_support::Gpu,
+    draw_water: bool,
+    camera: usize,
+) -> (Fixture, SharedMap) {
     let (game, report, map) =
         water_scene::island::build(Wind::Calm, draw_water).expect("island game");
     let mut fixture = Fixture::from_game(gpu, EXTENT, game, report);
-    fixture.parameters(r#"{"camera.island":4}"#);
+    fixture.parameters(&format!(r#"{{"camera.island":{camera}}}"#));
     fixture.warm_cooked();
     (fixture, map)
 }

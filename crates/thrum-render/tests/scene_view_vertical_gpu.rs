@@ -1,8 +1,7 @@
 //! Admission is exact in declared coordinates and leaves refused slots idle.
-mod support;
 #[cfg(feature = "creation-counters")]
 mod admission {
-    use super::support::*;
+    use crate::support::*;
     use std::time::Duration;
     use thrum_render::{
         capabilities::DeviceCapabilities,

@@ -4,9 +4,12 @@ use thrum_render::sprite::{
 };
 
 use super::super::assets::{Assets, Frame};
+use super::hosted::props::Props;
 
 pub(super) struct AssetReader {
     pub(super) catalog: Assets,
+    /// The catalog's models in a 3D game.
+    pub(super) props: Option<Props>,
     sheets: Vec<CookedSpriteSheet>,
     pub(super) shader_names: Vec<String>,
     #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
@@ -18,10 +21,14 @@ impl AssetReader {
         catalog: Assets,
         source: Option<CookedSource>,
         scene: &mut SpriteScene,
+        space: bool,
     ) -> Result<(Self, Option<CookedAssets>), thrum_app::GameError> {
         let mut sheets = Vec::new();
+        let models = if space { &catalog.models[..] } else { &[] };
+        let props = source.as_ref().and_then(|_| Props::new(models));
         let assets = if let Some(source) = source {
             let mut config = CookedConfig::new(source, Vec::new());
+            config.instances = props.as_ref().map(Props::list);
             for name in &catalog.sheets {
                 config.lease_sheet(name);
                 sheets.push(
@@ -52,6 +59,7 @@ impl AssetReader {
         Ok((
             Self {
                 catalog,
+                props,
                 sheets,
                 shader_names,
                 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]

@@ -35,6 +35,8 @@ pub use stage_record::{
 mod library_from_metallib;
 mod surface;
 mod time;
+mod together;
+pub use together::{CompileFailure, CompileTogether};
 
 use alloc::{
     string::{String, ToString as _},
@@ -1133,8 +1135,6 @@ impl crate::DynShaderModule for ShaderModule {}
 
 #[derive(Debug)]
 struct PipelineStageInfo {
-    #[allow(dead_code)]
-    library: Option<Retained<ProtocolObject<dyn MTLLibrary>>>,
     immediates: Option<ImmediateDataInfo>,
 
     /// The buffer argument table index at which we pass runtime-sized arrays' buffer sizes.
@@ -1162,7 +1162,6 @@ struct PipelineStageInfo {
 impl Default for PipelineStageInfo {
     fn default() -> Self {
         Self {
-            library: Default::default(),
             immediates: Default::default(),
             sizes_slot: Default::default(),
             sized_bindings: Default::default(),
@@ -1183,7 +1182,6 @@ impl PipelineStageInfo {
         self.sizes_slot = None;
         self.sized_bindings.clear();
         self.vertex_buffer_mappings.clear();
-        self.library = None;
         self.work_group_memory_sizes.clear();
         self.raw_wg_size = MTLSize {
             width: 0,
@@ -1200,7 +1198,6 @@ impl PipelineStageInfo {
         self.vertex_buffer_mappings.clear();
         self.vertex_buffer_mappings
             .extend_from_slice(&other.vertex_buffer_mappings);
-        self.library = Some(other.library.as_ref().unwrap().clone());
         self.raw_wg_size = other.raw_wg_size;
         self.work_group_memory_sizes.clear();
         self.work_group_memory_sizes
@@ -1210,7 +1207,7 @@ impl PipelineStageInfo {
 
 #[derive(Debug)]
 pub struct RenderPipeline {
-    raw: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+    raw: together::Compiled<Retained<ProtocolObject<dyn MTLRenderPipelineState>>>,
     vs_info: Option<PipelineStageInfo>,
     fs_info: Option<PipelineStageInfo>,
     ts_info: Option<PipelineStageInfo>,
@@ -1233,7 +1230,7 @@ impl crate::DynRenderPipeline for RenderPipeline {}
 
 #[derive(Debug)]
 pub struct ComputePipeline {
-    raw: Retained<ProtocolObject<dyn MTLComputePipelineState>>,
+    raw: together::Compiled<Retained<ProtocolObject<dyn MTLComputePipelineState>>>,
     cs_info: PipelineStageInfo,
 }
 

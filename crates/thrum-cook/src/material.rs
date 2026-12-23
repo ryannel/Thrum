@@ -278,6 +278,8 @@ pub(crate) struct Model {
     pub(crate) maps: Vec<Map>,
     /// What the file asks for that Thrum leaves out or draws another way, one sentence each.
     pub(crate) notes: Vec<String>,
+    /// What it can play, in file order.
+    pub(crate) clips: Vec<crate::rig::ClipName>,
     /// Names of maps left out because an image is missing or cannot be read.
     left_out: Vec<String>,
     materials: Vec<ModelMaterial>,
@@ -313,6 +315,9 @@ impl Model {
         };
         reader.scene();
         reader.extensions();
+        if !crate::face::is_source(path) {
+            model.clips = crate::rig::clips(&document, &mut model.notes);
+        }
         Ok(model)
     }
 
@@ -417,10 +422,15 @@ impl Reader<'_> {
             nodes.extend(node.children());
             for primitive in node.mesh().into_iter().flat_map(|mesh| mesh.primitives()) {
                 if primitive.mode() != gltf::mesh::Mode::Triangles {
+                    self.note(
+                        "its points, lines, strips and fans are left out; export triangles".into(),
+                    );
                     continue;
                 }
                 if primitive.get(&gltf::Semantic::Colors(0)).is_some() {
-                    self.note("vertex colours are ignored".into());
+                    self.note(
+                        "vertex colours are ignored; bake them into the base colour texture".into(),
+                    );
                 }
                 let material = primitive.material();
                 // The unnamed default material sorts after every authored one.
@@ -440,10 +450,31 @@ impl Reader<'_> {
         let unsupported: Vec<_> = self
             .document
             .extensions_used()
-            .filter(|name| {
-                name.starts_with("KHR_materials_") && *name != "KHR_materials_emissive_strength"
+            .filter_map(|name| {
+                let advice = match name {
+                    "KHR_materials_emissive_strength" | TRANSFORM => return None,
+                    "KHR_materials_transmission" | "KHR_materials_volume" => {
+                        ", so the surface is opaque; cut it out with an alpha mask, or leave a hole"
+                    }
+                    "KHR_materials_unlit" => {
+                        ", so the surface is lit; give it an emissive texture to shine by itself"
+                    }
+                    "KHR_lights_punctual" => {
+                        ", so its lamps light nothing; place lights in the scene instead"
+                    }
+                    "KHR_materials_variants" => {
+                        ", so it wears its first materials; export one file for each variant"
+                    }
+                    "EXT_mesh_gpu_instancing" => {
+                        ", so each mesh stands once; place the copies as entities"
+                    }
+                    name if name.starts_with("KHR_materials_") => {
+                        "; the surface keeps its colour, roughness, metalness and normals"
+                    }
+                    _ => return None,
+                };
+                Some(format!("{name} is ignored{advice}"))
             })
-            .map(|name| format!("{name} is ignored"))
             .collect();
         for note in unsupported {
             self.note(note);

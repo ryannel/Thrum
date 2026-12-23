@@ -1,7 +1,7 @@
 //! A dev candidate uses the same source selection and isolated rules pass
 //! as check. The new library or wasm module supplies the declaration and
 //! startup check itself, so there is no second compilation of the game.
-use super::{Cargo, Result, check};
+use super::{Cargo, CheckedBy, Result, check};
 use crate::stages;
 use serde_json::Value;
 use std::{path::Path, thread, time::Instant};
@@ -34,7 +34,8 @@ pub(crate) struct Candidate<T> {
     pub(crate) pass: Value,
     pub(crate) compile_ms: f64,
     pub(crate) check_ms: f64,
-    pub(crate) clippy_runs: u32,
+    /// What ran Clippy on the rules, if they needed it.
+    pub(crate) checked_by: Option<CheckedBy>,
 }
 
 impl<T> Candidate<T> {
@@ -112,27 +113,27 @@ pub(crate) fn build<T>(
     let started = Instant::now();
     let selection = check::Selection::read(cargo, output)?;
     let pass = selection.candidate();
-    let (built, compile_ms, check_ms, ran) = thread::scope(|scope| -> Result<_> {
+    let (built, compile_ms, check_ms, checked_by) = thread::scope(|scope| -> Result<_> {
         let isolated = scope.spawn(move || {
-            let ran = stages::time("rules_ms", || selection.isolate(cargo, output))
+            let checked_by = stages::time("rules_ms", || selection.isolate(cargo, output))
                 .map_err(|why| why.to_string())?;
-            Ok::<_, String>((ms(started), ran))
+            Ok::<_, String>((ms(started), checked_by))
         });
         let start = Instant::now();
         let built = stages::time("compile_ms", compile);
         let compile_ms = ms(start);
-        let (check_ms, ran) = isolated
+        let (check_ms, checked_by) = isolated
             .join()
             .map_err(|_| "the rules check did not complete")??;
-        Ok((built?, compile_ms, check_ms, ran))
+        Ok((built?, compile_ms, check_ms, checked_by))
     })?;
     verify(cargo, output, &pass)?;
     Ok(Candidate {
         built,
         pass,
-        check_ms,
         compile_ms,
-        clippy_runs: u32::from(ran),
+        check_ms,
+        checked_by,
     })
 }
 

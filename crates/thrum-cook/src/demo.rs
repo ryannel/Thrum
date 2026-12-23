@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::texture::encode_volume;
 
 mod model;
-pub use model::{ModelWriter, Part, normal_texel, write_material_samples};
+pub use model::{Keys, ModelWriter, Node, Part, normal_texel, write_material_samples};
 
 /// Write `<name>.gltf` and `<name>.bin`: an `n`×`n` quad grid of side two metres whose height is
 /// a smooth bump scaled by `amplitude`.

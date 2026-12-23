@@ -1,5 +1,5 @@
 //! Exact Metal output from the scene renderer in each lighting mode.
-mod support;
+use crate::support;
 
 use glam::Vec3;
 use thrum_render::{

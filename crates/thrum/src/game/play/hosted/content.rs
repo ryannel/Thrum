@@ -34,14 +34,6 @@ pub(super) fn ready(
     }
     game.hosted = true;
     game.authority.events.clear();
-    #[cfg(all(feature = "sound", target_os = "macos"))]
-    crate::sound::output::attach(
-        game.screen.speaker.get_mut(),
-        &assets.sounds,
-        &assets.tracks,
-        assets.store.as_deref(),
-        assets.sound_tap.clone(),
-    );
     Ok(())
 }
 
@@ -51,14 +43,52 @@ pub(in crate::game::play) fn report(outcome: &ReloadOutcome, tick: u64) -> Value
         "setting_clamps":outcome.setting_clamps.iter().map(crate::game::reload::SettingClamp::diagnostic).collect::<Vec<_>>()})
 }
 
-pub(super) fn replace(current: &mut RunningGame, mut next: TestGame) {
-    let _ended = current.finish_recording_at_reload();
-    // A data-only save keeps the browser page, mixer and cooked feed.
-    // Code changes start a new page and attach that page's output at boot.
-    #[cfg(all(feature = "sound", target_arch = "wasm32"))]
-    {
-        next.screen.speaker.get_mut().output = current.screen.speaker.get_mut().output.take();
+/// Keep the mix and its device, so that music and loops play on, and tell it what the next game
+/// is made of. In a browser, code changes start a new page, which makes its own at boot.
+#[cfg(all(
+    feature = "sound",
+    any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+))]
+fn keep_sound(
+    current: &mut RunningGame,
+    next: &mut TestGame,
+    assets: &crate::game::assets::Assets,
+) {
+    let deep = next.is_3d();
+    let speaker = next.screen.speaker.get_mut();
+    speaker.carry_on(current.screen.speaker.get_mut());
+    #[cfg(not(target_arch = "wasm32"))]
+    if speaker.output.is_none() {
+        crate::sound::output::attach(
+            speaker,
+            &assets.sounds,
+            &assets.tracks,
+            assets.store.as_deref(),
+            assets.sound_tap.clone(),
+            deep,
+        );
     }
+    if let Some(output) = &mut speaker.output {
+        output.catalogue(&assets.sounds, &assets.tracks, deep);
+    }
+}
+
+pub(super) fn replace(
+    current: &mut RunningGame,
+    mut next: TestGame,
+    assets: &crate::game::assets::Assets,
+) {
+    let _ended = current.finish_recording_at_reload();
+    #[cfg(all(
+        feature = "sound",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    keep_sound(current, &mut next, assets);
+    #[cfg(not(all(
+        feature = "sound",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    )))]
+    let _ = assets;
     next.dev_link = current.dev_link.take();
     next.screen.input.aims.carry_on(&current.screen.input.aims);
     next.screen.input.touch.visible |= current.screen.input.touch.visible;
@@ -141,7 +171,7 @@ pub(super) fn install(
     if let Some(assets) = assets {
         source.assets.catalog = assets;
     }
-    replace(&mut source.game.borrow_mut(), next);
+    replace(&mut source.game.borrow_mut(), next, &source.assets.catalog);
     if let Some(solids) = &mut source.solids {
         *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }

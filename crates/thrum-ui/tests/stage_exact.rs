@@ -1,10 +1,6 @@
 //! Whole-image CPU oracle for the two submitted display encodings.
 
-#[expect(
-    dead_code,
-    reason = "individual proof binaries select different fixture helpers"
-)]
-mod support;
+use crate::support;
 
 use support::{FLOAT, MARK, RECIPES, SDR};
 use thrum_render::runtime::SubmittedImage;

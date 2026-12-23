@@ -7,10 +7,6 @@ publish.workspace = true
 description = "Frame-time ambient wave fields on the scene effect graph"
 autotests = false
 
-# A target of its own: its check is named by open items HOST M5.2, REVIEW-RENDER M4.2.
-[[test]]
-name = "error_types"
-
 [lints]
 workspace = true
 
@@ -27,8 +23,7 @@ thrum-water-model = { path = "../thrum-water-model" }
 pollster = "=1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"

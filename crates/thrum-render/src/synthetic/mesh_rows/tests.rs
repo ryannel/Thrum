@@ -135,6 +135,24 @@ fn live_reservation_refuses_what_does_not_fit_and_keeps_the_old_row() {
 }
 
 #[test]
+fn a_prepared_scene_keeps_the_places_it_was_prepared_with() {
+    let updates = MeshRows::new(vec![triangle(3)]).with_spare_meshes(9);
+    let updates = updates.with_spare_meshes(2);
+    let scene = SyntheticScene::for_rows(4, Vec::new(), &updates).expect("scene");
+    let (mut arena, _) =
+        admit_meshes(&scene, ArenaLimits::for_binding(PORTABLE)).expect("admitted");
+    let _rows = LiveRows::new(updates.clone(), &mut arena);
+
+    // Any clone of the handle can ask for more, but the arena has its rows.
+    let more = updates.clone().with_spare_meshes(9);
+    let add = || more.add(MeshRowGeometry::new(triangle(3), PORTABLE).expect("valid"));
+    assert_eq!(updates.capacity(), 3);
+    assert_eq!([add(), add()], [Ok(1), Ok(2)]);
+    assert_eq!(add(), Err(MeshRowError::Capacity));
+    assert_eq!(updates.capacity(), 3);
+}
+
+#[test]
 fn packed_row_vertices_match_the_shader_storage_abi() {
     let shader = crate::shaders::wgsl!("synthetic.wgsl");
     let start = shader

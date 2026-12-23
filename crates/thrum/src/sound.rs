@@ -7,17 +7,28 @@
 use std::{
     cell::RefCell,
     collections::{BTreeMap, HashMap},
+    panic::Location,
 };
 
 use crate::{
-    Data, Entity, Num, Vec2,
+    Data, Entity, Num, Vec2, Vec3,
     data::{DataReader, DataWriter, InvalidData, schema_id},
     frame::{EventCursor, FrameArgument, FrameContext},
     num,
 };
 
+mod acoustics;
 #[cfg(feature = "sound")]
 pub(crate) mod output;
+mod place;
+mod unheard;
+
+pub use acoustics::Acoustics;
+pub(crate) use acoustics::Place;
+pub(crate) use place::Ear;
+pub use place::SoundSpot;
+use place::Spot;
+pub use unheard::{Unheard, UnheardSound};
 
 pub use crate::frame::look::SoundAsset;
 
@@ -28,8 +39,14 @@ pub use crate::frame::look::SoundAsset;
 /// ```
 pub const HEARD_WITHIN: f32 = 32.0;
 
-/// Where the pan softens near the listener, in world units.
-const LISTENER_NEAR: f32 = 1.0;
+/// Metres that sound goes in a second, for [`PlaySound::travels`].
+const SPEED: f64 = 343.0;
+
+/// The most sounds on their way at once.
+const TRAVELLING: usize = 128;
+
+/// The most plays kept for a reader that may never come.
+const KEPT: usize = 1024;
 
 /// One cooked music track and the names of its layers, in their order.
 ///
@@ -217,14 +234,16 @@ impl Sound {
         }
     }
 
-    /// The distance at which the sound falls silent, in world units.
+    /// The distance at which the sound falls silent, in world units. `f32::INFINITY` keeps its
+    /// level at any distance.
     ///
     /// ```
     /// let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14.0);
     /// ```
     #[must_use]
     pub const fn radius(mut self, radius: f32) -> Self {
-        self.radius = Some(num(radius));
+        // The world keeps finite numbers only.
+        self.radius = Some(num(radius.min(f32::MAX)));
         self
     }
 
@@ -406,18 +425,45 @@ impl Audio<'_> {
     pub fn play(&mut self, sound: SoundAsset) -> PlaySound<'_> {
         let mut speaker = self.speaker.borrow_mut();
         let index = speaker.queued.len();
-        speaker.queued.push(PlayedSound {
-            sound,
-            at: None,
-            radius: HEARD_WITHIN,
-            volume: 1.0,
-            pitch: 1.0,
-            limit: None,
+        speaker.queued.push(Queued {
+            sound: PlayedSound {
+                sound,
+                at: None,
+                at3d: None,
+                radius: HEARD_WITHIN,
+                volume: 1.0,
+                pitch: 1.0,
+                limit: None,
+                muffle: 0.0,
+            },
+            muffled: false,
+            travels: false,
         });
         PlaySound {
             speaker: self.speaker,
             index,
         }
+    }
+
+    /// Start one of several recordings of the same thing, never the same one twice running from
+    /// this line of code.
+    ///
+    /// # Panics
+    /// The list is empty.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+    /// fn step(mut audio: Audio) { audio.play_any(&STEPS).volume(0.4); }
+    /// ```
+    #[track_caller]
+    pub fn play_any(&mut self, takes: &[SoundAsset]) -> PlaySound<'_> {
+        assert!(!takes.is_empty(), "play_any was given no sounds");
+        let take = self
+            .speaker
+            .borrow_mut()
+            .next_take(Location::caller(), takes.len());
+        self.play(takes[take])
     }
 }
 
@@ -437,20 +483,59 @@ pub struct PlaySound<'a> {
 )]
 impl PlaySound<'_> {
     fn edit(self, change: impl FnOnce(&mut PlayedSound)) -> Self {
-        change(&mut self.speaker.borrow_mut().queued[self.index]);
+        change(&mut self.speaker.borrow_mut().queued[self.index].sound);
         self
     }
 
     /// Play the sound at a place in the world, so it falls off with distance and pans by side.
+    /// In a 3D scene it also loses treble as it gets farther away, and is muffled while the
+    /// level stands between it and the camera.
     ///
     /// ```
-    /// fn near(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).at(thrum::vec2(3, 0)); }
+    /// use thrum::prelude::*;
+    /// const HIT: SoundAsset = SoundAsset::new("sounds/hit");
+    /// fn flat(mut audio: Audio) { audio.play(HIT).at(vec2(3, 0)); }
+    /// fn deep(mut audio: Audio) { audio.play(HIT).at(vec3(3, 1, -8)); audio.play(HIT).at([3.0, 1.0, -8.0]); }
     /// ```
-    pub fn at(self, place: Vec2) -> Self {
-        self.edit(|play| play.at = Some(place))
+    pub fn at(self, place: impl Into<SoundSpot>) -> Self {
+        let (at, at3d) = match place.into().0 {
+            Spot::Flat(at) => (Some(at), None),
+            Spot::Deep(at) => (None, Some(at)),
+        };
+        self.edit(|play| (play.at, play.at3d) = (at, at3d))
     }
 
-    /// How far the sound carries from its place, in world units.
+    /// How much of the sound something solid takes, from 0 for none to 1 for a wall, in place of
+    /// what the level of a 3D scene says. Use it for a door, a crate or anything else the level
+    /// does not know, and `0.0` for a sound that nothing should muffle.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn behind_the_door(mut audio: Audio, at: Vec3) {
+    ///     audio.play(SoundAsset::new("sounds/argue")).at(at).muffled(0.7);
+    /// }
+    /// ```
+    pub fn muffled(self, muffle: f32) -> Self {
+        self.speaker.borrow_mut().queued[self.index].muffled = true;
+        self.edit(|play| play.muffle = share(muffle))
+    }
+
+    /// Let the sound take its time to arrive, as thunder does: 343 metres take a second. At most
+    /// 128 are on their way at once, and they end with their scene.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn thunder(mut audio: Audio, strike: Vec3) {
+    ///     audio.play(SoundAsset::new("sounds/thunder")).at(strike).radius(4000.0).travels();
+    /// }
+    /// ```
+    pub fn travels(self) -> Self {
+        self.speaker.borrow_mut().queued[self.index].travels = true;
+        self
+    }
+
+    /// How far the sound carries from its place, in world units. `f32::INFINITY` keeps its level
+    /// at any distance.
     ///
     /// ```
     /// fn far(mut audio: thrum::Audio) {
@@ -494,13 +579,13 @@ impl PlaySound<'_> {
     }
 
     /// At most `voices` of this sound sound at once: a play asked for while they do is dropped,
-    /// and one asked for once a voice has ended plays.
+    /// and one asked for once a voice has ended plays. A limit of 0 drops every play.
     ///
     /// ```
     /// fn hit(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).limit(4); }
     /// ```
     pub fn limit(self, voices: u16) {
-        self.speaker.borrow_mut().queued[self.index].limit = Some(voices);
+        self.speaker.borrow_mut().queued[self.index].sound.limit = Some(voices);
     }
 }
 
@@ -608,6 +693,22 @@ impl ShownSound<'_> {
         self
     }
 
+    /// How much of the sound something solid takes on this screen, from 0 for none to 1 for a
+    /// wall, in place of what the level of a 3D scene says.
+    ///
+    /// ```
+    /// fn door(sound: &mut thrum::ShownSound, open: bool) { sound.muffled(if open { 0.0 } else { 0.7 }); }
+    /// ```
+    pub fn muffled(&mut self, muffle: f32) -> &mut Self {
+        self.speaker
+            .borrow_mut()
+            .shown
+            .entry(self.entity)
+            .or_default()
+            .muffle = Some(share(muffle));
+        self
+    }
+
     /// Silence the sound on this screen for this picture.
     ///
     /// ```
@@ -632,12 +733,18 @@ pub struct PlayedSound {
     /// fn read(value: &thrum::PlayedSound) -> thrum::SoundAsset { value.sound }
     /// ```
     pub sound: SoundAsset,
-    /// Its place in the world, or `None` for a sound heard as it is.
+    /// Its place in a 2D scene, or `None` for a sound heard as it is.
     ///
     /// ```
     /// fn read(value: &thrum::PlayedSound) -> Option<thrum::Vec2> { value.at }
     /// ```
     pub at: Option<Vec2>,
+    /// Its place in a 3D scene, or `None` for a sound heard as it is.
+    ///
+    /// ```
+    /// fn read(value: &thrum::PlayedSound) -> Option<thrum::Vec3> { value.at3d }
+    /// ```
+    pub at3d: Option<Vec3>,
     /// How far it carries from its place.
     ///
     /// ```
@@ -662,6 +769,38 @@ pub struct PlayedSound {
     /// fn read(value: &thrum::PlayedSound) -> Option<u16> { value.limit }
     /// ```
     pub limit: Option<u16>,
+    /// How much of it something solid takes, from 0 for none to 1 for a wall.
+    ///
+    /// ```
+    /// fn behind_a_wall(value: &thrum::PlayedSound) -> bool { value.muffle > 0.5 }
+    /// ```
+    pub muffle: f32,
+}
+
+impl PlayedSound {
+    fn place(&self) -> Option<[f32; 3]> {
+        let deep = self
+            .at3d
+            .map(|at| [at.x.float(), at.y.float(), at.z.float()]);
+        deep.or_else(|| self.at.map(|at| [at.x.float(), at.y.float(), 0.0]))
+    }
+}
+
+/// A play as a frame function said it.
+#[derive(Clone, Copy)]
+struct Queued {
+    sound: PlayedSound,
+    /// It says its own muffle.
+    muffled: bool,
+    travels: bool,
+}
+
+fn share(value: f32) -> f32 {
+    if value.is_finite() {
+        value.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
 }
 
 /// An entity's sound as a test screen hears it now.
@@ -684,12 +823,24 @@ pub struct SoundingEntity {
     /// fn read(value: &thrum::SoundingEntity) -> thrum::SoundAsset { value.sound }
     /// ```
     pub sound: SoundAsset,
-    /// Where it is heard from, or `None` when it is heard everywhere.
+    /// Where it is heard from in a 2D scene, or `None` when it is heard everywhere.
     ///
     /// ```
     /// fn read(value: &thrum::SoundingEntity) -> Option<thrum::Vec2> { value.at }
     /// ```
     pub at: Option<Vec2>,
+    /// Where it is heard from in a 3D scene, or `None` when it is heard everywhere.
+    ///
+    /// ```
+    /// fn read(value: &thrum::SoundingEntity) -> Option<thrum::Vec3> { value.at3d }
+    /// ```
+    pub at3d: Option<Vec3>,
+    /// How much of it something solid takes, from 0 for none to 1 for a wall.
+    ///
+    /// ```
+    /// fn behind_a_wall(value: &thrum::SoundingEntity) -> bool { value.muffle > 0.5 }
+    /// ```
+    pub muffle: f32,
     /// The volume heard on this screen, after `Shown<Sound>`.
     ///
     /// ```
@@ -736,6 +887,7 @@ pub struct PlayingMusic {
 struct ShownSettings {
     volume: Option<f32>,
     pitch: Option<f32>,
+    muffle: Option<f32>,
 }
 
 /// What the world gives one sounding entity this picture.
@@ -744,16 +896,21 @@ pub(crate) struct EntityVoice {
     pub(crate) sound: SoundAsset,
     pub(crate) volume: f32,
     pub(crate) pitch: f32,
-    pub(crate) place: Option<([f32; 2], f32)>,
+    pub(crate) place: Option<([f32; 3], f32)>,
+    pub(crate) muffle: f32,
     pub(crate) held: bool,
 }
 
-/// The listener and volumes a picture ends with.
-#[derive(Clone, Copy, PartialEq)]
-pub(crate) struct Surroundings {
-    pub(crate) listener: [f32; 2],
-    pub(crate) near: f32,
+/// What a picture's sounds are heard with.
+#[derive(Clone, Copy)]
+pub(crate) struct Surroundings<'a> {
+    pub(crate) place: Place<'a>,
     pub(crate) volumes: [f32; 3],
+    /// The screen's clock, and how far it came since the last picture.
+    pub(crate) seconds: f64,
+    pub(crate) dt: f32,
+    /// A window or page shows the game, so its sound has somewhere to go.
+    pub(crate) hosted: bool,
 }
 
 /// What one picture says should be heard.
@@ -762,17 +919,33 @@ pub(crate) struct Said<'a> {
     pub(crate) plays: &'a [(u64, PlayedSound)],
     pub(crate) entities: &'a BTreeMap<Entity, EntityVoice>,
     pub(crate) music: (MusicAsset, [f32; 4], f32),
-    pub(crate) surroundings: Surroundings,
+    pub(crate) ear: Ear,
+    pub(crate) volumes: [f32; 3],
+    pub(crate) seconds: f64,
 }
 
 /// One screen's sound: what frame functions said this picture and what was heard before.
 #[derive(Default)]
 pub(crate) struct Speaker {
-    queued: Vec<PlayedSound>,
+    queued: Vec<Queued>,
     shown: HashMap<Entity, ShownSettings>,
     said: Vec<(u64, PlayedSound)>,
-    pub(crate) played: Vec<PlayedSound>,
+    /// The plays not yet read, without those that turned out not to be heard.
+    played: Vec<(u64, PlayedSound)>,
+    unheard: Vec<UnheardSound>,
+    /// The plays the mix has not answered.
+    #[cfg(feature = "sound")]
+    unanswered: BTreeMap<u64, SoundAsset>,
+    pub(crate) tally: unheard::Tally,
+    /// Lines about sounds that did not play, for the screen to say.
+    notices: Vec<String>,
+    /// Sounds on their way, with the screen's second they arrive in.
+    travelling: Vec<(f64, Queued)>,
+    takes: HashMap<Location<'static>, usize>,
+    walls: acoustics::Walls,
     entities: BTreeMap<Entity, EntityVoice>,
+    /// The entities' places are in a 3D scene.
+    deep: bool,
     music: Option<PlayingMusic>,
     seed: u64,
     next_event: u64,
@@ -802,9 +975,107 @@ impl Speaker {
         self.shown.clear();
     }
 
+    /// One of `count` takes for a line of code, and not the one it gave last.
+    fn next_take(&mut self, line: &'static Location<'static>, count: usize) -> usize {
+        let last = self.takes.get(line).copied().filter(|&last| last < count);
+        let choices = count - usize::from(last.is_some() && count > 1);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_precision_loss,
+            clippy::cast_sign_loss,
+            reason = "a fraction of a short list"
+        )]
+        let mut take = ((self.next_fraction() * choices as f32) as usize).min(choices - 1);
+        if count > 1 && last.is_some_and(|last| take >= last) {
+            take += 1;
+        }
+        self.takes.insert(*line, take);
+        take
+    }
+
+    /// Take over the mix of the game this one replaces, and what it said and counted.
+    #[cfg(all(
+        feature = "sound",
+        feature = "play",
+        feature = "dev",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn carry_on(&mut self, from: &mut Self) {
+        self.output = from.output.take();
+        self.unanswered = std::mem::take(&mut from.unanswered);
+        self.tally = std::mem::take(&mut from.tally);
+        self.next_event = from.next_event;
+        self.seed = from.seed;
+    }
+
+    /// The scene ended, or the game went back: what was on its way does not arrive.
+    pub(crate) fn drop_travelling(&mut self) {
+        self.travelling.clear();
+    }
+
     /// The sounds started since the last read.
     pub(crate) fn take_played(&mut self) -> Vec<PlayedSound> {
-        std::mem::take(&mut self.played)
+        self.settle();
+        let played = std::mem::take(&mut self.played);
+        played.into_iter().map(|(_, play)| play).collect()
+    }
+
+    #[cfg(all(
+        feature = "dev",
+        feature = "ui",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    pub(crate) fn played(&self) -> impl Iterator<Item = &PlayedSound> {
+        self.played.iter().map(|(_, play)| play)
+    }
+
+    /// The sounds that did not play since the last read.
+    pub(crate) fn take_unheard(&mut self) -> Vec<UnheardSound> {
+        self.settle();
+        std::mem::take(&mut self.unheard)
+    }
+
+    /// The lines to say about sounds that did not play, each once.
+    pub(crate) fn take_notices(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.notices)
+    }
+
+    fn not_heard(&mut self, sound: SoundAsset, why: Unheard) {
+        #[cfg(feature = "sound")]
+        let known = self
+            .output
+            .as_ref()
+            .and_then(|output| output.name(sound.id));
+        #[cfg(not(feature = "sound"))]
+        let known: Option<&str> = None;
+        // A sound read back from the world has only its identity.
+        let name = || known.map_or_else(|| format!("{sound:?}"), str::to_owned);
+        self.notices.extend(self.tally.unheard(sound, why, name));
+        self.unheard.push(UnheardSound { sound, why });
+    }
+
+    /// Hear from the mix which plays started, and take back the ones that did not.
+    pub(crate) fn settle(&mut self) {
+        #[cfg(feature = "sound")]
+        {
+            let Some(output) = &mut self.output else {
+                return;
+            };
+            for (event, why) in output.answers() {
+                let Some(sound) = self.unanswered.remove(&event) else {
+                    continue;
+                };
+                if let Some(why) = why {
+                    self.played.retain(|&(played, _)| played != event);
+                    self.not_heard(sound, why);
+                } else {
+                    self.tally.started += 1;
+                }
+            }
+            if let Some(output) = &mut self.output {
+                self.notices.append(&mut output.notices);
+            }
+        }
     }
 
     pub(crate) fn sounding(&self) -> Vec<SoundingEntity> {
@@ -813,10 +1084,18 @@ impl Speaker {
             .map(|(&entity, voice)| SoundingEntity {
                 entity,
                 sound: voice.sound,
-                at: voice.place.map(|([x, y], _)| Vec2 {
-                    x: Num::from(x),
-                    y: Num::from(y),
-                }),
+                at: voice
+                    .place
+                    .filter(|_| !self.deep)
+                    .map(|([x, y, _], _)| Vec2 {
+                        x: Num::from(x),
+                        y: Num::from(y),
+                    }),
+                at3d: voice
+                    .place
+                    .filter(|_| self.deep)
+                    .map(|([x, y, z], _)| crate::vec3(x, y, z)),
+                muffle: voice.muffle,
                 volume: voice.volume,
                 pitch: voice.pitch,
                 held: voice.held,
@@ -837,48 +1116,20 @@ impl Speaker {
         world: &crate::runtime::State,
         page: &thrum_core::sim::PublicationPage,
         music: &Music,
-        surroundings: Surroundings,
+        around: Surroundings<'_>,
     ) {
-        let held = crate::runtime::State::paused(world);
+        self.settle();
+        self.deep = around.place.level.is_some();
+        self.walls.begin();
+        self.gather_entities(world, page);
         let shown = &self.shown;
-        let mut entities = BTreeMap::new();
-        page.visit2::<crate::data::Stored<Sound>, crate::data::Stored<crate::Transform2d>>(
-            |_, id, sound, at| {
-                let Some(sound) = sound.map(|sound| &sound.0) else {
-                    return;
-                };
-                let entity = Entity(id.0);
-                if world.tree.is_disabled(entity) {
-                    return;
-                }
-                let over = shown.get(&entity).copied().unwrap_or_default();
-                let place = at.filter(|_| sound.placed).map(|at| {
-                    let at = at.0.position;
-                    (
-                        [at.x.float(), at.y.float()],
-                        sound.radius.map_or(HEARD_WITHIN, Num::float),
-                    )
-                });
-                entities.insert(
-                    entity,
-                    EntityVoice {
-                        sound: sound.asset,
-                        volume: over.volume.unwrap_or(sound.volume.float()),
-                        pitch: over.pitch.unwrap_or(sound.pitch.float()),
-                        place,
-                        held,
-                    },
-                );
-            },
-        );
-        self.entities = entities;
+        self.walls
+            .loops(around.place, around.dt, &mut self.entities, |entity| {
+                shown.get(&entity).is_some_and(|over| over.muffle.is_some())
+            });
         let mut said = std::mem::take(&mut self.said);
         said.clear();
-        for play in self.queued.drain(..) {
-            self.next_event += 1;
-            said.push((self.next_event, play));
-            self.played.push(play);
-        }
+        self.gather_plays(around, &mut said);
         let gains = music.gains(music.track.id);
         let count = music.track.layers.len().max(1);
         self.music = Some(PlayingMusic {
@@ -891,24 +1142,139 @@ impl Speaker {
         });
         #[cfg(feature = "sound")]
         if let Some(output) = &mut self.output {
+            self.unanswered
+                .extend(said.iter().map(|&(event, play)| (event, play.sound)));
             output.picture(&Said {
                 plays: &said,
                 entities: &self.entities,
                 music: (music.track, gains, music.fade),
-                surroundings,
+                ear: around.place.ear,
+                volumes: around.volumes,
+                seconds: around.seconds,
             });
         }
-        #[cfg(not(feature = "sound"))]
-        let _ = surroundings;
         self.said = said;
+        self.settle();
+        if around.hosted {
+            // Nobody reads a running game's sounds but a recorder, which reads every picture.
+            self.played.drain(..self.played.len().saturating_sub(KEPT));
+            self.unheard
+                .drain(..self.unheard.len().saturating_sub(KEPT));
+        }
+        #[cfg(feature = "sound")]
+        while self.unanswered.len() > KEPT {
+            self.unanswered.pop_first();
+        }
     }
-}
 
-/// The listener a 2D camera gives: its centre, facing the screen with right to the right.
-pub(crate) fn surroundings(camera: crate::Camera2d, mix: &Mix) -> Surroundings {
-    Surroundings {
-        listener: camera.centre,
-        near: LISTENER_NEAR,
-        volumes: [mix.master, mix.music, mix.effects],
+    /// The voice of each sounding entity.
+    fn gather_entities(
+        &mut self,
+        world: &crate::runtime::State,
+        page: &thrum_core::sim::PublicationPage,
+    ) {
+        use crate::data::Stored;
+        let held = crate::runtime::State::paused(world);
+        let shown = &self.shown;
+        let mut entities = BTreeMap::new();
+        let mut hear =
+            |id: thrum_core::StableId, sound: Option<&Stored<Sound>>, at: Option<[f32; 3]>| {
+                let Some(sound) = sound.map(|sound| &sound.0) else {
+                    return;
+                };
+                let entity = Entity(id.0);
+                if world.tree.is_disabled(entity) {
+                    return;
+                }
+                let over = shown.get(&entity).copied().unwrap_or_default();
+                let place = at.filter(|_| sound.placed).map(|at| {
+                    let radius = sound.radius.map_or(HEARD_WITHIN, Num::float);
+                    let endless = radius >= f32::MAX;
+                    (at, if endless { f32::INFINITY } else { radius })
+                });
+                entities.insert(
+                    entity,
+                    EntityVoice {
+                        sound: sound.asset,
+                        volume: over.volume.unwrap_or(sound.volume.float()),
+                        pitch: over.pitch.unwrap_or(sound.pitch.float()),
+                        place,
+                        muffle: over.muffle.unwrap_or(0.0),
+                        held,
+                    },
+                );
+            };
+        if self.deep {
+            page.visit2::<Stored<Sound>, Stored<crate::Transform3d>>(|_, id, sound, at| {
+                let at = at.map(|at| at.0.position);
+                hear(
+                    id,
+                    sound,
+                    at.map(|at| [at.x.float(), at.y.float(), at.z.float()]),
+                );
+            });
+        } else {
+            page.visit2::<Stored<Sound>, Stored<crate::Transform2d>>(|_, id, sound, at| {
+                let at = at.map(|at| at.0.position);
+                hear(id, sound, at.map(|at| [at.x.float(), at.y.float(), 0.0]));
+            });
+        }
+        self.entities = entities;
+    }
+
+    /// The plays that start in this picture, numbered: those said in it and those that arrive.
+    fn gather_plays(&mut self, around: Surroundings<'_>, said: &mut Vec<(u64, PlayedSound)>) {
+        let now = around.seconds;
+        let mut starting = Vec::new();
+        self.travelling.retain(|&(due, play)| {
+            let arrived = due <= now;
+            if arrived {
+                starting.push((due, play));
+            }
+            !arrived
+        });
+        starting.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut starting: Vec<_> = starting.into_iter().map(|(_, play)| play).collect();
+        for play in std::mem::take(&mut self.queued) {
+            let away = play.sound.place().filter(|_| play.travels);
+            match away.map(|place| around.place.ear.distance(place) / SPEED) {
+                Some(_) if self.travelling.len() == TRAVELLING => {
+                    self.not_heard(play.sound.sound, Unheard::TooMany);
+                }
+                Some(delay) if delay > 0.0 => self.travelling.push((now + delay, play)),
+                _ => starting.push(play),
+            }
+        }
+        for Queued {
+            sound: mut play,
+            muffled,
+            ..
+        } in starting
+        {
+            let place = play.place();
+            // The mix judges a play against this same listener, but only when it next pulls.
+            if place.is_some_and(|place| around.place.ear.distance(place) >= f64::from(play.radius))
+            {
+                self.not_heard(play.sound, Unheard::OutOfRange);
+                continue;
+            }
+            if play.limit == Some(0) {
+                self.not_heard(play.sound, Unheard::TooMany);
+                continue;
+            }
+            #[cfg(feature = "sound")]
+            if around.hosted && self.output.is_none() {
+                self.not_heard(play.sound, Unheard::NoDevice);
+                continue;
+            }
+            if let Some(place) = place
+                && !muffled
+            {
+                play.muffle = self.walls.play(around.place, place);
+            }
+            self.next_event += 1;
+            said.push((self.next_event, play));
+            self.played.push((self.next_event, play));
+        }
     }
 }

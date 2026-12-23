@@ -13,11 +13,11 @@ fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option
     let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
     let turned = Mat3::from_cols(axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1));
     let half = Vec3::from_array(model.size.f32()) * 0.5;
-    let middle = if model.standing { half.y } else { 0.0 };
+    let middle = Vec3::from_array(model.centre().f32());
     let (mut min, mut max) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
     for corner in 0..8 {
         let side = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
-        let local = half * Vec3::new(side(1), side(2), side(4)) + Vec3::Y * middle;
+        let local = half * Vec3::new(side(1), side(2), side(4)) + middle;
         let point = turned * (local * Vec3::from_array(shown.scale));
         let at = view.pixel(
             (point + Vec3::from_array(shown.pose.position)).to_array(),
@@ -59,6 +59,10 @@ impl super::Screen {
                 "solid": shown.model.solid.dev_read(),
                 "size": shown.model.size.dev_read(),
                 "material": look.material(shown.model.material).dev_read(),
+                "clip": shown.played.map(|pose| json!({
+                    "name": pose.to.0.clip.label,
+                    "seconds": pose.to.1,
+                })),
                 "bounds": bounds(view, extent, shown.model, &shown),
             });
         }

@@ -1,0 +1,299 @@
+//! Entities that show a model from the game's assets, as copies the cooked contribution draws.
+//!
+//! The list is written once for each picture, after its frame functions. Only a game whose
+//! catalog has models names the code that draws it: the catalog's own source installs it.
+use std::{cell::RefCell, collections::BTreeSet, sync::OnceLock};
+
+use glam::{Mat4, Vec3};
+use thrum_asset_gpu::{
+    InstanceClip, InstanceLook, InstancePose, InstancedModel, ModelInstance, ModelInstances,
+};
+use thrum_render::extract::SourceTick;
+
+use super::{Source, solids::Solids};
+use crate::{
+    Entity, Model, ModelClip, Num, Pose3d, TestGame,
+    data::Stored,
+    frame::model::{Material, PlayedPose, Solid},
+    game::assets::CatalogModel,
+};
+
+/// How much brighter than white a surface with a glow of one is.
+const GLOW: f32 = 2.5;
+
+type Draw = fn(Vec<InstancedModel>) -> ModelInstances;
+static DRAW: OnceLock<Draw> = OnceLock::new();
+
+/// Have this program draw models. The generated catalog calls it when it has one.
+pub(crate) fn install() {
+    let _first = DRAW.set(ModelInstances::new);
+}
+
+/// The models of a running 3D game.
+pub(in crate::game::play) struct Props {
+    list: ModelInstances,
+    spare: RefCell<Vec<ModelInstance>>,
+    /// The mistakes already told, by asset and clip.
+    told: RefCell<BTreeSet<(u128, u128)>>,
+}
+
+impl Props {
+    /// Prepare a list of the catalog's models, or `None` for a catalog without any.
+    pub(in crate::game::play) fn new(models: &[CatalogModel]) -> Option<Self> {
+        let draw = DRAW.get().filter(|_| !models.is_empty())?;
+        let models = models
+            .iter()
+            .map(|model| InstancedModel {
+                name: model.name.clone(),
+                clips: model.clips.iter().map(|clip| clip.name.clone()).collect(),
+            })
+            .collect();
+        Some(Self {
+            list: draw(models),
+            spare: RefCell::default(),
+            told: RefCell::default(),
+        })
+    }
+
+    /// The list to attach to the cooked contribution.
+    pub(in crate::game::play) fn list(&self) -> ModelInstances {
+        self.list.clone()
+    }
+
+    /// Say once that something cannot be shown, and why.
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        expect(
+            clippy::print_stderr,
+            reason = "report a model a rule chose while the game runs to the tool output"
+        )
+    )]
+    fn tell(&self, asset: u128, clip: u128, error: impl FnOnce() -> crate::Error) {
+        if self.told.borrow_mut().insert((asset, clip)) {
+            let error = error().to_string();
+            #[cfg(not(target_arch = "wasm32"))]
+            eprintln!("{error}");
+            #[cfg(target_arch = "wasm32")]
+            crate::save::browser::warn(&error);
+        }
+    }
+}
+
+/// One copy of an asset in a picture.
+pub(super) struct Shown<'a> {
+    pub(super) model: &'a Model,
+    pub(super) material: Material,
+    pub(super) pose: Pose3d,
+    /// The scale on each of the model's own axes, the pose's included.
+    pub(super) scale: [f32; 3],
+    pub(super) played: Option<PlayedPose>,
+    pub(super) key: u64,
+    pub(super) life: u64,
+}
+
+/// Where a model's own file coordinates are in the world.
+fn transform(shown: &Shown<'_>, file: &CatalogModel, own: crate::ModelAsset) -> Mat4 {
+    let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
+    let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
+    let by = Vec3::from_array(shown.model.stretch(own).f32()) * Vec3::from_array(shown.scale);
+    let mut origin = Vec3::from_array(shown.pose.position);
+    if shown.model.standing {
+        // The box is the file's as it was last cooked, so an edited model still stands.
+        let [low, high] = [file.low, file.high].map(Vec3::from_array);
+        let foot = ((low + high) * 0.5).with_y(low.y) * by;
+        origin -= axes[0] * foot.x + axes[1] * foot.y + axes[2] * foot.z;
+    }
+    Mat4::from_cols(
+        (axes[0] * by.x).extend(0.0),
+        (axes[1] * by.y).extend(0.0),
+        (axes[2] * by.z).extend(0.0),
+        origin.extend(1.0),
+    )
+}
+
+fn look(material: Material) -> InstanceLook {
+    let [r, g, b, _] = material.color.0.map(Num::float);
+    if material.own {
+        return InstanceLook::Own([r, g, b].map(|channel| channel.max(0.0)));
+    }
+    let shine = material.glow.float() * GLOW;
+    InstanceLook::Painted {
+        colour: [r, g, b].map(|channel| channel.clamp(0.0, 1.0)),
+        roughness: material.roughness.float().clamp(0.0, 1.0),
+        metalness: f32::from(u8::from(material.metal)),
+        glow: [r * shine, g * shine, b * shine],
+    }
+}
+
+impl Props {
+    /// Add one copy to a picture's list, if the model is an asset.
+    pub(super) fn add(
+        &self,
+        into: &mut Vec<ModelInstance>,
+        models: &[CatalogModel],
+        shown: &Shown<'_>,
+    ) {
+        let Solid::Asset(asset) = shown.model.solid else {
+            return;
+        };
+        let id = asset.name.id;
+        let Some(index) = models.iter().position(|model| model.id == id) else {
+            self.tell(id, 0, || {
+                crate::game::assets::missing_model("a rule", asset)
+            });
+            return;
+        };
+        let file = &models[index];
+        let transform = transform(shown, file, asset);
+        let volume = transform.determinant();
+        if !(transform.is_finite() && volume.is_finite() && volume.abs() > 1e-18) {
+            return;
+        }
+        let clip = |(clip, seconds, looping): (ModelClip, f32, bool)| {
+            let found = file.clips.iter().position(|own| own.id == clip.clip.id);
+            if found.is_none() {
+                self.tell(id, clip.clip.id, || {
+                    crate::game::assets::missing_model_clip("a rule", asset, clip)
+                });
+            }
+            found.map(|clip| InstanceClip {
+                clip,
+                seconds,
+                looping,
+            })
+        };
+        let pose = shown.played.and_then(|played| {
+            Some(InstancePose {
+                to: clip(played.to)?,
+                from: played.from.and_then(clip),
+                blend: played.blend,
+            })
+        });
+        into.push(ModelInstance {
+            model: index,
+            key: shown.key,
+            life: shown.life,
+            transform: transform.to_cols_array_2d(),
+            look: look(shown.material),
+            pose,
+            casts_shadows: true,
+        });
+    }
+
+    /// Write the list of one picture.
+    fn show(
+        &self,
+        models: &[CatalogModel],
+        solids: &Solids,
+        game: &TestGame,
+        source: SourceTick,
+        alpha: f32,
+    ) {
+        let Some(page) = game
+            .runtime
+            .latest()
+            .filter(|page| page.id().tick == source.tick && page.timeline() == source.timeline)
+        else {
+            return;
+        };
+        let looks = game.screen.looks.borrow();
+        let mut list = self.spare.take();
+        page.visit(|handle, _| {
+            let (Some(id), Some(model)) = (
+                page.stable_id(handle.slot),
+                page.component::<Stored<Model>>(handle),
+            ) else {
+                return;
+            };
+            if !matches!(model.0.solid, Solid::Asset(_)) {
+                return;
+            }
+            let entity = Entity(id.0);
+            let Some(shown) = game
+                .shown_model(&page, &looks.models, entity, alpha)
+                .filter(|shown| !shown.hidden)
+            else {
+                return;
+            };
+            let own = shown.model.material;
+            let material = looks
+                .models
+                .get(entity)
+                .map_or(own, |dressing| dressing.material(own));
+            let shown = Shown {
+                model: &shown.model,
+                material,
+                pose: shown.pose,
+                scale: shown.scale,
+                played: shown.played,
+                key: u64::from(handle.slot),
+                life: solids.life(handle),
+            };
+            self.add(&mut list, models, &shown);
+        });
+        self.spare.replace(self.list.show(list));
+    }
+}
+
+impl Source {
+    /// Show the picture's models.
+    pub(super) fn show_props(&self, source: SourceTick, alpha: f32) {
+        if let (Some(props), Some(solids)) = (&self.assets.props, &self.solids) {
+            let models = &self.assets.catalog.models;
+            props.show(models, solids, &self.game.borrow_mut(), source, alpha);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Color, ModelAsset, Transform3d};
+
+    const CART: ModelAsset = ModelAsset::new("cart", [0.0, 1.0, 0.0], [2.0, 2.0, 4.0]);
+
+    fn cart() -> CatalogModel {
+        CatalogModel::new("cart".into(), [0.0, 1.0, 0.0], [2.0, 2.0, 4.0], Vec::new())
+    }
+
+    fn at(model: Model, point: Vec3) -> Vec3 {
+        let pose = Transform3d::at(5, 0, 0).turned_y(crate::Angle::degrees(90));
+        let shown = Shown {
+            model: &model,
+            material: model.material,
+            pose: Pose3d::sample(pose, None, 1.0, false, false),
+            scale: [1.0; 3],
+            played: None,
+            key: 0,
+            life: 1,
+        };
+        transform(&shown, &cart(), CART).transform_point3(point)
+    }
+
+    #[test]
+    fn a_model_keeps_its_files_origin_or_stands_on_the_middle_of_its_foot() {
+        let near = |got: Vec3, want: [f32; 3]| {
+            assert!(got.distance(want.into()) < 1e-5, "{got} is not {want:?}");
+        };
+        let model = Model::new(CART);
+        near(at(model, Vec3::ZERO), [5.0, 0.0, 0.0]);
+        near(at(model, Vec3::X), [5.0, 0.0, -1.0]);
+        let foot = Vec3::new(1.0, 1.0, 2.0);
+        near(at(model.standing(), foot), [5.0, 0.0, 0.0]);
+        let tall = model.standing().height(3);
+        near(at(tall, foot), [5.0, 0.0, 0.0]);
+        near(at(tall, foot + Vec3::Y), [5.0, 3.0, 0.0]);
+        near(at(tall, foot + Vec3::Z), [8.0, 0.0, 0.0]);
+        let wide = model.size(6, 1, 4);
+        near(at(wide, Vec3::X), [5.0, 0.0, -3.0]);
+    }
+
+    #[test]
+    fn a_tint_keeps_the_files_materials_and_a_material_paints_over_them() {
+        assert_eq!(look(Model::new(CART).material), InstanceLook::Own([1.0; 3]));
+        let InstanceLook::Painted { glow, .. } = look(Material::glowing(Color::WHITE)) else {
+            panic!("painted");
+        };
+        assert_eq!(glow, [GLOW; 3]);
+    }
+}

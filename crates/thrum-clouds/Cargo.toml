@@ -27,46 +27,7 @@ thrum-render = { path = "../thrum-render", features = ["creation-counters"] }
 pollster = "=1.0.1"
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-[[test]]
-name = "placed_gpu"
-path = "tests/placed_gpu.rs"
-
-[[test]]
-name = "placed_shadow_only_gpu"
-path = "tests/placed_shadow_only_gpu.rs"
-
-[[test]]
-name = "placed_shade_gpu"
-path = "tests/placed_shade_gpu.rs"
-
-[[test]]
-name = "weather_range_gpu"
-path = "tests/weather_range_gpu.rs"
-
-# CLOUDS WP8.9 names this feature-gated capability inventory.
-[[test]]
-name = "capabilities_gpu"
-path = "tests/capabilities_gpu.rs"
-required-features = ["thrum-render/creation-counters"]
-
-[[test]]
-name = "ground_map_gpu"
-path = "tests/ground_map_gpu.rs"
-
-[[test]]
-name = "ground_band_gpu"
-path = "tests/ground_band_gpu.rs"
-
-[[test]]
-name = "medium_coefficients_gpu"
-path = "tests/medium_coefficients_gpu.rs"
-
-[[test]]
-name = "trace_depth_gpu"
-path = "tests/trace_depth_gpu.rs"

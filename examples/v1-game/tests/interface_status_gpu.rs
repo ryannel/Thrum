@@ -1,13 +1,7 @@
 //! Compare the real Metal interface stage with an independent nine-slice and bar compositor.
 
-#[expect(
-    dead_code,
-    reason = "reuse the small inline world from the sheet publication check"
-)]
-mod sprite_sheet_fixture;
-mod status_metal;
-
-use status_metal as metal;
+use crate::sprite_sheet_fixture;
+use crate::status_metal as metal;
 use v1_game::interface_status as status;
 
 use std::{sync::Arc, time::Duration};

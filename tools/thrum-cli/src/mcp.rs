@@ -21,7 +21,7 @@ use crate::{
     tools_page::Bridge,
 };
 
-mod arguments;
+pub(crate) mod arguments;
 mod experiment;
 pub(crate) use experiment::motion;
 pub(crate) mod schemas;
@@ -275,13 +275,10 @@ impl<'a> Session<'a> {
             .with("nearest", near)
             .into());
         };
-        // Some clients send null for an argument they leave out.
-        if let Some(fields) = arguments.as_object_mut() {
-            let shapes = &tool.input_schema["properties"];
-            fields.retain(|name, value| {
-                !value.is_null() || !shapes[name.as_str()]["type"].is_string()
-            });
+        if arguments.is_null() {
+            arguments = json!({});
         }
+        arguments::drop_nulls(&tool.input_schema, &mut arguments);
         arguments::check(name, tool, &arguments)?;
         match tool.run {
             McpRun::Builtin => self.call(name, arguments),
@@ -290,7 +287,7 @@ impl<'a> Session<'a> {
                     directory: self.game,
                     environment: self.environment,
                 };
-                handler(&context, &arguments).map_err(Into::into)
+                handler(&context, &arguments)
             }
         }
     }
@@ -342,15 +339,17 @@ impl<'a> Session<'a> {
                 } else {
                     near
                 };
-                return Err(Refusal::new(
-                    "unknown-name",
+                let told = if near.is_empty() {
+                    format!("this game has no {section}")
+                } else {
                     format!(
                         "this game has no `{name}` among its {section}. The nearest are {}",
                         near.join(", ")
-                    ),
-                )
-                .with("nearest", near)
-                .into());
+                    )
+                };
+                return Err(Refusal::new("unknown-name", told)
+                    .with("nearest", near)
+                    .into());
             }
             rows = kept.into();
         }
@@ -405,6 +404,7 @@ impl<'a> Session<'a> {
                 return Ok(json!({"stopped": stopped}));
             }
             "check" => return Ok(self.check()),
+            "settings" if input["operation"] == "set" => return self.set_setting(input),
             "catalog" => return self.catalog(&input),
             "docs" => return self.docs(&input),
             "describe" => {
@@ -442,7 +442,6 @@ impl<'a> Session<'a> {
                 _,
             ) => name,
             ("settings", "list" | "") => "settings",
-            ("settings", "set") => "set_setting",
             ("time", "pause") => "pause",
             ("time", "resume") => "resume",
             ("time", "step") => "step",
@@ -459,6 +458,22 @@ impl<'a> Session<'a> {
             _ => return Err(format!("unknown operation for {name}").into()),
         };
         self.wire(request, input)
+    }
+
+    /// Set a setting and answer with the value it then holds, which its range may have changed.
+    fn set_setting(&mut self, input: Value) -> Result<Value> {
+        let key = input["key"].clone();
+        let mut reply = self.wire("set_setting", input)?;
+        if reply.get("error").is_none() {
+            let settings = self.wire("settings", json!({}))?;
+            let mut rows = settings["result"]["controls"]
+                .as_array()
+                .into_iter()
+                .flatten();
+            let value = rows.find(|row| row["key"] == key).map(|row| &row["value"]);
+            reply["result"] = json!({"key": key, "value": value});
+        }
+        Ok(reply)
     }
 
     /// Start, stop or read frame costs.
@@ -810,6 +825,9 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(["--thrum-dev-session".into(), target.into()]);
+            command
+                .game_args
+                .extend(self.environment.sound_tap.iter().cloned());
             if let Some(slots) = &self.slots {
                 command
                     .game_args

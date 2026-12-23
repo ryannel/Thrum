@@ -1,10 +1,6 @@
 //! Reuse of prepared paints across the real host's frame and device transitions.
 
-#[expect(
-    dead_code,
-    reason = "individual proof binaries select different fixture helpers"
-)]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 use std::{sync::atomic::AtomicBool, time::Duration};

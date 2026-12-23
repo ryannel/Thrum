@@ -3,9 +3,6 @@ use std::io::Write;
 use thrum_core::profile::{Number as N, Vector};
 use thrum_sim2d::{Circle, CircleIndex, Shape};
 
-#[global_allocator]
-static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
-
 fn measured(name: &str, mut run: impl FnMut()) {
     run();
     let ((), counted) = thrum_test_support::allocations::count(run);

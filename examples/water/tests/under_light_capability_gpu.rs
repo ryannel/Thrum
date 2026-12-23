@@ -1,6 +1,6 @@
 //! Change admitted light budgets while the ordinary Metal scene is running.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn live_light_knobs_use_the_prepared_pipelines() {

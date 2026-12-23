@@ -30,7 +30,8 @@ impl TestGame {
             Err(error) => {
                 let kept = file.keep_aside();
                 self.storage.notices.push(format!(
-                    "T0315: controls: this game cannot read what is kept, so it uses its own: {error}. It is kept as {kept} when a control is next changed."
+                    "T0315: controls: this game cannot read what is kept, so it uses its own: {}. It is kept as {kept} when a control is next changed.",
+                    error.why()
                 ));
             }
         }

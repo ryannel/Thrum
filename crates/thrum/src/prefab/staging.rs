@@ -2,7 +2,12 @@ use std::{any::Any, collections::HashMap, sync::Mutex};
 
 use thrum_core::sim::{EntityWriter, RegisteredWorldError};
 
-use crate::{Component, Data, Entity, Error, Result, data::Stored, rule::access::Column};
+use crate::{
+    Component, Data, Entity, Error, Result,
+    data::Stored,
+    physics::{Hooks, bodies},
+    rule::access::Column,
+};
 
 use super::{Field, FieldTweak, PlacementEdits, Prepared, SpawnPatches};
 
@@ -76,9 +81,20 @@ pub(crate) struct Staging {
     columns: Vec<Box<dyn StagedColumn>>,
     touched: Vec<usize>,
     used: Vec<bool>,
+    /// The game's kinds of rigid body, which a spawn shapes.
+    pub(crate) bodies: [Option<&'static Hooks>; 2],
 }
 
 impl Staging {
+    /// For a game with no prefabs, whose spawns carry every value themselves.
+    pub(crate) fn unused(columns: &[Column]) -> Self {
+        let mut found = bodies(columns);
+        Self {
+            bodies: [found.next(), found.next()],
+            ..Self::default()
+        }
+    }
+
     pub(crate) fn new(columns: &[Column], capacity: usize) -> Self {
         Self {
             by_type: columns
@@ -92,6 +108,7 @@ impl Staging {
                 .collect(),
             touched: Vec::with_capacity(columns.len()),
             used: vec![false; columns.len()],
+            ..Self::unused(columns)
         }
     }
 

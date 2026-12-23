@@ -117,7 +117,7 @@ pub use crate::apple_tile::{
 pub use native_witness::{NativeWitness, NativeWitnessReport};
 pub use readback::{CaptureSource, PixelReadback};
 pub use temporal::TEMPORAL_WITNESS_JSON;
-pub use view::Reconstruction;
+pub use view::{JITTER_FRAMES, Reconstruction};
 
 pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
@@ -348,6 +348,70 @@ impl SyntheticScene {
             applied: None,
             pictured: Vec::new(),
         }
+    }
+
+    /// A scene for a game whose rows say everything: `slots` places that start
+    /// empty, the material table, and the meshes a row chooses among. A row
+    /// that names no mesh draws the first one.
+    ///
+    /// ```
+    /// use thrum_render::abi::MaterialRecord;
+    /// use thrum_render::synthetic::{SyntheticMesh, SyntheticScene, SyntheticVertex};
+    /// use thrum_render::synthetic::mesh_rows::MeshRows;
+    ///
+    /// let triangle = SyntheticMesh {
+    ///     vertices: [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    ///         .map(|position| SyntheticVertex {
+    ///             position,
+    ///             normal: [0.0, 0.0, 1.0],
+    ///             uv: [0.0; 2],
+    ///             tangent: [1.0, 0.0, 0.0, 1.0],
+    ///         })
+    ///         .to_vec(),
+    ///     indices: vec![0, 1, 2],
+    /// };
+    /// // Room for 500 things, 8 more meshes and 32 more materials. Keep a clone
+    /// // of `meshes` to add to while the scene runs.
+    /// let meshes = MeshRows::new(vec![triangle]).with_spare_meshes(8);
+    /// let mut scene = SyntheticScene::for_rows(500, vec![MaterialRecord::default()], &meshes)?;
+    /// scene.reserve_materials(32);
+    /// scene.sun_shadows = true;
+    /// assert!(scene.instances.iter().all(|slot| !slot.is_active()));
+    /// # Ok::<(), thrum_render::error::RenderError>(())
+    /// ```
+    ///
+    /// # Errors
+    /// Refuses zero slots or more than one million.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::arc_with_non_send_sync,
+            reason = "the browser device is not Send; the browser host is single-threaded"
+        )
+    )]
+    pub fn for_rows(
+        slots: u32,
+        materials: Vec<MaterialRecord>,
+        meshes: &mesh_rows::MeshRows,
+    ) -> Result<Self, RenderError> {
+        let mut scene = Self::grid(slots)?;
+        for (slot, instance) in (0..).zip(&mut scene.instances) {
+            *instance = InstanceRecord::identity(slot, 0);
+            instance.deactivate();
+        }
+        scene.materials = materials;
+        let authored = meshes.authored();
+        let first = if authored.is_empty() {
+            SyntheticMeshChoice::Cube
+        } else {
+            SyntheticMeshChoice::Mesh(0)
+        };
+        scene.meshes = Some(Arc::new(SyntheticMeshes {
+            meshes: authored,
+            slots: vec![first; scene.instances.len()],
+            updates: Some(meshes.clone()),
+        }));
+        Ok(scene)
     }
 
     /// Generate a bounded regular grid. Instance IDs remain stable; one draw

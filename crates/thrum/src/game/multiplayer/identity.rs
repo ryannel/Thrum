@@ -16,6 +16,7 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
         thrum_core::SIMULATION_BUILD,
         thrum_sim2d::SIMULATION_BUILD,
         thrum_sim3d::SIMULATION_BUILD,
+        thrum_dynamics3d::SIMULATION_BUILD,
         thrum_network::SIMULATION_BUILD,
         thrum_derive::simulation_build!(),
     ] {

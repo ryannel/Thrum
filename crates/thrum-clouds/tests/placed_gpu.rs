@@ -1,7 +1,7 @@
 //! Exercise stack isolation on the actual read-only resident texture.
 
 #[cfg(target_os = "macos")]
-mod scene_fixture;
+use crate::scene_fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn cooked_slabs_stay_isolated_at_every_readable_mip() {

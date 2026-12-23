@@ -184,8 +184,8 @@ impl RulesModule {
                 "Register the function by name.",
             ));
         }
-        // The rigid-body step is a rule of the SDK's own, admitted by name.
-        if name == crate::physics::STEP_NAME {
+        // The rigid-body steps are rules of the SDK's own, admitted by name.
+        if crate::physics::is_step(name) {
             return Ok(());
         }
         if name

@@ -33,7 +33,7 @@ use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
 mod model;
 mod placement;
 
-pub(crate) use model::ResidentModel;
+pub(crate) use model::{ResidentMaterial, ResidentModel};
 use placement::{DetailUpload, OpenedLook, OpenedPlacement};
 
 /// Product bytes from a mapped store or a fetched generation.
@@ -75,6 +75,17 @@ impl<'a> Source<'a> {
 #[cfg(not(target_arch = "wasm32"))]
 fn store_manifest(store: &AssetStore, head: &Head) -> Result<Manifest, String> {
     store.load_manifest(head).map_err(|error| error.to_string())
+}
+
+impl GpuMesh {
+    /// The attributes a draw reads: a model wearing its `own` materials may use texture coordinates
+    /// that textures named by a caller do not.
+    pub(crate) fn attributes_for(&self, own: bool) -> &wgpu::Buffer {
+        match &self.material_attributes {
+            Some(attributes) if own => attributes,
+            _ => &self.attributes,
+        }
+    }
 }
 
 /// A mesh resident on the GPU, with one indexed draw per meshlet.
@@ -1327,7 +1338,11 @@ impl Loader {
                 .and_then(|table| {
                     self.open_model(
                         source,
-                        &geometry.mesh,
+                        // A moving model's skin shares the maps of its still mesh.
+                        geometry
+                            .mesh
+                            .strip_suffix("#skin")
+                            .unwrap_or(&geometry.mesh),
                         &table,
                         skin.submeshes(),
                         [skin.indices().len(), 0],

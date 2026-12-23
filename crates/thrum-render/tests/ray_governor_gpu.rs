@@ -2,9 +2,9 @@
 //! allocating pipelines or resources, keep view and unaffected ray histories,
 //! and skip disabled ray passes on Metal.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod support;
+use crate::support;
 
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {

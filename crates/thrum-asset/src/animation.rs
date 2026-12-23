@@ -122,7 +122,7 @@ pub struct Joint {
 
 /// Vertex and its four normalized influences, in one GPU-ready record.
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
 pub struct SkinVertex {
     /// Bind position.
     pub position: [f32; 3],

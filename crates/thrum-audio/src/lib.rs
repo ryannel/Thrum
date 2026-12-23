@@ -21,7 +21,7 @@ mod module;
 mod web;
 
 pub use buses::{Bus, Buses, Ducking};
-pub use handle::Handle;
+pub use handle::{Handle, music_layer_names};
 pub use mix::Mix;
 pub use spatial::{
     DEFAULT_FORWARD, HEADPHONE_HISTORY_FRAMES, HEADPHONE_TAPS_PER_EAR, HeadphoneFallback,

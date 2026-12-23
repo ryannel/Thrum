@@ -73,6 +73,7 @@ command that built the game.
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
+| T0218 | A frame function takes `Screen<Acoustics>` in a scene that does not say its acoustics. | Add `scene.acoustics(Acoustics::open())` to the scene ([sound](sound.md)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -84,12 +85,13 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
-| T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
-| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0250 | A scene's rules name `physics::step` or `physics3d::step` twice. | Name the step once ([bodies](bodies.md)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number. The message names the entity. | Correct the rule that moved it last, and despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
 
 ### While rules run: T03 and T04
 
@@ -141,10 +143,11 @@ command that built the game.
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
-| T0614 | A sprite names an asset the cooked store lacks. | Add the art under `assets/` and run the game ([sprites](sprites.md)). |
+| T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
+| T0619 | A model under `assets/` cannot be read, or two files share one name. | Export it again as a `.glb` with triangles and no mesh compression, or rename one ([models](models.md)). |
 
 ### Matches: T08
 
@@ -159,7 +162,7 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
+| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
 | T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
@@ -186,6 +189,10 @@ with the reason and `error_code`. The tools of `thrum mcp` refuse in
 | 2 | The command line was not understood, so nothing ran. |
 | 3 | This folder holds no game that this tool can use, or no game is running here. |
 | 4 | A program, SDK target or device that the command needs is not installed. |
+
+A code says the same thing from every command, and settles the exit code. The one
+exception is `trace`, which exits 2 with a T09 code when its own command line
+cannot be asked of any recording.
 
 An `error_code` is a T code from this chapter, a compiler or lint code such as
 `E0425`, or one of the tool's own:

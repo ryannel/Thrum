@@ -11,7 +11,7 @@ The page pauses its world while hidden. If the graphics device is lost, **Recove
 rebuilds its GPU resources while retaining the scene, controls and clock.
 `node scripts/check_water_browser.mjs --case first-frame` compares the submitted sea fields
 with the f64 model; `--case frames` also covers interpolation, repeats, visibility, a hitch
-and device replacement. Run either under the orchestrate script's Chrome lock.
+and device replacement. Run either under `python3 scripts/device_lock.py chrome --`.
 The `fixed` and `realtime` cases save submitted 2560×1440 images and source/time records;
 their page callback intervals describe the page clock, not physical display cadence.
 `THRUM_WATER_OUTPUT` selects a new scratch folder under `tmp/waters-M3/`.
@@ -28,7 +28,7 @@ committed assets. The water example's original cellular foam rank texture is gen
 For submitted Metal evidence, build the proof driver before taking the GPU lock:
 
 ```sh
-cargo test --release --locked --offline -p water-scene --test proof_gpu --no-run
+cargo test --release --locked --offline -p water-scene --test it --no-run
 ```
 
 Under `python3 scripts/device_lock.py gpu --`, run `python3 scripts/capture_water.py --capture-only --mode fixed --output
@@ -415,7 +415,7 @@ a separate witness.
 To check the submerged sea-mouth strip in the connected island, set
 `THRUM_WATER_PROOF=connected-shore-depth`, `THRUM_WATER_OUTPUT` to an output
 folder, and `THRUM_ASSET_STORE` to the cooked store. Run
-`cargo test --locked --offline --release -p water-scene --test proof_gpu`
+`cargo test --locked --offline --release -p water-scene --test it proof_gpu::`
 under the GPU lock. The MetalFX proof compares reverse-Z at six matching
 pixels in the wet and terrain-only submissions.
 

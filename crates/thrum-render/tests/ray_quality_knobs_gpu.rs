@@ -1,9 +1,9 @@
 //! Ray-tracing quality knobs are discoverable, declare and honour their
 //! history invalidation, and never allocate pipelines or resources when tuned.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod support;
+use crate::support;
 
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {

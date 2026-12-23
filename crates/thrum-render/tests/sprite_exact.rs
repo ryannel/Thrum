@@ -1,13 +1,6 @@
 //! Submitted SDR equality over odd/even extents, clips and whole texel scales.
 
-#[expect(
-    dead_code,
-    reason = "each sprite proof uses a subset of the shared host fixture"
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-}
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 
 use thrum_render::{
     sprite::{SpriteRect, SpriteRow},

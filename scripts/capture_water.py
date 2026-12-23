@@ -25,7 +25,7 @@ def main():
     env = dict(os.environ, THRUM_WATER_PROOF=args.mode, THRUM_WATER_OUTPUT=str(output))
     env['THRUM_WATER_COMMIT'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
     if not args.package_only:
-        subprocess.run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'proof_gpu'], cwd=ROOT, env=env, check=True)
+        subprocess.run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'it', 'proof_gpu::'], cwd=ROOT, env=env, check=True)
     if args.capture_only:
         print(f'Captured {args.mode} submitted sources at {output}; package outside the GPU lock')
         return

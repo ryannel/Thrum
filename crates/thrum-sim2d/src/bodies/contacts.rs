@@ -90,6 +90,16 @@ impl Contacts {
             .filter(|pair| pair.touching)
             .map(|pair| (pair.a, pair.b))
     }
+    /// How many points each touching pair rests on and the normal impulse on them, in the
+    /// same order as [`Self::touching_pairs`].
+    pub fn touching_loads(&self) -> impl Iterator<Item = (usize, N)> + '_ {
+        let touching = self.pairs.iter().filter(|pair| pair.touching);
+        touching.map(|pair| {
+            let kept = pair.kept();
+            let load = |sum, point: &KeptPoint| sum + point.normal_impulse;
+            (kept.len(), kept.iter().fold(N::ZERO, load))
+        })
+    }
 }
 
 impl StateEncode for Contacts {

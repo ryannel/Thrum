@@ -1,6 +1,6 @@
 //! Stored-format comparison against the ordinary main draw at the requested
 //! camera, extent and Sun profile. Both see Sun, sky light and a local lamp.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     atmosphere::AtmosphereFrame,

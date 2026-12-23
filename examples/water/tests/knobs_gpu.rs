@@ -3,7 +3,7 @@
 use thrum_render::contribution::QualityInvalidation::{Age, EffectHistory, None as NoHistory};
 
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 /// Display cadences and the reduced mesh leave every body answer as it was. A helper of the
 /// preset change case, which runs it on the same portable device profile. Another profile would

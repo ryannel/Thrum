@@ -190,6 +190,7 @@ impl LiveRows {
         }
     }
     pub(in crate::synthetic) fn new(updates: MeshRows, arena: &mut MeshArena) -> Self {
+        updates.fix_places(arena.selected_count());
         let (vertices, indices, limits) = arena.extents();
         Self {
             current: arena.take_geometry(),
@@ -241,10 +242,14 @@ impl LiveRows {
 
     fn allocate(
         &mut self,
+        arena: &MeshArena,
         index: usize,
         geometry: MeshRowGeometry,
     ) -> Result<Replacement, MeshRowError> {
         let id = MeshId::selected(index)?;
+        if arena.row(id).is_none() {
+            return Err(MeshRowError::UnknownMesh);
+        }
         let vertex_count =
             u32::try_from(geometry.mesh.vertices.len()).map_err(|_| MeshRowError::Capacity)?;
         let index_count =
@@ -288,14 +293,10 @@ impl LiveRows {
             {
                 continue;
             }
-            let reason = match self.allocate(*index, geometry.clone()) {
-                Ok(row) if arena.row(row.id).is_some() => {
+            let reason = match self.allocate(arena, *index, geometry.clone()) {
+                Ok(row) => {
                     self.rows.push(row);
                     continue;
-                }
-                Ok(row) => {
-                    self.retire(row.row);
-                    MeshRowError::UnknownMesh
                 }
                 Err(error) => error,
             };
@@ -338,7 +339,9 @@ impl LiveRows {
         let first = state.current.len();
         for place in self.additions.rows.len()..state.added.len() {
             let added = &mut state.added[place];
-            let row = self.allocate(first + place, added.geometry.clone()).ok();
+            let row = self
+                .allocate(arena, first + place, added.geometry.clone())
+                .ok();
             added.refused = row.is_none();
             self.additions.rows.push_back(row);
         }
@@ -494,6 +497,7 @@ impl LiveRows {
                 }
             }
             for (index, geometry) in changes {
+                state.refused.retain(|&row| row != index);
                 state.current[index] = Arc::clone(&geometry.mesh);
                 self.current[index] = Arc::clone(&geometry.mesh);
             }

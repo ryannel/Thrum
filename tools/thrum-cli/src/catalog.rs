@@ -39,7 +39,7 @@ pub(crate) struct Assets {
     cook_at_start: bool,
     legacy_store: Option<PathBuf>,
     inventory: String,
-    /// Every catalog product: grouped sheet products, sounds and music.
+    /// Every catalog product: grouped sheet products, sounds, music and models.
     sheets: Vec<String>,
     /// Packed sprite-sheet groups, one per scene slot.
     sheet_groups: Vec<SheetGroup>,
@@ -98,6 +98,7 @@ impl Assets {
             if !report.failed.is_empty() {
                 return Err(format!("asset cook refused: {:?}", report.failed).into());
             }
+            tell_notes(&report)?;
             if wait_for_store {
                 assets.held = Some(Arc::new(std::sync::Mutex::new(Some(cooker))));
             }
@@ -146,18 +147,21 @@ impl Assets {
         let sources = files(&root)?;
         let has_shader = sources.iter().any(|path| is_shader(path));
         let has_effects = sources.iter().any(|path| is_effect(path));
-        let has_sheets = sources.iter().any(|path| {
-            path.file_name()
-                .and_then(OsStr::to_str)
-                .is_some_and(|name| {
-                    name.ends_with(".sheet.ron")
-                        || name.ends_with(".music.ron")
-                        || Path::new(name).extension().is_some_and(|extension| {
-                            extension.eq_ignore_ascii_case("wav")
-                                || extension.eq_ignore_ascii_case("ogg")
-                        })
-                })
-        });
+        let has_models = sources.iter().any(|path| is_model(path));
+        // Whether anything here is cooked into the store.
+        let has_sheets = has_models
+            || sources.iter().any(|path| {
+                path.file_name()
+                    .and_then(OsStr::to_str)
+                    .is_some_and(|name| {
+                        name.ends_with(".sheet.ron")
+                            || name.ends_with(".music.ron")
+                            || Path::new(name).extension().is_some_and(|extension| {
+                                extension.eq_ignore_ascii_case("wav")
+                                    || extension.eq_ignore_ascii_case("ogg")
+                            })
+                    })
+            });
         if !has_sheets
             && !has_shader
             && !has_effects
@@ -224,10 +228,11 @@ impl Assets {
                     .as_str()
                     .or_else(|| record["sheet"].as_str())
             } else {
-                ["sound", "music"]
+                ["sound", "music", "model"]
                     .into_iter()
                     .find_map(|kind| record[kind].as_str())
             };
+            sheets.extend(rig_products(record));
             if let Some(name) = product
                 && !sheets.iter().any(|existing| existing == name)
             {
@@ -480,6 +485,7 @@ impl Assets {
                             let _reported = report.failed.iter().try_for_each(|(asset, error)| {
                                 writeln!(io::stderr().lock(), "{asset}: {error}")
                             });
+                            let _reported = tell_notes(report);
                         }
                         Err(error) => {
                             let _reported = writeln!(io::stderr().lock(), "{error}");
@@ -580,6 +586,40 @@ fn inventory(root: &Path, json_mode: bool) -> crate::Result<Value> {
         }
     }
     Ok(document)
+}
+
+/// What a cook left out of a picture or sound, once for each file it cooked.
+fn tell_notes(report: &thrum_cook::CookReport) -> io::Result<()> {
+    let mut told = io::stderr().lock();
+    report
+        .notes
+        .iter()
+        .try_for_each(|(asset, note)| writeln!(told, "{asset}: {note}"))
+}
+
+/// The products that move a model with clips, beside the one that shows it at rest.
+fn rig_products(record: &Value) -> Vec<String> {
+    let (Some(model), Some(clips)) = (record["model"].as_str(), record["clips"].as_array()) else {
+        return Vec::new();
+    };
+    if clips.is_empty() {
+        return Vec::new();
+    }
+    ["skeleton", "skin"]
+        .into_iter()
+        .map(str::to_owned)
+        .chain(
+            clips
+                .iter()
+                .filter_map(|clip| Some(format!("clip.{}", clip["name"].as_str()?))),
+        )
+        .map(|part| format!("{model}#{part}"))
+        .collect()
+}
+
+/// Whether a file is a model the catalog lists.
+pub(crate) fn is_model(path: &Path) -> bool {
+    thrum_cook::is_sdk_model(path)
 }
 
 pub(crate) fn is_shader(path: &Path) -> bool {
@@ -869,6 +909,11 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
             }
             continue;
         }
+        if let Some(model) = record["model"].as_str() {
+            insert_model(&mut root, record, model)
+                .map_err(|error| format!("model {model:?}: {error}"))?;
+            continue;
+        }
         let sheet = record["sheet"]
             .as_str()
             .ok_or("sheet is missing its name")?;
@@ -918,8 +963,55 @@ fn rust_catalog(inventory: &Value) -> crate::Result<String> {
         }
     }
     let mut output = format!("{GENERATED}\n\n");
+    let models = inventory.as_array().into_iter().flatten();
+    if models.clone().any(|record| record.get("model").is_some()) {
+        output.push_str("::thrum::__models!();\n\n");
+    }
     render(&root, "", &mut output)?;
     Ok(output)
+}
+
+/// A model's constant, and one for each clip in a module of its name.
+fn insert_model<'a>(root: &mut Module<'a>, record: &'a Value, model: &'a str) -> crate::Result<()> {
+    let corner = |end: &str| {
+        let axes = record[end].as_array().ok_or("a model has no box")?;
+        let axes: Vec<String> = axes.iter().filter_map(float).collect();
+        crate::Result::Ok(format!("[{}]", axes.join(", ")))
+    };
+    let (low, high) = (corner("low")?, corner("high")?);
+    let (parent, name) = scope(root, model)?;
+    insert(
+        &mut parent.constants,
+        name,
+        "ModelAsset",
+        format!("{model:?}, {low}, {high}"),
+    )?;
+    let clips = record["clips"].as_array().ok_or("a model has no clips")?;
+    if clips.is_empty() {
+        return Ok(());
+    }
+    let module = parent.modules.entry(identifier(name)).or_default();
+    module.name = name;
+    for clip in clips {
+        let name = clip["name"].as_str().ok_or("a clip has no name")?;
+        let seconds = float(&clip["seconds"]).ok_or("a clip has no length")?;
+        insert(
+            &mut module.constants,
+            name,
+            "ModelClip",
+            format!("{model:?}, {name:?}, {seconds}"),
+        )?;
+    }
+    Ok(())
+}
+
+/// A number as Rust writes an `f32`.
+fn float(value: &Value) -> Option<String> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the cooker lists it at f32 precision"
+    )]
+    value.as_f64().map(|value| format!("{:?}", value as f32))
 }
 
 fn scope<'m, 'a>(
@@ -963,6 +1055,9 @@ fn render(module: &Module<'_>, indent: &str, output: &mut String) -> std::fmt::R
         } else if kind.starts_with("ShaderInput") {
             let field = arguments.rsplit(", ").next().unwrap_or_default();
             writeln!(output, "{indent}/// The field {field} of {asset}'s Inputs.")?;
+        } else if *kind == "ModelClip" {
+            let clip = arguments.split(", ").nth(1).unwrap_or_default();
+            writeln!(output, "{indent}/// The clip {clip} of {asset}.")?;
         } else {
             writeln!(output, "{indent}/// {asset}.")?;
         }
@@ -1010,5 +1105,58 @@ mod tests {
         assert!(catalog.contains("pub const IDLE: ::thrum::SpriteAsset"));
         assert!(catalog.contains("pub const WALK: ::thrum::ClipAsset"));
         assert!(catalog.contains("pub const FLOOR: ::thrum::TileAsset"));
+        assert!(!catalog.contains("__models"));
+    }
+
+    #[test]
+    fn catalog_lists_models_with_their_box_and_clips() {
+        let inventory = json!([{
+            "model": "props/fox", "low": [-0.5, 0.0, -1.0], "high": [0.5, 0.8, 1.0],
+            "clips": [{"name": "Run fast", "seconds": 0.8}],
+        }, {"model": "crate", "low": [0.0, 0.0, 0.0], "high": [1.0, 1.0, 1.0], "clips": []}]);
+        assert_eq!(
+            rust_catalog(&inventory).expect("a validated inventory"),
+            r#"//! Generated by thrum run.
+
+::thrum::__models!();
+
+/// crate.
+pub const CRATE: ::thrum::ModelAsset = ::thrum::ModelAsset::new("crate", [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+/// Assets in props.
+pub mod r#props {
+    /// props/fox.
+    pub const FOX: ::thrum::ModelAsset = ::thrum::ModelAsset::new("props/fox", [-0.5, 0.0, -1.0], [0.5, 0.8, 1.0]);
+    /// Assets in fox.
+    pub mod r#fox {
+        /// The clip "Run fast" of props/fox.
+        pub const RUN_FAST: ::thrum::ModelClip = ::thrum::ModelClip::new("props/fox", "Run fast", 0.8);
+    }
+}
+"#
+        );
+        assert_eq!(
+            rig_products(&inventory[0]),
+            [
+                "props/fox#skeleton",
+                "props/fox#skin",
+                "props/fox#clip.Run fast"
+            ]
+        );
+        assert_eq!(rig_products(&inventory[1]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn two_clips_that_share_a_constant_name_their_model() {
+        let clip = |name| json!({"name": name, "seconds": 1.0});
+        let inventory = json!([{
+            "model": "fox", "low": [0, 0, 0], "high": [1, 1, 1], "clips": [clip("run"), clip("Run")],
+        }]);
+        let error = rust_catalog(&inventory)
+            .expect_err("one constant")
+            .to_string();
+        assert!(
+            error.contains("\"fox\"") && error.contains("RUN"),
+            "{error}"
+        );
     }
 }

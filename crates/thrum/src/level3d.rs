@@ -26,6 +26,10 @@ mod terrain;
 
 pub use terrain::Terrain;
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nearly every piece of a level is a model"
+)]
 #[derive(Clone, Debug, PartialEq)]
 enum Solid {
     Terrain(Terrain, Layer),
@@ -835,6 +839,41 @@ impl<'t> Level3d<'t> {
     /// The level and the layers a filter selects in it, for a move.
     pub(crate) fn fixed(&self, filter: &Filter) -> (&'t FixedLevel, u64) {
         (&self.built.index, self.built.mask(filter))
+    }
+
+    /// The level's collision, and the name of each of its pieces, zero for the scene's own
+    /// ground. A piece that changes is another piece with another name.
+    pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
+        let names = &self.recipe.pieces;
+        let name = |source: &Source| source.entry.map_or(0, |entry| names[entry].id.0);
+        (&self.built.index, self.built.sources.iter().map(name))
+    }
+
+    /// Whether these layers, or every one, stand between an ear and a thing that sounds. The line
+    /// ends short of the thing. A box or model that holds the thing lets it through, because
+    /// that is what sounds; ground never does.
+    pub(crate) fn blocks(&self, ear: Vec3, to: Vec3, thing: Vec3, walls: Option<&Layers>) -> bool {
+        let filter = Filter {
+            layers: walls.cloned(),
+            except: None,
+        };
+        let mut blocked = false;
+        // A line that leaves the world meets nothing.
+        let _outside = self.each_ray(point(ear), point(to - ear), &filter, |piece, _, _| {
+            blocked |= !self.holds(piece, thing);
+        });
+        blocked
+    }
+
+    fn holds(&self, piece: usize, thing: Vec3) -> bool {
+        let source = &self.built.sources[piece];
+        match (&source.solid, &source.inside) {
+            (Solid::Box(centre, size, _), _) if source.entry.is_some() => {
+                Bounds3d::centered(*centre, *size).contains(thing)
+            }
+            (_, Some(placed)) => placed.holds(thing),
+            _ => false,
+        }
     }
 
     pub(crate) fn layer_of(&self, piece: usize) -> Layer {

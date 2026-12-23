@@ -1,12 +1,9 @@
 //! Qualified paint above the moving, reconstructed authored V1 valley.
 
 #[cfg(target_os = "macos")]
-mod support {
-    pub(crate) mod cooked_endpoint;
-    pub(crate) mod interface_valley_fixture;
-}
+mod interface_valley_fixture;
 #[cfg(target_os = "macos")]
-use support::interface_valley_fixture as fixture;
+use interface_valley_fixture as fixture;
 
 #[cfg(target_os = "macos")]
 use std::{collections::BTreeSet, time::Duration};

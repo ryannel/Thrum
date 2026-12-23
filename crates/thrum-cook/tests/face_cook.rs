@@ -221,11 +221,14 @@ fn a_head_cooks_to_its_joints_weights_correctives_and_channels() {
 }
 
 #[test]
-fn the_same_file_without_the_face_name_stays_a_static_mesh() {
+fn the_same_file_without_the_face_name_is_a_model_with_a_clip() {
     let mut kitchen = Kitchen::new();
     let report = kitchen.cook("head.gltf", &source());
     assert!(report.failed.is_empty(), "{:?}", report.failed);
-    assert_eq!(kitchen.names(), ["head"]);
+    assert_eq!(
+        kitchen.names(),
+        ["head", "head#clip.turn", "head#skeleton", "head#skin"]
+    );
 }
 
 #[test]

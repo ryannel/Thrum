@@ -1,0 +1,964 @@
+//! Drawing a list of model copies: rows for every copy a camera or the Sun can see, one list of
+//! rows for each pass, and one instanced draw for each part.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::ops::Range;
+use std::sync::{Arc, PoisonError};
+
+use glam::{Mat4, Vec3, Vec4};
+use thrum_asset::animation::SkinVertex;
+use thrum_render::binding;
+use thrum_render::contribution::{
+    ContributionFrame, RAY_MASK_REFLECTED, RayInstances, SceneShadowSurface, SceneSurface,
+    SecondaryShadowCascade, SecondaryViewFrame, ShadowBounds, SunLayerKey,
+};
+use thrum_render::runtime::{DeviceSite, PipelineInput, RenderPipeline};
+
+use super::{
+    BoundInstances, Camera, InstanceClip, InstanceLook, InstancePose, InstanceStats, ModelInstance,
+    ModelInstances, Shared, Stage,
+};
+use crate::MeshPlacement;
+use crate::draw::Pipelines;
+use crate::draw::model::{
+    CasterVertices, ModelPart, ModelPass, ModelPipelines, Source, Surfaces, Vertices,
+};
+use crate::load::{GpuMesh, ResidentLook, ResidentModel, ResidentSet};
+use crate::material::Target;
+use crate::skin::resident::Resident;
+
+/// One row of a frame's storage: of a matrix, or four options by their bits.
+type Row = [f32; 4];
+
+const LABEL: &str = "model instances";
+const LIVE: &str = include_str!("live.wgsl");
+const FORWARD: &str = include_str!("forward.wgsl");
+const SHADOW: &str = include_str!("shadow.wgsl");
+const MASKED: &str = include_str!("masked_shadow.wgsl");
+/// Rows of one copy: its transform, the transform before it and its options.
+const COPY_ROWS: usize = 7;
+/// Rows of one joint.
+const JOINT_ROWS: usize = 3;
+const ROW_BYTES: u64 = size_of::<Row>() as u64;
+
+const ROW_STREAM: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: 4,
+    step_mode: wgpu::VertexStepMode::Instance,
+    attributes: &wgpu::vertex_attr_array![7 => Uint32],
+};
+const POSITIONS: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: 12,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &wgpu::vertex_attr_array![0 => Float32x3],
+};
+const ATTRIBUTES: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: 12,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &wgpu::vertex_attr_array![1 => Snorm16x2, 2 => Float32x2],
+};
+const SKIN: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: size_of::<SkinVertex>() as u64,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Uint32x4, 4 => Float32x4],
+};
+
+/// WGSL of the shaded vertices, after a scene source.
+fn forward_source(scene: &str) -> String {
+    let cooked = crate::draw::cooked_vertex_source(scene);
+    format!("{cooked}\nconst LIVE_GROUP: u32 = 3u;\n{LIVE}\n{FORWARD}")
+}
+
+/// WGSL of the casters without holes.
+fn caster_source() -> String {
+    format!("const LIVE_GROUP: u32 = 1u;\n{LIVE}\n{SHADOW}")
+}
+
+/// Everything that draws one kind of geometry.
+struct Kind {
+    models: ModelPipelines,
+    shadow: Option<RenderPipeline>,
+    secondary_shadows: Vec<Option<RenderPipeline>>,
+}
+
+struct Opened {
+    device: wgpu::Device,
+    queue: wgpu::Queue,
+    rows: wgpu::BindGroupLayout,
+    still: Kind,
+    moving: Kind,
+}
+
+/// The pipelines of a list on one scene surface.
+pub(super) fn open(surface: &SceneSurface<'_>, target: &Target) -> Box<dyn Stage> {
+    let device = surface.device;
+    let rows = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some(LABEL),
+        entries: &[binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)],
+    });
+    let caster = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(LABEL),
+        source: wgpu::ShaderSource::Wgsl(caster_source().into()),
+    });
+    let kind = |forward, solid, masked, buffers: Vec<_>, cast: Vec<_>| {
+        let shadow = |view: &SceneShadowSurface<'_>| {
+            solid_caster(device, &rows, &caster, view, solid, &cast[..2])
+        };
+        Kind {
+            shadow: surface.shadow.as_ref().map(shadow),
+            secondary_shadows: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| view.shadow.as_ref().map(shadow))
+                .collect(),
+            models: models(surface, target, &rows, forward, buffers, masked, cast),
+        }
+    };
+    let still = kind(
+        "live_mesh",
+        "live_mesh_caster",
+        "live_mesh_masked",
+        vec![Some(POSITIONS), Some(ATTRIBUTES), Some(ROW_STREAM)],
+        // The casters without holes read the first two.
+        vec![Some(POSITIONS), Some(ROW_STREAM), Some(ATTRIBUTES)],
+    );
+    let moving = kind(
+        "live_skin",
+        "live_skin_caster",
+        "live_skin_masked",
+        vec![Some(SKIN), Some(ROW_STREAM)],
+        vec![Some(SKIN), Some(ROW_STREAM)],
+    );
+    Box::new(Arc::new(Opened {
+        device: wgpu::Device::clone(device),
+        queue: surface.queue.clone(),
+        rows: rows.into_raw(),
+        still,
+        moving,
+    }))
+}
+
+fn solid_caster(
+    device: &DeviceSite,
+    rows: &wgpu::BindGroupLayout,
+    module: &wgpu::ShaderModule,
+    surface: &SceneShadowSurface<'_>,
+    entry: &'static str,
+    buffers: &[Option<wgpu::VertexBufferLayout<'static>>],
+) -> RenderPipeline {
+    let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some(LABEL),
+        bind_group_layouts: &[Some(surface.view_layout), Some(rows)],
+        immediate_size: 0,
+    });
+    device.render(&wgpu::RenderPipelineDescriptor {
+        label: Some(LABEL),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module,
+            entry_point: Some(entry),
+            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            buffers,
+        },
+        primitive: crate::draw::caster_primitive(),
+        depth_stencil: Some(crate::draw::caster_depth(surface)),
+        multisample: wgpu::MultisampleState::default(),
+        fragment: None,
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn models(
+    surface: &SceneSurface<'_>,
+    target: &Target,
+    rows: &PipelineInput<wgpu::BindGroupLayout>,
+    entry: &'static str,
+    buffers: Vec<Option<wgpu::VertexBufferLayout<'static>>>,
+    masked: &'static str,
+    cast: Vec<Option<wgpu::VertexBufferLayout<'static>>>,
+) -> ModelPipelines {
+    let layout = |view, light, material| {
+        surface
+            .device
+            .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some(LABEL),
+                bind_group_layouts: &[Some(view), Some(light), Some(material), Some(rows)],
+                immediate_size: 0,
+            })
+    };
+    let own = layout(
+        surface.view_layout,
+        surface.light_layout,
+        surface.material_layout,
+    );
+    let main = target.main.with_layout(own.clone());
+    let receiver = target
+        .receiver
+        .as_ref()
+        .map(|receiver| receiver.with_layout(own.clone()));
+    let secondary: Vec<_> = surface
+        .secondary_surfaces
+        .iter()
+        .zip(&target.secondary)
+        .map(|(view, target)| {
+            target.with_layout(layout(
+                view.view_layout,
+                view.light_layout,
+                view.material_layout,
+            ))
+        })
+        .collect();
+    ModelPipelines::new(
+        surface.device,
+        &Surfaces {
+            main: Source {
+                text: surface.shader_source,
+                surface: &main,
+                fragment: surface.fragment_entry,
+            },
+            dry: surface.dry_shader_source,
+            receiver: receiver.as_ref(),
+            secondary: surface
+                .secondary_surfaces
+                .iter()
+                .zip(&secondary)
+                .map(|(view, surface)| Source {
+                    text: view.shader_source,
+                    surface,
+                    fragment: view.fragment_entry,
+                })
+                .collect(),
+            shadow: surface.shadow.as_ref(),
+            secondary_shadows: surface
+                .secondary_surfaces
+                .iter()
+                .map(|view| view.shadow.as_ref())
+                .collect(),
+            material: surface.material_layout,
+        },
+        &Vertices {
+            source: &forward_source,
+            entry,
+            buffers,
+        },
+        &CasterVertices {
+            source: format!("{}\n{MASKED}", caster_source()),
+            entry: masked,
+            buffers: cast,
+            palette: Some(rows.clone()),
+        },
+    )
+}
+
+impl Stage for Arc<Opened> {
+    fn bind(
+        &self,
+        draw: &Pipelines,
+        set: &ResidentSet,
+        list: &ModelInstances,
+    ) -> Box<dyn BoundInstances> {
+        let shape = |geometry, look: &ResidentLook| {
+            let ResidentLook::Model(model) = look else {
+                unreachable!("an instanced placement wears its own materials");
+            };
+            Shape {
+                wears: [false, true].map(|painted| Wear::new(draw, model, painted)),
+                model: model.clone(),
+                geometry,
+            }
+        };
+        let mut meshes = set.meshes[set.meshes.len() - list.models.len()..].iter();
+        let moving = list.moving().count();
+        let mut skins = set.skins[set.skins.len() - moving..].iter();
+        let shapes: Vec<[Option<Shape>; 2]> = list
+            .models
+            .iter()
+            .map(|model| {
+                let still = meshes
+                    .next()
+                    .map(|placed| shape(Geometry::Still(Arc::clone(&placed.mesh)), &placed.look));
+                let moving = (!model.clips.is_empty())
+                    .then(|| skins.next())
+                    .flatten()
+                    .map(|placed| shape(Geometry::Moving(Arc::clone(&placed.skin)), &placed.look));
+                [still, moving]
+            })
+            .collect();
+        for shape in shapes.iter().flatten().flatten() {
+            let kind = match shape.geometry {
+                Geometry::Still(_) => &self.still,
+                Geometry::Moving(_) => &self.moving,
+            };
+            kind.models.prepare(&shape.wears[0].parts);
+        }
+        Box::new(Bound {
+            opened: Arc::clone(self),
+            shared: Arc::clone(&list.shared),
+            state: RefCell::new(State::new(self, shapes)),
+        })
+    }
+}
+
+#[derive(Clone)]
+enum Geometry {
+    Still(Arc<GpuMesh>),
+    Moving(Arc<Resident>),
+}
+
+/// One model's geometry, at rest or posed, with what its copies wear in this frame.
+struct Shape {
+    geometry: Geometry,
+    model: ResidentModel,
+    /// Copies in the model's own materials, then copies painted over.
+    wears: [Wear; 2],
+}
+
+/// The copies of a shape that share its bind groups, and a material row for each look.
+struct Wear {
+    painted: bool,
+    parts: Vec<ModelPart>,
+    /// One buffer for each material, with a row for each look.
+    records: Vec<wgpu::Buffer>,
+    room: usize,
+    looks: Vec<InstanceLook>,
+    known: HashMap<[u32; 8], u32>,
+    /// The looks the buffers hold.
+    written: Vec<InstanceLook>,
+    copies: Vec<Copied>,
+}
+
+/// One copy that something in the frame can see.
+struct Copied {
+    /// Its first row.
+    row: u32,
+    bounds: ShadowBounds,
+    main: bool,
+    casts: bool,
+}
+
+impl Wear {
+    fn new(draw: &Pipelines, model: &ResidentModel, painted: bool) -> Self {
+        let room = 1;
+        let (parts, records) = draw.bind_looks(model, painted, room);
+        Self {
+            painted,
+            parts,
+            records,
+            room,
+            looks: Vec::new(),
+            known: HashMap::new(),
+            written: Vec::new(),
+            copies: Vec::new(),
+        }
+    }
+
+    fn look(&mut self, look: InstanceLook) -> u32 {
+        let bits = match look {
+            InstanceLook::Own([r, g, b]) => [r, g, b, 0.0, 0.0, 0.0, 0.0, 0.0],
+            InstanceLook::Painted {
+                colour: [r, g, b],
+                roughness,
+                metalness,
+                glow: [x, y, z],
+            } => [r, g, b, roughness, metalness, x, y, z],
+        }
+        .map(f32::to_bits);
+        let looks = &mut self.looks;
+        *self.known.entry(bits).or_insert_with(|| {
+            looks.push(look);
+            u32::try_from(looks.len() - 1).unwrap_or(0)
+        })
+    }
+
+    /// Write this frame's looks when they are not those the buffers hold.
+    fn write(&mut self, draw: &Pipelines, queue: &wgpu::Queue, model: &ResidentModel) {
+        if self.looks.len() > self.room {
+            self.room = self.looks.len().next_power_of_two();
+            (self.parts, self.records) = draw.bind_looks(model, self.painted, self.room);
+            self.written.clear();
+        }
+        if self.looks.is_empty() || self.looks == self.written {
+            return;
+        }
+        for (material, buffer) in model.materials.iter().zip(&self.records) {
+            let rows: Vec<_> = self
+                .looks
+                .iter()
+                .map(|look| crate::draw::model::look_record(&material.material, *look))
+                .collect();
+            queue.write_buffer(buffer, 0, bytemuck::cast_slice(&rows));
+        }
+        self.written.clone_from(&self.looks);
+    }
+}
+
+/// The passes that have a list of their own. A Sun layer not among them draws every caster.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum List {
+    Main,
+    View(usize),
+    Sun(SunLayerKey),
+    Casters,
+}
+
+/// How a copy stood in one frame.
+#[derive(Clone, Copy, PartialEq)]
+enum Stood {
+    Rest,
+    /// Posed, by the row in [`Seen::poses`] where its joints begin.
+    Posed(u32),
+    /// Posed where nothing saw it, so its pose was not sampled.
+    Unseen,
+}
+
+impl Stood {
+    /// The first row of its pose, for the shader that reads one.
+    fn row(self) -> u32 {
+        match self {
+            Self::Posed(row) => row,
+            Self::Rest | Self::Unseen => 0,
+        }
+    }
+}
+
+/// Where a copy was in the last submitted frame.
+struct Was {
+    life: u64,
+    model: usize,
+    transform: [Row; 3],
+    stood: Stood,
+}
+
+/// One frame's copies and their poses.
+#[derive(Default)]
+struct Seen {
+    copies: HashMap<u64, Was>,
+    poses: Vec<Row>,
+}
+
+type PoseKey = (usize, [u32; 3], Option<[u32; 3]>, u32);
+
+struct State {
+    shapes: Vec<[Option<Shape>; 2]>,
+    rows: wgpu::Buffer,
+    group: wgpu::BindGroup,
+    lists: wgpu::Buffer,
+    /// The byte range of each list for each wear of each shape, in order.
+    ranges: Vec<(List, Vec<Range<u64>>)>,
+    now: Seen,
+    before: Seen,
+    data: Vec<Row>,
+    entries: Vec<u32>,
+    posed: HashMap<PoseKey, u32>,
+    global: Vec<Mat4>,
+    palette: Vec<Mat4>,
+    bounds: Option<ShadowBounds>,
+    stats: InstanceStats,
+}
+
+struct Bound {
+    opened: Arc<Opened>,
+    shared: Arc<Shared>,
+    state: RefCell<State>,
+}
+
+/// The rows of an affine matrix.
+fn rows(matrix: Mat4) -> [Row; 3] {
+    [0, 1, 2].map(|row| matrix.row(row).to_array())
+}
+
+/// The planes of a camera or view, kept for a whole list.
+struct Frustum([Vec4; 6]);
+
+impl Frustum {
+    fn new(view_proj: [[f32; 4]; 4]) -> Self {
+        let matrix = Mat4::from_cols_array_2d(&view_proj);
+        let [x, y, z, w] = [0, 1, 2, 3].map(|row| matrix.row(row));
+        Self([w + x, w - x, w + y, w - y, z, w - z])
+    }
+
+    /// Whether any of a box about `centre` may be inside.
+    fn sees(&self, centre: Vec3, half: Vec3) -> bool {
+        self.0.iter().all(|plane| {
+            let normal = plane.truncate();
+            let reach = normal.abs().dot(half);
+            let guard = 1e-4 * (normal.abs().dot(centre.abs()) + plane.w.abs() + 1.0);
+            normal.dot(centre) + plane.w + reach >= -guard
+        })
+    }
+}
+
+/// A clip's own clock at a moment, wrapped when it loops.
+fn at(clip: &thrum_asset::animation::Clip, moment: InstanceClip) -> f32 {
+    let seconds = if moment.seconds.is_finite() {
+        moment.seconds
+    } else {
+        0.0
+    };
+    if moment.looping {
+        seconds.rem_euclid(clip.duration())
+    } else {
+        seconds
+    }
+}
+
+impl State {
+    fn new(opened: &Opened, shapes: Vec<[Option<Shape>; 2]>) -> Self {
+        let (rows, group) = opened.rows(256);
+        Self {
+            shapes,
+            rows,
+            group,
+            lists: opened.lists(1024),
+            ranges: Vec::new(),
+            now: Seen::default(),
+            before: Seen::default(),
+            data: Vec::new(),
+            entries: Vec::new(),
+            posed: HashMap::new(),
+            global: Vec::new(),
+            palette: Vec::new(),
+            bounds: None,
+            stats: InstanceStats::default(),
+        }
+    }
+
+    fn wears(&self) -> impl Iterator<Item = (&Shape, &Wear)> {
+        self.shapes
+            .iter()
+            .flatten()
+            .flatten()
+            .flat_map(|shape| shape.wears.iter().map(move |wear| (shape, wear)))
+    }
+
+    /// Lay out every copy that something in the frame can see.
+    fn collect(
+        &mut self,
+        list: &[ModelInstance],
+        frame: &ContributionFrame,
+        views: &[SecondaryViewFrame],
+    ) {
+        self.data.clear();
+        self.posed.clear();
+        self.now.copies.clear();
+        self.now.poses.clear();
+        self.bounds = None;
+        self.stats = InstanceStats::default();
+        for shape in self.shapes.iter_mut().flatten().flatten() {
+            for wear in &mut shape.wears {
+                wear.looks.clear();
+                wear.known.clear();
+                wear.copies.clear();
+            }
+        }
+        let main = Frustum::new(frame.view_proj);
+        let others: Vec<_> = views
+            .iter()
+            .map(|view| Frustum::new(view.record.view_proj))
+            .collect();
+        for copy in list {
+            let Some(shapes) = self.shapes.get_mut(copy.model) else {
+                continue;
+            };
+            let transform = Mat4::from_cols_array_2d(&copy.transform);
+            let posed = copy.pose.filter(|_| shapes[1].is_some());
+            let Some(shape) = &mut shapes[usize::from(posed.is_some())] else {
+                continue;
+            };
+            let Some((low, high)) = shape.geometry.bounds(transform) else {
+                continue;
+            };
+            let Some(bounds) = ShadowBounds::new(low.to_array(), high.to_array()) else {
+                continue;
+            };
+            self.stats.shown += 1;
+            let (centre, half) = ((low + high) / 2.0, (high - low) / 2.0);
+            let in_main = main.sees(centre, half);
+            let in_view = in_main || others.iter().any(|view| view.sees(centre, half));
+            let casts = copy.casts_shadows
+                && (in_main
+                    || frame
+                        .sun_casters
+                        .iter()
+                        .chain(views.iter().filter_map(|view| view.sun_casters.as_ref()))
+                        .any(|volume| volume.overlaps(bounds)));
+            let mut was = Was {
+                life: copy.life,
+                model: copy.model,
+                transform: rows(transform),
+                stood: if posed.is_some() {
+                    Stood::Unseen
+                } else {
+                    Stood::Rest
+                },
+            };
+            if in_view || casts {
+                self.stats.in_view += usize::from(in_main);
+                if casts {
+                    self.bounds = Some(self.bounds.map_or(bounds, |all| all.union(bounds)));
+                }
+                if let (Some(pose), Geometry::Moving(resident)) = (posed, &shape.geometry) {
+                    was.stood = Stood::Posed(self.now.pose(
+                        &mut self.posed,
+                        [&mut self.global, &mut self.palette],
+                        resident,
+                        copy.model,
+                        pose,
+                    ));
+                }
+                let old = self.before.copies.get(&copy.key).filter(|old| {
+                    old.life == copy.life
+                        && old.model == copy.model
+                        && !frame.history_reset
+                        && match old.stood {
+                            Stood::Rest => posed.is_none(),
+                            Stood::Posed(_) => posed.is_some(),
+                            Stood::Unseen => false,
+                        }
+                });
+                let painted = matches!(copy.look, InstanceLook::Painted { .. });
+                let wear = &mut shape.wears[usize::from(painted)];
+                let options = [
+                    wear.look(copy.look),
+                    u32::from(old.is_some()),
+                    was.stood.row(),
+                    old.map_or(0, |old| old.stood.row()),
+                ];
+                wear.copies.push(Copied {
+                    row: u32::try_from(self.data.len()).unwrap_or(u32::MAX),
+                    bounds,
+                    main: in_main,
+                    casts,
+                });
+                self.data.extend(was.transform);
+                self.data
+                    .extend(old.map_or(was.transform, |old| old.transform));
+                self.data.push(options.map(f32::from_bits));
+            }
+            self.now.copies.insert(copy.key, was);
+        }
+        self.stats.poses = self.posed.len();
+        // The poses follow the copies, those of the last frame after this frame's.
+        let copies = self.data.len();
+        let first = u32::try_from(copies).unwrap_or(u32::MAX);
+        let second = first + u32::try_from(self.now.poses.len()).unwrap_or(0);
+        for options in self.data.iter_mut().skip(COPY_ROWS - 1).step_by(COPY_ROWS) {
+            let [look, moved, now, before] = options.map(f32::to_bits);
+            let placed = [look, moved, first + now, second + before];
+            *options = placed.map(f32::from_bits);
+        }
+        self.data.extend_from_slice(&self.now.poses);
+        self.data.extend_from_slice(&self.before.poses);
+    }
+
+    /// Write one list of rows for each pass.
+    fn sort(&mut self, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
+        self.entries.clear();
+        let mut ranges = Vec::with_capacity(2 + views.len() + frame.sun_layers.as_slice().len());
+        let mut list = |entries: &mut Vec<u32>, name, admits: &dyn Fn(&Copied) -> bool| {
+            let ranges_of: Vec<_> = self
+                .shapes
+                .iter()
+                .flatten()
+                .flatten()
+                .flat_map(|shape| &shape.wears)
+                .map(|wear| {
+                    let start = entries.len() as u64 * 4;
+                    let seen = wear.copies.iter().filter(|copy| admits(copy));
+                    entries.extend(seen.map(|copy| copy.row));
+                    start..entries.len() as u64 * 4
+                })
+                .collect();
+            ranges.push((name, ranges_of));
+        };
+        let entries = &mut self.entries;
+        list(entries, List::Main, &|copy| copy.main);
+        for view in views {
+            let matrix = view.record.view_proj;
+            list(entries, List::View(view.index), &|copy| {
+                copy.bounds.overlaps_clip(matrix)
+            });
+        }
+        let locals = views.iter().flat_map(|view| view.sun_layers.as_slice());
+        for layer in frame.sun_layers.as_slice().iter().chain(locals) {
+            list(entries, List::Sun(layer.key), &|copy| {
+                copy.casts && layer.overlaps(copy.bounds)
+            });
+        }
+        list(entries, List::Casters, &|copy| copy.casts);
+        self.ranges = ranges;
+    }
+}
+
+impl Seen {
+    /// The first row of `pose`, sampled once for every copy that shares it.
+    fn pose(
+        &mut self,
+        known: &mut HashMap<PoseKey, u32>,
+        [global, palette]: [&mut Vec<Mat4>; 2],
+        resident: &Resident,
+        model: usize,
+        pose: InstancePose,
+    ) -> u32 {
+        let product = &resident.product;
+        let clips = product.clips();
+        let moment = |of: InstanceClip| {
+            let clip = of.clip.min(clips.len() - 1);
+            (clip, at(&clips[clip], of))
+        };
+        let (to, to_seconds) = moment(pose.to);
+        let blend = if pose.blend.is_finite() {
+            pose.blend.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        let from = pose.from.filter(|_| blend < 1.0).map(moment);
+        let bits = |(clip, seconds): (usize, f32)| {
+            [u32::try_from(clip).unwrap_or(0), seconds.to_bits(), 0]
+        };
+        let blend = if from.is_some() { blend } else { 1.0 };
+        let key = (
+            model,
+            bits((to, to_seconds)),
+            from.map(bits),
+            blend.to_bits(),
+        );
+        *known.entry(key).or_insert_with(|| {
+            // The last sample of a clip is its end, so a loop wraps its own clock above and
+            // both kinds read between samples in the same way.
+            if let Some((from, from_seconds)) = from {
+                product.sample_clips(
+                    from,
+                    from_seconds,
+                    false,
+                    to,
+                    to_seconds,
+                    false,
+                    blend,
+                    global,
+                    palette,
+                );
+            } else {
+                product.sample_clip_from_rest(to, to_seconds, false, 1.0, global, palette);
+            }
+            let first = self.poses.len();
+            self.poses
+                .extend(palette.iter().flat_map(|joint| rows(*joint)));
+            debug_assert_eq!((self.poses.len() - first) % JOINT_ROWS, 0);
+            u32::try_from(first).unwrap_or(0)
+        })
+    }
+}
+
+impl Geometry {
+    /// The box a copy fills, whatever its pose.
+    fn bounds(&self, transform: Mat4) -> Option<(Vec3, Vec3)> {
+        match self {
+            Self::Still(mesh) => {
+                let (low, high) = mesh.caster_box?;
+                crate::draw::world_box(transform, low, high)
+            }
+            Self::Moving(skin) => {
+                let half = Vec3::splat(skin.product.radius());
+                crate::draw::world_box(transform, -half, half)
+            }
+        }
+    }
+}
+
+impl Opened {
+    fn rows(&self, rows: usize) -> (wgpu::Buffer, wgpu::BindGroup) {
+        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some(LABEL),
+            size: rows as u64 * ROW_BYTES,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some(LABEL),
+            layout: &self.rows,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 4,
+                resource: buffer.as_entire_binding(),
+            }],
+        });
+        (buffer, group)
+    }
+
+    fn lists(&self, entries: usize) -> wgpu::Buffer {
+        self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("model instance lists"),
+            size: entries as u64 * 4,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+}
+
+impl Bound {
+    /// Draw one list through a pass for each kind of geometry, and count the draws.
+    fn run<'a>(
+        &'a self,
+        list: List,
+        pass: &mut wgpu::RenderPass<'_>,
+        rows_group: u32,
+        view: impl Fn(&'a Kind) -> Option<ModelPass<'a>>,
+    ) -> usize {
+        let mut state = self.state.borrow_mut();
+        let ranges = state
+            .ranges
+            .iter()
+            .find(|(name, _)| *name == list)
+            .or_else(|| match list {
+                List::Sun(_) => state.ranges.iter().find(|(name, _)| *name == List::Casters),
+                _ => None,
+            });
+        let Some((_, ranges)) = ranges else { return 0 };
+        let passes = [view(&self.opened.still), view(&self.opened.moving)];
+        let mut draws = 0;
+        for ((shape, wear), range) in state.wears().zip(ranges) {
+            let kind = usize::from(matches!(shape.geometry, Geometry::Moving(_)));
+            let Some(view) = passes[kind] else { continue };
+            if range.is_empty() {
+                continue;
+            }
+            let rows = state.lists.slice(range.clone());
+            let own = !wear.painted;
+            match &shape.geometry {
+                Geometry::Still(mesh) => {
+                    let attributes = mesh.attributes_for(own).slice(..);
+                    let [second, third] = match view {
+                        ModelPass::Forward(_) => [attributes, rows],
+                        ModelPass::Caster { .. } => [rows, attributes],
+                    };
+                    pass.set_vertex_buffer(0, mesh.positions.slice(..));
+                    pass.set_vertex_buffer(1, second);
+                    pass.set_vertex_buffer(2, third);
+                    pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
+                }
+                Geometry::Moving(skin) => {
+                    pass.set_vertex_buffer(0, skin.vertices_for(own).slice(..));
+                    pass.set_vertex_buffer(1, rows);
+                    pass.set_index_buffer(skin.indices.slice(..), wgpu::IndexFormat::Uint32);
+                }
+            }
+            pass.set_bind_group(rows_group, &state.group, &[]);
+            let copies = u32::try_from((range.end - range.start) / 4).unwrap_or(0);
+            view.draw(&wear.parts, pass, |pass, _, part| {
+                pass.draw_indexed(part.indices.clone(), 0, 0..copies);
+                draws += 1;
+            });
+        }
+        state.stats.draws += draws;
+        draws
+    }
+}
+
+impl BoundInstances for Bound {
+    fn upload(&self, draw: &Pipelines, frame: &ContributionFrame, views: &[SecondaryViewFrame]) {
+        let list = Arc::clone(
+            &self
+                .shared
+                .list
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner),
+        );
+        let mut state = self.state.borrow_mut();
+        let state = &mut *state;
+        state.collect(&list, frame, views);
+        state.sort(frame, views);
+        let queue = &self.opened.queue;
+        for shape in state.shapes.iter_mut().flatten().flatten() {
+            for wear in &mut shape.wears {
+                wear.write(draw, queue, &shape.model);
+            }
+        }
+        if state.data.is_empty() {
+            return;
+        }
+        if state.data.len() as u64 * ROW_BYTES > state.rows.size() {
+            let room = state.data.len().next_power_of_two();
+            (state.rows, state.group) = self.opened.rows(room);
+        }
+        if state.entries.len() as u64 * 4 > state.lists.size() {
+            state.lists = self.opened.lists(state.entries.len().next_power_of_two());
+        }
+        queue.write_buffer(&state.rows, 0, bytemuck::cast_slice(&state.data));
+        queue.write_buffer(&state.lists, 0, bytemuck::cast_slice(&state.entries));
+    }
+
+    fn draw(&self, camera: Camera, pass: &mut wgpu::RenderPass<'_>) {
+        let list = match camera {
+            Camera::Main { .. } | Camera::Receiver => List::Main,
+            Camera::Secondary(index) => List::View(index),
+        };
+        let draws = self.run(list, pass, 3, |kind| match camera {
+            Camera::Main { dry } => Some(kind.models.forward(dry)),
+            Camera::Receiver => kind.models.receiver(),
+            Camera::Secondary(index) => kind.models.secondary(index),
+        });
+        if matches!(camera, Camera::Main { .. }) {
+            self.state.borrow_mut().stats.main_draws += draws;
+        }
+    }
+
+    fn draw_shadow(
+        &self,
+        index: Option<usize>,
+        cascade: Option<SecondaryShadowCascade>,
+        pass: &mut wgpu::RenderPass<'_>,
+    ) -> usize {
+        let list = cascade.map_or(List::Casters, |cascade| List::Sun(cascade.key));
+        self.run(list, pass, 1, |kind| {
+            let solid = match index {
+                None => kind.shadow.as_ref(),
+                Some(index) => kind.secondary_shadows.get(index).and_then(Option::as_ref),
+            }?;
+            Some(kind.models.caster(index, solid))
+        })
+    }
+
+    fn shadow_bounds(&self) -> Option<ShadowBounds> {
+        self.state.borrow().bounds
+    }
+
+    fn ray_instances(&self, instances: &mut RayInstances<'_>) {
+        let neutral = MeshPlacement::model("");
+        let state = self.state.borrow();
+        for (shape, wear) in state.wears() {
+            let Geometry::Still(mesh) = &shape.geometry else {
+                continue;
+            };
+            let Some(ray) = &mesh.ray_mesh else { continue };
+            let colour = crate::draw::model::reflection_colour(&neutral, &shape.model);
+            for copy in &wear.copies {
+                let row = copy.row as usize;
+                let transform = std::array::from_fn(|at| state.data[row + at / 4][at % 4]);
+                instances.offer_reflected(
+                    &ray.blas,
+                    transform,
+                    if copy.casts { 0b11 } else { 0b10 } | RAY_MASK_REFLECTED,
+                    Some(colour),
+                    ray.normals.as_ref(),
+                );
+            }
+        }
+    }
+
+    fn submitted(&self, history_advanced: bool) {
+        let mut state = self.state.borrow_mut();
+        let state = &mut *state;
+        *self
+            .shared
+            .stats
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = state.stats;
+        if history_advanced {
+            std::mem::swap(&mut state.now, &mut state.before);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

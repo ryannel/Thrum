@@ -64,13 +64,13 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
+| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
-| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
-| `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
+| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
+| `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
@@ -134,9 +134,12 @@ A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`
 `world` before using an entity ID from the previous request.
 
 On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
-the compiler, or `cargo` when something else changed too. `handoff.loaded_by.way` is `memory` for a
-library the game placed in memory itself, or `dlopen` with the `reason` it needed the system's loader.
-Both ways run the same game. `start` also reports `step_ms`. Its parts can overlap.
+the compiler, or `cargo` when something else changed too. When the rules changed, `rules_checked_by` is
+`clippy` or `cargo` in the same way. `handoff.loaded_by.way` is `memory` for a library the game placed in
+memory itself, or `dlopen` with the `reason` it needed the system's loader. Both ways run the same game,
+but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
+`thread_local!` anywhere in the game causes that on every save, so leave it out of a game you are editing.
+`start` also reports `step_ms`. Its parts can overlap.
 
 | World | What to expect |
 |---|---|
@@ -460,9 +463,15 @@ A rule that ran has a row in `queries` for each query it takes: what the query
 matched none, `excluded_by` lists each need that kept entities out. `excluded`
 counts the entities that fail that need, and `alone` those that fail nothing
 else, so a need with entities `alone` is the one to look at. `events` says how
-many events were waiting for the rule. A rule that ran and changed nothing also
-has `why`, which says this in a sentence, such as "matched none of 3 entities:
-1 entity has everything it needs but `With<Frozen>`".
+many events were waiting for the rule. A control has `characters`: each seat it
+ran for, that player's character and the components it was given. A rule that ran
+and changed nothing also has `why`, which says this in a sentence, such as
+"matched none of 3 entities: 1 entity has everything it needs but
+`With<Frozen>`".
+
+`changes` has a row for each value the rule wrote, and for what it asked of the
+SDK: an `offer` it opened, closed or answered, a `player` it added, removed or
+gave a character, a `bot_input` it set and a `save` it requested.
 
 In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
@@ -559,7 +568,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -603,6 +612,13 @@ list of nested field names.
 an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
+
+While the game is paused, a hold, press or steer without `ticks` is refused with
+an error that names `ticks`, and nothing of it is kept. A heading's steer is the
+exception: it turns the player at the next tick either way. An action whose map
+belongs to a context that is not open, such as play under a menu, is ignored as
+a key would be. Release a hold or steer that was ignored before you send it
+again.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and

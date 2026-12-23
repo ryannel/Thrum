@@ -458,6 +458,16 @@ impl AppleOutput {
         }
     }
 
+    /// Closes the output after its callback panicked, once.
+    fn close_faulted(&mut self) -> Result<(), OutputError> {
+        if self.callback.as_ref().is_some_and(|c| c.clear_fault()) {
+            self.close();
+            self.callback = None;
+            return Err(OutputError::Fault);
+        }
+        Ok(())
+    }
+
     /// Services device notifications on the shell's output owner, outside gameplay frame work.
     ///
     /// On macOS, when no notification is pending on a running output this does only atomic reads.
@@ -468,6 +478,7 @@ impl AppleOutput {
     /// Reports a native error when stopping or reactivating the device.
     #[cfg(target_os = "macos")]
     pub fn service(&mut self) -> Result<(), OutputError> {
+        self.close_faulted()?;
         let revision = self
             .callback
             .as_ref()
@@ -520,6 +531,7 @@ impl AppleOutput {
     /// Reports a native error when stopping or reactivating the device.
     #[cfg(target_os = "ios")]
     pub fn service(&mut self) -> Result<(), OutputError> {
+        self.close_faulted()?;
         let Some(revision) = self
             .callback
             .as_ref()
@@ -604,6 +616,23 @@ impl AppleOutput {
             && let Some(callback) = &self.callback
         {
             callback.fill(samples, 0);
+        }
+    }
+
+    /// Makes the next pull of the stand-in panic.
+    #[cfg(target_os = "macos")]
+    #[doc(hidden)]
+    pub fn stand_in_fault(&self) {
+        if self.route.backend().is_stand_in()
+            && let Some(callback) = &self.callback
+        {
+            callback.enable(false);
+            callback.control(|source| {
+                if let Some(Source::Mix(mix)) = source.take() {
+                    *source = Some(Source::Broken(mix));
+                }
+            });
+            callback.enable(true);
         }
     }
 

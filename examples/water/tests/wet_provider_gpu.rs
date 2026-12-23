@@ -1,19 +1,19 @@
 //! An admitted dry provider preserves submitted pixels and the existing water readers.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 use water_scene::island::Wind;
 
 thrum_test_support::macos_gpu_test! {
 fn dry_wetness_provider_is_pixel_exact() {
-    compare_dry("dry_wetness_provider_is_pixel_exact", Wind::Calm);
+    compare_dry("wet_provider_gpu::dry_wetness_provider_is_pixel_exact", Wind::Calm);
 }
 }
 
 thrum_test_support::macos_gpu_test! {
 fn dry_wetness_provider_is_pixel_exact_in_gale() {
-    compare_dry("dry_wetness_provider_is_pixel_exact_in_gale", Wind::Gale);
+    compare_dry("wet_provider_gpu::dry_wetness_provider_is_pixel_exact_in_gale", Wind::Gale);
 }
 }
 

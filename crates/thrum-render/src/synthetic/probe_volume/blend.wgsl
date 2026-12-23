@@ -11,6 +11,9 @@
 const PROBE_STATE_NEW: u32 = 0u;
 const PROBE_STATE_ACTIVE: u32 = 1u;
 const PROBE_STATE_INACTIVE: u32 = 2u;
+// Moves after which a probe keeps its mean. One in a gap too tight to clear never stops moving,
+// and would otherwise show a new 64-ray sample every update.
+const RESTARTING_MOVES: u32 = 4u;
 const IRR_INTERIOR: u32 = 6u;
 const IRR_TILE: u32 = 8u;
 const DIST_INTERIOR: u32 = 10u;
@@ -86,6 +89,7 @@ fn main(
         let prev_kind = st.state & 0xffu;
         let was_new = prev_kind == PROBE_STATE_NEW;
         let prev_age = select((st.state >> 8u) & 0xffu, 0u, was_new);
+        let prev_moves = select((st.state >> 16u) & 0xffu, 0u, was_new);
 
         var backfaces = 0u;
         var closest_back_dist = 1e9;
@@ -119,10 +123,10 @@ fn main(
 
         let min_front = 0.15 * spacing;
         let max_offset = 0.45 * spacing;
-        let backface_ratio = f32(backfaces) / f32(max(rays_per_probe, 1u));
+        let inside = f32(backfaces) / f32(max(rays_per_probe, 1u)) > 0.25;
         var next_offset = st.offset;
 
-        if backface_ratio > 0.25 && closest_back_dist < 1e8 {
+        if inside && closest_back_dist < 1e8 {
             // Move out through the nearest backface into open space.
             let candidate = st.offset + closest_back_dir * (closest_back_dist + min_front);
             if all(abs(candidate) <= vec3<f32>(max_offset)) {
@@ -138,17 +142,24 @@ fn main(
             }
         }
 
-        st.offset = clamp(next_offset, vec3<f32>(-max_offset), vec3<f32>(max_offset));
+        next_offset = clamp(next_offset, vec3<f32>(-max_offset), vec3<f32>(max_offset));
+        let moved = any(next_offset != st.offset);
+        st.offset = next_offset;
 
         // Pure running-mean warmup: a newly entered probe averages its first 32 updates
         // with exact 1/N weights (0.0, 0.5, 0.67, 0.75, ..., 0.97) instead of jumping
-        // straight to 0.97 after its first noisy 64-ray sample.
+        // straight to 0.97 after its first noisy 64-ray sample. Rays from inside geometry
+        // see black that lights nothing, so they never enter the mean.
         let warmup_h = f32(prev_age) / f32(prev_age + 1u);
-        shared_hysteresis = min(warmup_h, probe_config.params.w);
+        shared_hysteresis = select(min(warmup_h, probe_config.params.w), 1.0, inside);
 
-        let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, backface_ratio > 0.25);
-        let next_age = min(prev_age + 1u, 32u);
-        st.state = next_kind | (next_age << 8u);
+        // The mean describes one place, so a probe that moves starts another.
+        let restart = moved && prev_moves < RESTARTING_MOVES;
+        let averaged = select(min(prev_age + 1u, 32u), prev_age, inside);
+        let next_age = select(averaged, 0u, restart);
+        let next_moves = min(prev_moves + u32(moved), RESTARTING_MOVES);
+        let next_kind = select(PROBE_STATE_ACTIVE, PROBE_STATE_INACTIVE, inside);
+        st.state = next_kind | (next_age << 8u) | (next_moves << 16u);
         probe_states[probe_idx] = st;
     }
     workgroupBarrier();

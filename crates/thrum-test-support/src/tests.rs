@@ -95,7 +95,9 @@ fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
     );
     // The failure gives the line that would list the test as one that needs a GPU.
     assert!(
-        combined.contains("\nengine::it\twater::draws\tfeature:engine:probe\n"),
+        combined.contains(
+            "\npython3 scripts/device_tests.py add engine::it water::draws feature:engine:probe\n"
+        ),
         "{combined}"
     );
     let logged = std::fs::read_to_string(&attempt_log).unwrap();

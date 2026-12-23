@@ -13,14 +13,14 @@ use thrum_render::runtime::{DeviceSite, PipelineInput};
 
 use super::{Bound, BoundMesh, IndirectMesh};
 use crate::MeshPlacement;
-use crate::load::ResidentModel;
+use crate::load::{ResidentDetail, ResidentMaterial, ResidentModel};
 use crate::material::{MeshSurface, Target};
 
 const LABEL: &str = "cooked model";
-const SURFACE: &str = include_str!("../material/model.wgsl");
-const FORWARD: &str = include_str!("../material/model_forward.wgsl");
-const SECONDARY: &str = include_str!("../material/model_secondary.wgsl");
-const CASTER: &str = include_str!("../material/model_caster.wgsl");
+pub(crate) const SURFACE: &str = include_str!("../material/model.wgsl");
+pub(crate) const FORWARD: &str = include_str!("../material/model_forward.wgsl");
+pub(crate) const SECONDARY: &str = include_str!("../material/model_secondary.wgsl");
+pub(crate) const CASTER: &str = include_str!("../material/model_caster.wgsl");
 
 /// Which faces and texels of a part exist.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -516,7 +516,70 @@ fn record(placement: &MeshPlacement, material: &ModelMaterial) -> crate::records
     }
 }
 
+/// The scene record of one of a model's materials under what one copy of it wears.
+pub(crate) fn look_record(
+    material: &ModelMaterial,
+    look: crate::InstanceLook,
+) -> crate::records::Material {
+    let [red, green, blue] = material.emissive;
+    let own = crate::records::Material {
+        base_rgba: material.base_colour,
+        emissive_cutoff: [red, green, blue, material.alpha.cutoff().unwrap_or(0.0)],
+        surface: [
+            1.0,
+            material.roughness,
+            material.metalness,
+            if material.normal_map.is_some() {
+                material.normal_scale
+            } else {
+                0.0
+            },
+        ],
+        flags: [0; 4],
+        textures: [0; 4],
+        transmission: [1.0, 1.0, 1.0, 0.0],
+    };
+    let [r, g, b, alpha] = own.base_rgba;
+    let [_, _, _, cutoff] = own.emissive_cutoff;
+    match look {
+        crate::InstanceLook::Own([red, green, blue]) => crate::records::Material {
+            base_rgba: [r * red, g * green, b * blue, alpha],
+            ..own
+        },
+        crate::InstanceLook::Painted {
+            colour: [r, g, b],
+            roughness,
+            metalness,
+            glow: [x, y, z],
+        } => crate::records::Material {
+            base_rgba: [r, g, b, if cutoff > 0.0 { alpha } else { 1.0 }],
+            emissive_cutoff: [x, y, z, cutoff],
+            surface: [1.0, roughness, metalness, own.surface[3]],
+            ..own
+        },
+    }
+}
+
 impl super::Pipelines {
+    /// Bind every part of `model` for copies in up to `room` looks, and the buffer that holds
+    /// each material's looks. A painted copy keeps its relief and the outline of its cut-outs.
+    pub(crate) fn bind_looks(
+        &self,
+        model: &ResidentModel,
+        painted: bool,
+        room: usize,
+    ) -> (Vec<ModelPart>, Vec<wgpu::Buffer>) {
+        self.bind_parts(model, &self.material_layout, None, room, |material| {
+            let [colour, normal, surface, glow] = material.maps();
+            if painted {
+                let outline = colour.filter(|_| material.material.alpha.cutoff().is_some());
+                [outline, normal, None, None]
+            } else {
+                [colour, normal, surface, glow]
+            }
+        })
+    }
+
     /// Bind every part of `model`, and the bytes of its material records. `extra` follows the
     /// scene's own material entries in `layout`.
     pub(super) fn bind_model(
@@ -526,22 +589,35 @@ impl super::Pipelines {
         layout: &wgpu::BindGroupLayout,
         extra: Option<&wgpu::BindGroupEntry<'_>>,
     ) -> (Vec<ModelPart>, u64) {
-        let mut bytes = 0;
-        let materials: Vec<_> = model
+        let (parts, buffers) = self.bind_parts(model, layout, extra, 1, ResidentMaterial::maps);
+        for (resident, buffer) in model.materials.iter().zip(&buffers) {
+            let record = record(placement, &resident.material);
+            self.queue
+                .write_buffer(buffer, 0, bytemuck::bytes_of(&record));
+        }
+        (parts, buffers.iter().map(wgpu::Buffer::size).sum())
+    }
+
+    /// Bind every part of `model` with `maps`, and a buffer of `rows` records for each material.
+    fn bind_parts(
+        &self,
+        model: &ResidentModel,
+        layout: &wgpu::BindGroupLayout,
+        extra: Option<&wgpu::BindGroupEntry<'_>>,
+        rows: usize,
+        maps: impl Fn(&ResidentMaterial) -> [Option<&ResidentDetail>; 4],
+    ) -> (Vec<ModelPart>, Vec<wgpu::Buffer>) {
+        let (materials, buffers): (Vec<_>, Vec<_>) = model
             .materials
             .iter()
             .map(|resident| {
                 let buffer = self.buffer(
                     "cooked material",
-                    thrum_render::abi::MATERIAL_BYTES as u64,
+                    (rows * thrum_render::abi::MATERIAL_BYTES) as u64,
                     wgpu::BufferUsages::STORAGE,
                 );
-                bytes += buffer.size();
-                let record = record(placement, &resident.material);
-                self.queue
-                    .write_buffer(&buffer, 0, bytemuck::bytes_of(&record));
                 let [normal, white, glow] = &self.defaults;
-                let views = resident.maps();
+                let views = maps(resident);
                 let view = |slot: usize, neutral| {
                     wgpu::BindingResource::TextureView(
                         views[slot].map_or(neutral, |map| &map.array_view),
@@ -561,13 +637,14 @@ impl super::Pipelines {
                     .map(|(binding, resource)| wgpu::BindGroupEntry { binding, resource })
                     .chain(extra.cloned())
                     .collect();
-                self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("cooked material"),
                     layout,
                     entries: &entries,
-                })
+                });
+                (group, buffer)
             })
-            .collect();
+            .unzip();
         let parts = model
             .parts
             .iter()
@@ -578,7 +655,7 @@ impl super::Pipelines {
                 meshlets: submesh.meshlet_offset..submesh.meshlet_offset + submesh.meshlet_count,
             })
             .collect();
-        (parts, bytes)
+        (parts, buffers)
     }
 }
 
@@ -708,7 +785,7 @@ impl Bound {
 }
 
 /// Mean base colour a ray sees on `model`, each part weighted by its share of the triangles.
-pub(super) fn reflection_colour(placement: &MeshPlacement, model: &ResidentModel) -> [f32; 3] {
+pub(crate) fn reflection_colour(placement: &MeshPlacement, model: &ResidentModel) -> [f32; 3] {
     let mut sum = glam::Vec3::ZERO;
     let mut indices = 0.0;
     for &(submesh, material) in &*model.parts {

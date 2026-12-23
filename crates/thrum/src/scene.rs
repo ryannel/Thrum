@@ -106,6 +106,7 @@ pub(crate) struct Definition {
     pub(crate) camera3d: Option<crate::Camera3d>,
     pub(crate) sky: Option<crate::Sky>,
     pub(crate) ground: Option<crate::Ground>,
+    pub(crate) acoustics: Option<crate::Acoustics>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) lighting: Option<crate::Lighting2d>,
@@ -119,9 +120,12 @@ impl Definition {
         !self.tiles.is_empty() || self.level_limit.is_some()
     }
 
-    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky or a ground.
+    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky, a ground or acoustics.
     pub(crate) fn is_3d(&self) -> bool {
-        self.camera3d.is_some() || self.sky.is_some() || self.ground.is_some()
+        self.camera3d.is_some()
+            || self.sky.is_some()
+            || self.ground.is_some()
+            || self.acoustics.is_some()
     }
 
     pub(crate) fn level_limit(&self) -> usize {
@@ -423,6 +427,19 @@ impl<S: SceneType> Scene<S> {
         self.definition.ground = Some(ground);
     }
 
+    /// Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`
+    /// changes it while the scene runs.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const ROCK: Layer = Layer::new("rock");
+    /// let mut scene = Scene::<()>::default();
+    /// scene.acoustics(Acoustics::open().walls(ROCK));
+    /// ```
+    pub fn acoustics(&mut self, acoustics: crate::Acoustics) {
+        self.definition.acoustics = Some(acoustics);
+    }
+
     /// Choose the music this scene starts: on entry the screen's `Screen<Music>` says it.
     ///
     /// ```
@@ -514,6 +531,21 @@ impl<S: SceneType> Scene<S> {
         self.definition
             .resources
             .retain(|known| known.any().downcast_ref::<crate::Physics2d>().is_none());
+        self.definition.resources.push(physics);
+    }
+
+    /// Set what the 3D rigid-body step steps with: gravity, the report threshold and the
+    /// sub-steps. A scene that names `physics3d::step` and sets nothing gets gravity of 9.81
+    /// downward, four sub-steps and no threshold.
+    /// ```
+    /// use thrum::prelude::*;
+    /// Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
+    /// ```
+    pub fn physics3d(&mut self, physics: crate::Physics3d) {
+        let physics: ValueRef = Arc::new(physics);
+        self.definition
+            .resources
+            .retain(|known| known.any().downcast_ref::<crate::Physics3d>().is_none());
         self.definition.resources.push(physics);
     }
 

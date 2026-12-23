@@ -67,9 +67,11 @@ pub(super) fn read_outcome(row: &[u64]) -> Outcome {
 }
 
 fn settings(value: VoiceSettings) -> [u64; 7] {
-    let mut words = [float(value.volume), float(value.pitch), 0, 0, 0, 0, 0];
+    // Whether the voice has a place, with the bits of its muffle above.
+    let muffle = float(value.muffle) << 32;
+    let mut words = [float(value.volume), float(value.pitch), muffle, 0, 0, 0, 0];
     if let Some(place) = value.place {
-        words[2] = 1;
+        words[2] |= 1;
         words[3..6].copy_from_slice(&place.position.map(float));
         words[6] = float(place.radius);
     }
@@ -84,10 +86,11 @@ fn read_settings(words: &[u64]) -> VoiceSettings {
     VoiceSettings {
         volume: f32_from(words[0]),
         pitch: f32_from(words[1]),
-        place: (words[2] != 0).then(|| Place {
+        place: (words[2] & 1 != 0).then(|| Place {
             position: xyz(&words[3..]),
             radius: f32_from(words[6]),
         }),
+        muffle: f32_from(words[2] >> 32),
     }
 }
 
@@ -126,6 +129,7 @@ pub(super) fn state(revision: u64, change: &StateChange) -> Row {
             row[8] = float(listener.near);
             row[9..12].copy_from_slice(&forward.map(float));
             row[12] = u64::from(*mode == SpatialMode::Headphones);
+            row[13] = float(listener.air);
         }
         StateChange::Volumes(volumes, buses) => {
             let d = buses.ducking;
@@ -215,6 +219,7 @@ pub(super) fn read_command(
                 position: xyz(&row[2..]),
                 right: xyz(&row[5..]),
                 near: f32_from(row[8]),
+                air: f32_from(row[13]),
             },
             xyz(&row[9..]),
             if row[12] != 0 {

@@ -13,9 +13,10 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
 - **A 3D game can be written with the public crate.** It has a camera, built-in shapes and materials, a sky and ground, a look
-  that turns with the mouse, a stick or a finger, levels and terrain, and characters that walk, climb steps and ride lifts
-  ([the first 3D chapter](../sdk/scenes3d.md)). It has no models from files, rigid bodies, lamps or template yet, and it
-  still draws with the bare picture.
+  that turns with the mouse, a stick or a finger, levels and terrain, characters that walk, climb steps and ride lifts
+  ([the first 3D chapter](../sdk/scenes3d.md)), [glTF models](../sdk/models.md) with their materials and clips, and rigid
+  bodies that stack, rest and are knocked over as in 2D. It has no lamps or template yet, and it still draws with the bare
+  picture.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
@@ -124,8 +125,8 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, each when the item before it needs it or a builder is free.
 
-- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens,
-  distance and echo in sound. River Gun wrote all of these by hand.
+- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
+  and echo in sound. River Gun wrote all of these by hand.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.

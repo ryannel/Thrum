@@ -2,7 +2,7 @@
 use thrum_test_support::Scratch;
 
 use super::{RunningGame, content};
-use crate::{TestGame, prelude::*, save::Backend};
+use crate::{TestGame, game::assets::Assets, prelude::*, save::Backend};
 
 const RECORDS: Slot = Slot::new("records");
 
@@ -66,7 +66,7 @@ fn change(game: &mut RunningGame, more: bool) {
     let handoff = game.take_reload_handoff().expect("a world to hand over");
     let (next, outcome) = content::start(game, build(more), handoff).expect("the next build");
     assert_eq!(outcome.kept_world, !more);
-    content::replace(game, next);
+    content::replace(game, next, &Assets::default());
 }
 
 /// The records on the disk, once every write has ended.

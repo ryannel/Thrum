@@ -1778,7 +1778,7 @@ def sea_cost(command, output):
          '--', 'cook', 'examples/water/assets', str(store)])
     load = os.getloadavg()
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'clouds_sea_gpu', 'capture_selected_water_weather', '--', '--exact'],
+         '--test', 'it', 'clouds_sea_gpu::capture_selected_water_weather', '--', '--exact'],
         env=dict(os.environ, THRUM_REQUIRE_GPU='1', THRUM_WATER_CLOUDS='fair',
                  THRUM_WATER_CLOUD_CAPTURE='cost', THRUM_WATER_OUTPUT=str(scratch),
                  THRUM_WATER_COMMIT=revision, THRUM_ASSET_STORE=str(store)))

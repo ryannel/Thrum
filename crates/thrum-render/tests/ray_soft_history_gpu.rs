@@ -1,8 +1,8 @@
 //! Plant incompatible values into the real Metal visibility history.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_shadow_support;
+use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 fn replace_colour(queue: &wgpu::Queue, texture: &wgpu::Texture, texel: [u16; 4]) {

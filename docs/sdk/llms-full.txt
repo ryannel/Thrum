@@ -1575,7 +1575,7 @@ use thrum::RumblePulse;
 struct Ride {
     #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
     steer: Axis,
-    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    #[bind(Keys::W_S, Pad::RIGHT_TRIGGER)]
     throttle: Axis,
     #[bind(Key::Space, Pad::SOUTH)]
     boost: Button,
@@ -2817,15 +2817,18 @@ fn inside(game: &mut TestGame) -> Result<bool> {
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
 
-[Rigid bodies in 2D](bodies.md)
+[Rigid bodies](bodies.md)
 
-# Rigid bodies in 2D
+# Rigid bodies
 
 A rigid body is a thing the engine moves for you: it falls, meets other bodies and the level, bounces,
 slides, spins, comes to rest and tells you how hard it met something. Rocks that tumble, crates a
 character shoves and a lift that carries them are bodies. A prefab gets a body the same way a spawn does:
 list `Body2d` among its components. This chapter gives a prefab a body, puts the step
 among a scene's rules, moves bodies from rules and reads their contacts.
+
+It is written for 2D. A 3D game has the same bodies under the same names, with `3d` for `2d`, and
+[Bodies in 3D](#bodies-in-3d) says what differs.
 
 The step is tuned for things near a metre across, measured in world units: a crate of 1, a rock of 0.5 to 2,
 a person 1.8 tall. Much smaller or much larger things still work, but settle less well.
@@ -2877,12 +2880,12 @@ A dynamic body's mass and turning inertia come from its shape and `.density(d)`,
 otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()` reads the mass, and it is
 right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
 approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
-slows a body down a little every tick, as air would. `.moving(velocity)` and `.spinning(turns_per_second)`
-start a body in motion.
+slows a body down a little every tick, as air would, and a ball on level ground rolls for ever without it.
+`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion.
 
 The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
 a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
-that is not convex, and a polygon on an entity with no body.
+that is not convex, a density or mass that is not above zero, and a polygon on an entity with no body.
 
 ## Put the step in a scene
 
@@ -3094,6 +3097,190 @@ fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
 }
 ```
 
+## When a step is refused
+
+A step that cannot be taken stops the game with T0252, the entity and the reason, and the world stays as the
+last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the world:
+a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what falls
+below the level, as this rule does, or catch it with a floor.
+
+```rust
+use thrum::prelude::*;
+
+fn lost(bodies: Query<'_, (Entity, &Transform2d), With<Body2d>>, mut entities: Entities<'_>) {
+    for (body, at) in &bodies {
+        if at.position.y < -100 {
+            entities.despawn(body);
+        }
+    }
+}
+```
+
+## See what a pile is doing
+
+`thrum mcp` reads a running game's bodies. Its `resource` tool reads `PhysicsContacts` in a 2D game and
+`PhysicsContacts3d` in a 3D one: how many bodies the last step found awake and asleep, how many it woke and
+put to sleep, how many contacts it solved and the deepest overlap it left, and then the pairs that touch, the
+hardest pressed first, each with its two entities, its contact points and its impulse. Its `entity` tool reads
+one body's kind, velocity, spin, mass and whether it sleeps. What a step costs is the time of the rule
+`physics::step` or `physics3d::step` in the `profile` tool.
+
+## Bodies in 3D
+
+`Body3d` goes beside a `Collider3d` and a `Transform3d`. `scene.physics3d(..)`, `Physics3d`, `physics3d::step`
+and `Contact3d` do what this chapter says of their 2D twins, with the same defaults: gravity of 9.81 metres a
+second a second down, four sub-steps, a density of 1, a friction of 0.6 and no bounce. Units are metres, and the
+calls of a body are the same ones, by the same names.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+/// The hardest blow so far.
+#[derive(Resource, Default)]
+struct Hardest(Num);
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.physics3d(Physics3d::default().report_above(20));
+    scene.on_enter(stack);
+    scene.rules((throw, physics3d::step, thump));
+}
+
+fn stack(mut entities: Entities) {
+    for level in 0..10 {
+        entities.spawn((
+            Transform3d::at(0, Num::from(level) + num(0.5), 0),
+            Body3d::dynamic(),
+            Collider3d::cuboid(1, 1, 1),
+            Model::cuboid(1, 1, 1),
+        ));
+    }
+}
+
+fn throw(mut entities: Entities, tick: Tick) {
+    if tick.every(seconds(5)) {
+        entities.spawn((
+            Transform3d::at(-8, 3, 0),
+            Body3d::dynamic().density(8).moving(vec3(20, 2, 0)),
+            Collider3d::sphere(0.6),
+            Model::sphere(0.6),
+        ));
+    }
+}
+
+fn thump(contacts: Events<Contact3d>, mut hardest: ResMut<Hardest>) {
+    for contact in contacts.read().filter(|contact| contact.kind == ContactKind::Pressed) {
+        hardest.0 = hardest.0.max(contact.impulse);
+    }
+}
+
+#[test]
+fn the_stack_comes_to_rest() -> Result {
+    let mut game = Game::new("Yard").resource(Hardest::default()).scene(yard).test()?;
+    game.step_for(seconds(2))?;
+    for body in game.find::<With<Body3d>>() {
+        assert!(game.get::<Body3d>(body)?.asleep());
+    }
+    Ok(())
+}
+```
+
+What differs in 3D:
+
+- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box or a compound of up to eight of them,
+  each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
+  origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
+  come from where its parts are. `Collider3d` has no polygon.
+- **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
+  turns a top half a turn a second.
+- **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
+  in it: they begin and end like any other, with `contact.sensor` true and no impulse. Give a doorway that never
+  moves `Body3d::fixed()`. A sensor does not report the level.
+- **The level** is every solid piece of it: terrain, solid models, boxes and the scene's ground, which is solid once
+  it is on a layer, as in `Ground::flat().on(GROUND)`. All of it has a friction of 0.6 and no bounce. A body can
+  roll over the seams of a terrain or a row of boxes without tripping on them.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Doorway;
+
+#[derive(Resource, Default)]
+struct Entered(u32);
+
+fn hammer(at: Vec3) -> impl Spawn {
+    let shape = Collider3d::compound(&[
+        Collider3d::cuboid(0.1, 1, 0.1),
+        Collider3d::cuboid(0.5, 0.25, 0.25).offset(0, 0.6, 0),
+    ]);
+    (
+        Transform3d::at(at.x, at.y, at.z),
+        Body3d::dynamic().mass(4).spinning(vec3(0, 0, 1)),
+        shape,
+    )
+}
+
+fn doorway() -> impl Spawn {
+    (Transform3d::at(4, 1, 0), Body3d::fixed(), Collider3d::cuboid(1, 2, 2).sensor(), Doorway)
+}
+
+fn count(contacts: Events<Contact3d>, doors: Query<(), With<Doorway>>, mut entered: ResMut<Entered>) {
+    for contact in contacts.read() {
+        let door = contact.entities().any(|entity| doors.get(entity).is_some());
+        if contact.sensor && door && contact.kind == ContactKind::Began {
+            entered.0 += 1;
+        }
+    }
+}
+```
+
+A character pushes crates in the same two ways as in 2D. An upright dynamic body is steered by its velocity and is
+pushed back; a kinematic one goes where the level's `move_shape` lets it, and pushes whatever is in its way.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+
+const GROUND: Layer = Layer::new("ground");
+
+fn worker(_: Joined) -> impl Spawn {
+    (
+        Transform3d::at(0, 0, 0),
+        Body3d::dynamic().mass(70).upright(),
+        Collider3d::capsule(0.4, 1.8).standing(),
+    )
+}
+
+fn walk(body: &mut Body3d, input: &Walk) {
+    let fall = body.velocity().y;
+    body.set_velocity(vec3(input.x * 4, fall, 0));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.players().spawn(worker).control(walk);
+    scene.rules(physics3d::step);
+}
+```
+
+### Fast bodies in 3D
+
+A fast small body does not pass through a thin wall. The step sweeps each body along its way through the tick, so
+a ball thrown at 200 metres a second stops at a wall of four centimetres, whether the wall is the level's, fixed or
+dynamic, and a ball that only flies past the corner of a crate is not touched by it. Two limits remain. The sweep
+follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a thin wall
+for a tick, though never its middle. And a tick reports the places where bodies end, so a sensor thinner than a
+body's way in one tick can be missed: make a gate as deep as the fastest thing goes in a tick, which is one metre at
+60 metres a second.
+
 ## A character among bodies, in a match
 
 In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
@@ -3152,13 +3339,15 @@ fn confirmed(scene: &mut Scene) {
 ## What is not built
 
 - Joints, which pin two bodies together, are not built.
-- A body has one shape; a body of several shapes is not built.
+- In 2D a body has one shape; a body of several shapes is not built. In 3D it is.
 - Which bodies meet which, by layer, is not built: every body meets every other.
 - A body's own report threshold is not built; the scene's threshold is the only one.
 - A body cannot pass up through a one-way piece; to a body it is a thin solid shelf.
 - `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
   as if it were not turned, and a polygon by the circle around it.
-- Nothing stops two small bodies moving fast from passing through each other.
+- In 2D nothing stops two small bodies moving fast from passing through each other. In 3D the step does.
+- A body on an entity with a parent is not built. The step takes an entity's `Transform2d` or `Transform3d` for a
+  place in the world, and a child's is its place on its parent, so put bodies on entities with no parent.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
@@ -3222,6 +3411,9 @@ appear at any tick. A glowing model is bright by itself and lights nothing aroun
 
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
+
+A model from a glTF file is a `Model` too, with its own materials and clips:
+[show models from files](models.md).
 
 ## Change a look on the screen alone
 
@@ -3365,6 +3557,183 @@ A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk. 
 starlight yet: with the Sun far below the horizon, only a glowing model shows.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+
+# Show models from files
+
+Put a glTF model, a `.glb` or a `.gltf` with its files beside it, anywhere under `assets/` and run
+the game. The tool cooks it with its materials, images, skins and clips, and writes a `ModelAsset`
+constant for it into `src/art.rs`: `assets/props/fox.glb` becomes `art::props::FOX`. One line shows it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn build(mut entities: Entities) {
+    entities.spawn((Transform3d::at(2, 0, -3), Model::new(art::props::CRATE)));
+}
+```
+
+The compiler checks the name. Rename or delete the file and every use of it is a compile error, which
+offers the nearest name there is:
+
+```text
+error[E0425]: cannot find value `CRAET` in module `art::props`
+  |
+9 |     entities.spawn((Transform3d::ORIGIN, Model::new(art::props::CRAET)));
+  |                                                                 ^^^^^ help: a constant with a similar name exists: `CRATE`
+```
+
+## Place and size
+
+A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
+author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+
+| Call | What it does |
+| --- | --- |
+| `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
+| `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
+| `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
+| `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
+
+`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
+the box around it.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn oak(at: Vec3, autumn: bool) -> impl Spawn {
+    let leaves = if autumn { Color::hex(0xffb060) } else { Color::WHITE };
+    let oak = Model::new(art::OAK).standing().height(6).material(Material::own(leaves));
+    (Transform3d::at(at.x, at.y, at.z), oak, oak.collider())
+}
+```
+
+The collider is what a ray from the pointer meets, so a model with one can be picked:
+`space.ray(..)` with [`camera.ray(point)`](scenes3d.md#cameras) finds it as it finds a shape
+([3D levels](levels3d.md)).
+
+A thousand copies of one model take one draw for each of its materials, so a forest of one tree costs
+little more to draw than its triangles.
+
+## Play a clip
+
+Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
+`art::fox::RUN`. A model stands still until something names a clip.
+
+For a thing that always moves, name the clip where you make it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn mill() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(art::MILL).playing(art::mill::TURN.speed(0.5)))
+}
+```
+
+A rule changes what a model plays with `play`. Say in every tick what should play: a clip that plays
+already goes on, and a new one blends out of the old.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::fox;
+
+#[derive(Component)]
+struct Fox {
+    speed: Num,
+    bites: Timer,
+}
+
+fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    for (fox, mut model) in &mut foxes {
+        if fox.bites.running(tick) {
+            model.play(fox::BITE.once().blend(seconds(0.05)), tick);
+        } else if fox.speed > 0.1 {
+            model.play(fox::RUN.speed(fox.speed / 4), tick);
+        } else {
+            model.play(fox::IDLE, tick);
+        }
+    }
+}
+```
+
+| Call on a clip | What it does |
+| --- | --- |
+| nothing | Plays over and over, after a blend of 0.2 seconds. |
+| `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
+| `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
+| `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
+
+A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.
+`clip.length()` is a clip's own length, for a timer or a cooldown that lasts as long. `model.rest()`
+stops the model and stands it as its file has it. The clip and its moment are part of the world, so
+every player, save and replay sees the same pose.
+
+A frame function plays a clip on one screen alone, in place of the world's:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+#[derive(Component)]
+struct Clerk;
+
+fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    for clerk in &clerks {
+        shown.of(clerk).play(art::clerk::WAVE);
+    }
+}
+```
+
+`shown.of(entity)` also turns, offsets, scales, tints, paints, flashes and hides a model, as it does a
+[shape](scenes3d.md#change-a-look-on-the-screen-alone). In a test, `model_look(entity)` has the
+`clip` the last picture showed and the seconds into it.
+
+## Edit while the game runs
+
+Save a model or one of its images while the game runs and the picture changes by itself. An edit that
+keeps the model's size and its clips needs no build. One that changes either, or adds or renames a
+file, changes `src/art.rs`, so the tool builds the game and puts it into the same window.
+
+An entity keeps the scale it was made with, so a crate whose file grew taller stands taller.
+
+## What a model may have
+
+Thrum draws triangles with one set of texture coordinates for each image, the metal and rough
+materials of glTF with normal, occlusion and emissive maps, cut-outs, and two-sided surfaces. It plays
+clips that move, turn or scale nodes, and skins of up to 255 joints.
+
+When the tool cooks a file that asks for more, it says so once, by the name of the model, with what to
+do about it:
+
+```text
+props/fox: vertex colours are ignored; bake them into the base colour texture
+```
+
+| In the file | What Thrum does |
+| --- | --- |
+| Blended transparency | Cuts it out where it is less than half opaque. Glass comes out as a hole or a solid. |
+| Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
+| Vertex colours | Leaves them out. Bake them into a texture. |
+| Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
+| Lights and cameras | Leaves them out. Place them in the scene. |
+| Points and lines | Leaves them out. |
+
+A file that cannot be read at all stops the tool with
+[T0619](errors.md), which names the file. A name with no file, or a clip of another model, is
+[T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
+the tool's output, and the model stands at rest.
+
+A game with no models in `assets/` carries none of the code that draws them.
 
 # Levels and character moves in 3D
 
@@ -3709,7 +4078,7 @@ thrum run --offscreen --scene Results
 
 It refuses `--replay`, `--host` and `--join`: it is always a fresh solo session. It starts paused at its
 first tick and stays there until an agent steps or resumes it with `thrum mcp`'s `time` tool, so
-`thrum trace --live` finds only the ticks it has played. It keeps the game's cooked content open while it
+`thrum trace --live --tick 42` finds only the ticks it has played. It keeps the game's cooked content open while it
 runs, so stop it before `thrum shot frame.png` or another `thrum run` in the same folder, or that command
 is refused with "store is locked by another cooker".
 
@@ -5801,6 +6170,10 @@ pub fn game() -> Game {
 Notice that no rule asks for a write. Solo play reads both slots before the first tick and writes
 whatever a committed tick changed.
 
+In a match each player's own machine keeps their profile, and the host's machine keeps the shared
+resource. A player who leaves goes back to the solo world as it was before the match, with the progress
+the match gave them.
+
 ## Change what a save holds
 
 A later build may need a different layout. Keep the old type, give the new one a higher version and
@@ -5845,8 +6218,8 @@ rename, reorder or retype one, in the save or in a `Data` type inside it. You ca
 attribute or a field's visibility, and rename or move the save type itself, and old slots still open. A
 `Data` type inside it can move, but keeps its name.
 
-Slots written by a Thrum older than this rule carry an identity that covered comments too. They still
-open while the save type reads as it did when they were written, and the game writes a progress slot again
+Slots written by a Thrum older than this rule carry an identity that covered comments and the type's module
+too. They still open while the save type reads as it did, where it did, when they were written, and the game writes a progress slot again
 the new way when it opens it. So open an old game's saves once with the new Thrum before you edit its save
 types.
 
@@ -6228,13 +6601,13 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
+| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
-| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
-| `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
+| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
+| `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
@@ -6298,9 +6671,12 @@ A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`
 `world` before using an entity ID from the previous request.
 
 On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
-the compiler, or `cargo` when something else changed too. `handoff.loaded_by.way` is `memory` for a
-library the game placed in memory itself, or `dlopen` with the `reason` it needed the system's loader.
-Both ways run the same game. `start` also reports `step_ms`. Its parts can overlap.
+the compiler, or `cargo` when something else changed too. When the rules changed, `rules_checked_by` is
+`clippy` or `cargo` in the same way. `handoff.loaded_by.way` is `memory` for a library the game placed in
+memory itself, or `dlopen` with the `reason` it needed the system's loader. Both ways run the same game,
+but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
+`thread_local!` anywhere in the game causes that on every save, so leave it out of a game you are editing.
+`start` also reports `step_ms`. Its parts can overlap.
 
 | World | What to expect |
 |---|---|
@@ -6624,9 +7000,15 @@ A rule that ran has a row in `queries` for each query it takes: what the query
 matched none, `excluded_by` lists each need that kept entities out. `excluded`
 counts the entities that fail that need, and `alone` those that fail nothing
 else, so a need with entities `alone` is the one to look at. `events` says how
-many events were waiting for the rule. A rule that ran and changed nothing also
-has `why`, which says this in a sentence, such as "matched none of 3 entities:
-1 entity has everything it needs but `With<Frozen>`".
+many events were waiting for the rule. A control has `characters`: each seat it
+ran for, that player's character and the components it was given. A rule that ran
+and changed nothing also has `why`, which says this in a sentence, such as
+"matched none of 3 entities: 1 entity has everything it needs but
+`With<Frozen>`".
+
+`changes` has a row for each value the rule wrote, and for what it asked of the
+SDK: an `offer` it opened, closed or answered, a `player` it added, removed or
+gave a character, a `bot_input` it set and a `save` it requested.
 
 In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
@@ -6723,7 +7105,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -6767,6 +7149,13 @@ list of nested field names.
 an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
+
+While the game is paused, a hold, press or steer without `ticks` is refused with
+an error that names `ticks`, and nothing of it is kept. A heading's steer is the
+exception: it turns the player at the next tick either way. An action whose map
+belongs to a context that is not open, such as play under a menu, is ignored as
+a key would be. Release a hold or steer that was ignored before you send it
+again.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
@@ -7210,7 +7599,8 @@ Notice:
 - `can_host` is true on the Mac, which can host itself, and anywhere the game names a match service.
 - `join` takes a full ticket, or an invite code or link when the game names a service.
   `dropped_ticket` is text the player pasted or a link they opened.
-- `leave` returns to solo play.
+- `leave` returns to solo play as it was before the match, with the [progress](saves.md#keep-a-players-progress)
+  the player made in the match.
 
 ## Let players pause a match
 
@@ -7615,10 +8005,14 @@ fn menu_click(mut audio: Audio<'_>) {
 `audio.play` returns a `PlaySound`, and each of its methods refines the play already said: `at` places
 it, `radius` says how far it carries, `volume` and `pitch` set it, and `pitch_between` picks a pitch
 between two values on this screen so repeated hits differ. A placed sound with no `radius` carries
-`HEARD_WITHIN`, 32 world units.
+`HEARD_WITHIN`, 32 world units. `radius(f32::INFINITY)` carries everywhere at full volume and still comes from
+its side.
+
+A footstep or a shot sounds false when the same recording repeats. `audio.play_any(&TAKES)` picks one of several
+recordings, and never the same one twice running.
 
 A sound played many times at once can be held to a number of voices. A play asked for while that many
-are sounding is dropped, and one asked for after a voice ends plays.
+are sounding is dropped, and one asked for after a voice ends plays. `limit(0)` turns a sound off.
 
 ```rust
 use thrum::prelude::*;
@@ -7663,6 +8057,67 @@ fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {
     }
 }
 ```
+
+## Hear a 3D scene
+
+```rust
+use thrum::prelude::*;
+
+const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
+const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+const ROCK: Layer = Layer::new("rock");
+
+#[derive(Event)]
+struct Step {
+    at: Vec3,
+}
+
+#[derive(Event)]
+struct Bang;
+
+#[derive(Component)]
+struct Door {
+    open: bool,
+}
+
+fn quarry(scene: &mut Scene) {
+    scene.acoustics(Acoustics::open().walls(ROCK));
+    scene.each_frame(noises);
+}
+
+fn noises(
+    steps: Events<'_, Step>,
+    bangs: Events<'_, Bang>,
+    doors: Query<'_, (Entity, &Door)>,
+    mut shown: Shown<'_, Sound>,
+    mut audio: Audio<'_>,
+) {
+    for step in steps.read() {
+        audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05);
+    }
+    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
+    for _ in bangs.read() {
+        audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels();
+    }
+    // Each door has the `Sound` of the machine behind it.
+    for (entity, door) in &doors {
+        shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 });
+    }
+}
+```
+
+In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
+follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
+a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+
+- Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
+- `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
+  door, a crate or anything else that is an entity, which the level does not know.
+- `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
+  they go with the scene.
+- A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
+  scene that says it runs.
 
 ## Make the music follow the fight
 
@@ -7716,15 +8171,32 @@ fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
 
 A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs to one screen.
 
+## Find out why a sound was not heard
+
+The first time a sound does not play for one of these reasons, the game says so in its output, once for each sound and
+reason:
+
+| Reason | What to do |
+|---|---|
+| `NotLoaded` | The game had only just started, or the store has no such recording. A loop and the music start as soon as theirs is there, and say so when they have waited two seconds. |
+| `TooMany` | The play is past its `limit`, or 48 louder sounds are playing. Play fewer, or give the sound a smaller radius. |
+| `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
+| `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
+
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
+reach and sounding. A test reads them with `screen.unheard()`.
+
 ## Hear sound in a test
 
 A test needs no device. After a picture, the test screen reports what it said:
 
 - `screen.sounds()` lists each `PlayedSound` the pictures started since the last read, in order, with
-  its `sound`, its place `at` (`None` for a sound heard as it is), `radius`, `volume`, `pitch` and
-  `limit`.
-- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at`,
-  the `volume` and `pitch` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
+  its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
+  `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
+- `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
+  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
+  the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.
 
 ```rust
@@ -8441,6 +8913,7 @@ command that built the game.
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
+| T0218 | A frame function takes `Screen<Acoustics>` in a scene that does not say its acoustics. | Add `scene.acoustics(Acoustics::open())` to the scene ([sound](sound.md)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -8452,12 +8925,13 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
-| T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
-| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0250 | A scene's rules name `physics::step` or `physics3d::step` twice. | Name the step once ([bodies](bodies.md)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number. The message names the entity. | Correct the rule that moved it last, and despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
 
 ### While rules run: T03 and T04
 
@@ -8509,10 +8983,11 @@ command that built the game.
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
-| T0614 | A sprite names an asset the cooked store lacks. | Add the art under `assets/` and run the game ([sprites](sprites.md)). |
+| T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
+| T0619 | A model under `assets/` cannot be read, or two files share one name. | Export it again as a `.glb` with triangles and no mesh compression, or rename one ([models](models.md)). |
 
 ### Matches: T08
 
@@ -8527,7 +9002,7 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
+| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
 | T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
@@ -8554,6 +9029,10 @@ with the reason and `error_code`. The tools of `thrum mcp` refuse in
 | 2 | The command line was not understood, so nothing ran. |
 | 3 | This folder holds no game that this tool can use, or no game is running here. |
 | 4 | A program, SDK target or device that the command needs is not installed. |
+
+A code says the same thing from every command, and settles the exit code. The one
+exception is `trace`, which exits 2 with a T09 code when its own command line
+cannot be asked of any recording.
 
 An `error_code` is a T code from this chapter, a compiler or lint code such as
 `E0425`, or one of the tool's own:
@@ -8594,6 +9073,52 @@ patches ([manifest](manifest.md)).
 # Reference
 
 Every public item of the `thrum` SDK with the features play, ui, sound, multiplayer, dev, by name, with its signature and documentation.
+
+## `thrum::Acoustics`
+
+```rust
+pub struct Acoustics {
+    /* private fields */
+}
+```
+
+How the place of a 3D scene changes what is heard in it: `scene.acoustics` says it, and a
+frame function changes it with `Screen<Acoustics>`.
+
+```rust
+use thrum::prelude::*;
+const ROCK: Layer = Layer::new("rock");
+fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::open().walls(ROCK)); }
+```
+
+Implements `Clone`, `Debug`, `Default`.
+
+### `Acoustics::open`
+
+```rust
+pub const fn open() -> Self
+```
+
+Open air: no echo, and every layer of the level muffles what is behind it. A scene that
+does not say its acoustics is open.
+
+```rust
+use thrum::prelude::*;
+fn outside(mut acoustics: Screen<Acoustics>) { *acoustics = Acoustics::open(); }
+```
+
+### `Acoustics::walls`
+
+```rust
+pub fn walls(self, layers: impl Into<Layers>) -> Self
+```
+
+Only these layers of the level muffle, so glass or a hedge on another lets sound through.
+
+```rust
+use thrum::prelude::*;
+let _town = Acoustics::open().walls((Layer::new("brick"), Layer::new("roof")));
+```
 
 ## `thrum::Action`
 
@@ -9124,6 +9649,24 @@ Start one voice of a sound now, unless its `.limit(n)` voices are already soundi
 fn hit(mut audio: thrum::Audio, at: thrum::Vec2) {
     audio.play(thrum::SoundAsset::new("sounds/hit")).at(at).pitch_between(0.9, 1.1).limit(4);
 }
+```
+
+### `Audio::play_any`
+
+```rust
+pub fn play_any(&mut self, takes: &[SoundAsset]) -> PlaySound<'_>
+```
+
+Start one of several recordings of the same thing, never the same one twice running from
+this line of code.
+
+#### Panics
+The list is empty.
+
+```rust
+use thrum::prelude::*;
+const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+fn step(mut audio: Audio) { audio.play_any(&STEPS).volume(0.4); }
 ```
 
 ## `thrum::Away`
@@ -9687,6 +10230,329 @@ pub fn wake(&mut self)
 Wake the body's island.
 ```rust
 fn rouse(body: &mut thrum::Body2d) { body.wake(); }
+```
+
+## `thrum::Body3d`
+
+```rust
+pub struct Body3d {
+    /* private fields */
+}
+```
+
+A rigid body: how the entity's [`Collider3d`] moves.
+
+`Body3d::dynamic()` is moved by the step, under gravity, forces and contacts.
+`Body3d::kinematic()` is moved by a rule, and pushes without being pushed.
+`Body3d::fixed()` never moves (`static` is a Rust keyword). The collider on the same
+entity is the body's shape, with its offset, its turn and its parts, and a collider that is
+a sensor makes a body that reports what it overlaps and touches nothing.
+
+A rule changes a body by calling it: each call wakes the body's island, and a mutable
+borrow that calls nothing wakes nothing, so a settled pile sleeps.
+```rust
+use thrum::prelude::*;
+fn rock(at: Vec3) -> impl Spawn {
+    (Transform3d::at(at.x, at.y, at.z), Body3d::dynamic().density(2).bounce(0.4), Collider3d::sphere(0.5))
+}
+let _ = rock(vec3(0, 4, 0));
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Body3d::dynamic`
+
+```rust
+pub fn dynamic() -> Self
+```
+
+A body moved by the step, under gravity, forces and contacts.
+```rust
+let _ = thrum::Body3d::dynamic();
+```
+
+### `Body3d::kinematic`
+
+```rust
+pub fn kinematic() -> Self
+```
+
+A body a rule moves, by its velocity or by writing its `Transform3d`. It pushes
+dynamic bodies and is not pushed or slowed by them.
+```rust
+let _ = thrum::Body3d::kinematic();
+```
+
+### `Body3d::fixed`
+
+```rust
+pub fn fixed() -> Self
+```
+
+A static body, which never moves unless a rule writes its `Transform3d`.
+```rust
+let _ = thrum::Body3d::fixed();
+```
+
+### `Body3d::density`
+
+```rust
+pub fn density(self, density: impl Into<Num>) -> Self
+```
+
+Set the density, which with the collider gives a dynamic body its mass, its centre of
+mass and its inertia. It is 1 unless said.
+```rust
+let _ = thrum::Body3d::dynamic().density(2);
+```
+
+### `Body3d::mass`
+
+```rust
+pub fn mass(self, mass: impl Into<Num>) -> Self
+```
+
+Set the mass, by setting the density that gives it with the collider.
+```rust
+let _ = thrum::Body3d::dynamic().mass(70);
+```
+
+### `Body3d::bounce`
+
+```rust
+pub fn bounce(self, bounce: impl Into<Num>) -> Self
+```
+
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+```rust
+let _ = thrum::Body3d::dynamic().bounce(0.5);
+```
+
+### `Body3d::friction`
+
+```rust
+pub fn friction(self, friction: impl Into<Num>) -> Self
+```
+
+Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+```rust
+let _ = thrum::Body3d::dynamic().friction(0.9);
+```
+
+### `Body3d::damping`
+
+```rust
+pub fn damping(self, linear: impl Into<Num>, angular: impl Into<Num>) -> Self
+```
+
+Set the damping of the linear and the angular velocity, per second.
+```rust
+let _ = thrum::Body3d::dynamic().damping(0.1, 0.5);
+```
+
+### `Body3d::gravity_scale`
+
+```rust
+pub fn gravity_scale(self, share: impl Into<Num>) -> Self
+```
+
+Set the body's share of gravity: 0 does not fall, 1 falls as the scene says.
+```rust
+let _ = thrum::Body3d::dynamic().gravity_scale(0);
+```
+
+### `Body3d::upright`
+
+```rust
+pub fn upright(self) -> Self
+```
+
+A dynamic body that never turns, for a character: contacts and forces move it and
+do not tip it, and it keeps the rotation it was given.
+```rust
+let _ = thrum::Body3d::dynamic().mass(70).upright();
+```
+
+### `Body3d::moving`
+
+```rust
+pub fn moving(self, velocity: Vec3) -> Self
+```
+
+Start with a velocity, in metres a second.
+```rust
+let _ = thrum::Body3d::dynamic().moving(thrum::vec3(2, 0, 0));
+```
+
+### `Body3d::spinning`
+
+```rust
+pub fn spinning(self, turns_a_second: Vec3) -> Self
+```
+
+Start with a spin: the axis it turns about, as long as the turns a second.
+```rust
+let _top = thrum::Body3d::dynamic().spinning(thrum::vec3(0, 0.5, 0));
+```
+
+### `Body3d::velocity`
+
+```rust
+pub fn velocity(&self) -> Vec3
+```
+
+The velocity of the body's centre of mass, in metres a second.
+```rust
+assert_eq!(thrum::Body3d::dynamic().velocity(), thrum::Vec3::ZERO);
+```
+
+### `Body3d::spin`
+
+```rust
+pub fn spin(&self) -> Vec3
+```
+
+The spin: the axis the body turns about, as long as the turns a second.
+```rust
+assert_eq!(thrum::Body3d::dynamic().spin(), thrum::Vec3::ZERO);
+```
+
+### `Body3d::mass_now`
+
+```rust
+pub fn mass_now(&self) -> Num
+```
+
+The mass of a dynamic body, from its collider and density or as given, or zero for
+a kinematic or fixed body. It is right from the spawn, before any step.
+```rust
+fn heavy(body: &thrum::Body3d) -> bool { body.mass_now() > 10 }
+```
+
+### `Body3d::asleep`
+
+```rust
+pub fn asleep(&self) -> bool
+```
+
+Whether the body sleeps: its island has rested and the step skips it.
+```rust
+assert!(!thrum::Body3d::dynamic().asleep());
+```
+
+### `Body3d::is_dynamic`
+
+```rust
+pub fn is_dynamic(&self) -> bool
+```
+
+Whether the body is dynamic.
+```rust
+assert!(thrum::Body3d::dynamic().is_dynamic());
+```
+
+### `Body3d::is_kinematic`
+
+```rust
+pub fn is_kinematic(&self) -> bool
+```
+
+Whether the body is kinematic.
+```rust
+assert!(thrum::Body3d::kinematic().is_kinematic());
+```
+
+### `Body3d::set_velocity`
+
+```rust
+pub fn set_velocity(&mut self, velocity: Vec3)
+```
+
+Set the velocity, in metres a second, and wake the body's island.
+```rust
+fn hop(body: &mut thrum::Body3d) { body.set_velocity(thrum::vec3(0, 5, 0)); }
+```
+
+### `Body3d::set_spin`
+
+```rust
+pub fn set_spin(&mut self, turns_a_second: Vec3)
+```
+
+Set the spin, about an axis as long as the turns a second, and wake the body's island.
+An upright body keeps no spin.
+```rust
+fn twirl(body: &mut thrum::Body3d) { body.set_spin(thrum::vec3(0, 1, 0)); }
+```
+
+### `Body3d::push`
+
+```rust
+pub fn push(&mut self, force: Vec3)
+```
+
+Push a dynamic body through its centre of mass for the next step, and wake its island.
+```rust
+fn blow(body: &mut thrum::Body3d) { body.push(thrum::vec3(3, 0, 0)); }
+```
+
+### `Body3d::push_at`
+
+```rust
+pub fn push_at(&mut self, force: Vec3, at: Vec3)
+```
+
+Push a dynamic body at a world point for the next step, which also turns it, and
+wake its island.
+```rust
+fn shove(body: &mut thrum::Body3d, at: thrum::Vec3) { body.push_at(thrum::vec3(3, 0, 0), at); }
+```
+
+### `Body3d::impulse`
+
+```rust
+pub fn impulse(&mut self, impulse: Vec3)
+```
+
+Change a dynamic body's velocity at once by an impulse through its centre of mass, and
+wake its island.
+```rust
+fn kick(body: &mut thrum::Body3d) { body.impulse(thrum::vec3(0, 6, 0)); }
+```
+
+### `Body3d::impulse_at`
+
+```rust
+pub fn impulse_at(&mut self, impulse: Vec3, at: Vec3)
+```
+
+Change a dynamic body's velocity at once by an impulse at a world point, which also
+turns it, and wake its island.
+```rust
+fn strike(body: &mut thrum::Body3d, at: thrum::Vec3) { body.impulse_at(thrum::vec3(4, 0, 0), at); }
+```
+
+### `Body3d::accelerate`
+
+```rust
+pub fn accelerate(&mut self, acceleration: Vec3)
+```
+
+Accelerate a dynamic body in the next step, whatever its mass, as gravity does, and
+wake its island. A planet that pulls reads no mass.
+```rust
+fn pull(body: &mut thrum::Body3d) { body.accelerate(thrum::vec3(-1, 0, 0)); }
+```
+
+### `Body3d::wake`
+
+```rust
+pub fn wake(&mut self)
+```
+
+Wake the body's island.
+```rust
+fn rouse(body: &mut thrum::Body3d) { body.wake(); }
 ```
 
 ## `thrum::BotInputs`
@@ -11304,6 +12170,69 @@ The entity `me` met, or `None` where it met the level or is not in the pair.
 fn partner(contact: &thrum::Contact2d, me: thrum::Entity) -> Option<thrum::Entity> { contact.other(me) }
 ```
 
+## `thrum::Contact3d`
+
+```rust
+pub struct Contact3d {
+    pub kind: ContactKind,
+    pub a: Entity,
+    pub b: Option<Entity>,
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub speed: Num,
+    pub impulse: Num,
+    pub sensor: bool,
+}
+```
+
+A contact the step reported, read with `Events<Contact3d>` in a rule after the step.
+
+`a` is the entity with the lower identity and `b` the other, or `None` where `a` met
+the level. Each carries a point, the normal from `a`, the speed of approach and the
+normal impulse of the tick, so `impulse` is how hard the two met on any kind. Where one of
+the two is a sensor, `sensor` is true and nothing pushed.
+```rust
+use thrum::prelude::*;
+fn hard(contacts: Events<'_, Contact3d>) -> usize {
+    contacts.read().filter(|c| c.kind == ContactKind::Pressed && c.impulse > 6).count()
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
+
+### `Contact3d::entities`
+
+```rust
+pub fn entities(&self) -> impl Iterator<Item = Entity> + use<>
+```
+
+The one or two entities.
+```rust
+fn both(contact: &thrum::Contact3d) -> usize { contact.entities().count() }
+```
+
+### `Contact3d::involves`
+
+```rust
+pub fn involves(&self, entity: Entity) -> bool
+```
+
+Whether an entity is one of the pair.
+```rust
+fn mine(contact: &thrum::Contact3d, me: thrum::Entity) -> bool { contact.involves(me) }
+```
+
+### `Contact3d::other`
+
+```rust
+pub fn other(&self, me: Entity) -> Option<Entity>
+```
+
+The entity `me` met, or `None` where it met the level or is not in the pair.
+```rust
+fn partner(contact: &thrum::Contact3d, me: thrum::Entity) -> Option<thrum::Entity> { contact.other(me) }
+```
+
 ## `thrum::ContactKind`
 
 ```rust
@@ -11671,6 +12600,32 @@ Synchronize seat-indexed resource fields with the current roster.
 ```rust
 use thrum::{Data, PerPlayer, Players};
 fn update(tally: &mut PerPlayer<u32>, players: Players<'_>) { tally.update_players(players, true); }
+```
+
+### `Data::provided`
+
+```rust
+fn provided() -> Option<Self>
+```
+
+The value of a resource that comes with the SDK's rule that takes it.
+
+```rust
+use thrum::{Data, Num};
+assert!(Num::provided().is_none());
+```
+
+### `Data::rigid`
+
+```rust
+fn rigid() -> Option<&'static Hooks>
+```
+
+How a rigid body meets the collider and transform beside it. None for other values.
+
+```rust
+use thrum::{Body2d, Data, Num};
+assert!(Body2d::rigid().is_some() && Num::rigid().is_none());
 ```
 
 ### `Data::describe_control`
@@ -15471,6 +16426,21 @@ A dull surface, such as cloth, soil or painted wood.
 let _clay = thrum::Material::matte(thrum::Color::hex(0xb5651d));
 ```
 
+### `Material::own`
+
+```rust
+pub fn own(color: Color) -> Self
+```
+
+The materials in an asset's own file, their colours multiplied by this one. White leaves
+them as they are, which is how [`Model::new`] starts. Roughness and glow stay the file's.
+A built-in shape has no materials of its own, and is matte.
+
+```rust
+use thrum::prelude::*;
+let _blue_flag = Model::new(FLAG).material(Material::own(Color::BLUE));
+```
+
 ### `Material::metal`
 
 ```rust
@@ -15577,10 +16547,12 @@ pub struct Model {
 }
 ```
 
-A 3D shape an entity shows at its `Transform3d`, in metres.
+A 3D shape, or a model from the game's `assets/` folder, that an entity shows at its
+`Transform3d`, in metres.
 
-The transform is at the shape's centre, or at the middle of its foot with
-[`standing`](Self::standing). A shape with no size on one axis shows nothing.
+The transform is at a shape's centre and at the origin of a model's own file, or at the middle
+of either's foot with [`standing`](Self::standing). A shape with no size on one axis shows
+nothing.
 
 ```rust
 use thrum::prelude::*;
@@ -15593,6 +16565,20 @@ fn stage(mut entities: Entities) {
 ```
 
 Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Model::new`
+
+```rust
+pub fn new(asset: ModelAsset) -> Self
+```
+
+A model from the game's `assets/` folder, in its own materials and at its own size. It
+stands still until [`play`](Self::play) or [`playing`](Self::playing) names a clip.
+
+```rust
+use thrum::prelude::*;
+let _crate = (Transform3d::at(2, 0, -3), Model::new(art::props::CRATE));
+```
 
 ### `Model::cuboid`
 
@@ -15661,12 +16647,119 @@ let _tent = thrum::Model::cone(1.5, 2);
 pub const fn standing(self) -> Self
 ```
 
-Put the transform at the middle of the shape's foot instead of at its centre, so a shape
-at height zero stands on the ground and grows upward from it.
+Put the transform at the middle of the model's foot instead of at its centre or its
+file's origin, so a model at height zero stands on the ground and grows upward from it.
 
 ```rust
 use thrum::prelude::*;
 let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
+```
+
+### `Model::size`
+
+```rust
+pub fn size(self, width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self
+```
+
+Stretch the model to a width, height and depth.
+
+```rust
+use thrum::prelude::*;
+let _shelf = Model::new(PLANK).size(3, 0.1, 0.3);
+```
+
+### `Model::height`
+
+```rust
+pub fn height(self, height: impl Into<Num>) -> Self
+```
+
+Grow or shrink the whole model until it is this tall.
+
+```rust
+use thrum::prelude::*;
+let _sapling = Model::new(OAK).height(1.5);
+```
+
+### `Model::playing`
+
+```rust
+pub fn playing(self, play: impl Into<Play>) -> Self
+```
+
+Begin with a clip that has played since the game's clock started, as a flag's or a
+mill's does. For one that starts at some moment, use [`play`](Self::play).
+
+```rust
+use thrum::prelude::*;
+let _mill = Model::new(MILL).playing(TURN.speed(0.5));
+```
+
+### `Model::play`
+
+```rust
+pub fn play(&mut self, play: impl Into<Play>, tick: Tick)
+```
+
+Play a clip from this tick on, blending out of the clip before it. A clip that plays
+already goes on, at a new speed if that changed, so a rule can say in every tick what
+should play.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Fox { speed: Num }
+fn gaits(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    for (fox, mut model) in &mut foxes {
+        if fox.speed > 0.1 {
+            model.play(RUN.speed(fox.speed / 4), tick);
+        } else {
+            model.play(IDLE, tick);
+        }
+    }
+}
+```
+
+### `Model::rest`
+
+```rust
+pub fn rest(&mut self)
+```
+
+Stop playing and stand as the model's file has it at rest.
+
+```rust
+fn park(cart: &mut thrum::Model) { cart.rest(); }
+```
+
+### `Model::finished`
+
+```rust
+pub fn finished(&self, tick: Tick) -> bool
+```
+
+Whether a clip played [`once`](ModelClip::once) has come to its end.
+
+```rust
+use thrum::prelude::*;
+fn after_the_bite(fox: &mut Model, tick: Tick) {
+    if fox.finished(tick) { fox.play(IDLE, tick); }
+}
+```
+
+### `Model::collider`
+
+```rust
+pub fn collider(&self) -> Collider3d
+```
+
+A collider that fits the model where it is drawn, so that rays, moves and queries meet
+it: a ball or capsule for those shapes, and a box around anything else.
+
+```rust
+use thrum::prelude::*;
+let model = Model::new(CRATE);
+assert_eq!(model.collider(), Collider3d::cuboid(1, 1, 1).standing());
+let _crate = (Transform3d::at(0, 0, 0), model, model.collider());
 ```
 
 ### `Model::material`
@@ -15675,12 +16768,148 @@ let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
 pub fn material(self, material: impl Into<Material>) -> Self
 ```
 
-Make the shape of a material, or of a colour for a matte one.
+Make the shape of a material, or of a colour for a matte one. An asset takes it over
+the whole model, and keeps its relief.
 
 ```rust
 use thrum::prelude::*;
 let _grass = Model::cuboid(4, 1, 4).material(Color::GREEN);
 let _coin = Model::cylinder(0.3, 0.05).material(Material::metal(Color::GOLD));
+```
+
+## `thrum::ModelAsset`
+
+```rust
+pub struct ModelAsset {
+    /* private fields */
+}
+```
+
+One glTF or GLB file in the game's `assets/` folder, and the box around it at rest.
+
+The asset catalog has a constant for each: `art::props::CRATE` is `assets/props/crate.glb`.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+let _crate = Model::new(CRATE);
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `ModelAsset::new`
+
+```rust
+pub const fn new(name: &'static str, low: [f32; 3], high: [f32; 3]) -> Self
+```
+
+Name a model of the asset catalog and give the lowest and highest corners of its box, in
+metres. The catalog writes this.
+
+```rust
+const LAMP: thrum::ModelAsset =
+    thrum::ModelAsset::new("lamp", [-0.2, 0.0, -0.2], [0.2, 1.4, 0.2]);
+```
+
+### `ModelAsset::size`
+
+```rust
+pub fn size(self) -> Vec3
+```
+
+The model's width, height and depth in its file, in metres.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("crate", [-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]);
+assert_eq!(CRATE.size(), vec3(2, 1, 2));
+```
+
+## `thrum::ModelClip`
+
+```rust
+pub struct ModelClip {
+    /* private fields */
+}
+```
+
+One clip of a model in the asset catalog, such as `art::fox::RUN`.
+
+```rust
+use thrum::prelude::*;
+const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+assert_eq!(RUN.length(), seconds(0.8));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<ModelClip>`, `PartialEq`.
+
+### `ModelClip::new`
+
+```rust
+pub const fn new(model: &'static str, clip: &'static str, seconds: f64) -> Self
+```
+
+Name a clip of a model in the asset catalog and give its length in seconds. The catalog
+writes this.
+
+```rust
+const RUN: thrum::ModelClip = thrum::ModelClip::new("fox", "Run", 0.8);
+```
+
+### `ModelClip::length`
+
+```rust
+pub fn length(self) -> Seconds
+```
+
+How long the clip is at its own speed.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+fn bite(tick: Tick, cooldown: &mut Timer) { cooldown.start(tick, BITE.length()); }
+```
+
+### `ModelClip::once`
+
+```rust
+pub fn once(self) -> Play
+```
+
+Play the clip once and hold its end.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+fn bite(fox: &mut Model, tick: Tick) { fox.play(BITE.once(), tick); }
+```
+
+### `ModelClip::speed`
+
+```rust
+pub fn speed(self, speed: impl Into<Num>) -> Play
+```
+
+Play the clip at a multiple of its own speed. Under zero, it plays backwards.
+
+```rust
+use thrum::prelude::*;
+const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+fn hurry(fox: &mut Model, tick: Tick) { fox.play(RUN.speed(1.5), tick); }
+```
+
+### `ModelClip::blend`
+
+```rust
+pub fn blend(self, time: Seconds) -> Play
+```
+
+Play the clip, taking this long to blend out of the one before it.
+
+```rust
+use thrum::prelude::*;
+const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
+fn settle(fox: &mut Model, tick: Tick) { fox.play(IDLE.blend(seconds(0.5)), tick); }
 ```
 
 ## `thrum::ModelLook`
@@ -15690,6 +16919,7 @@ pub struct ModelLook {
     pub material: Material,
     pub scale: [f32; 3],
     pub hidden: bool,
+    pub clip: Option<(ModelClip, f32)>,
 }
 ```
 
@@ -18186,6 +19416,119 @@ The sub-steps a tick.
 assert_eq!(thrum::Physics2d::default().substeps_now(), 4);
 ```
 
+## `thrum::Physics3d`
+
+```rust
+pub struct Physics3d {
+    /* private fields */
+}
+```
+
+What the step steps with: gravity and the report threshold, which a rule may change,
+and the sub-steps, which the scene sets.
+
+A scene sets it with one line, `scene.physics3d(..)`. A scene that names the step and
+sets nothing gets gravity of 9.81 metres a second a second downward, four sub-steps and
+no threshold, and with no threshold no press is reported.
+```rust
+use thrum::prelude::*;
+fn field(scene: &mut Scene) {
+    scene.physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
+    scene.rules(physics3d::step);
+}
+let _ = Game::new("Field").scene(field).test().unwrap();
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`.
+
+### `Physics3d::gravity`
+
+```rust
+pub fn gravity(gravity: Vec3) -> Self
+```
+
+Gravity in metres a second a second, four sub-steps and no report threshold.
+```rust
+let _ = thrum::Physics3d::gravity(thrum::vec3(0, -9.81, 0));
+```
+
+### `Physics3d::report_above`
+
+```rust
+pub fn report_above(self, impulse: impl Into<Num>) -> Self
+```
+
+Report a pressed contact in each tick a pair's normal impulse is above this.
+```rust
+let _ = thrum::Physics3d::default().report_above(20);
+```
+
+### `Physics3d::substeps`
+
+```rust
+pub fn substeps(self, substeps: u8) -> Self
+```
+
+Set the sub-steps a tick, 1 to 64; part of the rule set, so no rule changes it.
+```rust
+let _ = thrum::Physics3d::default().substeps(8);
+```
+
+### `Physics3d::gravity_now`
+
+```rust
+pub fn gravity_now(&self) -> Vec3
+```
+
+The gravity the step uses.
+```rust
+assert_eq!(thrum::Physics3d::default().gravity_now(), thrum::vec3(0, -9.81, 0));
+```
+
+### `Physics3d::set_gravity`
+
+```rust
+pub fn set_gravity(&mut self, gravity: Vec3)
+```
+
+Change the gravity from the next step.
+```rust
+fn flip(mut physics: thrum::ResMut<'_, thrum::Physics3d>) { physics.set_gravity(thrum::vec3(0, 9.81, 0)); }
+```
+
+### `Physics3d::report_above_now`
+
+```rust
+pub fn report_above_now(&self) -> Option<Num>
+```
+
+The report threshold, if the scene set one.
+```rust
+assert_eq!(thrum::Physics3d::default().report_above_now(), None);
+```
+
+### `Physics3d::set_report_above`
+
+```rust
+pub fn set_report_above(&mut self, impulse: impl Into<Num>)
+```
+
+Change the report threshold from the next step.
+```rust
+fn louder(mut physics: thrum::ResMut<'_, thrum::Physics3d>) { physics.set_report_above(30); }
+```
+
+### `Physics3d::substeps_now`
+
+```rust
+pub fn substeps_now(&self) -> u8
+```
+
+The sub-steps a tick.
+```rust
+assert_eq!(thrum::Physics3d::default().substeps_now(), 4);
+```
+
 ## `thrum::Placed`
 
 ```rust
@@ -18205,6 +19548,67 @@ fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.
 
 Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
 
+## `thrum::Play`
+
+```rust
+pub struct Play {
+    /* private fields */
+}
+```
+
+A clip with how to play it: over and over at its own speed, after a blend of a fifth of a
+second out of the clip before it, unless a call says otherwise.
+
+```rust
+use thrum::prelude::*;
+const JUMP: ModelClip = ModelClip::new("fox", "Jump", 0.6);
+let _jump: thrum::Play = JUMP.once().speed(1.2).blend(seconds(0.05));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<ModelClip>`, `PartialEq`.
+
+### `Play::once`
+
+```rust
+pub const fn once(self) -> Self
+```
+
+Play the clip once and hold its end.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _bite = BITE.speed(2).once();
+```
+
+### `Play::speed`
+
+```rust
+pub fn speed(self, speed: impl Into<Num>) -> Self
+```
+
+Play the clip at a multiple of its own speed. Under zero, it plays backwards.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _quick = BITE.once().speed(2);
+```
+
+### `Play::blend`
+
+```rust
+pub fn blend(self, time: Seconds) -> Self
+```
+
+Take this long to blend out of the clip before it, or no time to cut.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _sudden = BITE.once().blend(Seconds::ZERO);
+```
+
 ## `thrum::PlaySound`
 
 ```rust
@@ -18222,13 +19626,51 @@ fn shot(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/sho
 ### `PlaySound::at`
 
 ```rust
-pub fn at(self, place: Vec2) -> Self
+pub fn at(self, place: impl Into<SoundSpot>) -> Self
 ```
 
 Play the sound at a place in the world, so it falls off with distance and pans by side.
+In a 3D scene it also loses treble as it gets farther away, and is muffled while the
+level stands between it and the camera.
 
 ```rust
-fn near(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).at(thrum::vec2(3, 0)); }
+use thrum::prelude::*;
+const HIT: SoundAsset = SoundAsset::new("sounds/hit");
+fn flat(mut audio: Audio) { audio.play(HIT).at(vec2(3, 0)); }
+fn deep(mut audio: Audio) { audio.play(HIT).at(vec3(3, 1, -8)); audio.play(HIT).at([3.0, 1.0, -8.0]); }
+```
+
+### `PlaySound::muffled`
+
+```rust
+pub fn muffled(self, muffle: f32) -> Self
+```
+
+How much of the sound something solid takes, from 0 for none to 1 for a wall, in place of
+what the level of a 3D scene says. Use it for a door, a crate or anything else the level
+does not know, and `0.0` for a sound that nothing should muffle.
+
+```rust
+use thrum::prelude::*;
+fn behind_the_door(mut audio: Audio, at: Vec3) {
+    audio.play(SoundAsset::new("sounds/argue")).at(at).muffled(0.7);
+}
+```
+
+### `PlaySound::travels`
+
+```rust
+pub fn travels(self) -> Self
+```
+
+Let the sound take its time to arrive, as thunder does: 343 metres take a second. At most
+128 are on their way at once, and they end with their scene.
+
+```rust
+use thrum::prelude::*;
+fn thunder(mut audio: Audio, strike: Vec3) {
+    audio.play(SoundAsset::new("sounds/thunder")).at(strike).radius(4000.0).travels();
+}
 ```
 
 ### `PlaySound::radius`
@@ -18237,7 +19679,8 @@ fn near(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit
 pub fn radius(self, radius: f32) -> Self
 ```
 
-How far the sound carries from its place, in world units.
+How far the sound carries from its place, in world units. `f32::INFINITY` keeps its level
+at any distance.
 
 ```rust
 fn far(mut audio: thrum::Audio) {
@@ -18288,7 +19731,7 @@ pub fn limit(self, voices: u16)
 ```
 
 At most `voices` of this sound sound at once: a play asked for while they do is dropped,
-and one asked for once a voice has ended plays.
+and one asked for once a voice has ended plays. A limit of 0 drops every play.
 
 ```rust
 fn hit(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).limit(4); }
@@ -18300,10 +19743,12 @@ fn hit(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit"
 pub struct PlayedSound {
     pub sound: SoundAsset,
     pub at: Option<Vec2>,
+    pub at3d: Option<Vec3>,
     pub radius: f32,
     pub volume: f32,
     pub pitch: f32,
     pub limit: Option<u16>,
+    pub muffle: f32,
 }
 ```
 
@@ -20688,6 +22133,22 @@ let mut scene = thrum::Scene::<()>::default();
 scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
 ```
 
+### `Scene::acoustics`
+
+```rust
+pub fn acoustics(&mut self, acoustics: Acoustics)
+```
+
+Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`
+changes it while the scene runs.
+
+```rust
+use thrum::prelude::*;
+const ROCK: Layer = Layer::new("rock");
+let mut scene = Scene::<()>::default();
+scene.acoustics(Acoustics::open().walls(ROCK));
+```
+
 ### `Scene::music`
 
 ```rust
@@ -20797,6 +22258,20 @@ downward, four sub-steps and no threshold.
 ```rust
 use thrum::prelude::*;
 Scene::<()>::default().physics2d(Physics2d::gravity(vec2(0, -2)).report_above(6));
+```
+
+### `Scene::physics3d`
+
+```rust
+pub fn physics3d(&mut self, physics: Physics3d)
+```
+
+Set what the 3D rigid-body step steps with: gravity, the report threshold and the
+sub-steps. A scene that names `physics3d::step` and sets nothing gets gravity of 9.81
+downward, four sub-steps and no threshold.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
 ```
 
 ### `Scene::tiles`
@@ -21913,6 +23388,26 @@ Light the model white for a duration on the screen's clock.
 fn hit(hero: &mut thrum::ShownModel) { hero.flash(thrum::seconds(0.1)); }
 ```
 
+### `ShownModel::play`
+
+```rust
+pub fn play(&mut self, play: impl Into<Play>)
+```
+
+Play a clip on this screen in place of the one the world plays, blending out of the clip
+the last picture's frame function asked for. Ask in every picture: a clip that plays
+already goes on, and one no longer asked for gives way to the world's.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Clerk;
+fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    for clerk in &clerks {
+        shown.of(clerk).play(WAVE);
+    }
+}
+```
+
 ### `ShownModel::hide`
 
 ```rust
@@ -21961,6 +23456,19 @@ The pitch this screen hears, from 0.5 to 2, in place of the sound's own.
 
 ```rust
 fn fast(sound: &mut thrum::ShownSound) { sound.pitch(1.5); }
+```
+
+### `ShownSound::muffled`
+
+```rust
+pub fn muffled(&mut self, muffle: f32) -> &mut Self
+```
+
+How much of the sound something solid takes on this screen, from 0 for none to 1 for a
+wall, in place of what the level of a 3D scene says.
+
+```rust
+fn door(sound: &mut thrum::ShownSound, open: bool) { sound.muffled(if open { 0.0 } else { 0.7 }); }
 ```
 
 ### `ShownSound::off`
@@ -22340,7 +23848,8 @@ let _hum = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum"));
 pub const fn radius(self, radius: f32) -> Self
 ```
 
-The distance at which the sound falls silent, in world units.
+The distance at which the sound falls silent, in world units. `f32::INFINITY` keeps its
+level at any distance.
 
 ```rust
 let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14.0);
@@ -22421,6 +23930,24 @@ Name a product of this kind in the asset catalog.
 const ITEM: thrum::SoundAsset = thrum::SoundAsset::new("hero/idle");
 ```
 
+## `thrum::SoundSpot`
+
+```rust
+pub struct SoundSpot(_);
+```
+
+A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`] or `[f32; 3]` in a 3D one.
+
+```rust
+use thrum::prelude::*;
+fn bang(audio: &mut Audio, place: impl Into<thrum::SoundSpot>) {
+    audio.play(SoundAsset::new("sounds/bang")).at(place);
+}
+fn both(mut audio: Audio) { bang(&mut audio, vec2(3, 0)); bang(&mut audio, vec3(0, 1, -4)); }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::SoundingEntity`
 
 ```rust
@@ -22428,6 +23955,8 @@ pub struct SoundingEntity {
     pub entity: Entity,
     pub sound: SoundAsset,
     pub at: Option<Vec2>,
+    pub at3d: Option<Vec3>,
+    pub muffle: f32,
     pub volume: f32,
     pub pitch: f32,
     pub held: bool,
@@ -25605,6 +27134,28 @@ let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().sounds().is_empty());
 ```
 
+### `TestScreen::unheard`
+
+```rust
+pub fn unheard(&mut self) -> Vec<UnheardSound>
+```
+
+Read the sounds this screen's pictures played that were not heard since the last read, and
+why. A test without a mix knows which were out of range or past a limit of zero.
+
+```rust
+use thrum::prelude::*;
+const HORN: SoundAsset = SoundAsset::new("sounds/horn");
+let mut game = Game::new("Sea")
+    .scene(|scene: &mut Scene| {
+        scene.each_frame(|mut audio: Audio| { audio.play(HORN).at(vec2(900, 0)); });
+    })
+    .test().unwrap();
+game.screen().advance(seconds(0.1)).unwrap();
+assert!(game.screen().sounds().is_empty());
+assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+```
+
 ### `TestScreen::sounding`
 
 ```rust
@@ -27471,6 +29022,54 @@ Describe a card and check whether it was chosen.
 fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
 ```
 
+## `thrum::Unheard`
+
+```rust
+pub enum Unheard {
+    NotLoaded,
+    TooMany,
+    OutOfRange,
+    NoDevice,
+}
+```
+
+Why a sound that was played was not heard.
+
+```rust
+assert_eq!(thrum::Unheard::OutOfRange.to_string(), "it was out of range");
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Unheard::name`
+
+```rust
+pub const fn name(self) -> &'static str
+```
+
+The reason as `thrum mcp` names it.
+
+```rust
+assert_eq!(thrum::Unheard::NoDevice.name(), "no device");
+```
+
+## `thrum::UnheardSound`
+
+```rust
+pub struct UnheardSound {
+    pub sound: SoundAsset,
+    pub why: Unheard,
+}
+```
+
+A sound a test screen's pictures played that was not heard.
+
+```rust
+fn far(sound: &thrum::UnheardSound) -> bool { sound.why == thrum::Unheard::OutOfRange }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Vec2`
 
 ```rust
@@ -27888,10 +29487,38 @@ const GRAVITY: Num = num(-30.0);
 assert_eq!(GRAVITY, Num::from(-30));
 ```
 
+## `thrum::physics3d::step`
+
+```rust
+pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, level: Level3d<'_>, tick: Tick) -> Result
+```
+
+The rigid-body step, named once in a scene's rules: `scene.rules((forces,
+physics3d::step, contacts))`. Forces a rule applies before it act in the same tick, and
+a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
+the level's solid pieces, and writes each body's place and turn to its entity's
+`Transform3d`.
+
+A body that no step can move, as one that fell out of the world, stops the game with the
+entity and the reason.
+```rust
+use thrum::prelude::*;
+fn fall(scene: &mut Scene) {
+    scene.on_enter(|mut entities: Entities<'_>| {
+        entities.spawn((Transform3d::at(0, 5, 0), Body3d::dynamic(), Collider3d::sphere(0.5)));
+    });
+    scene.rules(physics3d::step);
+}
+let mut game = Game::new("Fall").scene(fall).test().unwrap();
+game.step().unwrap();
+```
+#### Errors
+A body is outside the world or is not a finite number.
+
 ## `thrum::physics::step`
 
 ```rust
-pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick)
+pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick) -> Result
 ```
 
 The rigid-body step, named once in a scene's rules: `scene.rules((forces,
@@ -27910,6 +29537,8 @@ fn fall(scene: &mut Scene) {
 let mut game = Game::new("Fall").scene(fall).test().unwrap();
 game.step().unwrap();
 ```
+#### Errors
+A body is outside the world or is not a finite number.
 
 ## `thrum::prefabs`
 

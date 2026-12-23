@@ -8,6 +8,7 @@
 //! in which nothing moves ends as soon as it has seen that nothing changed.
 
 mod events;
+mod fast;
 mod islands;
 mod pairs;
 mod seams;
@@ -481,6 +482,7 @@ impl BodyStep {
             &mut self.motions,
             &mut self.constraints,
         );
+        self.hold_hearts(&given);
         self.evaluate_sensors(bodies, contacts)?;
         self.collect(tick, settings, contacts);
 

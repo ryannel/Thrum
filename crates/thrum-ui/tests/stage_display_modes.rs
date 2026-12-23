@@ -1,10 +1,6 @@
 //! Submitted half-floats preserve the scene's highlight under the interface.
 
-#[expect(
-    dead_code,
-    reason = "individual proof binaries select different fixture helpers"
-)]
-mod support;
+use crate::support;
 
 use support::{FLOAT, RECIPES, SDR};
 use thrum_ui::{PaintListBuilder, SpriteRow};

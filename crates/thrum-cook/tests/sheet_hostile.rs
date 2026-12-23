@@ -1,6 +1,6 @@
 //! Hostile table and array data refused by the runtime sheet reader.
 
-mod sheet_support;
+use crate::sheet_support;
 use sheet_support as setup;
 
 use std::mem::offset_of;

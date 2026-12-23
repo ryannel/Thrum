@@ -1,6 +1,6 @@
 //! A held view sees its receivers, lamp and hazed far geometry while the main
 //! camera turns about its position; colour, depth and record keep every bit.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     capabilities::DeviceCapabilities,

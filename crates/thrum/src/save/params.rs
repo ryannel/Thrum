@@ -237,7 +237,7 @@ impl Saves<'_> {
                 self.0.frame.tick,
             ),
             Ok(None) => Loaded::Missing,
-            Err(error) => Loaded::Failed(error.to_string()),
+            Err(error) => Loaded::Failed(error.why()),
         }
     }
 

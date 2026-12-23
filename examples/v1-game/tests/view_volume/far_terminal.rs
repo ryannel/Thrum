@@ -1,5 +1,5 @@
 //! Lent aerial transport on the same sky-ending ray at four distances.
-use crate::{fixture, medium_fixture};
+use super::{fixture, medium_fixture};
 use thrum_render::{
     atmosphere::{AtmosphereFrame, SunOpticalDepth},
     binding,

@@ -1,6 +1,6 @@
 //! Named refusals never make an invalid font table or a partial cook visible.
 
-mod font_support;
+use crate::font_support;
 
 use std::mem::offset_of;
 

@@ -355,9 +355,9 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         match command.as_str() {
             "gpu-tests" => {
                 let judged = device_tests::run(&root, rest)?;
-                if !judged.failed.is_empty() {
+                if !judged.not_passed.is_empty() {
                     println!("run these again with ./dev gpu-tests, each after --case:");
-                    for case in &judged.failed {
+                    for case in &judged.not_passed {
                         println!("  '{case}'");
                     }
                 }

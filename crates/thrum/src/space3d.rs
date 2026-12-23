@@ -31,7 +31,7 @@ mod query;
 
 pub use collider::Collider3d;
 use collider::Part;
-pub(crate) use collider::{from_point, point};
+pub(crate) use collider::{Solid, from_point, point};
 pub use movement::{Move3d, Moved3d};
 pub(crate) use query::Contact;
 use query::Source;

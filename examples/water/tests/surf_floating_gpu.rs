@@ -1,6 +1,6 @@
 //! The model and the float query see the same folded sheet and swash.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn float_queries_match_the_breaker_and_swash() {

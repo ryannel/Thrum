@@ -1,11 +1,12 @@
 //! Shared native devices and state-script runner for the effect diagnostics.
 use std::path::Path;
 
-/// The cooked game the cooked tests of the `it` target build.
+/// The cooked game the cooked tests build.
 pub(crate) mod cooked;
+pub(crate) mod cooked_endpoint;
 
 /// Engine-owned presentation texture for submitted display-frame tests.
-pub fn presentation(
+pub(crate) fn presentation(
     device: &wgpu::Device,
     extent: [u32; 2],
 ) -> (wgpu::TextureView, thrum_render::present::SurfaceProfile) {
@@ -33,7 +34,7 @@ pub fn presentation(
 /// Prepare a real diagnostic device using the existing state-test request policy.
 /// # Panics
 /// Panics when the target adapter, device or selected recipe is unavailable.
-pub fn device(
+pub(crate) fn device(
     gpu: &thrum_test_support::Gpu,
     recipe: &str,
     timing: bool,
@@ -61,7 +62,7 @@ pub fn device(
 /// Run the state, cadence and recovery script on every native recipe.
 /// # Panics
 /// Panics if target setup, a submitted result or evidence storage fails.
-pub fn run(record_name: &str) {
+pub(crate) fn run(record_name: &str) {
     let Some(gpu) = thrum_test_support::gpu(record_name, None) else {
         return;
     };

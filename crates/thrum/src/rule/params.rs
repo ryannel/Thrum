@@ -53,6 +53,10 @@ impl ParameterList {
                 name: type_name::<T>(),
                 write,
                 column: None,
+                provided: || {
+                    T::provided()
+                        .map(|value| -> crate::runtime::ValueRef { std::sync::Arc::new(value) })
+                },
             },
         ));
     }
@@ -83,6 +87,7 @@ impl ParameterList {
                 name: type_name::<T>(),
                 write: true,
                 column: None,
+                provided: || None,
             },
         ));
     }
@@ -371,32 +376,8 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
             return Ok(());
         }
         let handle = handle.expect("live character");
-        let mut reshaped_body = None;
-        if TypeId::of::<T>() == TypeId::of::<crate::Collider2d>() {
-            let world = context.world.as_ref().expect("control world").read();
-            let any: &dyn std::any::Any = &value;
-            if let Some(&collider) = any.downcast_ref::<crate::Collider2d>() {
-                reshaped_body = crate::rule::query::check_collider_write(
-                    &world,
-                    context.bindings,
-                    context.name,
-                    handle,
-                    collider,
-                )?;
-            }
-        } else if TypeId::of::<T>() == TypeId::of::<crate::Body2d>() {
-            let world = context.world.as_ref().expect("control world").read();
-            let any: &mut dyn std::any::Any = &mut value;
-            if let Some(body) = any.downcast_mut::<crate::Body2d>() {
-                crate::rule::query::check_body_write(
-                    &world,
-                    context.bindings,
-                    context.name,
-                    handle,
-                    body,
-                )?;
-            }
-        }
+        let written = std::iter::once((handle, &mut value));
+        let reshaped = crate::physics::settle_written(context, written)?;
         let permit = context.bindings.write::<T>();
         // SAFETY: The registered control projection exclusively owns this character
         // row, and all references to the world from the rule have ended.
@@ -412,21 +393,8 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
                 )
         }
         .map_err(|error| Error::invalid(context.name, error.to_string()))?;
-        if let Some(updated) = reshaped_body {
-            let body_permit = context.bindings.write::<crate::Body2d>();
-            // SAFETY: All loans have ended. The character holds a live Body2d whose Collider2d just changed.
-            unsafe {
-                context
-                    .world
-                    .as_mut()
-                    .expect("control world")
-                    .apply_rule_column(
-                        body_permit,
-                        std::iter::once(updated),
-                        thrum_core::profile::StateEncode::is_finite,
-                    )
-            }
-            .map_err(|error| Error::invalid(context.name, error.to_string()))?;
+        if let Some(write) = reshaped {
+            write(context)?;
         }
         Ok(())
     }
@@ -575,8 +543,13 @@ unsafe impl<T: crate::Resource> Param for ResMut<'_, T> {
         let mut value = state.take().expect("resource was prepared");
         crate::runtime::check_value(&value)?;
         let any: &mut dyn std::any::Any = &mut value;
+        let resources = &context.candidate.state.resources;
         if let Some(physics) = any.downcast_mut::<crate::Physics2d>()
-            && let Some(current) = context.candidate.state.resources.get::<crate::Physics2d>()
+            && let Some(current) = resources.get::<crate::Physics2d>()
+        {
+            physics.keep_substeps(current.substeps_now());
+        } else if let Some(physics) = any.downcast_mut::<crate::Physics3d>()
+            && let Some(current) = resources.get::<crate::Physics3d>()
         {
             physics.keep_substeps(current.substeps_now());
         }

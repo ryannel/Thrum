@@ -19,17 +19,10 @@ thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 [dev-dependencies]
 thrum-test-support = { path = "../thrum-test-support" }
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: it sets its binary's global allocator, so it runs apart; run by name from
-# scripts/sim2d_conformance.py.
-[[test]]
-name = "allocations"
-path = "tests/allocations.rs"
 
 [build-dependencies]
 thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

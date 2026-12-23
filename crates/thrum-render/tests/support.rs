@@ -27,6 +27,10 @@ use thrum_render::{
         FrameLighting, SyntheticLight, SyntheticPointLight, SyntheticScene, SyntheticView,
     },
 };
+pub(crate) mod sprite_fixture;
+pub(crate) mod sprite_graph_snapshot;
+pub(crate) mod sprite_lit_fixture;
+
 // Ordinary main-view colour and depth through the public late-effect inputs.
 
 pub(crate) struct MainObserver {

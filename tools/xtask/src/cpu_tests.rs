@@ -2,11 +2,11 @@
 //!
 //! Every test is a CPU test unless `.config/device-tests.tsv` lists it, so a new one needs no entry
 //! anywhere. A test that opens a device without being listed fails here, because these runs refuse
-//! one (`THRUM_FORBID_GPU=1`), and its message gives the line to add.
+//! one (`THRUM_FORBID_GPU=1`), and its message gives the command that lists it.
 //!
-//! A test binary that holds nothing but listed device cases is not built: linking the renderer's
-//! eighty of them would cost minutes. [`device_only`] counts the tests in its source, and any doubt
-//! builds it.
+//! A test binary that holds nothing a run would start is not built: one with listed device cases alone,
+//! and under a feature line one whose every CPU case the workspace's build has run. [`accounted_for`]
+//! counts the tests in its source, and any doubt builds it.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -29,10 +29,7 @@ const CONFIGURATION_ENV: &str = "THRUM_TEST_CONFIGURATION";
 /// How much of the CPU tests a run takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// `./dev quick`: the workspace build's fast cases.
-    Quick,
-    /// `./dev check`: those, and the feature lines' cases. Cases that build an SDK fixture wait
-    /// for `./dev check-all`.
+    /// `./dev quick` and `./dev check`: every case but those that build an SDK fixture first.
     Check,
     /// `./dev check-all`: every case.
     All,
@@ -147,19 +144,26 @@ fn declared_tests(file: &Path) -> Option<isize> {
     };
     let mut count = 0;
     let mut path = None;
-    for line in text.lines().map(str::trim) {
+    let mut lines = text.lines().map(str::trim).peekable();
+    while let Some(line) = lines.next() {
         if line.starts_with("//") || line.starts_with("use ") {
         } else if line.starts_with("#[test]") || line.contains("macos_gpu_test!") {
             count += 1;
         } else if line.starts_with("#[ignore") {
             count -= 1;
         } else if line.starts_with("#[cfg_attr") {
-            return None;
+            // Many device tests are ignored away from a Mac, which changes nothing on one.
+            let elsewhere = lines
+                .peek()
+                .is_some_and(|next| next.starts_with("not(target_os = \"macos\")"));
+            if !(elsewhere && cfg!(target_os = "macos")) {
+                return None;
+            }
         } else if let Some(rest) = line.strip_prefix("#[path = \"") {
             path = Some(folder.join(rest.split('"').next()?));
-        } else if let Some(name) = line
-            .trim_start_matches("pub ")
-            .strip_prefix("mod ")
+        } else if let Some(name) = ["pub(crate) ", "pub(super) ", "pub ", ""]
+            .iter()
+            .find_map(|public| line.strip_prefix(public)?.strip_prefix("mod "))
             .and_then(|rest| rest.strip_suffix(';'))
         {
             let module = path.take().or_else(|| {
@@ -180,17 +184,20 @@ fn declared_tests(file: &Path) -> Option<isize> {
     Some(count)
 }
 
-/// Whether every test of `target` is a listed device case of `variant`, so a CPU run has nothing
-/// to build it for.
-fn device_only(root: &Path, inventory: &Inventory, variant: &str, target: &TestTarget) -> bool {
-    let listed = inventory
-        .device_cases(variant, None)
-        .iter()
+/// Whether `cases` hold every test `target` declares, so a run that leaves them out has nothing to
+/// build it for.
+fn accounted_for<'a>(
+    root: &Path,
+    target: &TestTarget,
+    cases: impl Iterator<Item = &'a TestCase>,
+) -> bool {
+    let known: BTreeSet<&str> = cases
         .filter(|case| case.binary == target.id)
-        .count();
+        .map(|case| case.name.as_str())
+        .collect();
     target.kind == "test"
-        && listed > 0
-        && declared_tests(&root.join(&target.source)) == isize::try_from(listed).ok()
+        && !known.is_empty()
+        && declared_tests(&root.join(&target.source)) == isize::try_from(known.len()).ok()
 }
 
 /// Cargo's selectors for the test targets of `packages` worth building, each once: Cargo applies a
@@ -204,12 +211,13 @@ fn selectors<'a>(
     let mut found = BTreeSet::new();
     for package in packages {
         let on = features.get(&package.name);
+        let device = inventory.device_cases("workspace", None);
         for target in &package.test_targets {
             let builds = target
                 .required_features
                 .iter()
                 .all(|feature| on.is_some_and(|on| on.contains(feature)));
-            if builds && !device_only(root, inventory, "workspace", target) {
+            if builds && !accounted_for(root, target, device.iter()) {
                 found.insert(target.selector());
             }
         }
@@ -317,11 +325,6 @@ pub(crate) fn run_feature_lines(
             .iter()
             .find(|package| package.name == line.package)
             .ok_or_else(|| format!("{} is not a workspace package", line.package))?;
-        let targets = cpu_targets(root, &inventory, line, package);
-        if targets.is_empty() {
-            continue;
-        }
-        let variant = line.variant();
         // The workspace's build has already run these.
         let ran: Vec<TestCase> = record
             .tests
@@ -329,6 +332,11 @@ pub(crate) fn run_feature_lines(
             .filter_map(|test| TestCase::from_full_name(&test.name))
             .filter(|case| case.package() == line.package)
             .collect();
+        let targets = cpu_targets(root, &inventory, line, package, &ran);
+        if targets.is_empty() {
+            continue;
+        }
+        let variant = line.variant();
         let mut args = line.package_args();
         args.extend(targets.into_iter().flatten());
         let names = BTreeSet::from([line.package.clone()]);
@@ -344,19 +352,23 @@ pub(crate) fn run_feature_lines(
     Ok(())
 }
 
-/// The selectors of a feature line's targets that hold more than device cases.
+/// The selectors of a feature line's targets that hold a CPU case the workspace's build, whose cases
+/// `ran`, does not.
 fn cpu_targets(
     root: &Path,
     inventory: &Inventory,
     line: &FeatureTests,
     package: &Package,
+    ran: &[TestCase],
 ) -> BTreeSet<Vec<String>> {
-    let variant = line.variant();
     package
         .test_targets
         .iter()
         .filter(|target| line.covers(target))
-        .filter(|target| !device_only(root, inventory, &variant, target))
+        .filter(|target| {
+            let device = inventory.unignored_cases(&target.id);
+            !accounted_for(root, target, ran.iter().chain(&device))
+        })
         .map(TestTarget::selector)
         .collect()
 }
@@ -465,8 +477,12 @@ mod tests {
         let inventory =
             Inventory::parse("sdk::it\tgpu::draws\tworkspace\nsdk::it\tshows\tworkspace\n")
                 .unwrap();
-        let only = |name: &str| device_only(&root, &inventory, "workspace", &target(name));
-        write("tests/it.rs", "mod gpu;\n#[test]\nfn shows() {}\n");
+        let cases = inventory.device_cases("workspace", None);
+        let only = |name: &str| accounted_for(&root, &target(name), cases.iter());
+        write(
+            "tests/it.rs",
+            "pub(crate) mod gpu;\n#[test]\nfn shows() {}\n",
+        );
         write("tests/it/gpu.rs", "    #[test]\n    fn draws() {}\n");
         assert!(only("it"));
         // An ignored test does not run here either way. One more test is a CPU test, or a device
@@ -481,6 +497,29 @@ mod tests {
             "#[test]\nfn draws() {}\n#[test]\nfn adds() {}\n",
         );
         assert!(!only("it"));
+        // The CPU case the workspace's build ran is not a reason to build it again under a feature.
+        let ran = TestCase {
+            binary: "sdk::it".into(),
+            name: "gpu::adds".into(),
+        };
+        assert!(accounted_for(
+            &root,
+            &target("it"),
+            cases.iter().chain([&ran])
+        ));
+        std::fs::create_dir_all(root.join(".config")).unwrap();
+        write(".config/long-tests.txt", "sdk features=probe it\n");
+        let line = &MainTierList::read(&root).unwrap().features[0];
+        let mut package = Package::simple("sdk", "", &[]);
+        package.test_targets = vec![target("it")];
+        let built = |ran: &[TestCase]| cpu_targets(&root, &inventory, line, &package, ran);
+        assert_eq!(built(&[ran]).len(), 0);
+        assert_eq!(built(&[]).len(), 1);
+        write(
+            "tests/it/gpu.rs",
+            "#[test]\n#[cfg_attr(\nnot(target_os = \"macos\"),\nignore = \"Metal\"\n)]\nfn draws() {}\n",
+        );
+        assert_eq!(only("it"), cfg!(target_os = "macos"));
         write("tests/it/gpu.rs", "macro_rules! case { () => {} }\n");
         assert!(!only("it"));
         write("tests/plain.rs", "#[test]\nfn adds() {}\n");

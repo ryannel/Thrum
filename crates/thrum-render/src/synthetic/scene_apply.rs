@@ -184,7 +184,9 @@ impl SyntheticScene {
         report
     }
 
-    /// Bring one slot to what the extraction says of it: a row, or nothing.
+    /// Bring one slot to what the extraction says of it: a row, or nothing. A
+    /// row the scene cannot draw hides its slot, so what stood there before is
+    /// not taken for it.
     fn apply_slot(
         &mut self,
         frame: &RenderColumns,
@@ -212,6 +214,10 @@ impl SyntheticScene {
             Written::Changed => changed_slots.push(slot_id(slot)),
             Written::Refused => {
                 report.dropped_invalid += 1;
+                if instance.is_active() {
+                    instance.deactivate();
+                    changed_slots.push(slot_id(slot));
+                }
                 return;
             }
         }
@@ -263,6 +269,7 @@ impl SyntheticScene {
 /// drew the same slot and generation, so a held item that keeps still on the
 /// screen reads as still. Place a row in every picture that shows it: a slot
 /// left alone goes back to its extracted row, or is hidden when it has none.
+/// [Hide](Self::hide) a row to leave a ticked one out of this picture.
 pub struct PictureRows<'a> {
     admission: Admission,
     instances: &'a mut [InstanceRecord],
@@ -274,8 +281,8 @@ pub struct PictureRows<'a> {
 
 impl PictureRows<'_> {
     /// Place one row in this picture, over whatever the tick put in its slot.
-    /// Returns whether the scene can draw it; a refused row is counted among the
-    /// frame's dropped rows.
+    /// Returns whether the scene can draw it; a refused row leaves the slot as it
+    /// was and is counted among the frame's dropped rows.
     ///
     /// ```
     /// use thrum_render::{extract::RenderRow, synthetic::PictureRows};
@@ -294,7 +301,7 @@ impl PictureRows<'_> {
             .is_some_and(|(position, instance)| {
                 let pose = Pose {
                     generation: row.generation,
-                    material: row.visual,
+                    material: row.material,
                     mesh: row.mesh,
                     position,
                     previous: position,
@@ -310,6 +317,15 @@ impl PictureRows<'_> {
             self.dropped += 1;
         }
         placed
+    }
+
+    /// Draw nothing for one slot in this picture, whatever the tick put there.
+    pub fn hide(&mut self, slot: u32) {
+        if let Some(instance) = self.instances.get_mut(slot as usize) {
+            instance.deactivate();
+            self.changed_slots.push(slot);
+            self.pictured.push(slot);
+        }
     }
 }
 

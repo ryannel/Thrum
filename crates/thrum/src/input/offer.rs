@@ -466,6 +466,69 @@ impl Book {
     pub(crate) fn pending_answers(&self) -> Vec<Reply> {
         self.waiting.iter().map(|w| w.reply.clone()).collect()
     }
+
+    /// What a traced rule changed in the book since `before`: a row for each offer that it opened,
+    /// closed or answered, or whose answer it took.
+    #[cfg(feature = "dev")]
+    pub(crate) fn trace_changes(&self, before: &Self) -> Vec<serde_json::Value> {
+        use std::collections::BTreeMap;
+
+        if self == before {
+            return Vec::new();
+        }
+        let open = |book: &Self| -> BTreeMap<_, _> {
+            let rows = book.entries.iter();
+            rows.map(|entry| ((entry.id.entry, entry.id.ordinal), book.trace_offer(entry)))
+                .collect()
+        };
+        let (old, new) = (open(before), open(self));
+        let mut ids: std::collections::BTreeSet<_> = old.keys().chain(new.keys()).collect();
+        // An offer that opened past its deadline, or closed again, left only its number.
+        let scene = old.keys().chain(new.keys()).map(|id| id.0).max();
+        let passed: Vec<_> = (before.next..self.next)
+            .map(|ordinal| (scene.unwrap_or_default(), ordinal))
+            .collect();
+        ids.extend(&passed);
+        ids.into_iter()
+            .filter(|id| old.get(id) != new.get(id) || passed.contains(id))
+            .map(|id| serde_json::json!({"kind": "offer", "offer": id.1, "before": old.get(id), "after": new.get(id)}))
+            .collect()
+    }
+
+    #[cfg(feature = "dev")]
+    fn trace_offer(&self, offer: &Active) -> serde_json::Value {
+        let cards = |cards: &Option<Vec<ValueRef>>| {
+            cards.as_ref().map(|cards| {
+                cards
+                    .iter()
+                    .map(|card| card.read_fields())
+                    .collect::<Vec<_>>()
+            })
+        };
+        let hands: Vec<_> = offer
+            .hands
+            .iter()
+            .map(|hand| {
+                let reply = self
+                    .waiting()
+                    .find(|reply| reply.key() == (hand.player, offer.id));
+                serde_json::json!({
+                    "seat": hand.player.seat(), "choices": cards(&hand.cards),
+                    "answer": reply.or(hand.answer.as_ref()).map(|reply| reply.choice.read_fields()),
+                    "accepted": hand.answer.is_some(),
+                })
+            })
+            .collect();
+        serde_json::json!({
+            "to": match offer.audience {
+                Audience::One(_) => "one player",
+                Audience::Each => "each player",
+                Audience::All => "all players",
+            },
+            "dealt_by": offer.deal, "ended": offer.ended, "hands": hands,
+        })
+    }
+
     pub(crate) fn encode_entries(&self, digest: &mut Digest<'_>) {
         self.next.encode(digest);
         (self.waiting.len() as u64).encode(digest);

@@ -1,6 +1,6 @@
 //! Point and density sweep of the exact status tree painted by the game.
 
-mod status_store;
+use crate::status_store;
 
 use status_store as store;
 use v1_game::interface_status as status;

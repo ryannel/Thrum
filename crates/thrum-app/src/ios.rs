@@ -516,6 +516,7 @@ impl<G: MobileGame> Shell<G> {
         self.clear_input()?;
         self.policy.request(true);
         self.state = State::Suspended;
+        self.tell_controls();
         self.witness.suspends += 1;
         self.witness.lifecycle_thread = thread_name();
         self.reconcile_world()?;
@@ -533,6 +534,7 @@ impl<G: MobileGame> Shell<G> {
         self.finish_release(event_loop)?;
         self.policy.request(false);
         self.state = State::Active;
+        self.tell_controls();
         self.witness.resumes += 1;
         self.reconcile_world()?;
         if self.controls.is_some() {
@@ -540,6 +542,13 @@ impl<G: MobileGame> Shell<G> {
         }
         self.write();
         Ok(())
+    }
+
+    /// Tell the game whether it is on the screen, also when it was prepared while away.
+    fn tell_controls(&self) {
+        if let Some(controls) = &self.controls {
+            controls.on_screen(self.state != State::Suspended);
+        }
     }
 
     fn replace_surface(&mut self, event_loop: &ActiveEventLoop) -> Result<(), String> {
@@ -1083,6 +1092,7 @@ impl<G: MobileGame> Shell<G> {
     fn install(&mut self, prepared: render::SceneReady<G>) -> Result<(), String> {
         self.origin = prepared.origin;
         self.controls = Some(prepared.controls);
+        self.tell_controls();
         self.input = Some(prepared.input);
         #[cfg(feature = "interface")]
         {

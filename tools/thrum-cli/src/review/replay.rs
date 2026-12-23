@@ -12,7 +12,7 @@ use sha2::{Digest as _, Sha256};
 use thrum_review::{TakeStore, rule_set_to_hex};
 
 use crate::{
-    ProcessEnvironment,
+    ProcessEnvironment, Result,
     args::{GameCommand, Mode},
     launch, prepared_game,
 };
@@ -27,17 +27,15 @@ pub(super) fn replay_take(
     take_hex: Option<&str>,
     label: Option<&str>,
     target: &str,
-) -> Result<Value, String> {
+) -> Result<Value> {
     let mode = target_mode(target)?;
 
-    let store = TakeStore::open_project(project_dir).map_err(|e| e.to_string())?;
+    let store = TakeStore::open_project(project_dir)?;
     let id = resolve_take_id(&store, take_hex, label)?;
-    let take = store.open_take(id).map_err(|e| e.to_string())?;
+    let take = store.open_take(id)?;
     // The SDK installs the retained start state and admits only the turn's own commits.
     let submitted = Submitted::in_project(project_dir)?;
-    let recording = store
-        .write_replay(&take, &submitted.0)
-        .map_err(|e| e.to_string())?;
+    let recording = store.write_replay(&take, &submitted.0)?;
     let recording_path = &submitted.0;
     let recorded_rules = rule_set_to_hex(take.rule_set);
 
@@ -182,7 +180,7 @@ impl Replayer<'_> {
         [width, height]: [u32; 2],
         settings: &[(String, Value)],
         reads: &[Value],
-    ) -> Result<Paused, String> {
+    ) -> Result<Paused> {
         let mut command = GameCommand {
             mode: self.mode,
             web_debug_names: self.environment.web_debug_names,
@@ -215,16 +213,15 @@ impl Replayer<'_> {
             None,
             self.environment,
             |cargo, path, _| launch::agent_game(cargo, &command, path),
-        )
-        .map_err(|e| e.to_string())?;
-        game.wait_for_link().map_err(|e| e.to_string())?;
+        )?;
+        game.wait_for_link()?;
 
         // Wait for first status so the dev link is ready.
         let mut serial = 0u64;
-        let mut request = |request: Value, step: &str| -> Result<Value, String> {
+        let mut request = |request: Value, step: &str| -> Result<Value> {
             let reply = send_and_wait(&mut game, &mut serial, request)?;
             match reply.get("error") {
-                Some(err) => Err(format!("replay {step} failed at tick {tick}: {err}")),
+                Some(err) => Err(format!("replay {step} failed at tick {tick}: {err}").into()),
                 None => Ok(reply),
             }
         };
@@ -269,18 +266,19 @@ impl Replayer<'_> {
             return Err(format!(
                 "the replay pictured tick {} instead of tick {tick}",
                 picture["newer_tick"]
-            ));
+            )
+            .into());
         }
         let readings = reads
             .iter()
             .map(|read| {
                 let mut reply = request(read.clone(), "read")?;
                 if reply["tick"] != tick {
-                    return Err(format!("a read missed tick {tick}"));
+                    return Err(format!("a read missed tick {tick}").into());
                 }
                 Ok(reply["result"].take())
             })
-            .collect::<Result<_, _>>()?;
+            .collect::<Result<_>>()?;
         let status = request(json!({"request": "status"}), "status")?["result"].take();
         Ok(Paused {
             digests,
@@ -298,18 +296,18 @@ pub(super) fn restore(
     selected: &Selected,
     target: &str,
     reads: &[Value],
-) -> Result<Value, String> {
+) -> Result<Value> {
     let mode = target_mode(target)?;
-    let store = TakeStore::open_project(project_dir).map_err(|e| e.to_string())?;
+    let store = TakeStore::open_project(project_dir)?;
     let Selected {
         take,
         frame,
         marker,
     } = selected;
     let plan = frame.restore_plan();
-    let folder = super::capture::Folder::new(project_dir).map_err(|e| e.to_string())?;
+    let folder = super::capture::Folder::new(project_dir)?;
     let path = folder.path().join("restore.thrum-rec");
-    let recording = store.write_replay(take, &path).map_err(|e| e.to_string())?;
+    let recording = store.write_replay(take, &path)?;
     let digests: BTreeMap<u64, u64> = recording.digests().collect();
     let first = recording.first_tick();
     let recorded = digests
@@ -367,7 +365,8 @@ pub(super) fn restore(
         return Err(format!(
             "the replay reached tick {} with digest {digest}, and the take recorded {recorded}",
             plan.tick
-        ));
+        )
+        .into());
     }
     let png = paused.picture["png"]
         .as_str()
@@ -375,13 +374,13 @@ pub(super) fn restore(
         .ok_or("the restored picture has no PNG")?;
     let sha256 = format!("{:x}", Sha256::digest(&png));
     let restored = store.root().with_file_name("restored");
-    std::fs::create_dir_all(&restored).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&restored)?;
     let file = restored.join(format!(
         "{}-f{}-{target}.png",
         &take.id.to_hex()[..12],
         frame.frame_index
     ));
-    std::fs::write(&file, &png).map_err(|e| e.to_string())?;
+    std::fs::write(&file, &png)?;
     let readings: Vec<Value> = asked
         .into_iter()
         .zip(paused.readings)
@@ -430,30 +429,27 @@ pub(super) fn restore(
     }))
 }
 
-fn target_mode(target: &str) -> Result<Mode, String> {
+fn target_mode(target: &str) -> Result<Mode> {
     match target {
         "offscreen" => Ok(Mode::Offscreen),
         "chrome-webgpu" => Ok(Mode::Web),
         other => Err(format!(
             "unsupported replay target `{other}`; choose offscreen or chrome-webgpu"
-        )),
+        )
+        .into()),
     }
 }
 
 /// Keep the digest the replaying game computed at a tick. Each frame starts the replay again, so
 /// a tick is reached more than once and must agree with itself.
-fn note_digest(
-    fresh: &mut BTreeMap<u64, String>,
-    tick: &Value,
-    digest: &Value,
-) -> Result<(), String> {
+fn note_digest(fresh: &mut BTreeMap<u64, String>, tick: &Value, digest: &Value) -> Result<()> {
     let (Some(tick), Some(digest)) = (tick.as_u64(), digest.as_str()) else {
-        return Err("the replay reported a tick with no digest".to_owned());
+        return Err("the replay reported a tick with no digest".into());
     };
     match fresh.insert(tick, digest.to_owned()) {
-        Some(before) if before != digest => Err(format!(
-            "two replays of tick {tick} disagree: {before} and {digest}"
-        )),
+        Some(before) if before != digest => {
+            Err(format!("two replays of tick {tick} disagree: {before} and {digest}").into())
+        }
         _ => Ok(()),
     }
 }
@@ -462,9 +458,9 @@ fn note_digest(
 struct Submitted(PathBuf);
 
 impl Submitted {
-    fn in_project(project_dir: &Path) -> Result<Self, String> {
+    fn in_project(project_dir: &Path) -> Result<Self> {
         let directory = project_dir.join("target");
-        std::fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(&directory)?;
         Ok(Self(
             directory.join(format!(".take-{}.thrum-rec", std::process::id())),
         ))
@@ -481,15 +477,15 @@ pub(super) fn send_and_wait(
     game: &mut launch::AgentGame,
     serial: &mut u64,
     mut request: Value,
-) -> Result<Value, String> {
+) -> Result<Value> {
     *serial += 1;
     let id = *serial;
     request["id"] = id.into();
     let mut pending = vec![request];
     let mut start = Instant::now();
     loop {
-        if let Some(status) = game.exited().map_err(|e| e.to_string())? {
-            return Err(format!("replay game exited early: {status}"));
+        if let Some(status) = game.exited()? {
+            return Err(format!("replay game exited early: {status}").into());
         }
         let events = game
             .tools
@@ -507,7 +503,7 @@ pub(super) fn send_and_wait(
             }
         }
         if start.elapsed() >= REPLAY_DEADLINE {
-            return Err("timed out waiting for replay response from SDK".to_owned());
+            return Err("timed out waiting for replay response from SDK".into());
         }
         game.tools
             .bridge

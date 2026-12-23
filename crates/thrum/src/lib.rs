@@ -18,6 +18,7 @@ mod library;
 mod list;
 mod number;
 pub mod physics;
+pub mod physics3d;
 mod player;
 mod prefab;
 mod rule;
@@ -60,7 +61,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
-pub use frame::model::{Material, Model, ModelLook, ShownModel};
+pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
@@ -93,6 +94,7 @@ pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
+pub use physics3d::{Body3d, Contact3d, Physics3d};
 pub use player::{
     Away, CharacterSpawned, Joined, PerPlayer, Player, PlayerAway, PlayerBack, PlayerJoined,
     PlayerLeft, PlayerStatus, Players, PlayersMut, Text,
@@ -106,8 +108,8 @@ pub use rule::{ConfiguredRules, Rules};
 pub use scene::{Phase, PhaseBlock, PhaseMut, PlayerLine, Scene, SceneCamera, Scenes, ShaderAsset};
 pub use settings::Settings;
 pub use sound::{
-    Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound, PlayingMusic,
-    ShownSound, Sound, SoundAsset, SoundingEntity,
+    Acoustics, Audio, HEARD_WITHIN, Mix, Music, MusicAsset, MusicLayer, PlaySound, PlayedSound,
+    PlayingMusic, ShownSound, Sound, SoundAsset, SoundSpot, SoundingEntity, Unheard, UnheardSound,
 };
 pub use space::{
     CellSize, Collider2d, Found, Hit, Layer, Layers, Motion, Move2d, Moved2d, Near, Rect, Side,
@@ -264,24 +266,28 @@ pub use thrum_derive::Save;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings,
-        Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned, ClipAsset,
-        Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind, Content, Cooldown,
-        Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error,
-        Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext, Inputs, Joined,
-        Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d, List,
-        LocalActions, Mark, Material, Mix, Model, Music, MusicAsset, MusicLayer, MyInput, MyOffer,
-        Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending,
-        PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
-        PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
-        Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result,
-        Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput,
-        ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn,
-        Sprite, SpriteAsset, Stick, Style, Tally, Text, Tick, TickNumber, TileAsset, Tilemap,
-        TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled,
-        Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
+        Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
+        ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
+        Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
+        Entity, Error, Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext,
+        Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d,
+        List, LocalActions, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
+        MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel,
+        Params, Part, Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed,
+        Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players,
+        PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Ray3d, Rect,
+        Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen,
+        Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
+        Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
+        Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
+        Transform3d, Ui, Unheard, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics,
+        prefabs, rules_module, seconds, test_id, vec2, vec3,
     };
-    pub use crate::{Bounds3d, Collider3d, Hit3d, Level3d, LevelMut3d, Space3d, Terrain};
+    pub use crate::{
+        Body3d, Bounds3d, Collider3d, Contact3d, Hit3d, Level3d, LevelMut3d, Physics3d, Space3d,
+        Terrain, physics3d,
+    };
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,
@@ -334,7 +340,7 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
         FrameTime, MakeValue,
     };
-    pub use crate::game::{FirstScene, GamePart, Steering};
+    pub use crate::game::{FirstScene, GamePart, Steering, link_models};
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{

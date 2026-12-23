@@ -170,6 +170,7 @@ fn build_on(
         control.shot.store(shot.index(), Ordering::Relaxed);
     })
     .with_ground(None)
+    .with_land_colour(LAND)
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
     let routes = Route::pair();
     let actors = activity::actors();
@@ -539,6 +540,9 @@ fn fixed_camera(shot: Shot) -> Camera {
         Camera::look_at([-0.5, 6.0, 43.0], [0.0, 0.9, 0.0], 24.0)
     }
 }
+
+/// The soil texture's mean colour under the floor's tint, for the land beyond the floor.
+const LAND: [f32; 3] = [0.13, 0.13, 0.05];
 
 fn landscape() -> Vec<MeshPlacement> {
     let matte = |base_colour| CookedMaterial {

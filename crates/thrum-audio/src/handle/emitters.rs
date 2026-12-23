@@ -57,6 +57,8 @@ pub(super) struct Emitters {
     entries: Vec<Option<Emitter>>,
     free: Vec<usize>,
     slots: Vec<Option<usize>>,
+    /// How many of the slots may hold a voice.
+    limit: usize,
     pub(super) range_exits: Vec<Option<EmitterId>>,
     candidates: Vec<Ranked>,
     holders: Vec<Ranked>,
@@ -72,6 +74,7 @@ impl Emitters {
             entries: Vec::new(),
             free: Vec::new(),
             slots: vec![None; slots],
+            limit: slots,
             range_exits: vec![None; slots],
             candidates: Vec::new(),
             holders: Vec::with_capacity(slots),
@@ -79,6 +82,15 @@ impl Emitters {
             serial: 0,
             count: 0,
             eligible: 0,
+        }
+    }
+
+    pub(super) fn set_limit(&mut self, limit: usize) {
+        self.limit = limit.min(self.slots.len());
+        for slot in &mut self.slots[self.limit..] {
+            if let Some(entry) = slot.take().and_then(|index| self.entries[index].as_mut()) {
+                entry.slot = None;
+            }
         }
     }
 
@@ -254,7 +266,7 @@ impl Emitters {
             }
         }
         self.eligible = self.candidates.len() + self.holders.len();
-        let count = self.candidates.len().min(self.slots.len());
+        let count = self.candidates.len().min(self.limit);
         if count == 0 {
             return;
         }
@@ -264,7 +276,7 @@ impl Emitters {
         self.candidates[..count].sort_unstable_by(loudest_first);
         self.vacancies.clear();
         self.vacancies.extend(
-            self.slots
+            self.slots[..self.limit]
                 .iter()
                 .enumerate()
                 .filter_map(|(i, slot)| slot.is_none().then_some(i)),

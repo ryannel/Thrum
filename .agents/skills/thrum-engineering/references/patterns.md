@@ -91,8 +91,8 @@ let target = thrum_test_support::target::new(&device, thrum_test_support::target
 let texels = target.read(&device, &queue);
 ```
 
-`gpu` is the one way in: it reports a skip, fails under `THRUM_REQUIRE_GPU=1`, and fails in a CPU run with the line that
-[.config/device-tests.tsv](../../../../.config/device-tests.tsv) needs. Pass `Some(wgpu::Backend::Metal)` when the test
+`gpu` is the one way in: it reports a skip, fails under `THRUM_REQUIRE_GPU=1`, and fails in a CPU run with the command that lists
+the test in [.config/device-tests.tsv](../../../../.config/device-tests.tsv). Pass `Some(wgpu::Backend::Metal)` when the test
 asserts Metal. Rule: `device-tests` refuses a line whose test is gone; `python3 scripts/device_tests.py tidy` sorts the
 file and drops lines that name CPU tests.
 
@@ -115,14 +115,18 @@ before drawing. To wait on a submission, use `progress::Pending::new(operation, 
 
 <a id="an-existing-test-binary"></a>
 
-**An existing test binary.** Each test target is one more link in every build and one more program for macOS to scan. Add
-the test to a module's unit tests, or as a module of the package's `it` target. Rule: `test-binary` counts the other
-targets, except those behind a Cargo feature or with `harness = false`.
+**One test program a package.** Each test target links the whole package again after every edit, and is one more program
+for macOS to scan. Add the test to a module's unit tests, or as a module of the package's `it` target: a file in `tests/`
+and `mod <file>;` in `tests/it.rs`, with `#[cfg(feature = "…")]` above it if it needs a Cargo feature. Every case runs in
+a process of its own, so it may keep a device, set an environment variable or count process-wide without disturbing
+another; `it.rs` holds the package's one global allocator, `thrum_test_support::CountingAllocator`, where a test counts
+allocations. A target that truly cannot share the program, such as a wasm32 page, says why above its `[[test]]`:
+`# Apart: <reason>`. Rule: `test-binary` refuses one that does not.
 
 <a id="a-long-test"></a>
 
 **A long test.** When only a full-size run shows the fault, mark it `#[ignore = "long: <why this length>"]`, name its
-binary in `.config/long-tests.txt`, and keep a small test of the behaviour itself. `./dev slow long-tests` runs it.
+module in `.config/long-tests.txt`, and keep a small test of the behaviour itself. `./dev slow long-tests` runs it.
 
 <a id="starting-child-programs"></a>
 

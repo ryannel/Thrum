@@ -142,6 +142,7 @@ fn handle_frame_calls_do_not_allocate_after_scene_setup() {
                         volume: 0.25,
                         pitch: 1.07,
                         place: None,
+                        ..VoiceSettings::default()
                     },
                 );
                 handle.move_emitter(*emitter, Some(place(1.0, 1.0, 8.0)));

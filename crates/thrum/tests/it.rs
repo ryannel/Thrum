@@ -7,6 +7,9 @@ mod arrivals;
 mod bodies2d;
 #[cfg(feature = "multiplayer")]
 mod bodies2d_match;
+mod bodies3d;
+#[cfg(feature = "multiplayer")]
+mod bodies3d_match;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
@@ -47,6 +50,7 @@ mod settings_panel;
 mod shader_values;
 mod solo_pause;
 #[cfg(feature = "sound")]
+mod sound3d;
 mod sound_mix;
 mod space;
 mod space3d;

@@ -6,10 +6,11 @@
 
 use std::cell::RefCell;
 
-use crate::diagnostics::ReferenceRun;
+use crate::diagnostics::{ReferenceRun, TurningRun};
 
 struct Module {
     reference: Option<ReferenceRun>,
+    turning: Option<TurningRun>,
     output: [f32; 8192],
     products: [u8; 16_384],
     lengths: [usize; 4],
@@ -17,7 +18,7 @@ struct Module {
 
 thread_local! {
     static MODULE: RefCell<Module> = const { RefCell::new(Module {
-        reference: None, output: [0.0; 8192],
+        reference: None, turning: None, output: [0.0; 8192],
         products: [0; 16_384], lengths: [0; 4],
     }) };
 }
@@ -68,6 +69,23 @@ extern "C" fn audio_reference_pull(requested: usize) -> usize {
         m.reference
             .as_mut()
             .map_or(0, |reference| reference.pull(&mut m.output[..samples]))
+    })
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_turning_prepare() {
+    MODULE.with_borrow_mut(|m| m.turning = Some(TurningRun::new().expect("a valid run")));
+}
+
+// SAFETY: Each export has an audio-specific name unique to this module.
+#[unsafe(no_mangle)]
+extern "C" fn audio_turning_pull(requested: usize) -> usize {
+    MODULE.with_borrow_mut(|m| {
+        let samples = requested.saturating_mul(2).min(m.output.len());
+        m.turning
+            .as_mut()
+            .map_or(0, |turning| turning.pull(&mut m.output[..samples]))
     })
 }
 

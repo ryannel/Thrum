@@ -1,6 +1,6 @@
 //! Compare the active valley's material provider and hollows map with the CPU model.
 
-mod rain_support;
+use crate::rain_support;
 
 use rain_support as rain;
 use thrum_render::{binding, runtime::DeviceSite, wetness::PreparedWetness};

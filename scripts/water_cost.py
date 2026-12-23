@@ -111,7 +111,7 @@ def measure(scene):
                         '--', '--prepare-fall-river', str(river_store)], text=True, capture_output=True)
         key = prepared.stdout.strip()
         fall_product = {'key': key, 'bytes': (river_store / f'{key}.river').stat().st_size}
-    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'proof_gpu'], env=env)
+    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'cost.json').read_text())
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['host'] = platform.platform()
@@ -494,7 +494,7 @@ def measure_gale(action):
                    THRUM_WATER_VIEW=GALE_ROUTE['view'], THRUM_WATER_SPEED=str(GALE_ROUTE['speed_mps']))
         for location in ('sea', 'lake'):
             run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-                 '--test', 'proof_gpu'], env=dict(env, THRUM_WATER_LOCATION=location))
+                 '--test', 'it', 'proof_gpu::'], env=dict(env, THRUM_WATER_LOCATION=location))
             submitted = json.loads((Path(staging) / 'gale-cost.json').read_text())
             summary = gale_view(submitted, commit)
             view = dict(summary=summary)
@@ -605,7 +605,7 @@ def measure_showcase_gale(quality=None):
                                         ('portable', 'portable', ('Portable', 'Taau'))]:
             before = load()
             run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-                 '--test', 'proof_gpu'], env=dict(env, THRUM_RECIPE=device,
+                 '--test', 'it', 'proof_gpu::'], env=dict(env, THRUM_RECIPE=device,
                  THRUM_WATER_RECIPE=alias, THRUM_ASSET_STORE=store, THRUM_WATER_OUTPUT=staging))
             take = json.loads((staging / 'gale-recipe-cost.json').read_text())
             assert take['commit'] == commit
@@ -725,7 +725,7 @@ def measure_wake():
         view = output / location
         env.update(THRUM_WATER_OUTPUT=str(view), THRUM_WATER_LOCATION=location)
         run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-             '--test', 'proof_gpu'], env=env)
+             '--test', 'it', 'proof_gpu::'], env=env)
         record = json.loads((view / 'cost.json').read_text())
         assert record['target'] == 'mac-metal' and record['extent'] == [2560, 1440]
         assert record['capture'] is False and record['commit'] == result['commit']
@@ -764,7 +764,7 @@ def measure_foam():
         view = output / location
         env.update(THRUM_WATER_OUTPUT=str(view), THRUM_WATER_LOCATION=location)
         run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-             '--test', 'proof_gpu'], env=env)
+             '--test', 'it', 'proof_gpu::'], env=env)
         record = json.loads((view / 'cost.json').read_text())
         assert record['target'] == 'mac-metal' and record['extent'] == [2560, 1440]
         assert record['capture'] is False and record['commit'] == result['commit']
@@ -830,7 +830,7 @@ def measure_surf_arm(mode, arm=None):
         if arm:
             env['THRUM_WATER_SURF_ARM'] = arm
         run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-             '--test', 'proof_gpu', '--', '--nocapture'], env=env)
+             '--test', 'it', 'proof_gpu::', '--', '--nocapture'], env=env)
         record = json.loads((output / (mode + '.json')).read_text())
     record.update(commit=revision, host=platform.platform(), load_before=load_before,
                   load=run(['uptime'], capture_output=True, text=True).stdout.strip(),
@@ -1161,7 +1161,7 @@ def measure_optics(action):
                THRUM_WATER_OUTPUT=str(output), THRUM_ASSET_STORE=str(store))
     env['THRUM_WATER_OPTICS_COST_ARM'] = 'prior' if action == 'record' else 'paired'
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'optics-cost.json').read_text())
     data['host'] = platform.platform()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
@@ -1321,7 +1321,7 @@ def measure_dive(action):
         assert set(prior['locations']) == {'lake', 'sea'}
     commit = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     proof = ['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-             '--test', 'proof_gpu']
+             '--test', 'it', 'proof_gpu::']
     scratch = ROOT / 'tmp/waters-wp15'
     scratch.mkdir(parents=True, exist_ok=True)
     locations = {}
@@ -1451,7 +1451,7 @@ def measure_under_light():
         run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
              'cook', 'examples/water/assets', str(store)])
         proof = ['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-                 '--test', 'proof_gpu']
+                 '--test', 'it', 'proof_gpu::']
         env = dict(os.environ, THRUM_WATER_PROOF='under-light-cost', THRUM_WATER_COMMIT=commit,
                    THRUM_WATER_OUTPUT=staging, THRUM_ASSET_STORE=str(store), THRUM_REQUIRE_GPU='1',
                    THRUM_WATER_DIVE='trade')
@@ -1555,7 +1555,7 @@ def measure_shallow_beams():
         run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
              'cook', 'examples/water/assets', str(store)])
         proof = ['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-                 '--test', 'proof_gpu']
+                 '--test', 'it', 'proof_gpu::']
         env = dict(os.environ, THRUM_WATER_PROOF='under-light-cost', THRUM_WATER_COMMIT=commit,
                    THRUM_WATER_OUTPUT=staging, THRUM_ASSET_STORE=str(store), THRUM_REQUIRE_GPU='1',
                    THRUM_WATER_DIVE='trade')
@@ -1587,7 +1587,7 @@ def rain_yard_cost(action):
     run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
          'cook', 'examples/water/assets', str(store)])
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'rain-puddles-cost.json').read_text())
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
@@ -1656,7 +1656,7 @@ def rain_rings_cost(action):
     run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
          'cook', 'examples/water/assets', str(store)])
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'rain-rings-cost.json').read_text())
     prior_path = RECORDS['rain-puddles']
     prior = water_review.prior(prior_path)
@@ -1890,7 +1890,7 @@ def rain_moving_boat_cost():
     env = dict(os.environ, THRUM_WATER_PROOF='rain-moving-boat-cost',
                THRUM_WATER_OUTPUT=str(output), THRUM_WATER_QUALITY='high', THRUM_REQUIRE_GPU='1')
     start = run(['uptime'], capture_output=True, text=True).stdout.strip()
-    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'proof_gpu'], env=env)
+    run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene', '--test', 'it', 'proof_gpu::'], env=env)
     take = json.loads((output / 'rain-moving-boat-cost.json').read_text())
     take['load'] = [start, run(['uptime'], capture_output=True, text=True).stdout.strip()]
     take['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
@@ -1964,7 +1964,7 @@ def rain_slanted_shelter_cost():
          'cook', 'examples/water/assets', env['THRUM_ASSET_STORE']])
     load = run(['uptime'], capture_output=True, text=True).stdout.strip()
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     take = json.loads((output / 'rain-slanted-shelter-cost.json').read_text())
     take['load'] = [load, run(['uptime'], capture_output=True, text=True).stdout.strip()]
     take['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
@@ -1984,7 +1984,7 @@ def rain_all_cost():
     run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
          'cook', 'examples/water/assets', env['THRUM_ASSET_STORE']])
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     take = json.loads((output / 'rain-all-cost.json').read_text())
     screen, all_rain = take['arms']
     assert take['target'] == 'mac-metal' and take['extent'] == [2560, 1440]
@@ -2064,7 +2064,7 @@ def rain_ground_cost():
     run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
          'cook', 'examples/water/assets', str(store)])
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'rain-ground-cost.json').read_text())
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
@@ -2138,7 +2138,7 @@ def rain_footfall_cost():
     run(['cargo', 'run', '--release', '--locked', '--offline', '-p', 'thrum-cook', '--',
          'cook', 'examples/water/assets', str(store)])
     run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-         '--test', 'proof_gpu'], env=env)
+         '--test', 'it', 'proof_gpu::'], env=env)
     data = json.loads((output / 'rain-footfall-cost.json').read_text())
     data['commit'] = run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     data['load'] = run(['uptime'], capture_output=True, text=True).stdout.strip()
@@ -2224,7 +2224,7 @@ def mirror_cost():
                    THRUM_ASSET_STORE=str(store), THRUM_WATER_RECIPE='portable',
                    THRUM_REQUIRE_GPU='1', THRUM_WATER_COMMIT=commit)
         run(['cargo', 'test', '--release', '--locked', '--offline', '-p', 'water-scene',
-             '--test', 'proof_gpu', '--', '--nocapture'], env=env)
+             '--test', 'it', 'proof_gpu::', '--', '--nocapture'], env=env)
         data = json.loads((Path(directory) / 'mirror-cost.json').read_text())
     assert data['target'] == 'mac-metal' and data['extent'] == [2560, 1440] and not data['capture']
     data['host'] = platform.platform()

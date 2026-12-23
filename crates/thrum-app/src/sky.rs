@@ -1200,9 +1200,9 @@ impl SkyGame {
     }
 
     /// A scene with `controls` in the panel, `camera`, the Sun 30° high in the south-east and
-    /// the default ground, rendered with [`Look::standard`]. `update` runs before every frame (and after every control edit) to
-    /// map the controls onto the [`Sky`]; a value the renderer cannot draw is reported and the
-    /// previous sky kept.
+    /// the default ground, rendered with [`Look::standard`]. `update` runs before every frame
+    /// (and after every control edit) to map the controls onto the [`Sky`]; a value the renderer
+    /// cannot draw is reported and the previous sky kept.
     /// # Panics
     /// Panics if the supplied controls already use the kit's reserved `profiler` keys.
     pub fn new(

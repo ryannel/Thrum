@@ -1,6 +1,6 @@
 //! Interface controls proof on the smallest usable tree.
 
-mod input_support;
+use crate::input_support;
 
 use input_support::{NOW, SCOPE, button, layout, press, tree, viewport};
 use thrum_ui::{ButtonState, Contact, Event, Intent, Routed, Router, Scope};

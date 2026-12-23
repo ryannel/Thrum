@@ -110,20 +110,22 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
         return Ok(0);
     }
     let mut record = CheckRecord::quick();
-    let result = steps(&mut record, root, &graph, &scope, &existing);
+    let result = steps(&mut record, root, &graph, &scope, &paths, &existing);
     record.summary("./dev quick", started)?;
     let mut left = vec![
-        "the packages that depend on these",
+        "Clippy on the packages that depend on these",
         "Windows and wasm",
         "feature lines",
         "doc tests",
         "the whole-repository guards",
     ];
+    let mut later = "; for ./dev slow check-all: the tests of the packages that depend on these";
     if scope.packages.is_empty() {
         left = vec![
             "the tests that read these files",
             "the whole-repository guards",
         ];
+        later = "";
     }
     let beyond = scope.beyond.map_or_else(String::new, |why| {
         format!(", and more than usual, because {why}")
@@ -131,7 +133,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     let code = record.exit(result);
     writeln!(
         std::io::stdout().lock(),
-        "left for ./dev check: {}{beyond}",
+        "left for ./dev check: {}{beyond}{later}",
         left.join(", ")
     )?;
     code
@@ -142,6 +144,7 @@ fn steps(
     root: &Path,
     graph: &Graph,
     scope: &Scope,
+    paths: &[String],
     existing: &[&str],
 ) -> crate::TaskResult {
     let rust: Vec<&str> = existing
@@ -160,7 +163,7 @@ fn steps(
     }
     record.step("guards on the changed files", |_| {
         let mut args = vec!["scripts/repo_check.py", "--only"];
-        args.extend(existing);
+        args.extend(paths.iter().map(String::as_str));
         python_cpu_only(&args)
     })?;
     if !scope.packages.is_empty() {
@@ -171,7 +174,7 @@ fn steps(
             check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
         })?;
         record.step("tests", |record| {
-            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Quick)
+            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
         })?;
     }
     if !matches!(&scope.suites, suites::Selection::Suites(names) if names.is_empty()) {

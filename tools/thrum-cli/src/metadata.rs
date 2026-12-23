@@ -10,7 +10,7 @@ use crate::{Result, args::Mode, refusal::Refusal, source};
 
 mod cache;
 
-pub(super) use cache::matched;
+pub(super) use cache::{game_folder, matched};
 
 fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Result<&'static str> {
     let engine = source::resolved_thrum(info, game)?;

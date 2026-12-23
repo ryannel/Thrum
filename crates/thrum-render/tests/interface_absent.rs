@@ -1,35 +1,22 @@
-//! No-interface closure comparison with the untouched prerequisite and a live opt-in control.
+//! A scene without an interface builds nothing for one: the graphs it does build, and a live opt-in control.
 
-#[expect(
-    dead_code,
-    reason = "this proof uses the graph and configuration subset of the shared fixture"
-)]
-mod support {
-    pub(crate) mod interface_absent_snapshot;
-    pub(crate) mod interface_presented_snapshot;
-    pub(crate) mod sprite_fixture;
-    pub(crate) mod sprite_graph_snapshot;
-}
+mod interface_absent_snapshot;
+mod interface_presented_snapshot;
 
 #[test]
-fn presented_metalfx_and_its_twin_match_before_the_interface() {
+fn presented_metalfx_and_its_twin_match_their_record() {
     let Some(gpu) =
         thrum_test_support::gpu("no-interface 3D presentation", Some(wgpu::Backend::Metal))
     else {
         return;
     };
-    let (revision, expected) = include_str!("fixtures/interface_presented.txt")
-        .split_once('\n')
-        .expect("baseline revision and graph records");
-    assert_eq!(revision, "b96e70604");
-    let actual = support::interface_presented_snapshot::snapshot(&gpu);
-    for (line, (before, after)) in expected.lines().zip(actual.lines()).enumerate() {
-        assert_eq!(before, after, "no-interface presented graph line {line}");
-    }
-    assert_eq!(expected.lines().count(), actual.lines().count());
+    interface_presented_snapshot::record(&gpu).check(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/records/presented_3d.txt"
+    ));
 }
 
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameHost, SceneFrame, SceneSource, SpriteSceneRequests},
@@ -38,29 +25,15 @@ use thrum_render::{
 };
 
 #[test]
-fn unchanged_graphs_are_the_main_prerequisite_and_only_the_control_allocates_interface_objects() {
+fn the_2d_graphs_match_their_record_and_only_the_control_allocates_interface_objects() {
     let Some(gpu) = thrum_test_support::gpu("no-interface closure", Some(wgpu::Backend::Metal))
     else {
         return;
     };
-    let baseline = include_str!("fixtures/interface_absent.txt");
-    let (revision, expected) = baseline
-        .split_once('\n')
-        .expect("baseline has a commit and graph records");
-    assert_eq!(revision, "b96e70604");
-    let actual = support::interface_absent_snapshot::snapshot(&gpu);
-    for (index, (before, after)) in expected.lines().zip(actual.lines()).enumerate() {
-        // Picture transforms add two vec2 fields to the single sprite row.
-        let expected_line = match before {
-            "sprite rows bytes=112" => "sprite rows bytes=128",
-            _ => before,
-        };
-        assert_eq!(
-            expected_line, after,
-            "no-interface graph record line {index}"
-        );
-    }
-    assert_eq!(expected.lines().count(), actual.lines().count());
+    interface_absent_snapshot::record(&gpu).check(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/records/scene_2d.txt"
+    ));
     for recipe in fixture::RECIPES {
         let (device, queue, caps) = fixture::metal(&gpu, recipe, 2);
         let sheet = || {

@@ -309,6 +309,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bodies3d-sdk"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "bodies3d-sdk-run"
+version = "0.1.0"
+dependencies = [
+ "bodies3d-sdk",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3842,6 +3858,7 @@ dependencies = [
 name = "thrum-dynamics3d"
 version = "0.1.0"
 dependencies = [
+ "thrum-build-id",
  "thrum-core",
  "thrum-sim3d",
 ]
@@ -3872,6 +3889,7 @@ dependencies = [
  "thrum-controls",
  "thrum-core",
  "thrum-derive",
+ "thrum-dynamics3d",
  "thrum-network",
  "thrum-render",
  "thrum-sim2d",

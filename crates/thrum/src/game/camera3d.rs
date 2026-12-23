@@ -126,6 +126,7 @@ pub(super) fn finish_after_frame(
         camera.rewind(&settled.before);
         cut |= picture.settle(&mut camera, screen, picture.dt);
     }
+    screen.heard3d = Some(camera.view());
     camera.apply_shake(screen.seconds);
     screen.view3d = Some(camera.view());
     screen.view3d_cuts += u64::from(cut);

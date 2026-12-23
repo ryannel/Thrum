@@ -1,6 +1,6 @@
 //! Continuous model transmission and the submitted incident meter.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 use thrum_water_model::meter_light_factor;
 

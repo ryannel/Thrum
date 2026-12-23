@@ -38,6 +38,26 @@ pub(crate) fn check(tool: &str, entry: &McpEntry, given: &Value) -> Result<(), R
     Ok(())
 }
 
+/// Take out each null that stands for an argument left out, which some clients send. A value that
+/// may be anything keeps its null.
+pub(crate) fn drop_nulls(schema: &Value, given: &mut Value) {
+    match given {
+        Value::Object(fields) => {
+            let shapes = &schema["properties"];
+            fields.retain(|name, value| !value.is_null() || shapes[name]["type"].is_null());
+            for (name, value) in fields {
+                drop_nulls(&shapes[name.as_str()], value);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                drop_nulls(&schema["items"], item);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn at<'a>(given: &'a Value, path: &str) -> Option<&'a Value> {
     path.split('.')
         .try_fold(given, |value, name| value.get(name))
@@ -238,6 +258,31 @@ mod tests {
     }
 
     #[test]
+    fn a_null_is_an_argument_left_out_at_any_depth() {
+        let table = crate::command_table::CommandTable::default_table().unwrap();
+        for (tool, mut given, kept) in [
+            (
+                "input",
+                json!({"seat": 0, "ticks": null, "edit": {"kind": "press", "x": null}}),
+                json!({"seat": 0, "edit": {"kind": "press"}}),
+            ),
+            (
+                "takes",
+                json!({"read": [{"resource": "Run", "entity": null}], "pin": null}),
+                json!({"read": [{"resource": "Run"}]}),
+            ),
+            (
+                "edit",
+                json!({"value": null, "nmae": null}),
+                json!({"value": null, "nmae": null}),
+            ),
+        ] {
+            drop_nulls(&table.find_mcp(tool).unwrap().input_schema, &mut given);
+            assert_eq!(given, kept);
+        }
+    }
+
+    #[test]
     fn a_wrong_argument_is_refused_by_name_with_what_is_allowed() {
         for (tool, given, field, said) in [
             ("entities", json!({"limit": 4}), "group", "is missing"),
@@ -289,6 +334,18 @@ mod tests {
                 json!({"seat": 0, "map": "M", "field": "f", "edit": {"kind": "tap"}}),
                 "edit.kind",
                 "must be one of press, hold, release, steer",
+            ),
+            (
+                "input",
+                json!({"seat": 0, "map": "M", "field": "f", "edit": {"kind": "steer"}}),
+                "edit.x",
+                "is needed when `edit.kind` is `steer`",
+            ),
+            (
+                "takes",
+                json!({"read": [{"resorce": "Run"}]}),
+                "read[0].resorce",
+                "Did you mean `resource`?",
             ),
             (
                 "experiment",

@@ -183,6 +183,25 @@ to `~/Library/Caches/thrum/engine`, and later games start from them. Cargo's fin
 second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it off. A game
 inside the engine's workspace keeps the workspace's target folder.
 
+**The host places a library in memory itself, as a JIT does** (`host_dylib/memory.rs`). `dlopen` makes macOS scan each
+new file, one at a time for the whole computer, which takes seconds beside other builds. The loader reads the file's
+bytes, binds its symbols, registers its unwind tables so that a panic in a rule is still caught, and runs its
+constructors once. A library it cannot place, such as one with thread-local variables, goes to `dlopen`, and the
+reply's `loaded_by` says which way was used.
+
+**A save of the game's own Rust does not start Cargo** (`direct.rs`). A wrapper records the exact compiler command that
+Cargo gives the game library and the isolated rules, and the tool runs it again. The rules' commands stay beside them on
+disk, so the first save after a game is reopened has them, as does the save after a refused one. The entry function
+compiles from the library's metadata while its code is still being generated, and the system linker leaves every symbol
+for the host to find. A changed manifest, lockfile, configuration, toolchain, asset catalog or path dependency takes the
+Cargo path, as does a game with a build script.
+
+**Games share one engine build** (`engine.rs`). The first game on an SDK revision, or on a checkout for a path
+dependency, copies the units it compiled that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the
+same compiler, features and profile receive them before Cargo runs, and Cargo's fingerprints still decide whether each
+one fits. A second game that starts during a first build waits for it. A game in the engine's own workspace keeps the
+workspace's target folder.
+
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
 capacity, prefabs, components, resources, then scenes, phases and whether a scene holds 3D space. If they match, the whole image is read, and entity
 ids, content ids, families and the solid cells of loaded maps are checked before anything is installed. If anything
@@ -263,7 +282,8 @@ keeps a launch contract (`live/contract.rs`): it binds where it was told, prints
 memory, and ends when it stands empty or runs too long. A game with no service joins by a ticket. Chrome can join and
 cannot host.
 
-Before a match starts, the solo world is kept as an image, and leaving restores it (`live/screen.rs`).
+Before a match starts, the solo world is kept as an image. Leaving restores it, with the saved resources and
+profile as they were last written in the match (`live/screen.rs`).
 
 ## Input and the screen
 
@@ -335,8 +355,8 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 - **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
 
-Limits: a sound in a 3D scene has no place; every entity is visited for every page; and models from files are not
-drawn. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
+Limits: a sound on an attached entity is heard from that entity's own transform, not from its place on its parent; and
+every entity is visited for every page. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 
 ## The tool

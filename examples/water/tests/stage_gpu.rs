@@ -1,9 +1,9 @@
 //! Raise and lower the lake through its sill on the live renderer.
+#[cfg(target_os = "macos")]
+use crate::support;
+#[cfg(target_os = "macos")]
+use crate::support::island;
 use std::{cmp::Ordering, time::Duration};
-#[cfg(target_os = "macos")]
-use support::island;
-#[cfg(target_os = "macos")]
-mod support;
 
 thrum_test_support::macos_gpu_test! {
 fn lake_stage_floods_and_drains_the_hollow_without_resetting_history() {
@@ -14,7 +14,7 @@ fn lake_stage_floods_and_drains_the_hollow_without_resetting_history() {
         return;
     };
     island::with_cooked_island(
-        "lake_stage_floods_and_drains_the_hollow_without_resetting_history",
+        "stage_gpu::lake_stage_floods_and_drains_the_hollow_without_resetting_history",
         || {
             let camera = r#"{"camera.island":5}"#;
             let matrix = island::view_proj(5);
@@ -23,10 +23,9 @@ fn lake_stage_floods_and_drains_the_hollow_without_resetting_history() {
             let bank = island::project(matrix, [183.0, 12.35, 35.0]);
             let [centre_bed, hollow_bed, bank_bed] =
                 opaque_depths(&test_gpu, camera, [centre, hollow, bank]);
-            let (mut scene, map) = island::fixture(&test_gpu, true);
+            let (mut scene, map) = island::fixture_from(&test_gpu, true, 5);
             let mut cpu = water_scene::island::map(water_scene::island::Wind::Calm)
                 .expect("CPU stage oracle");
-            scene.parameters(camera);
             let step = Duration::from_secs_f64(1.0 / 60.0);
             let before = scene.frame((step * 60 + step / 2).as_secs_f64());
             assert!(

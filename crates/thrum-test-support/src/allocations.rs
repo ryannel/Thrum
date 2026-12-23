@@ -108,20 +108,33 @@ impl Drop for Stop {
 /// # Panics
 /// Fails if called again inside `work`.
 pub fn count<R>(work: impl FnOnce() -> R) -> (R, Allocations) {
+    count_from_here();
+    let stop = Stop;
+    let result = work();
+    drop(stop);
+    (result, so_far())
+}
+
+/// Count the calling thread's allocations from here on, for a thread whose work another owner calls. Read them with
+/// [`so_far`].
+///
+/// # Panics
+/// Fails if the thread is already counting.
+pub fn count_from_here() {
     assert!(!COUNTING.with(Cell::get), "allocation counts do not nest");
     COUNT.with(|count| count.set(0));
     BYTES.with(|bytes| bytes.set(0));
     LARGEST.with(|largest| largest.set(0));
     COUNTING.with(|counting| counting.set(true));
-    let stop = Stop;
-    let result = work();
-    drop(stop);
-    let counted = Allocations {
+}
+
+/// What the calling thread has allocated since its count began.
+pub fn so_far() -> Allocations {
+    Allocations {
         count: COUNT.with(Cell::get),
         bytes: BYTES.with(Cell::get),
         largest: LARGEST.with(Cell::get),
-    };
-    (result, counted)
+    }
 }
 
 /// Count the allocations made by the whole process during a standalone measurement.

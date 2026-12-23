@@ -16,8 +16,8 @@ import tomllib
 import device_tests
 
 from shape_matchers import (CODE, NEXTEST, RULES, SOURCE_SUFFIXES, dependency_sites, extra_test_binaries, game_names,
-                            layering_sites, limit_exempt, mask, package_for, rust_sites, test_edge_sites,
-                            uncalled_scripts, unrun_benches)
+                            layering_sites, limit_exempt, line_of, mask, package_for, read, rust_sites,
+                            test_edge_sites, text_of, uncalled_scripts, unrun_benches)
 
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
@@ -43,21 +43,27 @@ def files_in(root):
                   if p.is_file() and not {".git", "target", "tmp", "__pycache__"} & set(p.relative_to(root).parts))
 
 
+def manifests_in(root, paths):
+    """Each package's manifest, by its folder."""
+    found = {}
+    for path in paths:
+        if path == "Cargo.toml" or path.endswith("/Cargo.toml"):
+            manifest = tomllib.loads((root / path).read_text())
+            if "package" in manifest:
+                found[Path(path).parent] = manifest
+    return found
+
+
 def inventory(root, only=None):
     """The counts of every rule and their sites. `only` looks at those files alone, and leaves out the
     rules that need the whole repository."""
-    paths = files_in(root)
-    manifests = {}
-    for p in paths:
-        if p == "Cargo.toml" or p.endswith("/Cargo.toml"):
-            manifest = tomllib.loads((root / p).read_text())
-            if "package" in manifest:
-                manifests[Path(p).parent] = manifest
+    paths = everything = files_in(root)
+    manifests = manifests_in(root, paths)
     registry_path = root / ".config/architecture.toml"
     registry = tomllib.loads(registry_path.read_text()) if registry_path.exists() else {}
     workspace_path = root / "Cargo.toml"
     workspace = tomllib.loads(workspace_path.read_text()).get("workspace", {}).get("dependencies", {}) if workspace_path.exists() else {}
-    game_pattern = game_names(root, registry, manifests)
+    game_name = game_names(root, registry, manifests)
     sites = {name: [] for name in RULES}
     refusals = []
     if only is None:
@@ -71,22 +77,25 @@ def inventory(root, only=None):
     if only is None or NEXTEST in only:
         sites["limit-exempt"], refused = limit_exempt(root, paths)
         refusals += [(path, line, "limit-exempt", why) for path, line, why in refused]
-    if only is None or device_tests.INVENTORY in only:
-        refusals += [(path, line, device_tests.RULE, why)
-                     for path, line, why in device_tests.guard(root, files_in(root), manifests)]
+    changed = None if only is None or device_tests.INVENTORY in only else only
+    refusals += [(path, line, device_tests.RULE, why)
+                 for path, line, why in device_tests.guard(root, everything, manifests, changed)]
     for relative in paths:
         path = Path(relative)
         if not path.parts or path.parts[0] not in {"crates", "examples", "tools", "scripts"}:
             continue
-        if path.parts[0] == "crates" and game_pattern is not None:
-            source = (root / path).read_text(errors="replace") if path.suffix in SOURCE_SUFFIXES | {".toml", ".md", ".json"} else ""
-            for line, body in enumerate(source.splitlines(), 1):
-                if match := game_pattern.search(body):
+        if path.parts[0] == "crates" and game_name is not None:
+            source = read(root, relative) if path.suffix in SOURCE_SUFFIXES | {".toml", ".md", ".json"} else ""
+            last = 0
+            for match in game_name(source):
+                line = line_of(source, match.start())
+                if line != last:
                     sites["game-names"].append((relative, line))
                     refusals.append((relative, line, "game-names", f"game name {match[0]!r}"))
+                last = line
         if path.suffix == ".rs":
             package = package_for(path, manifests)
-            text = (root / path).read_text()
+            text = text_of(root / path)
             # Matchers resolve relative includes from the repository root.
             for rule, offset in rust_sites(root, relative, text, package, manifests.get(package), registry):
                 sites[rule].append((relative, text.count("\n", 0, offset) + 1))

@@ -795,6 +795,11 @@ impl FrameCallback {
         self.set_event_cursor(tick.checked_sub(1), before);
     }
 
+    /// Whether the function takes `Screen<T>` for the type with this identity.
+    pub(crate) fn takes_screen(&self, kind: std::any::TypeId) -> bool {
+        self.screens.iter().any(|&(screen, _)| screen == kind)
+    }
+
     fn set_event_cursor(&mut self, tick: Option<u64>, baseline: &std::sync::Arc<EventCounts>) {
         if self.reads_events {
             self.cursor.last_tick = tick;
@@ -1048,6 +1053,8 @@ pub(crate) struct ScreenState {
     pub(crate) keep_camera: bool,
     /// Where the last picture of a 3D scene was seen from.
     pub(crate) view3d: Option<camera3d::View>,
+    /// Where the last picture of a 3D scene was heard from: its view before any shake.
+    pub(crate) heard3d: Option<camera3d::View>,
     /// The fraction between ticks the last picture was drawn at.
     pub(crate) drawn_alpha: Option<f32>,
     /// Mistakes named once and not in every picture that repeats them.

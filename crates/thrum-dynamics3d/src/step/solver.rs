@@ -31,7 +31,7 @@ const SAME_POINT: N = N::literal(0.02);
 #[derive(Clone, Copy)]
 pub(super) struct Rates {
     /// Seconds in a sub-step.
-    h: N,
+    pub(super) h: N,
     inverse_h: N,
     /// Between two dynamic bodies.
     moving: Soft,

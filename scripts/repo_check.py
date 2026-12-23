@@ -19,6 +19,7 @@ from urllib.parse import unquote, urlsplit
 
 import ledger as maturity_ledger
 import shape_rules
+from shape_matchers import mask, text_of
 import sim2d_profile
 from sdk_release_name import CAPSULE, MANIFEST, sdk_package_name as engine_package
 
@@ -267,6 +268,9 @@ def check_packages(root, metadata, policy):
     return errors
 
 
+PATH_HEAD = re.compile(r"\b(\w+)\s*::")
+
+
 def check_unused_direct_dependencies(metadata, policy):
     """Reject a direct dependency whose crate name is never referenced in package Rust source."""
     errors = []
@@ -283,14 +287,12 @@ def check_unused_direct_dependencies(metadata, policy):
         for name, reason in implicit.items():
             if name not in declared or not reason.strip():
                 errors.append(f"invalid implicit dependency record: {package['name']} -> {name}")
-        source = "\n".join(
-            path.read_text(encoding="utf-8")
-            for path in directory.rglob("*.rs")
-            if "target" not in path.parts
-        )
+        named = set()
+        for path in rust_under(directory):
+            named.update(PATH_HEAD.findall(text_of(path)))
         for dependency in package["dependencies"]:
             name = (dependency.get("rename") or dependency["name"]).replace("-", "_")
-            if dependency["name"] not in implicit and not re.search(r"\b" + re.escape(name) + r"\s*::", source):
+            if dependency["name"] not in implicit and name not in named:
                 errors.append(f"unused direct dependency: {package['name']} -> {name}")
     return errors
 
@@ -411,13 +413,14 @@ def code_lines(lines):
     return count
 
 
+def rust_under(folder):
+    for directory, names, files in os.walk(folder):
+        names[:] = [n for n in names if n not in {"target", "tmp"}]
+        yield from (Path(directory) / f for f in files if f.endswith(".rs"))
+
+
 def rust_files(root):
-    result = []
-    for base in RUST_ROOTS:
-        for directory, names, files in os.walk(root / base):
-            names[:] = [n for n in names if n not in {"target", "tmp"}]
-            result.extend(Path(directory) / f for f in files if f.endswith(".rs"))
-    return sorted(result)
+    return sorted(path for base in RUST_ROOTS for path in rust_under(root / base))
 
 
 def check_rust_layout(root, files):
@@ -428,7 +431,7 @@ def check_rust_layout(root, files):
     errors, notes = [], []
     for path in files:
         relative = path.relative_to(root).as_posix()
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = text_of(path).splitlines()
         production = not is_test_file(relative)
         note_at, limit = FILE_LINES["production" if production else "test"]
         size = code_lines(lines)
@@ -458,7 +461,7 @@ REASONED_IGNORE = re.compile(r'#\[ignore\s*=\s*"((?:[^"\\]|\\.)*)"\s*\]')
 def parse_main_tier_list(text):
     """Parse the long-test list into its binaries, its feature entries and its errors.
 
-    A long-test line is `<package> <test binary> release|debug`. A feature line is
+    A long-test line is `<package> <test binary>[::<module>] release|debug`. A feature line is
     `<package> features=<feature>[,<feature>...] [cpu-later] [<test binary>...]`: with no binary it covers
     every test binary of the package. Returns
     ({(package, binary)}, [(package, {feature}, {binary} or None, line)], errors).
@@ -477,7 +480,7 @@ def parse_main_tier_list(text):
             features.append((fields[0], names, frozenset(binaries) or None, number))
             continue
         if len(fields) != 3 or fields[2] not in {"release", "debug"}:
-            errors.append(f"{LONG_TESTS}:{number}: expected `<package> <test binary> release|debug` "
+            errors.append(f"{LONG_TESTS}:{number}: expected `<package> <test binary>[::<module>] release|debug` "
                           "or `<package> features=<feature>[,...] [cpu-later] [<test binary>...]`")
             continue
         listed.add((fields[0], fields[1]))
@@ -494,8 +497,9 @@ MOD_TOKEN = re.compile(r"[{}]|\bmod\s+(\w+)\s*([;{])")
 PATH_ATTRIBUTE = re.compile(r'#\[path\s*=\s*"([^"]+)"\]\s*(?:pub(?:\([^)]*\))?\s+)?$')
 
 
-def module_files(root_file):
-    """The root file of a test binary and every file its `mod name;` declarations reach.
+def module_files(root_file, module=None):
+    """The root file of a test binary and every file its `mod name;` declarations reach, or with `module`
+    only the files of that one module of the root.
 
     A declaration inside an inline module, as `mod error_types { mod lane; }`, resolves under that module's
     folder, as Rust resolves it.
@@ -506,10 +510,10 @@ def module_files(root_file):
         if path in seen or not path.is_file():
             continue
         seen.append(path)
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         own = path.parent if path == root_file or path.name == "mod.rs" else path.parent / path.stem
         inline, depth = [], 0  # inline modules open around this point, as (depth outside, name)
-        for match in MOD_TOKEN.finditer(blank_literals(text)):
+        for match in MOD_TOKEN.finditer(mask(text, strings=True)):
             if match.group(0) == "{":
                 depth += 1
             elif match.group(0) == "}":
@@ -519,6 +523,8 @@ def module_files(root_file):
             elif match.group(2) == "{":
                 inline.append((depth, match.group(1)))
                 depth += 1
+            elif module and path == root_file and module != (inline[0][1] if inline else match.group(1)):
+                continue
             else:
                 folder = own.joinpath(*(name for _, name in inline))
                 attribute = PATH_ATTRIBUTE.search(text[max(0, match.start() - 300):match.start()])
@@ -526,7 +532,7 @@ def module_files(root_file):
                     pending.append((path.parent / attribute.group(1)).resolve())
                 else:
                     pending += [folder / f"{match.group(1)}.rs", folder / match.group(1) / "mod.rs"]
-    return seen
+    return seen[1:] if module else seen
 
 
 def check_test_files_compiled(root, metadata, modules_of=module_files):
@@ -559,15 +565,16 @@ def check_test_files_compiled(root, metadata, modules_of=module_files):
 
 
 def check_long_tests(root, metadata, list_text, modules_of=module_files):
-    """A long test runs in a binary the long-test list names, and a listed binary holds only long tests.
+    """A long test runs in a binary, or a module of one, that the long-test list names, and what it names
+    holds only long tests.
 
-    `./dev long-tests` runs every ignored test of each listed binary, so a long test outside the list
-    runs in no tier, and another ignored test inside it would run there unnoticed.
+    `./dev long-tests` runs every ignored test a line reaches, so a long test outside the list runs in no
+    tier, and another ignored test inside it would run there unnoticed.
     """
     listed, errors = long_test_list(list_text)
     members = set(metadata["workspace_members"])
     binaries = {}  # file -> {(package, binary)}
-    targets = set()
+    targets, reached = set(), set()
     for package in metadata["packages"]:
         if package["id"] not in members:
             continue
@@ -575,12 +582,21 @@ def check_long_tests(root, metadata, list_text, modules_of=module_files):
             if "test" not in target["kind"]:
                 continue
             targets.add((package["name"], target["name"]))
-            for path in modules_of(Path(target["src_path"]).resolve()):
+            source = Path(target["src_path"]).resolve()
+            for path in modules_of(source):
                 binaries.setdefault(path, set()).add((package["name"], target["name"]))
-    for package, binary in sorted(listed - targets):
-        errors.append(f"{LONG_TESTS}: {package} has no test binary {binary}")
+            for name, entry in listed:
+                binary, _, module = entry.partition("::")
+                if module and (name, binary) == (package["name"], target["name"]):
+                    for path in module_files(source, module):
+                        reached.add((name, entry))
+                        binaries.setdefault(path, set()).add((name, entry))
+    for package, entry in sorted(listed - targets - reached):
+        binary, _, module = entry.partition("::")
+        errors.append(f"{LONG_TESTS}: {package} has no module {module} in its test binary {binary}"
+                      if (package, binary) in targets else f"{LONG_TESTS}: {package} has no test binary {binary}")
     for path in rust_files(root):
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         if "#[ignore" not in text:
             continue
         relative = path.relative_to(root).as_posix()
@@ -595,72 +611,14 @@ def check_long_tests(root, metadata, list_text, modules_of=module_files):
                                   "fault that only this length shows")
                 if not holders & listed:
                     errors.append(
-                        f"{relative}:{line}: long test {name} is in no test binary {LONG_TESTS} names, so it runs in "
-                        "no command; add `<package> <test binary> release` there, or make the test fast")
+                        f"{relative}:{line}: long test {name} is in no test binary or module {LONG_TESTS} names, so it "
+                        "runs in no command; add `<package> it::<module> release` there, or make the test fast")
             elif holders & listed:
                 found = ", ".join(" ".join(pair) for pair in sorted(holders & listed))
                 errors.append(
                     f"{relative}:{line}: ignored test {name} is in {found}, which {LONG_TESTS} names, so "
                     "`./dev long-tests` would run it; only a test whose reason starts `long:` may sit there")
     return errors
-
-
-CFG_START = re.compile(r"\bcfg(?:_attr)?!?\s*\(")
-CFG_FEATURE = re.compile(r'\bfeature\s*=\s*"([^"]+)"')
-
-
-# Skip ordinary source in one search. The final alternative also catches
-# raw strings whose prefix cannot be identified from the quote alone.
-LITERAL_START = re.compile(r"//|/\*|[\"']|b?r#*\"")
-
-
-def blank_literals(text):
-    """The text with comments and string and character literals turned to spaces, newlines kept, so braces
-    and attributes can be matched by position in it while names are read from the original."""
-    out, i, n = list(text), 0, len(text)
-
-    def blank(start, end):
-        for k in range(start, min(end, n)):
-            if out[k] != "\n":
-                out[k] = " "
-
-    while match := LITERAL_START.search(text, i):
-        i = match.start()
-        c = text[i]
-        if text.startswith("//", i):
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            blank(i, end)
-            i = end
-        elif text.startswith("/*", i):
-            depth, j = 1, i + 2
-            while j < n and depth:
-                if text.startswith("/*", j):
-                    depth, j = depth + 1, j + 2
-                elif text.startswith("*/", j):
-                    depth, j = depth - 1, j + 2
-                else:
-                    j += 1
-            blank(i, j)
-            i = j
-        elif (raw := re.match(r'b?r(#*)"', text[i:i + 300])) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
-            close = '"' + raw.group(1)
-            end = text.find(close, i + raw.end())
-            end = n if end < 0 else end + len(close)
-            blank(i + raw.end(), end - len(close))
-            i = end
-        elif c == '"':
-            j = i + 1
-            while j < n and text[j] != '"':
-                j += 2 if text[j] == "\\" else 1
-            blank(i + 1, j)
-            i = j + 1
-        elif c == "'" and (char := re.match(r"'(?:\\.[^']*|[^'\\])'", text[i:i + 12])):
-            blank(i + 1, i + char.end() - 1)
-            i += char.end()
-        else:
-            i += 1
-    return "".join(out)
 
 
 CFG_START = re.compile(r"\bcfg(?:_attr)?!?\s*\(")
@@ -719,7 +677,7 @@ def test_code(text):
     Test code is a `#[cfg(...)]`-gated module whose cfg names `test` (its body, or its file), any item whose
     attributes hold `#[test]` or a cfg naming `test` (its attributes), and those attributes' cfgs.
     """
-    plain = blank_literals(text)
+    plain = mask(text, strings=True)
     spans, files = [], []
     position = 0
     while (m := ATTRIBUTE.search(plain, position)):
@@ -863,7 +821,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
         if is_test_file(relative) or "/tests/" in f"/{relative}":
             test_files.add(resolved)
             continue
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         if "test" not in text:
             continue
         spans, modules = test_code(text)
@@ -876,7 +834,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
                     test_files.update(modules_of(module_root))
     for resolved, path in sorted(sources.items(), key=lambda item: item[1]):
         if resolved in binaries or resolved in test_files:
-            text, spans = path.read_text(encoding="utf-8"), None
+            text, spans = text_of(path), None
         elif resolved in scanned and scanned[resolved][1]:
             text, spans = scanned[resolved]
         else:
@@ -936,6 +894,14 @@ def tracked_scripts():
             if path.startswith("scripts/") and path.endswith(".py") and (ROOT / path).is_file()]
 
 
+def workspace_metadata(root):
+    """Cargo's description of the workspace's packages, and the toolchain channel that gave it."""
+    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
+    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
+    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root, encoding="utf-8")
+    return json.loads(output), channel
+
+
 def check_crate_policy(root):
     """The faults of the workspace's crates: their edges, versions, releases and what the games ship."""
     policy = tomllib.loads((root / ".config/architecture.toml").read_text(encoding="utf-8"))
@@ -944,10 +910,7 @@ def check_crate_policy(root):
     allowed = {"thrum-core", *profile_packages}
     for name, entry in profile_packages.items():
         errors += [f"{name}: {error}" for error in sim2d_profile.package_configuration_errors(entry, allowed)]
-    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
-    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
-    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root, encoding="utf-8")
-    metadata = json.loads(output)
+    metadata, channel = workspace_metadata(root)
     errors += check_packages(root, metadata, policy)
     errors += check_published_manifests(root, metadata, policy)
     errors += check_unused_direct_dependencies(metadata, policy)
@@ -956,11 +919,12 @@ def check_crate_policy(root):
 
 
 def only(paths):
-    """The checks that need nothing but the named files, and the crate policy when one of them decides it."""
+    """The checks that need nothing but the named files, and the crate policy when one of them decides it.
+    A path may be of a file the change deleted."""
     files = [path for path in paths if (ROOT / path).is_file()]
     markdown = [ROOT / path for path in files if path.endswith(".md")]
     errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
-    errors += shape_rules.check_files(ROOT, files)
+    errors += shape_rules.check_files(ROOT, paths)
     errors += check_skills(ROOT)
     errors += check_script_imports(ROOT, tracked_scripts())
     rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
@@ -969,6 +933,12 @@ def only(paths):
         errors += maturity_ledger.check(ROOT)
     if any(path.endswith(("Cargo.toml", "Cargo.lock", "architecture.toml")) for path in files):
         errors += check_crate_policy(ROOT)[0]
+    folders = {ROOT / path[:path.index("/tests/")] for path in paths if "/tests/" in path and path.endswith(".rs")}
+    if folders:
+        metadata, _ = workspace_metadata(ROOT)
+        metadata["packages"] = [package for package in metadata["packages"]
+                                if Path(package["manifest_path"]).parent in folders]
+        errors += check_test_files_compiled(ROOT, metadata)
     return errors
 
 

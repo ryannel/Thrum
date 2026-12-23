@@ -453,7 +453,7 @@ use thrum::RumblePulse;
 struct Ride {
     #[bind(Keys::A_D, Pad::LEFT_STICK_X)]
     steer: Axis,
-    #[bind(Key::W, Pad::RIGHT_TRIGGER)]
+    #[bind(Keys::W_S, Pad::RIGHT_TRIGGER)]
     throttle: Axis,
     #[bind(Key::Space, Pad::SOUTH)]
     boost: Button,

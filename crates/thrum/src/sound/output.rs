@@ -5,15 +5,26 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use super::{EntityVoice, Said, Surroundings};
+use super::{Ear, EntityVoice, Said, Unheard};
 use crate::{Entity, data::schema_id};
 
-/// A voice's volume, pitch and place.
+/// The most loops that sound together in a scene without depth, and in a 3D one, where a level
+/// holds more of them and each is heard from less far.
+const LOOPS: [usize; 2] = [16, 48];
+
+/// How long a loop or the music may wait for its recording before the screen says so, in seconds.
+const PATIENCE: f64 = 2.0;
+
+/// The play with this event started, or was not heard and why.
+pub(crate) type Answer = (u64, Option<Unheard>);
+
+/// A voice's volume, pitch and place, and how much of it something solid takes.
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) struct Voice {
     pub(crate) volume: f32,
     pub(crate) pitch: f32,
-    pub(crate) place: Option<([f32; 2], f32)>,
+    pub(crate) place: Option<([f32; 3], f32)>,
+    pub(crate) muffle: f32,
 }
 
 /// What a mix reports, for tests and proofs.
@@ -91,6 +102,18 @@ pub struct Heard {
     /// fn read(value: &thrum::__Heard) -> [f32; 3] { value.volumes }
     /// ```
     pub volumes: [f32; 3],
+    /// Loops near enough to be heard, whether or not each has a voice.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> usize { value.loops_in_range }
+    /// ```
+    pub loops_in_range: usize,
+    /// Whether a device is playing the mix, or a test is ready to pull it.
+    ///
+    /// ```
+    /// fn read(value: &thrum::__Heard) -> bool { value.playing }
+    /// ```
+    pub playing: bool,
 }
 
 /// A cooked sound or track handed to the mix, by its catalog name.
@@ -114,6 +137,9 @@ impl<T> Shared for T {}
 pub(crate) trait Products: Shared {
     /// Products that are new or changed since the last call. Never waits.
     fn poll(&mut self) -> Vec<Product>;
+    /// Read these names from now on; `true` marks a track. What was given already is not given
+    /// again unless it changed.
+    fn watch(&mut self, _names: Vec<(String, bool)>) {}
 }
 
 /// Products a test gives, all at once.
@@ -129,18 +155,23 @@ impl Products for Given {
 pub(crate) trait Backend: Shared {
     fn add_sound(&mut self, product: &[u8]) -> Result<usize, String>;
     fn replace_sound(&mut self, sound: usize, product: &[u8]) -> Result<(), String>;
-    fn add_music(&mut self, product: Box<[u8]>) -> Result<(usize, Vec<String>), String>;
+    fn add_music(&mut self, product: &[u8]) -> Result<usize, String>;
     fn replace_music(&mut self, track: usize, product: &[u8]) -> Result<(), String>;
     fn play(&mut self, sound: usize, voice: Voice, limit: Option<u16>, event: u64);
     fn start_emitter(&mut self, sound: usize, voice: Voice) -> Option<usize>;
     fn set_emitter(&mut self, emitter: usize, voice: Voice);
     fn hold_emitter(&mut self, emitter: usize, held: bool);
     fn end_emitter(&mut self, emitter: usize);
-    fn listener(&mut self, at: [f32; 2], near: f32);
+    fn loop_limit(&mut self, limit: usize);
+    fn listener(&mut self, ear: Ear);
     fn music(&mut self, track: Option<usize>, gains: &[f32], fade: f32) -> Result<(), String>;
     fn volumes(&mut self, volumes: [f32; 3]);
     fn update(&mut self);
+    /// What became of plays since the last call.
+    fn answers(&mut self) -> Vec<Answer>;
     fn heard(&mut self) -> Heard;
+    /// Loops near enough to be heard at the last update, and those with a voice.
+    fn loops(&mut self) -> (usize, usize);
     /// Whether a proof reads the mix's record from outside the process.
     fn wants_record(&self) -> bool {
         false
@@ -169,8 +200,17 @@ pub(crate) struct Output {
     names: HashMap<u128, String>,
     emitters: BTreeMap<Entity, (Option<usize>, EntityVoice)>,
     said_music: Option<(u128, Vec<f32>)>,
-    surroundings: Option<Surroundings>,
+    ear: Option<Ear>,
+    volumes: Option<[f32; 3]>,
     waiting: Vec<Product>,
+    /// Tracks saved with other layers than the running game was built with, for the rebuilt one.
+    refused: HashMap<u128, Product>,
+    answers: Vec<Answer>,
+    /// Loops and music whose recording is not loaded, with the second they were first wanted in.
+    unloaded: HashMap<u128, f64>,
+    /// Lines for the screen to say, each given once.
+    pub(crate) notices: Vec<String>,
+    crowded: bool,
     pub(crate) findings: Vec<String>,
     timing: Timing,
 }
@@ -289,25 +329,76 @@ impl Output {
     pub(crate) fn new(
         backend: Box<dyn Backend>,
         products: Box<dyn Products>,
-        catalog: impl IntoIterator<Item = (String, Vec<String>)>,
+        sounds: &[String],
+        tracks: &[(String, Vec<String>)],
+        deep: bool,
     ) -> Self {
-        Self {
+        let mut output = Self {
             backend,
             products,
-            catalog: catalog
-                .into_iter()
-                .map(|(name, layers)| (schema_id(&name, &[]), layers))
-                .collect(),
+            catalog: HashMap::new(),
             sounds: HashMap::new(),
             tracks: HashMap::new(),
             names: HashMap::new(),
             emitters: BTreeMap::new(),
             said_music: None,
-            surroundings: None,
+            ear: None,
+            volumes: None,
             waiting: Vec::new(),
+            refused: HashMap::new(),
+            answers: Vec::new(),
+            unloaded: HashMap::new(),
+            notices: Vec::new(),
+            crowded: false,
             findings: Vec::new(),
             timing: Timing::default(),
+        };
+        output.catalogue(sounds, tracks, deep);
+        output
+    }
+
+    /// Take the sounds and tracks of the game this mix now plays for. What sounds goes on: only a
+    /// track whose layers the game lists otherwise starts over, from the recording saved last.
+    pub(crate) fn catalogue(
+        &mut self,
+        sounds: &[String],
+        tracks: &[(String, Vec<String>)],
+        deep: bool,
+    ) {
+        for name in sounds.iter().chain(tracks.iter().map(|(name, _)| name)) {
+            self.names.insert(schema_id(name, &[]), name.clone());
         }
+        self.catalog = tracks
+            .iter()
+            .map(|(name, layers)| (schema_id(name, &[]), layers.clone()))
+            .collect();
+        self.products.watch(watched(sounds, tracks));
+        self.backend.loop_limit(LOOPS[usize::from(deep)]);
+        let catalog = &self.catalog;
+        let said = &mut self.said_music;
+        self.tracks.retain(|id, track| {
+            let agrees = catalog
+                .get(id)
+                .is_none_or(|layers| layers_agree(layers, &track.layers));
+            if !agrees && said.as_ref().is_some_and(|(playing, _)| playing == id) {
+                *said = None;
+            }
+            agrees
+        });
+        self.waiting
+            .extend(self.refused.drain().map(|(_, product)| product));
+    }
+
+    /// A sound's or track's catalog name.
+    pub(crate) fn name(&self, id: u128) -> Option<&str> {
+        self.names.get(&id).map(String::as_str)
+    }
+
+    /// What became of plays since the last call.
+    pub(crate) fn answers(&mut self) -> Vec<Answer> {
+        let mut answers = std::mem::take(&mut self.answers);
+        answers.extend(self.backend.answers());
+        answers
     }
 
     #[expect(
@@ -342,18 +433,30 @@ impl Output {
                             "T0615: music {:?} was saved with other layers ({error}); the old track plays until the rebuilt game starts",
                             product.name
                         ));
+                        self.refused.insert(id, product);
                     }
                     continue;
                 }
-                match self.backend.add_music(product.bytes) {
-                    Ok((track, layers)) => {
+                let added = thrum_audio::music_layer_names(&product.bytes)
+                    .map_err(|error| error.to_string())
+                    .and_then(|layers| {
+                        // A mix has few places for tracks and never gives one back, so a track
+                        // the game cannot use is not added.
                         if let Some(expected) = self.catalog.get(&id)
                             && !layers_agree(expected, &layers)
                         {
-                            self.note(refusal(&product.name, expected, &layers));
-                            continue;
+                            return Ok(Err(refusal(&product.name, expected, &layers)));
                         }
-                        self.tracks.insert(id, Track { id: track, layers });
+                        let track = self.backend.add_music(&product.bytes)?;
+                        Ok(Ok(Track { id: track, layers }))
+                    });
+                match added {
+                    Ok(Ok(track)) => {
+                        self.tracks.insert(id, track);
+                    }
+                    Ok(Err(refusal)) => {
+                        self.note(refusal);
+                        self.refused.insert(id, product);
                     }
                     Err(error) => self.note(format!("music {:?}: {error}", product.name)),
                 }
@@ -382,38 +485,72 @@ impl Output {
             .picture(start, start.elapsed().as_secs_f32() * 1000.0, loaded);
         #[cfg(not(any(feature = "play", not(target_arch = "wasm32"))))]
         let _ = loaded;
+        // The listener goes first: the mix judges each play by the one it has when the play comes.
+        // Only a change is said: AUDIO smooths each one, and the same value again is no work.
+        if self
+            .volumes
+            .is_none_or(|before| bits(&before) != bits(&said.volumes))
+        {
+            self.backend.volumes(said.volumes);
+        }
+        if self.ear.is_none_or(|before| !before.same_bits(said.ear)) {
+            self.backend.listener(said.ear);
+        }
+        (self.ear, self.volumes) = (Some(said.ear), Some(said.volumes));
         for (event, play) in said.plays {
             let Some(&sound) = self.sounds.get(&play.sound.id) else {
+                self.answers.push((*event, Some(Unheard::NotLoaded)));
                 continue;
             };
             let voice = Voice {
                 volume: play.volume,
                 pitch: play.pitch,
-                place: play
-                    .at
-                    .map(|at| ([at.x.float(), at.y.float()], play.radius)),
+                place: play.place().map(|at| (at, play.radius)),
+                muffle: play.muffle,
             };
             self.backend.play(sound, voice, play.limit, *event);
         }
         self.entities(said.entities);
         self.music(said.music);
-        // Only a change is said: AUDIO smooths each one, and the same value again is no work.
-        let previous = self.surroundings;
-        let now = said.surroundings;
-        if previous.is_none_or(|previous| bits(&previous.volumes) != bits(&now.volumes)) {
-            self.backend.volumes(now.volumes);
-        }
-        if previous.is_none_or(|previous| {
-            bits(&previous.listener) != bits(&now.listener)
-                || previous.near.to_bits() != now.near.to_bits()
-        }) {
-            self.backend.listener(now.listener, now.near);
-        }
-        self.surroundings = Some(now);
+        self.report_unloaded(said);
         self.backend.update();
+        self.report_crowd();
         if self.backend.wants_record() {
             let record = self.record();
             self.backend.set_record(record);
+        }
+    }
+
+    /// Say once that a loop or the music has been waiting for its recording.
+    fn report_unloaded(&mut self, said: &Said<'_>) {
+        let track = said.music.0.id;
+        let music = (track != 0 && !self.tracks.contains_key(&track)).then_some(track);
+        let sounds = &self.sounds;
+        let loops = said.entities.values().map(|voice| voice.sound.id);
+        for id in loops.filter(|id| !sounds.contains_key(id)).chain(music) {
+            let since = *self.unloaded.entry(id).or_insert(said.seconds);
+            if said.seconds - since >= PATIENCE {
+                self.unloaded.insert(id, f64::INFINITY);
+                let name = self.names.get(&id);
+                let name = name.map_or_else(|| format!("{id:032x}"), Clone::clone);
+                self.notices.push(format!(
+                    "sound {name} is not heard: its recording is not loaded yet"
+                ));
+            }
+        }
+    }
+
+    /// Say once that more loops are near than sound together.
+    fn report_crowd(&mut self) {
+        if self.crowded {
+            return;
+        }
+        let (near, voiced) = self.backend.loops();
+        if near > voiced {
+            self.crowded = true;
+            self.notices.push(format!(
+                "{near} loops are near enough to hear, and only the {voiced} loudest sound: too many at once"
+            ));
         }
     }
 
@@ -457,7 +594,7 @@ impl Output {
             heard.frames,
             heard.clipped_frames,
             sounds,
-            self.surroundings.map_or([0.0; 3], |s| s.volumes),
+            self.volumes.unwrap_or([0.0; 3]),
             self.timing.longest_gap(),
             self.timing.quiet_longest_gap(),
             self.timing.longest_receive,
@@ -483,12 +620,13 @@ impl Output {
                 volume: voice.volume,
                 pitch: voice.pitch,
                 place: voice.place,
+                muffle: voice.muffle,
             };
             match self.emitters.get_mut(&entity) {
                 Some((Some(emitter), sent)) if sent.sound == voice.sound => {
                     if *sent != *voice {
-                        if (sent.volume, sent.pitch, sent.place)
-                            != (voice.volume, voice.pitch, voice.place)
+                        if (sent.volume, sent.pitch, sent.place, sent.muffle)
+                            != (voice.volume, voice.pitch, voice.place, voice.muffle)
                         {
                             self.backend.set_emitter(*emitter, settings);
                         }
@@ -549,7 +687,7 @@ impl Output {
         {
             heard.layers.clone_from(&registered.layers);
         }
-        heard.volumes = self.surroundings.map_or([1.0; 3], |now| now.volumes);
+        heard.volumes = self.volumes.unwrap_or([1.0; 3]);
         heard
     }
 
@@ -566,6 +704,7 @@ pub(crate) fn attach(
     tracks: &[(String, Vec<String>)],
     store: Option<&std::path::Path>,
     tap: Option<Tap>,
+    deep: bool,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
         return;
@@ -573,20 +712,25 @@ pub(crate) fn attach(
     let Some(store) = store else {
         return;
     };
-    let Ok((handle, mix)) = thrum_audio::Handle::new(thrum_audio::Config::default()) else {
+    let Ok((handle, mix)) = thrum_audio::Handle::new(mixer::config()) else {
         return;
     };
-    let names = sounds
-        .iter()
-        .map(|sound| (sound.clone(), false))
-        .chain(tracks.iter().map(|(track, _)| (track.clone(), true)))
-        .collect();
     let mixer = Mixer::with(handle, mixer::Sink::Apple(apple::Device::new(mix, tap)));
     speaker.output = Some(Output::new(
         Box::new(mixer),
-        Box::new(store::Loader::start(store.to_path_buf(), names)),
-        tracks.iter().cloned(),
+        Box::new(store::Loader::start(store.to_path_buf())),
+        sounds,
+        tracks,
+        deep,
     ));
+}
+
+fn watched(sounds: &[String], tracks: &[(String, Vec<String>)]) -> Vec<(String, bool)> {
+    sounds
+        .iter()
+        .map(|sound| (sound.clone(), false))
+        .chain(tracks.iter().map(|(track, _)| (track.clone(), true)))
+        .collect()
 }
 
 fn bits<const N: usize>(values: &[f32; N]) -> [u32; N] {
@@ -600,6 +744,7 @@ pub(crate) fn attach(
     sounds: &[String],
     tracks: &[(String, Vec<String>)],
     cooked: Option<&thrum_asset_gpu::CookedSource>,
+    deep: bool,
 ) {
     if sounds.is_empty() && tracks.is_empty() {
         return;
@@ -610,15 +755,12 @@ pub(crate) fn attach(
     let Some(mixer) = web::WebMixer::from_page() else {
         return;
     };
-    let names = sounds
-        .iter()
-        .map(|sound| (sound.clone(), false))
-        .chain(tracks.iter().map(|(track, _)| (track.clone(), true)))
-        .collect();
     speaker.output = Some(Output::new(
         Box::new(mixer),
-        Box::new(web::Feed::new(feed.clone(), names)),
-        tracks.iter().cloned(),
+        Box::new(web::Feed::new(feed.clone())),
+        sounds,
+        tracks,
+        deep,
     ));
 }
 
@@ -645,7 +787,7 @@ mod mixer {
         VoiceSettings, Volumes,
     };
 
-    use super::{Backend, Heard, Voice};
+    use super::{Answer, Backend, Ear, Heard, LOOPS, Unheard, Voice};
 
     /// Where the mix's frames go.
     pub(crate) enum Sink {
@@ -662,12 +804,21 @@ mod mixer {
         sounds: Vec<SoundId>,
         tracks: Vec<MusicId>,
         emitters: Vec<Option<EmitterId>>,
+        answers: Vec<Answer>,
+    }
+
+    /// The mix of an SDK game: AUDIO's own, with room for the loops of a 3D scene.
+    pub(super) fn config() -> Config {
+        Config {
+            emitters: LOOPS[1],
+            ..Config::default()
+        }
     }
 
     impl Mixer {
         /// A mix rendered to a buffer, pulling from the start.
         pub(crate) fn buffer() -> Result<Self, String> {
-            let (handle, mut mix) = Handle::new(Config::default()).map_err(|e| e.to_string())?;
+            let (handle, mut mix) = Handle::new(config()).map_err(|e| e.to_string())?;
             mix.start_pulling();
             Ok(Self::with(handle, Sink::Buffer(Box::new(mix))))
         }
@@ -679,6 +830,7 @@ mod mixer {
                 sounds: Vec::new(),
                 tracks: Vec::new(),
                 emitters: Vec::new(),
+                answers: Vec::new(),
             }
         }
     }
@@ -695,10 +847,11 @@ mod mixer {
             } else {
                 1.0
             },
-            place: voice.place.map(|([x, y], radius)| Place {
-                position: [x, y, 0.0],
+            place: voice.place.map(|(position, radius)| Place {
+                position,
                 radius: radius.max(f32::EPSILON),
             }),
+            muffle: voice.muffle,
         }
     }
 
@@ -718,19 +871,10 @@ mod mixer {
                 .map_err(|e| e.to_string())
         }
 
-        fn add_music(&mut self, product: Box<[u8]>) -> Result<(usize, Vec<String>), String> {
-            let track = self
-                .handle
-                .add_music_owned(product)
-                .map_err(|e| e.to_string())?;
-            let layers = self
-                .handle
-                .music_layers(track)
-                .map_err(|e| e.to_string())?
-                .map(str::to_owned)
-                .collect();
+        fn add_music(&mut self, product: &[u8]) -> Result<usize, String> {
+            let track = self.handle.add_music(product).map_err(|e| e.to_string())?;
             self.tracks.push(track);
-            Ok((self.tracks.len() - 1, layers))
+            Ok(self.tracks.len() - 1)
         }
 
         fn replace_music(&mut self, track: usize, product: &[u8]) -> Result<(), String> {
@@ -780,11 +924,16 @@ mod mixer {
             }
         }
 
-        fn listener(&mut self, at: [f32; 2], near: f32) {
+        fn loop_limit(&mut self, limit: usize) {
+            self.handle.set_emitter_limit(limit);
+        }
+
+        fn listener(&mut self, ear: Ear) {
             self.handle.set_listener(Listener {
-                position: [at[0], at[1], 0.0],
-                right: [1.0, 0.0, 0.0],
-                near,
+                position: ear.at,
+                right: ear.right,
+                near: ear.near,
+                air: ear.air,
             });
         }
 
@@ -808,8 +957,26 @@ mod mixer {
 
         fn update(&mut self) {
             self.handle.update();
-            // Outcomes are counted in the record; drain them so none are lost.
-            self.handle.read_outcomes(|_| ());
+            let answers = &mut self.answers;
+            self.handle.read_outcomes(|outcome| {
+                let why = match outcome.fate {
+                    Fate::Started => None,
+                    Fate::Limit | Fate::Pool | Fate::QueueFull => Some(Unheard::TooMany),
+                    // A place that is no number is nowhere near.
+                    Fate::OutOfRange | Fate::BadValue => Some(Unheard::OutOfRange),
+                    Fate::NothingPulling | Fate::Interrupted => Some(Unheard::NoDevice),
+                };
+                answers.push((outcome.event, why));
+            });
+        }
+
+        fn answers(&mut self) -> Vec<Answer> {
+            std::mem::take(&mut self.answers)
+        }
+
+        fn loops(&mut self) -> (usize, usize) {
+            let record = self.handle.record();
+            (record.eligible_emitters, record.voiced_emitters)
         }
 
         fn heard(&mut self) -> Heard {
@@ -827,6 +994,8 @@ mod mixer {
                 frames: record.frames,
                 clipped_frames: record.clipped_frames,
                 volumes: [1.0; 3],
+                loops_in_range: record.eligible_emitters,
+                playing: record.pulling,
             }
         }
 
@@ -900,5 +1069,37 @@ mod tests {
         assert!((timing.longest_gap() - 300.0).abs() < 0.01);
         assert!((timing.quiet_longest_gap() - 20.0).abs() < 0.01);
         assert!((timing.longest_receive - 0.5).abs() < 0.001);
+    }
+
+    /// The flag an iPhone's shell sets stops the output and starts it again.
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    #[test]
+    fn an_app_off_the_screen_is_quiet_until_it_returns() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        use thrum_audio::output::AppleOutput;
+
+        static ON_SCREEN: AtomicBool = AtomicBool::new(true);
+        let (handle, mix) = thrum_audio::Handle::new(thrum_audio::Config::default()).unwrap();
+        let make = move || {
+            let output = AppleOutput::stand_in(mix);
+            output.stand_in_set_device(1, true, true, false);
+            output.stand_in_set_default(Some(1), false);
+            output
+        };
+        let _device = super::apple::Device::serving(make, None, &ON_SCREEN);
+        let wait = |pulling: bool| {
+            let since = Instant::now();
+            while handle.record().pulling != pulling {
+                assert!(since.elapsed() < Duration::from_secs(5), "{pulling}");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        };
+        wait(true);
+        for _ in 0..2 {
+            ON_SCREEN.store(false, Ordering::Release);
+            wait(false);
+            ON_SCREEN.store(true, Ordering::Release);
+            wait(true);
+        }
     }
 }

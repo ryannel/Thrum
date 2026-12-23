@@ -1,0 +1,628 @@
+//! Rigid bodies in a 3D game through the SDK's public names, with no window.
+
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "rules take their parameters by value"
+)]
+use thrum::prelude::*;
+use thrum::{RulesModule, TestGame};
+
+const STONE: Layer = Layer::new("stone");
+
+#[derive(Component)]
+struct Probe;
+
+#[derive(Component)]
+struct Hero;
+
+/// The contacts of each tick since the test last looked.
+#[derive(Resource, Default)]
+struct Seen(List<Contact3d, 64>);
+
+fn listen(contacts: Events<'_, Contact3d>, mut seen: ResMut<'_, Seen>) {
+    for &contact in contacts.read() {
+        if seen.0.len() < 64 {
+            seen.0.push(contact);
+        }
+    }
+}
+
+fn started(scene: impl Fn(&mut Scene) + Send + Sync + 'static) -> TestGame {
+    Game::new("Bodies in 3D")
+        .component::<Probe>()
+        .component::<Hero>()
+        .resource(Seen::default())
+        .scene(move |s: &mut Scene| scene(s))
+        .test()
+        .expect("the game starts")
+}
+
+/// A scene with ground and the step, and nothing else.
+fn yard() -> TestGame {
+    started(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.rules((physics3d::step, listen));
+    })
+}
+
+fn at(game: &TestGame, entity: Entity) -> Transform3d {
+    game.get(entity).expect("a transform")
+}
+
+fn body(game: &TestGame, entity: Entity) -> Body3d {
+    game.get(entity).expect("a body")
+}
+
+fn crate_at(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> impl Spawn {
+    (
+        Transform3d::at(x, y, z),
+        Body3d::dynamic(),
+        Collider3d::cuboid(1, 1, 1),
+    )
+}
+
+fn sleepers(game: &mut TestGame) -> (usize, usize) {
+    game.run(|bodies: Query<'_, &Body3d>| {
+        let dynamic = || bodies.iter().filter(|body| body.is_dynamic());
+        (
+            dynamic().filter(|body| body.asleep()).count(),
+            dynamic().count(),
+        )
+    })
+    .expect("a count")
+}
+
+mod pile {
+    use super::Probe;
+    use thrum::prelude::*;
+
+    /// Ten crates one on another, and a pyramid of thirty: 16, 9, 4 and 1.
+    pub(super) fn build(mut entities: Entities<'_>) {
+        for level in 0..10 {
+            entities.spawn((
+                Transform3d::at(0, Num::from(level) + num(0.5), 0),
+                Body3d::dynamic(),
+                Collider3d::cuboid(1, 1, 1),
+                Probe,
+            ));
+        }
+        for level in 0..4 {
+            let side = 4 - level;
+            for place in 0..side * side {
+                let across = |index: i32| Num::from(index) - Num::from(side - 1) / 2;
+                entities.spawn((
+                    Transform3d::at(
+                        Num::from(8) + across(place % side),
+                        Num::from(level) + num(0.5),
+                        across(place / side),
+                    ),
+                    Body3d::dynamic(),
+                    Collider3d::cuboid(1, 1, 1),
+                ));
+            }
+        }
+    }
+
+    /// Two seconds in, a heavy ball through the tower and on into the pyramid.
+    pub(super) fn strike(mut entities: Entities<'_>, tick: Tick) {
+        if tick.number() == Tick::test(120).number() {
+            entities.spawn((
+                Transform3d::at(-6, 3, 0),
+                Body3d::dynamic()
+                    .density(8)
+                    .damping(0.2, 1)
+                    .moving(vec3(24, 2, 0)),
+                Collider3d::sphere(0.7),
+            ));
+        }
+    }
+}
+
+fn pile_game() -> Game {
+    Game::new("Pile")
+        .add(RulesModule::declared(
+            module_path!(),
+            "crate::bodies3d::pile",
+            Some("pile"),
+            None,
+            (None, None, "it", None),
+        ))
+        .component::<Probe>()
+        .scene(|scene: &mut Scene| {
+            scene.ground(Ground::flat().on(STONE));
+            scene.on_enter(pile::build);
+            scene.rules((pile::strike, physics3d::step));
+        })
+}
+
+/// The tower and the pyramid stand and sleep, a ball knocks them over, and the run goes the
+/// same way again from a rewind and from a recording that begins in the middle of the fall.
+#[test]
+fn a_ten_high_stack_and_a_pyramid_sleep_fall_and_replay() -> Result {
+    let mut game = pile_game().test()?;
+    game.step_ticks(110)?;
+    assert_eq!(sleepers(&mut game), (40, 40));
+    let tower = game.find::<With<Probe>>();
+    for (level, &entity) in (0_i32..).zip(&tower) {
+        let place = at(&game, entity).position;
+        let stood = vec3(0, Num::from(level) + num(0.5), 0);
+        assert!(place.distance(stood) < 0.05, "crate {level} at {place:?}");
+    }
+    let still = game.resource::<physics3d::PhysicsContacts3d>()?;
+    game.step_ticks(5)?;
+    assert_eq!(still, game.resource::<physics3d::PhysicsContacts3d>()?);
+
+    // The strike, and into the fall.
+    game.step_ticks(30)?;
+    assert_eq!(sleepers(&mut game), (30, 41));
+    game.start_recording()?;
+    let mut digests = Vec::new();
+    for _ in 0..60 {
+        game.step()?;
+        digests.push(game.digest());
+    }
+    let run = game.finish_recording().expect("a recording");
+    game.rewind(40)?;
+    assert_eq!(game.digest(), digests[19]);
+    for &digest in &digests[20..] {
+        game.step()?;
+        assert_eq!(game.digest(), digest);
+    }
+    // A recording begun here starts from an image of the world, touching pairs and all.
+    let replayed = pile_game().play_run(run)?;
+    assert_eq!(replayed.digest(), digests[59]);
+
+    game.step_ticks(420)?;
+    let (asleep, all) = sleepers(&mut game);
+    assert_eq!((asleep, all), (41, 41));
+    let top = tower.iter().map(|&entity| at(&game, entity).position.y);
+    assert!(top.reduce(Num::max) < Some(num(4.0)));
+    Ok(())
+}
+
+#[test]
+fn a_hit_wakes_what_sleeps_and_a_look_does_not() -> Result {
+    let mut game = yard();
+    let below = game.spawn(crate_at(0, 0.5, 0))?;
+    let above = game.spawn(crate_at(0, 1.5, 0))?;
+    let far = game.spawn(crate_at(9, 0.5, 0))?;
+    game.step_ticks(90)?;
+    assert_eq!(sleepers(&mut game), (3, 3));
+    game.run(|mut bodies: Query<'_, &mut Body3d>| bodies.iter_mut().count())?;
+    game.step()?;
+    assert_eq!(sleepers(&mut game), (3, 3));
+    game.spawn((
+        Transform3d::at(-3, 1.5, 0),
+        Body3d::dynamic().density(4).moving(vec3(12, 0, 0)),
+        Collider3d::sphere(0.3),
+    ))?;
+    game.step_ticks(20)?;
+    assert!(!body(&game, above).asleep() && !body(&game, below).asleep());
+    assert!(body(&game, far).asleep());
+    assert!(at(&game, above).position.x > 0.1);
+    // One call to a sleeping body wakes it, and an impulse moves it by its mass.
+    let mut kicked = body(&game, far);
+    kicked.impulse(vec3(0, 3, 0));
+    game.set(far, kicked)?;
+    assert_eq!(body(&game, far).velocity(), vec3(0, 3, 0));
+    game.step()?;
+    assert!(at(&game, far).position.y > 0.52);
+    Ok(())
+}
+
+/// A doorway that is a sensor reports who is in it and stops nobody.
+#[test]
+fn a_sensor_reports_what_passes_and_touches_nothing() -> Result {
+    let mut game = yard();
+    let door = game.spawn((
+        Transform3d::at(0, 1, 0),
+        Body3d::fixed(),
+        Collider3d::cuboid(1, 2, 2).sensor(),
+    ))?;
+    let ball = game.spawn((
+        Transform3d::at(-3, 1, 0),
+        Body3d::dynamic().gravity_scale(0).moving(vec3(6, 0, 0)),
+        Collider3d::sphere(0.25),
+    ))?;
+    game.step_ticks(60)?;
+    assert_eq!(body(&game, ball).velocity(), vec3(6, 0, 0));
+    let seen = game.resource::<Seen>()?.0;
+    let kinds: Vec<_> = seen.iter().map(|contact| contact.kind).collect();
+    assert_eq!(kinds, [ContactKind::Began, ContactKind::Ended]);
+    for contact in seen.iter() {
+        assert!(contact.sensor && contact.involves(door) && contact.impulse == 0);
+        assert_eq!(contact.other(door), Some(ball));
+    }
+    Ok(())
+}
+
+/// The scene's ground, a box of the level, a hill and a fixed body each hold up a ball, a
+/// capsule and a crate.
+#[test]
+fn ground_level_terrain_and_fixed_bodies_hold_bodies_up() -> Result {
+    let mut game = started(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.on_enter(|mut level: LevelMut3d<'_>, mut entities: Entities<'_>| {
+            let table = Terrain::from_heights([[3; 5]; 5], 2);
+            level.load(&table, STONE);
+            level.add_box(vec3(20, 1, 0), vec3(8, 2, 8), STONE);
+            entities.spawn((
+                Transform3d::at(40, 2, 0),
+                Body3d::fixed(),
+                Collider3d::cuboid(8, 4, 8),
+            ));
+        });
+        scene.rules((physics3d::step, listen));
+    });
+    game.step()?;
+    let shapes = [
+        (Collider3d::sphere(0.5), 0.5),
+        (Collider3d::capsule(0.4, 2), 1.0),
+        (Collider3d::cuboid(1, 0.6, 1), 0.3),
+    ];
+    let mut placed = Vec::new();
+    for (x, top) in [(0, 3), (20, 2), (40, 4), (60, 0)] {
+        for (z, (shape, half)) in (-1_i32..).zip(shapes) {
+            let height = Num::from(top) + num(half);
+            let bundle = (
+                Transform3d::at(x, height + num(0.3), z * 2),
+                Body3d::dynamic().upright(),
+                shape,
+            );
+            placed.push((game.spawn(bundle)?, height));
+        }
+    }
+    game.step_ticks(120)?;
+    for (entity, height) in placed {
+        let y = at(&game, entity).position.y;
+        assert!((y - height).abs() < 0.01, "{y:?} and not {height:?}");
+        assert!(body(&game, entity).asleep());
+    }
+    let seen = game.resource::<Seen>()?.0;
+    let met: Vec<_> = seen
+        .iter()
+        .filter(|contact| contact.kind == ContactKind::Began)
+        .collect();
+    assert_eq!(met.len(), 12);
+    // The level is nobody: a contact with it names one entity.
+    assert_eq!(met.iter().filter(|contact| contact.b.is_none()).count(), 9);
+    Ok(())
+}
+
+/// Walk by a body's velocity, and by moving a kinematic body through the level.
+fn walk(
+    mut bodies: Query<'_, &mut Body3d, With<Hero>>,
+    mut others: Query<'_, (&mut Transform3d, &Body3d, &Collider3d), With<Probe>>,
+    level: Level3d<'_>,
+    tick: Tick,
+) {
+    for body in &mut bodies {
+        let fall = body.velocity().y;
+        body.set_velocity(vec3(3, fall, 0));
+    }
+    for (at, body, shape) in &mut others {
+        assert!(body.is_kinematic());
+        let step = vec3(3, 0, 0) * tick.dt();
+        at.follow(&level.move_shape(at.position, shape, step).on(STONE));
+    }
+}
+
+#[test]
+fn a_character_walks_through_crates_by_velocity_and_by_place() -> Result {
+    let mut game = started(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.rules((walk, physics3d::step));
+    });
+    let steered = game.spawn((
+        Transform3d::at(-3, 0, 0).facing(vec3(1, 0, 0)),
+        Body3d::dynamic().mass(70).upright(),
+        Collider3d::capsule(0.4, 1.8).standing(),
+        Hero,
+    ))?;
+    let moved = game.spawn((
+        Transform3d::at(-3, 0, 6),
+        Body3d::kinematic(),
+        Collider3d::capsule(0.4, 1.8).standing(),
+        Probe,
+    ))?;
+    let mut crates = Vec::new();
+    for z in [0, 6] {
+        for (x, y) in [(0, 0.5), (0, 1.5), (2, 0.5)] {
+            crates.push(game.spawn((
+                Transform3d::at(x, y, z),
+                Body3d::dynamic().density(20),
+                Collider3d::cuboid(1, 1, 1),
+            ))?);
+        }
+    }
+    let facing = at(&game, steered).rotation;
+    game.step_ticks(180)?;
+    let place = at(&game, steered);
+    assert!(
+        place.position.x > 3 && place.position.y.abs() < 0.02,
+        "{place:?}"
+    );
+    assert_eq!(place.rotation, facing);
+    // A kinematic body ends each tick exactly where the rule put it.
+    let place = at(&game, moved).position;
+    assert!(
+        (place.x - 6).abs() < 0.01 && place.y.abs() < 0.02,
+        "{place:?}"
+    );
+    for entity in crates {
+        let crate_at = at(&game, entity).position;
+        assert!(crate_at.y > 0.4, "{crate_at:?} is under the ground");
+        let hero = if crate_at.z > 3 { moved } else { steered };
+        let apart = crate_at - at(&game, hero).position;
+        let apart = vec2(apart.x, apart.z).length();
+        assert!(
+            crate_at.y > 1 || apart > 0.8,
+            "a crate stands in the character"
+        );
+    }
+    Ok(())
+}
+
+/// A lift carries a load up by its written place, and the load rests on it as it goes.
+#[test]
+fn a_written_lift_carries_a_load_and_a_written_crate_is_put_there() -> Result {
+    let mut game = started(|scene| {
+        scene.ground(Ground::flat().on(STONE));
+        scene.rules((
+            |mut lifts: Query<'_, (&mut Transform3d, &Body3d), With<Probe>>, tick: Tick| {
+                for (at, _) in &mut lifts {
+                    at.position.y += tick.dt();
+                    at.rotation = Rot3::about_y(Angle::degrees(30) * tick.dt()) * at.rotation;
+                }
+            },
+            physics3d::step,
+        ));
+    });
+    let lift = game.spawn((
+        Transform3d::at(0, 0.25, 0),
+        Body3d::kinematic(),
+        Collider3d::cuboid(4, 0.5, 4),
+        Probe,
+    ))?;
+    let load = game.spawn(crate_at(1, 1, 0))?;
+    game.step_ticks(120)?;
+    let (lift_at, load_at) = (at(&game, lift), at(&game, load));
+    assert!((lift_at.position.y - 2.25).abs() < 0.001);
+    assert!(
+        (load_at.position.y - lift_at.position.y - 0.75).abs() < 0.02,
+        "{load_at:?}"
+    );
+    // It turned with the lift.
+    let carried = Rot3::about_y(Angle::degrees(60)).rotate(vec3(1, 0, 0));
+    let apart = load_at.position - vec3(carried.x, load_at.position.y, carried.z);
+    assert!(apart.length() < 0.05, "{load_at:?}");
+    assert_eq!(body(&game, lift).velocity(), Vec3::ZERO);
+
+    let mut put = load_at;
+    put.position = vec3(9, 5, 9);
+    game.set(load, put)?;
+    game.step()?;
+    let now = at(&game, load).position;
+    assert!(now.distance(put.position) < 0.05, "{now:?}");
+    Ok(())
+}
+
+/// A body has its collider's mass from its first tick, whatever its offset, its parts and its
+/// entity's scale, and another when a rule changes any of them.
+#[test]
+fn a_body_takes_its_mass_and_shape_from_the_collider_beside_it() -> Result {
+    let mut game = yard();
+    let hammer = Collider3d::compound(&[
+        Collider3d::cuboid(0.2, 2, 0.2),
+        Collider3d::cuboid(1, 0.5, 0.5).offset(0, 1.25, 0),
+    ]);
+    let hammer = game.spawn((
+        Transform3d::at(0, 3, 0),
+        Body3d::dynamic().density(100),
+        hammer,
+    ))?;
+    let mass = body(&game, hammer).mass_now();
+    assert!((mass - 33).abs() < 0.01, "{mass:?}");
+    let big = game.spawn((
+        Transform3d::at(5, 1, 0).scaled(2),
+        Body3d::dynamic(),
+        Collider3d::cuboid(1, 1, 1),
+    ))?;
+    assert_eq!(body(&game, big).mass_now(), num(8.0));
+    let feet = game.spawn((
+        Transform3d::at(9, 0, 0),
+        Body3d::dynamic().mass(70),
+        Collider3d::cuboid(1, 2, 1).standing(),
+    ))?;
+    assert_eq!(body(&game, feet).mass_now(), num(70.0));
+    game.step_ticks(300)?;
+    // The head is the heavy end, so the hammer comes to lie with it on the ground.
+    let hammer_at = at(&game, hammer);
+    let head = hammer_at.position + hammer_at.rotation.rotate(vec3(0, 1.25, 0));
+    assert!(head.y < 0.6 && head.y > 0.2, "{head:?}");
+    assert!((at(&game, big).position.y - 1).abs() < 0.01);
+    assert!(at(&game, feet).position.y.abs() < 0.01);
+    assert_eq!(sleepers(&mut game), (3, 3));
+
+    // Shrunk where it stands, it wakes and drops.
+    let mut small = at(&game, big);
+    small.scale = Num::ONE;
+    game.set(big, small)?;
+    game.step_ticks(60)?;
+    assert_eq!(body(&game, big).mass_now(), num(1.0));
+    assert!((at(&game, big).position.y - 0.5).abs() < 0.01);
+    game.set(big, Collider3d::sphere(2))?;
+    let mass = body(&game, big).mass_now();
+    assert!((mass - 33.51).abs() < 0.01, "{mass:?}");
+    let heavier = body(&game, big).density(2);
+    game.set(big, heavier)?;
+    let mass = body(&game, big).mass_now();
+    assert!((mass - 67.02).abs() < 0.02, "{mass:?}");
+    Ok(())
+}
+
+#[test]
+fn a_scene_sets_gravity_and_a_rule_changes_all_but_the_sub_steps() -> Result {
+    let mut game = started(|scene| {
+        scene.physics3d(
+            Physics3d::gravity(vec3(2, 0, 0))
+                .substeps(8)
+                .report_above(1),
+        );
+        scene.rules(physics3d::step);
+    });
+    let ball = game.spawn((
+        Transform3d::at(0, 5, 0),
+        Body3d::dynamic(),
+        Collider3d::sphere(0.5),
+    ))?;
+    game.step_ticks(60)?;
+    let velocity = body(&game, ball).velocity();
+    assert!(
+        (velocity.x - 2).abs() < 0.001 && velocity.y == 0,
+        "{velocity:?}"
+    );
+    game.run(|mut physics: ResMut<'_, Physics3d>| {
+        *physics = Physics3d::gravity(vec3(0, 1, 0)).substeps(1);
+    })?;
+    let physics = game.resource::<Physics3d>()?;
+    assert_eq!(
+        (physics.substeps_now(), physics.gravity_now()),
+        (8, vec3(0, 1, 0))
+    );
+    Ok(())
+}
+
+fn refusal(result: Result<Entity>) -> String {
+    result.expect_err("refused").to_string()
+}
+
+#[test]
+fn a_body_that_cannot_be_made_is_refused_by_name() {
+    let mut game = yard();
+    let here = || Transform3d::at(0, 5, 0);
+    let ball = || Collider3d::sphere(1);
+    let cases = [
+        (
+            refusal(game.spawn((here(), Body3d::dynamic()))),
+            "a Body3d with no Collider3d",
+        ),
+        (
+            refusal(game.spawn((
+                here(),
+                Body3d::dynamic(),
+                Collider3d::compound(&[ball(); 9]),
+            ))),
+            "9 parts where 8 fit",
+        ),
+        (
+            refusal(game.spawn((here(), Body3d::fixed(), Collider3d::cuboid(1, 0, 1)))),
+            "sizes above zero",
+        ),
+        (
+            refusal(game.spawn((here(), Body3d::dynamic().density(0), ball()))),
+            "density must be finite and above zero",
+        ),
+        (
+            refusal(game.spawn((here(), Body3d::dynamic().bounce(2), ball()))),
+            "restitution must be",
+        ),
+    ];
+    for (text, why) in cases {
+        assert!(
+            text.contains("T0251") && text.contains(why),
+            "{why}: {text}"
+        );
+    }
+    let twice = Game::new("Twice")
+        .scene(|scene: &mut Scene| scene.rules((physics3d::step, physics3d::step)))
+        .test()
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(
+        twice.contains("T0250") && twice.contains("physics3d::step"),
+        "{twice}"
+    );
+}
+
+/// A step the solver refuses stops the game with a code, the entity and the reason.
+#[test]
+fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
+    let mut game = started(|scene| scene.rules(physics3d::step));
+    game.spawn(crate_at(3, 0, 0))?;
+    let lost = game.spawn((
+        Transform3d::at(0, -32_766, 0),
+        Body3d::dynamic().moving(vec3(0, -60, 0)),
+        Collider3d::sphere(0.5),
+    ))?;
+    let error = game.step_ticks(5).expect_err("refused").to_string();
+    for word in [
+        "T0252",
+        "physics3d::step",
+        &format!("{lost:?}"),
+        "outside the world",
+        "32768",
+    ] {
+        assert!(error.contains(word), "{word}: {error}");
+    }
+    // The tick that is refused leaves the world as it was.
+    let before = game.digest();
+    assert!(game.step().is_err());
+    assert_eq!(game.digest(), before);
+
+    let mut game = started(|scene| scene.rules(physics::step));
+    let lost = game.spawn((
+        Transform2d::at(0, 0),
+        Body2d::dynamic().moving(vec2(1.0e30, 0)),
+        Collider2d::circle(0.5),
+    ))?;
+    let error = game.step_ticks(5).expect_err("refused").to_string();
+    for word in [
+        "T0252",
+        "physics::step",
+        &format!("{lost:?}"),
+        "outside the world",
+    ] {
+        assert!(error.contains(word), "{word}: {error}");
+    }
+    Ok(())
+}
+
+/// What `thrum mcp`'s resource and entity tools show of a pile.
+#[cfg(feature = "dev")]
+#[test]
+fn a_pile_is_read_through_the_dev_link() -> Result {
+    use thrum::Data;
+    let mut game = yard();
+    let below = game.spawn(crate_at(0, 0.5, 0))?;
+    let above = game.spawn((
+        Transform3d::at(0, 1.5, 0),
+        Body3d::dynamic().density(3),
+        Collider3d::cuboid(1, 1, 1),
+    ))?;
+    game.step_ticks(20)?;
+    let read = |game: &TestGame| -> Result<_> {
+        Ok(game.resource::<physics3d::PhysicsContacts3d>()?.dev_read())
+    };
+    let awake = read(&game)?;
+    assert_eq!(awake["last_step"]["awake"], 2);
+    assert_eq!(awake["last_step"]["contact_points"], 8);
+    let resting = &awake["resting"];
+    assert_eq!(resting["pairs"], 2);
+    // The ground bears both and is the hardest pressed.
+    assert_eq!(resting["hardest"][0]["b"], "level");
+    assert_eq!(resting["hardest"][0]["a"], below.dev_read());
+    assert_eq!(resting["hardest"][1]["b"], above.dev_read());
+    game.step_ticks(80)?;
+    let asleep = read(&game)?;
+    assert_eq!(asleep["last_step"]["asleep"], 2);
+    assert_eq!(asleep["resting"]["pairs"], 2);
+    let seen = body(&game, above).dev_read();
+    assert_eq!(
+        (&seen["kind"], &seen["asleep"]),
+        (&"dynamic".into(), &true.into())
+    );
+    assert_eq!(seen["mass"], num(3.0).dev_read());
+    Ok(())
+}

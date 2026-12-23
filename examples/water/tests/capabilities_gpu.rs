@@ -1,6 +1,6 @@
 //! Capability opt-outs through portable Metal's prepared and submitted frame.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn see_through_water_gathers_a_submerged_panel_without_reflections() {

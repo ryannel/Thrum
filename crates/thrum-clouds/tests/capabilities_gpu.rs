@@ -1,16 +1,8 @@
 //! The six Weather + Shade combinations, with a real resident placed volume.
 #[cfg(target_os = "macos")]
-#[expect(
-    dead_code,
-    reason = "shared placed fixture has tests with other entry points"
-)]
-mod placed_fixture;
+use crate::placed_fixture;
 #[cfg(target_os = "macos")]
-#[expect(
-    dead_code,
-    reason = "shared scene fixture retains the no-overlay entry point"
-)]
-mod scene_fixture;
+use crate::scene_fixture;
 
 #[cfg(target_os = "macos")]
 const SHADE_PASSES: [&str; 7] = [

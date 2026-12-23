@@ -24,7 +24,7 @@
 use std::fmt;
 
 use crate::{
-    atmosphere::{Aerosol, AtmosphereFrame, PLANET_GROUND},
+    atmosphere::{Aerosol, AtmosphereFrame},
     capabilities::{
         AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
         CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
@@ -252,9 +252,7 @@ impl Look {
             _ => frame,
         };
         match self.ground {
-            Some(colour) if frame.ground_colour() == PLANET_GROUND => {
-                frame.with_ground_colour(colour)
-            }
+            Some(colour) if !frame.names_ground() => frame.with_ground_colour(colour),
             _ => Ok(frame),
         }
     }
@@ -336,6 +334,7 @@ impl fmt::Display for ResolvedLook {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::atmosphere::PLANET_GROUND;
 
     /// Each host asks a look the same four questions; the standard and the reference must answer
     /// them as their descriptions say.
@@ -372,14 +371,19 @@ mod tests {
             dressed,
             bare.view.with_sdr_tone_map(SdrToneMap::NeutralHighlights)
         );
-        let air = |look: Look| {
-            let frame = AtmosphereFrame::new([0.0, 1.0, 0.0], 127_000.0, [1.0; 3], 2.0, 1);
-            look.light(frame.expect("noon")).expect("light")
-        };
+        let noon =
+            AtmosphereFrame::new([0.0, 1.0, 0.0], 127_000.0, [1.0; 3], 2.0, 1).expect("noon");
+        let air = |look: Look| look.light(noon).expect("light");
         assert!(!air(reference).variable_aerosol());
         assert_eq!(air(reference).ground_colour(), PLANET_GROUND);
         assert!(air(standard).variable_aerosol());
         assert_eq!(air(standard).ground_colour(), EARTH);
+        let grey = noon.with_ground_colour(PLANET_GROUND).expect("grey land");
+        assert_eq!(
+            standard.light(grey).expect("light").ground_colour(),
+            PLANET_GROUND,
+            "a scene that names the planet's own grey keeps it"
+        );
 
         let unnamed = Look {
             camera_chain: CameraChainRequest::NONE,

@@ -7,7 +7,11 @@ use std::{
 
 use thrum_core::StableId;
 
-use crate::Data;
+use crate::{
+    Data,
+    physics::{Rigid, check_edited},
+    save::kept::component,
+};
 
 /// The handle for one spawned entity.
 /// ```
@@ -715,16 +719,13 @@ impl Changes {
             ));
         }
         for (_, birth) in &self.spawns {
-            if let Some(fault) = birth.body_fault() {
-                return Err(Error::refused(
-                    "T0251",
-                    rule,
-                    format!("spawned {fault}"),
-                    "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
-                ));
+            for hooks in crate::physics::bodies(columns) {
+                hooks.check_spawn(birth, rule)?;
             }
         }
-        self.check_body_edits(world, bindings, rule)?;
+        for hooks in crate::physics::bodies(columns) {
+            (hooks.check_edits)(self, world, bindings, rule)?;
+        }
         let real_despawns = self
             .despawns
             .iter()
@@ -736,15 +737,15 @@ impl Changes {
         Ok(())
     }
 
-    fn check_body_edits(
+    pub(crate) fn check_body_edits<B: Rigid>(
         &mut self,
         world: &WorldRead<'_>,
         bindings: &Bindings,
         rule: &str,
     ) -> Result {
-        let body_key = Column::of::<crate::Body2d>().key;
-        let collider_key = Column::of::<crate::Collider2d>().key;
-        let transform_key = Column::of::<Transform2d>().key;
+        let body_key = Column::of::<B>().key;
+        let collider_key = Column::of::<B::Collider>().key;
+        let transform_key = Column::of::<B::Transform>().key;
         let mut touched = Vec::new();
         for (entity, change) in &self.sets {
             let key = change.column().key;
@@ -763,15 +764,12 @@ impl Changes {
             let Some(handle) = world.handle(entity.stable()) else {
                 continue;
             };
-            let existing_body =
-                crate::save::kept::component::<crate::Body2d>(world, bindings, handle);
-            let existing_collider =
-                crate::save::kept::component::<crate::Collider2d>(world, bindings, handle);
+            let existing_body = component::<B>(world, bindings, handle);
+            let existing_collider = component::<B::Collider>(world, bindings, handle);
             let mut body = existing_body;
             let mut body_edited = false;
             let mut collider = existing_collider;
-            let mut at = crate::save::kept::component::<Transform2d>(world, bindings, handle)
-                .unwrap_or(Transform2d::ORIGIN);
+            let mut at = component(world, bindings, handle).unwrap_or(B::Transform::ORIGIN);
             for (target, change) in &self.sets {
                 if *target != entity {
                     continue;
@@ -780,28 +778,21 @@ impl Changes {
                 if key == body_key {
                     body = change
                         .value()
-                        .and_then(|v| v.downcast_ref::<Stored<crate::Body2d>>().map(|s| s.0));
+                        .and_then(|v| v.downcast_ref::<Stored<B>>().map(|s| s.0));
                     body_edited = true;
                 } else if key == collider_key {
                     collider = change
                         .value()
-                        .and_then(|v| v.downcast_ref::<Stored<crate::Collider2d>>().map(|s| s.0));
+                        .and_then(|v| v.downcast_ref::<Stored<B::Collider>>().map(|s| s.0));
                 } else if key == transform_key
                     && let Some(next) = change
                         .value()
-                        .and_then(|v| v.downcast_ref::<Stored<Transform2d>>().map(|s| s.0))
+                        .and_then(|v| v.downcast_ref::<Stored<B::Transform>>().map(|s| s.0))
                 {
                     at = next;
                 }
             }
-            if let Some(fault) = crate::physics::fault(body.is_some(), collider) {
-                return Err(Error::refused(
-                    "T0251",
-                    rule,
-                    format!("edited {fault}"),
-                    "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.",
-                ));
-            }
+            check_edited(rule, body, collider)?;
             if let (Some(body), Some(collider)) = (body, collider) {
                 let updated = if body_edited {
                     let mut shaped = body.shaped_by(collider, at);
@@ -810,7 +801,7 @@ impl Changes {
                     }
                     shaped
                 } else {
-                    body.reshaped_by(existing_collider, collider)
+                    body.reshaped_by(existing_collider, collider, at)
                 };
                 reshaped.push((entity, updated));
             }
@@ -962,11 +953,9 @@ unsafe impl Param for Entities<'_> {
         if context.candidate.restored.is_some() && !state.prefabs.is_empty() {
             let world = context.world.expect("preparing structural edits");
             for &(entity, handle) in context.entities.iter() {
-                if let Some(origin) = crate::save::kept::component::<crate::prefab::Origin>(
-                    world,
-                    context.bindings,
-                    handle,
-                ) && !origin.child
+                if let Some(origin) =
+                    component::<crate::prefab::Origin>(world, context.bindings, handle)
+                    && !origin.child
                     && origin.prefab != 0
                     && !context
                         .candidate
@@ -1130,21 +1119,21 @@ impl Birth {
 
     /// What is wrong with a rigid body this spawn would make, if anything. A prefab's
     /// faults are refused at startup, so only a tuple's are found here.
-    fn body_fault(&self) -> Option<String> {
+    pub(crate) fn body_fault<B: Rigid>(&self) -> Option<String> {
         let BirthValue::Tuple(value) = &self.value else {
             return None;
         };
         let mut body = None;
         let mut collider = None;
         value.fields(&mut |field| {
-            if let Some(&found) = field.read().downcast_ref::<crate::Body2d>() {
+            if let Some(&found) = field.read().downcast_ref::<B>() {
                 body = Some(found);
             }
-            if let Some(&found) = field.read().downcast_ref::<crate::Collider2d>() {
+            if let Some(&found) = field.read().downcast_ref::<B::Collider>() {
                 collider = Some(found);
             }
         });
-        crate::physics::fault(body.is_some(), collider)
+        B::fault(body, collider)
     }
 
     fn get<T: Component>(&self, staging: &Mutex<Staging>) -> Option<T> {
@@ -1174,24 +1163,42 @@ impl Birth {
         })
     }
 
+    /// Write this entity's body, if it has one. A rigid body meets its collider as it is born:
+    /// its mass, shape, place and turn are set before any rule reads it, even when it is
+    /// copied from another shaped body.
+    pub(crate) fn fill_body<B: Rigid>(
+        &self,
+        staging: &Mutex<Staging>,
+        writer: &mut EntityWriter<'_>,
+    ) -> std::result::Result<bool, RegisteredWorldError> {
+        let Some(body) = self.get::<B>(staging) else {
+            return Ok(false);
+        };
+        let Some(collider) = self.get(staging) else {
+            return Ok(false);
+        };
+        let at = self.get(staging).unwrap_or(B::Transform::ORIGIN);
+        writer.add(Stored(body.shaped_by(collider, at)))?;
+        Ok(true)
+    }
+
     pub(crate) fn fill(
         &self,
         writer: &mut EntityWriter<'_>,
         staging: &Mutex<Staging>,
     ) -> std::result::Result<(), RegisteredWorldError> {
         let poses = [self.two.map(Pose::Two), self.three.map(Pose::Three)];
-        // A rigid body meets its collider as it is born: its mass, shape, place and turn
-        // are set before any rule reads it, even when copied from another shaped body.
-        let body = self.get::<crate::Body2d>(staging).and_then(|body| {
-            let collider = self.get::<crate::Collider2d>(staging)?;
-            let at = self
-                .get::<Transform2d>(staging)
-                .unwrap_or(Transform2d::ORIGIN);
-            Some(body.shaped_by(collider, at))
-        });
-        let body_column = Column::of::<crate::Body2d>();
+        let mut bodies = staging.lock().expect("prefab spawn staging").bodies;
+        for body in &mut bodies {
+            if let Some(hooks) = *body
+                && !(hooks.spawn)(self, staging, writer)?
+            {
+                *body = None;
+            }
+        }
+        let bodies = bodies.map(|hooks| hooks.map(|hooks| (hooks.body)()));
         let at = |column: Column| {
-            (body.is_some() && column.key == body_column.key)
+            bodies.iter().flatten().any(|body| body.key == column.key)
                 || poses
                     .iter()
                     .flatten()
@@ -1199,7 +1206,9 @@ impl Birth {
         };
         match &self.value {
             BirthValue::Tuple(value)
-                if self.two.is_none() && self.three.is_none() && body.is_none() =>
+                if self.two.is_none()
+                    && self.three.is_none()
+                    && bodies.iter().all(Option::is_none) =>
             {
                 value.fill(writer)?;
             }
@@ -1221,9 +1230,9 @@ impl Birth {
                     })?;
                 }
                 let omitted = poses.map(|pose| pose.and_then(|pose| staging.index(pose.column())));
-                let body_index = body.and_then(|_| staging.index(body_column));
+                let shaped = bodies.map(|body| body.and_then(|body| staging.index(body)));
                 staging.fill(entity, writer, |index| {
-                    omitted.contains(&Some(index)) || body_index == Some(index)
+                    omitted.contains(&Some(index)) || shaped.contains(&Some(index))
                 })?;
             }
             BirthValue::Prefab(value) => {
@@ -1234,9 +1243,6 @@ impl Birth {
         }
         for pose in poses.into_iter().flatten() {
             pose.fill(writer)?;
-        }
-        if let Some(body) = body {
-            writer.add(Stored(body))?;
         }
         if let Some(player) = self.player {
             writer.add(Stored(player))?;

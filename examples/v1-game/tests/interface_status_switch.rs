@@ -1,7 +1,7 @@
 //! The live game switches sheets and boxes on one submission and preserves every intervening frame.
 
-mod status_metal;
-mod status_store;
+use crate::status_metal;
+use crate::status_store;
 
 use status_metal as metal;
 use status_store as store;

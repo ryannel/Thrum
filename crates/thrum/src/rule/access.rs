@@ -45,6 +45,8 @@ pub struct Column {
         &thrum_core::sim::WorldRead<'_>,
         thrum_core::Handle,
     ) -> Option<crate::runtime::ValueRef>,
+    /// How this component's bodies are shaped, when it is a rigid body.
+    pub(crate) rigid: Option<&'static crate::physics::Hooks>,
     pub(crate) stage: fn(usize) -> Box<dyn crate::prefab::staging::StagedColumn>,
     schema: fn() -> ComponentSchemaId,
     #[cfg(feature = "dev")]
@@ -77,6 +79,7 @@ impl Column {
                     })
                     .ok()
             },
+            rigid: T::rigid(),
             stage: crate::prefab::staging::Values::<T>::allocate,
             #[cfg(feature = "dev")]
             inspect: |bindings, world, handle, field| {
@@ -282,6 +285,8 @@ pub(crate) struct Exclusive {
     pub(crate) name: &'static str,
     pub(crate) write: bool,
     pub(crate) column: Option<Column>,
+    /// The value a rule of the SDK's own brings for this resource, if any.
+    pub(crate) provided: fn() -> Option<crate::runtime::ValueRef>,
 }
 
 #[derive(Clone)]
@@ -306,7 +311,7 @@ pub(crate) enum Parameter {
 }
 
 impl Parameter {
-    fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         match self {
             Self::Query(name, _)
             | Self::Exclusive(name, _)
@@ -572,6 +577,14 @@ impl Signature {
         columns
     }
 
+    /// The resources that come with this signature's rule.
+    pub(crate) fn provided(&self) -> impl Iterator<Item = crate::runtime::ValueRef> + '_ {
+        self.0.iter().filter_map(|parameter| match parameter {
+            Parameter::Exclusive(_, access) => (access.provided)(),
+            _ => None,
+        })
+    }
+
     pub(crate) fn action_maps(&self) -> impl Iterator<Item = crate::input::frame::Map> + '_ {
         self.0.iter().filter_map(|parameter| match parameter {
             Parameter::Input(_, map, _) => Some(*map),
@@ -590,6 +603,7 @@ impl Signature {
     #[cfg(feature = "multiplayer")]
     pub(crate) fn validate_prediction(&self, rule: &str) -> Result {
         for parameter in &self.0 {
+            let body;
             let name = match parameter {
                 Parameter::Query(..) => "Query or Single",
                 Parameter::Input(_, _, false) => "Inputs",
@@ -605,10 +619,12 @@ impl Signature {
                 | Parameter::ConfirmedOnly(_)
                 | Parameter::SpawnIdentity(_)
                 | Parameter::GlyphIdentity(_) => parameter.name(),
-                Parameter::Character(_, column, _)
-                    if column.key == Column::of::<crate::Body2d>().key =>
-                {
-                    "Body2d (a rigid body is confirmed state and is not run ahead)"
+                Parameter::Character(_, column, _) if column.rigid.is_some() => {
+                    body = format!(
+                        "{} (a rigid body is confirmed state and is not run ahead)",
+                        column.name.rsplit("::").next().unwrap_or_default()
+                    );
+                    &body
                 }
                 Parameter::Input(_, _, true)
                 | Parameter::Character(..)

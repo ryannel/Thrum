@@ -1,6 +1,6 @@
 //! Reject MetalFX after readiness through the frame host.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
     fn rejection_uses_prepared_taau_and_reports_why() {

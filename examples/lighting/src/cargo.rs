@@ -48,10 +48,8 @@ impl Load {
         if tick == RELEASE {
             let body = &mut self.bodies[0].body;
             body.gravity_scale = Number::ONE;
-            body.apply_impulse_at(
-                v(0.44, 4.6, -3.3) * body.mass(),
-                body.position + v(0., -0.55, HALF),
-            );
+            let (mass, under) = (body.mass(), body.position + v(0., -0.55, HALF));
+            body.apply_impulse_at(v(0.44, 4.6, -3.3) * mass, under);
         }
         if tick != 0 {
             self.step

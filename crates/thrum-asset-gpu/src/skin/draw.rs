@@ -868,7 +868,9 @@ impl Instance {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: resident.vertices(&look).as_entire_binding(),
+                        resource: resident
+                            .vertices_for(look.model().is_some())
+                            .as_entire_binding(),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -933,7 +935,7 @@ impl Instance {
         pass.set_bind_group(palette_group, &self.group, &[]);
         let vertices = match &self.deformed {
             Some(deformed) => deformed,
-            None => self.resident.vertices(&self.look),
+            None => self.resident.vertices_for(self.look.model().is_some()),
         };
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(self.resident.indices.slice(..), wgpu::IndexFormat::Uint32);

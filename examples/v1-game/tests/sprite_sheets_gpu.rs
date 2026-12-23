@@ -1,6 +1,6 @@
 //! Submitted Metal pixels for named frames, transactional residency and device replacement.
 
-mod sprite_sheet_fixture;
+use crate::sprite_sheet_fixture;
 use sprite_sheet_fixture as fixture;
 
 use std::io::Write as _;

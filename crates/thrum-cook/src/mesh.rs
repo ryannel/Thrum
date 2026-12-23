@@ -12,6 +12,7 @@
 
 use std::path::Path;
 
+use glam::{Mat3, Mat4, Vec3};
 use thrum_asset::ModelMaterials;
 use thrum_asset::layout::{
     MESH_MAGIC, MeshMeta, Meshlet, MeshletBounds, Submesh, VertexAttributes, mesh_tag,
@@ -39,6 +40,71 @@ struct Vertex {
     material_uv: [f32; 2],
 }
 
+/// One triangle primitive as the file has it, with every attribute the cook needs.
+pub(crate) struct Part {
+    pub(crate) positions: Vec<[f32; 3]>,
+    pub(crate) normals: Vec<[f32; 3]>,
+    /// The first set, for the textures a caller names.
+    pub(crate) uvs: Vec<[f32; 2]>,
+    /// The set its own material asks for.
+    pub(crate) material_uvs: Vec<[f32; 2]>,
+    pub(crate) indices: Vec<u32>,
+    /// Table index of the material it wears.
+    pub(crate) material: u32,
+}
+
+impl Part {
+    /// Read a primitive, or `None` when it has no positions.
+    pub(crate) fn read(
+        primitive: &gltf::Primitive<'_>,
+        buffers: &[gltf::buffer::Data],
+        model: &Model,
+    ) -> Result<Option<Self>, CookError> {
+        let reader = primitive.reader(|buffer| buffers.get(buffer.index()).map(|data| &data.0[..]));
+        let Some(positions) = reader.read_positions() else {
+            return Ok(None);
+        };
+        let positions: Vec<[f32; 3]> = positions.collect();
+        let indices: Vec<u32> = match reader.read_indices() {
+            Some(indices) => indices.into_u32().collect(),
+            None => (0..u32::try_from(positions.len()).unwrap_or(u32::MAX)).collect(),
+        };
+        if indices
+            .iter()
+            .any(|&index| index as usize >= positions.len())
+        {
+            return Err(CookError::Source("glTF index out of range".into()));
+        }
+        let mut normals: Vec<[f32; 3]> = match reader.read_normals() {
+            Some(normals) => normals.collect(),
+            None => smooth_normals(&positions, &indices),
+        };
+        normals.resize(positions.len(), [0.0, 1.0, 0.0]);
+        let (material, uv_set) = model.slot(&primitive.material());
+        let read_uvs = |set| {
+            let mut uvs: Vec<[f32; 2]> = reader
+                .read_tex_coords(set)
+                .map_or_else(Vec::new, |uv| uv.into_f32().collect());
+            uvs.resize(positions.len(), [0.0; 2]);
+            uvs
+        };
+        let uvs = read_uvs(0);
+        let material_uvs = if uv_set == 0 {
+            uvs.clone()
+        } else {
+            read_uvs(uv_set)
+        };
+        Ok(Some(Self {
+            positions,
+            normals,
+            uvs,
+            material_uvs,
+            indices,
+            material,
+        }))
+    }
+}
+
 /// One triangle primitive in the scene's frame, and the table index of the material it wears.
 struct Primitive {
     vertices: Vec<Vertex>,
@@ -48,20 +114,14 @@ struct Primitive {
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
 pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
-    let source = |source: gltf::Error| CookError::MeshImport {
-        path: Some(path.into()),
-        source,
-    };
-    let document = gltf::Gltf::open(path).map_err(source)?;
-    let buffers =
-        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(source)?;
+    let (document, buffers) = open(path)?;
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next());
     let mut primitives = Vec::new();
     if let Some(scene) = scene {
         for node in scene.nodes() {
-            gather(&node, IDENTITY, &buffers, model, &mut primitives)?;
+            gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
         }
     }
     if primitives.is_empty() {
@@ -71,6 +131,54 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
         )));
     }
     build(primitives, model)
+}
+
+/// The corners of the box a model fills at rest, and the length of each of its clips.
+pub(crate) struct Measure {
+    pub(crate) low: [f32; 3],
+    pub(crate) high: [f32; 3],
+    pub(crate) seconds: Vec<f32>,
+}
+
+pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> {
+    let (document, buffers) = open(path)?;
+    let mut primitives = Vec::new();
+    for node in document
+        .default_scene()
+        .or_else(|| document.scenes().next())
+        .iter()
+        .flat_map(gltf::Scene::nodes)
+    {
+        gather(&document, &node, IDENTITY, &buffers, model, &mut primitives)?;
+    }
+    let corners = primitives.iter().flat_map(|part| {
+        part.indices
+            .iter()
+            .map(|&index| Vec3::from(part.vertices[index as usize].position))
+    });
+    let (low, high) = corners.fold((Vec3::INFINITY, Vec3::NEG_INFINITY), |(low, high), at| {
+        (low.min(at), high.max(at))
+    });
+    if !low.is_finite() || !high.is_finite() {
+        return Err(CookError::Source("no triangle primitives".into()));
+    }
+    Ok(Measure {
+        low: low.to_array(),
+        high: high.to_array(),
+        seconds: crate::rig::seconds(&document, &buffers, &model.clips),
+    })
+}
+
+/// A glTF file and its buffers.
+pub(crate) fn open(path: &Path) -> Result<(gltf::Gltf, Vec<gltf::buffer::Data>), CookError> {
+    let import = |source: gltf::Error| CookError::MeshImport {
+        path: Some(path.into()),
+        source,
+    };
+    let document = gltf::Gltf::open(path).map_err(import)?;
+    let buffers =
+        gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(import)?;
+    Ok((document, buffers))
 }
 
 /// Inspect a glTF or GLB static model without writing any files.
@@ -151,11 +259,17 @@ pub(crate) fn inspect(
     if let Some(scene) = scene {
         for node in scene.nodes() {
             count_nodes(&node, &mut node_count, &mut mesh_count);
-            gather(&node, IDENTITY, &buffers, &model, &mut primitives).map_err(|error| {
-                InspectError::InvalidSource {
-                    path: path.to_path_buf(),
-                    reason: error.to_string(),
-                }
+            gather(
+                &document,
+                &node,
+                IDENTITY,
+                &buffers,
+                &model,
+                &mut primitives,
+            )
+            .map_err(|error| InspectError::InvalidSource {
+                path: path.to_path_buf(),
+                reason: error.to_string(),
             })?;
         }
     }
@@ -271,31 +385,21 @@ fn determinant(m: &Matrix) -> f32 {
 }
 
 fn transform_normal(m: &Matrix, n: [f32; 3]) -> [f32; 3] {
-    // Inverse-transpose of the upper 3×3 via the cofactor matrix, which equals the determinant
-    // times the inverse-transpose. Scale is irrelevant after normalizing, but the determinant's
-    // sign is not: a mirroring transform would otherwise turn every normal inward.
-    let c = |r: usize, k: usize| m[k][r];
-    let cofactor = [
-        [
-            c(1, 1) * c(2, 2) - c(1, 2) * c(2, 1),
-            c(1, 2) * c(2, 0) - c(1, 0) * c(2, 2),
-            c(1, 0) * c(2, 1) - c(1, 1) * c(2, 0),
-        ],
-        [
-            c(0, 2) * c(2, 1) - c(0, 1) * c(2, 2),
-            c(0, 0) * c(2, 2) - c(0, 2) * c(2, 0),
-            c(0, 1) * c(2, 0) - c(0, 0) * c(2, 1),
-        ],
-        [
-            c(0, 1) * c(1, 2) - c(0, 2) * c(1, 1),
-            c(0, 2) * c(1, 0) - c(0, 0) * c(1, 2),
-            c(0, 0) * c(1, 1) - c(0, 1) * c(1, 0),
-        ],
-    ];
-    let side = if determinant(m) < 0.0 { -1.0 } else { 1.0 };
-    normalize(std::array::from_fn(|row| {
-        side * (0..3).map(|k| cofactor[row][k] * n[k]).sum::<f32>()
-    }))
+    let by = normal_matrix(Mat3::from_mat4(Mat4::from_cols_array_2d(m)));
+    normalize((by * Vec3::from(n)).to_array())
+}
+
+/// What turns normals while `m` moves their surface: the inverse-transpose times the
+/// determinant's size. The sign is kept out, since a mirroring transform would otherwise turn
+/// every normal inward. The scale is left to a later normalization.
+pub(crate) fn normal_matrix(m: Mat3) -> Mat3 {
+    let side = if m.determinant() < 0.0 { -1.0 } else { 1.0 };
+    let cofactor = Mat3::from_cols(
+        m.y_axis.cross(m.z_axis),
+        m.z_axis.cross(m.x_axis),
+        m.x_axis.cross(m.y_axis),
+    );
+    cofactor * side
 }
 
 fn normalize(v: [f32; 3]) -> [f32; 3] {
@@ -308,6 +412,7 @@ fn normalize(v: [f32; 3]) -> [f32; 3] {
 }
 
 fn gather(
+    document: &gltf::Gltf,
     node: &gltf::Node<'_>,
     parent: Matrix,
     buffers: &[gltf::buffer::Data],
@@ -320,61 +425,39 @@ fn gather(
             .primitives()
             .filter(|p| p.mode() == gltf::mesh::Mode::Triangles)
         {
-            let reader =
-                primitive.reader(|buffer| buffers.get(buffer.index()).map(|data| &data.0[..]));
-            let Some(positions) = reader.read_positions() else {
+            let Some(part) = Part::read(&primitive, buffers, model)? else {
                 continue;
             };
-            let positions: Vec<[f32; 3]> = positions.map(|p| transform_point(&world, p)).collect();
-            let mut indices: Vec<u32> = match reader.read_indices() {
-                Some(indices) => indices.into_u32().collect(),
-                None => (0..u32::try_from(positions.len()).unwrap_or(u32::MAX)).collect(),
-            };
-            if indices
-                .iter()
-                .any(|&index| index as usize >= positions.len())
-            {
-                return Err(CookError::Source("glTF index out of range".into()));
-            }
-            if determinant(&world) < 0.0 {
-                // glTF: a negative determinant makes the primitive's front faces clockwise.
-                for triangle in indices.as_chunks_mut::<3>().0 {
+            let count = part.positions.len();
+            // A skinned mesh stands where its joints rest, wherever its own node is.
+            let bent = crate::rig::at_rest(document, node, &primitive, buffers, count)?;
+            let bent: Option<Vec<Matrix>> =
+                bent.map(|by| by.iter().map(Mat4::to_cols_array_2d).collect());
+            let place = |vertex: usize| bent.as_ref().map_or(&world, |by| &by[vertex]);
+            let mut indices = part.indices;
+            for triangle in indices.as_chunks_mut::<3>().0 {
+                if determinant(place(triangle[0] as usize)) < 0.0 {
+                    // glTF: a negative determinant makes the primitive's front faces clockwise.
                     triangle.swap(1, 2);
                 }
             }
-            let normals: Vec<[f32; 3]> = match reader.read_normals() {
-                Some(normals) => normals.map(|n| transform_normal(&world, n)).collect(),
-                None => smooth_normals(&positions, &indices),
-            };
-            let (material, uv_set) = model.slot(&primitive.material());
-            let read_uvs = |set| -> Vec<[f32; 2]> {
-                reader.read_tex_coords(set).map_or_else(
-                    || vec![[0.0; 2]; positions.len()],
-                    |uv| uv.into_f32().collect(),
-                )
-            };
-            let uvs = read_uvs(0);
-            let material_uvs = (uv_set != 0).then(|| read_uvs(uv_set));
-            let material_uvs = material_uvs.as_ref().unwrap_or(&uvs);
-            let vertices = positions
-                .iter()
-                .enumerate()
-                .map(|(index, &position)| Vertex {
-                    position,
-                    normal: normals.get(index).copied().unwrap_or([0.0, 1.0, 0.0]),
-                    uv: uvs.get(index).copied().unwrap_or_default(),
-                    material_uv: material_uvs.get(index).copied().unwrap_or_default(),
+            let vertices = (0..count)
+                .map(|index| Vertex {
+                    position: transform_point(place(index), part.positions[index]),
+                    normal: transform_normal(place(index), part.normals[index]),
+                    uv: part.uvs[index],
+                    material_uv: part.material_uvs[index],
                 })
                 .collect();
             out.push(Primitive {
                 vertices,
                 indices,
-                material,
+                material: part.material,
             });
         }
     }
     for child in node.children() {
-        gather(&child, world, buffers, model, out)?;
+        gather(document, &child, world, buffers, model, out)?;
     }
     Ok(())
 }

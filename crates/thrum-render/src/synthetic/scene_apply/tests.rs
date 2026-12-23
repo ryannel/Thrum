@@ -27,6 +27,15 @@ fn presented(row: &InstanceRecord, alpha: f32) -> Mat3 {
 }
 
 #[test]
+fn a_row_takes_a_rotation_and_a_scale() {
+    let scale = [2.0, 0.5, 3.0];
+    let rotation = Quat::from_rotation_y(0.7) * 4.0;
+    let row = RenderRow::new(0, 1, 1, [0.0; 3], 0).with_turn(rotation.to_array(), scale);
+    let basis = Mat3::from_cols_array_2d(&row.basis.expect("a basis"));
+    assert!(basis.abs_diff_eq(Mat3::from_cols_array_2d(&turned(0.7, scale)), 1e-6));
+}
+
+#[test]
 fn a_blend_meets_both_ends_and_turns_at_a_steady_speed_between_them() {
     let still = [1.0; 3];
     let mut row = InstanceRecord::identity(0, 0);
@@ -196,6 +205,31 @@ fn a_settled_row_is_not_visited_again() {
 }
 
 #[test]
+fn a_row_the_scene_cannot_draw_hides_what_stood_in_its_slot() {
+    let mut scene = scene();
+    let mut extractor = RenderExtractor::new(40, 40);
+    let mut changed = Vec::new();
+    let good = RenderRow::new(3, 1, 3, [1.0, 0.0, 0.0], 0);
+    let nowhere = [[f32::NAN; 3]; 3];
+    let bad = [
+        RenderRow::new(3, 2, 4, [1.0, 0.0, 0.0], 2),
+        good.with_mesh(2),
+        good.with_basis(nowhere),
+    ];
+    for (at, bad) in (0..).zip(bad) {
+        for (step, row, drawn) in [(1, good, true), (2, bad, false), (3, bad, false)] {
+            extractor.extract(tick(at * 3 + step), [0.0; 3], |sink| {
+                sink.push_row(row);
+            });
+            let report = scene.apply_render_columns(extractor.frame(), &mut changed);
+            assert_eq!(report.dropped_invalid, usize::from(!drawn));
+            assert_eq!(scene.instances[3].is_active(), drawn);
+            assert_eq!(changed.contains(&3), step != 3, "one upload hides it");
+        }
+    }
+}
+
+#[test]
 fn a_picture_row_covers_its_slot_and_gives_it_back() {
     let mut scene = scene();
     let mut extractor = RenderExtractor::new(40, 40);
@@ -205,6 +239,16 @@ fn a_picture_row_covers_its_slot_and_gives_it_back() {
     });
     scene.apply_render_columns(extractor.frame(), &mut changed);
     let ticked = scene.instances[3];
+    // Left out of one picture, it is back in the next.
+    changed.clear();
+    let refused = scene.apply_picture_rows(extractor.frame(), &mut changed, |rows| {
+        rows.hide(3);
+        rows.hide(40);
+    });
+    assert_eq!((refused, changed.as_slice()), (0, [3].as_slice()));
+    assert!(!scene.instances[3].is_active());
+    scene.apply_picture_rows(extractor.frame(), &mut changed, |_| {});
+    assert_eq!(scene.instances[3], ticked);
     changed.clear();
     // In front of the ticked row, in an empty slot, and somewhere impossible.
     let refused = scene.apply_picture_rows(extractor.frame(), &mut changed, |rows| {

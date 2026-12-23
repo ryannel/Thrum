@@ -23,6 +23,8 @@ enum Owner {
 }
 
 type ConfirmedValue = fn(&State, Player) -> Option<&dyn Value>;
+#[cfg(all(feature = "multiplayer", feature = "play"))]
+type Bring = fn(&mut State, &dyn Value);
 type InitialValue = fn(
     Option<&SlotBytes>,
     &crate::content::Catalog,
@@ -40,6 +42,9 @@ pub(super) struct Persisted {
     name: &'static str,
     initial: InitialValue,
     confirmed: ConfirmedValue,
+    /// Put the value of the player on this machine into their solo world.
+    #[cfg(all(feature = "multiplayer", feature = "play"))]
+    bring: Bring,
     encode: fn(&dyn Value) -> Result<SlotBytes>,
     matches: fn(&SlotBytes, &crate::content::Catalog) -> bool,
     is_former: fn(&SlotBytes) -> bool,
@@ -73,6 +78,22 @@ impl Persisted {
             name: type_name::<T>(),
             initial,
             confirmed,
+            #[cfg(all(feature = "multiplayer", feature = "play"))]
+            bring: if owner == Owner::Player {
+                |state, value| {
+                    if let Some(profile) = state.resources.get_mut::<PerPlayer<T>>()
+                        && let Some(own) = profile.get_mut(Player::FIRST)
+                    {
+                        value.copy_to(own);
+                    }
+                }
+            } else {
+                |state, value| {
+                    if let Some(saved) = state.resources.get_mut::<T>() {
+                        value.copy_to(saved);
+                    }
+                }
+            },
             encode: |value| {
                 SlotBytes::encode(value.any().downcast_ref::<T>().expect("typed progress"))
             },
@@ -160,7 +181,10 @@ pub(crate) struct Storage {
     backend: Backend,
     fixtures: BTreeMap<String, SlotBytes>,
     status: BTreeMap<String, SaveStatus>,
+    /// The value each progress slot was last given.
     observed: Vec<Option<Box<dyn Value>>>,
+    /// Progress slots the next confirmed tick writes even when their value has not changed.
+    again: BTreeSet<usize>,
     persisted: Vec<Persisted>,
     /// Input values from before any of the first scene's entry rules.
     pub(super) starting: StartingValues,
@@ -252,7 +276,7 @@ impl Setup {
             let held = storage.slot_bytes(entry.slot);
             let (value, input, unread) =
                 (entry.initial)(held.as_ref().ok().and_then(Option::as_ref), content, state);
-            if let Some(why) = held.as_ref().err().map(ToString::to_string).or(unread) {
+            if let Some(why) = held.as_ref().err().map(Error::why).or(unread) {
                 storage
                     .notices
                     .push(unreadable(&storage.backend, entry.slot, &why));
@@ -262,11 +286,12 @@ impl Setup {
             storage.starting.insert(entry.slot.name().into(), input?);
             // A slot an earlier Thrum wrote is written again in today's layout by the first confirmed tick.
             let former = matches!(&held, Ok(Some(held)) if (entry.is_former)(held));
-            storage.observed.push(
-                (entry.confirmed)(state, Player::FIRST)
-                    .filter(|_| !former)
-                    .map(Value::copy_box),
-            );
+            if former {
+                storage.again.insert(storage.observed.len());
+            }
+            storage
+                .observed
+                .push((entry.confirmed)(state, Player::FIRST).map(Value::copy_box));
         }
         Ok(storage)
     }
@@ -334,7 +359,7 @@ impl Storage {
         let held = self.slot_bytes(slot);
         if let Err(why) = held.and_then(|held| held.as_ref().map_or(Ok(()), read)) {
             self.notices
-                .push(unreadable(&self.backend, slot, &why.to_string()));
+                .push(unreadable(&self.backend, slot, &why.why()));
         }
     }
 
@@ -416,7 +441,7 @@ impl Storage {
                         .iter()
                         .position(|entry| entry.slot.name() == slot)
                     {
-                        self.observed[index] = None;
+                        self.again.insert(index);
                     }
                     SaveStatus::Failed(why)
                 }
@@ -485,9 +510,10 @@ impl Storage {
             let Some(value) = (entry.confirmed)(state, player) else {
                 continue;
             };
-            if self.observed[index]
-                .as_ref()
-                .is_some_and(|last| value.equals(last.as_ref()))
+            if !self.again.contains(&index)
+                && self.observed[index]
+                    .as_ref()
+                    .is_some_and(|last| value.equals(last.as_ref()))
             {
                 continue;
             }
@@ -495,6 +521,7 @@ impl Storage {
             let slot = entry.slot;
             if self.write(slot, (entry.encode)(value), tick) {
                 self.observed[index] = Some(value.copy_box());
+                self.again.remove(&index);
                 // A failure stays on show until a write succeeds, not only until the next is tried.
                 if self.backend.asynchronous()
                     && let Some(failed @ SaveStatus::Failed(_)) = failed
@@ -505,6 +532,18 @@ impl Storage {
         }
         let discard = self.undo.partition_point(|entry| entry.tick < oldest);
         self.undo.drain(..discard);
+    }
+
+    /// Give a solo world from before a match the progress this player made in it, so no slot goes back.
+    #[cfg(all(feature = "multiplayer", feature = "play"))]
+    pub(super) fn bring_progress(&mut self, state: &mut State) {
+        for (entry, last) in self.persisted.iter().zip(&self.observed) {
+            if let Some(last) = last {
+                (entry.bring)(state, last.as_ref());
+            }
+        }
+        // The ticks of the match are not the solo world's, so it cannot rewind into them.
+        self.undo.clear();
     }
 
     pub(super) fn check_rewind(&self) -> Result {
@@ -677,7 +716,7 @@ impl TestGame {
                 self.save_tick(),
             ),
             Ok(None) => Loaded::Missing,
-            Err(error) => Loaded::Failed(error.to_string()),
+            Err(error) => Loaded::Failed(error.why()),
         }
     }
 

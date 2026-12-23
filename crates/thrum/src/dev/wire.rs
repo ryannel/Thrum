@@ -465,6 +465,7 @@ mod tests {
                 "`kind`",
             ),
         ] {
+            // In one write, so that the link never wakes to half a line.
             writer.write_all(format!("{request}\n").as_bytes())?;
             link.wait_for_input(Duration::from_secs(1))?;
             assert!(link.receive().is_empty(), "{request}");

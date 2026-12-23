@@ -190,6 +190,17 @@ impl Rot3 {
         ))
     }
 
+    /// The rotation as a quaternion: its vector and its real part.
+    pub(crate) fn to_quaternion(self) -> (Vec3, Num) {
+        let quaternion = self.quaternion();
+        (quaternion.vector, quaternion.real)
+    }
+
+    /// The rotation of a quaternion of unit length.
+    pub(crate) const fn from_quaternion(vector: Vec3, real: Num) -> Self {
+        Self(Orientation::Tilt(Quaternion { vector, real }))
+    }
+
     /// The orientation's horizontal heading.
     ///
     /// ```

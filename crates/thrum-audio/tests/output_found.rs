@@ -342,3 +342,36 @@ fn running_output_and_retry_rate_limit_and_healthy_route_change() {
         "expected at most 1 retry in 1,000 immediate service calls, got {extra_tries}"
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_fault_in_the_mix_silences_the_output_and_leaves_the_game() {
+    let (mut handle, mix) = Handle::new(Config::default()).expect("valid configuration");
+    let sound = mono(&mut handle, vec![4096; 4096]);
+    let mut output = AppleOutput::stand_in(mix);
+    output.stand_in_set_device(1, true, true, false);
+    output.stand_in_set_default(Some(1), false);
+    output.open().expect("a ready device opens");
+    let sounding = handle.play(Play::new(sound, 1));
+    let mut samples = [1.0; 256];
+    output.stand_in_pull(&mut samples);
+    assert!(samples[0] > 0.0);
+    drop(outcomes(&mut handle));
+
+    output.stand_in_fault();
+    let mut samples = [1.0; 256];
+    output.stand_in_pull(&mut samples);
+    assert_eq!(samples.map(f32::to_bits), [0; 256]);
+    output.stand_in_pull(&mut samples);
+    assert_eq!(output.service(), Err(OutputError::Fault));
+    assert_eq!(output.state().0, OutputState::WithoutDevice);
+    assert_eq!(output.service(), Ok(()), "the fault is reported once");
+    assert_eq!(output.resume(), Ok(()));
+
+    handle.update();
+    let later = handle.play(Play::new(sound, 2));
+    assert!(later > sounding);
+    let after = outcomes(&mut handle);
+    assert_eq!(after.len(), 1);
+    assert_eq!(after[0].fate, Fate::NothingPulling);
+}

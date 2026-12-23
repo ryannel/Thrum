@@ -484,7 +484,7 @@ mod tests {
         })?;
         assert_eq!(follow(&game, &mut models), (vec![(100, Some(0))], vec![2]));
         assert_eq!(
-            models.standing()[0].visual,
+            models.standing()[0].material,
             3,
             "after the ground and two entities"
         );

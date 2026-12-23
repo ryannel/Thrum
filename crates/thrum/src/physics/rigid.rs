@@ -1,0 +1,251 @@
+//! What `Body2d` and `Body3d` share: a body takes its shape, its mass and where it stands from
+//! the collider and transform beside it, whenever a rule spawns, edits or replaces one of them.
+//!
+//! The world's edits reach a kind of body through its [`Hooks`], and a game has the hooks of the
+//! bodies it names. So a game with no 3D body links none of the 3D solver.
+use std::{
+    any::{Any, TypeId},
+    sync::Mutex,
+};
+
+use thrum_core::{
+    Handle,
+    profile::StateEncode,
+    sim::{EntityWriter, RegisteredWorldError, WorldRead},
+};
+
+use super::Body2d;
+use crate::{
+    Collider2d, Collider3d, Component, Data, Entity, Error, Result,
+    data::Stored,
+    entity::{Birth, Changes},
+    prefab::{Prepared, staging::Staging},
+    rule::{
+        access::{Bindings, Column},
+        params::Context,
+    },
+    save::kept::component,
+    transform::Transform,
+};
+
+/// A rigid body component beside its collider and transform.
+pub(crate) trait Rigid: Component {
+    type Collider: Component;
+    type Transform: Transform;
+    /// What to do about a body that cannot be made.
+    const REMEDY: &'static str;
+
+    /// What is wrong with an entity's body and collider, if anything.
+    fn fault(body: Option<Self>, collider: Option<Self::Collider>) -> Option<String>;
+    /// The body with its shape, mass, place and turn from what it is spawned or replaced on.
+    fn shaped_by(self, collider: Self::Collider, at: Self::Transform) -> Self;
+    /// The body with the shape and mass of its entity's new collider, where it stood.
+    fn reshaped_by(
+        self,
+        old: Option<Self::Collider>,
+        collider: Self::Collider,
+        at: Self::Transform,
+    ) -> Self;
+    /// Whether the body has the shape of this collider.
+    fn matches_collider(&self, collider: Self::Collider, at: Self::Transform) -> bool;
+    /// Whether a rule put another body in the place of `old`, which has to be shaped.
+    fn needs_shaping(&self, old: &Self, collider: Self::Collider, at: Self::Transform) -> bool;
+    /// Say that a fixed body changed, so that what rests on it wakes.
+    fn mark_support_changed(&mut self);
+}
+
+/// Bodies whose colliders a rule changed, to be written once the colliders are.
+pub(crate) type Reshaped = Box<dyn FnOnce(&mut Context<'_, '_>) -> Result>;
+/// Rows a rule wrote, each the entity's handle and the component's new value.
+pub(crate) type Written<'a> = dyn Iterator<Item = (Handle, &'a dyn Any)> + 'a;
+
+/// One kind of rigid body, for code that does not know its type.
+///
+/// ```
+/// use thrum::Data;
+/// assert!(thrum::Num::rigid().is_none() && thrum::Body2d::rigid().is_some());
+/// ```
+#[doc(hidden)]
+pub struct Hooks {
+    pub(crate) collider_id: TypeId,
+    pub(crate) body: fn() -> Column,
+    pub(crate) collider: fn() -> Column,
+    pub(crate) transform: fn() -> Column,
+    remedy: &'static str,
+    fault: fn(&Prepared) -> Option<String>,
+    spawn_fault: fn(&Birth) -> Option<String>,
+    /// Write a new entity's body, shaped by the collider born with it, if it has both.
+    pub(crate) spawn: fn(
+        &Birth,
+        &Mutex<Staging>,
+        &mut EntityWriter<'_>,
+    ) -> std::result::Result<bool, RegisteredWorldError>,
+    pub(crate) check_edits: fn(&mut Changes, &WorldRead<'_>, &Bindings, &str) -> Result,
+    pub(crate) colliders_written:
+        fn(&Context<'_, '_>, &mut Written<'_>) -> Result<Option<Reshaped>>,
+    pub(crate) body_written: fn(&Context<'_, '_>, Handle, &mut dyn Any) -> Result,
+}
+
+impl Hooks {
+    pub(crate) const fn of<B: Rigid>() -> Self {
+        Self {
+            collider_id: TypeId::of::<B::Collider>(),
+            body: Column::of::<B>,
+            collider: Column::of::<B::Collider>,
+            transform: Column::of::<B::Transform>,
+            remedy: B::REMEDY,
+            fault: |prefab| B::fault(prefab.get(), prefab.get()),
+            spawn_fault: Birth::body_fault::<B>,
+            spawn: Birth::fill_body::<B>,
+            check_edits: Changes::check_body_edits::<B>,
+            colliders_written: colliders_written::<B>,
+            body_written: body_written::<B>,
+        }
+    }
+
+    fn refuse(&self, object: impl Into<String>, fault: String) -> Error {
+        Error::refused("T0251", object, fault, self.remedy)
+    }
+
+    /// Refuse a prefab whose body cannot be made.
+    pub(crate) fn check_prefab(&self, prefab: &Prepared) -> Result {
+        (self.fault)(prefab).map_or(Ok(()), |fault| {
+            Err(self.refuse(format!("prefab {}", prefab.name()), fault))
+        })
+    }
+
+    /// Refuse a rule's spawn whose body cannot be made.
+    pub(crate) fn check_spawn(&self, birth: &Birth, rule: &str) -> Result {
+        (self.spawn_fault)(birth).map_or(Ok(()), |fault| {
+            Err(self.refuse(rule, format!("spawned {fault}")))
+        })
+    }
+}
+
+/// Refuse a tick whose bodies no step can move.
+pub(crate) fn refused(step: &str, entity: Option<Entity>, why: &str) -> Error {
+    let step = step.trim_start_matches("thrum::");
+    let object = entity.map_or_else(|| step.to_owned(), |entity| format!("{step}, {entity:?}"));
+    Error::refused(
+        "T0252",
+        object,
+        why,
+        "Correct the rule that moved the body last, and despawn a body that leaves the level.",
+    )
+}
+
+static TWO: Hooks = Hooks::of::<Body2d>();
+
+/// The bodies of a game with these components. Those in 2D are always among them, since a
+/// polygon collider is refused where it has no body.
+pub(crate) fn bodies(columns: &[Column]) -> impl Iterator<Item = &'static Hooks> + '_ {
+    let named = columns.iter().filter_map(|column| column.rigid);
+    std::iter::once(&TWO).chain(named.filter(|hooks| hooks.collider_id != TWO.collider_id))
+}
+
+/// The bodies that take their shape from a component, in a game with these components.
+fn shaped_by<T: 'static>(columns: &[Column]) -> Option<&'static Hooks> {
+    let collider = TypeId::of::<T>();
+    (collider == TypeId::of::<Collider2d>() || collider == TypeId::of::<Collider3d>())
+        .then(|| bodies(columns).find(|hooks| hooks.collider_id == collider))?
+}
+
+/// Refuse an edited body or collider that cannot be, by the rule that edited it.
+pub(crate) fn check_edited<B: Rigid>(
+    rule: &str,
+    body: Option<B>,
+    collider: Option<B::Collider>,
+) -> Result {
+    B::fault(body, collider).map_or(Ok(()), |fault| {
+        let fault = format!("edited {fault}");
+        Err(Error::refused("T0251", rule, fault, B::REMEDY))
+    })
+}
+
+/// Settle what a rule wrote to a body or a collider. A replaced body is shaped in its place in
+/// `rows`, and the bodies of changed colliders come back to be written after them.
+pub(crate) fn settle_written<'a, T: Data>(
+    context: &Context<'_, '_>,
+    rows: impl Iterator<Item = (Handle, &'a mut T)>,
+) -> Result<Option<Reshaped>> {
+    if let Some(hooks) = T::rigid() {
+        if !super::is_step(context.name) {
+            for (handle, value) in rows {
+                (hooks.body_written)(context, handle, value)?;
+            }
+        }
+    } else if let Some(hooks) = shaped_by::<T>(context.columns) {
+        let mut rows = rows.map(|(handle, value)| -> (Handle, &dyn Any) { (handle, value) });
+        return (hooks.colliders_written)(context, &mut rows);
+    }
+    Ok(None)
+}
+
+fn colliders_written<B: Rigid>(
+    context: &Context<'_, '_>,
+    rows: &mut Written<'_>,
+) -> Result<Option<Reshaped>> {
+    let world = context.world.as_ref().expect("rule world").read();
+    let mut bodies: Vec<(Handle, Stored<B>)> = Vec::new();
+    for (handle, collider) in rows {
+        let collider = *collider
+            .downcast_ref::<B::Collider>()
+            .expect("a collider row");
+        let body = component::<B>(&world, context.bindings, handle);
+        check_edited(context.name, body, Some(collider))?;
+        if let Some(body) = body {
+            let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+            if !body.matches_collider(collider, at) {
+                let old = component::<B::Collider>(&world, context.bindings, handle);
+                bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
+            }
+        }
+    }
+    Ok((!bodies.is_empty())
+        .then(|| -> Reshaped { Box::new(|context| write_bodies(context, bodies)) }))
+}
+
+#[expect(unsafe_code, reason = "write the bodies of rows a rule was lent")]
+fn write_bodies<B: Rigid>(
+    context: &mut Context<'_, '_>,
+    bodies: Vec<(Handle, Stored<B>)>,
+) -> Result {
+    let permit = context.bindings.write::<B>();
+    // SAFETY: All loans have ended. Each handle holds a live body whose collider just changed.
+    unsafe {
+        context
+            .world
+            .as_mut()
+            .expect("rule world")
+            .apply_rule_column(permit, bodies, StateEncode::is_finite)
+    }
+    .map_err(|error| {
+        Error::refused(
+            "T0308",
+            std::any::type_name::<B>(),
+            error.to_string(),
+            "Correct the rule's component value.",
+        )
+    })
+}
+
+fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut dyn Any) -> Result {
+    let world = context.world.as_ref().expect("rule world").read();
+    let body = body.downcast_mut::<B>().expect("a body row");
+    let collider = component::<B::Collider>(&world, context.bindings, handle);
+    check_edited(context.name, Some(*body), collider)?;
+    let Some(collider) = collider else {
+        return Ok(());
+    };
+    let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+    let old = component::<B>(&world, context.bindings, handle);
+    let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
+    if replaced || !body.matches_collider(collider, at) {
+        let mut shaped = body.shaped_by(collider, at);
+        if old.is_some() {
+            shaped.mark_support_changed();
+        }
+        *body = shaped;
+    }
+    Ok(())
+}

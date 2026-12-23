@@ -133,6 +133,8 @@ fn an_unreadable_slot_is_told_once() {
     for name in ["records.unreadable.save", "run.unreadable.save"] {
         assert!(said.contains(name), "{said}");
     }
+    // One code and one remedy: this message's own.
+    assert!(!said.contains("T0401") && !said.contains(".."), "{said}");
     drop(game);
     assert!(file(folder.path(), "run.unreadable.save").is_dir());
 }

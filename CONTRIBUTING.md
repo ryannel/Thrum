@@ -31,8 +31,8 @@ rustup run stable cargo fetch --locked
 | When | Command | What it does |
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
-| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, and the CPU tests, doc tests and script suites the branch can reach |
-| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images and the cross-target builds, in one table. Name tiers to run only those; `--continue` runs what did not pass |
+| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images, the cross-target builds and the browser's sound mix against the Mac's, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
 alone. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.
@@ -44,7 +44,8 @@ Run an unjudged tier again when the Mac is quieter.
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
 - **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
 - **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
-  [sdk_scene3d.py](scripts/sdk_scene3d.py), `python3 scripts/sdk_match_build_identity.py`,
+  [sdk_scene3d.py](scripts/sdk_scene3d.py) and [sdk_models.py](scripts/sdk_models.py) (whose props are
+  `scripts/model_props.py`), `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
 
@@ -72,20 +73,24 @@ Adding a CPU test needs no registration: write it, and `./dev quick` runs it. [P
 says how to write a good one.
 
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
+  A second target gives its reason in `Cargo.toml`, as `# Apart: <reason>`.
 - **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
 - **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
-  `./dev quick` and `./dev check` with the line to add. After merging a branch that still lists CPU tests there, run
+  `./dev quick` and `./dev check` with the command that adds it. After merging a branch that still lists CPU tests there, run
   `python3 scripts/device_tests.py tidy`.
-- **A long test** is `#[ignore = "long: <why this length>"]`, with its binary in `.config/long-tests.txt`.
+- **A long test** is `#[ignore = "long: <why this length>"]`, with its module in `.config/long-tests.txt`.
 - **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in
   `tools/xtask/src/selection.rs`, so a change there reaches it. The guard names a missing one. A new script suite needs
   no entry. `./dev selection` shows what a change selects.
+- **A changed frame graph** fails the test that holds its record, `tests/records/*.txt`, with the difference and the
+  command that rewrites the record: `THRUM_UPDATE_RECORDS=1 ./dev gpu-tests --case '<binary> <case>'`. The record's own
+  diff is what gets reviewed. State a rule, such as an option that is off adding nothing, as an assertion beside it.
 - **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
 ```sh
 ./dev cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
-  ./dev cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
+  ./dev cargo test --locked --offline --release -p v1-game --test it -- --ignored --exact exit_scene::<test>   # one long test
 ```
 
 The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves, one heavy run at a time. The

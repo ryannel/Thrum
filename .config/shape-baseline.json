@@ -163,33 +163,8 @@
       }
     },
     "test-binary": {
-      "version": 3,
+      "version": 4,
       "files": {
-        "crates/thrum-app/Cargo.toml": 2,
-        "crates/thrum-asset-gpu/Cargo.toml": 3,
-        "crates/thrum-asset/tests/dev_server_browser.rs": 1,
-        "crates/thrum-asset/tests/dev_server_wasm.rs": 1,
-        "crates/thrum-asset/tests/error_types.rs": 1,
-        "crates/thrum-cloud-model/Cargo.toml": 1,
-        "crates/thrum-clouds/Cargo.toml": 8,
-        "crates/thrum-controls/tests/error_types.rs": 1,
-        "crates/thrum-cook/Cargo.toml": 5,
-        "crates/thrum-core/Cargo.toml": 4,
-        "crates/thrum-network/Cargo.toml": 1,
-        "crates/thrum-render/Cargo.toml": 71,
-        "crates/thrum-sea-model/Cargo.toml": 1,
-        "crates/thrum-sea/Cargo.toml": 1,
-        "crates/thrum-sim2d/Cargo.toml": 1,
-        "crates/thrum-transport/Cargo.toml": 1,
-        "crates/thrum-ui/Cargo.toml": 11,
-        "crates/thrum-water-model/Cargo.toml": 1,
-        "crates/thrum-water/Cargo.toml": 4,
-        "examples/crowd-2d/Cargo.toml": 1,
-        "examples/match-proof/Cargo.toml": 1,
-        "examples/mirror/Cargo.toml": 1,
-        "examples/sim3d-run/Cargo.toml": 1,
-        "examples/v1-game/Cargo.toml": 27,
-        "examples/water/Cargo.toml": 53
       }
     },
     "test-crate-edges": {
@@ -223,7 +198,6 @@
         "examples/v1-game/tests/exit_scene_gpu.rs": 1,
         "examples/v1-game/tests/lent_products_gpu.rs": 4,
         "examples/v1-game/tests/ray_tracing/proof/cost.rs": 1,
-        "examples/v1-game/tests/ray_tracing_gpu.rs": 2,
         "examples/v1-game/tests/temporal_volume_gpu.rs": 1
       }
     },

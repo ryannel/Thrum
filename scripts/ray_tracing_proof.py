@@ -30,7 +30,7 @@ def run_test(case, *, release=False, extra_env=None):
     args = ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline"]
     if release:
         args.append("--release")
-    args.extend(["-p", "v1-game", "--features", "draw-probe", "--test", "ray_tracing_gpu",
+    args.extend(["-p", "v1-game", "--features", "draw-probe", "--test", "it",
                  "--", f"ray_tracing::{case}", "--exact", "--nocapture"])
     if release:
         args.append("--ignored")

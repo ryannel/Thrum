@@ -1,6 +1,6 @@
 //! Missing declarations add nothing; idle slots and changed requests allocate
 //! nothing in ordinary submitted frames, and their timings report actual work.
-mod support;
+use crate::support;
 
 /// A scene with no view in use composes the same main shader whether its
 /// contribution declares no view slot or declares one and leaves it idle, and

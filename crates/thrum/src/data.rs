@@ -130,6 +130,28 @@ pub trait Data: Clone + Debug + PartialEq + Send + Sync + 'static {
     /// ```
     fn update_players(&mut self, _players: crate::Players<'_>, _new_tick: bool) {}
 
+    /// The value of a resource that comes with the SDK's rule that takes it.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Data, Num};
+    /// assert!(Num::provided().is_none());
+    /// ```
+    fn provided() -> Option<Self> {
+        None
+    }
+
+    /// How a rigid body meets the collider and transform beside it. None for other values.
+    #[doc(hidden)]
+    ///
+    /// ```
+    /// use thrum::{Body2d, Data, Num};
+    /// assert!(Body2d::rigid().is_some() && Num::rigid().is_none());
+    /// ```
+    fn rigid() -> Option<&'static crate::physics::Hooks> {
+        None
+    }
+
     /// Describe a shared reference in a control function.
     #[doc(hidden)]
     ///

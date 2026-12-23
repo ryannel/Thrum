@@ -6,7 +6,16 @@ The Metal stage record loader uses the published wgpu-hal 30.0.1 crate, licensed
 The crate records upstream revision `40f4a34ebaf56f9a046231f54125ad046239d3f3`. The release archive SHA-256 is
 `b6b7fb58561a792bc237628ba0792e332de418fefe145f13b5ed8201e6d52f58`.
 The repository keeps the release with its licenses intact under `vendor/wgpu-hal-30.0.1`.
-Thrum's [stage record patch](../../vendor/wgpu-hal-patches/0001-metal-stage-records.patch) is kept beside the
-copy so it can be reviewed and reapplied independently. The pin gives passthrough stages the same reflection
-data as WGSL stages while keeping wgpu, wgpu-core, wgpu-types and Naga at their published versions.
+Thrum's changes are kept beside the copy, one patch for each, so they can be reviewed and reapplied:
+
+- [Stage records](../../vendor/wgpu-hal-patches/0001-metal-stage-records.patch) give passthrough stages the same
+  reflection data as WGSL stages.
+- [Pipeline archives](../../vendor/wgpu-hal-patches/0002-metal-pipeline-archive.patch) back wgpu's pipeline cache with
+  Metal binary archives.
+- [Compile together](../../vendor/wgpu-hal-patches/0003-metal-compile-together.patch) compiles the pipelines of one
+  preparation on worker threads. Metal runs a compile for each thread that waits for one, so sixteen shaders that take
+  3.2 s one after another take 0.5 s on an M3 Max.
+
+wgpu-core carries [a patch of its own](../../vendor/wgpu-core-patches/0001-metal-cache-header.patch). wgpu, wgpu-types and
+Naga are as published.
 Run `python3 scripts/apple_presentation.py wgpu-pin` to verify the copy against the retained crates.io release and patches.

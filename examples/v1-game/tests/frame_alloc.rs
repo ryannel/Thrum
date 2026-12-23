@@ -1,13 +1,7 @@
 //! Metal allocation measurements for the active serial and threaded frame paths.
-#![cfg(all(feature = "proving", not(target_arch = "wasm32")))]
-#![allow(
-    unsafe_code,
-    reason = "test-only counting allocator delegates every operation to System"
-)]
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::{
-    alloc::{GlobalAlloc, Layout, System},
-    cell::Cell,
     sync::{
         Arc, Mutex,
         atomic::{AtomicU64, Ordering},
@@ -17,6 +11,7 @@ use std::{
 
 use thrum_render::present::SurfaceProfile;
 use thrum_render::runtime::SurfaceOutput;
+use thrum_test_support::allocations;
 use v1_game::{GameHost, GameSetup};
 
 // Two seconds of warm frames at 60 Hz, as its sibling reports 100 render callbacks. It was 600,
@@ -24,52 +19,6 @@ use v1_game::{GameHost, GameSetup};
 // the per-frame assertion and the reported medians and maxima are the same over 120.
 const MEASURED_FRAMES: usize = 120;
 static METAL_TEST_LOCK: Mutex<()> = Mutex::new(());
-
-thread_local! {
-    static TRACK: Cell<bool> = const { Cell::new(false) };
-    static ALLOCS: Cell<u64> = const { Cell::new(0) };
-    static BYTES: Cell<u64> = const { Cell::new(0) };
-}
-
-struct CountingAllocator;
-
-#[global_allocator]
-static ALLOCATOR: CountingAllocator = CountingAllocator;
-
-fn count(size: usize) {
-    let _ = TRACK.try_with(|track| {
-        if track.get() {
-            let _ = ALLOCS.try_with(|value| value.set(value.get() + 1));
-            let _ = BYTES.try_with(|value| value.set(value.get() + size as u64));
-        }
-    });
-}
-
-// SAFETY: The allocator forwards every operation and layout unchanged to System.
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        count(layout.size());
-        // SAFETY: The layout is forwarded unchanged.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
-        count(layout.size());
-        // SAFETY: The layout is forwarded unchanged.
-        unsafe { System.alloc_zeroed(layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
-        count(new_size);
-        // SAFETY: The pointer and layout came from System; the new size is forwarded unchanged.
-        unsafe { System.realloc(ptr, layout, new_size) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: The pointer and layout came from System.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-}
 
 #[test]
 fn late_surface_submit_reports_main_thread_allocation_cost() {
@@ -118,36 +67,31 @@ fn late_surface_submit_reports_main_thread_allocation_cost() {
             view: &view,
             extent,
         };
-        let mut allocations = Vec::with_capacity(MEASURED_FRAMES);
+        let mut submit_allocations = Vec::with_capacity(MEASURED_FRAMES);
         let mut bytes = Vec::with_capacity(MEASURED_FRAMES);
         let mut advance_allocations = Vec::with_capacity(MEASURED_FRAMES);
         let mut encode_allocations = Vec::with_capacity(MEASURED_FRAMES);
         for tick in 1..=MEASURED_FRAMES as u64 + 1 {
-            ALLOCS.with(|count| count.set(0));
-            TRACK.with(|track| track.set(true));
-            let advanced = host
-                .advance(Duration::from_nanos(tick * 16_666_667))
-                .expect("admitted tick");
-            let advanced_allocs = ALLOCS.with(Cell::get);
-            ALLOCS.with(|count| count.set(0));
-            let encoded = advanced
-                .encode_scene()
-                .expect("encoded scene before drawable");
-            let encoded_allocs = ALLOCS.with(Cell::get);
-            TRACK.with(|track| track.set(false));
-            ALLOCS.with(|count| count.set(0));
-            BYTES.with(|count| count.set(0));
-            TRACK.with(|track| track.set(true));
-            let report = encoded
-                .submit(Some(&output))
-                .expect("late present submits once");
-            TRACK.with(|track| track.set(false));
+            let (advanced, advance) = allocations::count(|| {
+                host.advance(Duration::from_nanos(tick * 16_666_667))
+                    .expect("admitted tick")
+            });
+            let (encoded, encode) = allocations::count(|| {
+                advanced
+                    .encode_scene()
+                    .expect("encoded scene before drawable")
+            });
+            let (report, submit) = allocations::count(|| {
+                encoded
+                    .submit(Some(&output))
+                    .expect("late present submits once")
+            });
             assert!(report.submitted && report.surface_presented);
             if tick > 1 {
-                allocations.push(ALLOCS.with(Cell::get));
-                bytes.push(BYTES.with(Cell::get));
-                advance_allocations.push(advanced_allocs);
-                encode_allocations.push(encoded_allocs);
+                submit_allocations.push(submit.count);
+                bytes.push(submit.bytes);
+                advance_allocations.push(advance.count);
+                encode_allocations.push(encode.count);
             }
             let wait = || {
                 device
@@ -164,23 +108,17 @@ fn late_surface_submit_reports_main_thread_allocation_cost() {
                     .is_none()
             );
             wait();
-            ALLOCS.with(|count| count.set(0));
-            BYTES.with(|count| count.set(0));
-            TRACK.with(|track| track.set(true));
-            let completed = host.poll_completed();
-            TRACK.with(|track| track.set(false));
+            let (completed, publish) = allocations::count(|| host.poll_completed());
             let sample = completed
                 .expect("poll mapped timestamps")
                 .expect("completed frame");
             let timing = sample.gpu_pass_ns.as_ref().expect("valid GPU timestamps");
             let identity = timing.frame().expect("timestamp identity");
             assert_eq!(identity.submission_order, sample.submission_order);
-            let completed_allocations = ALLOCS.with(Cell::get);
-            let completed_bytes = BYTES.with(Cell::get);
             // wgpu's first mapped view grows its internal range list once.
             if tick > 1 {
                 assert_eq!(
-                    (completed_allocations, completed_bytes),
+                    (publish.count, publish.bytes),
                     (0, 0),
                     "publish timing for submission {}",
                     sample.submission_order
@@ -194,8 +132,8 @@ fn late_surface_submit_reports_main_thread_allocation_cost() {
             max(&advance_allocations),
             median(&encode_allocations),
             max(&encode_allocations),
-            median(&allocations),
-            max(&allocations),
+            median(&submit_allocations),
+            max(&submit_allocations),
             median(&bytes),
             max(&bytes),
         );
@@ -241,13 +179,12 @@ fn autonomous_world_and_render_callback_report_warm_allocations() {
             .into_threaded(origin, move || {
                 let completed = wake_count.fetch_add(1, Ordering::AcqRel) + 1;
                 if completed == 5 {
-                    ALLOCS.with(|count| count.set(0));
-                    BYTES.with(|count| count.set(0));
-                    TRACK.with(|track| track.set(true));
+                    allocations::count_from_here();
                 }
                 if completed > 5 {
-                    allocation_count.store(ALLOCS.with(Cell::get), Ordering::Release);
-                    byte_count.store(BYTES.with(Cell::get), Ordering::Release);
+                    let counted = allocations::so_far();
+                    allocation_count.store(counted.count, Ordering::Release);
+                    byte_count.store(counted.bytes, Ordering::Release);
                 }
             })
             .expect("resident world");
@@ -293,27 +230,26 @@ fn autonomous_world_and_render_callback_report_warm_allocations() {
             if let Some(delay) = target.checked_duration_since(Instant::now()) {
                 std::thread::sleep(delay);
             }
-            ALLOCS.with(|count| count.set(0));
-            BYTES.with(|count| count.set(0));
-            TRACK.with(|track| track.set(true));
-            let advanced = render
-                .advance(origin.elapsed())
-                .expect("threaded world observation");
-            let report = if advanced.can_acquire_serial() {
-                advanced
-                    .encode_scene()
-                    .expect("threaded scene recording")
-                    .submit(Some(&output))
-                    .expect("threaded scene and presentation submit")
-            } else {
-                advanced.submit(None).expect("threaded render callback")
-            };
+            let (report, counted) = allocations::count(|| {
+                let advanced = render
+                    .advance(origin.elapsed())
+                    .expect("threaded world observation");
+                let report = if advanced.can_acquire_serial() {
+                    advanced
+                        .encode_scene()
+                        .expect("threaded scene recording")
+                        .submit(Some(&output))
+                        .expect("threaded scene and presentation submit")
+                } else {
+                    advanced.submit(None).expect("threaded render callback")
+                };
+                while render.poll_completed().expect("GPU progress").is_some() {}
+                report
+            });
             submitted += usize::from(report.submitted);
-            while render.poll_completed().expect("GPU progress").is_some() {}
-            TRACK.with(|track| track.set(false));
             if submitted > 20 && report.submitted {
-                render_allocations.push(ALLOCS.with(Cell::get));
-                render_bytes.push(BYTES.with(Cell::get));
+                render_allocations.push(counted.count);
+                render_bytes.push(counted.bytes);
             }
         }
         assert_eq!(

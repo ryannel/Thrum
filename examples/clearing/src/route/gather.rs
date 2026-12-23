@@ -82,6 +82,7 @@ pub(crate) fn build(measure: bool, skinning: SkinningRequest) -> Result<Built, B
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
     })
     .with_ground(None)
+    .with_land_colour(crate::LAND)
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
     let floor = ground::shared();
     let actor = |skin: SkinnedPlacement, set, entity, path: Route| {

@@ -30,7 +30,7 @@ impl From<AtmosphereFrame> for Inputs {
             profile: frame.profile_epoch,
             aerosol: frame.aerosol.unwrap_or_default(),
             night: frame.nightglow_active(),
-            ground: frame.ground,
+            ground: frame.ground_colour(),
         }
     }
 }

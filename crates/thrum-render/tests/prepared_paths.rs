@@ -1,5 +1,5 @@
 //! Mac Metal preparation, with platform facts forced at their renderer boundary.
-mod support;
+use crate::support;
 
 use std::{io::Write, sync::atomic::AtomicBool, time::Duration};
 use thrum_render::{

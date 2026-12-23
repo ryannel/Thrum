@@ -81,8 +81,8 @@ def structure(output):
     load_before = os.getloadavg()
     result = subprocess.run(
         ["cargo", "test", "--locked", "--offline", "--release", "-p", "thrum-render",
-         "--features", "creation-counters", "--test", "ray_structure_cost_gpu", "--",
-         "--ignored", "--nocapture"],
+         "--features", "creation-counters", "--test", "it",
+         "ray_structure_cost_gpu::", "--", "--ignored", "--nocapture"],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, check=True,
         env=dict(os.environ, THRUM_REQUIRE_GPU="1"),
     )

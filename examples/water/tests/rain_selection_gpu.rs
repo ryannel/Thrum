@@ -1,6 +1,6 @@
 //! Render the optional yard and the same island with the selection off.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn selected_yard_steps_without_changing_the_default_island() {
@@ -10,7 +10,7 @@ fn selected_yard_steps_without_changing_the_default_island() {
     ) else {
         return;
     };
-    support::island::with_cooked_island("selected_yard_steps_without_changing_the_default_island", || {
+    support::island::with_cooked_island("rain_selection_gpu::selected_yard_steps_without_changing_the_default_island", || {
         use thrum_water_model::BodyKind;
         use water_scene::{island::{self, Wind}, settings::Settings};
         assert_eq!(Settings::from_query("?island=calm"), Settings::Island { wind: Wind::Calm, foam: false });

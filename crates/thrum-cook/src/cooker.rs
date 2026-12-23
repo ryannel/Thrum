@@ -280,7 +280,7 @@ struct CookPlan {
     failed: Vec<(String, String)>,
     retry: bool,
     fonts: BTreeMap<PathBuf, FontBindings>,
-    animation_families: Vec<[String; 3]>,
+    animation_families: Vec<Vec<String>>,
 }
 
 /// What the jobs of one cycle have produced so far.
@@ -323,24 +323,39 @@ struct Job {
 #[derive(Clone)]
 struct ModelJob {
     model: Arc<Model>,
-    /// Which of the model's maps to cook, or `None` for its geometry.
-    map: Option<usize>,
+    part: ModelPart,
+}
+
+/// One product of a glTF model.
+#[derive(Clone, Copy, PartialEq)]
+enum ModelPart {
+    /// Its still mesh, or everything a head cooks to.
+    Geometry,
+    /// Its skeleton or its skin.
+    Rig,
+    /// The clip at this index of [`Model::clips`].
+    Clip(usize),
+    /// The map at this index of [`Model::maps`].
+    Map(usize),
 }
 
 impl Job {
-    /// Jobs with one source and one map share a preparation.
-    fn preparation(&self) -> (&Path, Option<usize>) {
-        (
-            &self.source,
-            self.model.as_ref().and_then(|model| model.map),
-        )
+    /// Jobs with one source share a preparation, but for a model's rig and each of its maps.
+    fn preparation(&self) -> (&Path, usize) {
+        let part = self.model.as_ref().map(|model| model.part);
+        let group = match part {
+            None | Some(ModelPart::Geometry) => 0,
+            Some(ModelPart::Rig | ModelPart::Clip(_)) => 1,
+            Some(ModelPart::Map(map)) => 2 + map,
+        };
+        (&self.source, group)
     }
 
-    /// Whether this job writes a model's geometry, whose table names at least one map.
+    /// Whether this job shares a preparation with a table that names at least one of its model's maps.
     fn names_maps(&self) -> bool {
         self.model
             .as_ref()
-            .is_some_and(|job| job.map.is_none() && !job.model.maps.is_empty())
+            .is_some_and(|job| !matches!(job.part, ModelPart::Map(_)) && !job.model.maps.is_empty())
     }
 }
 
@@ -360,6 +375,7 @@ impl Round {
 enum PreparedSource {
     Animation(crate::animation::Cooked),
     Face(crate::face::Cooked),
+    Rig(crate::rig::Rig),
     Mesh(Vec<u8>),
     Texture(texture::TextureMips),
     Volume(texture::VolumeMips),
@@ -833,17 +849,25 @@ impl Cooker {
                         .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
                     report
                 });
+                let rig_notes: Vec<_> = match &prepared {
+                    Ok(PreparedSource::Rig(rig)) => rig
+                        .notes
+                        .iter()
+                        .map(|note| (models::plain_name(&jobs[0].name), note.clone()))
+                        .collect(),
+                    _ => Vec::new(),
+                };
                 let products = prepared.map(|prepared| {
                     jobs.par_iter()
                         .map(|job| self.run(job, &prepared))
                         .collect::<Vec<_>>()
                 });
-                (jobs, animation_report, products)
+                (jobs, animation_report, rig_notes, products)
             })
             .collect();
         // A source can change after hashing but before cooking. Retry even if its next stable
         // hash equals the cached hash: no new revision would otherwise trigger that job.
-        for (jobs, animation_report, outcomes) in outcomes {
+        for (jobs, animation_report, rig_notes, outcomes) in outcomes {
             let outcomes = match outcomes {
                 Ok(outcomes) => outcomes,
                 Err(error) => {
@@ -858,12 +882,17 @@ impl Cooker {
             if let Some(anim) = animation_report {
                 report.animations.push(anim);
             }
-            if let Some(ModelJob { model, map: None }) = &jobs[0].model {
+            if let Some(ModelJob {
+                model,
+                part: ModelPart::Geometry,
+            }) = &jobs[0].model
+            {
                 let notes = model.notes.iter();
                 report
                     .notes
                     .extend(notes.map(|note| (jobs[0].name.clone(), note.clone())));
             }
+            report.notes.extend(rig_notes);
             report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
             report.volume_preparations += usize::from(jobs[0].kind == ProductKind::Volume);
             for (job, outcome) in jobs.iter().zip(outcomes) {
@@ -1003,7 +1032,7 @@ impl Cooker {
                         .push((path, hash, kind, false));
                     name
                 });
-                plan.animation_families.push(family);
+                plan.animation_families.push(family.to_vec());
                 continue;
             }
             if path
@@ -1067,7 +1096,15 @@ impl Cooker {
                 false,
             ));
         }
-        for (name, paths) in sources {
+        for (name, mut paths) in sources {
+            // An image that shares a model's name is one of its maps, as `crate.png` beside
+            // `crate.gltf` is. The model publishes what it wears.
+            if paths
+                .iter()
+                .any(|(_, _, kind, _)| *kind == ProductKind::Mesh)
+            {
+                paths.retain(|(_, _, kind, _)| *kind != ProductKind::Texture);
+            }
             let [(path, hash, kind, linear)] = paths.as_slice() else {
                 let list: Vec<String> = paths
                     .iter()
@@ -1149,6 +1186,12 @@ impl Cooker {
                 {
                     self.plan_maps(&name, path, model, &files, &inputs, &mut plan.jobs);
                 }
+                if let Some(model) = &model
+                    && kind == ProductKind::Mesh
+                    && let Some(family) = self.plan_rig(&name, path, model, &inputs, &mut plan.jobs)
+                {
+                    plan.animation_families.push(family);
+                }
             }
             let profiles = if matches!(
                 kind,
@@ -1179,7 +1222,10 @@ impl Cooker {
                     key,
                     source: self.config.source.join(path),
                     inputs: inputs.clone(),
-                    model: model.clone().map(|model| ModelJob { model, map: None }),
+                    model: model.clone().map(|model| ModelJob {
+                        model,
+                        part: ModelPart::Geometry,
+                    }),
                 });
             }
         }
@@ -1377,17 +1423,22 @@ impl Cooker {
             }
             prepared
         };
-        if let Some(ModelJob { model, map }) = &job.model {
-            return match map {
-                Some(map) => import(&|path| {
+        if let Some(ModelJob { model, part }) = &job.model {
+            return match part {
+                ModelPart::Map(map) => import(&|path| {
                     let map = &model.maps[*map];
                     map.prepare(&self.config.source, path)
                         .map(PreparedSource::Texture)
                 }),
-                None if crate::face::is_source(&job.source) => {
+                ModelPart::Rig | ModelPart::Clip(_) => {
+                    import(&|path| crate::rig::cook(path, model).map(PreparedSource::Rig))
+                }
+                ModelPart::Geometry if crate::face::is_source(&job.source) => {
                     import(&|path| crate::face::cook(path, model).map(PreparedSource::Face))
                 }
-                None => import(&|path| mesh::cook(path, model).map(PreparedSource::Mesh)),
+                ModelPart::Geometry => {
+                    import(&|path| mesh::cook(path, model).map(PreparedSource::Mesh))
+                }
             };
         }
         match job.kind {
@@ -1498,6 +1549,17 @@ impl Cooker {
         let bytes = match prepared {
             PreparedSource::Animation(animation) => animation.product(job.kind),
             PreparedSource::Face(face) => face.product(job.kind),
+            PreparedSource::Rig(rig) => match (&job.model, job.kind) {
+                (
+                    Some(ModelJob {
+                        part: ModelPart::Clip(clip),
+                        ..
+                    }),
+                    _,
+                ) => &rig.clips[*clip],
+                (_, ProductKind::Skeleton) => &rig.skeleton,
+                _ => &rig.skin,
+            },
             PreparedSource::Mesh(bytes)
             | PreparedSource::Font(bytes)
             | PreparedSource::Audio(bytes) => bytes.as_slice(),
@@ -1544,7 +1606,7 @@ impl Cooker {
 }
 
 fn retain_animation_families(
-    families: &[[String; 3]],
+    families: &[Vec<String>],
     products: &mut Products,
     failed: &mut Vec<(String, String)>,
 ) {

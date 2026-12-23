@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use thrum_asset::animation::{SkinVertex, SkinnedProduct};
 
-use crate::draw::model::Look;
 use crate::staging::{Bytes, Records, StagingPlan};
 
 pub(crate) struct Resident {
@@ -98,12 +97,12 @@ impl Resident {
             locomotion,
         })
     }
-    /// The vertices a placement draws: a model wearing its own materials may use texture
-    /// coordinates that textures named by a caller do not.
-    pub(crate) fn vertices(&self, look: &Look) -> &wgpu::Buffer {
-        match look {
-            Look::Model(_) => self.material_vertices.as_ref().unwrap_or(&self.vertices),
-            Look::Named(_) => &self.vertices,
+    /// The vertices a draw reads: a model wearing its `own` materials may use texture coordinates
+    /// that textures named by a caller do not.
+    pub(crate) fn vertices_for(&self, own: bool) -> &wgpu::Buffer {
+        match &self.material_vertices {
+            Some(vertices) if own => vertices,
+            _ => &self.vertices,
         }
     }
 }

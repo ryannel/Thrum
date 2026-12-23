@@ -88,6 +88,10 @@ impl TestGame {
     /// Keep this screen's local settings in a file, and take up what it holds.
     pub(crate) fn use_settings(&mut self, file: KeptFile) -> Result {
         self.settings_storage.file = file;
+        if self.local_settings.is_empty() {
+            // The file belongs to a build that has some. This one neither reads nor writes it.
+            return Ok(());
+        }
         let held = self.settings_storage.read();
         self.restore_settings(held)
     }
@@ -121,16 +125,16 @@ impl TestGame {
                     if let Err(error) =
                         setting.restore(&mut self.screen, field, &panel, &key, value)
                     {
-                        unread.push(error.to_string());
+                        unread.push(error.why());
                     }
                 }
             }
-            Err(error) => unread.push(error.to_string()),
+            Err(error) => unread.push(error.why()),
         }
         if !unread.is_empty() {
             let kept = self.settings_storage.file.keep_aside();
             self.storage.notices.push(format!(
-                "T0315: settings: this game cannot read what is kept, so it uses its defaults there: {}. What was kept is now in {kept}.",
+                "T0315: settings: this game cannot read what is kept, so it uses its defaults there: {}. It is kept as {kept} when the settings are next written.",
                 unread.join("; ")
             ));
         }
