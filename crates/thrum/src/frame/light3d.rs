@@ -369,8 +369,12 @@ fn shown(
             let mut unit = [0; 3];
             unit[axis] = 1;
             let [x, y, z] = unit;
-            // In this order a size that is not a number becomes the least one.
-            let half = size[axis].max(BODY[0]).min(BODY[1]) / 2.0;
+            let [least, most] = BODY;
+            let half = if size[axis].is_nan() {
+                least
+            } else {
+                size[axis].clamp(least, most)
+            } / 2.0;
             pose.rotation
                 .rotate(crate::vec3(x, y, z))
                 .f32()

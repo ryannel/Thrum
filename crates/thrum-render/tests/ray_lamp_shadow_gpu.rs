@@ -207,18 +207,24 @@ mod metal {
             ..lamp(at, 5.0, [500.0; 3])
         }];
         let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(1.9, 0.0, 1.0)];
-        let mut seen = |shadows| {
+        let mut seen = |shadows: bool, drawn: bool| {
             scene.lamp_shadows = shadows;
+            if !drawn {
+                scene.instances[2].deactivate();
+            }
             let (prepared, target) =
                 fixture::prepare(device, caps, queue, &scene, fixture::sun(Vec3::Y, 0.0));
             let pixels = support::submit_bytes(device, queue, &prepared, &target);
             [behind, beyond_the_end].map(|point| fixture::sample(&scene.view, &pixels, point)[0])
         };
-        let ([dark, lit], [through, open]) = (seen(true), seen(false));
-        println!(
-            "long lamp: behind the wall {dark}, past its end {lit}, unshadowed {through} {open}"
-        );
+        let ([through, _], [dark, lit]) = (seen(false, true), seen(true, true));
+        let [_, without_tube] = seen(true, false);
+        println!("long lamp: behind the wall {dark}, unshadowed {through}");
+        println!("long lamp: past its end {lit}, with no tube drawn {without_tube}");
         assert!(dark <= 2 && through > 20, "{dark} of {through}");
-        assert!(lit.abs_diff(open) <= 1 && open > 12, "{lit} of {open}");
+        assert!(
+            lit.abs_diff(without_tube) <= 1 && lit > 20,
+            "{lit} of {without_tube}"
+        );
     }
 }
