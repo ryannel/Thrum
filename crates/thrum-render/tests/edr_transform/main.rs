@@ -259,6 +259,85 @@ fn metal_undithered_sdr_attachment_keeps_ordered_core_codes() {
             assert_half_matches(actual, expected[channel], input, 2.0);
         }
     }
+    check_standard_response(&attachment);
+}
+
+/// The standard response through both production entry points: a grey ramp never turns, middle
+/// grey and a sunlit white land on their codes, headroom moves the shoulder and nothing below
+/// it, and saturated light stays in range.
+fn check_standard_response(attachment: &display_attachment::DisplayAttachment<'_>) {
+    const GREY: f64 = 0.119_366_207;
+    const STANDARD: u32 = 3;
+    let stops: Vec<f64> = (-96..=160).map(|step| f64::from(step) / 8.0).collect();
+    // The meter's gain keeps the ramp inside binary16.
+    let gain = 2.0_f32.powi(-7);
+    let texels = |chroma: [f64; 3]| -> Vec<[u16; 3]> {
+        stops
+            .iter()
+            .map(|stop| {
+                chroma.map(|c| f16::from_f64(c * GREY * stop.exp2() * f64::from(gain)).to_bits())
+            })
+            .collect()
+    };
+    let words = [gain.to_bits(), 1.0_f32.to_bits(), 0, 0, 0, 0, 0, STANDARD];
+    let grey = texels([1.0; 3]);
+    let codes = attachment.draw(&grey, words, None);
+    let codes: Vec<u8> = codes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|pixel| pixel[0])
+        .collect();
+    assert!(codes.is_sorted(), "{codes:?}");
+    let code_at = |stop: f64| {
+        let index = stops
+            .iter()
+            .position(|&at| at >= stop)
+            .expect("inside the ramp");
+        codes[index]
+    };
+    assert!(code_at(0.0).abs_diff(118) <= 1, "grey {}", code_at(0.0));
+    let white = attachment.draw(
+        &[[f16::from_f64(0.8 / 0.18 * GREY * f64::from(gain)).to_bits(); 3]],
+        words,
+        None,
+    )[0];
+    assert!((230..=238).contains(&white), "sunlit white {white}");
+    assert!(code_at(6.0) < code_at(12.0) && code_at(12.0) < code_at(18.0));
+
+    let float = |texels: &[[u16; 3]], headroom: f32| -> Vec<[f32; 3]> {
+        bytemuck::cast_slice::<_, [u16; 4]>(&attachment.draw(texels, words, Some(headroom)))
+            .iter()
+            .map(|&[r, g, b, _]| [r, g, b].map(|word| f16::from_bits(word).to_f32()))
+            .collect()
+    };
+    let unity = float(&grey, 1.0);
+    for headroom in HEADROOM {
+        let ramp = float(&grey, headroom);
+        assert!(ramp.is_sorted_by(|a, b| a[0] <= b[0]), "H={headroom}");
+        assert!(ramp[ramp.len() - 1][0] > 0.98 * headroom);
+        for ((at, value), unity) in stops.iter().zip(&ramp).zip(&unity) {
+            assert!(value[0] <= headroom);
+            if *at <= 1.4 {
+                assert_eq!(value, unity, "H={headroom} moves {at} stops");
+            }
+        }
+    }
+    for (value, &code) in unity.iter().zip(&codes) {
+        assert!(srgb_code(f64::from(value[0])).abs_diff(code) <= 1);
+    }
+    for chroma in &CHROMA[1..] {
+        for headroom in [1.0, 4.0] {
+            for value in float(&texels(chroma.map(f64::from)), headroom) {
+                assert!(
+                    value
+                        .iter()
+                        .all(|channel| (0.0..=headroom).contains(channel)),
+                    "{chroma:?} H={headroom}: {value:?}"
+                );
+            }
+        }
+    }
 }
 
 #[expect(

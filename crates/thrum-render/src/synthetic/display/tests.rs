@@ -114,6 +114,7 @@ fn overlay_uses_only_its_selector_bits_and_off_keeps_every_policy_byte() {
             SdrToneMap::Reinhard,
             SdrToneMap::NeutralHighlights,
             SdrToneMap::Filmic,
+            SdrToneMap::Standard,
         ] {
             let toned = view.with_sdr_tone_map(tone_map);
             let off = toned.with_display_overlay(DisplayOverlay::Off);

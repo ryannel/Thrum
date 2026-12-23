@@ -339,6 +339,7 @@ fn gpu_exposure_zones_band_exposed_luminance_for_every_tone_map_and_gain() {
                 SdrToneMap::Reinhard,
                 SdrToneMap::NeutralHighlights,
                 SdrToneMap::Filmic,
+                SdrToneMap::Standard,
             ] {
                 words[7] = display_selectors(tone_map, DisplayOverlay::ExposureZones);
                 queue.write_buffer(&sample, 0, words.map(u32::to_le_bytes).as_flattened());
