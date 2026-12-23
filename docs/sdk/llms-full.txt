@@ -7592,11 +7592,12 @@ fn sparks(mut audio: Audio<'_>) {
 ## Give a thing its own sound
 
 A `Sound` on an entity loops while the entity exists and is enabled, and follows it as it moves. It waits
-while the game is paused. That is for 2D scenes, where the entity has a `Transform2d`. In a 3D scene a
-`Sound` is not placed yet: it is heard at its full volume from anywhere, and `radius` does nothing.
-`Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
+while the game is paused. `Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
 each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
 `pitch` and `off` take the place of the sound's own for this picture.
+
+**This places a sound in 2D scenes only**, by the entity's `Transform2d`. On an entity with a `Transform3d`
+a `Sound` is heard at its full volume from anywhere, and `radius` does nothing.
 
 ```rust
 use thrum::prelude::*;
