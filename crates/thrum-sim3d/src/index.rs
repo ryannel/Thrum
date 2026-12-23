@@ -276,6 +276,74 @@ impl ColliderIndex {
         Ok(counts)
     }
 
+    /// Colliders in ascending slot order.
+    #[must_use]
+    pub fn colliders(&self) -> &[Collider] {
+        &self.colliders
+    }
+
+    /// Give every collider within a gap of the query shape, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the query shape is invalid.
+    pub fn each_near(
+        &self,
+        shape: Shape,
+        gap: Number,
+        mut found: impl FnMut(u32),
+    ) -> Result<(), QueryError> {
+        shape.validate()?;
+        self.visit(Bounds::shape(shape).widen(gap), &[], |collider| {
+            if pair(shape, collider.shape).gap <= gap {
+                found(collider.slot);
+            }
+        });
+        Ok(())
+    }
+
+    /// Give every ray hit, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the start or motion is invalid.
+    pub fn each_ray(
+        &self,
+        start: Vector3,
+        motion: Vector3,
+        mut hit: impl FnMut(u32, RayHit),
+    ) -> Result<(), QueryError> {
+        validate_ray(start, motion)?;
+        let bounds = Bounds::point(start).union(Bounds::point(start + motion));
+        self.visit(bounds, &[], |collider| {
+            if let Some(found) = ray_validated(start, motion, collider.shape) {
+                hit(collider.slot, found);
+            }
+        });
+        Ok(())
+    }
+
+    /// Give every hit of a sweep to the contact tolerance, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the moving shape or motion is invalid.
+    pub fn each_sweep(
+        &self,
+        shape: Shape,
+        motion: Vector3,
+        mut hit: impl FnMut(u32, SweepHit),
+    ) -> Result<(), QueryError> {
+        let gap = SweepGap::Tolerance;
+        shape.validate()?;
+        validate_motions(shape, motion, None, gap)?;
+        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
+        self.visit(bounds, &[], |collider| {
+            if let Some(found) = sweep_validated(shape, motion, collider.shape, Vector3::ZERO, gap)
+            {
+                hit(collider.slot, found);
+            }
+        });
+        Ok(())
+    }
+
     pub(crate) fn visit(
         &self,
         bounds: Bounds,

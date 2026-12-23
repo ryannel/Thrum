@@ -486,16 +486,26 @@ impl Game {
         let visible = scenes.iter().any(|scene| {
             scene.camera.is_some() || scene.camera3d.is_some() || !scene.frames.is_empty()
         });
+        // A game of 2D scenes keeps the columns, and so the saves and recordings, it had.
+        let deep = scenes.iter().any(|scene| scene.camera3d.is_some());
+        let models = deep.then(|| {
+            [
+                Column::of::<crate::Transform3d>(),
+                Column::of::<crate::Model>(),
+            ]
+        });
         if visible {
             for column in [
                 Column::of::<crate::Transform2d>(),
                 Column::of::<crate::Shape2d>(),
-                Column::of::<crate::Transform3d>(),
-                Column::of::<crate::Model>(),
+            ]
+            .into_iter()
+            .chain(models.iter().flatten().copied())
+            .chain([
                 Column::of::<crate::Sprite>(),
                 Column::of::<crate::Sound>(),
                 Column::of::<crate::Light2d>(),
-            ] {
+            ]) {
                 if !columns
                     .iter()
                     .any(|registered| registered.key == column.key)
@@ -574,7 +584,12 @@ impl Game {
             library_set,
         )?;
         if visible {
-            register_picture_columns(&mut registry, frame_columns)?;
+            register_picture_columns(
+                &mut registry,
+                frame_columns
+                    .into_iter()
+                    .chain(models.into_iter().flatten()),
+            )?;
         }
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
             WorldEpoch(0),
@@ -869,8 +884,6 @@ fn register_picture_columns(
     (pose.publish)(registry, true)?;
     let mut selected = vec![pose.key];
     for column in frame_columns.into_iter().chain([
-        Column::of::<crate::Transform3d>(),
-        Column::of::<crate::Model>(),
         Column::of::<crate::Shape2d>(),
         Column::of::<crate::Sprite>(),
         Column::of::<crate::Sound>(),
@@ -1247,6 +1260,24 @@ impl TestGame {
         )
     }
 
+    /// Read the fixed 3D collision and marks of the committed scene.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const GROUND: Layer = Layer::new("ground");
+    /// let game = Game::new("Field")
+    ///     .scene(|scene: &mut Scene| { scene.ground(Ground::flat().on(GROUND)); })
+    ///     .test().unwrap();
+    /// assert_eq!(game.level3d().ground_height(3, 4), Some(Num::ZERO));
+    /// ```
+    pub fn level3d(&self) -> crate::Level3d<'_> {
+        let state = &self.authority.state;
+        state.level3d.view(
+            None,
+            crate::Num::ratio(1, u64::from(self.authority.program.rate())),
+        )
+    }
+
     /// Count the fixed collision builds during this test run.
     ///
     /// ```
@@ -1255,7 +1286,7 @@ impl TestGame {
     /// assert_eq!(game.level_builds(), 0);
     /// ```
     pub fn level_builds(&self) -> u64 {
-        self.candidate.level_cache.builds()
+        self.candidate.level_cache.builds() + self.candidate.level3d_cache.builds()
     }
 
     /// Read a record from the same immutable content a rule sees.
@@ -1343,8 +1374,7 @@ impl TestGame {
         #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
         self.finish_offscreen_tick()?;
         self.candidate
-            .level_cache
-            .discard_before(self.history.oldest_tick());
+            .discard_levels_before(self.history.oldest_tick());
         #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
@@ -1637,8 +1667,7 @@ impl TestGame {
     /// ```
     pub fn replay_next(&mut self) -> Result<bool> {
         self.candidate
-            .level_cache
-            .discard_before(self.history.oldest_tick());
+            .discard_levels_before(self.history.oldest_tick());
         let stepped =
             self.history
                 .replay_next(&mut self.runtime, &mut self.authority, &mut self.candidate);
@@ -1658,8 +1687,7 @@ impl TestGame {
     // sample the screen, read the local save slot, or re-admit commands.
     fn step_admitted(&mut self, input: &TickInputs) -> Result {
         self.candidate
-            .level_cache
-            .discard_before(self.history.oldest_tick());
+            .discard_levels_before(self.history.oldest_tick());
         let result = self.history.step(
             &mut self.runtime,
             &mut self.authority,
@@ -1839,6 +1867,7 @@ impl TestGame {
     /// Only if an internal space update panicked while holding its lock.
     pub fn space_index_builds(&self) -> u64 {
         self.candidate.space.lock().expect("test space").builds()
+            + self.candidate.space3d.lock().expect("test space").builds()
     }
 
     /// Count builds of one layer's spatial grid during this test.
@@ -1857,6 +1886,12 @@ impl TestGame {
             .lock()
             .expect("test space")
             .layer_builds(layer)
+            + self
+                .candidate
+                .space3d
+                .lock()
+                .expect("test space")
+                .layer_builds(layer)
     }
 
     #[doc = harness_example!("Digest the committed world and its resources.", "let start = game.digest();", "game.set_resource(Score(2)).unwrap();", "assert_ne!(game.digest(), start);")]

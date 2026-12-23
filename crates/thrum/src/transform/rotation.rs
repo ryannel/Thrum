@@ -165,8 +165,8 @@ impl Rot3 {
                 vec3(Num(rotated.x), point.y, Num(rotated.y))
             }
             Orientation::Tilt(quaternion) => {
-                let double = cross(quaternion.vector, point) * 2;
-                point + double * quaternion.real + cross(quaternion.vector, double)
+                let double = quaternion.vector.cross(point) * 2;
+                point + double * quaternion.real + quaternion.vector.cross(double)
             }
         }
     }
@@ -206,7 +206,7 @@ impl Rot3 {
         ))
     }
 
-    pub(super) fn inverse(self) -> Self {
+    pub(crate) fn inverse(self) -> Self {
         match self.0 {
             Orientation::Yaw(angle) => Self::about_y(angle.inverse()),
             Orientation::Tilt(q) => Self(Orientation::Tilt(Quaternion {
@@ -248,7 +248,7 @@ impl Quaternion {
         Self {
             vector: local.vector * self.real
                 + self.vector * local.real
-                + cross(self.vector, local.vector),
+                + self.vector.cross(local.vector),
             real: self.real * local.real - self.vector.dot(local.vector),
         }
         .normalized()
@@ -269,14 +269,6 @@ fn signed_turn(angle: Angle) -> Num {
     } else {
         angle.0
     }
-}
-
-fn cross(a: Vec3, b: Vec3) -> Vec3 {
-    vec3(
-        a.y * b.z - a.z * b.y,
-        a.z * b.x - a.x * b.z,
-        a.x * b.y - a.y * b.x,
-    )
 }
 
 #[cfg(test)]

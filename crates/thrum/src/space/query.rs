@@ -98,8 +98,8 @@ layers!(b, c, d, e, f, g, h);
 
 #[derive(Default)]
 pub(crate) struct Filter {
-    pub(super) layers: Option<Layers>,
-    pub(super) except: Option<Entity>,
+    pub(crate) layers: Option<Layers>,
+    pub(crate) except: Option<Entity>,
 }
 
 impl Filter {

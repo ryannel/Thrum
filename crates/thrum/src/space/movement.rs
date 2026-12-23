@@ -273,7 +273,7 @@ pub struct Moved2d {
     /// fn end(moved: &thrum::Moved2d) -> Vec2 { moved.position }
     /// ```
     pub position: Vec2,
-    pub(super) path: Path,
+    pub(crate) path: Path,
     hits: SmallVec<[Hit; 4]>,
     rest: SmallVec<[Hit; 4]>,
     normals: SmallVec<[Vec2; 4]>,

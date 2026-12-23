@@ -288,6 +288,7 @@ pub(crate) enum Parameter {
     Family,
     Keep,
     Space,
+    Space3d,
     Input(String, crate::input::frame::Map, bool),
     Character(String, Column, bool),
     CharacterIdentity(String),
@@ -311,6 +312,7 @@ impl Parameter {
             Self::Family => "Family",
             Self::Keep => "Keep",
             Self::Space => "Space2d",
+            Self::Space3d => "Space3d",
             #[cfg(feature = "multiplayer")]
             Self::ConfirmedOnly(name) => name,
         }
@@ -369,14 +371,18 @@ impl Signature {
             || crate::entity::contains_entities(self)
     }
 
-    pub(crate) fn writes_transform2d(&self) -> bool {
-        let key = Column::of::<Transform2d>().key;
+    /// Whether a rule moves things, so that the paths it gives them are kept.
+    pub(crate) fn writes_transforms(&self) -> bool {
+        let keys = [
+            Column::of::<Transform2d>().key,
+            Column::of::<Transform3d>().key,
+        ];
         self.0.iter().any(|parameter| match parameter {
             Parameter::Query(_, projection) => projection
                 .access
                 .iter()
-                .any(|access| access.write && access.column.key == key),
-            Parameter::Character(_, column, write) => *write && column.key == key,
+                .any(|access| access.write && keys.contains(&access.column.key)),
+            Parameter::Character(_, column, write) => *write && keys.contains(&column.key),
             _ => false,
         })
     }
@@ -387,11 +393,18 @@ impl Signature {
             .any(|parameter| matches!(parameter, Parameter::Space))
     }
 
+    pub(crate) fn uses_space3d(&self) -> bool {
+        self.0
+            .iter()
+            .any(|parameter| matches!(parameter, Parameter::Space3d))
+            || crate::level3d::edits(self)
+    }
+
     pub(crate) fn needs_entities(&self) -> bool {
         self.0.iter().any(|parameter| {
             matches!(
                 parameter,
-                Parameter::Query(..) | Parameter::Family | Parameter::Space
+                Parameter::Query(..) | Parameter::Family | Parameter::Space | Parameter::Space3d
             )
         }) || crate::level::edits(self)
             || crate::entity::contains_entities(self)
@@ -530,6 +543,10 @@ impl Signature {
                     insert(Column::of::<Transform2d>(), false);
                     insert(Column::of::<Transform3d>(), false);
                 }
+                Parameter::Space3d => {
+                    insert(Column::of::<crate::Collider3d>(), false);
+                    insert(Column::of::<Transform3d>(), false);
+                }
                 Parameter::Character(_, column, write) => insert(*column, *write),
                 Parameter::Random(_)
                 | Parameter::Keep
@@ -572,6 +589,7 @@ impl Signature {
                 },
                 Parameter::Family
                 | Parameter::Space
+                | Parameter::Space3d
                 | Parameter::Keep
                 | Parameter::ConfirmedOnly(_)
                 | Parameter::SpawnIdentity(_)

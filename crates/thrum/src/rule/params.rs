@@ -352,15 +352,14 @@ unsafe impl<T: crate::data::WritableComponent> Param for &mut T {
     }
     fn item<'t>(state: &'t mut Self::State, _: &ReadContext<'_>) -> Self::Item<'t> {
         let (entity, _, value) = state.as_mut().expect("prepared control component");
-        if TypeId::of::<T>() == TypeId::of::<crate::Transform2d>() {
+        if crate::space::path::tracks::<T>() {
             crate::space::path::lend(value, *entity);
         }
         value
     }
     fn journal(state: &mut Self::State, context: &mut Context<'_, '_>) -> Result {
         if let Some((entity, _, value)) = state.as_ref()
-            && (context.candidate.state.space_cell.is_some()
-                || context.candidate.state.presentation)
+            && context.candidate.tracks_paths()
         {
             crate::space::path::submit(value, *entity, context.candidate);
         }

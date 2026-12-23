@@ -166,6 +166,65 @@ impl FixedLevel {
         Ok(counts)
     }
 
+    /// Give every primitive within a gap of the query shape, in the level's fixed order.
+    ///
+    /// # Errors
+    /// Reports an invalid query shape.
+    pub fn each_near(
+        &self,
+        shape: Shape,
+        gap: Number,
+        layers: u64,
+        mut found: impl FnMut(PrimitiveId),
+    ) -> Result<(), QueryError> {
+        shape.validate()?;
+        self.visit(Bounds::shape(shape).widen(gap), layers, |id, struck| {
+            if pair(shape, struck).gap <= gap {
+                found(id);
+            }
+        });
+        Ok(())
+    }
+
+    /// Give every ray hit, in the level's fixed order.
+    ///
+    /// # Errors
+    /// Reports an invalid ray start or motion.
+    pub fn each_ray(
+        &self,
+        start: Vector3,
+        motion: Vector3,
+        layers: u64,
+        hit: impl FnMut(FixedHit<RayHit>),
+    ) -> Result<(), QueryError> {
+        validate_ray(start, motion)?;
+        self.cast_ray(start, motion, layers, hit);
+        Ok(())
+    }
+
+    /// Give every hit of a sweep to the contact tolerance, in the level's fixed order.
+    ///
+    /// # Errors
+    /// Reports an invalid mover or motion.
+    pub fn each_sweep(
+        &self,
+        shape: Shape,
+        motion: Vector3,
+        layers: u64,
+        mut hit: impl FnMut(FixedHit<SweepHit>),
+    ) -> Result<(), QueryError> {
+        let gap = SweepGap::Tolerance;
+        shape.validate()?;
+        validate_motions(shape, motion, None, gap)?;
+        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
+        self.visit(bounds, layers, |id, struck| {
+            if let Some(found) = sweep_validated(shape, motion, struck, Vector3::ZERO, gap) {
+                hit(FixedHit { id, hit: found });
+            }
+        });
+        Ok(())
+    }
+
     /// Height of the first hit of a vertical ray from the top domain face to
     /// the bottom domain face, or no height if the selected layers miss.
     ///

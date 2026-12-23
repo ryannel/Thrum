@@ -1,0 +1,237 @@
+//! The solid part of a 3D scene: what rules add to it, what it answers and how it is kept.
+
+use thrum::{TestGame, prelude::*};
+
+const GROUND: Layer = Layer::new("ground");
+const ROCKS: Layer = Layer::new("rocks");
+const START: Mark = Mark::new("start");
+const CAMP: Mark = Mark::new("camp");
+
+/// A 4 by 4 field of 2 m cells that rises 1 m a cell towards +x, with a spike in its middle.
+fn hill() -> Terrain {
+    Terrain::from_heights(
+        (0..5)
+            .map(|row| (0..5).map(move |column| if (row, column) == (2, 2) { 5 } else { column })),
+        2,
+    )
+}
+
+fn furnish(mut level: LevelMut3d<'_>) {
+    level.load(&hill(), GROUND);
+    let post = Model::cylinder(1, 2);
+    level.add(post, Transform3d::at(20, 1, 0), ROCKS);
+    level.place(Model::cuboid(1, 1, 1), Transform3d::at(24, 1, 0));
+    level.add_box(vec3(28, 1, 0), vec3(2, 2, 2), ROCKS);
+    level.set_mark(START, vec3(1, 2, 3));
+    level.set_mark(CAMP, vec3(4, 0, 0));
+    level.set_mark(CAMP, vec3(-4, 0, 0));
+}
+
+fn field() -> Result<TestGame> {
+    Game::new("Field")
+        .scene(|scene: &mut Scene| scene.on_enter(furnish))
+        .test()
+}
+
+#[test]
+fn a_level_answers_for_terrain_models_boxes_and_marks() -> Result {
+    let game = field()?;
+    let level = game.level3d();
+    assert_eq!(level.piece_count(), 4);
+    // The field is centred on the origin, and its corners have the heights it was given.
+    assert_eq!(level.ground_height(-4, -4), Some(num(0.0)));
+    assert_eq!(level.ground_height(4, 4), Some(num(4.0)));
+    assert_eq!(level.ground_height(0, 0), Some(num(5.0)));
+    assert_eq!(level.ground_height(1, 4), Some(num(2.5)));
+    assert_eq!(level.ground_height(12, 0), None);
+    assert_eq!(level.ground_height(28, 0), Some(num(2.0)));
+
+    // A round post is round: the corner of its box is open, and its side is not.
+    assert_eq!(level.solid_at(vec3(20.7, 1, 0.6)), Some(ROCKS));
+    assert_eq!(level.solid_at(vec3(20.8, 1, 0.8)), None);
+    let side = level
+        .ray(vec3(15, 1, 0), vec3(25, 1, 0))
+        .first_hit()
+        .unwrap();
+    assert!((side.point.x - 19).abs() < 0.03, "{side:?}");
+    // What is only placed is not there to be met.
+    assert_eq!(level.solid_at(vec3(24, 1, 0)), None);
+
+    let ball = Collider3d::sphere(0.5);
+    let met = level.touching(vec3(27, 1, 0), &ball);
+    assert_eq!((met.iter().count(), met.first().unwrap().layer), (1, ROCKS));
+    assert!(!level.touching(vec3(27, 1, 0), &ball).on(GROUND).any());
+    assert!(level.standing(vec3(28, 2, 0), &ball.standing()));
+    assert!(!level.standing(vec3(28, 2.5, 0), &ball.standing()));
+
+    assert_eq!(level.mark(START), vec3(1, 2, 3));
+    assert_eq!(
+        level.marks(CAMP).collect::<Vec<_>>(),
+        [vec3(4, 0, 0), vec3(-4, 0, 0)]
+    );
+    let bounds = level.bounds();
+    assert_eq!(
+        (bounds.min.x, bounds.max.x, bounds.max.y),
+        (num(-4.0), num(29.0), num(5.0))
+    );
+    Ok(())
+}
+
+#[derive(Resource, Default)]
+struct Gate(Option<LevelPiece>, u32);
+
+/// Put a wall up on the second tick and take it down on the fourth.
+fn work(mut level: LevelMut3d<'_>, mut gate: ResMut<'_, Gate>) {
+    gate.1 += 1;
+    if gate.1 == 2 {
+        gate.0 = Some(level.add_box(vec3(0, 1, 0), vec3(1, 2, 4), ROCKS));
+        level.set_mark(START, vec3(9, 0, 0));
+    } else if gate.1 == 4 {
+        let wall = gate.0.take().expect("the wall of tick 2");
+        assert!(level.remove(wall));
+        assert!(!level.remove(wall));
+    }
+}
+
+fn raise(mut level: LevelMut3d<'_>) {
+    level.load(&hill(), GROUND);
+}
+
+fn gated() -> Game {
+    Game::new("Gate")
+        .add(thrum::RulesModule::declared(
+            module_path!(),
+            "crate::level3d",
+            Some("gate rules"),
+            None,
+            (None, None, "it", None),
+        ))
+        .resource(Gate::default())
+        .scene(|scene: &mut Scene| {
+            scene.ground(Ground::flat().on(GROUND));
+            scene.on_enter(raise);
+            scene.rules(work);
+        })
+}
+
+fn open(game: &TestGame) -> bool {
+    let level = game.level3d();
+    level
+        .ray(vec3(-5, 1, 0), vec3(5, 1, 0))
+        .on(ROCKS)
+        .first_hit()
+        .is_none()
+}
+
+#[test]
+fn a_level_edit_is_state_that_rewinds_records_and_replays() -> Result {
+    let mut game = gated().test()?;
+    game.start_recording()?;
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        game.step()?;
+        seen.push((
+            open(&game),
+            game.level3d().marks(START).count(),
+            game.digest(),
+        ));
+    }
+    let shut: Vec<_> = seen.iter().map(|tick| (tick.0, tick.1)).collect();
+    assert_eq!(
+        shut,
+        [(true, 0), (false, 1), (false, 1), (true, 1), (true, 1)]
+    );
+    assert_eq!(game.level3d().ground_height(20, 3), Some(Num::ZERO));
+    let run = game.finish_recording().expect("recording");
+
+    game.rewind(3)?;
+    assert_eq!((open(&game), game.digest()), (false, seen[1].2));
+    game.step_ticks(3)?;
+    assert_eq!((open(&game), game.digest()), (true, seen[4].2));
+
+    let place = thrum_test_support::Scratch::new("level3d-recording");
+    let path = place.join("gate.run");
+    run.write(&path)?;
+    assert_eq!(gated().play_recording(&path)?.digest(), seen[4].2);
+    Ok(())
+}
+
+/// A recording begun later starts from an image, which holds the terrain, the wall and the mark.
+#[test]
+fn a_recording_begun_with_the_wall_up_carries_the_level() -> Result {
+    let mut game = gated().test()?;
+    game.step_ticks(3)?;
+    game.start_recording()?;
+    game.step_ticks(3)?;
+    let run = game.finish_recording().expect("recording");
+    assert!(run.starts_from_image());
+    let place = thrum_test_support::Scratch::new("level3d-image");
+    let path = place.join("gate.run");
+    run.write(&path)?;
+    let replayed = gated().play_recording(&path)?;
+    assert_eq!((open(&replayed), replayed.digest()), (true, game.digest()));
+    let level = replayed.level3d();
+    assert_eq!(level.ground_height(0, 0), Some(num(5.0)));
+    assert_eq!(level.mark(START), vec3(9, 0, 0));
+    Ok(())
+}
+
+#[test]
+fn an_edit_that_cannot_be_kept_is_refused_whole() -> Result {
+    type Edit = fn(&mut LevelMut3d<'_>);
+    let cases: [(&str, &str, Edit); 7] = [
+        ("T0607", "all 4 piece slots", |level| {
+            for x in 0..5 {
+                level.add_box(vec3(x * 2, 0, 0), vec3(1, 1, 1), ROCKS);
+            }
+        }),
+        ("T0609", "size", |level| {
+            level.add_box(Vec3::ZERO, vec3(1, -1, 1), ROCKS);
+        }),
+        ("T0609", "center", |level| {
+            level.add_box(vec3(40_000, 0, 0), vec3(1, 1, 1), ROCKS);
+        }),
+        ("T0609", "model: every size", |level| {
+            level.add(Model::sphere(-1), Transform3d::ORIGIN, ROCKS);
+        }),
+        ("T0609", "the scale", |level| {
+            level.add(Model::sphere(1), Transform3d::ORIGIN.scaled(0), ROCKS);
+        }),
+        ("T0609", "row 1 has 2 where row 0 has 3", |level| {
+            level.load(
+                &Terrain::from_heights([vec![0, 0, 0], vec![0, 0]], 1),
+                GROUND,
+            );
+        }),
+        ("T0609", "cell", |level| {
+            level.load(&Terrain::from_heights([[0, 0], [0, 0]], 0), GROUND);
+        }),
+    ];
+    for (code, words, edit) in cases {
+        let mut game = Game::new("Refused")
+            .scene(move |scene: &mut Scene| {
+                scene.level_shapes(4);
+                scene.rules(move |mut level: LevelMut3d<'_>| edit(&mut level));
+            })
+            .test()?;
+        let before = game.digest();
+        let error = game.step().unwrap_err();
+        assert_eq!(error.code(), code, "{words}: {error}");
+        assert!(error.to_string().contains(words), "{words}: {error}");
+        assert_eq!((game.digest(), game.level3d().piece_count()), (before, 0));
+    }
+    let mut game = field()?;
+    for (mark, found) in [(CAMP, 2), (Mark::new("nowhere"), 0)] {
+        let error = game
+            .run(move |level: Level3d<'_>| level.mark(mark))
+            .unwrap_err();
+        assert_eq!(error.code(), "T0608");
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("found {found} occurrences")),
+            "{error}"
+        );
+    }
+    Ok(())
+}

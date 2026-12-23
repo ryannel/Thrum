@@ -13,6 +13,9 @@ workspace = true
 [dependencies]
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }
+
 [[test]]
 name = "it"
 path = "tests/it.rs"

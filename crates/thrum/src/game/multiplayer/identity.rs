@@ -15,6 +15,7 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
         env!("THRUM_SIMULATION_BUILD"),
         thrum_core::SIMULATION_BUILD,
         thrum_sim2d::SIMULATION_BUILD,
+        thrum_sim3d::SIMULATION_BUILD,
         thrum_network::SIMULATION_BUILD,
         thrum_derive::simulation_build!(),
     ] {
@@ -235,6 +236,7 @@ impl Identity {
         self.data(&scene.away);
         self.data(&scene.space_cell.as_ref().map(|size| size.0));
         self.number(scene.level_limit());
+        self.data(&scene.ground.and_then(|ground| ground.layer));
         if let Some((position, name, prefab)) = scene.match_player_spawn() {
             self.number(position + 1);
             self.field(name.as_bytes());

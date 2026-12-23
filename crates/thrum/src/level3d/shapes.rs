@@ -1,0 +1,243 @@
+//! The collision of a placed model: a box as it is, and a round solid by its triangles.
+
+use thrum_sim3d::{MeshPlacement, MeshSource, Piece, PieceBuilder, SourceError};
+
+use crate::{
+    Angle, Model, Num, Transform3d, Vec3,
+    frame::model::Solid,
+    space3d::{finite, point},
+    vec3,
+};
+
+/// A round solid's sides stand within this many metres of the round, up to the most sides.
+const MOST_SIDES: i32 = 64;
+
+/// A solid model where a level holds it.
+#[derive(Clone, Copy)]
+pub(super) struct Placed {
+    solid: Solid,
+    /// Half the width, height and depth, scaled.
+    half: Vec3,
+    pose: Transform3d,
+}
+
+/// How far to raise a model for its foot to be at its origin.
+///
+/// `Model::standing` and `Collider3d::standing` both stand a shape on this rule.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Model::standing, in frame/model.rs, raises what is drawn by it"
+    )
+)]
+pub(crate) fn foot(model: &Model) -> Vec3 {
+    Vec3::UP * (model.size.y / 2)
+}
+
+impl Placed {
+    pub(super) fn new(model: &Model, pose: Transform3d) -> Self {
+        Self {
+            solid: model.solid,
+            half: model.size * pose.scale.abs() / 2,
+            pose,
+        }
+    }
+
+    /// Why nothing can stand on this model, naming the argument at fault.
+    pub(super) fn fault(&self) -> Option<&'static str> {
+        let placed = [self.pose.position, self.half, self.pose.rotation.forward()];
+        if !placed.into_iter().all(finite) {
+            Some("the place, turn or scale of its pose is not finite")
+        } else if [self.half.x, self.half.y, self.half.z]
+            .iter()
+            .any(|half| *half <= 0)
+        {
+            Some("every size and the scale must be more than zero")
+        } else {
+            None
+        }
+    }
+
+    pub(super) fn piece(&self, layer: u8) -> Result<Piece, SourceError> {
+        let mut builder = PieceBuilder::default();
+        let axis = |along: Vec3| point(self.pose.rotation.rotate(along));
+        if self.solid == Solid::Cuboid {
+            let Vec3 { x, y, z } = self.half;
+            let edges = [
+                axis(vec3(x, 0, 0)),
+                axis(vec3(0, y, 0)),
+                axis(vec3(0, 0, z)),
+            ];
+            return builder.solid_box(layer, point(self.pose.position), edges);
+        }
+        let placement = MeshPlacement {
+            origin: point(self.pose.position),
+            axes: [
+                axis(vec3(1, 0, 0)),
+                axis(vec3(0, 1, 0)),
+                axis(vec3(0, 0, 1)),
+            ],
+        };
+        builder.mesh(layer, &self.lathe()?, placement)
+    }
+
+    /// Whether a point is inside. A round solid's triangles say only where its surface is.
+    pub(super) fn holds(&self, at: Vec3) -> bool {
+        let local = self.pose.rotation.inverse().rotate(at - self.pose.position);
+        let (radius, tall) = (self.half.x, self.half.y);
+        let across = local.x * local.x + local.z * local.z;
+        let over = match self.solid {
+            Solid::Cuboid => {
+                return local.x.abs() <= self.half.x
+                    && local.y.abs() <= tall
+                    && local.z.abs() <= self.half.z;
+            }
+            Solid::Cylinder => {
+                return local.y.abs() <= tall && across <= radius * radius;
+            }
+            Solid::Sphere => local.y,
+            Solid::Capsule => (local.y.abs() - (tall - radius).max(0)).max(0),
+        };
+        across + over * over <= radius * radius
+    }
+
+    /// Turn the solid's outline about its axis. Every corner is on the round.
+    fn lathe(&self) -> Result<MeshSource, SourceError> {
+        let (radius, tall) = (self.half.x, self.half.y);
+        let sides = sides(radius);
+        // The outline from the foot to the top, as distances out and up.
+        let outline: Vec<(Num, Num)> = if self.solid == Solid::Cylinder {
+            vec![(radius, -tall), (radius, tall)]
+        } else {
+            let straight = if self.solid == Solid::Capsule {
+                (tall - radius).max(0)
+            } else {
+                Num::ZERO
+            };
+            let quarter = sides / 4;
+            let arc = (1..=quarter).map(|ring| {
+                let turn = Angle::turns(Num::from(ring) / sides).direction();
+                (turn.y * radius, turn.x * radius + straight)
+            });
+            let lower = arc.clone().map(|(out, up)| (out, -up));
+            let upper: Vec<_> = arc.collect();
+            let waist = usize::from(straight == 0);
+            lower.chain(upper.into_iter().rev().skip(waist)).collect()
+        };
+        let foot = if self.solid == Solid::Cylinder {
+            tall
+        } else {
+            tall.max(radius)
+        };
+        let mut corners = vec![point(Vec3::UP * -foot), point(Vec3::UP * foot)];
+        for &(out, up) in &outline {
+            corners.extend((0..sides).map(|side| {
+                let turn = Angle::turns(Num::from(side) / sides).direction();
+                point(vec3(turn.x * out, up, turn.y * out))
+            }));
+        }
+        let rings = i32::try_from(outline.len()).map_err(|_| SourceError::Layout)?;
+        let corner = |ring: i32, side: i32| {
+            u32::try_from(2 + ring * sides + side % sides).map_err(|_| SourceError::Layout)
+        };
+        let mut triangles = Vec::new();
+        for side in 0..sides {
+            let next = side + 1;
+            triangles.push([0, corner(0, side)?, corner(0, next)?]);
+            triangles.push([1, corner(rings - 1, next)?, corner(rings - 1, side)?]);
+            for ring in 0..rings - 1 {
+                let [a, b] = [corner(ring, side)?, corner(ring, next)?];
+                let [c, d] = [corner(ring + 1, side)?, corner(ring + 1, next)?];
+                triangles.push([a, c, b]);
+                triangles.push([b, c, d]);
+            }
+        }
+        MeshSource::new(corners, triangles)
+    }
+}
+
+/// How many sides keep a round of this radius within 5 mm, in fours so that quarters meet.
+fn sides(radius: Num) -> i32 {
+    let wanted = (radius * 1_000).sqrt();
+    let fours = (1..MOST_SIDES / 4)
+        .take_while(|&fours| wanted > fours * 4)
+        .count();
+    i32::try_from(fours + 1).map_or(MOST_SIDES, |fours| (fours * 4).max(12))
+}
+
+#[cfg(test)]
+mod tests {
+    use thrum_core::profile::Number;
+    use thrum_sim3d::{FixedLevel, Shape};
+
+    use super::*;
+    use crate::{Rot3, num};
+
+    fn level(placed: Placed) -> FixedLevel {
+        FixedLevel::assemble(&[placed.piece(0).unwrap()])
+    }
+
+    /// The gap between a point and a placed model's surface.
+    fn gap(level: &FixedLevel, at: Vec3) -> Num {
+        let ball = Shape::Sphere {
+            center: point(at),
+            radius: Number::ZERO,
+        };
+        let near = |gap: Num| {
+            let mut found = false;
+            level.each_near(ball, gap.0, 1, |_| found = true).unwrap();
+            found
+        };
+        (0..200)
+            .map(|step| Num::from(step) / 1_000)
+            .find(|&gap| near(gap))
+            .unwrap()
+    }
+
+    #[test]
+    fn a_placed_model_is_solid_where_it_is_drawn() {
+        let pose = Transform3d::at(3, 1, -2).facing(vec3(1, 2, -1)).scaled(2);
+        for model in [
+            Model::cuboid(1, 2, 3),
+            Model::sphere(0.8),
+            Model::capsule(0.4, 2),
+            Model::cylinder(0.6, 1.5),
+        ] {
+            let placed = Placed::new(&model, pose);
+            assert!(placed.fault().is_none());
+            let level = level(placed);
+            let half = placed.half;
+            for (local, wall) in [
+                (vec3(0, half.y, 0), vec3(0, 1, 0)),
+                (vec3(0, -half.y, 0), vec3(0, -1, 0)),
+                (vec3(half.x, 0, 0), vec3(1, 0, 0)),
+                (vec3(-half.x, 0, 0), vec3(-1, 0, 0)),
+            ] {
+                let world = |at: Vec3| pose.position + pose.rotation.rotate(at);
+                assert!(
+                    gap(&level, world(local)) <= num(0.007),
+                    "{model:?} {local:?}"
+                );
+                assert!(placed.holds(world(local - wall * num(0.01))));
+                assert!(!placed.holds(world(local + wall * num(0.01))));
+            }
+            assert!(placed.holds(pose.position));
+        }
+    }
+
+    #[test]
+    fn round_solids_take_more_sides_as_they_grow_and_faults_name_the_argument() {
+        assert_eq!(
+            [0.1, 1.0, 4.0, 100.0].map(|r| sides(num(r))),
+            [12, 32, 64, 64]
+        );
+        let round = Placed::new(&Model::sphere(0), Transform3d::ORIGIN);
+        assert!(round.fault().unwrap().contains("size"));
+        let far = Transform3d::ORIGIN.moved(Vec3::UP * (Num::ONE / Num::ZERO));
+        let lost = Placed::new(&Model::cuboid(1, 1, 1), far);
+        assert!(lost.fault().unwrap().contains("pose"));
+        assert_eq!(foot(&Model::capsule(0.35, 1.8)), vec3(0, 0.9, 0));
+        assert_eq!(Rot3::IDENTITY.rotate(Vec3::UP), Vec3::UP);
+    }
+}

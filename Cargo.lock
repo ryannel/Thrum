@@ -3857,6 +3857,7 @@ dependencies = [
  "thrum-network",
  "thrum-render",
  "thrum-sim2d",
+ "thrum-sim3d",
  "thrum-test-support",
  "thrum-transport",
  "thrum-ui",
@@ -4056,6 +4057,7 @@ dependencies = [
 name = "thrum-sim3d"
 version = "0.1.0"
 dependencies = [
+ "thrum-build-id",
  "thrum-core",
 ]
 

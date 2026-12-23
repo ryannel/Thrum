@@ -254,7 +254,7 @@ fn cuboid() -> SyntheticMesh {
             let mut u = glam::Vec3::ZERO;
             u[(axis + 1) % 3] = 1.0;
             let v = n.cross(u);
-            let base = vertices.len() as u32;
+            let base = u32::try_from(vertices.len()).expect("a box has 24 corners");
             for [a, b] in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
                 let p = n * 0.5 + u * a + v * b;
                 vertices.push(vertex(p.to_array(), n.to_array(), [a + 0.5, b + 0.5]));
@@ -314,7 +314,8 @@ fn lathe(profile: &[Ring]) -> SyntheticMesh {
             ));
         }
     }
-    for row in 0..profile.len() as u32 - 1 {
+    for row in 1..u32::try_from(profile.len()).expect("a short profile") {
+        let row = row - 1;
         for turn in 0..TURNS {
             let a = row * (TURNS + 1) + turn;
             let b = a + TURNS + 1;

@@ -33,6 +33,7 @@ struct Observation {
     seats: Vec<usize>,
     reads: BTreeSet<(&'static str, usize)>,
     level: Option<Value>,
+    level3d: Option<Value>,
     transition: Value,
 }
 
@@ -148,6 +149,12 @@ impl Observation {
                 changes.push(json!({"kind":"level","before":before,"after":after}));
             }
         }
+        if let Some(before) = &self.level3d {
+            let after = c.state.level3d.recipe.trace_pieces();
+            if before != &after {
+                changes.push(json!({"kind":"level3d","before":before,"after":after}));
+            }
+        }
         let next = transition(c);
         if self.transition != next {
             changes.push(json!({"kind":"transition","before":self.transition,"after":next}));
@@ -214,6 +221,7 @@ impl RuleTrace {
             seats: Vec::new(),
             reads: BTreeSet::new(),
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
+            level3d: crate::level3d::edits(sig).then(|| c.state.level3d.recipe.trace_pieces()),
             transition: transition(c),
         };
         for param in &sig.0 {

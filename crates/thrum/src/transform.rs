@@ -54,6 +54,17 @@ impl Vec3 {
         z: Num::ZERO,
     };
 
+    /// The unit vector straight up.
+    /// ```
+    /// use thrum::prelude::*;
+    /// assert_eq!(Vec3::UP * 3, vec3(0, 3, 0));
+    /// ```
+    pub const UP: Self = Self {
+        x: Num::ZERO,
+        y: Num::ONE,
+        z: Num::ZERO,
+    };
+
     /// Make a vector of authored constants rounded to binary32.
     /// ```
     /// use thrum::prelude::*;
@@ -75,6 +86,21 @@ impl Vec3 {
     /// ```
     pub fn dot(self, other: Self) -> Num {
         self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    /// The vector at right angles to both, by the right-hand rule. It is zero for parallel vectors.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let forward = vec3(0, 0, -1);
+    /// assert_eq!(forward.cross(Vec3::UP), forward.right());
+    /// ```
+    #[must_use]
+    pub fn cross(self, other: Self) -> Self {
+        vec3(
+            self.y * other.z - self.z * other.y,
+            self.z * other.x - self.x * other.z,
+            self.x * other.y - self.y * other.x,
+        )
     }
 
     /// Squared distance from the origin.
@@ -529,7 +555,7 @@ impl Transform2d {
     /// fn step(at: &mut Transform2d, moved: &thrum::Moved2d) { at.follow(moved); }
     /// ```
     pub fn follow(&mut self, moved: &crate::space::Moved2d) {
-        crate::space::path::follow(self, moved);
+        crate::space::path::follow(self, &moved.path, moved.position);
     }
 }
 
@@ -613,7 +639,49 @@ impl Transform3d {
     /// assert_eq!(at.position, vec3(3, 4, 5));
     /// ```
     pub fn teleport(&mut self, point: Vec3) {
-        self.position = point;
+        crate::space::path::teleport(self, point);
+    }
+
+    /// Stand at a move's endpoint and retain its timed path through this tick.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn step(at: &mut Transform3d, moved: &thrum::Moved3d) { at.follow(moved); }
+    /// ```
+    pub fn follow(&mut self, moved: &crate::Moved3d) {
+        crate::space::path::follow(self, moved.path(), moved.position);
+    }
+
+    /// Turn further about the upward axis, keeping any tilt. A positive angle turns left.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut at = Transform3d::ORIGIN;
+    /// at.turn_y(Angle::degrees(90));
+    /// assert_eq!(at.rotation.forward(), vec3(-1, 0, 0));
+    /// ```
+    pub fn turn_y(&mut self, angle: Angle) {
+        self.rotation = Rot3::about_y(angle) * self.rotation;
+    }
+
+    /// Shift the position while building a transform, whatever way it is turned.
+    /// ```
+    /// use thrum::prelude::*;
+    /// let above = Transform3d::at(2, 0, 0).moved(Vec3::UP * 3);
+    /// assert_eq!(above.position, vec3(2, 3, 0));
+    /// ```
+    #[must_use]
+    pub fn moved(mut self, offset: Vec3) -> Self {
+        self.position += offset;
+        self
+    }
+}
+
+impl From<Vec3> for Transform3d {
+    fn from(position: Vec3) -> Self {
+        Self {
+            position,
+            ..Self::ORIGIN
+        }
     }
 }
 

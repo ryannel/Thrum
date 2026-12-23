@@ -2,35 +2,106 @@ use std::{
     any::Any,
     cell::RefCell,
     collections::BTreeMap,
+    fmt::Debug,
+    ops::{Add, Sub},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, MutexGuard,
         atomic::{AtomicBool, Ordering},
     },
 };
 
 use smallvec::SmallVec;
 
-use crate::{Entity, Num, Transform2d, Vec2};
+use crate::{Entity, Num, Transform2d, Transform3d, Vec2, Vec3, runtime::Candidate};
+
+/// A position a path runs through, in the plane or in space, with the transform that holds it.
+pub(crate) trait Point:
+    Copy + Debug + PartialEq + Add<Output = Self> + Sub<Output = Self> + 'static
+{
+    type Transform: Any;
+    type Rows: Tracked<Self>;
+
+    fn of(at: &Self::Transform) -> Self;
+    fn set(self, at: &mut Self::Transform);
+    fn toward(self, to: Self, fraction: Num) -> Self;
+    fn pending(writes: &Writes) -> &Pending<Self>;
+    fn prior(scope: &Scope) -> Option<&Paths<Self>>;
+    fn rows(candidate: &Candidate) -> MutexGuard<'_, Self::Rows>;
+}
+
+/// The store that keeps the paths of one space for the current tick.
+pub(crate) trait Tracked<P> {
+    fn start_position(&self, entity: Entity) -> Option<P>;
+    fn paths(&mut self) -> &mut Arc<Paths<P>>;
+}
+
+impl Point for Vec2 {
+    type Transform = Transform2d;
+    type Rows = super::SpaceRows;
+
+    fn of(at: &Transform2d) -> Self {
+        at.position
+    }
+    fn set(self, at: &mut Transform2d) {
+        at.position = self;
+    }
+    fn toward(self, to: Self, fraction: Num) -> Self {
+        self.lerp(to, fraction)
+    }
+    fn pending(writes: &Writes) -> &Pending<Self> {
+        &writes.two
+    }
+    fn prior(scope: &Scope) -> Option<&Paths<Self>> {
+        scope.two.as_deref()
+    }
+    fn rows(candidate: &Candidate) -> MutexGuard<'_, Self::Rows> {
+        candidate.space.lock().expect("transform paths")
+    }
+}
+
+impl Point for Vec3 {
+    type Transform = Transform3d;
+    type Rows = crate::space3d::SpaceRows;
+
+    fn of(at: &Transform3d) -> Self {
+        at.position
+    }
+    fn set(self, at: &mut Transform3d) {
+        at.position = self;
+    }
+    fn toward(self, to: Self, fraction: Num) -> Self {
+        self.lerp(to, fraction)
+    }
+    fn pending(writes: &Writes) -> &Pending<Self> {
+        &writes.three
+    }
+    fn prior(scope: &Scope) -> Option<&Paths<Self>> {
+        scope.three.as_deref()
+    }
+    fn rows(candidate: &Candidate) -> MutexGuard<'_, Self::Rows> {
+        candidate.space3d.lock().expect("transform paths")
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Waypoint {
-    pub(super) time: Num,
-    pub(super) position: Vec2,
+pub(crate) struct Waypoint<P = Vec2> {
+    pub(crate) time: Num,
+    pub(crate) position: P,
 }
 
-pub(super) type Legs = SmallVec<[Waypoint; 5]>;
+pub(crate) type Legs<P = Vec2> = SmallVec<[Waypoint<P>; 8]>;
 
 #[derive(Clone, Debug)]
-pub(super) struct Path {
-    pub(super) start: Vec2,
-    pub(super) end: Vec2,
+pub(crate) struct Path<P = Vec2> {
+    pub(crate) start: P,
+    pub(crate) end: P,
     // An empty list represents one leg for the whole tick. A nonempty
     // list contains the interior waypoints, including the start of a rest.
-    pub(super) bends: Legs,
+    pub(crate) bends: Legs<P>,
 }
 
-impl Path {
-    pub(super) fn straight(start: Vec2, end: Vec2) -> Self {
+impl<P: Point> Path<P> {
+    pub(crate) fn straight(start: P, end: P) -> Self {
         Self {
             start,
             end,
@@ -38,7 +109,7 @@ impl Path {
         }
     }
 
-    pub(super) fn at(&self, time: Num) -> Vec2 {
+    pub(crate) fn at(&self, time: Num) -> P {
         self.waypoints()
             .zip(self.waypoints().skip(1))
             .find(|(_, next)| time <= next.time)
@@ -48,7 +119,7 @@ impl Path {
                 } else if time == next.time {
                     next.position
                 } else {
-                    previous.position.lerp(
+                    previous.position.toward(
                         next.position,
                         (time - previous.time) / (next.time - previous.time),
                     )
@@ -56,7 +127,7 @@ impl Path {
             })
     }
 
-    pub(super) fn waypoints(&self) -> impl Iterator<Item = Waypoint> + '_ {
+    pub(crate) fn waypoints(&self) -> impl Iterator<Item = Waypoint<P>> + '_ {
         std::iter::once(Waypoint {
             time: Num::ZERO,
             position: self.start,
@@ -68,7 +139,7 @@ impl Path {
         }))
     }
 
-    pub(super) fn add(self, next: Self) -> Self {
+    pub(crate) fn add(self, next: Self) -> Self {
         if self.start == self.end && self.bends.is_empty() {
             return next;
         }
@@ -85,18 +156,21 @@ impl Path {
         result
     }
 
-    pub(super) fn compact(&mut self) {
+    pub(crate) fn compact(&mut self) {
         if self
             .bends
             .iter()
-            .all(|point| point.position == self.start.lerp(self.end, point.time))
+            .all(|point| point.position == self.start.toward(self.end, point.time))
         {
             self.bends.clear();
         }
     }
 }
 
-pub(super) fn times<'a>(first: &'a Path, second: &'a Path) -> impl Iterator<Item = Num> + 'a {
+pub(crate) fn times<'a, P>(
+    first: &'a Path<P>,
+    second: &'a Path<P>,
+) -> impl Iterator<Item = Num> + 'a {
     let mut first = first.bends.iter().map(|point| point.time).peekable();
     let mut second = second.bends.iter().map(|point| point.time).peekable();
     std::iter::from_fn(move || match (first.peek(), second.peek()) {
@@ -112,47 +186,73 @@ pub(super) fn times<'a>(first: &'a Path, second: &'a Path) -> impl Iterator<Item
 }
 
 #[derive(Clone)]
-pub(super) struct Traced {
-    pub(super) path: Path,
-    pub(super) pose: Vec2,
-    pub(super) cut: bool,
+pub(crate) struct Traced<P = Vec2> {
+    pub(crate) path: Path<P>,
+    pub(crate) pose: P,
+    pub(crate) cut: bool,
 }
 
-pub(crate) struct Update {
-    prior: Vec2,
+pub(crate) struct Update<P> {
+    prior: P,
     replace: bool,
-    path: Path,
+    path: Path<P>,
 }
 
-pub(super) type Paths = BTreeMap<Entity, Traced>;
+pub(crate) type Paths<P = Vec2> = BTreeMap<Entity, Traced<P>>;
+
+pub(crate) struct Pending<P> {
+    updates: Mutex<BTreeMap<usize, SmallVec<[Update<P>; 1]>>>,
+    active: AtomicBool,
+}
+
+impl<P> Default for Pending<P> {
+    fn default() -> Self {
+        Self {
+            updates: Mutex::default(),
+            active: AtomicBool::new(false),
+        }
+    }
+}
+
+impl<P> Pending<P> {
+    fn clear(&self) {
+        if self.active.swap(false, Ordering::Relaxed) {
+            self.updates.lock().expect("transform path writes").clear();
+        }
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Writes {
-    pending: Mutex<BTreeMap<usize, SmallVec<[Update; 1]>>>,
-    active: AtomicBool,
+    two: Pending<Vec2>,
+    three: Pending<Vec3>,
 }
 
 impl Writes {
     pub(crate) fn clear(&self) {
-        if self.active.swap(false, Ordering::Relaxed) {
-            self.pending.lock().expect("transform path writes").clear();
-        }
+        self.two.clear();
+        self.three.clear();
     }
 }
 
 #[derive(Clone)]
 pub(crate) struct Scope {
     writes: Arc<Writes>,
-    prior: Option<Arc<Paths>>,
+    two: Option<Arc<Paths<Vec2>>>,
+    three: Option<Arc<Paths<Vec3>>>,
 }
 
 impl Scope {
-    pub(crate) fn new(candidate: &crate::runtime::Candidate) -> Self {
-        let rows = candidate.space.lock().expect("motion scratch");
-        let prior = (!rows.paths.is_empty()).then(|| Arc::clone(&rows.paths));
+    pub(crate) fn new(candidate: &Candidate) -> Self {
+        fn prior<P: Point>(candidate: &Candidate) -> Option<Arc<Paths<P>>> {
+            let mut rows = P::rows(candidate);
+            let paths = rows.paths();
+            (!paths.is_empty()).then(|| Arc::clone(paths))
+        }
         Self {
             writes: Arc::clone(&candidate.path_writes),
-            prior,
+            two: prior(candidate),
+            three: prior(candidate),
         }
     }
 }
@@ -183,55 +283,62 @@ pub(crate) fn scope<R>(scope: Scope, run: impl FnOnce() -> R) -> R {
     run()
 }
 
-fn address(at: &Transform2d) -> usize {
+fn address<T>(at: &T) -> usize {
     std::ptr::from_ref(at).addr()
 }
 
-fn as_transform<T: Any>(value: &T) -> Option<&Transform2d> {
-    let value: &dyn Any = value;
-    value.downcast_ref()
+/// Whether a component is a transform whose paths are kept.
+pub(crate) fn tracks<T: Any>() -> bool {
+    let id = std::any::TypeId::of::<T>();
+    id == std::any::TypeId::of::<Transform2d>() || id == std::any::TypeId::of::<Transform3d>()
 }
 
 pub(crate) fn lend<T: Any>(value: &T, entity: Entity) {
+    let value: &dyn Any = value;
+    if let Some(at) = value.downcast_ref::<Transform2d>() {
+        lend_transform::<Vec2>(at, entity);
+    } else if let Some(at) = value.downcast_ref::<Transform3d>() {
+        lend_transform::<Vec3>(at, entity);
+    }
+}
+
+fn lend_transform<P: Point>(at: &P::Transform, entity: Entity) {
     WRITES.with(|slot| {
         if let Some(scope) = slot.borrow().as_ref()
-            && scope
-                .prior
-                .as_deref()
-                .is_some_and(|prior| prior.contains_key(&entity))
-            && let Some(at) = as_transform(value)
+            && P::prior(scope).is_some_and(|prior| prior.contains_key(&entity))
         {
-            scope
-                .writes
-                .pending
+            let pending = P::pending(&scope.writes);
+            pending
+                .updates
                 .lock()
                 .expect("transform path writes")
                 .entry(address(at))
                 .or_default();
-            scope.writes.active.store(true, Ordering::Relaxed);
+            pending.active.store(true, Ordering::Relaxed);
         }
     });
 }
 
-fn record(at: &Transform2d, path: &Path, replace: bool) {
+fn record<P: Point>(at: &P::Transform, path: &Path<P>, replace: bool) {
     WRITES.with(|slot| {
         let slot = slot.borrow();
         let Some(scope) = slot.as_ref() else { return };
-        let writes = &scope.writes;
-        let exceptional = replace || at.position != path.start || !path.bends.is_empty();
-        if !exceptional && !writes.active.load(Ordering::Relaxed) {
+        let pending = P::pending(&scope.writes);
+        let prior = P::of(at);
+        let exceptional = replace || prior != path.start || !path.bends.is_empty();
+        if !exceptional && !pending.active.load(Ordering::Relaxed) {
             return;
         }
-        let mut pending = writes.pending.lock().expect("transform path writes");
+        let mut updates = pending.updates.lock().expect("transform path writes");
         let entry = if exceptional {
-            writes.active.store(true, Ordering::Relaxed);
-            Some(pending.entry(address(at)).or_default())
+            pending.active.store(true, Ordering::Relaxed);
+            Some(updates.entry(address(at)).or_default())
         } else {
-            pending.get_mut(&address(at))
+            updates.get_mut(&address(at))
         };
         if let Some(entry) = entry {
             entry.push(Update {
-                prior: at.position,
+                prior,
                 path: path.clone(),
                 replace,
             });
@@ -239,45 +346,46 @@ fn record(at: &Transform2d, path: &Path, replace: bool) {
     });
 }
 
-pub(crate) fn follow(at: &mut Transform2d, moved: &super::Moved2d) {
-    record(at, &moved.path, false);
-    at.position = moved.position;
+pub(crate) fn follow<P: Point>(at: &mut P::Transform, path: &Path<P>, position: P) {
+    record(at, path, false);
+    position.set(at);
 }
 
-pub(crate) fn teleport(at: &mut Transform2d, point: Vec2) {
+pub(crate) fn teleport<P: Point>(at: &mut P::Transform, point: P) {
     record(at, &Path::straight(point, point), true);
-    at.position = point;
+    point.set(at);
 }
 
-pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut crate::runtime::Candidate) {
-    if !candidate.path_writes.active.load(Ordering::Relaxed) {
+pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut Candidate) {
+    let value: &dyn Any = value;
+    if let Some(at) = value.downcast_ref::<Transform2d>() {
+        submit_transform::<Vec2>(at, entity, candidate);
+    } else if let Some(at) = value.downcast_ref::<Transform3d>() {
+        submit_transform::<Vec3>(at, entity, candidate);
+    }
+}
+
+fn submit_transform<P: Point>(at: &P::Transform, entity: Entity, candidate: &Candidate) {
+    let pending = P::pending(&candidate.path_writes);
+    if !pending.active.load(Ordering::Relaxed) {
         return;
     }
-    let Some(at) = as_transform(value) else {
-        return;
-    };
-    submit_transform(at, entity, candidate);
-}
-
-// Keep the path maps and their update machinery in the engine. A game
-// compiling a typed rule only needs the activity and type checks above.
-fn submit_transform(at: &Transform2d, entity: Entity, candidate: &mut crate::runtime::Candidate) {
-    let mut rows = candidate.space.lock().expect("transform paths");
-    let updates = candidate
-        .path_writes
-        .pending
+    let mut rows = P::rows(candidate);
+    let updates = pending
+        .updates
         .lock()
         .expect("transform path writes")
         .remove(&address(at));
-    if !rows.paths.contains_key(&entity) && updates.is_none() {
+    if !rows.paths().contains_key(&entity) && updates.is_none() {
         return;
     }
     let baseline = rows.start_position(entity);
-    let paths = Arc::make_mut(&mut rows.paths);
+    let position = P::of(at);
+    let paths = Arc::make_mut(rows.paths());
     let previous = paths.remove(&entity);
     let Some(updates) = updates.filter(|updates| !updates.is_empty()) else {
         if let Some(previous) = previous {
-            keep_path(paths, entity, previous, baseline, at.position);
+            keep_path(paths, entity, previous, baseline, position);
         }
         return;
     };
@@ -308,16 +416,16 @@ fn submit_transform(at: &Transform2d, entity: Entity, candidate: &mut crate::run
         entity,
         Traced { path, pose, cut },
         baseline,
-        at.position,
+        position,
     );
 }
 
-fn keep_path(
-    paths: &mut BTreeMap<Entity, Traced>,
+fn keep_path<P: Point>(
+    paths: &mut BTreeMap<Entity, Traced<P>>,
     entity: Entity,
-    mut trace: Traced,
-    baseline: Option<Vec2>,
-    position: Vec2,
+    mut trace: Traced<P>,
+    baseline: Option<P>,
+    position: P,
 ) {
     if trace.pose != position {
         trace.path = Path::straight(trace.path.start, position);

@@ -486,7 +486,7 @@ fn reuse<T: Default>(storage: &mut Arc<T>) -> &mut T {
     Arc::get_mut(storage).expect("space owns its snapshot")
 }
 
-impl SpaceRows {
+impl path::Tracked<Vec2> for SpaceRows {
     fn start_position(&self, entity: Entity) -> Option<Vec2> {
         [&self.motion.start, &self.motion.births]
             .into_iter()
@@ -498,6 +498,12 @@ impl SpaceRows {
             })
     }
 
+    fn paths(&mut self) -> &mut Arc<path::Paths> {
+        &mut self.paths
+    }
+}
+
+impl SpaceRows {
     pub(crate) fn cuts(&self, output: &mut Vec<Entity>) {
         output.extend(
             self.paths
