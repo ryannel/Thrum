@@ -103,6 +103,17 @@ fn the_walker_loads_its_support_before_gathering_the_free_foot() {
                     load.y < -0.006 && last.dot(toward) > 0.03,
                     "no weight over supporting leg {i} before takeoff at {tick}: brake {load:?}, shift {last:?}"
                 );
+                // The weight keeps travelling into the gather, never waiting
+                // over the rear leg for a second stop after braking.
+                assert!(
+                    (last - load).dot(toward) > 0.04,
+                    "brake {load:?}, takeoff {last:?}"
+                );
+            } else {
+                assert!(
+                    last.dot(toward) > 0.015,
+                    "new support unloaded before step two at {tick}: {last:?}"
+                );
             }
             steps += 1;
         }

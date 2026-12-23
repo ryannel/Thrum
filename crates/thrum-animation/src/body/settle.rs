@@ -80,6 +80,7 @@ impl Step {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Stop {
     dwell: f32,
+    slowed: f32,
     pub(super) step: Option<Step>,
     balance: Balance,
 }
@@ -105,7 +106,7 @@ impl Balance {
         {
             return Self::default();
         }
-        let axes = std::array::from_fn(|i| self.axes[i].step(goal[i], dt, 0.048));
+        let axes = std::array::from_fn(|i| self.axes[i].step(goal[i], dt, 0.060));
         Self { before, axes }
     }
 }
@@ -213,6 +214,7 @@ impl Body {
         if !standing && (brake == 0.0 || self.stop.active().is_some()) {
             return Stop {
                 dwell: 0.0,
+                slowed: 0.0,
                 balance: self.stop.balance.advance(Vec3::ZERO, self.dt),
                 step: self.stop.active().map(|step| {
                     step.redirect(|p| {
@@ -229,13 +231,20 @@ impl Body {
                 }),
             };
         }
+        // The last planted leg can already be taking the load while the
+        // gait clock catches up. Don't wait out a second dwell in idle.
         let dwell = if standing {
-            (self.stop.dwell + self.dt).min(DWELL)
+            ((self.stop.dwell + self.stop.slowed) + self.dt).min(DWELL)
         } else {
             0.0
         };
         let mut stop = Stop {
             dwell,
+            slowed: if standing {
+                0.0
+            } else {
+                (self.stop.slowed + self.dt * brake).min(0.18)
+            },
             ..Stop::default()
         };
         let world = at.at.world(self.base);
@@ -278,15 +287,27 @@ impl Body {
                 });
             }
         }
-        let weight = if standing { 1.0 } else { brake };
         let phase = stop.step.map_or(0.0, |step| step.age / DURATION);
-        let load = 1.0 - smooth((phase - 0.38) / 0.45);
+        // A short double support transfers the load onto the newly planted
+        // leg before the second lifts. No pause if there is no second step.
+        if stop.step.is_some_and(Step::planted) {
+            stop.dwell = 0.035;
+        }
+        let load = 1.0 - smooth((phase - 0.33) / 0.5);
+        let weight = if standing { 1.0 } else { brake };
+        let follow = if standing {
+            1.0
+        } else {
+            smooth(stop.slowed / 0.18)
+        };
         let goal = supporting
             .and_then(|i| held[i])
             .map_or(Vec3::ZERO, |(point, _)| {
                 let toward = (point - pelvis).with_y(0.0);
-                let shift = (0.58 * toward).clamp_length_max(0.09 * reach);
-                (shift - Vec3::Y * (0.022 * reach)) * (load * weight)
+                let support = (0.78 * toward).clamp_length_max(0.13 * reach);
+                let momentum = rotation * loc.forward() * (0.042 * reach);
+                let shift = momentum.lerp(support, follow);
+                (shift - Vec3::Y * (0.035 * reach)) * (load * weight)
             });
         stop.balance = self.stop.balance.advance(goal, self.dt);
         stop
