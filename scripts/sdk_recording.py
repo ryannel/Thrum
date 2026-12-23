@@ -73,8 +73,7 @@ def chrome(tool, log, work, env, game, output, *options):
 
 
 def mac_to_chrome(tool, log, work, env, output):
-    design = (ROOT / "docs/plans/GAME-SDK/DESIGN.md").read_text()
-    source = design.split("### A. A first 2D game", 1)[1].split("```rust\n", 1)[1].split("```", 1)[0]
+    source = (FIXTURES / "rockfall.rs.in").read_text()
     game = new_one_file(tool, log, work, env, "wp13-rockfall", source + r'''
 #[test]
 fn replay_the_retained_run() -> Result {

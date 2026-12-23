@@ -8,7 +8,7 @@ runoff, canopy drips, moving decks and wet footfalls, 22 December 2026.
 [clouds, `CLOUDS`](../CLOUDS/DESIGN.md). C02, C04, C05, C07, C08,
 C09, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water; C09 gives rain its units
 and its one wetness authority. [The module list's brief](../ARCHITECTURE.md#rivers-and-puddles) and
-[what `WATERS` leaves to this module](../WATERS/DESIGN.md#what-the-later-modules-build-on) are where this design
+[what `WATERS` leaves to this module](../WATERS/DESIGN.md#the-shape) are where this design
 started. Where it differs from either, [the rulings](../ARCHITECTURE.md#seam-rulings-for-puddles) hold.
 
 ## The request
@@ -149,7 +149,7 @@ What each source was read for, and how far.
   brief names, is about whitewater (its first three sections were read). Of rain it says only that a deposit
   enters storage even when it is too small to make whitewater, which holds here: rain adds water and no foam.
   Its ledgers and receipts are not selected, for
-  [the reasons `WATERS` gives](../WATERS/DESIGN.md#judged-from-first-principles).
+  [the reasons `WATERS` gives](../WATERS/DESIGN.md#the-decisions-that-bind).
 - **Not found or not read (14 November):** any talk on the rain, puddles or wet ground of The Last of Us Part II, Red Dead
   Redemption 2, Forza Horizon, Marvel's Spider-Man, Alan Wake 2 or Cyberpunk 2077; two searches, one of them
   extended, returned tutorials and Lagarde. Their bar is taken from the games. Marshall and Palmer's drop sizes
@@ -1130,7 +1130,7 @@ Each delivers a player-visible walk or boat passage on `mac-metal` and `chrome-w
 | `WP14` | Step through a pool, runoff or wet trail onto drier stone, soil or a deck and look back: left/right wet footfalls trail and fade by pace, wash out under fresh rain and dry sheen-first, darkness-last | `WP10` | `WP11`, `WP12`, `WP13` for its mechanism (touches sole state, footfall ring and `wet_material`/`wet_film` footprint read); combines with landed siblings in the full walk |
 | `WP15` | Connected land-and-boat weather presets (`Low` to `Ultra`) and 3D SDK weather surface across the whole battery | `WP10`–`WP14`, `WATERS:WP36`, `GAME-SDK-3D:WP9` | Waits for `WATERS:WP36` (in progress) and `GAME-SDK-3D:WP9`; heading only until they land |
 
-Four of the original rulings replace what [`WATERS`' design](../WATERS/DESIGN.md#what-the-later-modules-build-on) expected: a
+Four of the original rulings replace what [`WATERS`' design](../WATERS/DESIGN.md#the-shape) expected: a
 puddle is not a basin with a seed, a drop is not an impulse record, the film is drawn off the shore, and a
 hollows body is not one mirror level. Used as built: the bed's builder, the surface, the optics, the gather,
 a mirror view's draw and its depth correction, the query, impulse records,
@@ -1156,7 +1156,7 @@ Estimates, unmeasured, but for the rain's share of a query, which part 12 times 
 | 2.5D slanted shelter, spatial tiles, moving slices and footfalls | Tick on CPU; frame in `wetness_field` | Bounded upwind column march (8–16 steps at high slant, 1 at calm), coarse spatial tiles, per-craft local slice, up to 256 active footfalls binned per tile | Sub-millisecond CPU step; one `wetness_field` upload of dirty rows; WP10–WP14 record CPU and GPU spans |
 | Sheltered streaks, surface splashes and canopy drips | Frame, `after_opaque`, while rain or canopy drip is active | Stateless hashed instanced quads (for example 0 / 2k / 6k / 16k / 32k across `Off`..`Ultra`), depth-rejected early | Scales directly with the quality knob; zero cost when dry or `Off`; WP10 and WP13 record each level |
 
-Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#cost-account): `scripts/water_cost.py`, with scenes
+Records and tripwires are [`WATERS`'](../WATERS/DESIGN.md#checks): `scripts/water_cost.py`, with scenes
 this module adds, and `scripts/rain_cost.py` for preparation, the fill step and the valley. No timing figure
 decides an item ([brief](../VISION.md#goal-and-exit-rule), decision 3).
 
@@ -1240,7 +1240,7 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
 
 ## Proof and builder handoff
 
-[`WATERS`' handoff](../WATERS/DESIGN.md#proof-and-builder-handoff) holds here word for word: targets, capture,
+[`WATERS`' handoff](../WATERS/DESIGN.md#checks) holds here word for word: targets, capture,
 cost records, looks, the `gpu` lock, exact baselines, tests that hold no game content, Broadsides and
 dependencies. In addition:
 

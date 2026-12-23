@@ -1,0 +1,132 @@
+use rules::*;
+use thrum::prelude::*;
+
+fn main() -> thrum::Result {
+    game().run()
+}
+
+/// One value that `main` runs and a test steps.
+pub fn game() -> Game {
+    Game::new("Rockfall")
+        .add(rules_module!(crate::rules))
+        .prefab(ROCK, (Shape2d::circle(0.6).color(Color::GREY), Collider2d::circle(0.6).on(ROCKS)))
+        .scene(play)
+        .scene(game_over)
+}
+
+fn play(scene: &mut Scene<Play>) {
+    scene.background(Color::NIGHT);
+    scene.camera(Camera2d::fit(24.0, 18.0));
+    scene.resource(Score::default()); // a scene's resource starts afresh each time the scene is entered
+    scene.players().spawn(ship).control(steer_ship);
+    scene.rules((drop_rocks.every(seconds(0.4)), fall, crash));
+    scene.each_frame(show_score);
+}
+
+/// What the world is and how it changes. Everything that changes the world lives in this block, and the
+/// check holds it to numbers that agree on every device, so the game records, replays and goes online as it
+/// stands. When the game grows, the block moves to `src/rules.rs` as it is.
+mod rules {
+    use thrum::prelude::*;
+
+    pub const ROCKS: Layer = Layer::new("rocks");
+
+    prefabs! {
+        pub const ROCK: Prefab<Rock> = "rock"; // whoever spawns a rock says how fast it falls
+    }
+
+    #[derive(Scene, Default)]
+    pub struct Play;
+
+    /// A scene's fields are what it is entered with, so the score travels to the result.
+    #[derive(Scene)]
+    pub struct GameOver {
+        pub dodged: u32,
+    }
+
+    #[derive(Actions)]
+    pub struct Pilot {
+        #[bind(Keys::A_D, Keys::LEFT_RIGHT, Touch::drag_x())]
+        pub steer: Axis,
+    }
+
+    #[derive(Component)]
+    pub struct Rock {
+        pub fall_speed: Num,
+    }
+
+    #[derive(Resource, Default)]
+    pub struct Score {
+        pub dodged: u32,
+    }
+
+    pub fn ship(joined: Joined) -> impl Spawn {
+        let x = joined.player.index() as i32 * 2;
+        (Shape2d::triangle(1.0), Transform2d::at(x, -7), Collider2d::circle(0.5))
+    }
+
+    pub fn steer_ship(at: &mut Transform2d, pilot: &Pilot, tick: Tick) {
+        at.position.x = (at.position.x + pilot.steer * 9.0 * tick.dt()).clamp(-11.5, 11.5);
+    }
+
+    pub fn drop_rocks(mut entities: Entities, mut random: Random) {
+        let rock = Rock { fall_speed: random.between(num(4.0), num(9.0)) };
+        entities.spawn(ROCK.with(rock).at(random.between(num(-11.5), num(11.5)), 10.0));
+    }
+
+    pub fn fall(
+        mut rocks: Query<(Entity, &Rock, &mut Transform2d)>,
+        mut entities: Entities,
+        mut score: ResMut<Score>,
+        tick: Tick,
+    ) {
+        for (rock, falling, at) in &mut rocks {
+            at.position.y -= falling.fall_speed * tick.dt();
+            if at.position.y < -10.0 && entities.despawn(rock) {
+                score.dodged += 1;
+            }
+        }
+    }
+
+    /// Written after `steer_ship` and `fall`, so it tests the ships and the rocks where they are now. Every
+    /// player's ship is asked, and the run ends for everyone when a rock reaches any of them.
+    pub fn crash(ships: Query<Entity, With<Player>>, space: Space2d, score: Res<Score>, mut scenes: Scenes) {
+        for ship in &ships {
+            if space.touching(ship).on(ROCKS).any() {
+                scenes.go_to(GameOver { dodged: score.dodged }); // the first request stands; a second is refused
+            }
+        }
+    }
+}
+
+fn show_score(mut ui: Ui, score: Res<Score>) {
+    ui.top_left(|ui| ui.text(format!("Dodged {}", score.dodged)));
+}
+
+fn game_over(scene: &mut Scene<GameOver>) {
+    scene.background(Color::NIGHT);
+    scene.accepts::<Play>(); // this scene's screen may ask for a new run
+    scene.each_frame(show_result);
+}
+
+fn show_result(mut ui: Ui, over: Res<GameOver>, mut request: Request) {
+    ui.modal("Game over", |ui| {
+        ui.text(format!("You dodged {} rocks.", over.dodged));
+        if ui.button("Play again").clicked() {
+            request.scene(Play); // Enter, a click and a tap all press the button
+        }
+    });
+}
+
+#[test]
+fn a_rock_that_reaches_the_ship_ends_the_run() -> thrum::Result {
+    let mut game = game().test()?; // every startup check runs here, and a failed one is this error
+    let ship = game.character(Player::FIRST)?;
+    let at = game.get::<Transform2d>(ship)?.position;
+    game.spawn(ROCK.with(Rock { fall_speed: num(6.0) }).at(at.x, at.y + 3.0))?;
+
+    game.step_until(seconds(2), |game| Ok(game.in_scene::<GameOver>()))?;
+
+    assert_eq!(game.scene::<GameOver>()?.dodged, 0);
+    Ok(())
+}

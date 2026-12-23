@@ -31,7 +31,7 @@ judge, never constraints.
 
 So this design starts from what Thrum needs of a sea, chooses each mechanism against that, and only then asks what
 Broadsides has that serves it. [Judged from first principles](#judged-from-first-principles) gives the verdict on each choice about the wave field; the verdicts on the rest of the earlier design are in
-[`WATERS`' design](../WATERS/DESIGN.md#judged-from-first-principles). [What Broadsides offers](#what-broadsides-offers) says what may be copied.
+[`WATERS`' design](../WATERS/DESIGN.md#the-decisions-that-bind). [What Broadsides offers](#what-broadsides-offers) says what may be copied.
 
 It is not a blind study. Read for it: the design of 13 November and its two reviews; the Broadsides water notes at
 `ae8c1ebb7` (`THRUM-PORT`, `TIMINGS`, `SURFACE-DESIGN`, `SEA-PARKED`, `PROGRESS`, `DESIGN`), its sea, wake and
@@ -70,7 +70,7 @@ passing.
 
 ## Research and selection
 
-The sources, and what each was read for, are in [`WATERS`' design](../WATERS/DESIGN.md#research-and-selection),
+The sources, and what each was read for, are in [`WATERS`' design](../WATERS/DESIGN.md#the-decisions-that-bind),
 where the sea design's list now lives. The three that select this module's mechanisms:
 
 - **Unity's HDRP water** sums three periodic FFT bands, and scripts read a second copy of the simulation on the
@@ -94,7 +94,7 @@ where the sea design's list now lives. The three that select this module's mecha
 ### What Broadsides offers
 
 Broadsides code may be copied where it implements a mechanism of this design as stated here; paths are in the
-Broadsides repository at `ae8c1ebb7`, and nothing there is changed. [`WATERS`' handoff](../WATERS/DESIGN.md#proof-and-builder-handoff)
+Broadsides repository at `ae8c1ebb7`, and nothing there is changed. [`WATERS`' handoff](../WATERS/DESIGN.md#checks)
 says how a copy is recorded; this module's copies are listed in `.orchestrate/evidence/SEA/PROVENANCE.md`.
 
 | Mechanism here | Where Broadsides has it | Expected fit |
@@ -256,7 +256,7 @@ the cadence knobs lower the field's rate if a record favours that. No timing fig
   evidence in `.orchestrate/evidence/SEA/`.
 - **Exact baselines.** The sea adds crates beside the existing scenes and moves no retained image. Every
   work package carries the verifier as its claim-time check ([rules](../ARCHITECTURE.md#exact-baselines)).
-- **Broadsides, dependencies and provenance** are as [`WATERS`' handoff](../WATERS/DESIGN.md#proof-and-builder-handoff)
+- **Broadsides, dependencies and provenance** are as [`WATERS`' handoff](../WATERS/DESIGN.md#checks)
   says, with this module's provenance file.
 - **For `WATERS`.** Keep the passes declarable from another crate's contribution, and the spectrum's band
   energies readable for a fetch, since `WATERS` builds on both.

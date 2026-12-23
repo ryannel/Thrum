@@ -81,7 +81,7 @@ engine has no type for a species, a need or a tactic.
   module. A learned policy needs training infrastructure no proof of concept has. A language model is slow, is
   not deterministic, and its answer differs between machines. What such a model says reaches a character as
   **advice**, which the game SDK admits as input at a tick
-  ([the SDK's entry](../GAME-SDK/DESIGN.md#advice-from-outside-the-tick)). A game's rule turns it into a
+  (the SDK's entry). A game's rule turns it into a
   consideration, a held choice or a started routine, all of which exist here already, so `thrum-npc` has no
   type for advice.
 - **No movement.** Every kernel produces an intent: a wanted velocity and facing. The game's movement rule passes
@@ -1028,17 +1028,17 @@ as it delivers it. From WP9, EFFECT-GRAPH's passes and `thrum-render`'s scene co
 the source of intent and physics the owner of the resolved pose.
 
 **For `GAME-SDK`'s planner.** Each interface is a rule parameter at extension point 1 of
-[the extension map](../GAME-SDK/DESIGN.md#the-extension-map), and smart objects and senses add components. A game
+the extension map, and smart objects and senses add components. A game
 that uses none of it pays nothing. The names a game writes were settled from the six games and are in
-[the SDK's entry for non-player characters](../GAME-SDK/DESIGN.md#non-player-characters). GAME-SDK WP35 and
+the SDK's entry for non-player characters. GAME-SDK WP35 and
 WP36 build them as the kernels land, and no work package here waits for the SDK any longer: the six games did
 what its three small programs were to do. Mechanism 11's routines and the standard order were added on
 10 December 2026 and went through the second dogfood round the same day, which kept both and their names: their
-SDK words are in [characters at a glance](../GAME-SDK/DESIGN.md#characters-at-a-glance), and GAME-SDK WP36
+SDK words are in characters at a glance, and GAME-SDK WP36
 builds them after WP10, WP11 and WP12. The items of WP3 to WP8 were changed on 9 December 2026 from what the
 six games found. The third round's words, `StepView`, `SteerAnswer`, `Step::hold`, the routine value and
-the rest, are in [the SDK's table](../GAME-SDK/DESIGN.md#what-the-third-game-ai-round-found), and the clock a
-wait may last until a moment of is [the SDK's day clock](../GAME-SDK/DESIGN.md#game-speed-and-a-day-clock).
+the rest, are in the SDK's table, and the clock a
+wait may last until a moment of is the SDK's day clock.
 
 ## What the host connects
 
@@ -1221,7 +1221,7 @@ On 10 December 2026 the lead named four gaps in the plan the six games had teste
 | 1. Multi-step behaviour is hand-rolled | A routine: steps with a lifetime and four endings, the engine's own steps, four forms of nesting, joined to the scored choice, with its cursor as world state and its progress in the record | [11](#11-routines), [5](#5-choosing), WP10, and an item of WP6 for the tiers |
 | 1 | The limit on trees is restated: no editor, asset or script, and a routine's nesting stops at four forms | [Not built](#purpose-and-scope) |
 | 2. Too much plumbing shows | The order of the passes is the engine's data, with what each must follow, what needs each and what goes wrong otherwise, so a host places them all from one line and refuses a wrong order with a reason | [The standard order](#the-standard-order-of-the-passes), WP10 |
-| 4. Language-model characters are absent | No model runs in a tick. A model's output is advice, admitted by the SDK as input, and reaches a character through a consideration, a hold or a started routine | [Not built](#purpose-and-scope), [the SDK's entry](../GAME-SDK/DESIGN.md#advice-from-outside-the-tick) |
+| 4. Language-model characters are absent | No model runs in a tick. A model's output is advice, admitted by the SDK as input, and reaches a character through a consideration, a hold or a started routine | [Not built](#purpose-and-scope), the SDK's entry |
 
 The six reports already pointed at gap 1: the town game kept a paused timer on its own errand (T3.4), the
 colony and stealth games named StateTree's tasks that can fail (C5, S3), and five games asked where a planner

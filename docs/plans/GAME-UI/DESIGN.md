@@ -771,10 +771,10 @@ HUD's panels", and "text also lacks the `·` glyph".
 | An image in the interface | `TextureRect` | UI `Image` | UMG `Image` | `ImageNode` | **Engine.** All four, and the tree has an image node. WP8 |
 | The game's own font | `FontFile`, themes | Font assets | Font assets | `Handle<Font>` | **Engine.** All four. [The font product](#4-fonts) has cooked a game's font folder since WP2, and the SDK embedded one font and offered no way to name another. WP8 |
 | Text in the world | `Label` in a scene; `Label3D` | TextMeshPro in the world | Text render components | `Text2d` | **Engine.** All four. [Mechanism 5](#5-text-runs) already lets a run sit among a 2D scene's frame rows. WP9 |
-| A fade in and out of a line; a credit roll | A tween on `modulate` and a position | A script or a timeline | A UMG animation | A system | **Game**, over the engine's opacity and place: a frame function sets them from a clock it already reads, as it times [a fade](../GAME-SDK/DESIGN.md#a-fill-over-the-whole-screen-wp101). No animation system is added, as this design's scope says |
+| A fade in and out of a line; a credit roll | A tween on `modulate` and a position | A script or a timeline | A UMG animation | A system | **Game**, over the engine's opacity and place: a frame function sets them from a clock it already reads, as it times a fade. No animation system is added, as this design's scope says |
 | A size that changes continuously; text along a path; rich text with mixed styles in one run | Dynamic and MSDF fonts; `RichTextLabel` | SDF fonts; rich text tags | The same | A font at any size | **Engine, and not planned now.** A font is cooked at the sizes its file names, which is what keeps every glyph crisp ([mechanism 4](#4-fonts)). No game asked for the others |
 
-The words are the SDK's, in [its reference](../GAME-SDK/DESIGN.md#r5-looks-cameras-the-interface-and-assets).
+The words are the SDK's, in [its reference](../../sdk/README.md).
 They are built here, in `GAME-SDK`'s crate, under
 [ruling 6](../ARCHITECTURE.md#seam-rulings-for-game-ui), because what they reach is this module's tree, text
 runs and font product. Each kind of state keeps its owner: a style, an image and a drawn text are what a
@@ -831,7 +831,7 @@ list are this module's; a font is content.
   [mechanism 11](#11-a-list-and-its-sheets-change-together), under `thrum run`.
 - **Slots.** The interface's pass binds eight sheets, as a scene's does. The SDK's own sheet and font take
   two, and each of the game's sheet products and fonts the interface uses takes one. From
-  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) a game's sheets are packed into
+  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#content-art-and-levels) a game's sheets are packed into
   a product or two, and `thrum check` reports the interface's count beside the scene's and names what to
   drop when it is over. That is why WP8 waits for WP100.
 - **What it costs is reported.** `thrum check` gives each font's resident bytes at each scale, since a
@@ -856,7 +856,7 @@ door, title lettering that scrolls with the level. The reference's older word fo
 - **It is sampled as any pixel sheet is,** so it is exact at a whole-number scale on the pixel grid and
   filtered elsewhere, and it moves with the camera at any fraction of a pixel, as sprites do.
 - **The font's sheet takes one of the scene's eight slots,** counted in the slot report
-  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#a-games-sheets-are-packed-wp100) gives `thrum check`, beside the
+  [`GAME-SDK` WP100](../GAME-SDK/DESIGN.md#content-art-and-levels) gives `thrum check`, beside the
   game's packed sheet products. WP9 adds the font's sheet to that report's count and builds no report of its
   own, which is why WP9 waits for WP100 as WP8 does. In a lit scene the text is lit unless it says
   `.unlit()`.

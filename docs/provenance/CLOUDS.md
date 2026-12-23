@@ -5,8 +5,8 @@ keep current. It was first copied from `PROVENANCE.md` in CLOUDS's working folde
 `.orchestrate/evidence/CLOUDS/`. The `design-proof/` and `M1-` files it names are kept in that working folder.
 
 The [convective front](../plans/CLOUDS/DESIGN.md#a-storm-moving-across-the-valley)
-uses original Rust and WGSL. Its design cites the meteorological and rendering
-references used for the model. The two Thrum profiles reuse the engine's own
+uses original Rust and WGSL. Comments in `crates/thrum-cloud-model/src/front/` and
+the design name the references used for the model. The two Thrum profiles reuse the engine's own
 cloud detail and atmosphere products. No external shader, sky image or
 simulation data was copied.
 

@@ -677,7 +677,7 @@ several times. The gain is for trunks, rocks, buildings and ground, and for grou
 
 ## Decisions by kind (WP5)
 
-Track 15 D10 supplies the culling part of [GAME-SDK WP96](../GAME-SDK/DESIGN.md#what-the-3d-observations-wait-for-wp94-to-wp96).
+Track 15 D10 supplies the culling part of GAME-SDK WP96.
 Under [decision 10](../VISION.md#decisions) the existing game SDK, dev link and game rules stay
 authoritative. The renderer exposes the submitted decisions. WP96 owns the game and replay reports.
 

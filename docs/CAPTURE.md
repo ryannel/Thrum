@@ -168,7 +168,7 @@ python3 scripts/weather_battery.py --output tmp/sky --event ridge --review   # o
 ```
 
 Print the headless CPU survey without a GPU via `cargo run --release -p water-scene --example weather_survey -- squall 1800 30`.
-See [CLOUDS/DESIGN.md](plans/CLOUDS/DESIGN.md#what-counts-as-a-pass) for acceptance criteria.
+See [the clouds design](plans/CLOUDS/DESIGN.md#a-storm-moving-across-the-valley) for how the weather is modelled.
 
 ### Weather in play
 

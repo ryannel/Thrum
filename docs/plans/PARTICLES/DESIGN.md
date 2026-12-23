@@ -2,7 +2,7 @@
 
 12 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi) ·
-[its first user, thrown water](../WATERS/DESIGN.md#thrown-water-spray-and-splashes-wp38).
+[its first user, thrown water](../WATERS/DESIGN.md#whitewater).
 C02, C04, C06, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md),
 [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) and
 [the owner's bar](../../../ORCHESTRATE.md#what-is-proved-and-how-hard) govern.
@@ -93,12 +93,12 @@ Read for this design, 12 December 2026:
   does not have, and a pause and a capture's time would need rules of their own"
   ([its design](../RIVERS/DESIGN.md#research-and-selection)). `WATERS` keeps state only where it must, and pays
   for it with two banks and a blend ([its time model](../WATERS/DESIGN.md#time-content-functions-and-state)).
-- **What shipped spray is.** `WATERS`' judgement of [the research on Grand Theft Auto VI](../WATERS/DESIGN.md#the-bar-of-12-december-2026-grand-theft-auto-vi)
+- **What shipped spray is.** `WATERS`' judgement of the research on Grand Theft Auto VI
   stands: nothing is published about how that game throws water. What is seen is short-lived, lit, wind-carried
   spray from contact and from breaking. No behaviour seen needs a particle to react after its birth.
 - **Where the time goes.** A particle effect's GPU cost is mostly blended pixels, not particle count. The
   water's present crest spray pass costs 5.6 ms of a 21.8 ms frame
-  ([8 December's record](../WATERS/DESIGN.md#speed-at-each-preset-wp37)), so what this module draws has to be
+  (8 December's record), so what this module draws has to be
   cheaper for a pixel covered than what it replaces.
 
 | Decision | Selected | Weighed and not selected |
@@ -273,7 +273,7 @@ with what it invalidates, from none to full:
 - At none the module records no pass.
 - It may also set the extent of the draw.
 - Changing it creates no pipeline and no resource. The governor steps it down from the value a scene or a
-  [quality preset](../WATERS/DESIGN.md#quality-settings-and-presets-wp36) gave and never above it.
+  [quality preset](../WATERS/DESIGN.md#quality-settings-and-presets) gave and never above it.
 - Full is the kinds as authored, whatever it costs (the owner's rule above).
 
 ### Absent means absent
