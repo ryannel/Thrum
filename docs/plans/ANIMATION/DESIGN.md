@@ -42,7 +42,7 @@ the lead gave them: "fold this round in, then approve the game AI base and unpar
 
 ## Purpose and scope
 
-**Consumers.** The game SDK, whose [skeletal animation entry](../GAME-SDK/DESIGN.md#skeletal-animation) makes a pose
+**Consumers.** The game SDK, whose skeletal animation entry makes a pose
 presentation that no rule reads. FAUNA's deer and birds. Any game with a character on legs.
 
 **What exists.** [FAUNA](../FAUNA/DESIGN.md) WP1 delivered the reusable path from cooked clip to draw: skeletons,
@@ -740,13 +740,13 @@ H horde, T town.
 | Support is ground, air or held, and a body with no gait for its support plays its activity or idle | [1](#1-presentation-driven-by-committed-motion), [2](#2-the-locomotion-set) | W8's perched rook, H5's and S7's climber |
 | A stride scales with the instance, and instances are out of step by a keyed offset | [2](#2-the-locomotion-set) | W8, T3.5 |
 | The pose stack is written down, with the place of a gesture over the gait, then called an action | [8](#8-activities-stances-and-the-pose-stack) | S7, H5, T3.5. The horde report asked for this before it would lock the shape |
-| The SDK's entry no longer shows a clip played with a speed and a blend by hand | [the SDK's entry](../GAME-SDK/DESIGN.md#skeletal-animation) | W8 |
+| The SDK's entry no longer shows a clip played with a speed and a blend by hand | the SDK's entry | W8 |
 
 ## What the owner's four gaps changed
 
 On 10 December 2026 the lead named four gaps in the plan the six games had tested. The third is this
 module's, and the others are [NPC](../NPC/DESIGN.md#what-the-owners-four-gaps-changed)'s and
-[the SDK's](../GAME-SDK/DESIGN.md#what-the-owners-four-gaps-changed).
+the SDK's.
 
 | Gap | Change | Where |
 |---|---|---|
@@ -874,7 +874,7 @@ publication rule. SIM-3D's ground through the published level. SCENE-VIEWS's mir
 draw-path selection `crates/thrum-asset-gpu` already has for its cooked draws. C03, C05 and C07 as they stand. No
 contract's text changes, and nothing of CULLING's is used or changed.
 
-**For `GAME-SDK`'s planner.** [The SDK's entry](../GAME-SDK/DESIGN.md#skeletal-animation) was rewritten from
+**For `GAME-SDK`'s planner.** The SDK's entry was rewritten from
 the six games: a rig on a `Model` is given its locomotion sets and its activities, a rule writes `Activity`,
 `Stance` and `LookAt`, and a game gives no speed, clip or blend by hand. A frame function still reads marks.
 GAME-SDK WP35 builds the rig and its locomotion set, and WP36 the activities and stances. A motion database in

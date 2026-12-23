@@ -1,6 +1,6 @@
 # M2 perspective camera and cascaded Sun shadows
 
-4 November 2026. **Selected V1 direction; perspective and two-cascade diagnostics run, full renderer/device qualification open.** This continues the running 10k scene under [C06–C08](../CONTRACTS.md) and [RENDER-SPEC](../RENDER-SPEC.md). Prior exposure to Thrum's orthographic diagnostic informs the reconciliation below; this is not a blind design study.
+4 November 2026. **Selected V1 direction; perspective and two-cascade diagnostics run, full renderer/device qualification open.** This continues the running 10k scene under [C06–C08](../CONTRACTS.md) and the render specification of that date. Prior exposure to Thrum's orthographic diagnostic informs the reconciliation below; this is not a blind design study.
 
 ## Required interaction and owners
 
@@ -16,7 +16,7 @@ The first V1 profile uses two 1024² D32 Sun maps (8 MiB logical depth storage),
 
 One depth-only pipeline per reachable material/geometry role writes reverse-Z with clear 0/greater depth test. The forward pass samples each map with four comparison taps and a bias expressed in world/light-space units, converted through the actual projection. Cascade transition uses a short overlap blend to hide split seams; it cannot silently omit a required Sun shadow. This follows the frustum partition, fit and sampling sequence in [Microsoft's CSM guidance](https://learn.microsoft.com/en-us/windows/desktop/DxTechArts/cascaded-shadow-maps), with [texel-snapped projection](https://github.com/microsoft/DirectX-SDK-Samples/blob/main/C%2B%2B/Direct3D11/CascadedShadowMaps11/CascadedShadowsManager.cpp) for stable camera movement. Those sources motivate the method, not a Thrum performance claim.
 
-The two-map choice revises RENDER-SPEC's earlier single 2048² map worksheet: two 1024² D32 maps need 8 MiB of depth texels versus 16 MiB for the single map, but two passes/list products have different CPU/GPU costs. The first 640×360 scene already spends roughly 0.13 ms in its forward pass on M3 Max; this is not spare shadow budget. Measure shadow pass GPU times, list rebuild/upload, full host pacing, peak logical resources and named mobile/browser limits. If 1024² near-cascade edges are visibly inadequate at intended distance, raise the selected quality tier with a measured budget rather than claiming the initial tier sufficient.
+The two-map choice revises the earlier single 2048² map worksheet: two 1024² D32 maps need 8 MiB of depth texels versus 16 MiB for the single map, but two passes/list products have different CPU/GPU costs. The first 640×360 scene already spends roughly 0.13 ms in its forward pass on M3 Max; this is not spare shadow budget. Measure shadow pass GPU times, list rebuild/upload, full host pacing, peak logical resources and named mobile/browser limits. If 1024² near-cascade edges are visibly inadequate at intended distance, raise the selected quality tier with a measured budget rather than claiming the initial tier sufficient.
 
 ## Proof queue and rejection conditions
 

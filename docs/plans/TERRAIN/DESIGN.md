@@ -71,7 +71,7 @@ This extends the existing walks and WP3's bank treatment. Use the external valle
 Keep the early material proof independent of the forest kit, river solve and later streaming work.
 
 WP1 supplies stitched levels and accepted history. WP2 supplies separate gameplay fields. WP3 still owns
-forest dressing, height blending and the riffle. [GAME-SDK WP83 and WP84](../GAME-SDK/DESIGN.md#local-ground-after-the-uniform-grid-proof)
+forest dressing, height blending and the riffle. GAME-SDK WP83 and WP84
 add fixed local refinement and admission through eviction. A refined patch never changes material coordinates.
 Use the same preparation for the uniform SDK grid, WP1's moving level boundary and the later patched bank.
 

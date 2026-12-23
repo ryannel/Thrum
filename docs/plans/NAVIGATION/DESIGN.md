@@ -33,7 +33,7 @@ unpark its work."
 
 ## Purpose and scope
 
-**Consumers.** The game SDK, whose [navigation entry](../GAME-SDK/DESIGN.md#navigation-and-path-queries) names
+**Consumers.** The game SDK, whose navigation entry names
 the words a game writes for all of this. [NPC](../NPC/DESIGN.md), whose steering walks to the corner a route
 gives and whose crowds stay on walkable ground. FAUNA's herd, as the first scene to use it.
 
@@ -661,7 +661,7 @@ each as world state with the region's pieces. From WP6, SIM-2D's fixed collision
 contract's text changes: C03 already says navigation results carry generations and are refused when stale, and
 C05 already governs a cooked product.
 
-**For `GAME-SDK`'s planner.** [The SDK's navigation entry](../GAME-SDK/DESIGN.md#navigation-and-path-queries)
+**For `GAME-SDK`'s planner.** The SDK's navigation entry
 was rewritten from the six games and now names every word: `scene.navigation(..)` is the nav build, `Route` is
 mechanism 11 with `Next` as its next step, given when mechanism 11's table says: `Next::Link` is first read
 with the character standing at the link's near end and `Next::Gate` with it standing at a shut nav gate, so the

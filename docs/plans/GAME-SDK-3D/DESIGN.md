@@ -9,7 +9,7 @@ creative development brief
 
 On 20 December 2026 [track 15](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics)
 assigned twenty-seven later game-facing SDK work packages (`WP121` to `WP147` in
-[`GAME-SDK`'s design](../GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147)) behind `GAME-SDK`'s
+`GAME-SDK`'s design) behind `GAME-SDK`'s
 sixty-package queue, with no headings in `GAME-SDK/PLAN.md` because that file was at its word limit.
 Asked whether `WP121` to `WP147` (3D starters, cameras and the five proving scenes) should go into a
 second module or stay in `GAME-SDK`'s queue, the owner answered: `"Second module"`.

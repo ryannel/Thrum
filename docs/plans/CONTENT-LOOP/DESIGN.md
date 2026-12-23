@@ -943,7 +943,7 @@ making CONTENT-LOOP wait on a public API.
 
 ## Resident surface layers
 
-WP23 extends WP11 for the [optional surface](../GAME-SDK/DESIGN.md#authoring-surface-layers).
+WP23 extends WP11 for the optional surface.
 One versioned C05 placement reference resolves the authored key, extent, fine slope, broad
 colour, coverage, wetness, default and local keys, repeat scales, linear means and texture
 references in the submitted publication. Validate counts, extents, formats, ranges, keys,

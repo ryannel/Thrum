@@ -3,7 +3,7 @@
 3 November 2026. Selected bounded implementation under the earlier
 [V1 order](../../plans/VISION.md#not-part-of-this),
 [C06–C08](../CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) and the
-[render specification](../RENDER-SPEC.md). This is a renderer foundation with
+render specification of that date. This is a renderer foundation with
 one real lit diagnostic, not M2 clustered-forward/CSM qualification.
 The later [M2 scene-colour slice](M2-HDR-DISPLAY.md) supersedes this decision's
 single-pass linear-UNORM output while retaining the M1 directional/depth scope.
@@ -55,7 +55,7 @@ not measured physical aliasing/residency. Persistent owners/epochs never pool.
 Retirement also waits for CPU readers and GPU completion. Compile graphs at setup
 or structure/descriptor/generation changes; encode creates no graph identities.
 
-[ABI2](../RENDER-SPEC.md#2-material-closure-and-binding-abi) retains 80-byte material
+[ABI2](../CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) retained 80-byte material
 and 192-byte instance records. Checked scalar packers write explicit little-endian
 offsets into zeroed storage without unsafe casts. Group 2 binds the material table,
 four typed texture arrays and one sampler; group 3 binds indexed instances.
