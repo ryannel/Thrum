@@ -95,7 +95,7 @@ pub(crate) struct Run {
     pub(crate) sunk: u32,
     /// Times a walker stood still on open ground with somewhere to go.
     pub(crate) stuck: u32,
-    /// Times a walker came to stand on a barrier without a jump.
+    /// Ticks a walker stood on a barrier that it had come up onto without a jump.
     pub(crate) overstepped: u32,
 }
 
@@ -278,8 +278,8 @@ fn walk(
 
 /// Count what no walk may do: stand still on open ground, or come up onto a barrier.
 fn note(run: &mut Run, walker: &mut Walker, way: Vec3, moved: &Moved3d, from: Vec3) {
-    let surface = |hit: &Hit3d| hit.surface == Surface::Floor;
-    let open = moved.on_floor() && moved.wall().is_none() && moved.contacts().iter().all(surface);
+    let floor = |hit: &Hit3d| hit.surface == Surface::Floor;
+    let open = moved.on_floor() && moved.wall().is_none() && moved.contacts().iter().all(floor);
     let gone = moved.position - from;
     let asked = way.length() * walker.speed;
     let held = vec3(gone.x, 0, gone.z).length() * 60 < asked / 10;

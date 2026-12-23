@@ -187,7 +187,7 @@ mod tests {
         let next = Built::compile(&fewer, floor, &here).unwrap();
         for source in &next.sources {
             let kept = here
-                .kept(&source.solid, source.bit)
+                .kept(&source.solid, source.bit, &mut 0)
                 .expect("unchanged piece");
             assert_eq!(kept.world_bounds(), source.fixed.world_bounds());
         }
