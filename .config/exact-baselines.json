@@ -35,11 +35,11 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-shared-receiver-light",
+        "anchor": "ruling-on-the-filtered-sun-shadow",
         "module": "APPLE-TILE",
-        "milestone": "WP19"
+        "milestone": "WP21"
       },
-      "pin": "155db8484561eb6cef31f869e17fddba4f82f127688fa46cc65201d8ddd5e1ae"
+      "pin": "c1c82b235399ff4497b032fe7493e57a0b84351be73f56e9d80ee36dedd5c8b1"
     },
     {
       "id": "chrome-day-sdr",
@@ -55,11 +55,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-shared-receiver-light",
+        "anchor": "ruling-on-the-filtered-sun-shadow",
         "module": "APPLE-TILE",
-        "milestone": "WP19"
+        "milestone": "WP21"
       },
-      "pin": "9b34062551242f6d628eb2f3eeb0e63d6525adad418ed14834d964e345b577a8"
+      "pin": "5059e392d329dda8f9d79c6ad56078db2fd84a2a909095adc38954c9e0b42be1"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -75,11 +75,11 @@
         "scripts/apple_tile_m1_compare_browser.py"
       ],
       "refresh": {
-        "anchor": "ruling-on-the-shared-receiver-light",
+        "anchor": "ruling-on-the-filtered-sun-shadow",
         "module": "APPLE-TILE",
-        "milestone": "WP19"
+        "milestone": "WP21"
       },
-      "pin": "6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105"
+      "pin": "017e7a12861091e4fcfd6d1bf50b01e863da641e7c43ff183f57795df9335d63"
     },
     {
       "id": "chrome-night-sdr",
