@@ -227,8 +227,9 @@ At run time:
   the clip exactly as far as the body went forward, and a blocked step consumes no stride. Each gait serves the
   band of speeds round its own. A set may name several loops with one footfall pattern, such as a slow and a fast
   walk, and each is a gait with its own band.
-- **Changing gait.** The set changes gait at the edge of a band, with hysteresis. The new gait starts at the
-  matching phase, and the change is inertialised.
+- **Changing gait.** The set changes gait at the edge of a band, with hysteresis. One travelling gait changes to
+  another where in its cycle their legs come nearest, so within a cycle of the band's edge. The new gait starts at
+  the matching phase, and the change is inertialised.
 - **Turn on the spot.** Near zero speed a heading change plays the turn to that side, and its phase advances by the
   heading the body achieved divided by the turn angle. A tick with no achieved distance and no achieved heading
   advances neither. A set with no turn on the spot holds its idle through the heading change.
@@ -240,8 +241,9 @@ At run time:
   hundred townspeople who walked the same distance do not step in unison. The offset is the same on every
   screen and in every tier.
 - **Transitions** are inertialised: on a change, the difference between the old and new pose is recorded and
-  decayed over a short time on top of the new pose. Only one pose is evaluated, and feet are never averaged into a
-  slide. This is the Gears of War technique, which Unreal also ships.
+  decayed over a short time on top of the new pose. The speed a joint had decays sooner than its difference, so a
+  fast limb is not flung past both poses, and a swinging leg's difference is gone by the time the new gait lands
+  it. Only one pose is evaluated, and feet are never averaged into a slide. This is the Gears of War technique, which Unreal also ships.
 - **Planted feet.** Stride matching alone holds a foot on a straight run. In an arc, in a turn on the spot, under a
   lean and through a change of gait it is the lock and leg solve of mechanism 3 that hold it, and they run on
   every near pose from WP1.

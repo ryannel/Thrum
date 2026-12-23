@@ -90,9 +90,12 @@
   `ead990baa`. On main it no longer does, because ANIMATION WP13 changed how skin normals cook.
   Choices: WP3's forms were sculpted afresh, the deer turns by walking an arc because the default set is exactly
   four loops, and only lie-down and get-up carry authored contacts.
-  The deer's long strides exposed three faults in `thrum-animation`, fixed there with tests. A leg kept a change's
+  The deer's long strides exposed four faults in `thrum-animation`, fixed there with tests. A leg kept a change's
   difference past the moment its new gait landed it, so a hoof fell half a metre in one tick. A folded leg in an activity
-  lowered the ground every other clip stood on. A standing animal's first hoof skimmed instead of stepping. Gait changes
-  at a trot or gallop still set a hoof down up to 6 cm in one tick.
+  lowered the ground every other clip stood on. A standing animal's first hoof skimmed instead of stepping. A fast
+  leg's speed carried through a change flung it forward, so a gait now changes where its legs come nearest the next
+  one's, within a cycle of being asked, and sheds that speed first. No hoof now moves more than 5 mm in the tick it is
+  set down. Probable: the 4 to 7 frames a second of the realtime takes come from the machine's load, so motion was also
+  judged from takes stepped at 30 frames a second.
   [Restore and scene](../../../examples/v1-game/assets/forest-herd-source/README.md),
   [captures](../../../.orchestrate/evidence/FOREST-ASSETS/WP6/index.md)
