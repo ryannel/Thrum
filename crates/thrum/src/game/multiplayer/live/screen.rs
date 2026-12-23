@@ -1,5 +1,5 @@
 use thrum_core::{profile::StateBytes, sim::RuleSetIdentity};
-use thrum_network::session::{Settings, World};
+use thrum_network::session::Settings;
 
 use super::{MatchTicket, RunningGame, guest_link, mode_identity};
 use crate::{
@@ -156,7 +156,8 @@ impl RunningGame {
             #[cfg(target_os = "macos")]
             Self::Listen(mut listen) => {
                 listen.session.stop();
-                listen.session.advance(now, listen.session.world().tick());
+                let tick = listen.session.world().game.committed_tick();
+                listen.session.advance(now, tick);
                 Box::new(restore_home(listen.session.into_world())?)
             }
             Self::Guest(mut guest) => {
