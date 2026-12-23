@@ -4568,8 +4568,10 @@ owning module changes and no exact comparison is loosened.
    main view's existing cascade record, depth array and filter sampler read-only, with or without a
    Sun-path provider. With shadows off visibility is one and needs no shadow bindings.
    [`ATMOSPHERE`](#seam-ruling-for-atmosphere-wp13) owns the operation, including the
-   [repaired mapped Sun filter](#ruling-on-the-filtered-sun-shadow). Apply cloud attenuation to direct
-   Sun and aerial transport to the result once each (C08).
+   [repaired mapped Sun filter](#ruling-on-the-filtered-sun-shadow). That visibility
+   multiplies the lent `sun_irradiance` at the same point, which already holds the air and the planet's
+   shadow on the Sun's path, and never the raw illuminance. Apply cloud attenuation to direct Sun and aerial transport to the result once
+   each (C08).
 
    Only the requesting pass may need a different view layout. Preserve the existing provider and
    fragment paths and the [Portable binding budgets](PARTICLES/DESIGN.md#portable-binding-limits)
@@ -6202,7 +6204,7 @@ For [track 15](#track-15-creative-development-and-first-class-3d-physics), each 
      `WP10` to `WP15` waits on it.
 104. **The owner released PARTICLES WP1 for the visual battery Codex session** on 22 December 2026,
      “Lift it, for Codex”. That session builds `PARTICLES:WP1` from its approved design and
-     `PARTICLES:WP3`, `PARTICLES:WP4` and `PARTICLES:WP5` for [journey 3](PARTICLES/DESIGN.md#the-loading-ledge).
+     `PARTICLES:WP3`, `PARTICLES:WP4` and `PARTICLES:WP5` for [the loading ledge](PARTICLES/DESIGN.md#the-loading-ledge).
      The lead reserves those IDs for the session. `PARTICLES:WP2` remains unheld for orchestrate.
      This exception to the earlier holds in tracks 14 and 15 covers only this work.
 

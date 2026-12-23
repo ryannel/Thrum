@@ -166,12 +166,15 @@ alive.
 
 WP1 lights each drop where it is, once, in the stage that places it:
 
-- the Sun's raw illuminance times the scene's visibility at the particle and, where present, its
-  `cloud_factor` there, so spray in a cliff's shadow is in shadow;
+- the Sun's light that reaches the drop: the lent `sun_irradiance(world_point)` at the particle, times the
+  scene's visibility and, where present, its `cloud_factor` there, each once. The lent value has already
+  crossed the air between the Sun and the drop, so spray reddens with a low Sun and gets none once the
+  planet hides it, as the ground beside it does. The scene's raw Sun illuminance is never the input;
 - the sky's diffuse light from `ATMOSPHERE`'s incident diffuse product;
 - the kind's scattering, which turns those into what the viewer sees, with its forward share toward a Sun
   behind the spray;
-- the lent aerial `(T,S)` from the camera to the particle, once.
+- the lent aerial `(T,S)` from the camera to the particle, once, after shading. This is a different path from
+  the Sun's.
 
 It has no sky, exposure or shadow of its own (C08). Spray takes no lamps. WP4 smoke also takes the
 admitted flash from the scene's light list. Particles cast no shadow and are in no ray structure or
@@ -431,7 +434,7 @@ thickness by the visible chord and a soft, evolving world-space density. Use pre
 pass, including hot streaks seen through smoke. Check crossings for swaps. Keep WP1's depth and motion
 untouched and mark changing coverage reactive.
 
-At the visible region sample the lent Sun with visibility and cloud attenuation, diffuse sky and the
+At the visible region take the Sun's light as [WP1 does](#light), with diffuse sky and the
 same admitted flash values used by opaque shading. Take the flash's attenuated contribution once. Light
 across a large puff so shade can travel across it. Apply camera air once under C08. This is grouped
 alpha, an approximation for short overlapping puffs in outdoor air. Measure the overlap case against
