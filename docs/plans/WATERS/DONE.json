@@ -2770,7 +2770,7 @@
     {
       "id": "WP36",
       "name": "Water has quality presets from Low to Ultra, chosen at launch or from the controls, and a float rides the same sea at every one",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "Red Dead Redemption 2's water settings on PC set how a preset behaves: each level is the same water with less detail, never a different or a broken one, and the top level withholds nothing. Grand Theft Auto VI's weakest console, with its flatter water and softer reflections, sets how far Low may fall. High keeps the looks accepted in WP10, WP13, WP14 and WP16.",
       "items": [
@@ -2781,7 +2781,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/WATERS/WP36/checks/wp36.1.log: 11 quality_preset tests pass at 81314d86e, including Low's 192-cell fine foam level.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2800,8 +2800,8 @@
           "statement": "On the Apple recipe with MetalFX at the 67% render scale, every preset reads as the same water at its own level of detail, High is the accepted look, Ultra shows nothing less than High, and a change of preset under way settles without a flash. Record: T2 `realtime` sequences of the four views at each preset and of one change take.",
           "inspect": "Watch at 1\u00d7 and native size, as a player would, before opening any still: the Gale chase, the dawn lake hold with the craft crossing, the Trade beach from the sand, and the dive to the Breeze bed, each at Low, Medium, High and Ultra; then one Gale chase that goes Ultra, Low, Ultra under way. 1. At every preset, would this pass as water in a shipped high-end game at that setting, as Red Dead Redemption 2's does from its lowest water setting to its highest? Say what gives it away where it would not. 2. Is High the look that WP10, WP13, WP14 and WP16 accepted in these views? 3. Does Ultra show everything High shows, with nothing coarser, dimmer or missing? 4. At Medium and at Low, is each loss one of detail (a softer or simpler reflection, a coarser net of light, fewer shafts or none, less spray or none), with no black or blank reflection, hole, seam, flicker or pop? 5. At Low, does a float still sit on the surface that is drawn, does the craft keep its wake and its foam trail, and does the far shore still reflect in the still lake in some form? 6. In the change take, does the picture settle within a second with no flash, and do the craft, its wake and its foam carry on unbroken?",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/README.md: Mac realtime takes of the four views at each preset and of the change, with grids, change times under load, the Low foam seam fix and which takes predate the last merge of main. Inspected as ordered frames, not native-speed playback.",
+          "builder_result": "open",
+          "evidence": "",
           "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
@@ -2810,9 +2810,9 @@
           "statement": "In hardware Chrome the four presets resolve from the page's control, High is the accepted look, and Low and Ultra hold up. Record: T2 `realtime` sequences of the Gale chase and the dawn lake hold at Low, High and Ultra.",
           "inspect": "Watch the Gale chase and the dawn lake hold at 1\u00d7 at Low, High and Ultra. 1. At each, would this pass as water in a shipped high-end game at that setting? 2. Is High the look WP10 and WP14 accepted in Chrome? 3. Does Ultra show nothing less than High, and does the page say which levels resolved lower because Chrome cannot run them? 4. At Low, is each loss one of detail, with no blank reflection, hole, seam, flicker or pop?",
           "target": "chrome-webgpu",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/WATERS/WP36/README.md and takes/chrome-grid.jpg: hardware Chrome Gale chase and dawn lake at Low, High and Ultra plus a live change, all passed at 81314d86e; the page reports nothing resolved lower.",
-          "verdict": "pass",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         },
         {
@@ -2837,25 +2837,19 @@
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         }
       ],
-      "failed_reviews": 3,
-      "failed_reviews_with_repeat": 2,
+      "failed_reviews": 4,
+      "failed_reviews_with_repeat": 3,
       "findings": [
         {
-          "name": "First Gale change to Low exceeds one second",
+          "name": "Bow spray vanishes for one frame in the Mac Gale chase",
           "item": "WP36.3",
-          "different": "The earlier Medium caustic flicker is resolved. This is a timed interruption during an Ultra to Low edit.",
+          "different": "The timed interruption on the first change to Low is resolved. This is a one or two frame dropout of the whole bow spray sheet at a held Medium, High or Ultra, from spray that landed on main after the last review.",
           "repeat": false
         },
         {
-          "name": "Caustics Off still allocates Sun-path resources",
-          "item": "WP36.1",
-          "different": "Ultra now restores shafts. Low retains dedicated receiver textures, sampler and buffer with caustics disabled.",
-          "repeat": false
-        },
-        {
-          "name": "Surf maps report thrown water available without a crest spray pass",
-          "item": "WP36.1",
-          "different": "The earlier Low launch carryover is fixed. This mismatch occurs even on direct Ultra because preparation excludes surf and the capability report does not.",
+          "name": "Bow spray vanishes for one frame in the Chrome Gale chase",
+          "item": "WP36.4",
+          "different": "The lost lake reflection and the dead page control are resolved. This is the bow spray sheet missing on world tick 77 at a held High or Ultra.",
           "repeat": false
         }
       ]

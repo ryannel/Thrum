@@ -5174,7 +5174,7 @@
         {
           "verdict": "fail",
           "commit": "4ed5bc9a5af7f6b5902a6312ce9dab4593d27ffa",
-          "review": ".orchestrate/evidence/WATERS/WP36-review.md",
+          "review": ".orchestrate/evidence/WATERS/WP36-review-3.md",
           "items": {
             "WP36.1": "fail",
             "WP36.2": "pass",
@@ -5220,6 +5220,50 @@
             "turns": 1
           },
           "at": "2026-12-14T07:41:34Z"
+        },
+        {
+          "verdict": "fail",
+          "commit": "6b01490b0a1c6d857a4d54ba71b5e89dfab02186",
+          "review": ".orchestrate/evidence/WATERS/WP36-review.md",
+          "items": {
+            "WP36.1": "pass",
+            "WP36.2": "pass",
+            "WP36.3": "fail",
+            "WP36.4": "fail",
+            "WP36.5": "pass",
+            "WP36.6": "pass"
+          },
+          "findings": [
+            {
+              "name": "Bow spray vanishes for one frame in the Mac Gale chase",
+              "item": "WP36.3",
+              "different": "The timed interruption on the first change to Low is resolved. This is a one or two frame dropout of the whole bow spray sheet at a held Medium, High or Ultra, from spray that landed on main after the last review.",
+              "repeat": false
+            },
+            {
+              "name": "Bow spray vanishes for one frame in the Chrome Gale chase",
+              "item": "WP36.4",
+              "different": "The lost lake reflection and the dead page control are resolved. This is the bow spray sheet missing on world tick 77 at a held High or Ultra.",
+              "repeat": false
+            }
+          ],
+          "summary": "WP36 fails on one defect: in the Gale chase, the whole spray sheet at the craft's bow vanishes for one or two frames and comes back, at Medium, High and Ultra on the Mac and at High and Ultra in Chrome. All three Must Fixes from the last review are resolved. A first change to Low now takes 0.21 to 0.44 s on an empty shader cache, Low allocates nothing for caustics, and surf maps report thrown water as it runs. The presets, queries, cost record and guide pass.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 439886,
+            "cached": 16787894,
+            "output": 55835,
+            "cost_usd": 7.992887,
+            "turns": 1
+          },
+          "at": "2026-12-23T03:32:36Z"
         }
       ],
       "authorised": {
