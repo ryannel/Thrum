@@ -1,6 +1,6 @@
 # RENDER-2D: thousands of crisp sprites, drawn without paying for anything 3D
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C01, C04, C05, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md) and
 [mechanism 2 of the module list](../ARCHITECTURE.md#mechanisms-settled-here) govern.
 
@@ -8,7 +8,7 @@
 
 The owner's words weren't passed on with this task; this design answers the lead's task, "Plan module RENDER-2D.
 It needs: SHOWCASE, APPLE-TILE, CONTENT-LOOP", which is row 18 of the module list. What the owner asked for is on
-[the page they set on 10 November 2026](../../design/NEXT-GOAL-SWARM-GAME.md), which [the brief](../VISION.md) carries
+the page they set on 10 November 2026, which [the brief](../VISION.md) carries
 as decision 7:
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
@@ -1104,7 +1104,7 @@ on what the owning module has landed by then, with the behaviour defined here, a
    [mechanism 9](#9-what-a-game-reaches-through-the-sdk) on `Shown<Sprite>`, `Draw2d` and `Color`, their
    mapping in the play host, the test screen's answers, the sprites guide and one kit scene. Built in WP9 and
    WP10. `GAME-SDK`'s design keeps the authority for the names, and its reference is asked to carry them
-   ([log](LOG.md), 19 December 2026).
+   (log, 19 December 2026).
 5. **The SDK's light calls** (`GAME-SDK`): the calls of [mechanism 10](#10-light-and-darkness) on the scene,
    `Screen<Lighting2d>`, `Light2d`, `Shown<Light2d>`, `Draw2d`, `Sprite` and a burst, their mapping in the
    play host, the test screen's answers, the report of a light in a scene that is not lit, a chapter of the
@@ -1421,7 +1421,7 @@ Whether motion is smooth on the built-in panel itself is not measured here. That
   [Project proof rules](../../../ORCHESTRATE.md#targets)
 - **GPU.** Every GPU check holds the `gpu` lock. Scratch goes in `tmp/render-2d-<work-package>/`; selected evidence
   in `.orchestrate/evidence/RENDER-2D/`.
-- **Creator guide and maturity.** WP5 updates [the creator guide](../../design/ENGINE-EXPERIENCE.md) and adds
+- **Creator guide and maturity.** WP5 updates the creator guide and adds
   2D rows to [the maturity ledger](../../design/maturity.json) for implementation, correctness, visuals and
   device results.
 

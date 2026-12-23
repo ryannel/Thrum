@@ -2,7 +2,7 @@
 
 14 November 2026, revised 15 November after [its design reviews](../../../.orchestrate/evidence/GAME-SPLIT/design-review.md).
 Revised 20 December 2026 for [the games repository's new place](../REPO-RULES/DESIGN.md#one-folder-for-what-sits-outside-the-checkout-wp7).
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T5 (H02, H13, H19, H20, M72, M73) ·
 [exact baselines](../ARCHITECTURE.md#exact-baselines)

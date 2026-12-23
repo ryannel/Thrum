@@ -2,7 +2,7 @@
 
 Thrum is built for AI discoverability, headless tooling, and extreme iteration speed first — giving coding agents and
 human designers the same view of the game, reliable public interfaces, and automated checks that catch regressions
-before human review. For active workflow settings see [ORCHESTRATE.md](../../ORCHESTRATE.md); for code/test rules see
+before human review. For code and test rules see
 [CONTRIBUTING.md](../../CONTRIBUTING.md) and [thrum-engineering](../../.agents/skills/thrum-engineering/SKILL.md).
 
 ## Instructions vs. tools
@@ -19,18 +19,8 @@ Put guidance close to where it applies and enforce invariants in code, types, an
 
 ## How work runs
 
-Delivery runs through the orchestrate skills configured in [ORCHESTRATE.md](../../ORCHESTRATE.md):
-
-- **Planners** break goals into modules (`DESIGN.md`, `PLAN.md`, `DONE.json`) with clear mechanisms, interfaces, and
-  checkable acceptance items.
-- **Builders** implement one work package in an isolated worktree, verify it on target, and merge verified checkpoints
-  to `main`.
-- **Reviewers** judge finished work from a clean context — checking behaviour, architecture, and visual output in
-  motion.
-
-Every launch names its model and reasoning effort via `ORCHESTRATE.md`. Routine safe local work runs unattended; stop
-to ask the owner only for changes to the vision or release scope, swaps into the first-release list, spending,
-publishing, licensing, deploying, or irreversible actions — and continue unblocked work meanwhile.
+Work comes from [the roadmap](../plans/ROADMAP.md) under the rules in [AGENTS.md](../../AGENTS.md). One agent takes one item
+in its own worktree, proves it and pushes. Somebody who did not build it judges what a player would see.
 
 ## The development interface agents need
 
@@ -61,8 +51,7 @@ Agents judge visual output themselves so the owner steers direction and taste wi
   1. *Automated checks & exact baselines:* catch NaNs, clipping, broken shaders, and unintended pixel changes
      (deliberate shader improvements refresh baselines in the same landing).
   2. *Inspection list & clean-context reviewer:* T2 engine capture (`still`, `fixed`, or `realtime`) on the named
-     target, reviewed independently against the work package's shipped-game bar.
-  3. *Asynchronous owner steering:* owner feedback adjusts the bar or records overturned verdicts in
-     [GRADED-EXAMPLES.md](GRADED-EXAMPLES.md) without pausing ongoing builds.
+     target, reviewed independently against the bar a shipped game sets.
+  3. *Asynchronous owner steering:* owner feedback adjusts the bar without pausing ongoing builds.
 - **Truthful target claims:** visual and hardware claims come only from the named target (or an explicitly labelled
   proxy), never from headless state checks or intended descriptions.

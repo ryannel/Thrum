@@ -1,9 +1,9 @@
 # iOS runtime: scene extent follows the oriented surface (G3b)
 
 9 November 2026. **Selected design; WP7 implementation and independent design review owed.**
-Child of [PLATFORM-RUNTIME](../../design/modules/PLATFORM-RUNTIME.md#i1-phone-shell-lifecycle-slice--selected-target-partial-implementation).
+Child of PLATFORM-RUNTIME.
 The existing [shell design and M1–M6 history](DESIGN.md#shell-design) retain lifecycle ownership.
-[Plan](PLAN.md) · [done when](DONE.json).
+[done when](DONE.json).
 Contracts: [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) and
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4).
 

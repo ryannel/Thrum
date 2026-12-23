@@ -1,6 +1,6 @@
 ---
 name: thrum-engineering
-description: "How Thrum's engine code is laid out and written: where each responsibility lives, the shapes the codebase has adopted for recurring jobs and why, and the engine rules the orchestrate skills leave to the project. Use when writing, changing or reviewing Rust, WGSL, tests or tools in this repository, or when planning, building or reviewing a Thrum module."
+description: "How Thrum's engine code is laid out and written: where each responsibility lives, the shapes the codebase has adopted for recurring jobs and why, and the rules every change keeps. Use when writing, changing or reviewing Rust, WGSL, tests or tools in this repository, or when designing a feature of the engine."
 ---
 
 # Thrum engineering
@@ -9,49 +9,44 @@ Thrum is an AI-first, native-first Rust 2D and 3D game engine. Agents write and 
 harder on hardware-native performance and AI discoverability than a human team could maintain alone — so it stays
 workable only if an agent landing cold in any file can guess where things are and how they work. This skill gives you
 that map, the shapes the codebase has adopted for recurring jobs, and the engine facts you could not work out alone.
-The orchestrate skills (lead, planner, builder and reviewer) cover how work runs. `ORCHESTRATE.md` holds this project's
-settings for them.
+[AGENTS.md](../../../AGENTS.md) covers how work runs and [the roadmap](../../../docs/plans/ROADMAP.md) what to work on.
 
 ## Extend the shape that exists
 
-Most of the code's problems come from one habit: each work package copied the nearest working example, so the same
+Most of the code's problems come from one habit: each change copied the nearest working example, so the same
 job is now done three to five ways. GPU data is packed by hand in every GPU crate. Errors come in five shapes. Device
 setup is written once per host. Each copy then drifted from the others. One drift means the sea can never prepare
 on iPhone: the iOS shell asks for fewer storage buffers than the sea needs.
 
 So, before you write code that does a recurring job (the table below lists them), find how the codebase does it
-now, starting from the reference file. Extend that. When you find two shapes for one job, use the adopted one, and
-note the other in the plan log so the planner can schedule the cleanup. Don't add a third shape. If the adopted
-shape really doesn't fit, write why in the plan log before you depart from it; a quiet new variant becomes the next
-agent's template.
+now, starting from the reference file. Extend that. When you find two shapes for one job, use the adopted one. Don't add
+a third. If the adopted shape really doesn't fit, say why in the code's own comment and in the commit; a quiet new
+variant becomes the next agent's template.
 
-Clean up older shapes only inside the code your task already touches. A repo-wide migration is planned work, not a
+Clean up older shapes inside the code your task already touches. A repo-wide migration is its own piece of work, not a
 side effect of a fix.
 
 ## Where things are
 
+[Where things live](../../../docs/plans/ARCHITECTURE.md) maps each job to its crates and its design. The parts most work
+touches:
+
 | Path | What lives there |
 |---|---|
+| `crates/thrum`, `thrum-derive` | The public Game SDK and its macros. A game depends on this and on no other engine crate |
+| `tools/thrum-cli` | The `thrum` command: new, run, reload, check, shot, export, docs and the agent link `thrum mcp` |
 | `crates/thrum-core` | Simulation: world, schedule, clock, publication pages, snapshot ring, world lanes. No rendering or I/O |
+| `crates/thrum-sim2d`, `thrum-sim3d`, `thrum-dynamics2d`, `thrum-dynamics3d` | Portable collision, movement and rigid bodies |
 | `crates/thrum-render` | GPU runtime (`DeviceSite`, frame graph, `FrameHost`, presentation, timing, capabilities), the scene renderer, atmosphere and GPU visibility |
-| `crates/thrum-asset` | Cooked product format and loading: mapped, validated, content-addressed |
-| `crates/thrum-asset-gpu` | GPU residency for cooked products: staged uploads, meshlet culling, the cooked-mesh draw |
-| `crates/thrum-cook` | Authoring-only cooker, cache, watcher and dev server. Never a runtime dependency |
-| `crates/thrum-sea-model`, `thrum-cloud-model` | CPU models in `f64`, with no graphics dependency: what a game queries headless, and a diagnostic for the GPU paths |
-| `crates/thrum-sea` | The GPU sea, on the scene effect graph |
+| `crates/thrum-asset`, `thrum-asset-gpu`, `thrum-cook` | Cooked formats and loading; their GPU residency and draws; the authoring-only cooker, never a runtime dependency |
 | `crates/thrum-app` | Platform shells: the native macOS window and render thread, the browser WebGPU shell, the sky kit |
-| `crates/thrum-controls`, `thrum-network` | Demo controls, network codecs |
-| `examples/v1-game` | The engine's proving ground with frozen qualification content (not the game; engine work packages prove themselves in their own crates or here). Its iOS shell is `examples/v1-game-ios`. The V1 showcase game lives in the games repository `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` and runs against any engine checkout through `python3 scripts/game_gate.py v1-game` |
-| `examples/starter`, `stones`, `lighthouse` | Small kit scenes that teach the public API |
+| `examples/v1-game` | The engine's proving ground, with frozen content its checks compare against. Not the game, which lives in `/Users/ryannel/Workspace/thrum-projects/thrum-games/v1-game` |
+| `examples/starter`, `stones`, `lighthouse` | Small scenes on the sky kit |
 | `tools/xtask`, `dev`, `scripts/` | `./dev` commands (xtask) and the Python check and capture tools they call |
-| `.config/architecture.toml` | Registered crates and the workspace dependency edges each may have |
-| `docs/plans/<MODULE>/` | Each module's governing `DESIGN.md`, `PLAN.md`, `DONE.json` and `LOG.md`. These win over older docs |
-| `docs/design/` | Contracts (`CONTRACTS.md`), the maturity ledger (`maturity.json`), decisions and specifications |
+| `docs/plans/<MODULE>/DESIGN.md` | Why a module is built as it is. These win over older documents in `docs/design/` |
 | `tmp/<task>/` | Ignored scratch work. Bulk output follows `docs/ASSET-LIFECYCLE.md` |
 
-Two names mislead. `thrum-render`'s `synthetic` module is the production V1 scene renderer, even though its docs
-still call it diagnostic. `docs/design/modules/*.md` are earlier family designs; where they disagree with
-`docs/plans/<MODULE>/DESIGN.md`, the plan folder wins.
+One name misleads: `thrum-render`'s `synthetic` module is the production scene renderer.
 
 Engine crates never depend on a game, an example or a tool. That includes compile-time reach: a `#[path]`,
 `include_str!` or `include_bytes!` that points outside the crate's own folder is a hidden dependency that neither
@@ -76,22 +71,21 @@ the matching section before you write code that does one of these jobs.
 **Writing a test.** [Patterns' Tests](references/patterns.md#tests) has the layout and GPU test admission.
 - Prove a behaviour on [the smallest world](references/patterns.md#the-smallest-world) that shows it, and test
   [logic on the CPU](references/patterns.md#logic-without-a-device). Open a device only for what a GPU alone can show.
-- Merges run no GPU tests; the hourly `gpu-tests` check on main runs them
-  ([test tiers](../../../ORCHESTRATE.md#test-tiers)). Run `./dev gpu-tests --changed` for the crates you touch, and
-  `./dev gpu-tests -p <package>` before review.
+- `./dev check` runs no GPU tests. Run `./dev gpu-tests --changed` for the crates you touch, and
+  `./dev gpu-tests -p <package>` before you push a rendering change.
   A change to a shared render or GPU crate also runs `./dev gpu-tests --short` (mapped in
   `.config/shared-gpu-checks.tsv`).
-- A case that fails under load and passes alone moves to the main tier, and its module gets a fix package. A case
-  that also fails alone needs diagnosis. The count of GPU tests in merges only falls.
+- A case that fails under load and passes alone moves to the main tier until it is fixed. A case that also fails alone
+  needs diagnosis.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
 - Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
-- A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test) and needs a plan's say.
+- A full-size or long run is [a main-tier test](references/patterns.md#a-main-tier-test). Add one only when nothing smaller shows the fault.
 - When [starting child programs](references/patterns.md#starting-child-programs), pass a new script to an already-scanned interpreter or symlink/hard-link to a tracked or once-warmed executable; never write or copy a per-test executable to run directly.
 
 | Job | Adopted shape | Reference |
 |---|---|---|
 | Construction | `new(..) -> Result<Self, E>` that validates up front; a documented `*Config` struct for many settings | `CookConfig` in `crates/thrum-cook/src/cooker.rs` |
-| Names | Say what the thing does (`transmittance`, `PublicationPage`). Planning IDs (`G2S`, `G5`, `WP7`) stay in plans and evidence | — |
+| Names | Say what the thing does (`transmittance`, `PublicationPage`). Planning IDs (`G2S`, `G5`, `WP7`) stay out of code | — |
 | GPU labels | Spaced plain words: `"camera visibility"` | `crates/thrum-render/src/visibility.rs` |
 | Maths | `glam` for vectors and matrices | `crates/thrum-render/Cargo.toml` |
 
@@ -99,8 +93,7 @@ the matching section before you write code that does one of these jobs.
 
 **One owner for each kind of state.** Before you add a producer, look for the existing owner: the one sky and
 atmosphere, the frame contract, the capability registry, cooked products, the maturity ledger. A shared invariant
-belongs in `docs/design/CONTRACTS.md`. Change a contract with its producers and consumers before you build on the
-change; a builder proposes the change in the plan log and leaves it to the planner.
+belongs in `docs/design/CONTRACTS.md`. Change a contract together with its producers and consumers, in one landing.
 
 **Engine crates hold no game schema.** A crate under `crates/` never names a game's controls, scenes or types. A
 game reaches the engine through public APIs, and the engine reaches a game only through traits the game implements.
@@ -136,12 +129,13 @@ the point and can show its win.
 **Done.** A code change is done when `./dev check` passes; documentation-only work uses `./dev check-docs`. Claims
 about devices, frame time or visuals come only from runs on the targets in `ORCHESTRATE.md`. Status is the
 capability's one-line row in `docs/design/maturity.json`, with implementation, correctness, visuals and device kept
-apart and `rests_on` naming the work packages that prove them; a landing edits it only when it changes what the row
+apart and `rests_on` naming what proved them; a landing edits it only when it changes what the row
 says, by the five rules in `docs/design/MATURITY.md`.
 
-## Planning a Thrum module
+## Designing a feature
 
-The orchestrate planner skill covers how to plan. These are the facts about Thrum it can't know.
+Write the smallest version a game can use, prove it, then widen it. A design is a page that says what is true now, not a
+plan of packages. These are the lessons that cost the most to learn.
 
 - **Name a visible cue before a mechanism.** "Realistic water" becomes things a player sees, such as a Kelvin wedge
   that keeps its angle as the boat slows, each with the speeds, scales and lighting it must hold across. A cue has
@@ -168,10 +162,10 @@ The orchestrate planner skill covers how to plan. These are the facts about Thru
 
 - [Patterns](references/patterns.md): before you write code that does one of the jobs in the tables above.
 - [Rust code](references/rust-code.md): when you design a public type, an error enum, a decoder or test support.
-- [Building](references/building.md): when you build a work package: proving it in the game, capture, and what to
-  verify and deliver.
+- [Building](references/building.md): when you build a feature: proving it in a scene, capture, and which claim needs
+  which evidence.
 - [Performance](references/performance.md): when you design or change performance-sensitive code, or make a
   performance claim.
 - [System diagnosis](references/system-diagnosis.md): when a visual or behavioural cue stays wrong after a local fix.
-- [Review](references/review.md): when you review a design or a work package, including the failures this engine
-  has already paid for.
+- [Review](references/review.md): when you review a design or a change, including the failures this engine has already
+  paid for.

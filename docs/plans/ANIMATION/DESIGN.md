@@ -9,7 +9,7 @@ alone.
 
 The owner's request of 9 December 2026, as the lead gave it to the planner: "decide what Thrum, as a modern and
 powerful game engine, should provide for game AI, and what stays as stand-alone code in the forest valley showcase."
-The research is in [the game AI record](../../design/research/GAME-AI-2026-12-09.md), and
+The research is in the game AI record, and
 [track 10 of the module list](../ARCHITECTURE.md#track-10-game-ai) holds the boundary between engine and game.
 **The owner approves this design before any builder starts.** Every work package is parked until then.
 

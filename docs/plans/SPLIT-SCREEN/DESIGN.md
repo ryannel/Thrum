@@ -1,6 +1,6 @@
 # Two local players in one 3D scene
 
-The [racer goal](../../design/NEXT-GOAL-RACER-GAME.md) commissions local play at full screen on native Mac and
+The racer goal commissions local play at full screen on native Mac and
 hardware Chrome. The engine provides two independent players, cameras and sets of actions in one game. An
 outside game chooses its controls, camera poses, craft, rules and art. Its own design review precedes its build
 and its playtests decide whether racing is fun. Every work package here waits for the recorded V1 exit and delivery of the forest valley in SHOWCASE WP17.

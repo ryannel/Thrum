@@ -1,10 +1,10 @@
 # Repo rules: the shapes held by check, bulk files out of the tree, names and layout
 
 14 November 2026, revised 15 November after [the first design review](../../../.orchestrate/evidence/REPO-RULES/design-review-1.md),
-and again that day when WP1's first landing was refused ([log](LOG.md)).
+and again that day when WP1's first landing was refused (log).
 Revised 24 November after [the migration review](../../../.orchestrate/evidence/REPO-RULES/design-review.md).
 Revised 20 December 2026: [one folder for what sits outside the checkout](#one-folder-for-what-sits-outside-the-checkout-wp7).
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md) ·
 [patterns](../../../.agents/skills/thrum-engineering/references/patterns.md)

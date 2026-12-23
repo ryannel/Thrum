@@ -1,7 +1,7 @@
 # Atmosphere for the V1 outdoor scene
 
 [Rendering contract](../../design/RENDER-SPEC.md#5-initial-atmosphere-fog-and-transport-operator) ·
-[Environment source](../../design/modules/ENVIRONMENT.md) · [Work packages](PLAN.md) · [Done when](DONE.json) ·
+Environment source · Work packages · [Done when](DONE.json) ·
 [Module list](../ARCHITECTURE.md)
 
 **The owner's request** for the work added on 10 November (WP5 and WP6), word for word from that day's planning
@@ -300,7 +300,7 @@ day variant retains today's depth discard where no other consumer needs it.
 Select it only on a profile range where the brightest star is shown to be
 subvisible. Record logical attachment area, named GPU intervals, full-frame cost and motion on Mac and Chrome.
 Physical tile traffic at night and through the transition is queued with
-[Apple tile M0.4](../APPLE-TILE/PLAN.md#wp0-a-repeatable-offscreen-valley-proves-the-comparison-path-done).
+Apple tile M0.4.
 Investigate visible hitches
 and comparable regressions over the build plan tripwire.
 
@@ -369,7 +369,7 @@ texels are already rounded to that step.
 The reflection operation is the one `SEA` uses as the fallback under its screen-space reflection. It returns the
 filtered radiance and the pair separately, so a consumer can apply its own Fresnel term.
 
-**One Sun-path optical depth.** C08 and [ENVIRONMENT](../../design/modules/ENVIRONMENT.md) already say that a cloud source supplies
+**One Sun-path optical depth.** C08 and ENVIRONMENT already say that a cloud source supplies
 path optical depth `tau` toward the Sun and that V3 applies `exp(-tau)` at most once. A provider registers one
 product: a 2D field of `tau` along the current true Sun direction for receivers below a declared plane, with its
 world mapping, advection displacement, validity region, lowest valid Sun elevation and source epoch. A receiver
@@ -712,7 +712,7 @@ WP9, added on 14 November 2026. It is built before WP6 and waits for nothing: th
 from sea level, and WP6 waits for TAAU.
 
 **The request**, the lead's task of 14 November 2026, acting on
-[`SCENE-VIEWS`' proposal](LOG.md): "the aerial pass stops a descending column at the model's ground, so
+`SCENE-VIEWS`' proposal: "the aerial pass stops a descending column at the model's ground, so
 observers near sea level read thin haze just above the horizon, and mirror views inherit it. Sea-level scenes
 (the sea, sunsets) are a showcase priority. Fix it in ATMOSPHERE's design and plan with the modern technique,
 keeping SCENE-VIEWS, WATERS and CLOUDS consistent, and say where exact baselines move."
@@ -2652,7 +2652,7 @@ render extent" is the screen-space method's extent and the traced method's defau
 built it. Its "resolves to one method before anything is allocated" holds of each candidate, and the scene
 publishes the method of the candidate that prepared, as the module list's traced visibility row already
 says of a traced preparation that fails. Changing the row's words to these is a planner of the whole
-project's, and [the log](LOG.md) holds the request.
+project's, and the log holds the request.
 
 **What a fragment reads.** The forward pass reads last frame's occlusion history at the fragment's previous
 position, converted to the extent the history was written at as above: the four nearest history texels at

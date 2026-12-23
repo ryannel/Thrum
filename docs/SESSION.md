@@ -215,7 +215,7 @@ client targets.
 
 The ten-minute reference match is a headless loopback proof on one Mac. The simulator qualifies function. The match uses
 one full world per peer, samples digests at committed ticks, and predicts only the local controller. It has no
-host migration or whole-world rollback. [Networking design and evidence scope](design/modules/NETWORKING.md)
+host migration or whole-world rollback. Networking design and evidence scope
 
 ## Run your game's proof programs
 

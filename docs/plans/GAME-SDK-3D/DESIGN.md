@@ -1,9 +1,9 @@
 # GAME-SDK-3D: 3D starters, cameras, workflow trials and proving scenes
 
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 [Game SDK core design](../GAME-SDK/DESIGN.md) ·
-[creative development brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md)
+creative development brief
 
 ## Purpose and scope
 

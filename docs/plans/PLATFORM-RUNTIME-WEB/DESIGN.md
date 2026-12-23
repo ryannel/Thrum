@@ -1,12 +1,12 @@
 # Web shell: the engine carries the browser platform runtime (G3b)
 
-8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so [the done-when file](DONE.json) has no entry for it and starts at WP2; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and [the log](LOG.md) the reviews. The sections below are unchanged.
+8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so [the done-when file](DONE.json) has no entry for it and starts at WP2; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and the log the reviews. The sections below are unchanged.
 
-Family design: [PLATFORM-RUNTIME.md](../../design/modules/PLATFORM-RUNTIME.md#g3b-world-and-presentation-lifecycle--selected-partial-implementation),
+Family design: PLATFORM-RUNTIME.md,
 contracts [C02](../../design/CONTRACTS.md#c02-time-and-committed-state--f1-coordinator-w1-world),
 [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) and
 [C11](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1). Sibling: the
-[iOS shell](../PLATFORM-RUNTIME-IOS/PLAN.md).
+iOS shell.
 Commission: Thrum Core's routing of daily-review finding D-M3, 8 November (`tmp/g6-boundary/NOTES.md`, "Root routing
 for the 8 November daily review"). Design and plan go to Thrum Core before any code.
 
@@ -372,7 +372,7 @@ depend on this one.
   without compression when compression alone stops a device opening, and the shell inherits
   that. A game that does not ask sends exactly today's request. The V1 page, the proving ground's
   existing scenes and SDK games do not ask in this work package, so no Chrome baseline moves
-  ([HOST's assumption](../HOST/PLAN.md), the exact-baselines rule).
+  (HOST's assumption, the exact-baselines rule).
 - **The ready point.** The game learns the device generation and what that device enabled before
   the shell needs any content from it. At first open that is `Game::prepare`, which already
   receives the opened device and may await its first fetch there. Nothing about the ready point
@@ -577,4 +577,4 @@ waits for, later files it asks for after that, and words with one control. One o
 
 Not planned; it needs its own commission.
 
-- **One device authority.** Agreed with G3t and not built: when `SceneSurface.device` becomes `&DeviceSite`, the shell drops its raw `wgpu::Device` fields and reads the device through the published capabilities' site. [The log](LOG.md) has the entry.
+- **One device authority.** Agreed with G3t and not built: when `SceneSurface.device` becomes `&DeviceSite`, the shell drops its raw `wgpu::Device` fields and reads the device through the published capabilities' site. The log has the entry.

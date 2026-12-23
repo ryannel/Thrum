@@ -1,6 +1,6 @@
 # Effect graph: engine modules run their own passes inside the one frame
 
-11 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+11 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C02, C04, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md), the
 [graph decision](../../design/decisions/G3-EXECUTING-RENDER-GRAPH.md) and
 [the port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md) govern. Revised 16 November 2026: a fourth
@@ -89,8 +89,8 @@ the texture access checks in `graph/texture.rs`, the dive scene in `examples/wat
 effect's qualifications in `examples/v1-game`.
 
 This design reconciles the code on main; it is not a blind study. Read for it: `graph.rs`, `graph_record.rs`,
-`contribution.rs`, `synthetic/{scene_graph,contributed}.rs`, `atmosphere/graph.rs`, the [SEA](../SEA/BRIEF.md) and
-[CLOUDS](../CLOUDS/BRIEF.md) briefs, and the designs of the three modules whose files it shares. For the revision
+`contribution.rs`, `synthetic/{scene_graph,contributed}.rs`, `atmosphere/graph.rs`, the SEA and
+CLOUDS briefs, and the designs of the three modules whose files it shares. For the revision
 after [the design review](../../../.orchestrate/evidence/EFFECT-GRAPH/design-review.md), also read: the history scope in
 `graph.rs`, the encoded-frame token in `runtime/tokens.rs`, `timing.rs`, and `APPLE-PRESENTATION`'s WP2 and WP3 items.
 

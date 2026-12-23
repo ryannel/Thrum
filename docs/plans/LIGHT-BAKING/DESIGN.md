@@ -1,8 +1,8 @@
 # LIGHT-BAKING: optional baked lighting, made apart from the game
 
-20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#dynamic-baked-and-hybrid-lighting), whose labels
+the brief, whose labels
 I1 to I16 the work packages carry. C04, C05, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the lighting decision](../../design/decisions/LIGHTING-AND-CAMERA.md) as amended bind it.
 

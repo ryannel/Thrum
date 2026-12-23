@@ -6,7 +6,7 @@
 [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) ·
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4) ·
 [C12](../../design/CONTRACTS.md#c12-budgets-evidence-and-acceptance--t2-with-all-owners) ·
-[Render spec](../../design/RENDER-SPEC.md) · [Apple tile (G3t)](../APPLE-TILE/DESIGN.md) · [Work packages](PLAN.md)
+[Render spec](../../design/RENDER-SPEC.md) · [Apple tile (G3t)](../APPLE-TILE/DESIGN.md) · Work packages
 
 Revision 3 for Thrum Core review, 7 November 2026; G3t handoffs reconciled 9 November. Revised 10 November after
 [the loop's design review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md) at `4bbe44a4` (changes requested); a
@@ -27,7 +27,7 @@ asked that 60 Hz at full screen not be taken for the bar. Revised 27 November fo
 after the owner answered the question
 [the WP17 planner's record](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17-plan/README.md) put, and again that
 day after [that revision's design review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md), and a third time that day after the review that followed, for the hold across a full-screen change. It answers the three independent reviews of revision 1
-(`86ec3b6b`) and the re-reviews of revision 2 (`c507ad3d`) recorded in [the log](LOG.md). Interface and path names below are
+(`86ec3b6b`) and the re-reviews of revision 2 (`c507ad3d`) recorded in the log. Interface and path names below are
 proposals. The [local patch plan](#local-metal-pipeline-cache-patches-u2-and-u3) follows the owner’s U2.2 answer on 27 November. Revised 13 December 2026 for
 [three fixes from the code review of 12 December](#fixes-from-the-code-review-of-12-december-2026-wp27-to-wp29),
 which change no mechanism WP1 to WP26 proved on a healthy device and no picture.
@@ -452,7 +452,7 @@ current display shader is a pre-AA diagnostic. So TAAU at scale 1.0 becomes the 
 
 ## WP4 to WP12, settled 14 November 2026
 
-See the [plan](PLAN.md) for the build order. WP10 cooks libraries ahead of time and prepares pipelines in
+See the plan for the build order. WP10 cooks libraries ahead of time and prepares pipelines in
 parallel. WP12 adds the archive. WP11 remains the final paired proof. The parameters below carry forward the
 drafted values unless specified.
 
@@ -1872,7 +1872,7 @@ Moved from the module plan on 11 November 2026, when the plans took the orchestr
 | WP18 output scale | WP11 | `ATMOSPHERE` WP12 (its own files, and the knob registry) |
 | WP17 full refresh at full screen | WP18, `ATMOSPHERE` WP12, `SHOWCASE` WP7, `V1-FRAME-COST` WP4 and WP10 | none: its closing takes are a sitting with the other builders paused |
 
-The loop runs this module's work packages one at a time in [plan order](PLAN.md). The done-when file records
+The loop runs this module's work packages one at a time in plan order. The done-when file records
 the outside waits: WP8 on `APPLE-TILE:WP11` and `APPLE-TILE:WP13`, WP11 on `APPLE-TILE:WP12`, and WP17 on
 `ATMOSPHERE:WP12`, `SHOWCASE:WP7`, `V1-FRAME-COST:WP4` and `V1-FRAME-COST:WP10`.
 

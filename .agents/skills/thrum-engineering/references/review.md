@@ -1,12 +1,11 @@
 # Review in Thrum
 
-What a Thrum reviewer needs that the orchestrate reviewer skill doesn't say. The owner-graded verdicts in
-`docs/design/GRADED-EXAMPLES.md` are the best guide to how strict to be.
+How strict to be, where defects have been found, and the failures this engine has already paid for.
 
 ## The bar
 
 Rendering and visual work passes when it looks as good as a shipped high-end game against its inspection list and
-runs fast (the owner, 17 November 2026, in `ORCHESTRATE.md`). A difference from a physical or `f64` reference is not
+runs fast (the owner, 17 November 2026). A difference from a physical or `f64` reference is not
 a Must Fix by itself; it becomes one when it shows as a failed inspection item, breaks a contract between modules,
 or changes what a query answers a game. A deliberate change to an exact image needs its refresh record, not a
 justification of the new pixels. Full rigour belongs where a failure is silent and costly: networking and
@@ -18,9 +17,8 @@ Suggestion. A fix round is judged on what failed and what the fix touched.
 ## Where defects have been found
 
 Of 21 Must Fix findings in 40 reviews, 14 came from reading code or from the reviewer's own small CPU probe, one from
-the exact-image verifier and one from stills. The script has already run `./dev check` and each item's check on
-the merged commit and saved the output, so read that rather than rerunning device checks, and spend the time on
-the code, a CPU probe of anything you doubt, and the captures.
+the exact-image verifier and one from stills. The builder has already run the checks and says so in the commit, so read
+that rather than rerunning them, and spend the time on the code, a CPU probe of anything you doubt, and the captures.
 
 **A new way to do an existing job is a finding**, even when each line is clean: name the adopted shape from the
 tables in this skill's `SKILL.md`. Most High findings in the 14 November 2026 code review were splits of this kind.

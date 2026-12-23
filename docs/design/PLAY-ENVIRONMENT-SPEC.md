@@ -1,6 +1,6 @@
 # Play and environment specification: initial operators and limits
 
-1 November 2026. **Selected baseline specification; no code or device qualification.** This is the smallest concrete P3/P4/P5/E1 set behind [C4 contracts](CONTRACTS.md), [architecture decisions](ARCHITECTURE-DECISIONS.md), [play](modules/PLAY-SYSTEMS.md), [environment](modules/ENVIRONMENT.md) and [N1](modules/NETWORKING.md). It selects algorithms, ownership and rejection behavior before construction. Water and cloud implementation is parked until after V1; the [vision and scope document](../plans/VISION.md)'s G3s atmosphere is V1's only environment work. The distinct mixed-coast qualification fixture has at most 128 × 64 active shallow cells, 16 incident waves and four floating bodies; these are proposed workload bounds, not measured capacity. The shared 60 Hz tick and CPU/GPU budgets remain F1's, not a private entitlement for these modules.
+1 November 2026. **Selected baseline specification; no code or device qualification.** This is the smallest concrete P3/P4/P5/E1 set behind [C4 contracts](CONTRACTS.md), architecture decisions, play, environment and N1. It selects algorithms, ownership and rejection behavior before construction. Water and cloud implementation is parked until after V1; the [vision and scope document](../plans/VISION.md)'s G3s atmosphere is V1's only environment work. The distinct mixed-coast qualification fixture has at most 128 × 64 active shallow cells, 16 incident waves and four floating bodies; these are proposed workload bounds, not measured capacity. The shared 60 Hz tick and CPU/GPU budgets remain F1's, not a private entitlement for these modules.
 
 ## Selected initial set and source status
 
@@ -64,7 +64,7 @@ The shallow grid state and edge flux ledger are E1 authority, independent of W2 
 
 ## E1: moving-shore precipitation and the distinct capacity profile
 
-The [moving-shore design](research/MOVING-SHORE-EXPOSURE-DESIGN-2026-11-02.md)
+The moving-shore design
 selects a bounded CPU/headless exposure and material-exchange operator for rain
 on changing physical wet support. It does **not** change the initial rectangular
 HLL state above. That solver retains `V=A*h`, a constant bed per cell, full-cell

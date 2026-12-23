@@ -1,7 +1,7 @@
 # SIM-3D: 3D collision queries and a character move that agree on every device
 
 27 November 2026, revised 28 November 2026 after [its first](../../../.orchestrate/evidence/SIM-3D/design-review-1.md)
-and [its second design review](../../../.orchestrate/evidence/SIM-3D/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+and [its second design review](../../../.orchestrate/evidence/SIM-3D/design-review.md). [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md). C01, C02,
 C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md), [the rules profile](../SIM-2D/DESIGN.md#mechanisms) and
 [what the game SDK asks](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character) govern.

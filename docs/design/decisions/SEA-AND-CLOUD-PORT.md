@@ -28,7 +28,7 @@ earlier `THRUM-ALIGNMENT` mapping of the TypeScript lake lab is superseded.
 ## The sea
 
 This record adds a named `E1.water` profile. It sits beside the [prescribed sea](../PLAY-ENVIRONMENT-SPEC.md#e1-analytic-sea-and-shallow-river),
-and does not replace it or [WATER.md](../modules/WATER.md)'s inland designs.
+and does not replace it or WATER.md's inland designs.
 
 The [water decision](E1-GPU-WATER.md) owns where water runs, body forces, replay and multiplayer sharing. In short:
 all water simulation runs on the GPU, the network carries causes rather than water state, and water needs no exact
@@ -138,20 +138,20 @@ They qualify no Thrum recipe, physical iPhone result or visual acceptance. Re-me
 The owner asked for both to be finished and consolidated. [The module list](../../plans/ARCHITECTURE.md) plans them
 as two Thrum modules, `SEA` and `CLOUDS`, finished here and not in Broadsides, and names the work package that meets
 each readiness condition above ([table](../../plans/ARCHITECTURE.md#where-the-ports-readiness-conditions-are-met)).
-Their briefs are [SEA-BRIEF](../../plans/SEA/BRIEF.md) and [CLOUDS-BRIEF](../../plans/CLOUDS/BRIEF.md). When builders
+Their briefs are SEA-BRIEF and CLOUDS-BRIEF. When builders
 start them is still the owner's decision, and the reference commits in those briefs supersede the two above.
 
 ## First principles, 14 November
 
 The owner's words at the top of this record. `SEA` was judged on them the same day
-([log](../../plans/SEA/LOG.md)): the layering, the query, the wake, the foam stocks and the optics are kept for
+(log): the layering, the query, the wake, the foam stocks and the optics are kept for
 reasons its design gives, and two things changed. The ambient sea is evaluated at the display's time each frame in
 place of tick copies blended in the surface pass, and every part beyond the open sea is a capability a scene can
 leave out. Later the same day the owner asked that the sea work think about water as a whole, and `SEA` was
 narrowed to the wave field with the rest designed for every body of water in `WATERS`
-([log](../../plans/WATERS/LOG.md)).
+(log).
 
-`CLOUDS` was judged on them the same day ([log](../../plans/CLOUDS/LOG.md)). Kept, for reasons its design gives:
+`CLOUDS` was judged on them the same day (log). Kept, for reasons its design gives:
 the deterministic weather field with its CPU query, the air frame, 2D fields with a vertical profile, one Sun-path
 product for shade and self-shadow, a placed volume standing for a cell of the field, light and shade through
 `ATMOSPHERE` alone, and a layer that ends at render extent. Changed: the two Broadsides paths and their hybrid

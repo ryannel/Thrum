@@ -8,10 +8,10 @@ design of 26 November, and was revised again that day from [a third round of gam
 [the scope questions](#scope-questions-for-the-owner) (O8), and [a fourth round of games](#what-round-4-found)
 added to the core without reshaping it. On 28 November, after three failed reviews of WP1,
 [a rule's identity](#3-rules-and-the-tick) and [what a resumed phase restores](#4-scenes-phases-time-and-pause)
-were settled, as the [log](LOG.md#wp1-diagnosis) records, and a design review that day closed seven places
-in the two, which [the log](LOG.md#design-review-of-28-november) lists. [Plan](PLAN.md) · [done-when file](DONE.json) ·
-[log](LOG.md) · [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [glossary](../GLOSSARY.md) ·
-[the creator guide](../../design/ENGINE-EXPERIENCE.md), whose ambition this module builds ·
+were settled, as the log records, and a design review that day closed seven places
+in the two, which the log lists. [done-when file](DONE.json) ·
+log · [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [glossary](../GLOSSARY.md) ·
+the creator guide, whose ambition this module builds ·
 [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) ·
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
 
@@ -7031,7 +7031,7 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. [The plan](PLAN.md) names each in build order, last changed on 20 December 2026 as set out below, and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. The plan names each in build order, last changed on 20 December 2026 as set out below, and [the done-when file](DONE.json) holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -7190,7 +7190,7 @@ each capture by its own two ticks and fraction.
 | WP10 | The old creator route removed | Its own WP9 |
 
 **9 December 2026, game AI.** Five more are named, WP35 to WP39, from
-[what the game AI round found](#what-the-game-ai-round-found). Each is a heading in [the plan](PLAN.md) with no
+[what the game AI round found](#what-the-game-ai-round-found). Each is a heading in the plan with no
 items, and gets items only after the owner approves [track 10](../ARCHITECTURE.md#track-10-game-ai).
 
 | Work package | Builds | Needs |
@@ -8942,7 +8942,7 @@ From WP46:
 
 The checker is `tools/thrum-cli/src/rules.rs` with `rules/probe.rs`. A game maker who wants a table computed
 once passes it in as data. A game's rules may therefore hold no atomics, locks or lazy statics at all; this is
-an assumption in [the plan](PLAN.md). Not done here: the three copies of the checker (Rust, Python and the digest in
+an assumption in the plan. Not done here: the three copies of the checker (Rust, Python and the digest in
 `thrum-derive`) stay three, which is the rest of T2-3 and a later round's.
 
 ## The code review's engine fixes (WP47 to WP56)
@@ -9029,7 +9029,7 @@ Findings G1b-2 with G2c-1, the fatal half of A1a-1, and the part of G1a-5 that i
   folder beside its settings.
 - Not done, with the reason: the rest of G1a-5. Merging the three launchers' whole start-up is a
   restructuring with no defect behind it today, and goes with the medium round. A pad on the iPhone is outside
-  this release by [the plan's assumption](PLAN.md#open-for-the-user), and recording on the Mac only is a
+  this release by the plan's assumption, and recording on the Mac only is a
   missing feature, not a fault.
 - Not done, with the reason: the general half of A1a-1, that any error from a game's edit ends the run in
   `thrum-app`'s render actor. After WP49 no fault of storage reaches that path, and what remains are refusals
@@ -10535,7 +10535,7 @@ names, as for every public name of this crate.
 
 20 December 2026, from [track 15 of the module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics)
 and O15 and O16 above. The owner, as the lead gave it: "Ok fold this all into the orchestrator plan". The
-proposal is [the creative development brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md), and
+proposal is the creative development brief, and
 [track 15's coverage table](../ARCHITECTURE.md#where-each-candidate-goes-track-15) gives each of its
 labels a module and a work package. This module holds WP119 and WP120; the twenty-seven later 3D starters,
 cameras, workflow trials and proving scenes (formerly named here as WP121 to WP147) moved on 22 December
@@ -10604,7 +10604,7 @@ under ruling 3 and change no name the SDK has.
 Asked whether WP121 to WP147 (3D starters, cameras and the five proving scenes) should go into a second
 module or stay in `GAME-SDK`'s queue, the owner answered on 22 December 2026: `"Second module"`. All
 twenty-seven now live in [`GAME-SDK-3D`](../GAME-SDK-3D/DESIGN.md#work-package-map-former-game-sdk-wp121-to-wp147)
-as `WP1` to `WP27` ([its plan](../GAME-SDK-3D/PLAN.md)). Numbers `WP121` to `WP147` remain retired in
+as `WP1` to `WP27` (its plan). Numbers `WP121` to `WP147` remain retired in
 `GAME-SDK` (after `WP148`, the next number here is `WP149`) so earlier log entries never collide.
 
 Because builders in `GAME-SDK` and `GAME-SDK-3D` work concurrently on `crates/thrum`, `tools/thrum-cli`

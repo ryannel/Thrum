@@ -1,6 +1,6 @@
 # Baseline guard: a change to another module's exact reference images is found on main and traced to its commit
 
-11 November 2026, planned again 15 November 2026; the Wasm record planned 25 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+11 November 2026, planned again 15 November 2026; the Wasm record planned 25 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#exact-baselines) · [the brief](../VISION.md). C12 in
 [CONTRACTS](../../design/CONTRACTS.md) governs evidence.
 

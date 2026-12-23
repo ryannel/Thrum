@@ -1,8 +1,8 @@
 # SESSION: two to four players share one run and keep seeing the same crowd
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C02, C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
-[the networking design](../../design/modules/NETWORKING.md), [the A0 decision](../../design/decisions/A0-N1-TRANSPORT-CODEC.md),
+the networking design, [the A0 decision](../../design/decisions/A0-N1-TRANSPORT-CODEC.md),
 [the input wire](../../design/decisions/A5-INPUT-WIRE.md) and
 [the A5 timing decision](../../design/decisions/A5-INPUT-TIMING-RECONCILIATION.md) govern.
 [SIM-2D](../SIM-2D/DESIGN.md) and [TRANSPORT](../TRANSPORT/DESIGN.md) provide what this module stands on.
@@ -11,7 +11,7 @@
 
 The owner's words weren't passed on with this task; this design answers the lead's task, "Plan module SESSION. It
 needs: SIM-2D, TRANSPORT", which is row 19 of the module list. What the owner asked for is on
-[the page they set on 10 November 2026](../../design/NEXT-GOAL-SWARM-GAME.md), which [the brief](../VISION.md) carries
+the page they set on 10 November 2026, which [the brief](../VISION.md) carries
 as decision 7:
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
@@ -89,7 +89,7 @@ by this module. Drawing a game: WP1 to WP6's proofs have no window, and WP7 draw
 | **N9 Be refused when your copy would disagree** | Another protocol, another rule set, another build of the same rule set, a full match | A version number someone has to remember to raise. Rejected by a changed rule constant that must change the identity with no other edit |
 | **N10 Know what the match is doing** | Each state a connection passes through, with the reason for a refusal or a close; round trip, lead, bytes, corrections | Counters on the host only. The record names each peer's own |
 | **N11 Pay nothing when the game is not networked** | The V1 game, the starter, the creator scenes; and a match rehearsed with no socket | A feature flag in a crate every game links. Rejected by a check of each package's dependency closure |
-| **N12 See the crowd move evenly while the sets arrive unevenly** | Sets that arrive together inside the playout buffer; a buffer that runs out; a client behind by up to the behind threshold, and by more; a display faster or slower than the tick rate; a browser tab hidden and shown | Committing every set held and drawing between the last two ticks. Digests and interpolation values all pass while the picture jumps (the design review of 14 November, in [the log](LOG.md)). Rejected by a bound on how far the position moves between two frames, with that policy as the control that must fail |
+| **N12 See the crowd move evenly while the sets arrive unevenly** | Sets that arrive together inside the playout buffer; a buffer that runs out; a client behind by up to the behind threshold, and by more; a display faster or slower than the tick rate; a browser tab hidden and shown | Committing every set held and drawing between the last two ticks. Digests and interpolation values all pass while the picture jumps (the design review of 14 November, in the log). Rejected by a bound on how far the position moves between two frames, with that policy as the control that must fail |
 
 ## Mechanisms
 

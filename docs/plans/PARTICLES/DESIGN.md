@@ -1,6 +1,6 @@
 # Particles: short-lived things thrown into the air
 
-12 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+12 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi) ·
 [its first user, thrown water](../WATERS/DESIGN.md#thrown-water-spray-and-splashes-wp38).
 C02, C04, C06, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md),
@@ -17,7 +17,7 @@ The owner, 12 December 2026, as the lead's task gives it:
 And of every costly part of the water, which this module's budget follows: "Never delete meaningful quality
 because it is expensive: keep it as a setting more powerful machines can enable."
 
-**Decided: a new module.** [The engine requirements](../../design/ARCHITECTURE-BRIEF.md) name the
+**Decided: a new module.** The engine requirements name the
 responsibility, V5 Effects, which "Consumes typed causes from gameplay/environment; does not invent a competing
 source of physical truth", and no module built it. Water is its first user and not its only one: `RIVERS`
 draws its own batch at a heavy fall's foot, `PUDDLES` left rain in the air unplanned for want of an owner, and

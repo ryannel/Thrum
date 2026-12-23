@@ -1,8 +1,8 @@
 # DEFORMABLES: ropes, cloth and soft bodies that step with the world
 
-20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#deformable-bodies-and-destruction), whose labels
+the brief, whose labels
 H18 to H22 the work packages carry. C02, C03, C09 and C10 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) bind
 it. The fixtures use engine content throughout, as [decision 13](../VISION.md#decisions) requires.

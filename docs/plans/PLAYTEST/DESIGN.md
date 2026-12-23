@@ -1,8 +1,8 @@
 # PLAYTEST: a game played thousands of times with no window, and the result a designer can open
 
-20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#balance-and-autonomous-playtests), whose labels
+the brief, whose labels
 P1 to P8 and H26 the work packages carry. C02, C03, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md)
 bind it.
 

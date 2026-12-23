@@ -13,7 +13,7 @@ contracts before reading the record or code. The [original G5 report](../../../.
 records the findings and their dispositions. This decision governs G5 under
 [C05](../CONTRACTS.md#c05-assets-streaming-and-retirement--f4-with-w2-v1-and-p7) and the
 [hardware-native decision](HARDWARE-NATIVE-ENGINE.md), and covers the cooked-product half of
-[TOOLS-DELIVERY](../modules/TOOLS-DELIVERY.md).
+TOOLS-DELIVERY.
 
 ## Commission and boundary
 

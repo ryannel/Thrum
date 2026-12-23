@@ -1,8 +1,8 @@
 # BENCHMARKS: how long a change takes to become playable, and what a scene costs, measured the same way twice
 
-20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#measure-speed-and-quality-fairly), whose labels
+the brief, whose labels
 B1 to B4, U6, I9, I13 and H30 the work packages carry. C12 in [CONTRACTS](../../design/CONTRACTS.md),
 [the performance decision](../../design/decisions/PERFORMANCE-PHILOSOPHY-2026-11-06.md) and
 [the settings' rule on timings](../../../ORCHESTRATE.md#targets) bind it.
@@ -29,7 +29,7 @@ comparisons. `LIGHT-BAKING`, whose worker may run locally only where WP3 here sh
 iteration.
 
 **What exists.** The dev loop stamps a change from save to promotion (`GAME-SDK` WP45 and WP90). Frame
-costs come from the frame timing feed (`CREATOR`, `GAME-SDK` WP85). [`V1-FRAME-COST`](../V1-FRAME-COST/PLAN.md)
+costs come from the frame timing feed (`CREATOR`, `GAME-SDK` WP85). `V1-FRAME-COST`
 holds the valley's frame records. `GATE-TIME` measures the Mac's load beside a run.
 
 **Commissioned.** A new crate, `thrum-bench`, holding the record's format and arithmetic, a driver that

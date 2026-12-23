@@ -7,7 +7,7 @@ to the designs that cite them. The register distinguishes **selected and specifi
 unmeasured hardware support, appearance and timings cannot be closed by writing a specification. The larger engine
 can grow beyond this baseline without rewriting its authority contracts.
 
-**Review disposition:** the [simplification review](SIMPLIFICATION-REVIEW.md) prompted the smaller first-game and
+**Review disposition:** the simplification review prompted the smaller first-game and
 portable-transition scope below. G08's protocol and R4 admission belong to the [network specification](NETWORK-SPEC.md),
 whose transport track is parked until after V1; G2S proves the C13 authority, rollback and replay contracts headless.
 G01/G02 retain the selected identity and authority contracts with the narrower first-run path in
@@ -25,7 +25,7 @@ G01/G02 retain the selected identity and authority contracts with the narrower f
 | G06 Physics/animation/navigation | Narrow selected libraries/owned algorithms and complete authority/pose/query bridges | [Play/environment specification](PLAY-ENVIRONMENT-SPEC.md), C02/C03/C09, P3–P5 |
 | G07 Admitted water operators | Prescribed sea and finite shallow-domain operators, explicit reservoir exchange, bounded one-way body interaction and crossing rules | [Play/environment specification](PLAY-ENVIRONMENT-SPEC.md), C09, E1/P3/W2/P7 |
 | G08 Multiplayer protocol and limits | Server authority, typed intents, validation at admission and committed outcomes; V1 proves rollback and amended-input replay headless (G2S). Wire and transport follow V1 under the [A0 N1 decision](decisions/A0-N1-TRANSPORT-CODEC.md) | [Network specification](NETWORK-SPEC.md), C13, N1 and all consumers |
-| G09 Devices/workloads/budgets | V1 targets in the build plan; post-V1 reference candidates, finite workloads, shared budgets and browser admission below | This document, the single [frame/residency budget table](modules/PLATFORM-RUNTIME.md#whole-scene-budget-proposal--all-unmeasured), and [R4 network fixture](NETWORK-SPEC.md#r4-encoded-admission-fixture) |
+| G09 Devices/workloads/budgets | V1 targets in the build plan; post-V1 reference candidates, finite workloads, shared budgets and browser admission below | This document, the single frame/residency budget table, and [R4 network fixture](NETWORK-SPEC.md#r4-encoded-admission-fixture) |
 | G10 Mobile shell/delivery baseline | winit host adapters with one Android GameActivity entry; iOS native app; bundled initial content; platform release gates | Host selection below, F1/T2 |
 
 The initial scope is deliberately finite. Unsupported conservative falls, arbitrary rollback, arbitrary renderer

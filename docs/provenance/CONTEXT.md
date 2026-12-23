@@ -1,6 +1,6 @@
 # Historical context not imported
 
-These references informed the original research. Their original game files and assets remain in Broadsides and are not dependencies of Thrum. A link here identifies omitted context; it does not provide an asset or certify its availability. Current engine requirements and selections live in [the brief](../design/ARCHITECTURE-BRIEF.md) and [the decision record](../design/ARCHITECTURE-DECISIONS.md).
+These references informed the original research. Their original game files and assets remain in Broadsides and are not dependencies of Thrum. A link here identifies omitted context; it does not provide an asset or certify its availability. Current engine requirements and selections live in the brief and the decision record.
 
 <a id="source-ee4a7de0054a"></a>
 

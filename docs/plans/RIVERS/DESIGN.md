@@ -1,7 +1,7 @@
 # Rivers: streams, rivers and waterfalls in the one water
 
 14 November 2026.
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+[done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the water system, `WATERS`](../WATERS/DESIGN.md) · [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C07, C08,
 C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water.
 [The module list's brief](../ARCHITECTURE.md#rivers-and-puddles) and
@@ -119,7 +119,7 @@ pool below.
 roughness; foam from the flow; waterfalls. Cues R1 to R8 below, on `mac-metal` and `chrome-webgpu`, on the water
 example's island behind a selection. One part of R5 has a mechanism of its own, built straight after the sheet:
 [the heavy fall at the highest gauge](#the-heavy-fall-at-the-highest-gauge) (WP11). **Parked on 8 December 2026:**
-within [the forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md), which asks for a small river
+within the forest valley showcase goal, which asks for a small river
 flowing through the scene rather than a waterfall, waterfall rendering (`WP6` and `WP11`, cue R5 and the plunge-pool
 ring/brink runtime items bundled with `WP6`) is parked after the post-WP13 candidate (`15ddd6fcc`) and its one
 repair round (`9ec30d6ac`) stopped unmerged under WP6's bounded stop rule, to reopen with a fresh approach after
@@ -200,7 +200,7 @@ The original river study follows. The WP6 decision after the 29 November trials 
   the critical depth (Chanson, confirmed by search); Horeni's breakup length for a falling sheet, about
   `6 q^0.32` metres for `q` in m²/s (its form confirmed by search, its numbers not); Nezu and Nakagawa's
   turbulent energy near a channel's surface, about 0.65 of the friction velocity squared.
-- **The older Thrum designs.** [The dynamics design](../../design/modules/WATER-DYNAMICS.md#finite-fall-moving-receiver-and-continuous-arrival)
+- **The older Thrum designs.** The dynamics design
   holds two results kept here: a sheet's thickness is its discharge over its speed, and a steady fall on a
   steady pool presses steadily and raises no ring each tick. Its cohorts, ancestry and work ledger are not
   selected, for [the reasons `WATERS` gives](../WATERS/DESIGN.md#judged-from-first-principles).
@@ -323,7 +323,7 @@ rock-occluded candidate (`15ddd6fcc`) and its one repair round (`9ec30d6ac`, ret
 M3 Max Metal and hardware Chrome ([handoff](../../../.orchestrate/evidence/RIVERS/WP6-handoff.md)): a
 bright crest/lip crease between the post-gather approach and pre-gather airborne sheet, a pinched central
 fold seam across the staggered lip corner, and a stippled/gapped lower base contact persisted. Under the
-08 Dec lead decision within [the forest valley showcase goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md),
+08 Dec lead decision within the forest valley showcase goal,
 which asks for a small river flowing through the scene and not a waterfall, `WP6` and `WP11` are parked
 with a reopen condition of a fresh approach after the showcase ships, resuming from
 `park/rivers-wp6-post-wp13` and the WP6 handoff, while `WP7` qualifies the delivered river slice without
@@ -1614,7 +1614,7 @@ dependencies. In addition:
     is not derived from precision. The lead ruled the fifth review's reading, 3.5 pixels, no fault, and 4 is
     that rounded up: about a twentieth of the float's width at that camera, where a search that failed outright
     would leave the mesh's own depth, off by a share of a 0.16 m wave, or 30 pixels. If the count proves wrong
-    the owner changes it in [the plan](PLAN.md#open-for-the-human); no review widens the cameras.
+    the owner changes it in the plan; no review widens the cameras.
   - *Either side of each wetting, drawn wet or dry as the map has it.* Design review, 26 November 2026. The
     map's rows can be right and the draw wrong: water drawn in the hollow from the upper sample while the
     ridge is dry is a pool cut off from its source, with every wet place at its height and every join whole.
@@ -1816,7 +1816,7 @@ guard in WP9's determinism test, and the riffle against the pool keeps its guard
 valley. The test stays in the fast tier and asks for no device.
 
 The measure of the repair is the test process's CPU time alone, user and system together, because a busy
-Mac moves it far less than the clock: 2 s or less, from [the plan's target](PLAN.md#open-for-the-human)
+Mac moves it far less than the clock: 2 s or less, from the plan's target
 for a fast test.
 
 ## The unseen bed under a shallow reflection (WP14)
@@ -1892,10 +1892,10 @@ It stays one device case in the same binary, since
 the `gpu-tests` tier. The 60 s guard and the zero retries of `.config/nextest.toml`'s `gpu-tests` profile
 are not changed, and the case is not marked long or ignored. If the account finds a wait outside this
 test, such as a lock or a device wait that other `water-scene` cases share, the test is still made small
-here, and the wait is written in [the log](LOG.md) for a planner.
+here, and the wait is written in the log for a planner.
 
 The measure is the time Nextest reports: 2.0 s or less alone, from
-[the plan's target](PLAN.md#open-for-the-human), and 20 s or less in a whole `./dev gpu-tests --workspace`
+the plan's target, and 20 s or less in a whole `./dev gpu-tests --workspace`
 run beside another builder's work, a third of the guard.
 
 ## Surveyed valley cost (WP18 and WP19)

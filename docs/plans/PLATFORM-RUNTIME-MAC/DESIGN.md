@@ -1,8 +1,8 @@
 # Mac frame runtime qualification
 
-9 November 2026. Mac child of the [shared platform runtime design](../../design/modules/PLATFORM-RUNTIME.md#g3b-world-and-presentation-lifecycle--selected-partial-implementation)
+9 November 2026. Mac child of the shared platform runtime design
 and [bounded frame host](../../design/decisions/V1-BOUNDED-FRAME-HOST.md).
-[Plan](PLAN.md) · [done when](DONE.json).
+[done when](DONE.json).
 This document collects the existing Mac mechanisms and qualification boundaries, including the owner's console
 witness correction. Independent review of this consolidated design is owed to the lead/loop.
 

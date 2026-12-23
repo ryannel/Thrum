@@ -1,46 +1,21 @@
-# Thrum engine design
+# Engine design
 
 Start with [the vision](../plans/VISION.md), [the roadmap](../plans/ROADMAP.md) and
-[where things live](../plans/ARCHITECTURE.md). Where an older specification here disagrees with those or with a
-module's `../plans/<MODULE>/DESIGN.md`, the module's design wins.
+[where things live](../plans/ARCHITECTURE.md). Each module's reasons are in `../plans/<MODULE>/DESIGN.md`. Where a document
+here disagrees with a module's design, the module's design wins, and where either disagrees with the code, correct it.
 
-## Live authorities
+- **[Contracts](CONTRACTS.md)** hold the rules shared between crates. They lean on five early specifications, which are still
+  right about formats and equations and out of date about plans: [the baseline](BASELINE-SPEC.md),
+  [files and storage](FOUNDATION-SPEC.md), [materials and light](RENDER-SPEC.md),
+  [play and environment](PLAY-ENVIRONMENT-SPEC.md) and [the network](NETWORK-SPEC.md).
+- **[The maturity ledger](maturity.json)** has one row for each capability, and [its rules](MATURITY.md) say how to read it.
+- **[Performance policy](AI-PERFORMANCE.md)** and [its reasons](decisions/PERFORMANCE-PHILOSOPHY-2026-11-06.md) say when to
+  spend effort on speed. [The hardware-native decision](decisions/HARDWARE-NATIVE-ENGINE.md) says how a device-specific path
+  earns its place.
+- **[How agents and people work together](AI-DEVELOPMENT.md)** covers tools, visual review and the owner's steering.
+- **[Accepted decisions](decisions/)** record a choice, its alternatives and its reason. The ones that shape the picture most
+  are [lighting and camera](decisions/LIGHTING-AND-CAMERA.md) and
+  [the sea and cloud port](decisions/SEA-AND-CLOUD-PORT.md).
 
-- **[C4 contracts](CONTRACTS.md):** shared invariants across modules.
-- **[Maturity ledger](maturity.json) & [rules](MATURITY.md):** one row per capability separating implementation,
-  correctness, visuals, and device state.
-- **[AI performance](AI-PERFORMANCE.md) & [performance philosophy](decisions/PERFORMANCE-PHILOSOPHY-2026-11-06.md):**
-  cost accounts, tripwires, and dedicated tuning phases.
-- **[Hardware-native decision](decisions/HARDWARE-NATIVE-ENGINE.md):** registry-selected native recipes, portable
-  fallbacks, and promotion by measured win.
-- **[AI development](AI-DEVELOPMENT.md):** visual review, human steering, and workflow rules.
-- **[Graded examples](GRADED-EXAMPLES.md):** past review verdicts the owner confirmed or overturned.
-
-## Active goals and decisions
-
-- **[Lighting and camera](decisions/LIGHTING-AND-CAMERA.md):** unified dynamic GI, reflections, translucency, and
-  post-processing design.
-- **[Creative development & 3D physics](NEXT-GOAL-CREATIVE-DEVELOPMENT.md):** AI-native iteration, 3D dynamics,
-  non-blocking light baking, and future open creation tools consolidation.
-- **[Forest valley showcase](NEXT-GOAL-FOREST-SHOWCASE.md)** · **[Anti-gravity racer](NEXT-GOAL-RACER-GAME.md)** ·
-  **[Swarm-survival game](NEXT-GOAL-SWARM-GAME.md)** · **[Sea & cloud port decision](decisions/SEA-AND-CLOUD-PORT.md)**.
-
-## Pre-build architecture and historical records (Nov 2026)
-
-These early-November design-programme documents remain as background reference (their live equivalents live in
-[the SDK book](../sdk/README.md) and `../plans/<MODULE>/DESIGN.md`):
-
-- **Requirements & system map:** [ARCHITECTURE-BRIEF.md](ARCHITECTURE-BRIEF.md), [SYSTEM-DESIGN.md](SYSTEM-DESIGN.md),
-  [COMPOSITION.md](COMPOSITION.md), [ARCHITECTURE-DECISIONS.md](ARCHITECTURE-DECISIONS.md),
-  [BASELINE-SPEC.md](BASELINE-SPEC.md), [FOUNDATION-SPEC.md](FOUNDATION-SPEC.md), [RENDER-SPEC.md](RENDER-SPEC.md),
-  [PLAY-ENVIRONMENT-SPEC.md](PLAY-ENVIRONMENT-SPEC.md), [NETWORK-SPEC.md](NETWORK-SPEC.md),
-  [ENGINE-EXPERIENCE.md](ENGINE-EXPERIENCE.md), [STORAGE-LIFECYCLE.md](STORAGE-LIFECYCLE.md).
-- **Pre-build reviews, walkthroughs & surveys:** [DESIGN-PROGRAMME.md](DESIGN-PROGRAMME.md),
-  [CONSTRUCTION-PACKAGES.md](CONSTRUCTION-PACKAGES.md), [SIMPLIFICATION-REVIEW.md](SIMPLIFICATION-REVIEW.md),
-  [INTEGRATION-REVIEW.md](INTEGRATION-REVIEW.md), [WHOLE-ENGINE-REVIEW.md](WHOLE-ENGINE-REVIEW.md),
-  [ARCHITECTURE-AUDIT.md](ARCHITECTURE-AUDIT.md), [ENGINE-STRUCTURE-RESEARCH.md](ENGINE-STRUCTURE-RESEARCH.md),
-  [CAPABILITY-SURVEY.md](CAPABILITY-SURVEY.md), [HOST-AND-PLATFORMS.md](HOST-AND-PLATFORMS.md),
-  [SKILL-WORKFLOW.md](SKILL-WORKFLOW.md), [SCENARIO-WALKTHROUGHS.md](SCENARIO-WALKTHROUGHS.md),
-  [FIRST-USE-WALKTHROUGHS.md](FIRST-USE-WALKTHROUGHS.md), [FROM-SCRATCH-WALKTHROUGHS.md](FROM-SCRATCH-WALKTHROUGHS.md),
-  [PERFORMANCE-WALKTHROUGHS.md](PERFORMANCE-WALKTHROUGHS.md), [LIFECYCLE-WALKTHROUGHS.md](LIFECYCLE-WALKTHROUGHS.md),
-  plus `modules/` and `research/`.
+The programme that preceded the build, its reviews and research, and the module plans and logs that ran until 23 December
+2026 are in Git history. `git log --all --full-history -- docs/design/research` finds them.

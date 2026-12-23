@@ -11,7 +11,6 @@ test tiers that the checks use.
   [What is proved, and how hard](#what-is-proved-and-how-hard).
 - **Plans:** docs/plans
 - **Evidence:** .orchestrate/evidence
-- **Graded examples:** docs/design/GRADED-EXAMPLES.md
 - **Test command:** THRUM_MERGE_VERIFY=1 ./dev check  *(CI is manual-only; docs-only work may run `./dev check-docs` while building)*
 - **Merge:** push
 - **Branch:** main
@@ -158,7 +157,7 @@ with `python3 scripts/native_motion_schedule.py release-check --revision "$REVIS
 ## Project guidance
 
 - [thrum-engineering](.agents/skills/thrum-engineering/SKILL.md) holds the engine rules for planning, building, and reviewing.
-- [ARCHITECTURE-BRIEF.md](docs/design/ARCHITECTURE-BRIEF.md) maps engine responsibilities; [CONTRACTS.md](docs/design/CONTRACTS.md)
+- [Where things live](docs/plans/ARCHITECTURE.md) maps engine responsibilities; [CONTRACTS.md](docs/design/CONTRACTS.md)
   owns shared invariants; [maturity.json](docs/design/maturity.json) tracks capability status under
   [the five rules](docs/design/MATURITY.md#what-a-landing-writes).
 - **Fresh-reader items:** when an item requires an agent that has read only named public docs (e.g., `CREATOR` WP3.1),

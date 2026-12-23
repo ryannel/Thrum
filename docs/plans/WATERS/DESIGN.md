@@ -25,11 +25,11 @@ by a planner of the whole project: particles belong to [`PARTICLES`](../PARTICLE
 [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), and WP38, WP40 and WP39 have their
 items. Revised the same day after `RAY-TRACING`'s review: [where reflection by ray runs](#reflection-by-ray-wp39)
 names candidate preparation and who gives it.
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+Plan · [done-when file](DONE.json) · log · [module list](../ARCHITECTURE.md) ·
 [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C06, C07, C08, C09 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md) and [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
 govern. [The water decision](../../design/decisions/E1-GPU-WATER.md), [the port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md)
-and the older water designs under [docs/design/modules](../../design/modules/WATER.md) are evidence this design
+and the older water designs under docs/design/modules are evidence this design
 judged, and it replaces them as the authority for how Thrum's water works.
 
 ## Water in play, 16 December 2026
@@ -819,7 +819,7 @@ read them; the sources for water as a whole follow.
   abstract only). One system that pre-computes water data (height, velocity and foam) from physical equations and
   can update the same data while the game runs. Evidence for prepared flow and a live solver sharing one map.
 - **Jeschke and Wojtan 2023** ([project page](https://visualcomputing.ist.ac.at/publications/2023/GSWSDSW/), as
-  summarised by search; the older [dynamics design](../../design/modules/WATER-DYNAMICS.md) read it in full). A
+  summarised by search; the older dynamics design read it in full). A
   height field split into a bulk flow under the shallow-water equations and surface waves under Airy theory, the
   waves computed at a few depths and blended. This design takes the same split, with the bulk prepared. A search
   for a real-time successor published in 2024 to 2026 found none.
@@ -835,9 +835,9 @@ read them; the sources for water as a whole follow.
 - **Lagarde 2013**, [Water drop 2b](https://seblagarde.wordpress.com/2013/01/03/water-drop-2b-dynamic-rain-and-its-effects/),
   as summarised by fetch: wet level, flood levels that rise with rain and fall slowly, puddles from a height map.
   Read for `PUDDLES`' brief.
-- **The older Thrum water designs** ([commission](../../design/modules/WATER.md),
-  [dynamics](../../design/modules/WATER-DYNAMICS.md), [appearance](../../design/modules/WATER-APPEARANCE.md),
-  [optics](../../design/modules/WATER-OPTICS.md), [integration](../../design/modules/WATER-INTEGRATION.md)), read
+- **The older Thrum water designs** (commission,
+  dynamics, appearance,
+  optics, integration), read
   whole except the last, which was skimmed. Their coverage list (WAT-01 to WAT-10) and their rejection cases are
   carried into the cues and items here. Their mechanisms were never built or run.
 - **Not read for this design:** the Far Cry 5 water talk (GDC 2018; no slides found), Uncharted 4's rapids talk,
@@ -951,7 +951,7 @@ against the users and cues above. "Keep" means it would be chosen again with the
 | A module for the open sea, with inland water left to designs nobody builds | **Change** | The sea is the one body with no bed, no shore, no current and one level. A surface, optics, foam and query built for it alone assume all four, and the rest of water is where each fails. One system is designed here, and the sea is its first body |
 | The wave model and its GPU fields (`SEA` WP1 and WP2) | **Keep**, as built | Wind waves are one field for the world, with their own oracle. Every body reads them, and nothing in them depends on where water lies |
 | One level, the sea's, everywhere below the horizon | **Change** | Water lies at many levels. A map says where, and the surface is drawn body by body |
-| Inland water as a live generalised shallow-water solver on the GPU (the water decision and the dynamics design) | **Change**: flow is prepared once | A river is steady nearly always. A prepared flow is the same on every machine and readable by a CPU, costs nothing in the frame and exists far from the camera; live solvers are hard to keep stable and to make reach their end. The solver's split is kept: a bulk in the map, waves on it. Whether floods ever move is [open for the owner](PLAN.md#open-for-the-human) |
+| Inland water as a live generalised shallow-water solver on the GPU (the water decision and the dynamics design) | **Change**: flow is prepared once | A river is steady nearly always. A prepared flow is the same on every machine and readable by a CPU, costs nothing in the frame and exists far from the camera; live solvers are hard to keep stable and to make reach their end. The solver's split is kept: a bulk in the map, waves on it. Whether floods ever move is open for the owner |
 | Bodies read the GPU through one batched query, one to two ticks late | **Keep**, for all water | Interaction waves exist nowhere else. The answer gains the body of water, its depth and its current |
 | The wake: eWave on two body-following windows with complementary bands, deep water only | **Keep**, with the depth and with regions | The step is a rotation for each wave vector on any uniform depth, once the depth is in its coefficients as well as its frequency. A bed that varies is met by a ladder of depths blended per cell, which is Jeschke and Wojtan's own device, and land by solving each connected region of water alone (parts H and J). On deep open water it is unchanged |
 | A wake source that is the body's own reaction force | **Keep** | Physical, with no gain to tune. Impulses a game posts join it, for a dropped stone |
@@ -1136,7 +1136,7 @@ part K's case), and beside a source end, which has no backwater, a lake's lap of
 beside the chart's own water.
 
 **One water surface in a column.** The map holds one body at a point. Water above water is not planned
-([plan](PLAN.md#open-for-the-human)).
+(plan).
 
 **Stage.** Each body has a stage, in metres, which the game sets with the tick, inside the body's declared range,
 and which is added to its level: the sea's tide, a lake's level, a puddle's fill. A stage set outside its range
@@ -2495,7 +2495,7 @@ in motion it still feels its own bow and stern waves, and every other body's wak
 
 **What the reach means.** Waves shorter than about 12 m exist only in the near window, some 30 m behind the
 craft; longer ones reach about 250 m. Beyond that they fade through the border. This is the water decision's
-sizing, stated as a limit ([plan](PLAN.md#open-for-the-human)).
+sizing, stated as a limit (plan).
 
 ### Whitewater
 
@@ -3635,7 +3635,7 @@ contracts force: nothing a game reads may move.
   level above keeps the look. No look this design describes is removed for cost.
 
 The default stays High on every device until a record supports another choice, and the choice of this Mac's
-default from WP37's record is the owner's ([plan](PLAN.md#open-for-the-human)).
+default from WP37's record is the owner's (plan).
 
 ### Speed at each preset (WP37)
 
@@ -3705,7 +3705,7 @@ engine, including a new module if that is best."
 **Decided: a new module, [`PARTICLES`](../PARTICLES/DESIGN.md).** It draws particles for any module or game.
 Water says where it throws water and how hard, and gives the look of its spray as data. The reasons:
 
-1. [The engine requirements](../../design/ARCHITECTURE-BRIEF.md) already name the responsibility, V5 Effects:
+1. The engine requirements already name the responsibility, V5 Effects:
    particles, decals, trails and impacts, which "Consumes typed causes from gameplay/environment; does not
    invent a competing source of physical truth". No module built it.
 2. Water is one of several users. `RIVERS` draws its own batch of particles at a heavy fall's foot. `PUDDLES`
@@ -3839,7 +3839,7 @@ screen's trace on the open sea, so inland and near water come first here too.
 
 **Where it runs.** On the Apple recipe on a Mac that traces rays, which this M3 Max is, as the upper levels of
 the Reflections setting. The builder sets how many ray levels there are and what each traces, from
-[`RAY-TRACING` WP8's cost record](../RAY-TRACING/PLAN.md) and by eye; the highest is in Ultra. On the portable
+`RAY-TRACING` WP8's cost record and by eye; the highest is in Ultra. On the portable
 recipe, in Chrome and on a device with no ray query, those levels resolve to the mirror views and the screen,
 and the resolved selection says so.
 
@@ -4330,7 +4330,7 @@ use. History tests, shader work and the ordinary elapsed-time motion inspections
     ridge at a time and the wind sea elsewhere. The remedy is the scene's and not the transform's: a swell
     short and tall enough to stand above the wind sea while it still bends, on a shelf wide enough to hold
     three ridges, seen from where their gaps can be compared
-    ([the approach decision](LOG.md#wp13-approach-decision)). The wrong fixes are a live window, which is fed
+    (the approach decision). The wrong fixes are a live window, which is fed
     the same swell and draws the same approach, a second train of waves along the shore, and a turn or a
     height the transform does not give.
 
@@ -4438,7 +4438,7 @@ use. History tests, shader work and the ordinary elapsed-time motion inspections
 ## Finishing WP15 after its diagnosis
 
 WP15's work is merged on main, and four reviews failed it
-([the diagnosis](LOG.md#wp15-diagnosis)). Seven of its nine items passed the last two reviews. The next
+(the diagnosis). Seven of its nine items passed the last two reviews. The next
 builder starts from main and proves all nine again, because WP15.3 changed.
 
 - **What changed.** WP15.3 no longer asks for the bank inside the disc:
@@ -5044,8 +5044,8 @@ its other two tests move with it unchanged.
 
 The measure of the repair is the test process's CPU time alone, user and system together, because neither
 the Mac's load nor a shader compile moves it: 2 s or less, from
-[the plan's target](PLAN.md#open-for-the-human) for a fast test. The time a frame host takes to compile its
-shaders under load is not this test's to remove; [the log](LOG.md#wp25-workspace-timing) passes it on.
+the plan's target for a fast test. The time a frame host takes to compile its
+shaders under load is not this test's to remove; the log passes it on.
 
 The builder records the test's CPU time and its time alone, before and after, in the workspace check's
 default Nextest build on the Mac, excluding compilation: `/usr/bin/time -p` on the test binary with
@@ -5794,7 +5794,7 @@ hourly `gpu-tests` check is where the fix is confirmed, and no item waits on it.
 Moved here from the plan on 22 December 2026. Use [Water in play](#water-in-play-16-december-2026).
 
 1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
-   [Trim](../CLOUDS/PLAN.md#next-session-on-water-air-and-light) follows dynamic pressure.
+   Trim follows dynamic pressure.
    The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
    Keep the [three-speed Metal check](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)
    with the immersed-volume model. Run the 15 m/s head sea past tick 12,556 to check keel contact.

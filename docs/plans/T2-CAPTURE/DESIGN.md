@@ -1,7 +1,7 @@
 # Unattended frame evidence — T2 capture
 
-[Brief](BRIEF.md) · [plan](PLAN.md) · [criteria](DONE.json) · [log](LOG.md).
-This is a child of [Diagnostics and delivery](../../design/modules/TOOLS-DELIVERY.md), not a new engine subsystem or package.
+Brief · [criteria](DONE.json) · log.
+This is a child of Diagnostics and delivery, not a new engine subsystem or package.
 The author inspected current capture code before completing this design; this is not a blind study.
 
 ## Outcome and proof boundaries
@@ -449,7 +449,7 @@ masquerade as complete. No replay, extra tick, history advance, listener update 
 
 **On submission.** Freeze the table and view with the colour stamp. The key is capture session,
 device generation, submission order, view and drawn publication. Keep the presenter generation,
-history epoch, source tick and submission time. Use [CONTENT-LOOP WP6](../CONTENT-LOOP/PLAN.md)
+history epoch, source tick and submission time. Use CONTENT-LOOP WP6
 for cooked generation and manifest hash where present. Never read a newer publication at completion.
 The generated fixture supplies its own immutable publication identity. Each plane carries the key,
 layer, stage, encoding, units, row layout and validity. Match all of these against the reservation

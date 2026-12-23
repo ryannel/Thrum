@@ -1,6 +1,6 @@
 # Showcase: the exit scene and the V1 exit record (G7)
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+13 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md) · [the brief](../VISION.md). Governed by
 [the route decision](../../design/decisions/G7-SHOWCASE-ROUTE.md), which built the launch and the six-stop route,
 by C04, C05, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md), and by
@@ -994,7 +994,7 @@ shadow, EDR and numbered-window landings. WP8.1–WP8.5 remain open. The
 low-Sun and Chrome temporal work with their producers and the exact references with APPLE-TILE.
 On those shipping defaults, SHOWCASE owns the apparent contact of the grounded foreground sphere at
 sunrise and twilight and the full six-stop and 1× route judgements on all three rows. Use the
-[WP8 plan](PLAN.md#wp8-the-showcase-passes-review-on-the-mac-and-in-chrome-its-motion-on-the-built-in-display-is-on-record-and-the-v1-exit-record-is-written-done)
+WP8 plan
 for the retained release identities, thresholded comparison and the proof carried at its original revision.
 
 ### The exit record
@@ -1151,15 +1151,15 @@ Use [WP17.1 through WP17.4](DONE.json) and the forest display-refresh sitting be
 and fresh presentations at display refresh on both native Mac and hardware Chrome. Either target left open
 keeps the racer on hold.
 
-On acceptance the lead records the dated milestone verdict in [SHOWCASE's log](LOG.md) with the revision pair,
+On acceptance the lead records the dated milestone verdict in SHOWCASE's log with the revision pair,
 pins and links to the checks, reviews and both presentation records. That entry authorises the
-[dependency update](PLAN.md#releasing-the-racer). WP17 stays parked.
+dependency update. WP17 stays parked.
 
 ### Historical Thrum production plan
 
 The former thrum-games integration and handoff follow.
 
-The [5 December goal](../../design/NEXT-GOAL-FOREST-SHOWCASE.md) commissions a different running scene. WP15 adds the forest selection to the external showcase in thrum-games after GAME-SPLIT WP4. Its own manifest pins the ground, banks, placement, forest families, river chart, sky/weather profile, and camera route. The game composes public engine capabilities and owns composition and staging. Thrum holds the designs, evidence and small provider fixtures. Preserve the existing exit route and its exact roots for qualification.
+The 5 December goal commissions a different running scene. WP15 adds the forest selection to the external showcase in thrum-games after GAME-SPLIT WP4. Its own manifest pins the ground, banks, placement, forest families, river chart, sky/weather profile, and camera route. The game composes public engine capabilities and owns composition and staging. Thrum holds the designs, evidence and small provider fixtures. Preserve the existing exit route and its exact roots for qualification.
 
 WP15 opens on sunset at a river bend. Let the viewer walk from a shaded stand to a gap that reveals the sunlit ridge, approach the riffle at eye height and rise to a view over the canopy. Use the two TERRAIN compositions to frame an early owner digest, then refine the approach with the strongest sense of depth. Review the whole in motion. Judge the walk by the natural light of Red Dead Redemption 2's mountain forests. At eye height the viewer can follow the current around the bend and distinguish the riffle from the quieter pool. On the climb the distant crowns hold their shapes in motion. From the overlook successive forested slopes stay distinguishable through mist, as in Horizon Forbidden West's Sunwing panorama. Independently inspect both targets from those positions and from between them. The digest includes the launch command, route, build and exact asset pins. [Rockstar wildlife](https://www.rockstargames.com/reddeadredemption2/features/wildlife), [Horizon landscape](https://www.playstation.com/en-us/games/horizon-forbidden-west/pc/).
 
@@ -1189,7 +1189,7 @@ The device's limits don't decide the omission; the one receiver that cannot fit 
 - Standing film is outside WP18. The forest never declares it, and with foam it puts the wet-ground texture in
   the water's own field group, which makes 17 sampled textures against the limit of 16 even without the band
   (18 with it, so it never fitted portable limits under Ground weather). Freeing a water sampled texture for it
-  is `WATERS`' concern, recorded in [the log](LOG.md).
+  is `WATERS`' concern, recorded in the log.
 - The water report says whether the surface reads the Ground band, so the omission is never silent.
 - The chart records stay lent as storage under Ground weather, as `24f97675e` left them.
 
@@ -1197,7 +1197,7 @@ So on the Mac's native limits nothing changes, the Portable Mac row and Chrome g
 receiver that fits, and Chrome's forest river draws as it does at WP15's recorded takes. No test, tolerance or
 exact comparison of `ATMOSPHERE`, `CLOUDS` or `WATERS` changes. The river surface in Chrome still takes direct
 Sun unshaded by fog it lies in; giving it the band back means freeing a water binding, which is a proposal to
-`WATERS` and `ATMOSPHERE` in [the log](LOG.md), not part of WP18.
+`WATERS` and `ATMOSPHERE` in the log, not part of WP18.
 
 ### The riverbank weather and time-lapse run
 

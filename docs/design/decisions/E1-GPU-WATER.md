@@ -11,14 +11,14 @@ This record owns:
 **14 November 2026.** Water is now designed as one system for every body of water in
 [WATERS' design](../../plans/WATERS/DESIGN.md), which selects the methods, with the wave field in
 [SEA's](../../plans/SEA/DESIGN.md). It keeps this record's requirements and seams with one departure, which is
-[open for the owner](../../plans/WATERS/PLAN.md#open-for-the-human): a river's bulk flow is worked out once and
+open for the owner: a river's bulk flow is worked out once and
 stored, not simulated on the GPU while the game runs. Wakes, rings and foam on a river still run on the GPU.
 Where the method tables below differ from that design, the design holds.
 
 Before that date these documents selected the numerical methods: the [sea and cloud port decision](SEA-AND-CLOUD-PORT.md),
 [E1's initial operators](../PLAY-ENVIRONMENT-SPEC.md#e1-analytic-sea-and-shallow-river), and
-[WATER-DYNAMICS](../modules/WATER-DYNAMICS.md), [WATER-APPEARANCE](../modules/WATER-APPEARANCE.md) and
-[WATER-OPTICS](../modules/WATER-OPTICS.md).
+WATER-DYNAMICS, WATER-APPEARANCE and
+WATER-OPTICS.
 
 ## Requirements
 

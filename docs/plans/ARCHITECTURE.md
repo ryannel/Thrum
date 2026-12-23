@@ -93,7 +93,7 @@ Lighting and camera ([LIGHTING-AND-CAMERA.md](../design/decisions/LIGHTING-AND-C
 ### Seam rulings for track 15
 
 Creative development, 3D physics, and optional non-blocking light baking
-([NEXT-GOAL-CREATIVE-DEVELOPMENT.md](../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md)). Each state kind keeps one owner:
+(NEXT-GOAL-CREATIVE-DEVELOPMENT.md). Each state kind keeps one owner:
 
 | State | Owner | Consumers |
 |---|---|---|

@@ -8,11 +8,11 @@ reopens, the [A0 N1 decision](decisions/A0-N1-TRANSPORT-CODEC.md) supersedes thi
 transport, fixed full-record StateGroups, fixed eight-input batch and fixed future-window choices, with the
 [timing decision](decisions/A5-INPUT-TIMING-RECONCILIATION.md)'s conditioned fixture and the selected
 [input packet](decisions/A5-INPUT-WIRE.md); state-delta and session details still need decisions. The historical
-limits below describe one profile, not an engine ceiling. The [outbound cadence study](research/N1-OUTBOUND-CADENCE-2026-11-03.md)
+limits below describe one profile, not an engine ceiling. The outbound cadence study
 keeps open that 60 Hz authority groups cannot collapse into a 20 Hz latest-state sample when lifecycle or mandatory
 outcomes occur; its burst and multi-group admission proof must precede I2n runtime promotion.
 
-The [fresh review](SIMPLIFICATION-REVIEW.md) identified SR01–SR03/SR07. The bounded outcome, atomic group,
+The fresh review identified SR01–SR03/SR07. The bounded outcome, atomic group,
 compatibility and analytical R4 recipes below close those design gaps for the first I2n construction slice. Runtime,
 transport, device and latency qualification remain unrun. Full groups are selected for this profile; another genre
 may qualify a different replication recipe without changing authority or content identity.
@@ -421,7 +421,7 @@ Both baseline sizes fit one 32 KiB chunk. The ordinary-cadence model spends
 156,248 B/s against 262,144 B/s **if** results/events can share those four
 20 Hz full groups. It excludes extra group headers and repeated full state
 when mandatory per-tick lifecycle/result/event units must remain ordered.
-The [outbound cadence study](research/N1-OUTBOUND-CADENCE-2026-11-03.md)
+The outbound cadence study
 keeps the true worst admitted burst, per-tick CPU peak and same-tick
 multi-group replica consumer open; the table is not an R4 bandwidth pass.
 During resynchronization it suppresses replaceable 20 Hz state publications and coalesces the latest complete

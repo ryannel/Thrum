@@ -1,6 +1,6 @@
 # Foundation specification: source, operations, world and transforms
 
-1 November 2026, revised 2 November. **Selected baseline specification; the constant-light E1 subset has a bounded provisional staged-source proof, while its F4 product and durable E1 build admission remain unimplemented and unqualified.** Scope is D1 source/transaction, WP01 and the bounded first E1 source-binding extension. It refines [decisions](ARCHITECTURE-DECISIONS.md), [C01/C02/C10](CONTRACTS.md), [world/content](modules/WORLD-CONTENT.md) and [tools](modules/TOOLS-DELIVERY.md). N1 owns match/wire policy; this design keeps local authority/session identities independent. Exact API names below are protocol sketches, not Rust signatures promised to SDK users.
+1 November 2026, revised 2 November. **Selected baseline specification; the constant-light E1 subset has a bounded provisional staged-source proof, while its F4 product and durable E1 build admission remain unimplemented and unqualified.** Scope is D1 source/transaction, WP01 and the bounded first E1 source-binding extension. It refines decisions, [C01/C02/C10](CONTRACTS.md), world/content and tools. N1 owns match/wire policy; this design keeps local authority/session identities independent. Exact API names below are protocol sketches, not Rust signatures promised to SDK users.
 
 ## 1. Source format and identity — select one ordinary file language
 
@@ -14,12 +14,12 @@ Example source record (readable, paths are not identity):
 
 ### First engine-owned environment records — selected next F3 extension
 
-The bounded [E1 authored source](modules/ENVIRONMENT.md#selected-bounded-authored-source-and-light-handoff)
+The bounded E1 authored source
 needs engine-owned numeric tracks, grids, structural predicates and typed
 cross-record links. The original staged first profile accepted `game.*` text
 and a restricted scene reference only. The bounded constant-light F3 slice now
 validates its numeric source and typed light link provisionally; the
-[proposed storm and fixture records](research/ENVIRONMENT-IMPLEMENTOR-DOGFOOD-2026-11-02.md#proposed-f3-source-records)
+proposed storm and fixture records
 remain unadmitted.
 Select a **fixed, versioned engine-owned schema table with direct bounded
 parsers** for these first `thrum.environment.*` and `thrum.light.identity`
@@ -49,7 +49,7 @@ controls.
 `thrum.environment.authored` schema 1 is fixed to `constant-light-v1`.
 The proposed `authored-vertical-rain-v1` profile uses schema 2 with its own
 immutable definition hash; adding it must not alter schema 1's meaning.
-An isolated [schema-2 grammar and closure proof](research/E1-AUTHORED-RAIN-F3-SCHEMA-2026-11-03.md)
+An isolated schema-2 grammar and closure proof
 pins candidate definition bytes and tests their bounded parser, but C09/F3/F4
 have not adopted them. That storm profile has no ambient or background fields,
 so it cannot by itself close the first R0 render-light requirement.
@@ -104,7 +104,7 @@ edit may reuse product bytes under a new binding, while a geometry/driver edit
 invalidates affected products. The implementation must prove old-stage
 preservation on rejection, exact opaque neighboring edits, bounded peak work,
 and source/save compatibility before this extension is called admitted.
-The [first constant-light product](modules/ENVIRONMENT.md#selected-first-f4-constant-light-product-and-binding)
+The first constant-light product
 selects the initial binary payload, normalization, cook key and binding;
 the first native accepted-source pin and verified immutable reads are implemented,
 while the constant-light cooker, product/build binding and ready F4 builder remain
@@ -215,7 +215,7 @@ a longer transaction.
 The admitted lease still needs canonical RecoveryRoot/application recovery,
 truthful durability diagnosis, selected planning and space-fault recovery,
 complete pin-owner lifecycle and safe GC or conservative retention under its
-observed budget. The [owner reconciliation study](research/SOURCE-OWNER-RECOVERY-RECONCILIATION-2026-11-03.md)
+observed budget. The owner reconciliation study
 tracks accepted-source interruption and format-2 intent semantics still to
 reconcile. The current lock protects cooperating openers on the qualified
 Unix path; Windows path identity, noncooperating SQLite openers and host

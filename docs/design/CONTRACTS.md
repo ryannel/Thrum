@@ -1,8 +1,8 @@
 # Shared engine contracts
 
 Revision C4, 1 November 2026. Reconciled source, iteration and multiplayer baseline; not implementation-qualified.
-[Decision record](ARCHITECTURE-DECISIONS.md) resolves A01–A05/J01–J04 and integrates the whole-plan review.
-All domain authors read this contract set and the [brief](ARCHITECTURE-BRIEF.md). Propose changes with affected owners;
+Decision record resolves A01–A05/J01–J04 and integrates the whole-plan review.
+All domain authors read this contract set and the brief. Propose changes with affected owners;
 do not create a private alternative. The coordinating owner (`/plan-module` at project level, per [ORCHESTRATE.md](../../ORCHESTRATE.md)) reconciles both producer and consumers before accepting a change.
 [The vision and scope document](../plans/VISION.md) sets functional gates and recorded baselines; [the baseline specification](BASELINE-SPEC.md) fixes the initial admitted implementations and post-V1 envelopes.
 This document owns cross-module invariants; the five baseline specifications own selected algorithms and adapter
@@ -389,7 +389,7 @@ frame contract's depth and motion and add nothing to it, they write to no tempor
 selects none declares no pass for them and draws the bytes it drew
 ([the decision](decisions/LIGHTING-AND-CAMERA.md)).
 V3/E1/V5 own their effect-specific histories; V1 owns persistent GPU lifetime. Shared invalidation reaches all affected
-owners. Detailed derivation is in the [temporal composition study](research/TEMPORAL-COMPOSITION.md).
+owners. Detailed derivation is in the temporal composition study.
 Effect histories for volumetric and water effects key on view, resolution and epoch, use ping-pong or world-anchored
 wrapping storage rather than per-frame full copies, output at render resolution and contribute to the reactive mask;
 their update cadence is a quality-governor setting with declared invalidation, never a private upscaler.
@@ -726,7 +726,7 @@ report owner, stage, selected profile, quantity/unit/timebase, requested versus
 allowed, estimate versus observation and a supported retry, loading, wider
 profile or unsupported outcome. Required content, authoritative receipts and
 complete current output are never silently truncated to meet a cap. The
-[cross-owner limit review](research/HOLISTIC-LIMIT-POLICY-2026-11-03.md) records
+cross-owner limit review records
 the first integration order and unresolved qualifications.
 
 Evidence identifies code/design revision, configuration, content hashes, device/backend, duration and method. Design,
@@ -774,7 +774,7 @@ unmeasured; a future extension needs an equally complete design before changing 
 
 ## C13 Network authority and replication — N1 with F1/W1/P6
 
-[Network sessions](modules/NETWORKING.md) select server-authoritative simulation and typed actor intent; standalone
+Network sessions select server-authoritative simulation and typed actor intent; standalone
 uses the same rules and local authority. V1 proves these contracts headless in G2S; the wire rules below, named V1 in
 their decisions, belong to the transport track that follows V1. A listen host adds local presentation, a dedicated host may omit it. Match,
 wire, local world and durable identities have different scopes. Wire IDs never reuse within a match. Replicas and

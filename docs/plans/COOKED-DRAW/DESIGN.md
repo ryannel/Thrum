@@ -2,15 +2,15 @@
 
 9 November 2026. **WP1 claimed; all twelve items pass, independent lead review owed.**
 The revised Mac oracle, Mac/Chrome BASE preservation, simulator function/lifecycle/rotation with attributed denied permission preflights and sampled
-cooked visual proof are recorded in the [plan](PLAN.md) and
+cooked visual proof are recorded in the plan and
 [evidence](../../../.orchestrate/evidence/render/cooked-draw/README.md). PLATFORM-RUNTIME-IOS WP7 supplies oriented scene sizing.
 This is a child design of
 [the G5 decision](../../design/decisions/G5-CONTENT-ADDRESSED-LOOP.md), owned by G5 (`thrum-asset-gpu`). It sits under
 [C04](../../design/CONTRACTS.md#c04-feature-composition-and-quality--f2), [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1),
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4),
 [C12](../../design/CONTRACTS.md#c12-budgets-evidence-and-acceptance--t2-with-all-owners) and
-[the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). Brief: [brief](BRIEF.md).
-Plan: [plan](PLAN.md). Done when: [done-when file](DONE.json).
+[the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). Brief: brief.
+Plan: plan. Done when: [done-when file](DONE.json).
 
 ## WP1 purpose and scope
 
@@ -282,7 +282,7 @@ and C06 lifetime keep their meaning on both paths.
 | `CookedStats` gains the draw path. `visible_meshlets` is documented as `None` on the direct path | `thrum-asset-gpu` | V1 cooked tests, the [G6 creator note](../../design/decisions/G6-CREATOR-EXPERIENCE.md), T2 evidence | G5 (this module) |
 | The iOS route attaches cooked content via `attach_cooked_scene` | V1 game, iOS route (`examples/v1-game-ios`) | T2-CAPTURE WP2 | V1 game and G3b iOS shell owners |
 
-**Overlap with G4 seam 3.** [APPLE-PRESENTATION-PLAN](../APPLE-PRESENTATION/PLAN.md) seam 3 adds a reactive forward
+**Overlap with G4 seam 3.** APPLE-PRESENTATION-PLAN seam 3 adds a reactive forward
 target and a mip bias to the pipelines in `draw.rs` and `material.rs`. Both cooked paths share one mesh pipeline, so
 G4 changes it once. G4's "invalid-history objects" reactive write reads the history flag, which this design keeps
 identical on both paths. Neither work blocks the other. The only overlap is the shared file, which needs a merge.
@@ -868,7 +868,7 @@ refused:
 [observation rules](../ARCHITECTURE.md#observations-for-the-parked-sdk-packages). Each submitted observation
 enumerates live cooked geometry allocations deduplicated once by underlying `GpuMesh` allocation identity across
 placements and across main, Sun-caster and secondary mirror views (`allocation_key`, `product` hash, owner and
-buffer byte breakdown for [CONTENT-LOOP WP32](../CONTENT-LOOP/PLAN.md#wp32-a-game-reports-each-live-allocation-once-by-product-and-owner-through-staging-and-eviction)),
+buffer byte breakdown for CONTENT-LOOP WP32),
 keeping WP7's `sampled_textures` separate so two placements of one mesh count its geometry bytes once while two
 distinct equal-sized mesh products count twice. Independently of image capture, freeze per-view rigid-placement
 CPU decisions (`candidates = kept + rejected`; placements rejected on the CPU contribute zero candidates to a

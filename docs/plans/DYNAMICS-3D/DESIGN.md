@@ -1,10 +1,10 @@
 # DYNAMICS-3D: rigid bodies in 3D that step the same on every device
 
-20 December 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 December 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-[the brief](../../design/NEXT-GOAL-CREATIVE-DEVELOPMENT.md#first-class-3d-physics), whose labels H2 to H30
+the brief, whose labels H2 to H30
 the work packages carry. C01, C02, C03, C09, C10 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
-[the play systems design](../../design/modules/PLAY-SYSTEMS.md#p3-physical-representation-queries-and-environmental-exchange)
+the play systems design
 and [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design)
 bind it.
 
@@ -125,7 +125,7 @@ choice in the log. A planner then writes WP3 to WP5's items against that path. G
 of the choice.
 
 **Outcome (21 December 2026).** WP1 selected the portable rules-profile kernel in `thrum-dynamics3d`,
-the sole candidate passing G1–G5 across `mac-metal`, `chrome-webgpu` and `ios-sim` ([the log](LOG.md)).
+the sole candidate passing G1–G5 across `mac-metal`, `chrome-webgpu` and `ios-sim` (the log).
 WP3 onward build on that kernel.
 
 ### 3. Bodies, the step and contacts (WP3 to WP5)
@@ -369,7 +369,7 @@ A later hit severing the last path to the foundation drops the group above it.
 
 The names a game writes are `GAME-SDK`'s, and these work packages add them in `crates/thrum` under
 [ruling 3 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), as `SIM-2D` WP13 added the 2D ones.
-WP2 tried the calls in two small programs against an external signature sketch ([the log](LOG.md)), and
+WP2 tried the calls in two small programs against an external signature sketch (the log), and
 WP6 and WP8 build the settled names below:
 
 - **`Collider3d` and `ShapePart3d` (WP6).** `Collider3d::sphere(radius)`, `::capsule(radius, length)`

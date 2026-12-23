@@ -517,7 +517,7 @@ no transmission composes no closure text. Budget one filtered read per participa
 fragment and up to three loads per crown fragment including overdraw, overlap and mirrors.
 At a million shaded mesh fragments that is a million filtered reads per view per frame.
 The closure also searches the Sun's shadow a second time on a fragment lit from behind.
-`LIGHTING` WP18 ([plan](../LIGHTING/PLAN.md)) sets out to skip the side that can't use the
+`LIGHTING` WP18 (plan) sets out to skip the side that can't use the
 answer. Record whether that had landed. Check reflected binding counts against
 the portable sampled texture limit with clouds and shadows active. Use the same portable
 math on both targets unless a registry-selected alternative wins at equal look.
@@ -684,7 +684,7 @@ WP6 tries the proposed inputs with two small public consumer programs and indepe
 glTF triangle fixtures. One binds a mask fern and a tree with full and reduced meshes, the other
 an inert cobble. Use test doubles for unavailable products only in this trial. Send friction back to
 planning before settling provider work. WP7 and WP8 replace the doubles with real cooks and draws.
-Publish reproducible source-to-binding examples for [GAME-SDK WP71–72](../GAME-SDK/PLAN.md).
+Publish reproducible source-to-binding examples for GAME-SDK WP71–72.
 The SDK owns catalog composition and the project's converter owns source provenance, string mapping
 and collision checks. Preserve the supplied u64, root, yaw, scale and derived phase through reorder,
 material edits and family replacement. Replace changed resources together on one publication boundary,

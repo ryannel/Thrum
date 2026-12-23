@@ -15,7 +15,7 @@ a milestone.
 
 The ledger has seven top-level keys: `schema_version` (2), `reading` (how to read a row), `targets` (the targets a
 `device` status may name), `state_vocabulary`, `responsibilities` (the 32 of
-[the engine requirements](ARCHITECTURE-BRIEF.md), each with `id`, `name`, `design` and, for a child, `parent`),
+the engine requirements of 1 November 2026, each with `id`, `name`, `design` and, for a child, `parent`),
 `capabilities` (the rows) and `techniques` (the technique register of
 [the performance design](AI-PERFORMANCE.md#technique-register), each with `technique`, `source`, `owner` and
 `capability`, the id of the row that carries its status).

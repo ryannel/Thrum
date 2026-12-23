@@ -1,14 +1,14 @@
 # Sea: the wind's waves, one field for every body of water
 
 13 November 2026, judged again from first principles on 14 November, and narrowed the same day to the wave field
-when water was designed as one system. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
-[brief](BRIEF.md) · [module list](../ARCHITECTURE.md) · [the water system, `WATERS`](../WATERS/DESIGN.md). C02, C04
+when water was designed as one system. [done-when file](DONE.json) ·
+brief · [module list](../ARCHITECTURE.md) · [the water system, `WATERS`](../WATERS/DESIGN.md). C02, C04
 and C06 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.
 
 ## The request
 
-The owner, 10 November 2026, from [the brief](BRIEF.md): "wants water and clouds finished and consolidated". On 13
+The owner, 10 November 2026, from the brief: "wants water and clouds finished and consolidated". On 13
 November: "use the fable planner like normal but you can bring that across when it makes sense."
 
 The owner, 14 November 2026, in order:
@@ -25,7 +25,7 @@ The owner, 14 November 2026, in order:
 > isn't, but it should start from first principles.
 
 The last was said of clouds. The lead reads the last words as governing the sea too, which is
-[an assumption in the plan](PLAN.md#open-for-the-human): the design of 13 November, [the brief](BRIEF.md) and
+an assumption in the plan: the design of 13 November, the brief and
 [the port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md) describe the Broadsides approach and are inputs to
 judge, never constraints.
 

@@ -1,6 +1,6 @@
 # Dead tools: scripts, benches and records that nothing runs or reads leave the tree
 
-20 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [exact baselines](../ARCHITECTURE.md#exact-baselines) · [REPO-RULES](../REPO-RULES/DESIGN.md), whose rule engine and
 evidence store this module uses · [the compact maturity ledger](#the-compact-maturity-ledger-wp7), added 19
@@ -169,7 +169,7 @@ When its work package is Done a proof tool is history. Nothing runs it again, me
 something else has come to run it, and any landing may delete it, as
 [ruling 1](../ARCHITECTURE.md#seam-rulings-for-track-6) allows and as WP1 does for the thirteen there are today.
 Nothing deletes it on the day its work package closes, so such tools stay until a cleanup landing takes them. That
-is the cost of tracking them, and an assumption in [the plan](PLAN.md).
+is the cost of tracking them, and an assumption in the plan.
 
 **A deletion must not raise a count.** Deleting a script's last caller, or a bench's, leaves it counted where it
 was not, and the engine refuses a count above the lowest it has held. Two things keep a correct deletion from
@@ -214,7 +214,7 @@ It holds four kinds of thing:
 | What | Size | Why it is not a status |
 |---|---|---|
 | 50 top-level entries and the 48 of `v1_slices`, each written by one landing | 253 KB | Each describes its landing, in prose, with figures and working-folder paths. A later landing adds an entry and corrects none |
-| `modules`: 32 rows, one for each responsibility of [the engine requirements](../../design/ARCHITECTURE-BRIEF.md), with 209 more landing entries inside them | 386 KB | 28 of the 32 rows read `partial`, which tells a reader nothing. The rest of each row is the paper design's review state of 1 November |
+| `modules`: 32 rows, one for each responsibility of the engine requirements, with 209 more landing entries inside them | 386 KB | 28 of the 32 rows read `partial`, which tells a reader nothing. The rest of each row is the paper design's review state of 1 November |
 | `work_package_records` and `records_reconciliation`, from the catch-up of 19 December (`206f8a995`) | 93 KB | They copy each module's `RECORD.json` |
 | 16 records of the paper reviews of 1 to 2 November, the design digests and other lists | about 120 KB | History, and the hashes `./dev check-docs` compares |
 
@@ -265,7 +265,7 @@ A row has these fields and no other. Written on one line it is at most 800 chara
 
 The paper design's three statuses (decision, design stage and integration review), each responsibility's
 contract list and the review hashes leave the ledger with the reviews they describe. That is an assumption in
-[the plan](PLAN.md).
+the plan.
 
 **10. The record owns what a record can show.** [One authority for each kind of state](../../../AGENTS.md#engine-rules):
 whether a work package is Done, when, at which commit and with which review verdict is in its module's
@@ -321,7 +321,7 @@ stand alike to be merged. The same 110 rows with each field on a line of its own
 more, which is why a row is one line. Neighbouring one-line rows changed on two branches conflict in
 `git merge-file`, and merge cleanly with an empty line between them, which is why the empty line is there.
 Codex and Antigravity read files by other tools with other limits, which were not measured, and one call there
-is not claimed: that is an assumption in [the plan](PLAN.md).
+is not claimed: that is an assumption in the plan.
 
 The check does not fail on anything that moves with no edit to the ledger or the plan, for the reason mechanism
 8 gives for `script-caller`: a work package becoming Done must not fail the next unrelated merge. It prints,

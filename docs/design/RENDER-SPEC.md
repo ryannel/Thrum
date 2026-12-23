@@ -1,10 +1,10 @@
 # Rendering specification: portable shaders, materials and transport
 
 1 November 2026, revised 3 November for the V1 renderer reset. This selects an initial portable render path behind
-[selected architecture](ARCHITECTURE-DECISIONS.md),
+selected architecture,
 [C4](CONTRACTS.md),
-[rendering](modules/RENDERING.md) and
-[environment](modules/ENVIRONMENT.md). An [isolated R0 GPU diagnostic](../../.orchestrate/evidence/render/R0-GPU-DIAGNOSTIC-2026-11-02.md)
+rendering and
+environment. An [isolated R0 GPU diagnostic](../../.orchestrate/evidence/render/R0-GPU-DIAGNOSTIC-2026-11-02.md)
 has since run, but no integrated renderer was built or device-performance qualified.
 The limits below are **design admission targets**, not measured performance,
 hardware support floors or permission to substitute physical gameplay content. [The baseline specification](BASELINE-SPEC.md) owns
@@ -108,7 +108,7 @@ For `mask`, coverage uses `baseRGBA.a >= alphaCutoff`; equality is covered.
 Depth, shadow and forward evaluate that same sampled alpha, factor and cutoff.
 The source grammar keeps an opaque material's cutoff absent rather than
 inventing an authored value for the unused ABI lane.
-The R0 [ideal sampler law](research/R0-SAMPLER-IDEAL-AND-TARGET-2026-11-03.md)
+The R0 ideal sampler law
 fixes mathematical ties, addressing and transfer before filtering; F4/V3
 version the finite target evaluator, support envelope and boundary proof.
 
@@ -287,7 +287,7 @@ presentation-only calculation outside support, reset affected temporal
 history, and keep the world tick and other passes running. Geometry and
 floating-point comparisons use scale-aware tolerances checked against visible
 error; sub-ULP edge cases do not require exact predicates on the render path.
-The retained [arithmetic-envelope study](research/R0-ARITHMETIC-ENVELOPE-2026-11-03.md)
+The retained arithmetic-envelope study
 is not a V1 gate.
 
 ## 5. Initial atmosphere, fog and transport operator
@@ -364,7 +364,7 @@ transport or physical world. No such evidence exists in this handoff.
 ## 7. R3 transparency and regional optics — parked
 
 R3 regional water optics and exact ordered-alpha research are retained in
-[the earlier study](research/R3-OPTICS-AND-TRANSPARENCY-DESIGN-2026-11-02.md)
+the earlier study
 for M9, after a running renderer and measured water exist. V1 uses sorted
 premultiplied alpha as an explicitly approximate baseline. If an optional
 fragment or effect budget overflows, preserve the best available image,
@@ -374,7 +374,7 @@ or gameplay query never relies on that approximation.
 ## 8. R0 first rendered game contract and proof
 
 This section selects the first bounded V1–V4 integration from the
-[render implementor walk](research/RENDER-IMPLEMENTOR-DOGFOOD-2026-11-02.md).
+render implementor walk.
 It is a **design and build contract**, not a claim that a renderer or target
 pipeline already exists. M1 starts with a synthetic in-memory scene; A6 later
 connects cooked products and exact source/build identity before production
@@ -554,7 +554,7 @@ native-resolution output, then record cold preparation, per-pass CPU/GPU,
 allocation/bytes and sustained whole-frame pacing against BASELINE-SPEC's
 named target. These are unrun gates.
 
-The [bounded first resource-lifetime schedule](research/R0-RESOURCE-LIFETIME-SCHEDULE-2026-11-03.md)
+The bounded first resource-lifetime schedule
 selects one queue and four scratch textures for an isolated 720p spatial proof.
 Its [logical oracle](../../.orchestrate/evidence/render/R0-RESOURCE-LIFETIME-ORACLE-2026-11-03.md)
 tests frame credits, held submissions and resize retirement. It does not

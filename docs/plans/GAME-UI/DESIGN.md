@@ -1,8 +1,8 @@
 # GAME-UI: health bars, timers, menus and a join screen drawn in the game's own frame
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C05, C06, C07, C11 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
-[the U1 design](../../design/modules/AUDIO-UI.md#u1-operating-model) and
+the U1 design and
 [RENDER-2D](../RENDER-2D/DESIGN.md) govern.
 
 ## The request
@@ -12,7 +12,7 @@ needs: RENDER-2D", which is row 20 of the module list. On 14 November 2026 the o
 engine side of things to before v1 and decouple them. But we don't want to start working on the swarm game till
 v1 lands." So this module waits for nothing of V1's but what it uses, and it took over one piece of engine work
 the game's plan had carried: [one shell for every game](#12-one-shell-for-every-game). What the owner asked for is on
-[the page they set on 10 November 2026](../../design/NEXT-GOAL-SWARM-GAME.md), which [the brief](../VISION.md) carries
+the page they set on 10 November 2026, which [the brief](../VISION.md) carries
 as decision 7:
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
@@ -21,7 +21,7 @@ as decision 7:
 > - **Multiplayer.** Several players play together over the network.
 
 The module list reads "2D support in the engine" as including text and interface drawn in the frame, which is an
-agent's reading and stays an assumption in [the plan](PLAN.md). Its brief for this module asked for "the smallest
+agent's reading and stays an assumption in the plan. Its brief for this module asked for "the smallest
 slice of U1 that this game uses" and left two choices to this planner. They are settled here:
 
 | Choice the module list left open | Settled as | Where |

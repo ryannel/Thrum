@@ -1,6 +1,6 @@
 # Mesh shading: meshlets culled and drawn by the object and mesh stages on the Mac
 
-17 November 2026, revised 18 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+17 November 2026, revised 18 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 [planning probe](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md). C04, C05, C06, C07 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md), [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md),
@@ -65,14 +65,14 @@ stages.
   culled a whole instance at a time. Drawing them a meshlet at a time is where the larger saving may lie, since
   `SHOWCASE` sizes prop detail to fit the frame. It needs meshlet tables in the mesh arena and a change to the
   route whose every mode is held byte-equal to an oracle. The next plan decides it from this module's record
-  ([open for the human](PLAN.md#open-for-the-human)).
+  (open for the human).
 - **A default.** Nothing here turns the stages on unasked, on this Mac or any other. A default needs C12's
   performance qualification, taken on a quiet machine, and a rule for which machines it covers. Both belong
   with the decision to make one.
 - **A check of the stages with `RAY-TRACING`'s traced Sun.** A scene may ask for both, and
   [the stages draw whichever passes it records](#selection-fallback-and-the-opt-in). This module runs the
   path with the Sun's shadows as maps and with them off. Neither module waits for the other, so the two
-  together are not inspected or timed here ([open for the human](PLAN.md#open-for-the-human)).
+  together are not inspected or timed here (open for the human).
 - **Occlusion culling of meshlets.** `CULLING`'s depth pyramid holds entities only, and a cooked placement is
   never an occluder in it, so there is nothing to test terrain meshlets against.
 - **Levels of detail and cluster hierarchies.** The cooker makes one level.
@@ -504,7 +504,7 @@ about 25% worse than its last record, growth that is not linear in what it shoul
 
 ## Open questions
 
-None that blocks a work package. What the owner may want decided is in [the plan](PLAN.md#open-for-the-human).
+None that blocks a work package. What the owner may want decided is in the plan.
 
 ## The mesh-stage device tests run again (WP4)
 

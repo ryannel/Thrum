@@ -1,6 +1,6 @@
 # Scene views: the scene drawn again from another camera
 
-14 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+14 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md) · [the first consumer, `WATERS`](../WATERS/DESIGN.md#mirror-views-scenery-the-camera-cannot-see).
 C04, C06, C07, C08 and C12 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.
@@ -39,7 +39,7 @@ draws as opaque geometry: its entities, on both of `CULLING`'s routes, and its c
 - The sky, stars, water, clouds and any other after-opaque effect in a view. A consumer composes its own
   background, and `WATERS` takes the sky and its clouds from the environment product.
 - Fog in a view. A scene with `ATMOSPHERE`'s view volume draws its views in clear air
-  ([open for the human](PLAN.md#open-for-the-human)).
+  (open for the human).
 - Air that starts at a tilted plane. Each line of sight would start at its own altitude: lines one row of
   the volume apart start tens to hundreds of metres apart, and further the nearer a line lies to the plane
   ([part F](../../../.orchestrate/evidence/SCENE-VIEWS/design-proof/README.md)). A blend of neighbouring columns would then
@@ -481,7 +481,7 @@ column, so it reads less in-scatter than its own line holds. In part F's stand-i
 The range in each cell is the horizon falling just over a row of the volume or just under one, so the loss
 moves as a camera tilts. It is the product as it stands for every observer near the ground, in the main
 view and in a view alike, and it is transport accuracy: `ATMOSPHERE`'s. It is
-[proposed there](../ATMOSPHERE/LOG.md), with the remedy of Hillaire's reference implementation, which lifts a
+proposed there, with the remedy of Hillaire's reference implementation, which lifts a
 voxel under the ground onto it
 ([`RenderSkyRayMarching.hlsl`](https://github.com/sebh/UnrealEngineSkyAtmosphere/blob/master/Resources/RenderSkyRayMarching.hlsl),
 fetched for this revision). A view is made by the same pass, so it takes whatever that pass becomes with no

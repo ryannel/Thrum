@@ -8,7 +8,7 @@ WP1 is held to changed. Revised 21 November, when [writing a test](#writing-a-te
 that day after WP3's first review: [Proof](#proof) says how a test another module removed counts. Revised 22
 December, when [fast shader record reflection](#fast-shader-record-reflection-wp10) and WP10 were added, and again
 that day after its design review.
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+[done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T6 ·
 [patterns: tests](../../../.agents/skills/thrum-engineering/references/patterns.md#tests)
@@ -233,7 +233,7 @@ the named toolchain does not.
 These run on main in the `cross-target` check, every four hours, and not in a merge's check: each is a second
 build of the renderer and what depends on it, and a merge's check is planned at about five minutes. The risk
 accepted is that a break sits on main for about four and a half hours, where the iPhone's sat for eight days;
-the script then traces it to its commit. This is an assumption in [the plan](PLAN.md). The SDK's Chrome code,
+the script then traces it to its commit. This is an assumption in the plan. The SDK's Chrome code,
 which changes weekly and shares the wasm build the merge already makes, is linted in the merge check by
 [`GATE-TIME` WP44](../GATE-TIME/DESIGN.md#the-sdks-chrome-code-is-linted-before-a-merge-wp44).
 

@@ -1,6 +1,6 @@
 # A0 decision: component storage for the V1 world
 
-3 November 2026; updated 4 November. **Status: hecs 0.11.2 selected and integrated as the private serial A1 component backend; the G2 storage-order comparison reaffirmed it for generic integration, while restore/replay, workers and target qualification remain open.** This reexamined the private hecs selection in [ARCHITECTURE-DECISIONS](../ARCHITECTURE-DECISIONS.md) because the existing opaque-record world had no simulation query or component change ticks. C4's one world authority, stable IDs, checked external handles, fixed-step time and atomic validated edits remain binding. The ECS entity identifier is private and never enters a save, source asset or packet.
+3 November 2026; updated 4 November. **Status: hecs 0.11.2 selected and integrated as the private serial A1 component backend; the G2 storage-order comparison reaffirmed it for generic integration, while restore/replay, workers and target qualification remain open.** This reexamined the private hecs selection in ARCHITECTURE-DECISIONS because the existing opaque-record world had no simulation query or component change ticks. C4's one world authority, stable IDs, checked external handles, fixed-step time and atomic validated edits remain binding. The ECS entity identifier is private and never enters a save, source asset or packet.
 
 ## Candidate and workload
 

@@ -1,8 +1,8 @@
 # TRANSPORT: two processes exchange messages over real internet protocols, one of them a browser
 
-13 November 2026, revised the same day and on 15 November after its design reviews, which [the log](LOG.md) lists. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026, revised the same day and on 15 November after its design reviews, which the log lists. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C11, C12 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
-[the networking design](../../design/modules/NETWORKING.md#transport-and-overload),
+the networking design,
 [the A0 decision](../../design/decisions/A0-N1-TRANSPORT-CODEC.md) and
 [the input wire](../../design/decisions/A5-INPUT-WIRE.md) govern.
 
@@ -10,7 +10,7 @@
 
 The owner's words weren't passed on with this task; this design answers the lead's task, "Plan module TRANSPORT. It
 needs: SHOWCASE", which is row 17 of the module list. What the owner asked for is on
-[the page they set on 10 November 2026](../../design/NEXT-GOAL-SWARM-GAME.md), which [the brief](../VISION.md) carries
+the page they set on 10 November 2026, which [the brief](../VISION.md) carries
 as decision 7:
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
@@ -107,7 +107,7 @@ and [mechanism 5](#5-bounds-backpressure-and-liveness) says how much can be held
 path cut for 2 to 3 s, the one to three datagrams the stack still held arrived 0.7 to 5 s old once the path
 healed. The link gives no meaning to a datagram and cannot judge one stale on arrival. `SESSION` does that by content, as its contracts already require,
 since this lane reorders in any case: input by its target tick against "a bounded age/window"
-([networking design](../../design/modules/NETWORKING.md#commands-clocks-and-state-publication)), state by its
+(networking design), state by its
 envelope sequence (C13).
 
 **Both limits are constants of the link**, the same on every adapter, so `SESSION` sizes a packet once. The
@@ -220,7 +220,7 @@ at the pre-tick barrier. In the browser the page's event loop takes the thread's
 promise callbacks and the game.
 
 **Why.** `SESSION` admits input at a barrier and must not find the world lane parked in a socket call
-([networking design](../../design/modules/NETWORKING.md#commands-clocks-and-state-publication)). Driving Quinn's
+(networking design). Driving Quinn's
 sans-I/O core from the world lane would avoid the thread and would mean rewriting Quinn's socket layer; at four
 links that buys nothing.
 
@@ -261,7 +261,7 @@ Every queue has a cap, so a link's memory is the sum of its caps and a host's is
   nothing heard. This is how a dead peer, a cut path or a frozen process is noticed, and it needs no traffic from
   the game. The networking design's rule that on mobile suspend "the client stops input/acknowledgements and
   treats the socket as lost"
-  ([networking design](../../design/modules/NETWORKING.md#identity-connection-and-content)) follows for native
+  (networking design) follows for native
   clients: a client frozen for longer than the timeout finds its link closed when it resumes, the host closed its
   end at the timeout, and the client opens a new link. Calling close when an app goes to the background is the
   shell's and `SESSION`'s.

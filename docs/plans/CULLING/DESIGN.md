@@ -1,6 +1,6 @@
 # Culling: only what the camera can see is drawn (G3c)
 
-11 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+11 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C04, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md), the
 [graph decision](../../design/decisions/G3-EXECUTING-RENDER-GRAPH.md) and the
 [hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.

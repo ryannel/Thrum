@@ -5,7 +5,7 @@ Making your own game? Start with [Make a game with Thrum](sdk/README.md).
 `thrum-transport` moves whole messages between a host and its players over QUIC: native programs on the Mac and
 the iPhone simulator, and pages in Chrome through WebTransport. It gives no meaning to what it carries; the match,
 its sequences and what a late message means are `SESSION`'s. The design is
-[TRANSPORT's](plans/TRANSPORT/DESIGN.md), and [the networking design](design/modules/NETWORKING.md#transport-and-overload)
+[TRANSPORT's](plans/TRANSPORT/DESIGN.md), and the networking design
 says where it sits in the engine. A game that does not name `thrum-transport` contains none of it, and a game that
 names it without a feature gets the interface and the in-memory link only, with no outside crate.
 

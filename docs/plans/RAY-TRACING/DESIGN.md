@@ -3,7 +3,7 @@
 19 November 2026. Revised 12 December 2026 for the owner's decision of that day: reflections by ray are
 wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). Revised the same day after that
 revision's review: [a scene with water in it admits ray demand](#water-scenes-admit-ray-demand-wp9), from WP9.
-Revised 13 December 2026 for the code review of 12 December: [the governor steps the ray effects](#the-ray-effects-under-the-governor-wp10), from WP10. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+Revised 13 December 2026 for the code review of 12 December: [the governor steps the ray effects](#the-ray-effects-under-the-governor-wp10), from WP10. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 planning probes: [the API](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md),
 [the ray's origin](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/OFFSET.md) and
@@ -84,11 +84,11 @@ that cast shadows, and props that sit on the ground. Everything else in the fram
 - **A default.** No ray effect is on unless a launch and a scene ask for it, on this Mac or any other. Making
   one a default is a later decision. Under [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
   it needs a measured win, which this module does not claim
-  ([open for the human](PLAN.md#open-for-the-human)).
+  (open for the human).
 
 - **Global illumination.** It is a radiance cache with state of its own, on hit shading. A later plan on
   the structure and on [the radiance at a hit](#radiance-at-a-hit-wp8)
-  ([open for the human](PLAN.md#open-for-the-human)).
+  (open for the human).
 - **A reflection itself.** This module gives the radiance at a hit and draws no reflection. Which rays are
   sent, how they are gathered and where the answer goes are the caller's: water's, in `WATERS` WP39.
   Reflections on glossy props and ground have no caller, and no material in the showcase valley is smooth
@@ -599,7 +599,7 @@ lags in the same way. A darkening still visible after that is a trail, and fails
 `thrum_clouds::Shade` in its `SceneContributions` list. RAY-TRACING WP5 adds candidate preparation to `Shade`
 for both traced and Maps surfaces so the production list can admit traced occlusion. The cloud provider keeps
 its existing lighting, graph passes and Sun-path product. It offers no ray instances. The inspection uses
-[CLOUDS WP7's overcast preset](../CLOUDS/PLAN.md#wp7-the-sky-runs-from-clear-through-fair-and-broken-to-overcast-and-back-and-its-clouds-drift-form-grow-and-thin)
+CLOUDS WP7's overcast preset
 with the visible sky and its shade active. At the same cloud state, camera and time, traced occlusion darkens
 the base of a prop while open ground stays unchanged. Verify Apple tile and resolved occlusion in both reports.
 
@@ -1254,4 +1254,4 @@ fragment whose history holds a soft edge its rim rays contradict by more than th
 
 ## Open questions
 
-None that blocks a work package. What the owner may want decided is in [the plan](PLAN.md#open-for-the-human).
+None that blocks a work package. What the owner may want decided is in the plan.

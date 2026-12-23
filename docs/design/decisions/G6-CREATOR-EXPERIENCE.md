@@ -10,8 +10,8 @@ is built in the shared display pass. The clipping field is held, and the shadow 
 
 **Disclosure.** The controls and parameter slices were built before this record was written. The design was agreed
 in the G6 boundary notes with the root agent first, and an independent review of the landed code prompted this record.
-It sits under the [creator guide](../ENGINE-EXPERIENCE.md) and the [vision and scope document](../../plans/VISION.md), with ownership as in
-[TOOLS-DELIVERY](../modules/TOOLS-DELIVERY.md) and [PLATFORM-RUNTIME](../modules/PLATFORM-RUNTIME.md). Evidence:
+It sits under the creator guide and the [vision and scope document](../../plans/VISION.md), with ownership as in
+TOOLS-DELIVERY and PLATFORM-RUNTIME. Evidence:
 [G6 report](../../../.orchestrate/evidence/integration/G6-CREATOR-EXPERIENCE-2026-11-07.md).
 
 ## Commission

@@ -2,9 +2,9 @@
 
 10 November 2026, revised 11 November after
 [the design review](../../../.orchestrate/evidence/CREATOR/design-review.md), 17 November for WP3's proofs and 2 December
-for [declarations replaced whole](#declarations-replaced-whole) ([log](LOG.md)). Design for the `CREATOR` module in [the module list](../ARCHITECTURE.md).
-[Plan](PLAN.md) · [Done when](DONE.json) ·
-[G6 decision](../../design/decisions/G6-CREATOR-EXPERIENCE.md) · [Creator guide](../../design/ENGINE-EXPERIENCE.md) ·
+for [declarations replaced whole](#declarations-replaced-whole) (log). Design for the `CREATOR` module in [the module list](../ARCHITECTURE.md).
+[Done when](DONE.json) ·
+[G6 decision](../../design/decisions/G6-CREATOR-EXPERIENCE.md) · Creator guide ·
 [C11](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) ·
 [C12](../../design/CONTRACTS.md#c12-budgets-evidence-and-acceptance--t2-with-all-owners)
 

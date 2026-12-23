@@ -1,6 +1,6 @@
 # V1 cooked constant light and visual replacement
 
-4 November 2026. **Selected bounded construction path; first native A/B diagnostic implemented, full hot reload open.** This binds the existing `constant-light-v1` source profile to the running V1 scene under [C02, C04–C06 and C08](../CONTRACTS.md), the [render light units](../RENDER-SPEC.md#4-scene-colour-and-light-quantities) and the [environment design](../modules/ENVIRONMENT.md). It does not select a new world authority or a general live gameplay edit path. The first accepted visual replacement changes constant Sun colour/direction/intensity, ambient and terminal background while the authoritative simulation and game code keep their identities.
+4 November 2026. **Selected bounded construction path; first native A/B diagnostic implemented, full hot reload open.** This binds the existing `constant-light-v1` source profile to the running V1 scene under [C02, C04–C06 and C08](../CONTRACTS.md), the [render light units](../RENDER-SPEC.md#4-scene-colour-and-light-quantities) and the environment design. It does not select a new world authority or a general live gameplay edit path. The first accepted visual replacement changes constant Sun colour/direction/intensity, ambient and terminal background while the authoritative simulation and game code keep their identities.
 
 ## Producer, artifact and consumer
 

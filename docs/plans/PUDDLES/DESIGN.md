@@ -3,7 +3,7 @@
 14 November 2026; the rule for ground a puddle rises over and leaves, 16 November 2026; rain on held ground,
 17 November 2026; the rain's share of a query, 26 November 2026; connected wind-driven weather, impacts,
 runoff, canopy drips, moving decks and wet footfalls, 22 December 2026.
-[Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+[done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the water system, `WATERS`](../WATERS/DESIGN.md) · [rivers, `RIVERS`](../RIVERS/DESIGN.md) ·
 [clouds, `CLOUDS`](../CLOUDS/DESIGN.md). C02, C04, C05, C07, C08,
 C09, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water; C09 gives rain its units
@@ -145,7 +145,7 @@ What each source was read for, and how far.
 - **The contracts.** [C09](../../design/CONTRACTS.md) already says rain is a mass flux partitioned once among
   first-hit receivers and named sinks, that one material owner may split its liquid into film and absorbed
   stores, and that appearance reads committed state. This design is built to it.
-- **The older Thrum design.** [The appearance design](../../design/modules/WATER-APPEARANCE.md), which the
+- **The older Thrum design.** The appearance design, which the
   brief names, is about whitewater (its first three sections were read). Of rain it says only that a deposit
   enters storage even when it is too small to make whitewater, which holds here: rain adds water and no foam.
   Its ledgers and receipts are not selected, for
@@ -1198,7 +1198,7 @@ where it starts, before it is a stall. It is investigated as any wire is and dec
     pilot. Unified sheltered streaks and surface splashes
     ([connected weather](#connected-wind-driven-weather-slanted-shelter-and-impacts-wp10), `WP10`) are the
     remedy when the capability is enabled; a scene that turns the quality knob `Off` or leaves the capability
-    out keeps surface-only rain ([plan](PLAN.md#open-for-the-user)).
+    out keeps surface-only rain (plan).
 11. **Exposure's edge is a ruled line.** Early sign: WP5's captures under the roof. The soft edge's width is
     the remedy.
 12. **Mirror bands swap as the camera moves, or a puddle's reflection breaks behind a post.** Early sign:

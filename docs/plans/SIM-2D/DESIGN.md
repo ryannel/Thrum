@@ -1,6 +1,6 @@
 # SIM-2D: a crowd of thousands that steps the same on every device
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C01, C02, C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
 [the G2 decision](../../design/decisions/G2-GENERIC-SIMULATION.md) and
 [the input wire](../../design/decisions/A5-INPUT-WIRE.md) govern.
@@ -9,7 +9,7 @@
 
 The owner's words weren't passed on with this task; this design answers the lead's task, "Plan module SIM-2D. It
 needs: SHOWCASE", which is row 16 of the module list. What the owner asked for is on
-[the page they set on 10 November 2026](../../design/NEXT-GOAL-SWARM-GAME.md), which [the brief](../VISION.md) carries
+the page they set on 10 November 2026, which [the brief](../VISION.md) carries
 as decision 7:
 
 > - **A swarm survivor.** One or more players hold out against ever-growing crowds of enemies, with automatic
@@ -522,7 +522,7 @@ body solved. `EdgeSource` requires `Sync`, so a `Cell` does not fit; a channel's
 refused, which was tried while planning. No rule code in `thrum-npc` changes, and no claim of `NPC`'s.
 
 The same configuration ships to game makers as the SDK tool's portable profile.
-[`GAME-SDK` WP46](../GAME-SDK/PLAN.md) follows this work package: it copies the configuration, holds the two
+`GAME-SDK` WP46 follows this work package: it copies the configuration, holds the two
 equal by a test, and adds the refusals a game's rules need in `thrum check`.
 
 ## The keyed draw takes every bit of its key (WP5 to WP9)

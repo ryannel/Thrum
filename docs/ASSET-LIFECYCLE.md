@@ -1,7 +1,6 @@
 # Asset and build lifecycle
 
-These are manual contributor rules for this repository. The full [storage design](design/STORAGE-LIFECYCLE.md)
-describes future admission, publication and collection tooling; that tooling does not exist yet.
+These are manual contributor rules for this repository.
 
 For asset generation or optimization, create `tmp/<task>/` with a small record of owner, purpose, expected
 peak disk use, selected inputs, intended retained output and expiry/closeout condition. Inspect available

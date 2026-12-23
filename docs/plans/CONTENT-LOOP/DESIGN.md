@@ -1,6 +1,6 @@
 # Content loop: edited meshes, textures and volumes appear in the running game without a stall
 
-13 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C05, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
 [the G5 decision](../../design/decisions/G5-CONTENT-ADDRESSED-LOOP.md),
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) and
@@ -442,7 +442,7 @@ and that is not built here. WP4's sweep holds back a file modified in the last 2
 this worse and does not close it. Readers confined to presentation, an atomic manifest and whole resident sets do not
 supply it, and no item claims it.
 
-The limit is an assumption in [the plan](PLAN.md#open-for-the-owner) for the owner to overturn.
+The limit is an assumption in the plan for the owner to overturn.
 
 ### Closing G5 (WP3)
 
@@ -654,7 +654,7 @@ operation.
 ## The drawn publication's identity (WP6)
 
 Added 26 November 2026. `SHOWCASE` WP7 stopped on it
-([its log](../SHOWCASE/LOG.md), 26 November, and
+(its log, 26 November, and
 [its handoff](../../../.orchestrate/evidence/SHOWCASE/WP7-handoff.md)): each exit row must report the cooked
 root it drew, and nothing the game can read today says that.
 
@@ -859,7 +859,7 @@ Added 13 December 2026 from the [code review of 12 December](../ARCHITECTURE.md#
 is missing a product, or that still serves the product of the last cook that worked. From WP12 the command
 exits nonzero when any asset failed, after printing every failure as now. An asset refused only because the
 profile does not take it is not a failure. There is no flag to allow failures: the watch and serve loops,
-which must go on, do not use this command. This is an assumption in [the plan](PLAN.md).
+which must go on, do not use this command. This is an assumption in the plan.
 
 **Automation.** For a completed cycle, `thrum-cook cook <source> <store> --json` writes one JSON
 object to stdout, with diagnostics on stderr. Document schema version 1. Derive `status` and exit
@@ -1003,7 +1003,7 @@ A scene with no live rows keeps its allocation, which grows with its content.
 WP13 an edit that needs more room than the reservation is refused for capacity, as [cooked mesh rows](#cooked-mesh-rows-wp2)
 already says of any arena refusal: its whole publication is refused, the old rows keep drawing and the reason
 is named. Restarting the game, which sizes the arena from the larger mesh, or declaring a capacity, takes the
-edit. This is an assumption in [the plan](PLAN.md).
+edit. This is an assumption in the plan.
 
 **Ruled out: growing the arena while the game runs.** New buffers at a publication's switch would keep every
 edit possible, and the forward draw, the depth prepass, the compaction's mesh table, the Sun casters, the ray

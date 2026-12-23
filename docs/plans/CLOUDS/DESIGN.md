@@ -3,13 +3,13 @@
 The [5 December running-scene diagnosis and forest valley design](#the-forest-valley-cloudscape) governs the next CLOUDS milestones.
 
 13 November 2026, revised 14 November, judged again from first principles the same day, and revised after
-[its second review](../../../.orchestrate/evidence/CLOUDS/design-review.md). [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) · [brief](BRIEF.md) ·
+[its second review](../../../.orchestrate/evidence/CLOUDS/design-review.md). [done-when file](DONE.json) · brief ·
 [module list](../ARCHITECTURE.md). C02, C04, C06, C07, C08, C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
-[ENVIRONMENT](../../design/modules/ENVIRONMENT.md) and
+ENVIRONMENT and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.
 [The port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md) records what this design selects and how
 Broadsides may be reused. This design replaces the implementation target in
-[CLOUDS.md](../../design/modules/CLOUDS.md); that page's ownership and transport rules stay in force and are
+CLOUDS.md; that page's ownership and transport rules stay in force and are
 restated where they bind. Revised again on 14 November for the atmosphere as a whole:
 [mist, fog and low cloud](#condensate-that-meets-the-ground-mist-fog-and-low-cloud) are this module's, and
 [what that replaces](#judged-again-for-the-whole-atmosphere) is listed. Revised once more that day after the
@@ -37,7 +37,7 @@ the diagnosis in [risk 2](#risks). No mechanism and no interface changed. Revise
 of that parking (two findings; `git show 061432e11:docs/evidence/CLOUDS/design-review.md`): WP17 judges the
 form in [a sky of weather alone](#risks), with no library shape in it, on both targets from both heights, and
 the flaws are excused only until WP17 starts. Revised 25 November 2026 after
-[WP7's diagnosis](LOG.md#wp7-diagnosis):
+WP7's diagnosis:
 [holding the display's refresh](#holding-the-displays-refresh-while-clouds-drift-wp19-and-wp20) has its own
 account, protocol and work packages. No mechanism of the sky and no interface changed. Revised that day
 after [the review of that revision](../../../.orchestrate/evidence/CLOUDS/design-review.md) (five findings):
@@ -176,8 +176,8 @@ physical accuracy. Rendering passes when it looks as good as shipped high-end ga
 inspection list and runs fast. Physical or f64 references stop being pass/fail gates and stay as diagnostic tools.
 [How the module is proved](#how-the-module-is-proved) applies it.
 
-The lead's reading, recorded as [assumptions](PLAN.md#open-for-the-human): the owner's last words govern; the
-design of 13 November, [the brief](BRIEF.md) of 10 November and the port decision describe the Broadsides
+The lead's reading, recorded as assumptions: the owner's last words govern; the
+design of 13 November, the brief of 10 November and the port decision describe the Broadsides
 approach and are inputs to judge, not constraints; Broadsides code, shaders and assets may be copied and reused
 as is wherever this design finds them useful; Broadsides itself stays unmodified.
 
@@ -1982,7 +1982,7 @@ effect writes. The slab, its footprint and its place in the march are designed f
 **What exists.** Thrum has no cloud renderer and no fog, and its haze is a constant of `ATMOSPHERE`'s air. `ATMOSPHERE` WP5 applies one Sun-path optical depth on every
 direct-Sun receiver, fed today by a CPU-made diagnostic field in `examples/v1-game`. Broadsides has both paths:
 the procedural one at a median 289 ms a frame for its fair preset, and the baked one paused on its atlas reader
-([brief](BRIEF.md#where-it-is-finished)). Their maths, kernels and content are a resource; the way their frame is
+(brief). Their maths, kernels and content are a resource; the way their frame is
 assembled is not.
 
 ### Gameplay and inspection scope
@@ -2251,11 +2251,11 @@ this revision replaces.
 | Assumption until now | Replaced by | Why |
 |---|---|---|
 | Fog is a separate provider, added later, that lies below the cloud base and composes with cloud by height (this design; ENVIRONMENT's "fog is separate") | Mist, fog and low cloud are condensate of the one weather field, with sources anchored to the ground | Fog is cloud at the ground. One density gives one shade, one light, one query, and a deck that can come down onto the hills |
-| The camera and all solid geometry stay below the lowest cloud base; partial immersion is not modelled ([plan](PLAN.md#open-for-the-human), until now) | The ground and the camera may stand in condensate or above it | "Low cloud the camera can enter" |
+| The camera and all solid geometry stay below the lowest cloud base; partial immersion is not modelled (plan, until now) | The ground and the camera may stand in condensate or above it | "Low cloud the camera can enter" |
 | A view ray's media are split by height: air below, cloud above | They are split by distance, at a handover: `ATMOSPHERE`'s view volume integrates air, haze and condensate jointly near the camera, and this module's trace carries condensate beyond | Near the camera fog meets geometry, water and moving props, where a grid aligned to the view is the shipped answer; far off it is a soft shape on the land, which the trace already draws at a finer grain |
 | Haze under cloud is one number a frame, with no shafts | Inside the view volume the air is lit sample by sample through the cloud factor and the scene's shadows, so shafts stand in haze. The one number remains for a scene without the view volume | Shafts are what broken cloud over haze looks like |
 | The trace ignores depth except to skip covered rays | A ray stops at the scene's depth and keeps a stop at each pixel's depth | Far mist lies against hillsides and water |
-| "Atmospheric system" means clouds and weather; `ATMOSPHERE` is not reopened ([plan](PLAN.md#open-for-the-human), until now) | `ATMOSPHERE` gains the view volume and a haze it takes from the weather, as work packages after G3s closes | The owner's words. The V1 exit scene does not change |
+| "Atmospheric system" means clouds and weather; `ATMOSPHERE` is not reopened (plan, until now) | `ATMOSPHERE` gains the view volume and a haze it takes from the weather, as work packages after G3s closes | The owner's words. The V1 exit scene does not change |
 | The Sun's path ends at the cloud layer's base, and a receiver below it reads one plane | It continues to the ground in a ground band, read at the receiver's own position | Land inside fog must lose its Sun, and a bank must shade the water beside it |
 
 Kept, and now carrying more: the weather field as the one authority, the air frame, one density in m⁻¹, the
@@ -3196,7 +3196,7 @@ Judge the revised playable in both holds on both targets. If the held scenes sti
 
 #### Low-Sun bank over the forest hollow (WP42)
 
-The first dusk trial combined WP41’s retained renderer at `36828e7ec` with ENVIRONMENT’s `79aba7dc5903` runtime. WP42 qualifies the cloud bank on the frozen forest-day passage using ENVIRONMENT WP3’s repaired near-medium history. Keep the route, exposure, weather progression and ground medium fixed. ENVIRONMENT WP1 judges the whole scene with the qualified bank. WP41’s two noon inspections stay open on the broad shelf still visible there. [WP42 playable and handoff](PLAN.md#wp42-the-cloud-bank-keeps-its-depth-as-dusk-crosses-the-forest-hollow-done) · [WP41 handoff](../../../.orchestrate/evidence/CLOUDS/WP41-handoff.md)
+The first dusk trial combined WP41’s retained renderer at `36828e7ec` with ENVIRONMENT’s `79aba7dc5903` runtime. WP42 qualifies the cloud bank on the frozen forest-day passage using ENVIRONMENT WP3’s repaired near-medium history. Keep the route, exposure, weather progression and ground medium fixed. ENVIRONMENT WP1 judges the whole scene with the qualified bank. WP41’s two noon inspections stay open on the broad shelf still visible there. WP42 playable and handoff · [WP41 handoff](../../../.orchestrate/evidence/CLOUDS/WP41-handoff.md)
 
 On the initial `36828e7ec` replay, `forest-ground` follows the sky extent and attaches the ground medium. Its upper layer uses the forest deck settings and the default `Puffs` heaped form. With ground attached the renderer uses per-pixel stops and the local Sun path with three light samples. WP41’s tapered plume and heaped daylight response are inactive here. The noon recipe selects `Plumes` through `world-light-local-volumes`, and the daylight response requires sparse tracing and fades with solar elevation. The first forest replay located the parallel contours on the active dusk path. The [WP42 handoff](../../../.orchestrate/evidence/CLOUDS/WP42-handoff.md) records the subsequent bank and lighting changes.
 
@@ -5215,7 +5215,7 @@ WP13's tests assert it. It decides nothing in a work package that is not yet Don
 ### Holding the display's refresh while clouds drift (WP19 and WP20)
 
 K4 asks that drift and time-lapse be smooth at the display's refresh. That is two claims with two proofs. WP7
-held them as one item and failed four reviews on it ([the diagnosis](LOG.md#wp7-diagnosis)).
+held them as one item and failed four reviews on it (the diagnosis).
 
 - **Where a frame puts the clouds** is this module's mechanism,
   [travel at the display's time](#time-drift-at-the-displays-time-evolution-on-the-tick). It is right when the

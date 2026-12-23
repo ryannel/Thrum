@@ -1,6 +1,6 @@
 # Dead code: engine code that nothing calls is gone, and small APIs stop asking for stubs
 
-20 November 2026. [Plan](PLAN.md) · [done-when file](DONE.json) · [log](LOG.md) ·
+20 November 2026. [done-when file](DONE.json) ·
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [exact baselines](../ARCHITECTURE.md#exact-baselines) ·
 [patterns](../../../.agents/skills/thrum-engineering/references/patterns.md)
@@ -43,7 +43,7 @@ kept is rewritten to keep covering it, and the design names those below.
   expected value edited. With the ring go the public queries that answer what changed over an interval, and WP3
   removes the last change query, which reads the per-slot ticks. The simulation decision names a change journal
   as the core's, so removing every change query takes away something a design offers: it is the owner's call,
-  and an assumption in [the plan](PLAN.md).
+  and an assumption in the plan.
 - *The sea's moment ladder* (E1-01). The sea writes a moments buffer and runs eight reduce passes into a
   nine-level chain of about 8.4 MB each frame. Water samples the filtered textures, which carry their own moments
   plane and mips; only one test oracle reads the buffers. The buffers, the reduce pipeline, their bind group and
