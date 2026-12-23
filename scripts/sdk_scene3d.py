@@ -13,10 +13,12 @@ import math
 import os
 from pathlib import Path
 import shutil
+import signal
+import subprocess
 import tempfile
 
 from run_v1_showcase import read_png
-from sdk_frame_costs import pin_bindgen, serve, started
+from sdk_mcp import Mcp
 from sdk_outside_game import ROOT, installed, run
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/scene3d"
@@ -25,6 +27,8 @@ EARLY = 80
 # The fixture camera: this far above and behind the character, looking at it.
 OFFSET = (0.0, 3.0, 9.0)
 FOV = math.radians(40.0)
+BINDGEN = {"wasm-bindgen", "js-sys", "web-sys", "wasm-bindgen-futures", "wasm-bindgen-macro",
+           "wasm-bindgen-macro-support", "wasm-bindgen-shared"}
 
 
 def pixel(point, character, extent):
@@ -51,8 +55,41 @@ def hue(path, extent, at):
     return names[mean.index(lead)] if lead > 60 and lead > 1.35 * second else f"none {mean}"
 
 
+def pin_bindgen(game_lock):
+    """Give the game the engine's wasm-bindgen family; cargo cannot step the coupled crates down."""
+    def split(text):
+        head, *rest = text.split("\n[[package]]\n")
+        return head, rest
+
+    def name(block):
+        return block.split('"', 2)[1]
+
+    engine = {name(block): block for block in split((ROOT / "Cargo.lock").read_text())[1]
+              if name(block) in BINDGEN}
+    head, rest = split(game_lock.read_text())
+    game_lock.write_text("\n[[package]]\n".join([head, *(engine.get(name(b), b) for b in rest)]))
+
+
+def serve(tool, game, env, output, target):
+    with (output / f"{target}-stderr.log").open("w") as stderr, \
+            (output / f"{target}-transcript.jsonl").open("w") as transcript:
+        child = subprocess.Popen([tool, "mcp"], cwd=game, env=env, stdin=subprocess.PIPE,
+                                 stdout=subprocess.PIPE, stderr=stderr, start_new_session=True)
+        try:
+            drive(Mcp(child, transcript), output, target)
+            child.stdin.close()
+            assert child.wait(timeout=30) == 0
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGTERM)
+                child.wait(timeout=10)
+
+
 def drive(mcp, output, target):
-    record = {"start": started(mcp, target)}
+    assert mcp.request("initialize", {"protocolVersion": "2025-11-25", "capabilities": {},
+                                      "clientInfo": {"name": "scene3d", "version": "1"}})
+    mcp.request("notifications/initialized", notify=True)
+    record = {"start": mcp.tool("start", target=target)}
 
     def models():
         """Each entity that shows a model: its position and the model."""
@@ -146,8 +183,7 @@ def main():
             shutil.copyfile(FIXTURE / f"{stem}.rs.in", game / "src" / f"{stem}.rs")
         run(log, ["cargo", "generate-lockfile", "--offline"], game, env)
         pin_bindgen(game / "Cargo.lock")
-        serve(tool, game, env, output, arguments.target,
-              lambda mcp: drive(mcp, output, arguments.target))
+        serve(tool, game, env, output, arguments.target)
     print(f"3D scene on {arguments.target}: looks, camera, input and edits read back from {output}")
 
 
