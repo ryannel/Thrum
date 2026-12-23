@@ -510,7 +510,6 @@ impl TestGame {
         let max_particles = self.views[frame_scene].max_particles;
         settle_drawing(
             &mut self.screen,
-            dt,
             effective_viewport,
             max_particles,
             &self.effects,
@@ -1692,7 +1691,6 @@ impl TestGame {
 /// Settle the shapes and particles a picture's frame functions drew.
 fn settle_drawing(
     screen: &mut crate::frame::ScreenState,
-    dt: f32,
     viewport: Option<[f32; 2]>,
     max_particles: usize,
     effects: &std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
@@ -1705,7 +1703,7 @@ fn settle_drawing(
     let looks = screen.looks.get_mut();
     let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
     looks.shapes.settle(view, remaining);
-    looks.settle_particles(now, f64::from(dt), max_particles, amount, effects);
+    looks.settle_particles(now, max_particles, amount, effects);
 }
 
 /// Give the speaker what this picture's world and frame functions sound like.
@@ -1755,6 +1753,10 @@ fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
         looks.limit_diagnostic(),
         looks.shapes.limit_diagnostic(limit),
         looks.shapes.invalid_diagnostic(),
+        looks
+            .particles
+            .as_mut()
+            .and_then(|particles| particles.repeated_diagnostic()),
     ]
     .into_iter()
     .flatten()

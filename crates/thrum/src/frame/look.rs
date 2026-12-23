@@ -736,7 +736,6 @@ impl Looks {
     pub(crate) fn settle_particles(
         &mut self,
         now: f64,
-        dt: f64,
         max_particles: usize,
         amount: f32,
         effects: &std::collections::BTreeMap<u128, super::particle::EffectSpec>,
@@ -781,7 +780,7 @@ impl Looks {
             }
             self.bursts = kept;
         }
-        particles.settle(now, dt, max_particles, amount, effects);
+        particles.settle(now, max_particles, amount, effects);
     }
 
     /// The diagnostic to publish when this picture refused draws for the first

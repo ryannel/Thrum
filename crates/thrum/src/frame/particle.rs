@@ -4,7 +4,8 @@
 use std::path::Path;
 use std::{
     cell::RefCell,
-    collections::{BTreeMap, HashMap},
+    cmp::Reverse,
+    collections::{BTreeMap, BinaryHeap, HashMap},
     panic::Location,
 };
 
@@ -521,14 +522,31 @@ struct LiveParticle {
     seed: u64,
 }
 
+impl LiveParticle {
+    /// The last moment this particle is alive.
+    fn dies(&self) -> f64 {
+        self.birth_time + self.life + CLOCK_ROUNDING
+    }
+}
+
 struct StreamState {
+    /// When and where the stream was last asked. Births lie between two asks, never before the first.
     last_time: f64,
     last_pos: [f32; 2],
     current_pos: [f32; 2],
     accumulator: f64,
     emitted: u64,
     active_picture: u64,
+    /// The longest a particle of this stream lives. A stream not asked for longer starts afresh,
+    /// so what it gives next does not depend on which pictures fell in between.
+    longest_life: f64,
 }
+
+/// Seconds that one moment may differ by between two picture rates, from adding up their steps.
+const CLOCK_ROUNDING: f64 = 1e-5;
+
+/// The most births one stream catches up on in a picture after a very long gap.
+const MOST_CAUGHT_UP: f64 = 65_536.0;
 
 /// Screen-owned particle storage. Allocated lazily on the first particle burst or stream so a
 /// scene that plays no effect holds no particle storage.
@@ -536,12 +554,17 @@ struct StreamState {
 pub(crate) struct ScreenParticles {
     pub(crate) pending_emits: Vec<PendingEmit>,
     live: Vec<LiveParticle>,
+    /// This picture's births, admitted in the order they are born once all are known.
+    births: Vec<LiveParticle>,
     streams: HashMap<u64, StreamState>,
     burst_counter: u64,
     picture_counter: u64,
     pub(crate) settled: Vec<DrawnParticle>,
     pub(crate) settled_art: Vec<ParticleArt>,
     pub(crate) skipped_births: u64,
+    /// Where one stream was asked twice in this picture, and whether that has been reported.
+    repeated: Option<&'static Location<'static>>,
+    repeated_reported: bool,
     /// CPU time in nanoseconds spent settling particles in the latest picture.
     pub(crate) last_settle_ns: u64,
 }
@@ -699,22 +722,72 @@ impl ScreenParticles {
                 ^ burst_id.wrapping_mul(0x9e37_79b9_7f4a_7c15),
         );
         let color_mul = color.0.map(crate::Num::float);
-        for i in 0..count {
-            if self.live.len() >= max_particles {
-                self.skipped_births = self.skipped_births.saturating_add((count - i) as u64);
-                break;
-            }
+        // One moment's births past the limit are skipped whatever else is alive.
+        let most = count.min(max_particles);
+        self.skipped_births = self.skipped_births.saturating_add((count - most) as u64);
+        for i in 0..most {
             let seed = mix64(base_seed ^ (i as u64).wrapping_mul(0x517c_c1b7_2722_0a95));
-            self.live.push(spawn_one(
+            self.births.push(spawn_one(
                 effect, 0, spec, now, at, scale, color_mul, direction, unlit, seed,
             ));
         }
     }
 
+    /// Bring this picture's births to life in the order they are born. A birth is skipped when the
+    /// scene's limit are alive at its own moment, so neither a particle whose life is over nor the
+    /// moment a picture falls on takes a place.
+    fn admit(&mut self, now: f64, max_particles: usize) {
+        self.births
+            .sort_by(|a, b| a.birth_time.total_cmp(&b.birth_time));
+        if self.live.len() + self.births.len() > max_particles {
+            // Deaths still to come, soonest first. The clock never runs below zero, where the bits
+            // of a float order as its value does.
+            let mut deaths: BinaryHeap<Reverse<u64>> = self
+                .live
+                .iter()
+                .map(|p| Reverse(p.dies().to_bits()))
+                .collect();
+            let mut skipped = 0_u64;
+            self.births.retain(|p| {
+                while deaths
+                    .peek()
+                    .is_some_and(|death| f64::from_bits(death.0) < p.birth_time)
+                {
+                    deaths.pop();
+                }
+                let room = deaths.len() < max_particles;
+                if room {
+                    deaths.push(Reverse(p.dies().to_bits()));
+                } else {
+                    skipped += 1;
+                }
+                room
+            });
+            self.skipped_births = self.skipped_births.saturating_add(skipped);
+        }
+        self.live.append(&mut self.births);
+        self.live.retain(|p| now <= p.dies());
+    }
+
+    /// The diagnostic to publish when one stream is first asked twice in a picture.
+    pub(crate) fn repeated_diagnostic(&mut self) -> Option<String> {
+        let Some(caller) = self.repeated.take() else {
+            self.repeated_reported = false;
+            return None;
+        };
+        if std::mem::replace(&mut self.repeated_reported, true) {
+            return None;
+        }
+        Some(format!(
+            "Draw2d::emit at {}:{}: one stream was asked twice in this picture, and only the first ask plays. Give each stream of one call its own .key(..).",
+            caller.file(),
+            caller.line()
+        ))
+    }
+
     pub(crate) fn settle(
         &mut self,
         now: f64,
-        dt: f64,
         max_particles: usize,
         amount: f32,
         effects: &BTreeMap<u128, EffectSpec>,
@@ -727,10 +800,7 @@ impl ScreenParticles {
         self.picture_counter = self.picture_counter.wrapping_add(1);
         let pic = self.picture_counter;
 
-        // 1. Prune expired live particles.
-        self.live.retain(|p| now - p.birth_time <= p.life + 1e-6);
-
-        // 2. Process pending streams for this picture.
+        // 1. Gather each stream's births since it was last asked, beside the bursts'.
         let amount = if amount.is_finite() {
             amount.clamp(0.25, 1.0)
         } else {
@@ -754,26 +824,47 @@ impl ScreenParticles {
             let color_mul = req.color.0.map(crate::Num::float);
 
             let state = self.streams.entry(id).or_insert(StreamState {
-                last_time: now - dt.max(0.0),
+                last_time: now,
                 last_pos: req.at,
                 current_pos: req.at,
                 accumulator: 0.0,
                 emitted: 0,
                 active_picture: 0,
+                longest_life: 0.0,
             });
-            let continuing = state.active_picture.saturating_add(1) == pic;
-            let (step_start_time, step_start_pos) = if continuing {
-                (state.last_time, state.last_pos)
-            } else {
+            if state.active_picture == pic {
+                self.repeated = Some(req.caller);
+                continue;
+            }
+            if state.active_picture.saturating_add(1) != pic {
+                // Asked for the first time, or again after a pause: it starts here and now.
+                if now - state.last_time > state.longest_life + CLOCK_ROUNDING {
+                    state.emitted = 0;
+                }
                 state.accumulator = 0.0;
-                (now - dt.max(0.0), req.at)
-            };
+                state.last_time = now;
+                state.last_pos = req.at;
+            }
+            state.longest_life = f64::from(spec.life.min.max(spec.life.max));
+            let (step_start_time, step_start_pos) = (state.last_time, state.last_pos);
             let step_dt = (now - step_start_time).max(0.0);
             state.current_pos = req.at;
 
             if effective_rate > 0.0 && step_dt > 0.0 {
                 state.accumulator += step_dt * effective_rate;
-                while state.accumulator >= 1.0 - 1e-9 {
+                let missed = (state.accumulator - MOST_CAUGHT_UP).max(0.0).floor();
+                state.accumulator -= missed;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a nonnegative whole count"
+                )]
+                {
+                    state.emitted = state.emitted.wrapping_add(missed as u64);
+                }
+                // A birth due as the picture is drawn is in it, however the clock's steps rounded.
+                let due = 1.0 - (CLOCK_ROUNDING * effective_rate).min(0.01);
+                while state.accumulator >= due {
                     state.accumulator -= 1.0;
                     let back = state.accumulator.max(0.0) / effective_rate;
                     let birth_time = (now - back).clamp(step_start_time, now);
@@ -789,26 +880,19 @@ impl ScreenParticles {
                     ];
                     let seq = state.emitted;
                     state.emitted = state.emitted.wrapping_add(1);
-                    if self.live.len() >= max_particles {
-                        self.skipped_births = self.skipped_births.saturating_add(1);
-                    } else {
-                        let seed = mix64(id ^ seq.wrapping_mul(0x517c_c1b7_2722_0a95));
-                        let particle = spawn_one(
-                            req.effect,
-                            id,
-                            spec,
-                            birth_time,
-                            pos,
-                            req.scale,
-                            color_mul,
-                            req.direction,
-                            false,
-                            seed,
-                        );
-                        if now - particle.birth_time <= particle.life + 1e-6 {
-                            self.live.push(particle);
-                        }
-                    }
+                    let seed = mix64(id ^ seq.wrapping_mul(0x517c_c1b7_2722_0a95));
+                    self.births.push(spawn_one(
+                        req.effect,
+                        id,
+                        spec,
+                        birth_time,
+                        pos,
+                        req.scale,
+                        color_mul,
+                        req.direction,
+                        false,
+                        seed,
+                    ));
                 }
             }
             state.last_time = now;
@@ -816,12 +900,25 @@ impl ScreenParticles {
             state.active_picture = pic;
         }
 
-        // Remove inactive streams that have no live following particles.
-        self.streams.retain(|&id, state| {
-            state.active_picture == pic || self.live.iter().any(|p| p.stream_id == id)
-        });
+        // 2. Admit the births, then let go of streams that would start afresh if asked again.
+        self.admit(now, max_particles);
+        self.streams
+            .retain(|_, state| now - state.last_time <= state.longest_life + CLOCK_ROUNDING);
 
-        // 3. Evaluate all live particles by closed form into `settled` and `settled_art`.
+        self.evaluate(now, effects);
+
+        #[cfg(any(not(target_arch = "wasm32"), feature = "dev", feature = "play"))]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "single-picture particle settle fits u64 nanoseconds"
+        )]
+        {
+            self.last_settle_ns = started.elapsed().as_nanos() as u64;
+        }
+    }
+
+    /// Evaluate all live particles by closed form into `settled` and `settled_art`.
+    fn evaluate(&mut self, now: f64, effects: &BTreeMap<u128, EffectSpec>) {
         self.settled.clear();
         self.settled_art.clear();
         self.settled.reserve(self.live.len());
@@ -832,7 +929,7 @@ impl ScreenParticles {
                 continue;
             };
             let age = (now - p.birth_time).max(0.0);
-            if age > p.life + 1e-6 {
+            if age > p.life + CLOCK_ROUNDING {
                 continue;
             }
             let drag = f64::from(spec.drag.max(0.0));
@@ -917,22 +1014,14 @@ impl ScreenParticles {
             });
             self.settled_art.push(art);
         }
-
-        #[cfg(any(not(target_arch = "wasm32"), feature = "dev", feature = "play"))]
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "single-picture particle settle fits u64 nanoseconds"
-        )]
-        {
-            self.last_settle_ns = started.elapsed().as_nanos() as u64;
-        }
     }
 }
 
 impl crate::Draw2d<'_> {
     /// Play a continuous particle stream at the supplied world position for as long as this
     /// frame function asks for it each picture. When it is no longer asked, no more particles
-    /// are born and those alive live out their lives.
+    /// are born and those alive live out their lives. The first particle is born one interval of
+    /// the effect's `rate` after the first ask, at any picture rate.
     ///
     /// ```
     /// fn rain(mut draw: thrum::Draw2d) {

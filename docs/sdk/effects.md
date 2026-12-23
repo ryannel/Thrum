@@ -341,13 +341,21 @@ Play an effect two ways from a frame function:
 - `draw.emit(effect, at)` plays a continuous stream at its `rate` per second while the frame function
   keeps asking for it each picture, returning an `EmitDraw` with `color`, `scale`, `direction`,
   `rate` and `key` (to keep separate streams from the same call site). When it is no longer asked,
-  births stop and live particles finish their lives.
+  births stop and live particles finish their lives. The first particle is born one interval of the
+  `rate` after the first ask, and a stream left unasked for longer than its particles live starts
+  afresh. Asking one stream twice in a picture plays the first ask only, and the screen's diagnostics
+  name the line: give each stream its own `key` when one line plays several.
 
 ```rust
 use thrum::prelude::*;
 
 const DUST: EffectAsset = EffectAsset::new("effects/dust");
 const RAIN: EffectAsset = EffectAsset::new("effects/rain");
+
+fn level(scene: &mut Scene) {
+    scene.each_frame(landing_dust);
+    scene.each_frame(weather);
+}
 
 #[derive(Event)]
 pub struct Landed {
@@ -356,7 +364,9 @@ pub struct Landed {
 
 fn landing_dust(landed: Events<'_, Landed>, mut draw: Draw2d<'_>) {
     for event in landed.read() {
-        let _ = draw.burst(DUST, event.at).scale(1.0).rate(1.0);
+        // The event gives the middle of a character 1.4 units tall. Dust rises from the feet.
+        let feet = event.at - vec2(0, 0.7);
+        let _ = draw.burst(DUST, feet).scale(1.0).rate(1.0);
     }
 }
 
@@ -370,13 +380,17 @@ fn weather(camera: Screen<'_, Camera2d>, mut draw: Draw2d<'_>) {
 }
 ```
 
+A game made with `thrum new runner --template platformer` already sends `Landed` when its hero meets
+the floor. Save the `count: 16` effect above as `assets/effects/dust.effect.ron`, then copy `DUST` and
+`landing_dust` into its `src/screen.rs` and add `scene.each_frame(landing_dust)` to its `level`.
+
 Particles are for show: they belong to this screen alone, no rule reads them, and they never change
 the world's digest or a save. Each particle is born once and evaluated from its birth by a closed form
 so its path is the same at any frame rate, even across dropped pictures. A scene holds up to 4,096
 live particles by default unless `Scene::max_particles` sets another limit; births past that limit are
-skipped and counted without removing live particles. A player can lower the local **Particle amount**
-setting (from `0.25` to `1.0`) to scale every burst count and stream rate on their screen; the game
-does not read it.
+skipped and counted without removing live particles, and one whose life is over takes no place. A
+player can lower the local **Particle amount** setting (from `0.25` to `1.0`) to scale every burst
+count and stream rate on their screen; the game does not read it.
 
 In a headless test, `TestScreen::particles` returns a `DrawnParticle` for each live particle (with
 `effect`, `at`, `turn`, `size`, `color`, `layer`, `glow`, `unlit`, `age` and `life`), and

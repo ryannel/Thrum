@@ -364,8 +364,8 @@ fn propeller_cadence(fixture: &mut Fixture) {
 }
 
 // Continue the same two-tick transport sequence. A submerged shaft
-// admits the attached bow, a hold leaves it alone, and losing the
-// shaft on the next step frees the contact lanes.
+// admits the attached bow, a hold leaves it alone, a hub that clears
+// the water for one step keeps it, and an unpowered hull frees the lanes.
 fn bow_cadence(f: &mut Fixture) {
     use thrum_water::foam::{Hull, Propeller};
     let contacts = f.contacts.clone().expect("driven hull fixture");
@@ -392,6 +392,25 @@ fn bow_cadence(f: &mut Fixture) {
             .collect::<Vec<_>>()
     };
     let attached = |f: &Fixture| parcels(f, 512.0..544.0);
+    // A sheet climbs under gravity. Half a second of steady running
+    // brings every station to the speed its own flow supports.
+    let settle = |f: &mut Fixture, from: u64, contact: thrum_water::foam::Contact| {
+        for tick in (from..=from + 28).step_by(2) {
+            contacts.post_contacts(tick, [contact]);
+            f.draw(tick);
+        }
+    };
+    let measured = |yaw| thrum_water::foam::Waterline {
+        transom: 0.6,
+        areas: [4. * (0.8 - 0.2 * 7. / 33.), 4. * 0.8 * (1. - 7. / 33.)],
+        yaw,
+    };
+    let running = thrum_water::foam::Contact {
+        hull,
+        propeller: Some(shaft),
+        waterline: None,
+    };
+    let climb = 9.81 * 2. * Fixture::STEP.as_secs_f32() + 1e-3;
     // Clear the earlier jet before testing kinetic head in still water.
     f.timeline(3);
     f.draw(14);
@@ -411,6 +430,10 @@ fn bow_cadence(f: &mut Fixture) {
         let speed2 = (u - hull.velocity[0]).powi(2) + v * v + rise * rise;
         assert!(speed2 <= 16.001 && rise > 0. && cover > 0., "fan {speed2}");
     }
+    let fresh = attached(f);
+    assert_eq!(fresh.len(), 32);
+    assert!(fresh.iter().all(|(_, v)| v[2] <= climb), "{fresh:?}");
+    settle(f, 18, running);
     let joined = attached(f);
     assert_eq!(joined.len(), 32);
     // Flat water at rest. The two sides kick outwards, meet at the
@@ -441,11 +464,41 @@ fn bow_cadence(f: &mut Fixture) {
             assert!(change < 0.2, "bow lane {i} kinks by {change} radians");
         }
     }
-    contacts.post_with_propellers(17, [(hull, Some(shaft))]);
-    f.draw(17);
+    contacts.post_with_propellers(47, [(hull, Some(shaft))]);
+    f.draw(47);
     assert_eq!(attached(f), joined, "held film emitted new water");
-    contacts.post(18, [hull]);
-    f.draw(18);
+    // The stern lifts out over a crest with the bow still in the water.
+    contacts.post_contacts(
+        48,
+        [thrum_water::foam::Contact {
+            propeller: None,
+            waterline: Some(measured(0.)),
+            ..running
+        }],
+    );
+    f.draw(48);
+    let dry = attached(f);
+    assert_eq!(dry.len(), 32, "a dry hub dropped the bow sheet");
+    for ((_, old), (_, new)) in joined.iter().zip(&dry) {
+        assert!(
+            (old[2] - new[2]).abs() <= climb,
+            "sheet jumped {old:?} {new:?}"
+        );
+    }
+    // A stall longer than the foam's own catch-up does not put it out.
+    contacts.post_contacts(60, [running]);
+    f.draw(60);
+    let resumed = attached(f);
+    assert_eq!(resumed.len(), 32);
+    let crown =
+        |lanes: &[([f32; 4], [f32; 4])]| lanes.iter().map(|(_, v)| v[2]).fold(0_f32, f32::max);
+    let (old, new) = (crown(&dry), crown(&resumed));
+    assert!(
+        old > 2. * climb && new > 0.5 * old,
+        "sheet restarted: {old} {new}"
+    );
+    contacts.post(62, [hull]);
+    f.draw(62);
     assert!(
         attached(f).is_empty(),
         "unpowered hull kept an attached sheet"
@@ -454,21 +507,16 @@ fn bow_cadence(f: &mut Fixture) {
     // shoulders then see different incident velocities and the side
     // that receives the spray reverses with the turn.
     let mut previous: Vec<f32> = Vec::new();
-    for (tick, yaw) in [(20, 0.65), (22, -0.65)] {
-        let waterline = thrum_water::foam::Waterline {
-            transom: 0.6,
-            areas: [4. * (0.8 - 0.2 * 7. / 33.), 4. * 0.8 * (1. - 7. / 33.)],
-            yaw,
-        };
-        contacts.post_contacts(
+    for (tick, yaw) in [(64, 0.65), (94, -0.65)] {
+        let waterline = Some(measured(yaw));
+        settle(
+            f,
             tick,
-            [thrum_water::foam::Contact {
-                hull,
-                propeller: Some(shaft),
-                waterline: Some(waterline),
-            }],
+            thrum_water::foam::Contact {
+                waterline,
+                ..running
+            },
         );
-        f.draw(tick);
         let turn = attached(f);
         assert_eq!(turn.len(), 32);
         for (index, (p, v)) in turn.iter().enumerate() {
@@ -493,16 +541,17 @@ fn bow_cadence(f: &mut Fixture) {
     // Continue the same bow stroke over a rising pulse. With the
     // shaft straight again the normal at the stem is axial. A centred
     // impulse has zero horizontal velocity by symmetry there.
+    settle(f, 124, running);
     let point = [2., 0.];
     f.mailbox().post_impulse(thrum_water_model::Impulse {
-        tick: 23,
+        tick: 153,
         id: 65,
         place: point.map(f64::from),
         radius: 0.6,
         vertical: -600.,
     });
-    contacts.post_with_propellers(24, [(hull, Some(shaft))]);
-    f.draw(24);
+    contacts.post_with_propellers(154, [(hull, Some(shaft))]);
+    f.draw(154);
     let mut field = f.read();
     let [old, new] = field.endpoint.endpoints;
     let top = field.height(point);

@@ -4,6 +4,11 @@ struct FoamHull {
     velocity: vec4<f32>, // velocity x/z (m/s), applied thrust x/z (N)
     section: vec4<f32>, // transom half-width (-1 for standard), aft/fore weights, yaw rate
 }
+// A measured waterline marks a powered hull even on a tick when its hub
+// clears the water. Hub depth on its own feeds only the propeller jet.
+fn hull_driven(hull: FoamHull) -> bool {
+    return hull.extent_rate.z > 0. && (hull.section.x >= 0. || hull.extent_rate.w > 0.);
+}
 // Velocity at a point of the rigid waterplane. World +Y rotates +X
 // toward -Z. The offset is measured from the footprint midpoint.
 fn contact_velocity(hull: FoamHull, offset: vec2<f32>) -> vec2<f32> {
@@ -43,6 +48,10 @@ const BOW_FAN = 448.0;
 const BOW_CODE = 512.0;
 const BOW_STATIONS = 16u;
 const BOW_LIFE = 0.12;
+// A sheet carries on over a stall this long. Later it starts again.
+const BOW_MEMORY = 0.5;
+// Shallowest stream in metres that a driven bow turns into spray.
+const BOW_STREAM = 0.05;
 const MAX_FAN_LIFE = 1.08;
 
 fn spray_life(seed: f32) -> f32 {
