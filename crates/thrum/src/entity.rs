@@ -792,7 +792,7 @@ impl Changes {
                     at = next;
                 }
             }
-            check_edited(rule, body, collider)?;
+            check_edited(rule, body, collider, at)?;
             if let (Some(body), Some(collider)) = (body, collider) {
                 let updated = if body_edited {
                     let mut shaped = body.shaped_by(collider, at);
@@ -1125,15 +1125,19 @@ impl Birth {
         };
         let mut body = None;
         let mut collider = None;
+        let mut at = B::Transform::ORIGIN;
         value.fields(&mut |field| {
             if let Some(&found) = field.read().downcast_ref::<B>() {
                 body = Some(found);
+            }
+            if let Some(&found) = field.read().downcast_ref::<B::Transform>() {
+                at = found;
             }
             if let Some(&found) = field.read().downcast_ref::<B::Collider>() {
                 collider = Some(found);
             }
         });
-        B::fault(body, collider)
+        B::fault(body, collider, at)
     }
 
     fn get<T: Component>(&self, staging: &Mutex<Staging>) -> Option<T> {

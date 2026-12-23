@@ -888,6 +888,24 @@ fn a_body_that_cannot_be_made_is_refused_by_name() {
     let error = game.step().expect_err("the spawn is refused").to_string();
     assert!(error.contains("T0251"), "{error}");
     assert!(error.contains("spawn_loose"), "names the rule: {error}");
+
+    let mut game = start(|scene| scene.rules(physics::step));
+    let ball = |body: Body2d| (Transform2d::at(0, 0), body, Collider2d::circle(1));
+    let body = Body2d::dynamic;
+    for light in [
+        body().mass(0),
+        body().mass(-1),
+        body().density(0),
+        body().density(-1),
+    ] {
+        let error = game.spawn(ball(light)).expect_err("refused").to_string();
+        assert!(
+            error.contains("T0251") && error.contains("not above zero"),
+            "{error}"
+        );
+    }
+    game.spawn(ball(Body2d::kinematic().mass(0)))
+        .expect("only a dynamic body has a mass");
 }
 
 /// The recorded game's rules, in the rules module a recording needs.
