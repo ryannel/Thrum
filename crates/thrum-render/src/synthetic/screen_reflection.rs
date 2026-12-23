@@ -350,21 +350,20 @@ pub(super) fn compose_reflections(
     ));
     // The march starts where the surface was, which only the light step's input knows.
     let opened = "emission: vec3<f32>, submerged: bool) -> vec4<f32> {\n";
+    let own_motion = format!(
+        "{opened}\
+         \x20   if input.history_valid != 0u {{\n\
+         \x20       reflection_own_motion = input.current_clip + input.clip_delta\n\
+         \x20           - view.previous_view_proj * vec4(input.world_position, 1.0);\n\
+         \x20   }}\n"
+    );
+    let parts: Vec<&str> = source.split(opened).collect();
     assert_eq!(
-        source.matches(opened).count(),
-        1,
+        parts.len(),
+        2,
         "screen-space reflection composition requires one opaque_radiance"
     );
-    source = source.replace(
-        opened,
-        &format!(
-            "{opened}\
-             \x20   if input.history_valid != 0u {{\n\
-             \x20       reflection_own_motion = input.current_clip + input.clip_delta\n\
-             \x20           - view.previous_view_proj * vec4(input.world_position, 1.0);\n\
-             \x20   }}\n"
-        ),
-    );
+    source = parts.join(&own_motion);
     if has_environment {
         let env_expr = if probes {
             "(environment_open_sky*environment)"
