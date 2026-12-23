@@ -328,12 +328,16 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   Each row brings its pose at the page's previous tick as well as at its last one, as a sprite's does, so it blends
   over that one tick however many a picture covers. A teleport gives the row a new life, so nothing blends or smears
   across it.
-- **One answer to where a thing stands.** `Stage` in `game/stage.rs` composes an attached entity's place through its
-  parents, 2D or 3D, at both ends of the tick or part of the way between them, with or without what a frame function
-  dressed. The rows, what a picture shows differently, a frame query's `Pose2d` and `Pose3d`, the cameras, the lights and
-  a test's readings all ask it. What one screen shows differently is placed over the rows in each picture: a predicted
-  character, a dressed model, all that is attached to them, and what swings on a turning parent, because a row blends in
-  a straight line.
+- **One answer to where a thing stands.** `Standing` in `frame/standing.rs` composes an attached entity's place through
+  its parents, 2D or 3D: at this tick through this tick's tree, and at the last tick through the last tick's. So
+  attaching and letting go neither flicker nor slide. `Showing` is one picture between the two, with what this screen
+  alone does. The rows, a frame query's `Pose2d` and `Pose3d`, the cameras, the lights, the sounds and a test's readings
+  all ask it. Traces and match readings ask it of the committed world, which can be ahead of the page
+  (`standing::Source`).
+- **A row blends in a straight line,** so each picture places over the rows what does not: a predicted character, a
+  dressed sprite or model, all that is attached to them, and what swings on a turning parent.
+- **A chain costs its length.** `Climb` in `entity/family.rs` works each parent out before its children and once in an
+  asking. Standing, the body steps and the spaces use it. An entity that nothing carries does not go through it.
 - **A row is a position and a basis.** `RenderRow` in `thrum-render/src/extract.rs` takes the position in 64-bit floats
   and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
 - **A model from a file is a copy in a list.** The tool cooks each glTF and writes its constants
@@ -349,8 +353,7 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 - **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
   entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
 
-Limits: a sound on an attached entity is heard from that entity's own transform, not from its place on its parent;
-every entity is visited for every page; and every model under `assets/` is loaded when the game starts.
+Limits: every entity is visited for every page, and every model under `assets/` is loaded when the game starts.
 [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
 says what 3D games need next.
 

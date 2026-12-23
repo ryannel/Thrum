@@ -247,12 +247,13 @@ Notice:
 - `family.part(tank, TURRET)` finds the named child. A missing part refuses the tick, which points at the
   prefab that lost it.
 - `Family` reads the hierarchy as it stood when the rule began: `parent`, `children` in attachment order,
-  `part`, `alive` and `world2d`, the transform composed through every parent. `Entities` has the same
-  reads for a rule that also changes things.
-- Everything a player sees and hears goes with the parent: a child's sprite or shape, a lamp or a sound on
-  it, a camera that follows it and a name tag read from its `Pose2d`. It turns and scales with the parent,
-  jumps when the parent teleports, and is moved, squashed or hidden by what a frame function does to the
-  parent through `Shown<Sprite>`. A tint, an `alpha` and a flip stay with the parent's own picture.
+  `part`, `alive` and `world2d` or `world3d`, the transform composed through every parent. `Entities` has
+  the same reads for a rule that also changes things.
+- Everything a player sees and hears goes with the parent, in 2D and 3D: a child's sprite, shape or model, a
+  lamp or a sound on it, a camera that follows it and a name tag read from its `Pose2d` or `Pose3d`. It turns
+  and scales with the parent, jumps when the parent teleports, and is moved, squashed or hidden by what a
+  frame function does to the parent through `Shown<Sprite>` or `Shown<Model>`. A tint, an `alpha` and a flip
+  stay with the parent's own picture.
   Hiding the parent that way does not silence a sound on a child: turn it down through `Shown<Sound>` too.
 - A child is drawn over the parent it is on, whichever way the two are turned, as long as both are on one
   `layer`. Give it a lower `layer` to put it behind, such as a wheel or a cape.
