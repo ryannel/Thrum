@@ -291,7 +291,7 @@ fn build_wp4_fixture() -> Vec<BodyEntry> {
     ]
 }
 
-fn encode_events_digest(events: &[ContactEvent]) -> u64 {
+pub(crate) fn encode_events_digest(events: &[ContactEvent]) -> u64 {
     let mut digest = Digest::default();
     u32::try_from(events.len())
         .expect("event count fits")

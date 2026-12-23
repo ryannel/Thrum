@@ -1,7 +1,9 @@
 //! Cross-target conformance and cost runner for `thrum-dynamics3d`.
 
 mod wp4;
+mod wp5;
 pub use wp4::{run_wp4_costs, run_wp4_digests, run_wp4_vectors};
+pub use wp5::{run_wp5_costs, run_wp5_digests};
 
 use std::fmt::Write;
 use std::hint::black_box;
@@ -25,6 +27,8 @@ use web_time::Instant;
 
 const WP3_TICKS: u32 = 600;
 const REWIND_ANCHOR_TICK: u32 = 100;
+/// Most bytes a saved scene may take.
+const WORLD_BYTES: usize = 1 << 18;
 
 fn v(x: f32, y: f32, z: f32) -> Vector3 {
     Vector3::new(N::literal(x), N::literal(y), N::literal(z))
@@ -400,7 +404,7 @@ fn state_digest(bodies: &[BodyEntry], contacts: &Contacts) -> u64 {
 fn encode_world(bodies: &[BodyEntry], contacts: &Contacts) -> Vec<u8> {
     let mut sorted: Vec<&BodyEntry> = bodies.iter().collect();
     sorted.sort_unstable_by_key(|e| e.id);
-    let mut bytes = StateBytes::new(65536);
+    let mut bytes = StateBytes::new(WORLD_BYTES);
     bytes.record(|digest| {
         u32::try_from(sorted.len())
             .expect("body count fits")
@@ -415,7 +419,7 @@ fn encode_world(bodies: &[BodyEntry], contacts: &Contacts) -> Vec<u8> {
 }
 
 fn decode_world(bytes: &[u8]) -> (Vec<BodyEntry>, Contacts) {
-    let mut reader = StateReader::new(bytes, 65536).expect("reader");
+    let mut reader = StateReader::new(bytes, WORLD_BYTES).expect("reader");
     let count = usize::try_from(u32::decode(&mut reader).expect("count")).expect("usize");
     let mut bodies = Vec::with_capacity(count);
     for _ in 0..count {
@@ -656,4 +660,20 @@ pub fn wp4_digests() -> String {
 #[must_use]
 pub fn wp4_costs() -> String {
     run_wp4_costs()
+}
+
+/// Wasm export for `wp5-digests` (JSON-encoded string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn wp5_digests() -> String {
+    serde_json::to_string(&run_wp5_digests()).expect("encode wp5 digests")
+}
+
+/// Wasm export for `wp5-costs` (JSON array string for `sim2d_browser.mjs`).
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen]
+#[must_use]
+pub fn wp5_costs() -> String {
+    run_wp5_costs()
 }
