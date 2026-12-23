@@ -1,4 +1,4 @@
-//! Matched submitted views of the bank on the physical rain clock.
+//! Matched submitted views of the bank and launches on the physical rain clock.
 use super::{ground_inspection, support::Fixture};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -146,4 +146,77 @@ pub(super) fn fixed(gpu: &Gpu, directory: &Path) -> Value {
     }
     json!({"target":"mac-metal","commit":std::env::var("THRUM_WATER_COMMIT").ok(),
         "scene":"rain-slanted-shelter","mode":"fixed","extent":EXTENT,"images":images})
+}
+
+pub(super) fn launch_view() -> Option<String> {
+    let name = std::env::var(water_scene::clouds::passage::VARIABLE).ok()?;
+    assert!(
+        matches!(name.as_str(), "tower.pair.at1450" | "tower.quarter.at1450"),
+        "select the onboard or quartering rain passage"
+    );
+    assert!(
+        matches!(super::settings(), super::Settings::OpenSea),
+        "the launches select their own site"
+    );
+    Some(name)
+}
+
+pub(super) fn launches(view: &str) -> water_scene::clouds::Scene {
+    view.parse::<water_scene::clouds::passage::Passage>()
+        .expect("boat camera")
+        .build(true)
+        .expect("two launches beneath a front")
+}
+
+pub(super) fn boat_checkpoints(gpu: &Gpu, directory: &Path, view: &str) -> Value {
+    let ticks: Vec<u32> = serde_json::from_str(include_str!("fixtures/moving-boat.json"))
+        .expect("same checkpoints as Chrome");
+    let scene = launches(view);
+    let weather = scene.weather.expect("storm");
+    let mut f = Fixture::from_game(gpu, EXTENT, scene.game, scene.report);
+    // The launches have no asynchronously cooked island. Match the browser's
+    // eight stationary submissions before advancing the weather clock.
+    for _ in 0..8 {
+        f.frame_without_timings(0.);
+    }
+    let mut images = Vec::new();
+    for tick in ticks {
+        let mut image = ground_inspection::checkpoint_at(
+            &mut f,
+            f64::from(tick) * STEP,
+            &format!("boat-{tick}"),
+            directory,
+        );
+        assert_eq!(image["sample"]["tick"], tick);
+        let front = weather.front_report().expect("submitted front");
+        let water = f.report.lock().expect("submitted water");
+        let rain = water.rain_impacts.expect("moving rain");
+        let [fine, coarse] = water.rain_drops.expect("rain bands");
+        assert_eq!(front.streaks, 0);
+        if tick == 0 {
+            assert_eq!(rain, thrum_water::RainImpactReport::default());
+        }
+        if matches!(tick, 124 | 358) {
+            assert!(
+                front.rain > 0.
+                    && rain.moving_streaks > 0
+                    && rain.moving_splashes > 0
+                    && rain.intercepted > 0,
+                "{view} at {tick}, {rain:?}"
+            );
+            assert!(rain.splashes > rain.moving_splashes && rain.rings > 0 && fine + coarse > 0);
+        }
+        image["weather"] = json!({
+            "eyeRain":front.rain,"cloudStreaks":front.streaks,"uploaded":front.upload_bytes,
+            "quality":front.quality,"parcels":front.parcels,"x":front.extent[0],"y":front.extent[1],
+        });
+        image["rain"] = json!({
+            "streaks":rain.streaks,"splashes":rain.splashes,"rings":rain.rings,
+            "fine":fine,"coarse":coarse,"movingStreaks":rain.moving_streaks,
+            "movingSplashes":rain.moving_splashes,"intercepted":rain.intercepted,
+        });
+        images.push(image);
+    }
+    json!({"target":"mac-metal","commit":std::env::var("THRUM_WATER_COMMIT").ok(),
+        "scene":view,"mode":"fixed","extent":EXTENT,"images":images})
 }

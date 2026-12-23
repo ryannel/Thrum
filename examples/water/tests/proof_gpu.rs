@@ -393,6 +393,17 @@ fn driver(gpu: &thrum_test_support::Gpu) {
         .expect("fixed record");
         return;
     }
+    if mode == "fixed"
+        && let Some(view) = rain_storm::launch_view()
+    {
+        std::fs::write(
+            directory.join("fixed.json"),
+            serde_json::to_vec_pretty(&rain_storm::boat_checkpoints(gpu, &directory, &view))
+                .expect("boat checkpoints"),
+        )
+        .expect("fixed record");
+        return;
+    }
     if mode == "fixed" && matches!(settings(), Settings::SlantedShelter) {
         std::fs::write(
             directory.join("fixed.json"),

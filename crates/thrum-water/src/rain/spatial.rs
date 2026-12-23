@@ -384,7 +384,7 @@ impl Contacts {
                 });
             }
         }
-        let world=(self.events.len(),self.spray.len());
+        let world = (self.events.len(), self.spray.len());
         self.on_deck(tiles, model, view.impacts(), window, view.time);
         // An extreme profile can exceed the prepared bound. Keep the whole
         // periodic share in this case. A sliced list would leave orphan rings.
@@ -392,13 +392,13 @@ impl Contacts {
             self.events.clear();
             self.spray.clear();
             rings.clear();
-            self.report=RainImpactReport::default();
+            self.report = RainImpactReport::default();
             return false;
         }
-        self.report.streaks=self.events.len();
-        self.report.splashes=self.spray.len();
-        self.report.moving_streaks=self.events.len()-world.0;
-        self.report.moving_splashes=self.spray.len()-world.1;
+        self.report.streaks = self.events.len();
+        self.report.splashes = self.spray.len();
+        self.report.moving_streaks = self.events.len() - world.0;
+        self.report.moving_splashes = self.spray.len() - world.1;
         self.events.append(&mut self.spray);
         true
     }
