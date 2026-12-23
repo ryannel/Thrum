@@ -30,6 +30,10 @@ mod rules {
         level.load(&Terrain::from_heights(hill, 4), GROUND);
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "rule parameters are lent by value"
+    )]
     pub(super) fn raise(
         mut level: LevelMut3d<'_>,
         mut works: ResMut<'_, Works>,

@@ -18,32 +18,50 @@ import sim2d_profile
 
 
 class RuleProfile(unittest.TestCase):
-    def test_headless_profile_is_a_fresh_declaration_check_without_a_play_receipt(self):
+    def test_a_checked_game_leaves_a_receipt_only_when_it_was_built_from_these_rules(self):
         import game_rules
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
-            info = {"target_directory": work}
-            with (patch.object(game_rules, "metadata", return_value=info) as meta,
+            with (patch.object(game_rules, "metadata", return_value={"target_directory": work}),
                   patch.object(game_rules, "checked_rules") as rules):
                 module = unittest.mock.Mock()
                 module.digest.return_value = "expected"
-                rules.return_value = (module, "expected", None)
-                with self.assertRaisesRegex(ValueError, "merge profile"):
-                    game_rules.check(folder, headless=True, validate_startup=True, outcomes=[])
-                self.assertEqual(game_rules.check(folder, outcomes=[], headless=True), "expected")
-                self.assertEqual(meta.call_args.args[1], ("--no-default-features",))
-                self.assertEqual(rules.call_args.args[-1], ("--no-default-features",))
-                module.check_sources.assert_called_once()
-                module.check_isolated.assert_called_once()
                 rules.return_value = (module, "wrong", None)
                 with self.assertRaisesRegex(ValueError, "compiled digest"):
-                    game_rules.check(folder, outcomes=[], headless=True)
+                    game_rules.check(folder, outcomes=[])
                 self.assertFalse((folder / "checked-rules").exists())
                 rules.return_value = (module, "expected", None)
-                game_rules.check(folder, outcomes=[])
-                self.assertEqual(meta.call_args.args[1], ())
-                self.assertEqual(rules.call_args.args[-1], ())
+                self.assertEqual(game_rules.check(folder, outcomes=[]), "expected")
                 self.assertEqual((folder / "checked-rules/expected").read_text(), "expected\n")
+
+    def test_a_merge_lints_each_package_once_for_each_build_its_source_can_tell_apart(self):
+        sources = {
+            "base": "",
+            "plain": '#[cfg(test)] mod tests {} // cfg says nothing of a target',
+            "browser": 'if cfg!(target_arch = "wasm32") {}\n#[cfg(not(target_arch="wasm32"))] fn native() {}',
+            "every": '#[cfg(all(target_os = "ios", not(debug_assertions)))] fn device() {}',
+            "game": "",
+        }
+        with tempfile.TemporaryDirectory() as work, patch.object(sim2d_profile, "ROOT", Path(work)):
+            for name, source in sources.items():
+                (Path(work) / name / "src").mkdir(parents=True)
+                (Path(work) / name / "src/lib.rs").write_text(source)
+            checked = {name: {"manifest": f"{name}/Cargo.toml", "rules_module": name == "game"} for name in sources}
+            with (patch.object(sim2d_profile, "validated", return_value=checked),
+                  patch("game_rules.lint_module") as game,
+                  patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
+                sim2d_profile.check_merge()
+                game.assert_called_once_with(Path(work) / "game")
+                ran = {call.args[1:3]: call.kwargs["members"] for call in lint.call_args_list}
+                self.assertEqual(lint.call_count, len(ran))
+                self.assertEqual(ran.pop(("native", "dev")), ["base", "plain", "browser", "every"])
+                self.assertEqual(ran.pop(("wasm32-unknown-unknown", "dev")), ["browser", "every"])
+                self.assertEqual(ran, {pair: ["every"] for pair in (
+                    ("native", "release"), ("wasm32-unknown-unknown", "release"),
+                    ("aarch64-apple-ios-sim", "dev"), ("aarch64-apple-ios-sim", "release"))})
+                lint.return_value = 1, "a raw float"
+                with self.assertRaisesRegex(RuntimeError, "a raw float"):
+                    sim2d_profile.check_merge()
 
     def test_refusal_probes_share_dependencies_but_each_compiles_its_own_library(self):
         names, builds = {}, set()
@@ -86,14 +104,11 @@ class RuleProfile(unittest.TestCase):
               patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
             rows = sim2d_profile.check()
             self.assertEqual(validate.call_count, len(packages))
-            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[], headless=False)
+            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[])
             self.assertEqual([c.kwargs["members"] for c in lint.call_args_list],
                              [()] * len(matrix) + [["first", "last"]] * len(matrix))
             self.assertCountEqual([(r["package"], r["target"], r["profile"]) for r in rows],
                                   [(name, *pair) for name in ("base", "first", "last") for pair in matrix])
-            game.reset_mock()
-            self.assertEqual(sim2d_profile.check(headless=True), rows)
-            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[], headless=True)
             lint.side_effect = [(0, "pass")] * len(matrix) + [(1, "bad member")]
             with self.assertRaisesRegex(RuntimeError, "first, last"):
                 sim2d_profile.check()
