@@ -70,6 +70,8 @@ pub(crate) struct CheckRecord {
     /// The cases the time limit stopped, after their second run alone.
     pub(crate) retried: Vec<load_verdict::Retried>,
     width: Option<PoolWidth>,
+    /// The nextest profile of the first run; the ordinary one when not named.
+    profile: Option<&'static str>,
 }
 
 impl CheckRecord {
@@ -77,6 +79,14 @@ impl CheckRecord {
         Self {
             width: Some(width),
             ..Self::default()
+        }
+    }
+
+    /// For `./dev quick`, whose tests have longer than the limit on a busy Mac.
+    pub(crate) fn quick() -> Self {
+        Self {
+            profile: Some(nextest::QUICK_PROFILE),
+            ..Self::new(PoolWidth::One)
         }
     }
 
@@ -104,7 +114,7 @@ impl CheckRecord {
     ) -> TaskResult {
         let store = root.join(NEXTEST_STORE);
         let width = self.width.unwrap_or(PoolWidth::One);
-        let (ran, xml) = nextest::run(&store, "default", args, width, env)?;
+        let (ran, xml) = nextest::run(&store, self.profile.unwrap_or("default"), args, width, env)?;
         let mut rerun = load_verdict::NextestRerun {
             junit: store.join(nextest::RERUN_PROFILE).join("junit.xml"),
             command: |case: &load_verdict::Stopped| {
@@ -147,7 +157,7 @@ impl CheckRecord {
         for test in &stopped {
             writeln!(
                 std::io::stdout().lock(),
-                "stopped at {SLOW_TEST_SECONDS} s: {}; it runs once more, alone, after the others",
+                "stopped at its time limit: {}; it runs once more, alone, after the others",
                 test.name
             )?;
         }
@@ -209,7 +219,13 @@ impl CheckRecord {
         self.tests.sort_by(|a, b| b.seconds.total_cmp(&a.seconds));
         writeln!(out, "{} tests ran; the slowest:", self.tests.len())?;
         for test in self.tests.iter().take(5) {
-            writeln!(out, "  {:>8.1} s  {}", test.seconds, test.name)?;
+            // Only a quick run's tests get this far past it.
+            let over = if test.seconds > SLOW_TEST_SECONDS && !test.timed_out {
+                "  (./dev check stops a test at 10 s)"
+            } else {
+                ""
+            };
+            writeln!(out, "  {:>8.1} s  {}{over}", test.seconds, test.name)?;
         }
         for line in load_verdict::lines(command, &self.retried) {
             writeln!(out, "{line}")?;

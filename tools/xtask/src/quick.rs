@@ -7,7 +7,6 @@ use std::{collections::BTreeSet, error::Error, io::Write, path::Path, time::Inst
 use crate::{
     check::{self, CheckRecord},
     cpu_tests::{self, Depth},
-    nextest::PoolWidth,
     python_cpu_only, script_suites,
     selection::{self, Change, Graph, MAIN_BRANCH, suites},
 };
@@ -99,7 +98,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     if paths.is_empty() {
         return Ok(0);
     }
-    let mut record = CheckRecord::new(PoolWidth::One);
+    let mut record = CheckRecord::quick();
     let result = steps(&mut record, root, &graph, &scope, &existing);
     record.summary("./dev quick", started)?;
     let mut left = vec![

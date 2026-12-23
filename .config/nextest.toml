@@ -93,6 +93,14 @@ setup = "lightbake-worker-warm-launch"
 filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'
 setup = "sdk-match-dev-fixture"
 
+[profile.quick]
+# `./dev quick` answers about an edit, so a busy Mac gets three times the limit and no second run. The
+# limit itself is `./dev check`'s to hold.
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[profile.quick.junit]
+path = "junit.xml"
+
 [profile.workspace-rerun]
 # The second run of a stopped case: alone, while the Mac's load is measured. Stopped again on a busy
 # Mac it leaves the check unjudged (exit 75); on a quiet Mac it fails.
