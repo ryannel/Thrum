@@ -567,3 +567,217 @@ fn unused_particles_allocate_no_storage_and_world_digest_is_unchanged() -> Resul
     );
     Ok(())
 }
+
+const RUSH: EffectAsset = EffectAsset::new("effects/rush");
+const FULL: EffectAsset = EffectAsset::new("effects/full");
+const SPRAY: EffectAsset = EffectAsset::new("effects/spray");
+
+/// Whether the screen's clock is inside a span both picture rates draw the ends of.
+fn within(t: f32, from: f32, to: f32) -> bool {
+    t >= from - 1e-4 && t <= to + 1e-4
+}
+
+/// A stream on a mover, first asked at 0.2 s and asked for one second.
+fn one_second(frame: Frame, mut draw: Draw2d<'_>) {
+    let t = frame.seconds();
+    if within(t, 0.2, 1.2) {
+        let _ = draw.emit(STREAM60, vec2(60.0 * (t - 0.2), 0.0));
+    }
+}
+
+/// A stream asked, left for longer or shorter than its particles live, and asked again.
+fn on_and_off(frame: Frame, mut draw: Draw2d<'_>) {
+    let t = frame.seconds();
+    if within(t, 0.2, 0.6) || within(t, 0.8, 1.0) || within(t, 1.8, 2.2) {
+        let _ = draw.emit(SPRAY, vec2(t, 0.0));
+    }
+}
+
+/// Two streams that ask for more than the scene holds, and a burst among them.
+fn crowded(frame: Frame, mut draw: Draw2d<'_>, mut thrown: Screen<'_, Thrown>) {
+    let t = frame.seconds();
+    if within(t, 0.2, 2.2) {
+        let _ = draw.emit(RUSH, vec2(t, 0.0));
+        let _ = draw.emit(SPRAY, vec2(0.0, t));
+    }
+    if within(t, 1.0, 9.0) && !thrown.0 {
+        thrown.0 = true;
+        draw.burst(FULL, vec2(0, 0));
+    }
+}
+
+/// A burst as large as the scene's limit at 0 s, and the same again once all of it has expired.
+fn full_twice(frame: Frame, mut draw: Draw2d<'_>, mut thrown: Screen<'_, Thrown>) {
+    if !thrown.0 {
+        thrown.0 = true;
+        draw.burst(FULL, vec2(0, 0));
+    }
+    if within(frame.seconds(), 0.6, 0.6) {
+        draw.burst(FULL, vec2(1, 0));
+    }
+}
+
+/// Two streams of one call with nothing to tell them apart.
+fn unkeyed(mut draw: Draw2d<'_>) {
+    for x in [-3.0_f32, 3.0] {
+        let _ = draw.emit(STREAM60, vec2(x, 0.0));
+    }
+}
+
+#[derive(Default)]
+struct Thrown(bool);
+
+/// Steps that reach a number of fifths of a second at each picture rate, the last kind with a
+/// dropped picture. Every kind draws each fifth.
+#[expect(clippy::cast_precision_loss, reason = "small picture rates")]
+fn rates(fifths: usize) -> [(&'static str, Vec<f64>); 5] {
+    let steps = |hz: usize| vec![1.0 / hz as f64; fifths * hz / 5];
+    let mut dropped = steps(15);
+    let first = dropped.remove(0);
+    dropped[0] += first;
+    [
+        ("120 Hz", steps(120)),
+        ("60 Hz", steps(60)),
+        ("30 Hz", steps(30)),
+        ("15 Hz", steps(15)),
+        ("15 Hz, one dropped", dropped),
+    ]
+}
+
+/// The particles and the skipped births after `steps` of a scene with one frame function.
+fn play(
+    dir: &EffectDir,
+    scene: fn(&mut Scene),
+    steps: &[f64],
+) -> Result<(Vec<thrum::DrawnParticle>, u64, usize)> {
+    let mut game = Game::new("Rates")
+        .scene(scene)
+        .test_setup()
+        .__effects_dir(&dir.0)
+        .start()?;
+    game.screen().picture(true)?;
+    for &dt in steps {
+        game.screen().advance(seconds(dt))?;
+    }
+    let repeats = game
+        .screen()
+        .diagnostics()
+        .iter()
+        .filter(|line| line.contains("asked twice") && line.contains("particle_effects.rs"))
+        .count();
+    let screen = game.screen();
+    Ok((screen.particles(), screen.skipped_particles(), repeats))
+}
+
+fn assert_same(label: &str, a: &[thrum::DrawnParticle], b: &[thrum::DrawnParticle]) {
+    assert_eq!(a.len(), b.len(), "{label}: as many particles");
+    for (a, b) in a.iter().zip(b) {
+        let apart = (a.at[0] - b.at[0]).hypot(a.at[1] - b.at[1]);
+        assert!(apart < 1e-3, "{label}: {:?} against {:?}", a.at, b.at);
+        assert!((a.age - b.age).abs() < 1e-4, "{label}: ages");
+    }
+}
+
+fn make_rates_dir() -> EffectDir {
+    let dir = make_standard_dir();
+    for (name, births, life) in [
+        // Odd rates keep one stream's births off the other's moments and off the burst's. Which of
+        // two births at one moment is past the limit is not promised.
+        ("rush", "rate: 397.0", "(0.3, 0.7)"),
+        ("spray", "rate: 89.3", "(0.2, 0.5)"),
+        ("full", "count: 100", "0.5"),
+    ] {
+        dir.write(
+            name,
+            &format!(
+                "Effect({births}, life: {life}, speed: (1.0, 4.0), direction: (0.0, 6.2831855), gravity: (0.0, -5.0))"
+            ),
+        );
+    }
+    dir
+}
+
+#[test]
+fn a_stream_started_in_mid_scene_gives_the_same_particles_at_every_picture_rate() -> Result {
+    let dir = make_rates_dir();
+    let second: fn(&mut Scene) = |scene| {
+        scene.each_frame(one_second);
+    };
+    let again: fn(&mut Scene) = |scene| {
+        scene.each_frame(on_and_off);
+    };
+    for (scene, fifths) in [
+        (second, 3),
+        (second, 6),
+        (again, 3),
+        (again, 5),
+        (again, 10),
+        (again, 11),
+    ] {
+        let mut first: Option<Vec<thrum::DrawnParticle>> = None;
+        for (label, steps) in rates(fifths) {
+            let (found, _, _) = play(&dir, scene, &steps)?;
+            let label = format!("{label}, {fifths} fifths");
+            if fifths == 6 {
+                assert!((59..=61).contains(&found.len()), "{label}: {}", found.len());
+                let mut along: Vec<f32> = found.iter().map(|p| p.at[0]).collect();
+                along.sort_by(f32::total_cmp);
+                for pair in along.windows(2) {
+                    let gap = pair[1] - pair[0];
+                    assert!(
+                        (0.9..=1.1).contains(&gap),
+                        "{label}: a clump or gap of {gap}"
+                    );
+                }
+            }
+            assert!(!found.is_empty(), "{label}");
+            match &first {
+                Some(first) => assert_same(&label, first, &found),
+                None => first = Some(found),
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_limit_counts_particles_alive_at_each_birth_at_every_picture_rate() -> Result {
+    let dir = make_rates_dir();
+    let twice: fn(&mut Scene) = |scene| {
+        scene.max_particles(100);
+        scene.each_frame(full_twice);
+    };
+    let crowd: fn(&mut Scene) = |scene| {
+        scene.max_particles(100);
+        scene.each_frame(crowded);
+    };
+    let mut first = None;
+    for (label, steps) in rates(3) {
+        let (found, skipped, _) = play(&dir, twice, &steps)?;
+        assert_eq!((found.len(), skipped), (100, 0), "{label}: room for all");
+        assert!(found.iter().all(|p| p.age < 1e-3), "{label}: the new burst");
+    }
+    for (label, steps) in rates(9) {
+        let (found, skipped, _) = play(&dir, crowd, &steps)?;
+        assert!(found.len() <= 100 && skipped > 100, "{label}: {skipped}");
+        let (all, most) = first.get_or_insert_with(|| (found.clone(), skipped));
+        assert_same(label, all, &found);
+        assert_eq!(*most, skipped, "{label}: as many skipped");
+    }
+    Ok(())
+}
+
+#[test]
+fn two_asks_of_one_stream_in_a_picture_are_reported_and_the_first_plays() -> Result {
+    let dir = make_rates_dir();
+    let scene: fn(&mut Scene) = |scene| {
+        scene.each_frame(unkeyed);
+    };
+    for (label, steps) in rates(5) {
+        let (found, _, repeats) = play(&dir, scene, &steps)?;
+        assert!((59..=61).contains(&found.len()), "{label}: {}", found.len());
+        assert!(found.iter().all(|p| p.at[0] < 0.0), "{label}");
+        assert_eq!(repeats, 1, "{label}: said once");
+    }
+    Ok(())
+}

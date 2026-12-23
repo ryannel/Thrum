@@ -109,6 +109,16 @@ class Book(unittest.TestCase):
         self.assertEqual(len(re.findall(r"your own game|game maker", readme, re.I)), 1,
                          "README.md has one path for a game maker")
 
+    def test_landing_dust_reads_the_platformer_templates_event(self):
+        # The effects chapter tells a reader to copy landing_dust into a platformer game.
+        chapter = (BOOK / "effects.md").read_text()
+        copied = chapter[chapter.index("fn landing_dust("):].split("\n}\n", 1)[0]
+        rules = (ROOT / "tools/thrum-cli/templates/platformer/rules.rs.in").read_text()
+        landed = re.search(r"pub struct Landed \{\n(.*?)^\}", rules, re.M | re.S)[1]
+        read = set(re.findall(r"\bevent\.(\w+)", copied))
+        self.assertTrue(read)
+        self.assertLessEqual(read, set(re.findall(r"^    pub (\w+):", landed, re.M)))
+
     def test_interface_and_sound_chapters(self):
         interface = (BOOK / "interface.md").read_text()
         self.assertEqual(len([1 for language, _ in BLOCK.findall(interface) if language == "rust"]), 5)

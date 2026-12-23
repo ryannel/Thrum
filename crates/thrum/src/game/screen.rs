@@ -473,7 +473,7 @@ impl TestGame {
             let looks = screen.looks.get_mut();
             let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
             looks.shapes.settle(view, remaining);
-            looks.settle_particles(now_f64, f64::from(dt), max_particles, amount, &self.effects);
+            looks.settle_particles(now_f64, max_particles, amount, &self.effects);
         }
         report_sprite_limit(&mut self.screen, self.hosted);
         {
@@ -1649,6 +1649,10 @@ fn report_sprite_limit(screen: &mut crate::frame::ScreenState, hosted: bool) {
         looks.limit_diagnostic(),
         looks.shapes.limit_diagnostic(limit),
         looks.shapes.invalid_diagnostic(),
+        looks
+            .particles
+            .as_mut()
+            .and_then(|particles| particles.repeated_diagnostic()),
     ]
     .into_iter()
     .flatten()

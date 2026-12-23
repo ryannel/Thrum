@@ -130,6 +130,8 @@ pub struct Jumped {
 #[derive(Event)]
 /// The hero met the floor after a fall.
 pub struct Landed {
+    /// The fall ended at this character position.
+    pub at: Vec2,
     /// The downward speed at the moment of landing, in units per second.
     pub speed: Num,
 }
@@ -295,7 +297,10 @@ fn run_and_jump(
     hero.velocity = moved.slide(hero.velocity);
     hero.on_floor = moved.on_floor();
     if hero.on_floor && !was_on_floor {
-        jump.landed.send(Landed { speed: falling });
+        jump.landed.send(Landed {
+            at: at.position,
+            speed: falling,
+        });
     }
     if hero.on_floor {
         hero.coyote.start(tick, seconds(0.1));
