@@ -1,6 +1,6 @@
 //! A walk from an open-sided shelter to the lake through a passing shower.
 //! One convective front supplies both the sky and the liquid on the ground.
-mod bank;
+pub(super) mod bank;
 mod walk;
 
 use super::{

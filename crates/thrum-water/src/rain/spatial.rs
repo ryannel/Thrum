@@ -4,7 +4,7 @@
 use super::RainSurface;
 use std::sync::{Arc, Mutex};
 use thrum_rain_model::{
-    ImpactSchedule, RainImpacts, RainRegion, RainTiles, RainWindow, Receiver, ScheduledImpact,
+    ImpactSchedule, RainImpacts, RainReceivers, RainRegion, RainWindow, Receiver, ScheduledImpact,
     StreamCursor,
 };
 use thrum_render::contribution::ContributionFrame;
@@ -28,9 +28,10 @@ pub struct RainImpactReport {
 /// order. The entry and lower planes are fixed in the world.
 #[derive(Clone)]
 pub struct SpatialRain {
-    tiles: Arc<Mutex<RainTiles>>,
+    tiles: Arc<Mutex<dyn RainReceivers>>,
     bottom: f64,
     top: f64,
+    uniform_exterior: bool,
 }
 
 impl SpatialRain {
@@ -40,25 +41,48 @@ impl SpatialRain {
     /// # Errors
     /// Invalid bounds, unavailable tiles, or an exposed roof above entry.
     pub fn new(
-        tiles: Arc<Mutex<RainTiles>>,
+        tiles: Arc<Mutex<impl RainReceivers + 'static>>,
         bottom: f64,
         top: f64,
     ) -> Result<Self, crate::WaterError> {
         let grid = tiles
             .lock()
             .map_err(|_| crate::WaterError::UnavailableMap)?;
+        let field = grid.field();
+        let highest = grid.highest_bed();
         if !bottom.is_finite()
             || !top.is_finite()
             || bottom >= top
-            || grid.terrain().shelters.ceiling() > top
-            || grid.terrain().ground.iter().any(|patch| patch.bed >= top)
+            || field.shelters.ceiling() > top
+            || !highest.is_finite()
+            || highest >= top
+            || field.region.count().ok() != Some(field.exposures.len())
+            || field.weather.count().is_err()
+            || [0, field.exposures.len() - 1]
+                .iter()
+                .any(|&i| field.weather.index(field.region.centre(i)).is_none())
+            || field.exposures.iter().any(|p| !(0.0..=1.0).contains(p))
         {
             return Err(crate::WaterError::UnsupportedMap(
                 "invalid rain flight bounds",
             ));
         }
         drop(grid);
-        Ok(Self { tiles, bottom, top })
+        Ok(Self {
+            tiles,
+            bottom,
+            top,
+            uniform_exterior: false,
+        })
+    }
+
+    /// Keep a game's uniform rain outside the local receiver area. Use
+    /// this when the rest of the map has no shared contact plane, for
+    /// example a hilltop courtyard overlooking a beach and a higher lake.
+    #[must_use]
+    pub fn with_uniform_exterior(mut self) -> Self {
+        self.uniform_exterior = true;
+        self
     }
 }
 
@@ -67,7 +91,7 @@ impl Exposure for SpatialRain {
         self.tiles
             .lock()
             .ok()?
-            .terrain()
+            .field()
             .shelters
             .canopy()
             .canopy_grid()
@@ -75,7 +99,8 @@ impl Exposure for SpatialRain {
 
     fn exposure(&self, point: [f64; 3]) -> f64 {
         let tiles = self.tiles.lock().expect("rain tiles");
-        let Some(field) = tiles.history().latest() else {
+        let domain = tiles.field();
+        let Some(field) = domain.history.latest() else {
             return 0.0;
         };
         let Some(sample) = field.at([point[0], point[2]]) else {
@@ -84,7 +109,7 @@ impl Exposure for SpatialRain {
         if field.peak() <= 0.0 {
             return 0.0;
         }
-        let share = tiles.terrain().shelters.exposure(point, sample.velocity);
+        let share = domain.shelters.exposure(point, sample.velocity);
         (sample.flux / field.peak() * share).sqrt()
     }
 }
@@ -197,7 +222,7 @@ impl Contacts {
         &mut self,
         view: &View<'_>,
         model: &RainBands,
-        tiles: &RainTiles,
+        tiles: &dyn RainReceivers,
         window: RainWindow,
         rings: &mut Vec<Drop>,
     ) -> bool {
@@ -206,6 +231,7 @@ impl Contacts {
         self.streaks = 0;
         rings.clear();
         let origin = window.origin();
+        let history = tiles.field().history;
         let visible =
             self.schedule
                 .evaluate(tiles, model, view.impacts(), window, view.time, SHUTTER);
@@ -231,7 +257,7 @@ impl Contacts {
                 });
             }
             if let Some(age) = phases.splash {
-                let [vx, _, vz] = impact.velocity(tiles.history()).expect("retained impact");
+                let [vx, _, vz] = impact.velocity(history).expect("retained impact");
                 self.spray.push(Event {
                     head_size: xyz(impact.point, size),
                     tail_weight: xyz(impact.normal, weight as f32),
@@ -305,9 +331,10 @@ impl Local {
         width: usize,
     ) -> Result<Box<Self>, String> {
         let tiles = source.tiles.lock().map_err(|_| "rain tiles unavailable")?;
-        let region = tiles.terrain().region;
+        let domain = tiles.field();
+        let region = domain.region;
         let interval_start = records.len();
-        for column in tiles.terrain().shelters.slices() {
+        for column in domain.shelters.slices() {
             for slice in column {
                 records.push(slice.map_or([0.0; 4], |s| {
                     [
@@ -320,8 +347,8 @@ impl Local {
             }
         }
         let tile_start = records.len().div_ceil(width) * width;
-        let weather = tiles.terrain().weather.count().map_err(|e| e.to_string())?;
-        let tile_count = (tiles.stores().len() + weather).div_ceil(width) * width;
+        let weather = domain.weather.count().map_err(|e| e.to_string())?;
+        let tile_count = (domain.exposures.len() + weather).div_ceil(width) * width;
         if tile_start + tile_count > 1 << 24 {
             return Err("spatial rain exceeds exact texture indices".into());
         }
@@ -362,20 +389,22 @@ impl Local {
         &mut self,
         queue: &wgpu::Queue,
         texture: &wgpu::Texture,
-        tiles: &RainTiles,
+        tiles: &dyn RainReceivers,
         model: &RainBands,
     ) {
-        let Some(field) = tiles.history().latest() else {
+        let domain = tiles.field();
+        let Some(field) = domain.history.latest() else {
             return;
         };
-        if self.cursor == Some(tiles.cursor()) {
+        if self.cursor == Some(domain.cursor) {
             return;
         }
-        for (i, &exposure) in tiles.exposures().iter().enumerate() {
+        let end = domain.history.end().expect("committed weather");
+        for (i, &exposure) in domain.exposures.iter().enumerate() {
             let xz = self.region.centre(i);
             let here = field.at(xz).expect("committed weather covers terrain");
             let rate = model.profile().count * model.table().scheduled_share(here.flux);
-            let surface = tiles.surface(xz).expect("ground in region");
+            let surface = tiles.surface_at(xz, end).expect("ground in region");
             self.row[i] = [
                 rate as f32,
                 exposure as f32,
@@ -385,7 +414,7 @@ impl Local {
         }
         // The coarse incident field extends over open water beyond the
         // last detailed store. It shares the existing surface upload.
-        let remaining = &mut self.row[tiles.stores().len()..];
+        let remaining = &mut self.row[domain.exposures.len()..];
         for (out, here) in remaining.iter_mut().zip(field.cells()) {
             let rate = model.profile().count * model.table().scheduled_share(here.flux);
             *out = [
@@ -395,7 +424,7 @@ impl Local {
                 here.flux as f32,
             ];
         }
-        self.cursor = Some(tiles.cursor());
+        self.cursor = Some(domain.cursor);
         let width = texture.width();
         let mut copy = texture.as_image_copy();
         copy.origin.y = self.tile_start as u32 / width;
@@ -439,15 +468,29 @@ impl Local {
         };
         let source = self.source.clone();
         let tiles = source.tiles.lock().expect("rain tiles");
-        let history = tiles.history();
+        let domain = tiles.field();
+        let history = domain.history;
         let Some(field) = history.latest() else {
             return 0.0;
         };
-        self.upload(queue, texture, &tiles, model);
         let window = view.window(&source);
+        // The residual spray covers a 32 m square. Clear the previous
+        // view's instances before falling back to the uniform field.
+        if source.uniform_exterior
+            && (0..2).any(|axis| {
+                let offset = window.centre[axis] - self.region.origin[axis];
+                offset < -16.0
+                    || offset > self.region.size[axis] as f64 * self.region.spacing + 16.0
+            })
+        {
+            settings.tiles = [0.0; 4];
+            self.residual = super::Rain::STREAK_COUNT;
+            return settings.streak[0];
+        }
+        self.upload(queue, texture, &*tiles, model);
         let admitted = self
             .contacts
-            .generate(view, model, &tiles, window, &mut self.rings);
+            .generate(view, model, &*tiles, window, &mut self.rings);
         let [x, z] = window.origin();
         settings.local_field = [
             x as f32,
@@ -484,7 +527,7 @@ impl Local {
             weather.origin[0] as f32,
             weather.origin[1] as f32,
             weather.spacing as f32,
-            (self.tile_start + tiles.stores().len()) as f32,
+            (self.tile_start + domain.exposures.len()) as f32,
         ];
         settings.weather_size = [weather.size[0] as f32, weather.size[1] as f32, 0.0, 0.0];
         let [vx, vz] = field.drift_velocity();

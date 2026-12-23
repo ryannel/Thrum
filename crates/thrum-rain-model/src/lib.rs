@@ -33,7 +33,9 @@ pub use impact::{DropPhases, DropScratch, DropSurface, FallingDrop, Impact, Rece
 pub use interval::{ApplyOutcome, RainExchange, RainInterval, RainReceipt, StreamCursor};
 pub use look::{FILM_REFLECTANCE, Material, porosity, wet_albedo, wet_look};
 pub use rings::{Raindrop, Ring, RingProfile, Water, Wavenumbers, drops_over, marshall_palmer};
-pub use schedule::{ImpactSchedule, RainImpacts, RainWindow, ScheduledImpact};
+pub use schedule::{
+    ImpactSchedule, RainImpacts, RainReceivers, RainWindow, ReceiverField, ScheduledImpact,
+};
 pub use shelter_grid::{ShelterGrid, ShelterHit, ShelterSlice};
 pub use source::RainSource;
 pub use spatial::{Drain, RainPatch, RainTerrain, RainTiles, SpatialReceipt};

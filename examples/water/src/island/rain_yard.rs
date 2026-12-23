@@ -1,4 +1,5 @@
 //! Yard placements and inspection views for the rain selection.
+mod contacts;
 use std::{
     error::Error,
     sync::{Arc, Mutex, OnceLock},
@@ -275,6 +276,8 @@ pub(super) enum FootfallLevels {
 }
 
 pub(super) struct Yard {
+    profile: Profile,
+    contacts: Option<Arc<Mutex<contacts::Contacts>>>,
     patches: [GroundPatch; 2],
     canopy: Arc<Canopy>,
     stores: GroundStores,
@@ -523,6 +526,8 @@ impl Yard {
             })
             .transpose()?;
         let mut yard = Self {
+            profile,
+            contacts: None,
             patches,
             canopy: Arc::new(canopy),
             stores,
@@ -677,6 +682,12 @@ impl Yard {
         }
         self.stores.step(weather.rain, step)?;
         self.refresh_levels();
+        if let Some(contacts) = &self.contacts {
+            contacts
+                .lock()
+                .expect("yard contacts")
+                .commit(weather.rain.flux, self);
+        }
         self.publish_wetness();
         map.set_levels(BODY, &self.levels)
             .map_err(|error| format!("{error:?}"))?;

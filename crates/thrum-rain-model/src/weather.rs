@@ -194,7 +194,8 @@ impl DropHistory {
     pub(crate) fn pages(&self) -> impl ExactSizeIterator<Item = &RainField> {
         self.knots.iter().map(|k| &k.field)
     }
-    pub(crate) fn capacity(&self) -> usize {
+    /// Number of intervals a receiver must retain alongside this history.
+    pub fn capacity(&self) -> usize {
         self.capacity
     }
     pub(crate) fn first_drift(&self) -> Option<[f64; 2]> {
@@ -302,7 +303,9 @@ impl DropHistory {
     pub fn sample(&self, t: f64, point: [f64; 2]) -> Option<Precipitation> {
         self.knot(t)?.field.at(point)
     }
-    pub(crate) fn page_index(&self, t: f64) -> Option<usize> {
+    /// Retained interval at the crossing time, oldest first. At a boundary
+    /// the new interval owns the exact instant.
+    pub fn page_index(&self, t: f64) -> Option<usize> {
         let tick = self.knot(t)?.field.tick;
         usize::try_from(tick - self.knots.front()?.field.tick).ok()
     }

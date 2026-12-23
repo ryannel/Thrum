@@ -871,7 +871,7 @@ fn build_island(
     foam: bool,
     surf: Option<bool>,
     optics: IslandOptics,
-    rain: Option<rain_yard::Yard>,
+    mut rain: Option<rain_yard::Yard>,
     clouds: Option<(crate::clouds::Selection, bool)>,
     configure: impl FnOnce(&mut Water),
 ) -> Result<FoamScene, Box<dyn Error>> {
@@ -961,6 +961,13 @@ fn build_island(
     let mut water = Water::mapped(Arc::clone(&map), spectrum, profile)?
         .with_quality(crate::quality::launch())
         .with_caustic_projection(crate::quality::projection());
+    if rain_mirrors && let Some(yard) = &mut rain {
+        let field = yard.contacts(
+            &map.lock().expect("yard map"),
+            Duration::from_secs_f64(1.0 / 60.0),
+        )?;
+        water = water.with_spatial_rain(field)?;
+    }
     configure(&mut water);
     let probes = if foam {
         water.enable_foam(wind.velocity())?;

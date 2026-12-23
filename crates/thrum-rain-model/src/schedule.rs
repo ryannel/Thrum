@@ -2,9 +2,68 @@
 //! state is advanced by a view. Only the set of cells visited and the
 //! handover weights depend on who is looking.
 use crate::{
-    DropHistory, DropPhases, DropScratch, DropSurface, FallingDrop, Impact, RainTiles, Receiver,
+    DropHistory, DropPhases, DropScratch, DropSurface, FallingDrop, Impact, RainRegion, RainTiles,
+    Receiver, ShelterGrid, StreamCursor,
 };
 use thrum_water_model::RainBands;
+
+/// Read-only inputs to the drop schedule. Both per-tile rain and a game
+/// with uniform rain and several independent catchments can supply them.
+/// The physical stores and their clocks stay with the producer.
+pub trait RainReceivers: Send {
+    /// One committed field, held for the duration of a view.
+    fn field(&self) -> ReceiverField<'_>;
+
+    /// Highest ground cell centre in metres, checked at preparation.
+    fn highest_bed(&self) -> f64;
+
+    /// The surface present at the crossing time, or the latest surface
+    /// for the preview of a drop still in flight.
+    fn surface_at(&self, point: [f64; 2], time: f64) -> Option<DropSurface>;
+}
+
+/// The two grids and their publication identity. Grid layout and shelter
+/// geometry are fixed for the life of the prepared view.
+#[derive(Clone, Copy)]
+pub struct ReceiverField<'a> {
+    /// Precipitation grid, covering the receiver grid.
+    pub weather: RainRegion,
+    /// Detailed contact grid, x fastest.
+    pub region: RainRegion,
+    /// Solid and partially transmitting geometry.
+    pub shelters: &'a ShelterGrid,
+    /// One exposed fraction per receiver.
+    pub exposures: &'a [f64],
+    /// Rate and flight history, in world seconds.
+    pub history: &'a DropHistory,
+    /// Identifies changes to the uploaded field.
+    pub cursor: StreamCursor,
+}
+
+impl RainReceivers for RainTiles {
+    fn highest_bed(&self) -> f64 {
+        self.terrain()
+            .ground
+            .iter()
+            .map(|p| p.bed)
+            .fold(f64::NEG_INFINITY, f64::max)
+    }
+
+    fn field(&self) -> ReceiverField<'_> {
+        ReceiverField {
+            weather: self.terrain().weather,
+            region: self.terrain().region,
+            shelters: &self.terrain().shelters,
+            exposures: self.exposures(),
+            history: self.history(),
+            cursor: self.cursor(),
+        }
+    }
+
+    fn surface_at(&self, point: [f64; 2], time: f64) -> Option<DropSurface> {
+        self.surface_at(point, time)
+    }
+}
 
 /// Local detail budget. It controls only presentation, never the number
 /// of drops counted by weather, stores or physical water queries.
@@ -128,7 +187,8 @@ const HZ: f64 = 8.0;
 const LIFE: f64 = 1.0;
 
 struct View<'a> {
-    tiles: &'a RainTiles,
+    tiles: &'a dyn RainReceivers,
+    field: ReceiverField<'a>,
     bands: &'a RainBands,
     quality: RainImpacts,
     window: RainWindow,
@@ -149,7 +209,7 @@ impl ImpactSchedule {
     )]
     pub fn evaluate(
         &mut self,
-        tiles: &RainTiles,
+        tiles: &dyn RainReceivers,
         bands: &RainBands,
         quality: RainImpacts,
         window: RainWindow,
@@ -157,7 +217,8 @@ impl ImpactSchedule {
         shutter: f64,
     ) -> &[ScheduledImpact] {
         self.visible.clear();
-        let history = tiles.history();
+        let field = tiles.field();
+        let history = field.history;
         let (Some(first), Some(last)) = (history.start(), history.latest()) else {
             return &self.visible;
         };
@@ -207,13 +268,14 @@ impl ImpactSchedule {
         // view ceiling into sparse throughfall. With solid geometry we
         // can reject those candidates before tracing their trajectories.
         let rate = count * bands.table().scheduled_share(peak);
-        let peak = if tiles.terrain().shelters.has_partial() {
+        let peak = if field.shelters.has_partial() {
             rate
         } else {
             rate.min(quality.ceiling())
         };
         let view = View {
             tiles,
+            field,
             bands,
             quality,
             window,
@@ -310,7 +372,7 @@ impl View<'_> {
         h: u64,
         u: f64,
     ) -> Option<ScheduledImpact> {
-        let history = self.tiles.history();
+        let history = self.field.history;
         let table = self.bands.table();
         let mut pick = uniform(h, 5);
         let class = table
@@ -345,13 +407,7 @@ impl View<'_> {
                 receiver: Receiver::Ground,
             }))
         };
-        let impact = drop.trace_from(
-            history,
-            release,
-            &self.tiles.terrain().shelters,
-            scratch,
-            base,
-        )?;
+        let impact = drop.trace_from(history, release, self.field.shelters, scratch, base)?;
         let xz = [impact.point[0], impact.point[2]];
         let weather = if impact.time >= history.end()? {
             history.latest()?.at(xz)?

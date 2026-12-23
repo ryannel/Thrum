@@ -287,15 +287,24 @@ impl RainTiles {
     fn contact(&self, i: usize, point: [f64; 2], levels: &[f64], film: f64) -> DropSurface {
         let patch = self.terrain.ground[i];
         let centre = self.terrain.region.centre(i);
-        let [nx, ny, nz] = patch.normal;
-        let bed = patch.bed - ((point[0] - centre[0]) * nx + (point[1] - centre[1]) * nz) / ny;
         let level = Self::water_level(patch, levels);
+        patch.contact([point[0] - centre[0], point[1] - centre[1]], level, film)
+    }
+}
+
+impl RainPatch {
+    /// Resolve a contact at a horizontal offset from the tile centre, in
+    /// metres. The pool level and film belong to the receiving interval.
+    /// Use negative infinity where there is no pool.
+    pub fn contact(self, offset: [f64; 2], level: f64, film: f64) -> DropSurface {
+        let [nx, ny, nz] = self.normal;
+        let bed = self.bed - (offset[0] * nx + offset[1] * nz) / ny;
         let (height, normal, receiver) = if level > bed {
             (level, [0.0, 1.0, 0.0], Receiver::Water(level - bed))
         } else if film > 0.0 {
-            (bed + film * ny, patch.normal, Receiver::Water(film))
+            (bed + film * ny, self.normal, Receiver::Water(film))
         } else {
-            (bed, patch.normal, Receiver::Ground)
+            (bed, self.normal, Receiver::Ground)
         };
         DropSurface {
             height,
@@ -303,7 +312,9 @@ impl RainTiles {
             receiver,
         }
     }
+}
 
+impl RainTiles {
     fn retain_surface(&mut self) {
         let last = self.contacts.back();
         let levels = last

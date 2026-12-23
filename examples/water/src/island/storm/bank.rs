@@ -46,24 +46,29 @@ fn translate(mesh: &[u8], vertices: usize, faces: usize, by: [f32; 3]) -> Vec<[[
     triangles
 }
 
-fn shelters(profile: &Profile) -> Result<ShelterGrid, Box<dyn Error>> {
+pub(in crate::island) fn shelters(
+    profile: &Profile,
+    origin: [f64; 2],
+    grade: [f32; 3],
+    eave: [f32; 3],
+) -> Result<ShelterGrid, Box<dyn Error>> {
     let mut roof = translate(
         include_bytes!("../../../assets/meshes/rain-yard-roof.bin"),
         24,
         12,
-        EAVE,
+        eave,
     );
     roof.extend(translate(
         include_bytes!("../../../assets/meshes/rain-yard-posts.bin"),
         5 * 24,
         5 * 12,
-        EAVE,
+        eave,
     ));
     let wall = translate(
         include_bytes!("../../../assets/meshes/rain-yard-wall.bin"),
         24,
         12,
-        GRADE,
+        grade,
     );
     let solids = [
         Shelter {
@@ -77,12 +82,7 @@ fn shelters(profile: &Profile) -> Result<ShelterGrid, Box<dyn Error>> {
             share: 0.0,
         },
     ];
-    Ok(ShelterGrid::prepare(
-        YARD.origin,
-        [100, 80],
-        &solids,
-        profile,
-    )?)
+    Ok(ShelterGrid::prepare(origin, [100, 80], &solids, profile)?)
 }
 
 fn yard(island: &Bed, shelter: &ShelterGrid, profile: &Profile) -> Result<Tree, Box<dyn Error>> {
@@ -158,7 +158,7 @@ pub(super) fn prepare(dt: f64) -> Result<(Map, RainTiles, WetGround), Box<dyn Er
         edge_width: 0.12,
         ..Profile::default()
     };
-    let shelters = Arc::new(shelters(&profile)?);
+    let shelters = Arc::new(shelters(&profile, YARD.origin, GRADE, EAVE)?);
     let tree = Arc::new(yard(&island, &shelters, &profile)?);
     // Standing water from an earlier shower. The new shower starts dry.
     let mut state = RainState::new(&tree);

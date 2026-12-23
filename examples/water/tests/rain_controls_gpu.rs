@@ -39,9 +39,23 @@ fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
         };
         assert_eq!(yard_drops(&yard.report), Some([0; 2]));
         yard.parameters(include_str!("../rain.params.json"));
+        yard.parameters(r#"{"camera.island":8}"#);
         assert_eq!(advance(&mut yard, 65), 1);
         assert!(rates().1.iter().all(|&rate| rate > 0.0));
         assert!(yard_drops(&yard.report).is_some_and(|count| count.iter().all(|&value| value > 0)));
+        let report = std::sync::Arc::clone(&yard.report);
+        let impacts = || report_counts(&report);
+        assert!(impacts().is_some_and(|n| n.streaks > 0 && n.splashes > 0),
+            "near rain must strike the yard, got {:?}", impacts());
+
+        // The beach is twelve metres below the fallback lake. It must
+        // keep its uniform shower, without an airborne layer of impacts.
+        yard.parameters(r#"{"camera.island":7}"#);
+        assert_eq!(advance(&mut yard, 2), 1);
+        assert_eq!(impacts(), Some(thrum_water::RainImpactReport::default()));
+        yard.parameters(r#"{"camera.island":8}"#);
+        assert_eq!(advance(&mut yard, 2), 1);
+        assert!(impacts().is_some_and(|n| n.splashes > 0));
 
         yard.parameters(r#"{"rain.enabled":false,"rain.drying":3}"#);
         assert_eq!(advance(&mut yard, 12), 0);
@@ -52,6 +66,7 @@ fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
         let paused = rates();
         assert!(paused.1.iter().all(|&rate| rate == 0.0));
         assert_eq!(yard_drops(&yard.report), Some([0; 2]));
+        assert_eq!(report_counts(&yard.report), Some(thrum_water::RainImpactReport::default()));
 
         yard.parameters(r#"{"rain.enabled":true,"rain.drying":0}"#);
         assert_eq!(advance(&mut yard, 8), 1);
@@ -63,6 +78,11 @@ fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
         assert_eq!(yard.report.lock().expect("report").resources, resources);
     });
 }
+}
+
+#[cfg(target_os = "macos")]
+fn report_counts(report: &water_scene::SharedReport) -> Option<thrum_water::RainImpactReport> {
+    report.lock().expect("rain report").rain_impacts
 }
 
 #[cfg(target_os = "macos")]
