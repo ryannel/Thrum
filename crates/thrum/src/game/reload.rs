@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use thrum_core::{
-    profile::{StateBytes, StateDecodeError},
+    profile::{StateBytes, StateDecodeError, StateReader},
     sim::{GameRuntime, RuleSetIdentity},
 };
 
@@ -329,6 +329,9 @@ pub(crate) struct ReloadImage {
 pub(crate) struct ReloadHandoff {
     pub(crate) image: ReloadImage,
     pub(crate) restart: Option<restart::Restart>,
+    /// The 3D level the old code makes when the running scene is entered, as an image.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    level: Option<Vec<u8>>,
 }
 
 /// One setting clamped to the nearest end of its newly declared slider range.
@@ -487,7 +490,61 @@ impl TestGame {
         }
         let image = self.world_image("code reload")?;
         let restart = restart::Restart::record_struct(self);
-        Ok(ReloadHandoff { image, restart })
+        Ok(ReloadHandoff {
+            image,
+            restart,
+            level: None,
+        })
+    }
+
+    /// The handoff for other code of the same game, which the level that stands is brought up to.
+    #[cfg(feature = "dev")]
+    pub(crate) fn take_code_handoff(&mut self) -> Result<ReloadHandoff> {
+        let mut handoff = self.take_reload_handoff()?;
+        handoff.level = self.entry_level().and_then(|level| {
+            let mut bytes = StateBytes::new(IMAGE_LIMIT);
+            bytes.record(|sink| level.write_image(&mut crate::data::DataWriter::new(sink)));
+            bytes.into_bytes()
+        });
+        Ok(handoff)
+    }
+
+    /// The 3D level this code makes when the running scene is entered in the world as it stands.
+    /// None when the scene has none, or its entry rules refuse this world.
+    #[cfg(feature = "dev")]
+    fn entry_level(&mut self) -> Option<crate::level3d::Recipe> {
+        if !self.authority.state.space3d {
+            return None;
+        }
+        let built = std::sync::Arc::default();
+        let refused = self.edit(crate::runtime::Operation::Level(std::sync::Arc::clone(
+            &built,
+        )));
+        debug_assert!(refused.is_err(), "building a level changes nothing");
+        let mut built = built.lock().expect("built level");
+        built.take()
+    }
+
+    /// Change the level that stands as far as the new code makes another one. What play has put in
+    /// or taken out stays so.
+    #[cfg(feature = "dev")]
+    fn follow_level(&mut self, before: &[u8]) -> Result {
+        let limit = self.authority.program.level(self.authority.state.scene).1;
+        let before = StateReader::new(before, IMAGE_LIMIT)
+            .and_then(|mut reader| crate::level3d::Recipe::read_image(&mut reader, usize::MAX));
+        let (Ok(before), Some(after)) = (before, self.entry_level()) else {
+            return Ok(());
+        };
+        let standing = &self.authority.state.level3d.recipe;
+        let Some(level) = standing.brought_up(&before, &after, limit) else {
+            return Ok(());
+        };
+        self.run(move |mut standing: crate::LevelMut3d<'_>| standing.become_level(level.clone()))?;
+        self.initial_image = Some(self.world_image("code reload")?);
+        if self.initial_digest.is_some() {
+            self.initial_digest = Some(self.digest());
+        }
+        Ok(())
     }
 
     /// The committed world as a portable image, the root a reload or a test's change starts a
@@ -632,16 +689,31 @@ impl Game {
         handoff: ReloadHandoff,
     ) -> Result<(TestGame, ReloadOutcome)> {
         let first = (self.first)();
+        #[cfg(feature = "dev")]
+        let mut handoff = handoff;
+        #[cfg(feature = "dev")]
+        let level = handoff.level.take();
         let mut game = self.start_with_entry(
             first,
             0,
             super::DEFAULT_HISTORY,
             &restart::Entry::Reload(handoff),
         )?;
-        let outcome = game
+        #[cfg_attr(
+            not(feature = "dev"),
+            expect(unused_mut, reason = "the tools note a level")
+        )]
+        let mut outcome = game
             .reload_outcome
             .take()
             .expect("reload entry records outcome");
+        #[cfg(feature = "dev")]
+        if outcome.kept_world
+            && let Some(level) = level
+            && let Err(error) = game.follow_level(&level)
+        {
+            outcome.restart_warning = Some(format!("the level stands as it was: {error}"));
+        }
         Ok((game, outcome))
     }
 }
@@ -698,6 +770,90 @@ mod tests {
             before.compare(&after),
             Err("prefab buoy was removed".into())
         );
+        Ok(())
+    }
+
+    const SOLID: Layer = Layer::new("solid");
+
+    /// A yard of three posts, and then as many more as `heights` has.
+    fn yard(color: Color, heights: &'static [i32]) -> Game {
+        Game::new("Yard").scene(move |scene: &mut Scene| {
+            scene.camera(Camera3d::default());
+            scene.ground(Ground::flat().on(SOLID));
+            scene.on_enter(
+                move |mut level: LevelMut3d<'_>, mut entities: Entities<'_>| {
+                    for (x, height) in (0..).zip(heights) {
+                        let post = Model::cuboid(1, *height, 1).standing().material(color);
+                        level.add(post, vec3(x * 4, 0, 0), SOLID);
+                    }
+                    entities.spawn((Transform3d::at(0, 5, 0),));
+                },
+            );
+        })
+    }
+
+    #[test]
+    fn a_saved_level_shows_in_the_world_that_goes_on() -> Result {
+        let mut game = yard(Color::WHITE, &[1, 2, 3]).test()?;
+        game.step_ticks(5)?;
+        // Play takes the middle post out and puts a wall in.
+        let pieces: Vec<_> = game
+            .authority
+            .state
+            .level3d
+            .recipe
+            .drawn()
+            .map(|(id, _)| id)
+            .collect();
+        let middle = pieces[1];
+        game.run(move |mut level: LevelMut3d<'_>| {
+            assert!(level.remove(middle));
+            level.add(Model::cuboid(1, 9, 1).standing(), vec3(0, 0, 8), SOLID);
+        })?;
+
+        let digest = game.digest();
+        let handoff = game.take_code_handoff()?;
+        assert_eq!(game.digest(), digest, "the running world is as it was");
+        let (again, _) = yard(Color::WHITE, &[1, 2, 3]).start_for_reload(handoff.clone())?;
+        assert_eq!(again.digest(), digest, "the same code changes nothing");
+
+        let (mut next, outcome) = yard(Color::RED, &[4, 2, 3, 6]).start_for_reload(handoff)?;
+        assert!(outcome.kept_world && outcome.restart_warning.is_none());
+        assert_eq!(
+            (next.runtime.tick(), next.count::<With<Transform3d>>()),
+            (game.runtime.tick(), 1)
+        );
+        let height = |game: &crate::TestGame, x: i32, z: i32| game.level3d().ground_height(x, z);
+        assert_eq!(
+            height(&next, 0, 0),
+            Some(num(4.0)),
+            "the first post is higher"
+        );
+        assert_eq!(
+            height(&next, 4, 0),
+            Some(Num::ZERO),
+            "the middle one is still out"
+        );
+        assert_eq!(height(&next, 8, 0), Some(num(3.0)));
+        assert_eq!(height(&next, 12, 0), Some(num(6.0)), "a new one stands");
+        assert_eq!(height(&next, 0, 8), Some(num(9.0)), "and what play put in");
+        let shown: Vec<_> = next.authority.state.level3d.recipe.drawn().collect();
+        let red = |index: usize| {
+            matches!(shown[index].1, crate::level3d::Drawn::Model(model, _)
+                if model.material == Color::RED.into())
+        };
+        assert_eq!([0, 1, 2, 3].map(red), [true, true, false, true]);
+        assert_eq!(
+            shown[0].0, pieces[0],
+            "a rule's handle still names its piece"
+        );
+        next.step()?;
+
+        // The next save starts from the level that stands now.
+        let handoff = next.take_code_handoff()?;
+        let (last, _) = yard(Color::RED, &[4, 2]).start_for_reload(handoff)?;
+        assert_eq!(height(&last, 8, 0), Some(Num::ZERO));
+        assert_eq!(height(&last, 0, 8), Some(num(9.0)));
         Ok(())
     }
 }

@@ -794,7 +794,9 @@ macro_rules! functions {
 
 functions!((A a 0), (A a 0, B b 1), (A a 0, B b 1, C c 2),
     (A a 0, B b 1, C c 2, D d 3), (A a 0, B b 1, C c 2, D d 3, E e 4),
-    (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5));
+    (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5),
+    (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5, H h 6),
+    (A a 0, B b 1, C c 2, D d 3, E e 4, G g 5, H h 6, I i 7));
 
 #[derive(Default)]
 pub(crate) struct EventRing {

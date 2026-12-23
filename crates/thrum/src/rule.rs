@@ -191,6 +191,12 @@ pub trait ReadFunction<M, O>: ScheduledFunction<M, O> {}
 /// require_scheduled(move |_: Tick| assert_eq!(limit, 5));
 /// ```
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "this is not a rule: one function whose every parameter a rule may take",
+    note = "A rule takes up to eight parameters: queries, resources, `Tick`, `Entities`, `Level3d` and the rest of `thrum docs rules`.",
+    note = "A `control` function may also take the character's own components, such as `&mut Transform3d`, and its player's actions. Give `control` one function, not a tuple.",
+    note = "Take Ui, Outbox or anything of the screen in a frame function registered with Scene::each_frame."
+)]
 pub trait ScheduledFunction<M, O>: RuleFunction<M, O> {}
 
 impl<F, O: 'static> RuleFunction<(), O> for F
@@ -317,6 +323,8 @@ functions!(
     (A a 0, B b 1, C c 2, D d 3),
     (A a 0, B b 1, C c 2, D d 3, E e 4),
     (A a 0, B b 1, C c 2, D d 3, E e 4, F0 f 5),
+    (A a 0, B b 1, C c 2, D d 3, E e 4, F0 f 5, G g 6),
+    (A a 0, B b 1, C c 2, D d 3, E e 4, F0 f 5, G g 6, H h 7),
 );
 
 /// An ordinary rule returns nothing or a Thrum result.
@@ -485,7 +493,8 @@ impl Rule {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this function takes a parameter unavailable to a rule",
-    note = "Take Ui or Outbox in a frame function registered with Scene::each_frame."
+    note = "Take Ui or Outbox in a frame function registered with Scene::each_frame.",
+    note = "A rule takes up to eight parameters. Its signature must name each one's type exactly, as `thrum docs rules` shows."
 )]
 pub trait Rules<M> {
     /// Build the ordered list of registered rules.

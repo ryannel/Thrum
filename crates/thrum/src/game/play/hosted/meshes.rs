@@ -83,7 +83,7 @@ fn arc(steps: u32, angle: f32) -> Vec<Ring> {
         .collect()
 }
 
-fn vertex(position: Vec3, normal: Vec3, uv: [f32; 2]) -> SyntheticVertex {
+pub(super) fn vertex(position: Vec3, normal: Vec3, uv: [f32; 2]) -> SyntheticVertex {
     let axis = if normal.z.abs() < 0.9 {
         Vec3::Z
     } else {
@@ -157,33 +157,40 @@ fn lathe(profile: &[Ring]) -> SyntheticMesh {
     SyntheticMesh { vertices, indices }
 }
 
+/// How many edges of a mesh are not shared by two faces that run opposite ways.
+#[cfg(test)]
+pub(super) fn open_edges(mesh: &SyntheticMesh) -> usize {
+    // An exact key, with one zero.
+    let key = |index: u32| {
+        mesh.vertices[index as usize]
+            .position
+            .map(|axis| (axis + 0.0).to_bits())
+    };
+    let mut edges = std::collections::HashMap::<_, i32>::new();
+    for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
+        for (from, to) in [(a, b), (b, c), (c, a)] {
+            let (from, to) = (key(from), key(to));
+            let (edge, way) = if from < to {
+                ((from, to), 1)
+            } else {
+                ((to, from), -1)
+            };
+            *edges.entry(edge).or_default() += way;
+        }
+    }
+    edges.values().filter(|ways| **ways != 0).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::HashMap;
 
     #[test]
     fn every_mesh_is_closed_faces_outward_and_fits_its_unit() {
         for mesh in Mesh::ALL {
             let built = mesh.build();
-            let mut edges: HashMap<([u32; 3], [u32; 3]), i32> = HashMap::new();
-            // An exact key, with one zero.
-            let key = |index: u32| {
-                built.vertices[index as usize]
-                    .position
-                    .map(|axis| (axis + 0.0).to_bits())
-            };
             let mut volume = 0.0;
             for &[a, b, c] in built.indices.as_chunks::<3>().0 {
-                for (from, to) in [(a, b), (b, c), (c, a)] {
-                    let (from, to) = (key(from), key(to));
-                    let (edge, way) = if from < to {
-                        ((from, to), 1)
-                    } else {
-                        ((to, from), -1)
-                    };
-                    *edges.entry(edge).or_default() += way;
-                }
                 let [p, q, r] = [a, b, c]
                     .map(|index| Vec3::from_array(built.vertices[index as usize].position));
                 volume += p.dot(q.cross(r)) / 6.0;
@@ -194,7 +201,7 @@ mod tests {
                     "{mesh:?} has a face turned inside out"
                 );
             }
-            assert!(edges.values().all(|ways| *ways == 0), "{mesh:?} is open");
+            assert_eq!(open_edges(&built), 0, "{mesh:?} is open");
             let full = match mesh {
                 Mesh::Cuboid => 1.0,
                 Mesh::Ball => PI / 6.0,

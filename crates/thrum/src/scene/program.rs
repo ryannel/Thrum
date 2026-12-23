@@ -277,7 +277,7 @@ impl Program {
                             "control lines {earlier} and {} can run in the same phase",
                             rule.invoke.name
                         ),
-                        "Set the control lines to different phases with during(..).",
+                        "Make one function of them, or move one to scene.rules and read its Inputs there. Control lines for different phases take during(..).",
                     ));
                 }
                 controls.push((phase, rule.invoke.name, rule.invoke.signature.clone()));
@@ -1953,6 +1953,8 @@ impl Program {
                     Operation::Manual(invocation) => {
                         self.invoke(invocation, Landing::Rules, call)?;
                     }
+                    #[cfg(feature = "dev")]
+                    Operation::Level(_) => call.candidate.state.level3d.clear()?,
                     _ => {}
                 }
             }
@@ -2069,6 +2071,8 @@ impl Program {
                     Operation::Transition(transition) => Some(transition.clone()),
                     Operation::Tick if paused && !paused_admits => None,
                     Operation::Tick | Operation::Manual(_) => requests.next.take(),
+                    #[cfg(feature = "dev")]
+                    Operation::Level(_) => None,
                 };
                 if matches!(*operation, Operation::Tick)
                     && !paused
@@ -2085,9 +2089,18 @@ impl Program {
             Step::Install => self.install(authority, call)?,
             Step::EnterScene(when, rule)
                 if *when == scene
-                    && matches!(call.candidate.transition, Some(Transition::Scene(..))) =>
+                    && (matches!(call.candidate.transition, Some(Transition::Scene(..)))
+                        || authority.builds_level()) =>
             {
                 self.rule(rule, Landing::EnteringScene, 0, call)?;
+            }
+            #[cfg(feature = "dev")]
+            Step::SelectPhase if authority.builds_level() => {
+                if let Operation::Level(built) = &*authority.operation.lock().expect("operation") {
+                    let level = (*call.candidate.state.level3d.recipe).clone();
+                    *built.lock().expect("built level") = Some(level);
+                }
+                return Err(Error::invalid("level", "it was built to be compared"));
             }
             Step::SelectPhase
                 if matches!(call.candidate.transition, Some(Transition::Scene(..))) =>

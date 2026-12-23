@@ -2,7 +2,8 @@
 //!
 //! The scene is prepared once for a world's capacity. World slot `s` owns the same slot in each
 //! mesh's pool of rows and one row of the material table, so an entity can appear, change shape
-//! or change colour at any tick without a limit to reach and without preparing again.
+//! or change colour at any tick without a limit to reach and without preparing again. The rows and
+//! materials of the level's pieces, which stand still, follow the entities'.
 use std::{cell::RefCell, sync::Arc};
 
 use glam::Vec3;
@@ -27,7 +28,7 @@ use crate::{
     frame::model::{Material, Solid},
 };
 
-use super::meshes::Mesh;
+use super::{level_models::LevelModels, meshes::Mesh};
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
@@ -35,7 +36,7 @@ const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
 const GROUND_WIDTH: f32 = 8_000.0;
 /// The most rows one model draws.
-const PARTS: usize = 3;
+pub(super) const PARTS: usize = 3;
 /// How much brighter than sunlit white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
 
@@ -48,9 +49,10 @@ pub(super) struct Solids {
 
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
-    /// Each world slot's own material as the last extraction read it.
+    level: LevelModels,
+    /// Each world slot's own material as the last extraction read it, then each level place's.
     materials: Vec<Material>,
-    /// World slots whose row of the table must be written in the next picture.
+    /// World slots and level places whose row of the table must be written in the next picture.
     changed: Vec<u32>,
     /// World slots whose row holds this screen's colours instead of the world's.
     dressed: Vec<u32>,
@@ -63,10 +65,25 @@ struct Retained {
 
 /// One drawn piece of a model.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Part {
-    pool: u32,
-    position: [f32; 3],
-    basis: Basis,
+pub(super) struct Part {
+    pub(super) pool: u32,
+    pub(super) position: [f32; 3],
+    pub(super) basis: Basis,
+}
+
+impl Part {
+    /// The mesh the piece is drawn with, among `Mesh::ALL`.
+    pub(super) const fn mesh(self) -> u32 {
+        mesh_of(self.pool)
+    }
+}
+
+const fn mesh_of(pool: u32) -> u32 {
+    if pool == FAR_DOME {
+        Mesh::Dome as u32
+    } else {
+        pool
+    }
 }
 
 fn record(material: Material, light: f32) -> MaterialRecord {
@@ -94,7 +111,7 @@ fn white_in(sky: Sky) -> f32 {
 
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
-fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
+pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
     let axis = |x, y, z| Vec3::from_array(pose.rotation.rotate(crate::vec3(x, y, z)).f32());
     let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
     let size = model.size.f32();
@@ -148,18 +165,36 @@ impl Solids {
             sampling: Sampling::Governed,
             ..Look::reference()
         };
-        Self::of(game, capacity, look, look.sampling.reconstruction(device))
+        let reconstruction = look.sampling.reconstruction(device);
+        let binding = device.limits().max_storage_buffer_binding_size;
+        Self::of(game, capacity, look, reconstruction, binding)
     }
 
     /// The same look on the same device, for the game that a reload brings.
     #[cfg(feature = "dev")]
     pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
-        Self::of(game, capacity, self.look, self.reconstruction)
+        let binding = self.retained.borrow().level.binding();
+        Self::of(game, capacity, self.look, self.reconstruction, binding)
     }
 
-    fn of(game: &TestGame, capacity: u32, look: Look, reconstruction: Reconstruction) -> Self {
+    /// Whether these rows hold everything another build of the game can put in a level.
+    #[cfg(feature = "dev")]
+    pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
+        self.retained.borrow().level.places() == LevelModels::places_in(game)
+    }
+
+    fn of(
+        game: &TestGame,
+        capacity: u32,
+        look: Look,
+        reconstruction: Reconstruction,
+        binding: u64,
+    ) -> Self {
         let slots = capacity as usize;
-        let mut materials = vec![Material::matte(crate::Color::WHITE); slots];
+        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
+        let places = level.places() as usize;
+        let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
+        level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
@@ -174,6 +209,7 @@ impl Solids {
             look,
             reconstruction,
             retained: RefCell::new(Retained {
+                level,
                 materials,
                 changed: Vec::new(),
                 dressed: Vec::new(),
@@ -195,6 +231,11 @@ impl Solids {
         (self.look, self.reconstruction)
     }
 
+    /// What the player should be told of a level that cannot be drawn whole.
+    pub(super) fn take_notice(&self) -> Option<String> {
+        self.retained.borrow_mut().level.take_notice()
+    }
+
     fn slot(&self, pool: u32, slot: u32) -> u32 {
         1 + pool * self.capacity + slot
     }
@@ -208,13 +249,14 @@ impl Solids {
         )
     )]
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
-        let rows = self.capacity * POOLS + 1;
+        let retained = self.retained.borrow();
+        let entities = self.capacity * POOLS + 1;
+        let rows = entities + retained.level.rows();
         let mut scene = SyntheticScene::grid(1)?;
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
-        let materials = &self.retained.borrow().materials;
         scene.materials = std::iter::once(Ground::flat().material)
-            .chain(materials.iter().copied())
+            .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))
             .collect();
         scene.instances = (0..rows)
@@ -225,19 +267,15 @@ impl Solids {
             })
             .collect();
         scene.meshes = Some(Arc::new(SyntheticMeshes {
-            meshes: Mesh::ALL.map(Mesh::build).into(),
+            meshes: retained.level.prepared(),
             slots: (0..rows)
                 .map(|slot| {
                     let pool = slot.saturating_sub(1) / self.capacity.max(1);
-                    let mesh = if pool == FAR_DOME {
-                        Mesh::Dome as u32
-                    } else {
-                        pool
-                    };
-                    SyntheticMeshChoice::Mesh(mesh)
+                    // A level's row names its mesh when it is placed.
+                    SyntheticMeshChoice::Mesh(if slot < entities { mesh_of(pool) } else { 0 })
                 })
                 .collect(),
-            updates: None,
+            updates: Some(retained.level.meshes()),
         }));
         Ok(scene)
     }
@@ -258,6 +296,12 @@ impl Solids {
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         let new_tick = retained.source.replace(source) != Some(source);
+        let changed = &mut retained.changed;
+        retained
+            .level
+            .follow(&state.level3d.recipe, &mut retained.materials, |material| {
+                changed.push(material)
+            });
         into.extract(source, [0.0; 3], |sink| {
             if game.views[state.scene].ground.is_some() {
                 let wide = [
@@ -266,6 +310,9 @@ impl Solids {
                     [0.0, 0.0, GROUND_WIDTH],
                 ];
                 sink.push_row(RenderRow::new(0, 1, 1, [0.0, -0.5, 0.0], 0).with_basis(wide));
+            }
+            for row in retained.level.standing() {
+                sink.push_row(*row);
             }
             page.visit(|handle, _| {
                 let (Some(id), Some(model), Some(at)) = (
@@ -317,6 +364,7 @@ impl Solids {
         let light = white_in(sky);
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
+        retained.level.settle();
         if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
             *row = record(ground.material, light);
         }
@@ -567,7 +615,13 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Look::reference(), Reconstruction::Off);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Look::reference(),
+            Reconstruction::Off,
+            1 << 27,
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {

@@ -3193,6 +3193,9 @@ fn build(mut entities: Entities) {
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
 without it the entities stand over the sky.
 
+What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
+drawn and solid at once.
+
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
 works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
 T0215.
@@ -3286,6 +3289,10 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 }
 ```
 
+An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
+is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
+neither does a box from `level.add_box`, which nobody sees.
+
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
 [effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and
@@ -3349,11 +3356,11 @@ const GROUND: Layer = Layer::new("ground");
 const START: Mark = Mark::new("start");
 
 fn build(mut level: LevelMut3d) {
-    // Solid by its own shape.
+    // Drawn, and solid by its own shape.
     let crate_model = Model::cuboid(1, 1, 1).material(Color::GREY);
     level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
     level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
-    // For looks only, and solid only.
+    // Drawn only, and solid only.
     level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(5, 0.4, 2));
     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
     level.set_mark(START, vec3(0, 0, 6));
@@ -3369,15 +3376,18 @@ A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh o
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
 
-**A level is not drawn yet.** Its pieces and its terrain stop characters and rays and do not show in the
-picture. To see a piece, spawn an entity with the same `Model` and `Transform3d`.
+A drawn piece also keeps an [orbiting camera](scenes3d.md#cameras) out of it; a box from `add_box` does not.
+
+Save a changed level while the game runs, and the pieces that changed show where they stand. The world goes
+on: what play took out stays out, and what play added stays.
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
 pieces too.
 
 Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
-origin. `load` replaces the level with it, so load it first and add to it after.
+origin. It is drawn in its `material` as well as solid. `load` replaces the level with it, so load it first and
+add to it after.
 
 ```rust
 use thrum::prelude::*;
@@ -3387,7 +3397,8 @@ const GROUND: Layer = Layer::new("ground");
 fn dunes(mut level: LevelMut3d) {
     let wave = |at: i32| Angle::turns(Num::from(at) / 16).sin();
     let heights = (0..65).map(|z| (0..65).map(move |x| wave(x) * wave(z) * 2));
-    level.load(&Terrain::from_heights(heights, 1), GROUND);
+    let sand = Terrain::from_heights(heights, 1).material(Color::hex(0xd8b47a));
+    level.load(&sand, GROUND);
 }
 ```
 
@@ -7592,11 +7603,12 @@ fn sparks(mut audio: Audio<'_>) {
 ## Give a thing its own sound
 
 A `Sound` on an entity loops while the entity exists and is enabled, and follows it as it moves. It waits
-while the game is paused. That is for 2D scenes, where the entity has a `Transform2d`. In a 3D scene a
-`Sound` is not placed yet: it is heard at its full volume from anywhere, and `radius` does nothing.
-`Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
+while the game is paused. `Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
 each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
 `pitch` and `off` take the place of the sound's own for this picture.
+
+**This places a sound in 2D scenes only**, by the entity's `Transform2d`. On an entity with a `Transform3d`
+a `Sound` is heard at its full volume from anywhere, and `radius` does nothing.
 
 ```rust
 use thrum::prelude::*;
@@ -8406,7 +8418,7 @@ command that built the game.
 | T0236 | Two parameters reach the same character component and one writes. | Drop one access. |
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
-| T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
+| T0239 | Two control lines can run in the same phase. | Make one function of them, or move one to `scene.rules` and read its `Inputs` there ([input](input.md)). Control lines for different phases take `during`. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
@@ -8789,6 +8801,29 @@ The level unit vector the player faces, which walking follows whatever the pitch
 use thrum::prelude::*;
 let aim = Aim::of(Angle::ZERO, Angle::degrees(60));
 assert_eq!(aim.direction_xz(), vec3(0, 0, -1));
+```
+
+### `Aim::walk`
+
+```rust
+pub fn walk(self, push: impl Into<Vec2>) -> Vec3
+```
+
+The level way a push of a stick means to a player who looks along this aim: up is ahead,
+and right is to the right. It is as long as the push.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
+    #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    look: Aim,
+}
+fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
+    at.position += walk.look.walk(walk.go) * (tick.dt() * 5);
+}
 ```
 
 ### `Aim::rotation`
@@ -10336,8 +10371,11 @@ pub const fn orbiting_my_character() -> Self
 Stay behind this screen's character and turn about it: a third-person view.
 
 The player's look turns it, once [`look`](Self::look) names the action. Without one it
-stays behind the way the character faces, which suits a car or a plane. It stays above a
-scene's level ground.
+stays behind the way the character faces, which suits a car or a plane.
+
+It never goes under the ground or into what the level shows: it stands nearer the character
+while something is behind it, and goes gently back. A box from
+[`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn and does not stop it.
 
 ```rust
 use thrum::prelude::*;
@@ -14325,7 +14363,7 @@ fn far_edge(level: Level3d) -> Num { level.bounds().max.x }
 pub const fn piece_count(&self) -> usize
 ```
 
-Number of pieces in the level, solid or not.
+Number of pieces in the level, drawn or solid.
 
 ```rust
 use thrum::prelude::*;
@@ -14459,8 +14497,7 @@ fn build(mut level: LevelMut3d) {
 pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: Layer) -> LevelPiece
 ```
 
-Add a model that is solid by its real shape. A picture does not show it yet: for that, spawn an
-entity with the same model.
+Add a model that is drawn and solid, by its real shape.
 
 ```rust
 use thrum::prelude::*;
@@ -14477,7 +14514,7 @@ fn ramp(mut level: LevelMut3d) -> LevelPiece {
 pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece
 ```
 
-Add a model that is not solid. A picture does not show it yet.
+Add a model that is drawn and not solid.
 
 ```rust
 use thrum::prelude::*;
@@ -14508,7 +14545,7 @@ fn fence(mut level: LevelMut3d) -> LevelPiece {
 pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece
 ```
 
-Replace the level with a solid terrain. A picture does not show it yet.
+Replace the level with a terrain, drawn and solid.
 
 ```rust
 use thrum::prelude::*;
@@ -23459,7 +23496,9 @@ fn done(tally: &thrum::Tally<u32>) -> bool { tally.everyone_answered() }
 ## `thrum::Terrain`
 
 ```rust
-pub struct Terrain(_);
+pub struct Terrain {
+    /* private fields */
+}
 ```
 
 The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
@@ -23495,6 +23534,19 @@ different lengths, is refused when it is loaded.
 use thrum::prelude::*;
 // A hill 2 m high in the middle of a square 4 m across.
 let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
+```
+
+### `Terrain::material`
+
+```rust
+pub fn material(self, material: impl Into<Material>) -> Self
+```
+
+Make the ground of a material, or of a colour for a matte one.
+
+```rust
+use thrum::prelude::*;
+let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
 ```
 
 ## `thrum::TestGame`

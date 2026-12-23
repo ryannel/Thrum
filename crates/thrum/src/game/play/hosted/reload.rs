@@ -32,8 +32,8 @@ pub(super) fn apply_pending(host: &mut FrameHost<World, Source>) -> Result<(), G
     let mut loaded_by = serde_json::Value::Null;
     let result = (|| -> crate::Result<(TestGame, Assets, crate::game::reload::ReloadOutcome)> {
         let handoff = {
-            let game = host.source().game.borrow_mut();
-            game.take_reload_handoff()?
+            let mut game = host.source().game.borrow_mut();
+            game.take_code_handoff()?
         };
         let loaded =
             super::super::mac::host_dylib::load_game_library(std::path::Path::new(&req.library))?;
@@ -140,6 +140,10 @@ pub(super) fn install_program(
         && same_interface
         && source.assets.pending_shader.is_none()
         && source.assets.catalog.matches_prepared(&new_assets)
+        && source
+            .solids
+            .as_ref()
+            .is_none_or(|solids| solids.holds_levels_of(&new_test_game))
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
         && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
     {

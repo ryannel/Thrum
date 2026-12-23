@@ -36,6 +36,21 @@ mod rules {
 
     pub(super) fn steer(_: &Walk) {}
 
+    pub(super) fn room(mut level: LevelMut3d<'_>) {
+        for (at, size) in [
+            (vec3(0, 2, -4), vec3(8, 4, 0.5)),
+            (vec3(4, 2, 0), vec3(0.5, 4, 8)),
+            // A doorway beside a post, and a roof low over one corner.
+            (vec3(-4, 2, 1.5), vec3(0.5, 4, 5)),
+            (vec3(2, 2.2, -2), vec3(4, 0.4, 4)),
+        ] {
+            level.add(Model::cuboid(size.x, size.y, size.z), at, WALL);
+        }
+        level.add(Model::cylinder(0.3, 4), vec3(0, 2, 2), WALL);
+        // Solid and not drawn: a camera goes through it.
+        level.add_box(vec3(0, 2, 6), vec3(8, 4, 0.5), WALL);
+    }
+
     pub(super) fn run(
         mut plan: ResMut<'_, Plan>,
         mut runners: Query<'_, &mut Transform3d, With<Runner>>,
@@ -330,5 +345,125 @@ fn a_trace_tells_where_the_camera_and_each_model_were_seen() -> Result {
     let edge = |index: usize| bounds[index].as_f64().expect("a number");
     assert!((edge(0) + edge(2) / 2.0 - 320.0).abs() < 1.0, "{bounds:?}");
     assert!(edge(1) < 180.0 && edge(1) + edge(3) > 179.0, "{bounds:?}");
+    Ok(())
+}
+
+const WALL: Layer = Layer::new("wall");
+
+/// A character that stands in the room, seen from behind at 5 m.
+fn in_the_room(at: Vec3, pitch: f32) -> Result<TestGame> {
+    let camera = Camera3d::orbiting_my_character()
+        .look(Walk::LOOK)
+        .pitch(pitch)
+        .damping(seconds(0.1));
+    let mut game = Game::new("Room")
+        .add(declared())
+        .component::<Runner>()
+        .resource(Plan::default())
+        .scene(move |scene: &mut Scene| {
+            scene.camera(camera);
+            scene.ground(Ground::flat().on(WALL));
+            scene.on_enter(rules::room);
+            scene.players().spawn(rules::hero).control(rules::steer);
+        })
+        .test()?;
+    game.step()?;
+    let hero = game.character(Player::FIRST)?;
+    let mut placed = Transform3d::ORIGIN;
+    placed.teleport(at);
+    game.set(hero, placed)?;
+    Ok(game)
+}
+
+/// How far the camera stands from the head of a character at `at`, one picture later.
+fn away(game: &mut TestGame, at: Vec3) -> Result<f32> {
+    game.screen().advance(seconds(1.0 / 60.0))?;
+    let [x, y, z] = game.screen().camera3d().eye();
+    let eye = vec3(x, y, z);
+    // No less than the near plane's corners need.
+    let touched = game
+        .level3d()
+        .touching(eye, &Collider3d::sphere(0.13))
+        .any();
+    assert!(!touched && y > 0.13, "seen from {eye:?}");
+    Ok((eye - at - Vec3::UP * num(1.6)).length().f32())
+}
+
+#[test]
+fn an_orbiting_camera_stays_out_of_the_walls_and_the_ground() -> Result {
+    for (at, pitch) in [
+        (vec3(0, 0, 0), -15.0),
+        (vec3(3, 0, -3), 0.0),
+        (vec3(-3, 0, -3), 40.0),
+        (vec3(0.8, 0, 2), 60.0),
+    ] {
+        let mut game = in_the_room(at, pitch)?;
+        let (mut nearest, mut furthest) = (f32::MAX, 0.0_f32);
+        for step in 0..120 {
+            game.steer(Walk::LOOK, Angle::degrees(step * 3));
+            game.step()?;
+            let away = away(&mut game, at)?;
+            (nearest, furthest) = (nearest.min(away), furthest.max(away));
+        }
+        assert!(nearest < 3.5, "{at:?}: something was behind it, {nearest}");
+        assert!(
+            furthest > nearest + 1.0,
+            "{at:?}: and then was not, {furthest}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn an_orbiting_camera_goes_gently_back_when_its_way_is_clear() -> Result {
+    let at = vec3(0, 0, 0);
+    let mut game = in_the_room(at, 0.0)?;
+    let mut last = away(&mut game, at)?;
+    assert!(last < 2.0, "the post is behind it: {last}");
+    game.run(|mut level: LevelMut3d<'_>| level.clear())?;
+    for _ in 0..90 {
+        game.step()?;
+        let next = away(&mut game, at)?;
+        assert!(next >= last && next - last < 0.25, "{last} then {next}");
+        last = next;
+    }
+    assert!(last > 4.9, "{last}");
+    Ok(())
+}
+
+#[test]
+fn a_part_is_shown_where_its_parent_is_shown() -> Result {
+    #[derive(Component)]
+    struct Figure;
+
+    fn bow(figures: Query<'_, Entity, With<Figure>>, mut shown: Shown<'_, Model>) {
+        for figure in &figures {
+            shown.of(figure).offset([0.0, 1.0, 0.0]);
+            shown.of(figure).scale_xyz(1.0, 0.5, 1.0);
+        }
+    }
+
+    let mut game = Game::new("Figure")
+        .component::<Figure>()
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default());
+            scene.each_frame(bow);
+        })
+        .test()?;
+    let body = Model::capsule(0.3, 1.8).standing();
+    // It faces -x, so what is ahead of it is there too.
+    let facing = Transform3d::at(4, 0, 2).turned_y(Angle::degrees(90));
+    let figure = game.spawn((facing, body, Figure))?;
+    let hat = game.run(move |mut entities: Entities<'_>| {
+        let hat = entities.spawn((Transform3d::ORIGIN, Model::cone(0.4, 0.5)));
+        let place = Transform3d::at(0, 2, -1);
+        entities.attach(hat).to(figure).keep_local(place);
+        hat
+    })?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    let screen = game.screen();
+    let hat = screen.model_pose(hat).expect("a hat");
+    assert!(close(hat.position, [3.0, 2.0, 2.0]), "{hat:?}");
     Ok(())
 }

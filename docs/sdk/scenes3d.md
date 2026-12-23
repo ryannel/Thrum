@@ -30,6 +30,9 @@ fn build(mut entities: Entities) {
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
 without it the entities stand over the sky.
 
+What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
+drawn and solid at once.
+
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
 works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
 T0215.
@@ -122,6 +125,10 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
     at.position += (ahead * walk.go.y + ahead.right() * walk.go.x) * (tick.dt() * 5);
 }
 ```
+
+An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
+is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
+neither does a box from `level.add_box`, which nobody sees.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
