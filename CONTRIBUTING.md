@@ -15,7 +15,7 @@ rustup run stable cargo fetch --locked
 
 | Command | What it does |
 | --- | --- |
-| `./dev help` | List contributor commands |
+| `./dev help` | List contributor commands, one line each; `./dev help <command>` gives its forms, options and exit codes |
 | `./dev check` | Pre-merge gate: repo guards, docs, rustfmt, selected Clippy/Windows type-check, selected CPU script suites, and fast CPU tests + doc tests + extra feature-line CPU cases for changed packages and declared readers (GPU forbidden) |
 | `./dev check-all` | Full workspace CPU suite (all packages, doc tests, feature-line CPU cases, refusal controls, and CPU script suites) |
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <pkg>`) or shared render/GPU quick check (`--short`); supports `--record` / `--check-proof` |

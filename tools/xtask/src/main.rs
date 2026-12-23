@@ -16,6 +16,7 @@ mod cross_target;
 mod device_tests;
 mod gpu_slot;
 mod harness;
+mod help;
 mod load_verdict;
 mod long_build;
 mod merge_build_overlap;
@@ -2026,31 +2027,6 @@ fn print_selection(root: &Path, flag: Option<&str>) -> TaskResult {
     Ok(())
 }
 
-/// `./dev help`, one command to a line so that edits to different commands merge cleanly.
-const HELP: &[&str] = &[
-    "Thrum contributor commands:",
-    "  check                  CPU-only merge check: exact-baseline reference guard, repository guards, compiled SDK guide examples, rustfmt, workspace/Wasm/feature Clippy, selected CPU script suites and fast CPU tests, doc tests and feature lines' CPU cases for changed packages and declared readers (workspace-tests on main runs downstream packages' tests, doc tests and feature cases, SDK fixture and integration tests), side by side through cargo-nextest (forbidding GPU acquisition; one stopped at 10 s runs once more alone, on the Mac with a 30 s wall limit and a 10 s processor-time bound per declared thread, elsewhere with a 10 s wall limit; it prints what it selected and why), then each step's time, the slowest tests, and the summed time of the tests and of any GPU-classified ones",
-    "  Exact images are verified on main by the main-branch check exact-images; python3 scripts/exact_baselines.py verify asks it",
-    "  Refresh: commit regenerated references, verify --full under gpu, update pins and refresh (anchor/module/milestone), commit and merge together. Comparison edits and added/redefined baselines need pins and refreshes; retirement moves id/owner to retired with a ruling refresh. guard prints pins from HEAD.",
-    "  check --replay <filterset>  Run just the workspace tests matching a nextest filterset, using the merge timeout, serial retry and verdict",
-    "  check-all [--whole]    Everything check runs, with the complementary CPU workspace test partition and every script suite whatever changed; stops the parallel attempts at 10 s and runs each stopped test once more alone with 30 s while measuring the Mac's load; exits 0 on a pass, 1 on a failure or a test stopped again on a quiet Mac, and 75 (unjudged) when the only problem is a test stopped again on a busy Mac; on a commit whose failure record names what failed, or an ancestor of it, only that runs (GATE-TIME WP42), and --whole runs everything",
-    "  check-all --replay <filterset>  Run just the workspace tests matching a nextest filterset, using check-all's normal timeout, serial rerun and verdict",
-    "  gpu-tests (--workspace [--whole] | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <p>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]",
-    "                         Run device tests from .config/device-tests.tsv (--workspace, --changed, -p, or exact --case) or the under-one-minute shared render/GPU crate check (--short, from .config/shared-gpu-checks.tsv) with a GPU required, separate admission/build/setup/execution times, and per-case verdicts; a case stopped at 60 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one, as does an unavailable device (75) or any assertion (1); --record writes a reusable proof record and --check-proof verifies whether effective GPU inputs are unchanged; --workspace on a commit whose failure record names what failed, or an ancestor of it, runs only those cases, and --whole runs every case (GATE-TIME WP42); --workspace with THRUM_GPU_SLOT=take (the main-branch check) builds first and takes a gpu slot through the orchestrate script's lock command for its device pass only (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached)",
-    "  selection [--paths]    Rust tests and script suites check would select, for this checkout or paths on standard input",
-    "  long-tests [--whole]   The main tier from .config/long-tests.txt (long tests, and device tests behind a Cargo feature), a GPU required (75 without one); a feature-line case stopped at 120 s runs once more alone, and stopped again exits 75 (unjudged) on a busy Mac or 1 on a quiet one; the main-branch check long-tests runs it, and with THRUM_GPU_SLOT=take it builds first and takes a gpu slot through the orchestrate script's lock command for each binary or line with a device case (75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS or the lock command cannot be reached); on a commit whose failure record names what failed, or an ancestor of it, only those binaries, cases and lines run, and --whole runs everything (GATE-TIME WP42)",
-    "  check-docs             Links, metadata, design hashes, crate policy and the SDK book, whose examples compile only when the change reaches them",
-    "  build-cache [attach | report | release]  A builder's turn: attach this checkout to its module build cache (target becomes its link; ./dev also does this on start), report the module caches, or release this checkout's link; see CONTRIBUTING.md",
-    "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
-    "  check-windows          Type-check every workspace target for x86_64-pc-windows-msvc (macOS), as check does when Rust compiles",
-    "  cross-target-env       Prepare the stable C/C++ stand-ins outside the checkout and print their variables (macOS)",
-    "  check-mobile-core      Compile the portable core for ARM64 iOS, iOS simulator and Android",
-    "  fmt                    Apply rustfmt",
-    "  scene <folder> [--web]  Build a scene package, cook and watch its assets/ and open its window (macOS)",
-    "  starter [--web]        The same for examples/starter; --web serves Chrome",
-    "  refresh-design-hashes  Refresh current digests after reviewing design changes",
-];
-
 #[expect(
     clippy::print_stderr,
     reason = "the contributor CLI reports failures to stderr before exiting with a status code"
@@ -2139,6 +2115,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
     }
     let valid_args = match args.as_slice() {
         [] | [_] => true,
+        [command, _] if command == "help" => true,
         [command, flag] if command == "starter" && flag == "--web" => true,
         [command, _] if command == "scene" => true,
         [command, _, flag] if command == "scene" && flag == "--web" => true,
@@ -2159,7 +2136,7 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         return Err("expected one command; see ./dev help".into());
     }
     match args.first().map_or("help", String::as_str) {
-        "help" | "--help" | "-h" => println!("{}", HELP.join("\n")),
+        "help" | "--help" | "-h" => println!("{}", help::text(args.get(1).map(String::as_str))?),
         "check-docs" => {
             python(&["scripts/repo_check.py"])?;
             let change = selection::change(&root, selection::MAIN_BRANCH);
