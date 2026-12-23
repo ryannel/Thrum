@@ -518,11 +518,13 @@ refused with an error that names it: farther than that in one tick is a teleport
 - a velocity with the parts that go into those surfaces taken out, by the rule the move itself used.
 
 **Decision: sweep, then slide along every surface met, all of it inside the contact tolerance.** The move is
-rounds of one sweep each, a fixed number of them. Its sweeps are asked to stop within half the tolerance.
+rounds of one sweep each, a fixed number of them. A surface that takes its part where the shape stands spends
+no round, up to a number of its own, so a corner of the ground where six triangles meet cannot use up a walk
+before it begins. Of several floors there, the one that lifts the motion most is taken, which clears the rest. Its sweeps are asked to stop within half the tolerance.
 
-1. **Begin where it stands.** Nothing pushes the shape out of what it begins inside. Each such thing, deeper
-   than the tolerance, is a contact at the start of the step, with its depth and the shallowest way out, and
-   these come first among the contacts. Asked for no motion, the shape stays where it is and reports them. Two
+1. **Begin where it stands.** Nothing pushes the shape out of what it begins inside, but for a floor under its
+   foot (step 7). Each such thing, deeper than the tolerance, is a contact at the start of the step, with its depth and the shallowest way out, and
+   these come first among the contacts. Asked for no motion, the shape reports them where it is. Two
    unit spheres with centres one unit apart report the place the mover stood, a depth of exactly one and the
    normal along the line of centres.
 2. **Sweep.** After applying the fixed layer selection and each index's slot exclusion, compare blocking
@@ -572,18 +574,26 @@ rounds of one sweep each, a fixed number of them. Its sweeps are asked to stop w
      the shape was checked along, on the side of the thing it was set out from, and is never nearer that
      thing than the shape began.
    - *Nothing is set out without travel to follow.* A shape asked for no motion, or one whose whole motion
-     goes into what it stands on, stays exactly where it is.
+     goes into a wall it touches, stays where it is.
+   - *A rim too high to step on sets the shape back and never up*, or each tick against it would climb a little.
    - *Nothing is set out from a thing the shape began inside*, or from a thing the motion leads away from.
    - *One limit is stated.* In a gap less than a tolerance and a half wider than the shape, the shape cannot
      ride clear of both sides. It is set out as far as the sweep allows, and may be stopped at a seam there
      as at a lip.
 5. **Step.** Where a wall stopped a shape that started on a floor, and the step height is more than nothing,
    the move tries the same motion from the step height up: up, along, and down again. It takes that result if
-   it ends on a floor and went farther along the level.
+   it ends on a floor and went farther along the level. The step height is measured from the floor the step
+   began on. The rim of anything higher, where a walkable face meets one too steep to walk on, is a wall to the
+   shape that walks into it and to the raised one, though a ball's side meets it at a walkable angle. Measured
+   from the raised foot instead, a capsule climbed rims a radius higher than its step, one tick after another.
 6. **Snap.** A shape that started on a floor, is not moving up and ended off the floor is swept down by the
    snap distance and set on a floor found there. A shape moving up is never pulled down, so a jump is the
    same call.
-7. **Rest.** A shape with part of its step unspent and no way left rests where it is. What lies within the
+7. **Stand, then rest.** A shape over a floor by less than the ride, or sunk in it by no more than a step, is
+   raised along up until it rides there or meets something above. So a deck that has already risen into a
+   rider's foot carries it, and a shape put down at the height of a slope comes to stand on it. A rider
+   that adds the deck's rise to its own fall would otherwise lose the fall into the deck each tick and sink
+   through it. Off the floor's face, on a rim, only a shape the rim has sunk into is raised. A shape with part of its step unspent and no way left rests where it is. What lies within the
    skin of the end is gathered and classed. For a mover falling parallel to a flat wall, take the final
    clearance opposite the face interior, more than a tolerance from its edges. A clearance of 3/128 unit
    is inside the 1/32-unit skin and yields a resting wall. At 3/64 unit the same wall is out of reach.
@@ -633,9 +643,9 @@ quarters, and touching ends at the whole.
   rides again.
 
 A sweep cannot pass a thin piece at any speed (rule 4). A round shape that crosses a ridge gets normals that
-turn smoothly, because a normal is the direction between closest points. One limit is stated rather than
-hidden: a round foot meets a low lip on its curve, where the normal is still within the slope limit, so it
-rolls over a lip that low as a ball does, whatever the step height.
+turn smoothly, because a normal is the direction between closest points. A round foot meets a low lip on its
+curve, where the normal is still within the slope limit, so it rolls over a lip no higher than the step height,
+and with no step height over one no higher than the contact tolerance.
 
 <a id="legs-and-their-times"></a>
 

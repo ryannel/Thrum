@@ -6,11 +6,16 @@ use super::{
 };
 use crate::{MAX_HALF_GAP_MOTION, SweepGap, Vector3, n};
 
+/// The most times a move travels and meets something new.
 const ROUNDS: usize = 4;
+
+/// The most surfaces a move turns along where it stands. They spend no rounds, so that a corner
+/// of the ground, where many faces meet, cannot use up a walk before it begins.
+const TOUCHES: usize = 12;
 
 #[derive(Debug, Clone, Default)]
 pub(super) struct Planes {
-    planes: [Option<(MoveSurface, Vector3)>; ROUNDS + 3],
+    planes: [Option<(MoveSurface, Vector3)>; ROUNDS + TOUCHES + 3],
 }
 
 impl Planes {
@@ -125,8 +130,18 @@ pub(super) struct Slide {
     pub(super) blocked: bool,
 }
 
-fn contact(scene: &Scene<'_>, path: &mut Path, hit: Hit, remaining: Vector3) -> MoveSurface {
-    let surface = scene.surface(hit.target, hit.sweep.normal, hit.sweep.point);
+/// Take a contact. The rim of a step too high for the foot at `from` is a wall.
+fn contact(
+    scene: &Scene<'_>,
+    path: &mut Path,
+    hit: Hit,
+    remaining: Vector3,
+    from: Option<Vector3>,
+) -> MoveSurface {
+    let mut surface = scene.surface(hit.target, hit.sweep.normal, hit.sweep.point);
+    if from.is_some_and(|from| scene.ledge(from, surface.normal, || surface.point)) {
+        surface.class = Surface::Wall;
+    }
     path.contact(MoveContact {
         surface,
         depth: hit.sweep.depth,
@@ -151,30 +166,47 @@ fn land(scene: &Scene<'_>, path: &mut Path, hit: Hit, remaining: Vector3) {
     });
 }
 
+/// Where a slide's steps are measured from.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Foot {
+    /// In the air, where no rim is a step.
+    Air,
+    /// On a floor, from wherever the slide has reached.
+    Ground,
+    /// Raised over a step, from the pose the step began at.
+    Raised(Vector3),
+}
+
 pub(super) fn slide(
     scene: &Scene<'_>,
     path: &mut Path,
     motion: Vector3,
-    grounded: bool,
+    foot: Foot,
     step: &mut Option<Step>,
 ) -> Slide {
+    let grounded = foot != Foot::Air;
+    let from = |path: &Path| match foot {
+        Foot::Air => None,
+        Foot::Ground => Some(path.position()),
+        Foot::Raised(from) => Some(from),
+    };
     let settings = scene.settings;
     let mut remaining = motion;
     let mut state = Slide {
         blocked: false,
         planes: Planes::default(),
     };
-    for _ in 0..ROUNDS {
-        if remaining == Vector3::ZERO {
-            break;
-        }
+    let (mut rounds, mut touches) = (0, 0);
+    while rounds < ROUNDS && remaining != Vector3::ZERO {
         let start = path.position();
-        if let Some(hit) = scene.touching(start, remaining) {
-            let surface = contact(scene, path, hit, remaining);
+        if touches < TOUCHES
+            && let Some(hit) = scene.touching(start, remaining)
+        {
+            touches += 1;
+            let surface = contact(scene, path, hit, remaining, from(path));
             state.blocked = true;
             remember_step(step, path, remaining, surface, grounded, settings);
-            let floor = surface.class == Surface::Floor
-                && settings.classify(surface.normal) == Surface::Floor;
+            let floor = surface.class == Surface::Floor;
             if hit.sweep.depth > Number::ZERO && !floor {
                 // The measured exit plane takes precedence over classification
                 // for motion that would go deeper into an initial overlap.
@@ -191,7 +223,8 @@ pub(super) fn slide(
             remaining = clip(remaining, &state.planes, settings);
             continue;
         }
-        let adjusted = scene.set_out(start, remaining);
+        rounds += 1;
+        let adjusted = scene.set_out(start, remaining, from(path));
         let motion = scene.domain_motion(adjusted, remaining);
         state.blocked |= motion != remaining;
         let hit = scene.cast(adjusted, motion, None);
@@ -215,7 +248,7 @@ pub(super) fn slide(
         }
         let Some(hit) = hit else { break };
         remaining = motion * (Number::ONE - fraction);
-        let surface = contact(scene, path, hit, remaining);
+        let surface = contact(scene, path, hit, remaining, from(path));
         state.blocked |= inward(motion, surface.normal);
         remember_step(step, path, remaining, surface, grounded, settings);
         state.planes.push(surface, grounded, settings);
@@ -247,11 +280,14 @@ fn remember_step(
 impl Slide {
     pub(super) fn try_step(&mut self, scene: &Scene<'_>, path: &mut Path, step: &Step) {
         let settings = scene.settings;
-        let start = step.path.position();
+        let foot = step.path.position();
         let level_motion = settings.horizontal(step.remaining);
         let Some(forward) = level_motion.unit() else {
             return;
         };
+        // Rise from a gap that rounding on the way up cannot close against the wall.
+        let start = scene.set_out(foot, level_motion, Some(foot));
+        let level_motion = level_motion - settings.horizontal(start - foot);
         // Under a low ceiling, rise as far as there is room.
         let rise = scene.domain_motion(
             start,
@@ -266,17 +302,24 @@ impl Slide {
         }
         // Cross far enough to stand over the edge from the gap a wall holds, however slow the walk.
         let least = SweepGap::Tolerance.units();
-        let level_motion = if level_motion.length() < least {
+        let level_motion = if level_motion.dot(forward) < least {
             scene.domain_motion(raised, forward * least)
         } else {
             level_motion
         };
         let mut crossing = Path::new(raised);
-        let trial = slide(scene, &mut crossing, level_motion, false, &mut None);
+        let trial = slide(
+            scene,
+            &mut crossing,
+            level_motion,
+            Foot::Raised(foot),
+            &mut None,
+        );
         if crossing.legs().is_empty() {
             return;
         }
-        let Some((end, hit, remaining)) = landing(scene, crossing.position(), start - raised)
+        let Some((end, hit, remaining)) =
+            landing(scene, crossing.position(), start - raised, Some(foot))
         else {
             return;
         };
@@ -302,22 +345,31 @@ pub(super) fn try_snap(scene: &Scene<'_>, path: &mut Path) {
         return;
     }
     let descent = -settings.up * settings.snap_distance.min(n(MAX_HALF_GAP_MOTION));
-    if let Some((end, hit, remaining)) = landing(scene, path.position(), descent) {
+    if let Some((end, hit, remaining)) = landing(scene, path.position(), descent, None) {
         path.append_snap(end);
         land(scene, path, hit, remaining);
     }
 }
 
-fn landing(scene: &Scene<'_>, start: Vector3, motion: Vector3) -> Option<(Vector3, Hit, Vector3)> {
+/// Go down to a floor. A step names the pose its rise is measured from, and a snap needs none.
+fn landing(
+    scene: &Scene<'_>,
+    start: Vector3,
+    motion: Vector3,
+    from: Option<Vector3>,
+) -> Option<(Vector3, Hit, Vector3)> {
     let motion = scene.domain_motion(start, motion);
     let hit = scene.cast(start, motion, None)?;
     let travelled = motion * hit.sweep.fraction;
     let end = scene.safe_end(start, travelled);
-    if scene.support(end, hit.struck, hit.sweep.normal, || hit.sweep.point) != Surface::Floor {
+    let (normal, point) = (hit.sweep.normal, || hit.sweep.point);
+    if scene.support(from.unwrap_or(end), hit.struck, normal, point) != Surface::Floor
+        || from.is_some_and(|from| scene.ledge(from, normal, point))
+    {
         return None;
     }
     (end == start + travelled && end != start).then_some((
-        end,
+        scene.stand(end),
         hit,
         motion * (Number::ONE - hit.sweep.fraction),
     ))

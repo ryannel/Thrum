@@ -168,8 +168,11 @@ length takes time. An early stop can leave a stationary final leg.
 Climbing needs floor support and room above the step. Snapping needs a grounded
 start and no upward request or velocity. Allow at least 3/128 unit of extra
 width to ride between opposite faces. A tighter gap can catch a mover at a seam.
-A rounded foot can roll over a low lip whose contact normal still qualifies as
-floor, even with step climbing disabled. The maximum motion is **4,096 units**
+A step height is measured from the floor under the foot, and a rim above it is
+a wall to rounded and flat feet alike. With step climbing disabled a rounded
+foot still rolls over a lip within T. A floor that has risen into the foot, by
+no more than a step, lifts the mover onto it, and nothing else pushes a mover
+out of what it begins inside. The maximum motion is **4,096 units**
 (`MAX_MOVE_MOTION`). Games supply teleports, turning and platform carrying.
 This API handles translation and queries, with no rigid-body solver.
 
