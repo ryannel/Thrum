@@ -46,3 +46,5 @@ sky's reflection. `THRUM_GLOSS_INSPECT=RUN` captures it on the Mac (`THRUM_GLOSS
 `node examples/lighting/gloss_chrome.mjs RUN` in Chrome, with both settings of the
 `atmosphere.reflection filter` quality control. `python3 examples/lighting/package_gloss.py RUN REVIEW` puts the
 original filter above the filtered chain in each still and movie.
+`python3 scripts/atmosphere_reflection_cost.py build OUTPUT`, then `measure OUTPUT`, times both settings on matched
+refreshes of the valley route on Metal.

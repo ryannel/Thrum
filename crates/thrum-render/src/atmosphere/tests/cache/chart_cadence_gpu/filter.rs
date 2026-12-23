@@ -3,19 +3,6 @@ use super::*;
 const CLEAR: [u16; 4] = [0, 0, 0, 0x3c00];
 const CLOUDY: [u16; 4] = [0x5400, 0x5200, 0x5000, 0x3800];
 
-fn device(name: &str) -> Option<(DeviceCapabilities, wgpu::Queue)> {
-    let crate::test_device::Opened {
-        gpu, device, queue, ..
-    } = crate::test_device::open(
-        name,
-        Some(wgpu::Backend::Metal),
-        crate::capabilities::DeviceProfile::Portable,
-        &crate::capabilities::DeviceRestriction::default(),
-    )?;
-    crate::timestamp_permit::hold();
-    Some((DeviceCapabilities::capture(&gpu.adapter, &device, 1), queue))
-}
-
 impl Probe<'_> {
     fn filter(&mut self, value: u32) {
         self.prepared
@@ -41,15 +28,14 @@ fn texels(bytes: &[u8]) -> Vec<[f32; 4]> {
         .collect()
 }
 
-#[test]
-fn filtered_chain_keeps_the_original_brightness_from_day_through_twilight() {
-    let Some((caps, queue)) = device("Metal reflection filters") else {
-        return;
-    };
+pub(super) fn filtered_chain_keeps_the_original_brightness_from_day_through_twilight(
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+) {
     pollster::block_on(async {
         for elevation in [40.0, 0.5, -8.0] {
             let air = sun(elevation, 90_000.0, [1.0, 0.92, 0.83]);
-            let mut probe = Probe::new(&caps, &queue, air, false).await;
+            let mut probe = Probe::new(caps, queue, air, false).await;
             let [chain, full, restored] = [0, 1, 1].map(|value| {
                 probe.filter(value);
                 probe.draw(air);
@@ -84,18 +70,17 @@ fn filtered_chain_keeps_the_original_brightness_from_day_through_twilight() {
     });
 }
 
-#[test]
-fn filtered_levels_hold_one_sky_and_its_encoding_through_a_spread_refresh() {
-    let Some((caps, queue)) = device("Metal filtered spread refresh") else {
-        return;
-    };
+pub(super) fn filtered_levels_hold_one_sky_and_its_encoding_through_a_spread_refresh(
+    caps: &DeviceCapabilities,
+    queue: &wgpu::Queue,
+) {
     pollster::block_on(async {
-        let mut spread = Probe::new(&caps, &queue, moving(0.0), true).await;
+        let mut spread = Probe::new(caps, queue, moving(0.0), true).await;
         spread.filter(0);
         spread.cadence(4);
         spread.overlay(CLEAR);
         spread.draw(moving(0.0));
-        let mut control = Probe::new(&caps, &queue, moving(1.0), true).await;
+        let mut control = Probe::new(caps, queue, moving(1.0), true).await;
         control.filter(0);
         control.overlay(CLEAR);
         control.draw(moving(1.0));
@@ -117,7 +102,7 @@ fn filtered_levels_hold_one_sky_and_its_encoding_through_a_spread_refresh() {
         for step in 5..9 {
             spread.draw(moving(step as f32));
         }
-        let mut control = Probe::new(&caps, &queue, moving(5.0), true).await;
+        let mut control = Probe::new(caps, queue, moving(5.0), true).await;
         control.filter(0);
         control.overlay(CLOUDY);
         control.draw(moving(5.0));

@@ -45,7 +45,8 @@ fn main() {
     }
     #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_GLOSS_INSPECT") {
-        if let Err(error) = gloss_inspect::run(std::path::Path::new(&path)) {
+        let sky = std::env::var("THRUM_GLOSS_SKY").ok();
+        if let Err(error) = gloss_inspect::run(std::path::Path::new(&path), sky.as_deref()) {
             eprintln!("gloss inspection: {error}");
             std::process::exit(1);
         }

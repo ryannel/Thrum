@@ -29,7 +29,8 @@ const HOURS: [(&str, f32, f32); 4] = [
 ];
 type Failure = Box<dyn std::error::Error>;
 
-pub(super) fn run(output: &Path) -> Result<(), Failure> {
+/// `only` limits the run to one sky, `clear` or `cloud`.
+pub(super) fn run(output: &Path, only: Option<&str>) -> Result<(), Failure> {
     fs::create_dir_all(output)?;
     let template = lighting_scene::gloss::build(false)?;
     let (device, queue, caps) = pollster::block_on(template.headless_device())?;
@@ -41,9 +42,8 @@ pub(super) fn run(output: &Path) -> Result<(), Failure> {
             caps.recipe().map_err(|error| format!("{error:?}"))?
         ),
     )?;
-    let only = std::env::var("THRUM_GLOSS_SKY").ok();
     for (sky, clouds) in [("clear", false), ("cloud", true)] {
-        if only.as_deref().is_some_and(|only| only != sky) {
+        if only.is_some_and(|only| only != sky) {
             continue;
         }
         for (arm, filter) in ARMS {

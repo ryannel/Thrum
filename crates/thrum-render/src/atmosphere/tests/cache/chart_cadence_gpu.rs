@@ -187,6 +187,8 @@ fn four_moving_metal_submissions_match_the_first_input_control() {
             }
         }
     });
+    filter::filtered_chain_keeps_the_original_brightness_from_day_through_twilight(&caps, &queue);
+    filter::filtered_levels_hold_one_sky_and_its_encoding_through_a_spread_refresh(&caps, &queue);
 }
 
 #[test]
