@@ -813,6 +813,31 @@ fn linked_absolute_heading_matches_the_mouse_across_context_and_pause() {
 }
 
 #[test]
+fn a_linked_aim_steers_its_yaw_and_pitch_in_turns_within_its_limits() {
+    let mut game = Game::start(true, None);
+    let look = |game: &mut Game, edit| {
+        game.request(json!({
+            "request": "input", "seat": 0, "map": "Pad", "field": "look", "edit": edit,
+        }));
+        game.oracle("tick")["game"]["look"].take()
+    };
+    let steered = look(&mut game, json!({"kind": "steer", "x": 0.25, "y": 0.0}));
+    assert_eq!(steered, json!([-100, 0, 0]));
+    let lifted = look(&mut game, json!({"kind": "steer", "x": 0.0, "y": -0.2}));
+    assert_eq!(
+        lifted,
+        json!([0, -71, -71]),
+        "the pitch stops at 45 degrees"
+    );
+    // Unlike a heading, it holds still while its context is away.
+    game.oracle("shop");
+    assert_eq!(game.oracle("tick")["game"]["look"], lifted);
+    game.oracle("room");
+    let released = look(&mut game, json!({"kind": "release"}));
+    assert_eq!(released, json!([0, 0, -100]));
+}
+
+#[test]
 fn explicitly_timed_steering_waits_for_and_expires_after_a_game_tick() {
     let mut game = Game::start(true, None);
     game.request(json!({"request": "pause"}));
