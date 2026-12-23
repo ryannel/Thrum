@@ -89,7 +89,7 @@ struct PreviewReader {
 
 struct PreviewSurface {
     device: DeviceSite,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     binding: Option<([u64; 2], wgpu::BindGroup)>,
     sampler: wgpu::Sampler,
 }

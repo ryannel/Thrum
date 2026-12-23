@@ -17,6 +17,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         FrameError,
     > {
         self.require_ready()?;
+        #[cfg(live_shaders)]
+        {
+            self.request_history_reset(crate::live_shaders::install());
+            crate::live_shaders::recording();
+        }
         if self.native_provider_report().is_some() {
             return Err(FrameError::InvalidState(
                 "native providers use the submitted-image tap",

@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 /// Bounded diagnostic staging of actual GPU-visible head/index buffers against
 /// the existing CPU oracle. It never changes the renderer's buffer usages.
 pub struct LightListProbe {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     output: wgpu::Buffer,
     staging: wgpu::Buffer,

@@ -23,8 +23,22 @@ pub mod governor;
 pub mod graph;
 mod graph_record;
 pub mod history;
+#[cfg(any(live_shaders, test))]
+mod joined_text;
 mod light;
 mod light_group;
+#[cfg(any(live_shaders, test))]
+#[cfg_attr(
+    not(live_shaders),
+    expect(
+        dead_code,
+        unreachable_pub,
+        reason = "only a build that reloads shaders installs and exports new versions"
+    )
+)]
+mod live_pipeline;
+#[cfg(live_shaders)]
+pub mod live_shaders;
 pub mod look;
 mod pass_key;
 pub mod present;

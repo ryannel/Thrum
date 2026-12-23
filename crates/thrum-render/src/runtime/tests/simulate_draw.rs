@@ -65,8 +65,8 @@ struct FieldGpu {
     generation: u64,
     texture: wgpu::Texture,
     targets: Vec<EffectDrawTarget>,
-    draw: wgpu::RenderPipeline,
-    forward: wgpu::RenderPipeline,
+    draw: crate::runtime::RenderPipeline,
+    forward: crate::runtime::RenderPipeline,
     input: wgpu::BindGroup,
 }
 
@@ -89,7 +89,7 @@ fn pipeline(
     entry: &'static str,
     targets: &[Option<wgpu::ColorTargetState>],
     depth_stencil: Option<wgpu::DepthStencilState>,
-) -> wgpu::RenderPipeline {
+) -> crate::runtime::RenderPipeline {
     surface.device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(entry),
         layout: None,

@@ -193,17 +193,17 @@ pub(crate) struct Layer {
     queue: wgpu::Queue,
     textures: [wgpu::Texture; 2],
     detail_noise: Noise,
-    trace: wgpu::ComputePipeline,
-    trace_sparse: Option<[wgpu::ComputePipeline; 2]>,
+    trace: thrum_render::runtime::ComputePipeline,
+    trace_sparse: Option<[thrum_render::runtime::ComputePipeline; 2]>,
     /// The local light cache's fill, sharing the trace's bindings.
-    fill_light: Option<wgpu::ComputePipeline>,
+    fill_light: Option<thrum_render::runtime::ComputePipeline>,
     light_cache: light_cache::LightCache,
     local_light: light_cache::LocalLight,
     /// Weather seconds before the cache refreshes unchanged light.
     local_light_age: f64,
     light_record: light_cache::LightRecord,
-    compose: wgpu::RenderPipeline,
-    field_pipeline: wgpu::RenderPipeline,
+    compose: thrum_render::runtime::RenderPipeline,
+    field_pipeline: thrum_render::runtime::RenderPipeline,
     field_overlay: crate::FieldOverlay,
     trace_group: wgpu::BindGroup,
     /// The attribution arm, and whether land is traced every frame as before WP44.

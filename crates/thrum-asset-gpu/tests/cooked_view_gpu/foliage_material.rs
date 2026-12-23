@@ -232,7 +232,7 @@ struct DualProbe {
     mirror: Option<Mirror>,
     main_out: Arc<Mutex<Option<wgpu::Buffer>>>,
     /// One probe per captured view, main first.
-    prepared: Vec<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    prepared: Vec<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
     slot: Option<SecondaryView>,
 }
 

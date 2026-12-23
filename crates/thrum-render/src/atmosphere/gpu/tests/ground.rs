@@ -135,7 +135,7 @@ struct Fixture {
     queue: wgpu::Queue,
     uniform: wgpu::Buffer,
     textures: [wgpu::Texture; 4],
-    producers: [(wgpu::ComputePipeline, wgpu::BindGroup); 2],
+    producers: [(crate::runtime::ComputePipeline, wgpu::BindGroup); 2],
     reader: wgpu::ComputePipeline,
 }
 impl Fixture {

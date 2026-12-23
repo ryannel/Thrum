@@ -23,7 +23,7 @@ use thrum_render::{
 };
 
 struct Tag {
-    pipeline: Option<wgpu::RenderPipeline>,
+    pipeline: Option<thrum_render::runtime::RenderPipeline>,
     draws: Arc<AtomicUsize>,
 }
 fn tag_pass() -> AfterOpaquePass {

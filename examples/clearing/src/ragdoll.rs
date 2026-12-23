@@ -453,7 +453,7 @@ fn add_capsule_cage(
 
 struct RagdollOverlay {
     vertices: Vec<OverlayVertex>,
-    pipeline: Option<wgpu::RenderPipeline>,
+    pipeline: Option<thrum_render::runtime::RenderPipeline>,
     buffer: Option<wgpu::Buffer>,
 }
 

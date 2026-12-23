@@ -51,6 +51,11 @@ platform tag, and macOS is the right assumption.
   while the old one keeps drawing. A mistake is printed with its line and column, such as
   `material.wgsl:17:21: no definition in scope for identifier`, and the previous material keeps
   drawing.
+- **The engine's own shaders.** Edit any `.wgsl` file under `crates/` or `examples/` and save it. The running scene
+  compiles the change and draws it, and the world, camera and controls stay as they are. The terminal says what was
+  compiled and how long each stage took. A mistake is printed with its file, line and column, such as
+  ``crates/thrum-render/src/atmosphere/sky_draw.wgsl:20:53: invalid type for constructor component (in `atmosphere sky`)``,
+  and the last good picture stays until a save compiles.
 - **Code.** Edit `src/main.rs`, close the window and run `./dev starter` again.
 
 Everything reloads when you save. The window checks the parameter file and the material every tenth of a second and

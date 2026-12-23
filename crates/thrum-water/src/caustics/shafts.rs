@@ -78,7 +78,7 @@ impl Image {
 
 pub(crate) struct Shafts {
     texture: wgpu::Texture,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     inputs: wgpu::BindGroup,
 }
 

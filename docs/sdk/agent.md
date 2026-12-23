@@ -144,6 +144,11 @@ Both ways run the same game. `start` also reports `step_ms`. Its parts can overl
 | `reentered_scene` | Read `reason`, then list the new entities. A changed component layout or loaded solid map can require a fresh scene entry. |
 | `restarted_host` | The native engine build changed. Read the new status before continuing. |
 
+On a Mac, a game that runs from a checkout of the engine also shows a saved change to the engine's own `.wgsl`
+files, in a window and with `offscreen`, without a call. `reload` waits for it and lists the files under
+`engine_shaders`. A shader that does not compile returns an error with `place`, which holds the `file`, `line` and
+`column`, and the last good picture stays until a save compiles.
+
 A kept code or content change starts an image-rooted recording at that tick.
 Step once to trace the first changed rule. A shader or PNG change keeps the
 current recording. In `thrum run` and `thrum run --web`, the watcher applies
@@ -559,6 +564,7 @@ list of nested field names.
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
 | `reload_shader` | `shaders` | Replace WGSL sources by asset name on the kept device. A refusal keeps the prior pipeline. |
+| `reload_engine_shaders` | — | On a Mac, reload the engine's own saved shader files. The reply gives `files` and `outcome`, or null when none changed. An error gives `place`: `file`, `line` and `column`. |
 | `reload_effects` | `effects` | Replace particle effect specs by asset name on the kept device, taking effect in the next picture. |
 | `trace_inspect` | `tick`, `input?`, `viewport` | Replay retained input on an independent world with the loaded game code. Available when status reports `recording.inspect`. |
 | `trace_range` | `tick`, `ticks` | Return the initial controls, changes and verified digests for 1 to 120 consecutive retained ticks when `recording.inspect` is true. |

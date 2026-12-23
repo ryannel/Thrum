@@ -52,7 +52,7 @@ impl OverlayInput {
 pub(super) struct Overlay {
     pub(super) texture: wgpu::Texture,
     rows: wgpu::Buffer,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     output: wgpu::BindGroup,
     row_count: u32,
     committed: Option<OverlayInput>,

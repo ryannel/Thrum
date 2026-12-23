@@ -50,7 +50,7 @@ pub(super) struct QueryMarker {
 
 pub(super) struct QueryMarkers {
     buffer: wgpu::Buffer,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     count: u32,
 }
 

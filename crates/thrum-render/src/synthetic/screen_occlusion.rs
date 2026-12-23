@@ -81,11 +81,11 @@ pub(super) fn settings() -> QualitySettings {
 
 #[derive(Clone)]
 pub(super) struct Pipelines {
-    stages: [wgpu::ComputePipeline; 4],
+    stages: [crate::runtime::ComputePipeline; 4],
     layouts: [crate::runtime::PipelineInput<wgpu::BindGroupLayout>; 4],
     /// LIGHTING's bounce resolve, present only when the scene selects the bounce.
     bounce: Option<(
-        wgpu::ComputePipeline,
+        crate::runtime::ComputePipeline,
         crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     )>,
     /// Whether the occlusion value is the scene's ambient occlusion. A pass

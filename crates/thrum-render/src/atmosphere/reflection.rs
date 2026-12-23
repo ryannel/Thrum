@@ -75,13 +75,13 @@ pub(super) struct ReflectionPrepared {
     cube_view: wgpu::TextureView,
     dfg_view: wgpu::TextureView,
     sampler: wgpu::Sampler,
-    cube_pipeline: wgpu::ComputePipeline,
+    cube_pipeline: crate::runtime::ComputePipeline,
     #[cfg(target_os = "macos")]
-    governed_cube_pipeline: Option<wgpu::ComputePipeline>,
+    governed_cube_pipeline: Option<crate::runtime::ComputePipeline>,
     cube_groups: [wgpu::BindGroup; MIP_COUNT as usize],
-    dfg_pipeline: wgpu::ComputePipeline,
+    dfg_pipeline: crate::runtime::ComputePipeline,
     dfg_group: wgpu::BindGroup,
-    samples_pipeline: wgpu::ComputePipeline,
+    samples_pipeline: crate::runtime::ComputePipeline,
     samples_group: wgpu::BindGroup,
     samples: wgpu::Buffer,
     chain: Option<Box<chain::ReflectionChain>>,
@@ -362,7 +362,7 @@ fn pipeline_with_group(
     entry: &str,
     source: crate::shaders::Shader,
     group: &wgpu::BindGroupLayout,
-) -> wgpu::ComputePipeline {
+) -> crate::runtime::ComputePipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(label),
         bind_group_layouts: &[Some(group)],
@@ -465,7 +465,7 @@ fn pipeline(
     entry: &str,
     source: crate::shaders::Shader,
     entries: &[wgpu::BindGroupLayoutEntry],
-) -> wgpu::ComputePipeline {
+) -> crate::runtime::ComputePipeline {
     let group = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(label),
         entries,

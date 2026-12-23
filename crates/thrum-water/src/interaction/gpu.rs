@@ -160,7 +160,7 @@ pub(crate) struct Interaction {
     carriage: Option<wgpu::Buffer>,
     steps: wgpu::Buffer,
     group: wgpu::BindGroup,
-    pipelines: [wgpu::ComputePipeline; 6],
+    pipelines: [thrum_render::runtime::ComputePipeline; 6],
     stride: usize,
     initial_report: Report,
     committed: Option<Frame>,

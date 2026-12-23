@@ -319,16 +319,16 @@ struct CoarseScratch {
 struct CoarseGpu {
     device: wgpu::Device,
     layout: wgpu::BindGroupLayout,
-    select: wgpu::ComputePipeline,
+    select: thrum_render::runtime::ComputePipeline,
     general: Option<SurfPipelines>,
     single_sheet: Option<SurfPipelines>,
 }
 
 struct SurfPipelines {
-    coarse: wgpu::ComputePipeline,
-    fine: wgpu::ComputePipeline,
-    answer: wgpu::ComputePipeline,
-    refine: Option<wgpu::ComputePipeline>,
+    coarse: thrum_render::runtime::ComputePipeline,
+    fine: thrum_render::runtime::ComputePipeline,
+    answer: thrum_render::runtime::ComputePipeline,
+    refine: Option<thrum_render::runtime::ComputePipeline>,
 }
 
 impl CoarseScratch {
@@ -467,7 +467,7 @@ impl QueryWaves {
 
 pub(crate) struct Readback {
     mailbox: QueryMailbox,
-    plain: Option<wgpu::ComputePipeline>,
+    plain: Option<thrum_render::runtime::ComputePipeline>,
     rivers: bool,
     flow: bool,
     flow_pending: bool,

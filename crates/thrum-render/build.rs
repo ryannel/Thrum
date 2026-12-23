@@ -65,6 +65,19 @@ fn emit_sun_cascade_layout(out: &std::path::Path) {
     );
 }
 
+/// Reload engine shaders where the checkout's files are in reach: not in a browser or on a phone.
+fn select_live_shaders() {
+    println!("cargo:rustc-check-cfg=cfg(live_shaders)");
+    if std::env::var_os("CARGO_FEATURE_LIVE_SHADERS").is_some()
+        && matches!(
+            std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+            Ok("macos" | "linux" | "windows")
+        )
+    {
+        println!("cargo:rustc-cfg=live_shaders");
+    }
+}
+
 fn main() {
     // Web's host-side rules probe runs validation, never the Metal renderer.
     println!("cargo:rustc-check-cfg=cfg(native_pinned_metal)");
@@ -75,6 +88,7 @@ fn main() {
     {
         println!("cargo:rustc-cfg=native_pinned_metal");
     }
+    select_live_shaders();
     println!("cargo:rerun-if-changed=src/shader_constants.rs");
     println!("cargo:rerun-if-changed=build.rs");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo output directory"));

@@ -14,7 +14,7 @@ const SAMPLE_BINDING: u32 = 5;
 pub(crate) struct Depth {
     texture: wgpu::Texture,
     view: wgpu::TextureView,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     destination: wgpu::BindGroup,
     #[cfg(not(target_arch = "wasm32"))]
     destination_layout: wgpu::BindGroupLayout,
@@ -68,7 +68,7 @@ impl Depth {
     fn target(
         device: &thrum_render::runtime::DeviceSite,
         [width, height]: [u32; 2],
-        pipeline: wgpu::ComputePipeline,
+        pipeline: thrum_render::runtime::ComputePipeline,
         destination_layout: &wgpu::BindGroupLayout,
     ) -> Self {
         let texture = device.create_texture(&wgpu::TextureDescriptor {

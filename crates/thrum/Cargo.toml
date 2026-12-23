@@ -26,7 +26,7 @@ sound = ["dep:thrum-audio", "thrum-asset?/audio-products"]
 multiplayer = ["dep:thrum-network", "dep:thrum-transport", "dep:sha2", "dep:getrandom", "dep:rustls", "dep:rustls-platform-verifier"]
 # Count pipelines and live GPU objects in `--thrum-costs` records (RENDER-2D's cost account).
 creation-counters = ["play", "thrum-render/creation-counters"]
-dev = ["dep:web-time", "thrum-transport?/conditioner"]
+dev = ["dep:web-time", "thrum-transport?/conditioner", "thrum-app?/live-shaders"]
 ui = ["play", "dep:thrum-ui", "thrum-app/interface", "dep:miniz_oxide"]
 play = ["dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asset-gpu", "dep:thrum-render", "dep:wgpu", "dep:pollster", "dep:image", "dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:web-sys", "dep:web-time"]
 
@@ -82,7 +82,7 @@ web-time = { version = "1.1.0", optional = true }
 thrum-transport = { path = "../thrum-transport" }
 # A local TLS listener for the match-service courier's tests.
 rcgen = "0.14.10"
-thrum-test-support = { path = "../thrum-test-support" }
+thrum-test-support = { path = "../thrum-test-support", features = ["no-gpu"] }
 
 [[test]]
 name = "it"

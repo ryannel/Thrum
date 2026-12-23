@@ -96,7 +96,7 @@ pub(crate) struct Cache {
     coating_nodes: u32,
     work: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     count: u32,
     dispatch_count: u32,
     shore_size: [u32; 2],

@@ -164,11 +164,11 @@ fn forward_layout_entries() -> Vec<wgpu::BindGroupLayoutEntry> {
 
 pub(in crate::draw) struct ImpostorPipelines {
     pub(in crate::draw) sun_draws: Cell<usize>,
-    forward: wgpu::RenderPipeline,
-    secondary: Vec<wgpu::RenderPipeline>,
+    forward: thrum_render::runtime::RenderPipeline,
+    secondary: Vec<thrum_render::runtime::RenderPipeline>,
     /// Whole and dissolving Sun caster pipelines.
-    shadow: Option<[wgpu::RenderPipeline; 2]>,
-    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 2]>>,
+    shadow: Option<[thrum_render::runtime::RenderPipeline; 2]>,
+    secondary_shadow: Vec<Option<[thrum_render::runtime::RenderPipeline; 2]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
 }
@@ -323,7 +323,7 @@ impl ImpostorPipelines {
         device: &thrum_render::runtime::DeviceSite,
         surface: SceneShadowSurface<'_>,
         group: &wgpu::BindGroupLayout,
-    ) -> [wgpu::RenderPipeline; 2] {
+    ) -> [thrum_render::runtime::RenderPipeline; 2] {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("crown impostor Sun caster"),
             bind_group_layouts: &[Some(surface.view_layout), None, Some(group)],

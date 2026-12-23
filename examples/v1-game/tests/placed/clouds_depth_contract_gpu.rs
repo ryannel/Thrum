@@ -539,7 +539,7 @@ fn metal_directed_cloud_keeps_its_far_stop_with_clear_ground_rows() {
 
 struct Occluder {
     position: Arc<AtomicU32>,
-    pipeline: Option<wgpu::RenderPipeline>,
+    pipeline: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 impl SceneContribution for Occluder {

@@ -318,7 +318,7 @@ fn ambient_keeps_the_existing_forward_contributor_targets() {
     };
 
     #[derive(Default)]
-    struct ForwardOnly(Option<wgpu::RenderPipeline>);
+    struct ForwardOnly(Option<thrum_render::runtime::RenderPipeline>);
 
     impl SceneContribution for ForwardOnly {
         fn passes(&self) -> ContributionPasses {

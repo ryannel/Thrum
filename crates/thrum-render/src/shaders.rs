@@ -858,6 +858,17 @@ impl crate::runtime::DeviceSite {
         &self,
         desc: wgpu::ShaderModuleDescriptor<'_>,
     ) -> PipelineInput<wgpu::ShaderModule> {
+        #[cfg(live_shaders)]
+        return crate::live_shaders::module(self, desc);
+        #[cfg(not(live_shaders))]
+        self.create_module(desc)
+    }
+
+    /// Create a shader module from exactly the given text.
+    pub(crate) fn create_module(
+        &self,
+        desc: wgpu::ShaderModuleDescriptor<'_>,
+    ) -> PipelineInput<wgpu::ShaderModule> {
         #[cfg(native_pinned_metal)]
         let preparation = self.metal_preparation();
         #[cfg(native_pinned_metal)]

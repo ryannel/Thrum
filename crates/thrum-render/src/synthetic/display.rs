@@ -98,7 +98,7 @@ pub(crate) const DISPLAY_REFERRED_PASS: &str = PassKey::DisplayReferred.constant
 /// Fixed-exposure display output used when the scene publishes colour only.
 #[derive(Clone)]
 pub(crate) struct DisplayReferredStage {
-    sdr: wgpu::RenderPipeline,
+    sdr: crate::runtime::RenderPipeline,
     edr: Option<edr::EdrTone>,
 }
 
@@ -177,7 +177,7 @@ impl DisplayReferredStage {
 #[derive(Clone)]
 pub(crate) struct SdrToneStage {
     key: PipelineKey,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     pub(super) edr: Option<edr::EdrTone>,
     prepare_draws: bool,
@@ -540,7 +540,7 @@ fn display_pipeline(
     shader: &wgpu::ShaderModule,
     layout: &wgpu::PipelineLayout,
     label: &str,
-) -> wgpu::RenderPipeline {
+) -> crate::runtime::RenderPipeline {
     display_pipeline_entry(device, shader, layout, label, "fragment")
 }
 
@@ -550,7 +550,7 @@ fn display_pipeline_entry(
     layout: &wgpu::PipelineLayout,
     label: &str,
     entry: &str,
-) -> wgpu::RenderPipeline {
+) -> crate::runtime::RenderPipeline {
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),

@@ -35,7 +35,7 @@ pub struct LentDiagnostic {
     lease: ProductLease,
     witness: Arc<Mutex<LentWitness>>,
     device: Option<thrum_render::runtime::DeviceSite>,
-    pipelines: Vec<wgpu::ComputePipeline>,
+    pipelines: Vec<thrum_render::runtime::ComputePipeline>,
     bindings: Vec<Binding>,
     committed: Vec<(u64, u64)>,
     recorded: Vec<(u64, u64)>,

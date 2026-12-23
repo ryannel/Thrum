@@ -176,7 +176,7 @@ pub(crate) fn sdr_view(texture: &wgpu::Texture) -> wgpu::TextureView {
 }
 
 struct FloatStage {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     bindings: SpriteBindings,
     extent: Option<[u32; 2]>,
 }

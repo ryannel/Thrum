@@ -320,11 +320,11 @@ pub(super) const FILTER_SAMPLER_BINDING: u32 = 8;
 
 #[derive(Clone)]
 pub(super) struct ShadowPrepared {
-    pipeline: wgpu::RenderPipeline,
-    pipeline_two_sided: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
+    pipeline_two_sided: crate::runtime::RenderPipeline,
     /// For scenes that select meshes: the member list's layout, and culled
     /// and two-sided pipelines that fetch each instance from it.
-    members: Option<(wgpu::BindGroupLayout, [wgpu::RenderPipeline; 2])>,
+    members: Option<(wgpu::BindGroupLayout, [crate::runtime::RenderPipeline; 2])>,
     cascades: Vec<Cascade>,
     refracted: Option<Cascade>,
     queue: wgpu::Queue,
@@ -691,7 +691,7 @@ impl ShadowPrepared {
 
     fn draw_casters(
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &crate::runtime::RenderPipeline,
         cascade: &Cascade,
         instances: &wgpu::BindGroup,
         casters: &CasterDraws<'_>,

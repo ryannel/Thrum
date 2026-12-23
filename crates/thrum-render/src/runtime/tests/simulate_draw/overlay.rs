@@ -27,7 +27,11 @@ struct Vertex {
 #[derive(Default)]
 struct OverlayDraw {
     graph: EffectGraph,
-    prepared: Option<(EffectDrawTarget, wgpu::RenderPipeline, wgpu::BindGroup)>,
+    prepared: Option<(
+        EffectDrawTarget,
+        crate::runtime::RenderPipeline,
+        wgpu::BindGroup,
+    )>,
 }
 
 impl SceneContribution for OverlayDraw {

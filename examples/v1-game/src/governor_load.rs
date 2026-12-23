@@ -17,7 +17,7 @@ const BYTES: u64 = MAX_AXIS as u64 * MAX_AXIS as u64 * 4;
 pub(crate) struct DebugLoad {
     ticks: Range<u64>,
     rounds: u32,
-    prepared: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    prepared: Option<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
 }
 
 impl DebugLoad {

@@ -469,13 +469,13 @@ pub struct PreparedSynthetic {
     classes: TextureClasses,
     owner: Arc<()>,
     key: PipelineKey,
-    pipeline: wgpu::RenderPipeline,
-    pipeline_two_sided: wgpu::RenderPipeline,
-    dry_pipelines: Option<[wgpu::RenderPipeline; 2]>,
+    pipeline: crate::runtime::RenderPipeline,
+    pipeline_two_sided: crate::runtime::RenderPipeline,
+    dry_pipelines: Option<[crate::runtime::RenderPipeline; 2]>,
     /// Occlusion only: the depth-only twins of `pipeline` and
     /// `pipeline_two_sided`, for the depth prepass.
-    depth_prepass: Option<[wgpu::RenderPipeline; 2]>,
-    ambient_receiver_pipelines: Option<[wgpu::RenderPipeline; 2]>,
+    depth_prepass: Option<[crate::runtime::RenderPipeline; 2]>,
+    ambient_receiver_pipelines: Option<[crate::runtime::RenderPipeline; 2]>,
     /// Camera and Sun caster passes pull vertices and indices from the arena;
     /// it holds the cube (row 0) and its orthographic winding (row 1) over
     /// shared vertices.
@@ -2209,7 +2209,7 @@ pub struct OffscreenTarget {
     day_depth: Option<(wgpu::Texture, wgpu::TextureView)>,
     drawn: [u32; 2],
     #[cfg(feature = "creation-counters")]
-    border_witness: Option<wgpu::RenderPipeline>,
+    border_witness: Option<crate::runtime::RenderPipeline>,
     width: u32,
     height: u32,
     generation: u64,

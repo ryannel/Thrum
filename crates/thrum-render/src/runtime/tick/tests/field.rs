@@ -34,8 +34,8 @@ struct Gpu {
     output: wgpu::Buffer,
     history: [wgpu::BindGroup; 2],
     queries: [wgpu::BindGroup; 2],
-    update: wgpu::ComputePipeline,
-    query: wgpu::ComputePipeline,
+    update: crate::runtime::ComputePipeline,
+    query: crate::runtime::ComputePipeline,
     readbacks: [wgpu::Buffer; READBACKS],
 }
 
@@ -280,7 +280,8 @@ impl Gpu {
         };
         let update = pipeline("step");
         let query = pipeline("query");
-        let group = |pipeline: &wgpu::ComputePipeline, entries: &[(u32, &wgpu::Buffer)]| {
+        let group = |pipeline: &crate::runtime::ComputePipeline,
+                     entries: &[(u32, &wgpu::Buffer)]| {
             let entries: Vec<_> = entries
                 .iter()
                 .map(|&(binding, buffer)| wgpu::BindGroupEntry {

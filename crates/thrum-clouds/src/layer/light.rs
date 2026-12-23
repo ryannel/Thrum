@@ -110,7 +110,7 @@ impl Lighting {
 }
 
 pub(crate) struct Hemisphere {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     groups: u32,
 }

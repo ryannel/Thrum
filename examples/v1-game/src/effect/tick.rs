@@ -64,7 +64,7 @@ pub(super) struct Query {
     params: wgpu::Buffer,
     output: wgpu::Buffer,
     readback: wgpu::Buffer,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     sides: Vec<wgpu::BindGroup>,
     states: Vec<bool>,
     side: usize,

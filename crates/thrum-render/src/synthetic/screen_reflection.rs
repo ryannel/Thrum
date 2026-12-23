@@ -454,7 +454,7 @@ pub(super) fn compose_reflections(
 /// Prepared compute pipeline for keeping the view's last frame colour and depth.
 #[derive(Clone)]
 pub(super) struct Pipelines {
-    copy: wgpu::ComputePipeline,
+    copy: crate::runtime::ComputePipeline,
     layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
 }
 

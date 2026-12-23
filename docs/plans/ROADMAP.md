@@ -57,9 +57,10 @@ check.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
   from memory. Chrome still takes the slower path. The first `thrum check` on a revision builds the engine a second time.
-- **An engine shader:** 34,000 lines of WGSL are compiled into the binary, so a change to the engine's own look needs a
-  rebuild and a restart. Edit one with a scene running and see it in under 1 s; an error names its line and keeps the last
-  picture.
+- **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
+  builds, an error names its line and the last picture stays
+  ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
+  clouds, still take 1.3 s, nearly all of it in Apple's compiler.
 - **An engine change:** `./dev quick` formats, lints and tests what an edit can reach. Bring it under a minute after a
   renderer edit on a busy Mac.
 

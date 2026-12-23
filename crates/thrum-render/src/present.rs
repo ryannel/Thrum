@@ -83,7 +83,7 @@ pub(crate) struct PresentationBinding {
 /// Pipeline and bindings for the surface pass in the host graph.
 pub(crate) struct SurfacePresenter {
     device: wgpu::Device,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     generation: u64,
     extent_limit: u32,
@@ -94,7 +94,7 @@ pub(crate) struct SurfacePresenter {
 
 pub(crate) struct PresenterInputs {
     device: wgpu::Device,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     generation: u64,
     extent_limit: u32,

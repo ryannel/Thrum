@@ -19,6 +19,9 @@ pinned-metal = ["dep:wgpu-core", "dep:wgpu-hal"]
 # after-readiness pipeline guard (`runtime::FrameHost::creation_report`).
 creation-counters = ["wgpu/counters", "dep:profiling"]
 test-support = []
+# Reload the engine's shader files in a running program (`live_shaders`). `./dev scene` and a game's
+# development build select it. Nothing that ships does.
+live-shaders = []
 
 [dependencies]
 thrum-asset = { version = "=0.1.0", path = "../thrum-asset" }

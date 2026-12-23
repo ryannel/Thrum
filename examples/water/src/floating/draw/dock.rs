@@ -14,8 +14,8 @@ use wgpu::util::DeviceExt;
 const MAX_DYNAMIC: usize = 3 * 2 * 2 * 24 * 6;
 
 struct Prepared {
-    pipeline: wgpu::RenderPipeline,
-    shadow: Option<wgpu::RenderPipeline>,
+    pipeline: thrum_render::runtime::RenderPipeline,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<super::secondary::View>,
     mesh: wgpu::Buffer,
     streams: wgpu::Buffer,

@@ -48,7 +48,7 @@ fn shader_source() -> String {
 }
 
 struct Dispatch {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     groups: [u32; 3],
 }

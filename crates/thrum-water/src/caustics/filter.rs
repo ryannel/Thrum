@@ -22,9 +22,9 @@ pub(super) struct Filter {
     pub(super) texture: wgpu::Texture,
     scratch: wgpu::Texture,
     mean: Mean,
-    horizontal: wgpu::ComputePipeline,
-    vertical: wgpu::ComputePipeline,
-    reduce: wgpu::ComputePipeline,
+    horizontal: thrum_render::runtime::ComputePipeline,
+    vertical: thrum_render::runtime::ComputePipeline,
+    reduce: thrum_render::runtime::ComputePipeline,
     bindings: Vec<wgpu::BindGroup>,
 }
 

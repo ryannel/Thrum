@@ -37,6 +37,8 @@ mod ios_gesture;
 #[cfg(any(target_os = "ios", test))]
 mod ios_lease;
 
+#[cfg(live_shaders)]
+mod engine_shaders;
 pub mod frame;
 mod game;
 #[cfg(all(feature = "gamepad", target_os = "macos"))]

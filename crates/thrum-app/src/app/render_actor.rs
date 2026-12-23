@@ -352,6 +352,12 @@ impl<G: Game> Actor<G> {
         );
         let mut backing = None;
         reply.outcome = match job {
+            // The ordinary recovery then makes everything again from the saved shaders.
+            #[cfg(live_shaders)]
+            RenderJob::Frame(_) if thrum_render::live_shaders::take_remake() => {
+                self.gpu.device.destroy();
+                RenderOutcome::DeviceLost
+            }
             RenderJob::Frame(request) => {
                 let (arrived, admission) =
                     admission.expect("frame request opened its refresh account");

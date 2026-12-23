@@ -4,14 +4,6 @@ use super::{
 };
 use crate::{abi, error::RenderError};
 
-impl Tables {
-    /// One material and no mesh to choose.
-    pub(in crate::synthetic) const ONE: Self = Self {
-        materials: 1,
-        meshes: 0,
-    };
-}
-
 impl super::InstanceUpload {
     /// Physical row order and its packed rows, for layout witnesses.
     pub(in crate::synthetic) fn physical_rows(&self) -> (&[u32], &[u8]) {

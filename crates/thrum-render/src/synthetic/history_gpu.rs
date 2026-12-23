@@ -19,7 +19,7 @@ pub(super) struct TransformHistory {
     read_groups: [wgpu::BindGroup; 2],
     write_groups: [wgpu::BindGroup; 2],
     serial_buffer: wgpu::Buffer,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     read_side: usize,
     next_serial: u64,
     submitted_serial: u64,

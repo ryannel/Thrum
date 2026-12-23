@@ -13,7 +13,7 @@ mod witness {
     };
 
     #[derive(Default)]
-    pub(crate) struct Probe(Option<wgpu::RenderPipeline>);
+    pub(crate) struct Probe(Option<thrum_render::runtime::RenderPipeline>);
 
     fn pass() -> AfterOpaquePass {
         AfterOpaquePass {

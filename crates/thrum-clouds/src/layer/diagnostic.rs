@@ -3,7 +3,7 @@ use super::Layer;
 use thrum_render::binding;
 
 pub(crate) struct Probe {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     pub(crate) output: wgpu::Buffer,
 }

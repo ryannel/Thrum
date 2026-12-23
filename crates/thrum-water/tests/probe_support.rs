@@ -19,7 +19,7 @@ pub(crate) fn probe(
 pub(crate) struct Probe {
     output: wgpu::Buffer,
     group: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     workgroups: u32,
 }
 

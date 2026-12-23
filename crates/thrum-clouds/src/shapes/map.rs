@@ -13,7 +13,7 @@ struct MapParams {
 pub(crate) struct ShapeMap {
     pub(crate) texture: wgpu::Texture,
     pub(crate) params: wgpu::Buffer,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     uploaded: MapParams,
     upload_bytes: usize,

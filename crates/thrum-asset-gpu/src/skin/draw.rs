@@ -51,7 +51,7 @@ struct PaletteJoint {
 
 struct ComputeSkin {
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
 }
 
 impl ComputeSkin {
@@ -93,12 +93,12 @@ pub(crate) struct Pipelines {
     compute: Option<ComputeSkin>,
     far: Option<far::Far>,
     layout: wgpu::BindGroupLayout,
-    main: wgpu::RenderPipeline,
-    dry: Option<wgpu::RenderPipeline>,
-    receiver: Option<wgpu::RenderPipeline>,
-    secondary: Vec<wgpu::RenderPipeline>,
-    shadow: Option<wgpu::RenderPipeline>,
-    secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
+    main: thrum_render::runtime::RenderPipeline,
+    dry: Option<thrum_render::runtime::RenderPipeline>,
+    receiver: Option<thrum_render::runtime::RenderPipeline>,
+    secondary: Vec<thrum_render::runtime::RenderPipeline>,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    secondary_shadow: Vec<Option<thrum_render::runtime::RenderPipeline>>,
     /// Built only when the configuration places a skin that wears its own materials.
     models: Option<Box<ModelPipelines>>,
 }
@@ -107,7 +107,7 @@ pub(crate) struct Pipelines {
 /// each finish of a model's own materials.
 #[derive(Clone, Copy)]
 struct SkinPass<'a> {
-    named: &'a wgpu::RenderPipeline,
+    named: &'a thrum_render::runtime::RenderPipeline,
     model: Option<ModelPass<'a>>,
 }
 
@@ -634,7 +634,7 @@ fn forward(
     target: &crate::material::MeshSurface,
     source: &str,
     fragment_entry: &str,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let source = format!("{source}\n{}", vertex_source(source, textured, preskinned));
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(LABEL),
@@ -670,7 +670,7 @@ fn caster(
     surface: &SceneShadowSurface<'_>,
     textured: bool,
     preskinned: bool,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(LABEL),
         bind_group_layouts: &[Some(surface.view_layout), Some(palette)],

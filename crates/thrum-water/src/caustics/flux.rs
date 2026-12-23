@@ -20,9 +20,9 @@ const _: () = assert!((SIDE + 8 * BORDER_CELLS).pow(2) <= u32::MAX / 4096);
 
 pub(super) struct Flux {
     energy: wgpu::Buffer,
-    clear: wgpu::ComputePipeline,
-    scatter: wgpu::ComputePipeline,
-    read: wgpu::RenderPipeline,
+    clear: thrum_render::runtime::ComputePipeline,
+    scatter: thrum_render::runtime::ComputePipeline,
+    read: thrum_render::runtime::RenderPipeline,
     compute: wgpu::BindGroup,
     render: wgpu::BindGroup,
 }
@@ -169,7 +169,10 @@ impl Flux {
     }
 }
 
-fn reader(device: &DeviceSite, energy: &wgpu::Buffer) -> (wgpu::BindGroup, wgpu::RenderPipeline) {
+fn reader(
+    device: &DeviceSite,
+    energy: &wgpu::Buffer,
+) -> (wgpu::BindGroup, thrum_render::runtime::RenderPipeline) {
     let inputs = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some(NAME),
         entries: &[binding::storage(
