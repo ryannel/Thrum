@@ -8,7 +8,7 @@
 
 Four preallocated pages form the G1 pool. The latest and immediately previous page remain leased internally; external `Arc` leases can retain older endpoints. A page is reused only when unleased. Its columns refresh from the authoritative change ticks since that page's previous source tick; a dead-slot scan clears stale membership. Fresh pages initialize from the whole world. This avoids copying every static component on every tick, while each published page remains a complete endpoint. The ring's reserved payload/owner count is reported for memory diagnosis; it is not a hard memory cap. G2 qualifies a longer, configurable history for prediction and restore.
 
-Seeding is sealed as a tick-zero baseline before the first mutation. A first `step` seals it if the caller has not requested it. After command validation, a tick reserves its next page before changing committed components. If every page is held, `PublicationBusy` refuses the tick; the fixed clock retains the due update. The game host checks availability before admitting its local input sequence. Failed simulation leaves the committed endpoint intact. No consumer can mutate a sealed page.
+Seeding is sealed as a tick-zero baseline before the first mutation. A first `step` seals it if the caller has not requested it. After command validation, a tick reserves its next page before changing committed components. If every page is held, the tick still commits, that page is skipped and counted, and its changes go into the next one. Failed simulation leaves the committed endpoint intact. No consumer can mutate a sealed page.
 
 ## Consumers
 

@@ -38,7 +38,7 @@ PUFF_RESOURCES = {
     'cloud weather volume', 'cloud weather volume fill inputs', 'cloud weather volume view',
 }
 FIRST_FRAME_ESTIMATES = (
-    'CLOUDS DESIGN: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms, '
+    'Estimates from November 2026: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms, '
     'resolve 0.1–0.2 ms, compose 0.2–0.4 ms, total 47 MiB. Trace is measured.'
 )
 DECK_PRESETS = ('fair', 'broken', 'overcast')
@@ -1955,7 +1955,7 @@ def main(argv=None):
                   'load': {'before': before, 'after': os.getloadavg()},
                   'machine': platform.platform(), 'build': 'release, capture off, named GPU passes',
                   'runs': rows, 'disposition_origin': DISPOSITION_ORIGIN_BUILDER,
-                  'estimates': 'CLOUDS DESIGN cost account: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms; profiles and resource bytes recorded separately.'}
+                  'estimates': 'Estimates from November 2026: weather <0.1 ms, Sun 0.1–0.2 ms, ground <0.05 ms; profiles and resource bytes recorded separately.'}
         if args.scene in ('first-frame', 'low-sun', 'placed'):
             record['estimates'] = FIRST_FRAME_ESTIMATES
         if args.scene == 'shade':

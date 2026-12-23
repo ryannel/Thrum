@@ -76,7 +76,7 @@ pub(super) fn base(coarse_levels: bool) -> Result<QualitySettings, Error> {
         )
     });
     // The refresh age trades the fill's steady cost against how long light
-    // may lag a sky that changes without a new key; a governor step.
+    // may lag a sky that changes without a new key. The governor leaves it alone.
     let local_light_age = coarse_levels.then(|| {
         knob(
             LOCAL_LIGHT_AGE,

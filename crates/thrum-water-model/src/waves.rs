@@ -119,7 +119,7 @@ pub struct Limited {
     pub swash_depth: f64,
 }
 
-/// Saturated significant-height cap, applied longest first to each layer.
+/// Saturated significant-height cap, applied to each layer alone: together they may pass it.
 /// Variances and row gains are nonnegative physical inputs from the wave field.
 pub fn limit(row: Row, depth: f64, variances: [f64; 4], profile: Profile) -> Limited {
     let variance: f64 = (0..4).map(|i| variances[i] * row.gains[i].powi(2)).sum();

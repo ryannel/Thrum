@@ -14,6 +14,4 @@ mod playout_position;
 mod reliable_delivery;
 mod results;
 mod roster;
-mod state_ack;
-mod state_delta;
 mod untrusted;

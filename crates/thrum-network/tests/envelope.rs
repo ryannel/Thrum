@@ -17,18 +17,18 @@ fn header(kind: Kind) -> Header {
 fn exact_golden_header_and_borrowed_payload() {
     let payload = [0x91, 0xa2, 0xb3];
     let mut encoded = [0u8; 67];
-    let size = envelope::encode(header(Kind::StateGroup), &payload, &mut encoded)
+    let size = envelope::encode(header(Kind::InputBatch), &payload, &mut encoded)
         .expect("test operation should succeed");
     assert_eq!(size, 67);
     let expected = [
-        b'E', b'N', b'G', b'1', 1, 0, 10, 0, 3, 0, 0, 0, 0, 0, 0, 0, b'0', b'1', b'2', b'3', b'4',
+        b'E', b'N', b'G', b'1', 1, 0, 9, 0, 3, 0, 0, 0, 0, 0, 0, 0, b'0', b'1', b'2', b'3', b'4',
         b'5', b'6', b'7', b'8', b'9', b'a', b'b', b'c', b'd', b'e', b'f', 1, 2, 3, 4, 5, 6, 7, 8,
         0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27,
         0x28, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38, 0x91, 0xa2, 0xb3,
     ];
     assert_eq!(encoded, expected);
     let decoded = envelope::decode(&encoded).expect("test operation should succeed");
-    assert_eq!(decoded.header, header(Kind::StateGroup));
+    assert_eq!(decoded.header, header(Kind::InputBatch));
     assert_eq!(decoded.payload, payload);
     assert_eq!(decoded.payload.as_ptr(), encoded[64..].as_ptr());
 }
@@ -45,6 +45,7 @@ fn malformed_header_and_length_refuse() {
         (0, b'X', EnvelopeError::Magic),
         (4, 2, EnvelopeError::Version),
         (6, 0, EnvelopeError::ReservedKind),
+        (6, 10, EnvelopeError::ReservedKind),
         (6, 19, EnvelopeError::ReservedKind),
         (7, 1, EnvelopeError::ReservedField),
         (12, 1, EnvelopeError::ReservedField),
@@ -54,7 +55,7 @@ fn malformed_header_and_length_refuse() {
         invalid[offset] = value;
         assert!(matches!(envelope::decode(&invalid), Err(error) if error == expected));
     }
-    for ordinal in 2..=13 {
+    for ordinal in [2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13] {
         let mut recognized = bytes;
         recognized[6] = ordinal;
         assert_eq!(

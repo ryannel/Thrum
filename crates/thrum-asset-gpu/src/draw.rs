@@ -488,7 +488,7 @@ fn bound_stitches(
 /// Model matrix and history flag of one placement.
 pub(crate) const INSTANCE_BYTES: u64 = size_of::<crate::records::Instance>() as u64;
 
-/// The ABI revision 2 material record (80 bytes) of one placement: its base factor times the
+/// The ABI revision 2 material record of one placement: its base factor times the
 /// cooked base-colour texture, its roughness and metalness, no emission, and its material
 /// occlusion.
 fn material_record(placement: &MeshPlacement) -> crate::records::Material {

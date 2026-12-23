@@ -359,7 +359,5 @@ One tick, in the order it happens:
 - `thrum-dynamics3d` has no joints, and nothing hands a skeleton to physics. `thrum-animation/src/ragdoll.rs` only maps
   a pose to shapes and back. Keep one writer when that is built: change it at a tick boundary.
 - Baked light can be made and checked, and no renderer reads it yet.
-- `thrum-network` still holds state deltas and their acknowledgements (`state_delta.rs`, `state_ack.rs`). No session
-  uses them.
 - The same digest on every device is promised for rules in the exact profile only. Pictures, sound and GPU water may
   differ between devices.

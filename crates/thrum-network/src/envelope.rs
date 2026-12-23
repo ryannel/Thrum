@@ -8,7 +8,7 @@ pub const MAX_MESSAGE_BYTES: usize = 64 * 1024;
 const MAGIC: [u8; 4] = *b"ENG1";
 const MAJOR: u16 = 1;
 
-/// First-version message kinds; all other ordinals are reserved.
+/// First-version message kinds; all other ordinals are reserved, 10 and 14 among them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Kind {
@@ -30,16 +30,12 @@ pub enum Kind {
     BaselineAck = 8,
     /// Bounded player command records.
     InputBatch = 9,
-    /// One atomic live state publication.
-    StateGroup = 10,
     /// Clock sample and optional application acknowledgement.
     Clock = 11,
     /// Explicit session teardown.
     Close = 12,
     /// Staging acknowledgement for one baseline chunk.
     BaselineChunkAck = 13,
-    /// Selective acknowledgement for one admitted state image.
-    StateAck = 14,
     /// Committed deterministic sets and input margin.
     AdmittedSets = 15,
     /// Ordered deterministic action.
@@ -64,11 +60,9 @@ impl TryFrom<u8> for Kind {
             7 => Self::BaselineEnd,
             8 => Self::BaselineAck,
             9 => Self::InputBatch,
-            10 => Self::StateGroup,
             11 => Self::Clock,
             12 => Self::Close,
             13 => Self::BaselineChunkAck,
-            14 => Self::StateAck,
             15 => Self::AdmittedSets,
             16 => Self::Command,
             17 => Self::MatchEnded,

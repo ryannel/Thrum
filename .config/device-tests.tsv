@@ -1733,12 +1733,6 @@ thrum-network::it	results::each_authored_input_resolves_and_each_ack_releases_it
 thrum-network::it	roster::heroes_respond_to_the_same_four_roster_events_on_authority_and_replicas	cpu	workspace	crates/thrum-network/tests/roster.rs
 thrum-network::it	roster::oversized_world_images_are_bounded_while_writing_and_close_the_join	cpu	workspace	crates/thrum-network/tests/roster.rs
 thrum-network::it	roster::a_returning_token_takes_its_seat_from_a_link_the_host_still_sees_open	cpu	workspace	crates/thrum-network/tests/roster.rs
-thrum-network::it	state_ack::independent_little_endian_ack_bytes	cpu	workspace	crates/thrum-network/tests/state_ack.rs
-thrum-network::it	state_ack::truncated_extended_and_zero_identity_refuse	cpu	workspace	crates/thrum-network/tests/state_ack.rs
-thrum-network::it	state_delta::full_image_rebuilds_membership_from_checked_bytes	cpu	workspace	crates/thrum-network/tests/state_delta.rs
-thrum-network::it	state_delta::golden_mask_bits_and_canonical_actor_differences	cpu	workspace	crates/thrum-network/tests/state_delta.rs
-thrum-network::it	state_delta::malformed_or_stale_bytes_never_change_the_base_image	cpu	workspace	crates/thrum-network/tests/state_delta.rs
-thrum-network::it	state_delta::noncanonical_records_and_out_of_range_fields_refuse	cpu	workspace	crates/thrum-network/tests/state_delta.rs
 thrum-network::it	untrusted::an_invalid_complete_image_leaves_the_replica_world_untouched_and_requests_repair	cpu	workspace	crates/thrum-network/tests/untrusted.rs
 thrum-network::it	untrusted::elapsed_host_time_earns_input_credit_even_when_the_world_has_not_stepped	cpu	workspace	crates/thrum-network/tests/untrusted.rs
 thrum-network::it	untrusted::every_session_decoder_handles_full_frames_all_cuts_bad_lengths_and_random_bytes	cpu	workspace	crates/thrum-network/tests/untrusted.rs
