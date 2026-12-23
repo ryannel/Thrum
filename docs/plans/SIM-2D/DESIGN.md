@@ -1,6 +1,6 @@
 # SIM-2D: a crowd of thousands that steps the same on every device
 
-13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C01, C02, C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
 [the G2 decision](../../design/decisions/G2-GENERIC-SIMULATION.md) and
 [the input wire](../../design/decisions/A5-INPUT-WIRE.md) govern.

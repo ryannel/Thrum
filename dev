@@ -1,20 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-# Builders and leased scheduled checks use separate dependency caches through a target link. See CONTRIBUTING.md, "Module build cache".
-if [[ "${1:-}" == build-cache ]]; then
-  shift
-  exec "${THRUM_PYTHON:-python3}" scripts/module_build_cache.py "${@:-attach}"
-fi
-"${THRUM_PYTHON:-python3}" scripts/module_build_cache.py dev-start
-if [[ "$#" == 1 && ( "$1" == check || "$1" == check-all ) && "$(uname -s)" == Darwin ]]; then
-  if ! "${THRUM_PYTHON:-python3}" scripts/verification_admission.py --owns; then
-    exec "${THRUM_PYTHON:-python3}" scripts/verification_admission.py "$@"
-  fi
-fi
-if [[ "$#" == 1 && "$1" == check && "${THRUM_MERGE_VERIFY:-}" == 1 && "$(uname -s)" == Darwin ]]; then
-  exec "${THRUM_PYTHON:-python3}" scripts/merge_verify.py
-fi
+"${THRUM_PYTHON:-python3}" scripts/incremental_bound.py
 # Disposable scheduled checkouts keep only dependency artifacts between tips.
 # Bound competing compilers and omit symbols, preserving assertions and overflow checks.
 case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
@@ -28,29 +15,39 @@ esac
 # Use rustup explicitly: some machines put a standalone Cargo ahead of its shims.
 thrum_rustc="$(rustup which --toolchain stable rustc)"
 export PATH="$(dirname -- "$thrum_rustc"):$PATH"
-# Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second
-# time. Builds are incremental here (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48), and
-# only here, because `dev-start` above bounds the space that takes.
+# `cargo` and `quick` build incrementally (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48). Only they
+# do, because the line above bounds the space that takes. This name for the setting wins over a machine's own
+# configuration; CARGO_INCREMENTAL=1 would make sccache refuse to run.
+case "${1:-}" in
+  cargo|quick)
+    unset CARGO_INCREMENTAL
+    export CARGO_BUILD_INCREMENTAL=true
+    ;;
+esac
+# Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second time.
 if [[ "${1:-}" == cargo ]]; then
   shift
-  unset CARGO_INCREMENTAL
-  exec cargo --config build.incremental=true "$@"
+  exec cargo "$@"
 fi
 # Keep machine-wide Cargo wrappers opt-in for this reproducible launcher.
 # An explicitly supplied RUSTC_WRAPPER still takes precedence.
 export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
-# Verification must not reuse rustc's incremental query cache: the pinned compiler can
-# ICE with unstable trait-obligation fingerprints after a checkout changes revision.
-if [[ "${1:-}" == check || "${1:-}" == check-all || "${1:-}" == gpu-tests ]]; then
-  export CARGO_INCREMENTAL=0
-fi
-if [[ "${1:-}" == gpu-tests && "$(uname -s)" == Darwin ]]; then
-  unset THRUM_FORBID_GPU
-  export THRUM_REQUIRE_GPU=1
-elif [[ "${1:-}" == check || "${1:-}" == check-all ]]; then
-  unset THRUM_REQUIRE_GPU
-  export THRUM_FORBID_GPU=1
-fi
+# The checks that judge a commit must not reuse rustc's incremental query cache: the pinned compiler
+# can ICE with unstable trait-obligation fingerprints after a checkout changes revision.
+case "${1:-}" in
+  check|check-all|gpu-tests|long-tests|slow) export CARGO_INCREMENTAL=0 ;;
+esac
+# A CPU command refuses a GPU, so a test that opens one without being listed fails.
+case "${1:-}" in
+  quick|check|check-all)
+    unset THRUM_REQUIRE_GPU
+    export THRUM_FORBID_GPU=1
+    ;;
+  gpu-tests|long-tests|slow)
+    unset THRUM_FORBID_GPU
+    if [[ "$(uname -s)" == Darwin ]]; then export THRUM_REQUIRE_GPU=1; fi
+    ;;
+esac
 # A creator's new scene package is not in the committed lockfile yet, and the xtask runner below
 # needs a current lockfile. Resolve the scene from Cargo's metadata first, then add it offline
 # (no registry changes) only if it resolves.

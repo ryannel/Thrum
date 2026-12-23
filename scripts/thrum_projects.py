@@ -1,9 +1,7 @@
 """Where Thrum's folders outside the checkout sit: one `thrum-projects` folder beside the main checkout.
 
-The games repository (`thrum-games`) and the local evidence store (`thrum-evidence-store`) sit in it.
-The main checkout is found from Git's common directory, so every worktree finds the same folder. The
-old places directly beside the main checkout are not a fallback. `THRUM_GAMES` and
-`THRUM_EVIDENCE_STORE` override in the scripts that read them.
+The games repository (`thrum-games`) sits in it. The main checkout is found from Git's common
+directory, so every worktree finds the same folder. `THRUM_GAMES` overrides it where it is read.
 """
 from pathlib import Path
 import subprocess

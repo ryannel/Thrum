@@ -1,5 +1,5 @@
 //! The Windows workspace type-check `./dev check` runs on macOS, and the stand-in C and C++
-//! toolchain it shares with `scripts/check_cross_target.sh` (GATE-TIME WP49).
+//! toolchain it shares with `scripts/check_cross_target.sh`.
 //!
 //! The workspace's C and C++ build scripts cannot cross-compile from a Mac, so `cc` gets a
 //! compiler and an archiver that write empty outputs, and `bindgen` gets the SDK's libc++ headers

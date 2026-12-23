@@ -1,6 +1,6 @@
 # DYNAMICS-3D: rigid bodies in 3D that step the same on every device
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 the brief, whose labels H2 to H30
 the work packages carry. C01, C02, C03, C09, C10 and C13 in [CONTRACTS](../../design/CONTRACTS.md),

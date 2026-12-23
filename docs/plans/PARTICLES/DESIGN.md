@@ -1,6 +1,6 @@
 # Particles: short-lived things thrown into the air
 
-12 December 2026. [done-when file](DONE.json) ·
+12 December 2026.
 [module list](../ARCHITECTURE.md#track-11-water-to-the-bar-of-grand-theft-auto-vi) ·
 [its first user, thrown water](../WATERS/DESIGN.md#whitewater).
 C02, C04, C06, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md),

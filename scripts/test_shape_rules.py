@@ -1,4 +1,4 @@
-"""Violating and corrected fixtures for every registered M1 text rule."""
+"""Violating and corrected fixtures for every shape rule."""
 import contextlib
 import io
 import json
@@ -10,9 +10,6 @@ import unittest
 import shape_matchers
 import shape_rules as shapes
 
-
-# The real tools/xtask/src/main.rs always defines the suites ./dev check excludes.
-XTASK_EXCLUSIONS = "const EXCLUDED_SCRIPT_SUITES: &[(&str, &str)] = &[];\n"
 
 class Fixture(unittest.TestCase):
     def setUp(self):
@@ -32,106 +29,47 @@ class Fixture(unittest.TestCase):
 
     def pair(self, rule, bad, good, path="crates/engine/src/lib.rs"):
         self.write(path, bad)
-        with contextlib.redirect_stdout(io.StringIO()):
-            errors = shapes.check(self.root, rule, [path])
+        errors = self.found(rule, path)
         self.assertTrue(errors, (rule, bad))
         self.assertIn(f"{path}:1: {rule}:", "\n".join(errors))
         self.assertIn("patterns.md#", "\n".join(errors))
         self.write(path, good)
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(shapes.check(self.root, rule, [path]), [])
+        self.assertEqual(self.found(rule, path), [])
 
-    def test_sdk_setup_follows_nextest_packages_and_unions_without_selecting_unknown_filters(self):
-        inventory = shapes.device_tests
-        self.write(inventory.INVENTORY, "".join(
-            f"{binary}\t{name}\t{kind}\t{variant}\tx.rs\n" for binary, name, kind, variant in [
-                ("cli", "other", "cpu", "workspace"),
-                ("cli::it", "dev_reads::one", "cpu", "workspace"),
-                ("cli::it", "dev_messages::two", "cpu", "workspace"),
-                ("cli::it", "code::match", "cpu", "workspace"),
-                ("cli::it", "code::more", "cpu", "workspace"),
-                ("cli::it", "dev_cost::three", "device", "workspace"),
-                ("cli::it", "dev_cost::four", "cpu", "ignored:workspace"),
-                ("engine", "dev_reads::one", "cpu", "workspace"),
-            ]))
-        self.write(".config/nextest.toml", """
-[[profile.default.scripts]]
-filter = 'package(cli) & (test(/^dev_(reads|cost)::/)|test(/^code::match$/))'
-setup = 'sdk-dev-fixtures'
-[[profile.default.scripts]]
-filter = 'package(cli) & test(/^other$/)'
-setup = 'sdk-match-dev-fixture'
-[[profile.default.scripts]]
-filter = 'package(engine) & test(/^dev/)'
-setup = 'unrelated'
-[[profile.default.scripts]]
-filter = 'package(cli) & !test(/^dev/)'
-setup = 'sdk-match-dev-fixture'
-""")
-        with contextlib.redirect_stderr(io.StringIO()) as warning:
-            self.assertEqual(inventory.sdk_fixtures(self.root),
-                             ["cli other", "cli::it code::match", "cli::it dev_reads::one"])
-        self.assertIn("Keeping unfamiliar SDK setup in merge", warning.getvalue())
+    def found(self, rule, path):
+        """What `./dev quick` says of one rule in one file whose baseline allows no site."""
+        self.write(shapes.BASELINE, '{"rules": {}}')
+        return [error for error in shapes.check_files(self.root, [path]) if f": {rule}: " in error]
 
-    def test_device_inventory_uses_case_and_variant_not_binary_names(self):
-        inventory = shapes.device_tests
-        source = "crates/engine/tests/it.rs"
-        self.write(source, """#[test]
+    def test_device_rows_name_tests_that_exist_in_builds_that_exist(self):
+        self.write("crates/engine/tests/it.rs", """#[test]
 fn publication() { open_device(); }
-#[test]
-fn parse_gpu_layout() { parse(); }
 #[cfg_attr(feature = "trace", test)]
 fn measure() { open_device(); }
-#[cfg(any(feature = "trace", test))]
 pub fn open_device() {}
 """)
         self.write(".config/long-tests.txt", "engine features=trace it\n")
-        self.write(inventory.PATHS, "# none\n")
-        first = f"engine::it\tpublication\tdevice\tworkspace, feature:engine:trace\t{source}\n"
-        second = f"engine::it\tparse_gpu_layout\tcpu\tworkspace, feature:engine:trace\t{source}\n"
-        third = f"engine::it\tmeasure\tdevice\tfeature:engine:trace\t{source}\n"
-        self.write(inventory.INVENTORY, first + second + third)
-        entries = inventory.load(self.root)
-        suites = {(variant, "engine::it", name)
-                  for variant, names in [("workspace", ["publication", "parse_gpu_layout"]),
-                                         ("feature:engine:trace", ["publication", "parse_gpu_layout", "measure"])]
-                  for name in names}
-        self.assertEqual(inventory.compare(entries, suites), [])
-        self.assertEqual(inventory.select(entries, "workspace", device=True), {("engine::it", "publication")})
-        self.assertEqual(inventory.select(entries, "workspace", device=False), {("engine::it", "parse_gpu_layout")})
-        self.assertEqual(inventory.select(entries, "feature:engine:trace", device=True),
-                         {("engine::it", "publication"), ("engine::it", "measure")})
-        self.assertEqual(len(self.sites(inventory.RULE)), 2)  # Publication appears in two builds.
+        good = "engine::it\tpublication\tworkspace, feature:engine:trace\nengine::it\tmeasure\tfeature:engine:trace\n"
+        self.write(shapes.device_tests.INVENTORY, good)
+        self.assertEqual(self.sites("refused"), [])
+        for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: remove the line"),
+                         ("engine::it\tpublication\tworkspace", "is listed twice"),
+                         ("engine\tmeasure\tfeature:engine:gone", "no build is named feature:engine:gone"),
+                         ("engine::it\tparse\tcpu\tworkspace\ttests/it.rs", "a CPU test needs no row")):
+            with self.subTest(row=row):
+                self.write(shapes.device_tests.INVENTORY, good + row + "\n")
+                refused = self.sites("refused")
+                self.assertEqual([(path, line) for path, line, *_ in refused], [(shapes.device_tests.INVENTORY, 3)])
+                self.assertIn(why, refused[0][3])
 
-        self.write(inventory.INVENTORY, first + second)
-        self.assertEqual(inventory.compare(inventory.load(self.root), suites),
-                         ["missing classification: feature:engine:trace engine::it measure"])
-        self.assertIn("missing classification for measure", "\n".join(shapes.check(self.root)))
-        self.write(inventory.INVENTORY, first + second + third.replace("measure", "removed"))
-        self.assertEqual(inventory.compare(inventory.load(self.root), suites),
-                         ["missing classification: feature:engine:trace engine::it measure",
-                          "stale classification: feature:engine:trace engine::it removed"])
-        self.assertIn("stale test anchor", "\n".join(shapes.check(self.root)))
-        self.write(inventory.INVENTORY, first + first + second + third)
-        with self.assertRaisesRegex(ValueError, "ambiguous classification"):
-            inventory.load(self.root)
-
-    def test_device_discovery_preserves_ignored_cases_but_selects_only_long_ones_for_release(self):
-        inventory = shapes.device_tests
-        raw = {"rust-suites": {"engine::it": {"status": "listed", "testcases": {
-            "layout": {"ignored": False},
-            "samples": {"ignored": True},
-        }}}}
-        self.assertEqual(list(inventory.nextest_cases(raw, "workspace", None, None)),
-                         [("workspace", "engine::it", "layout"), ("ignored:workspace", "engine::it", "samples")])
-        variant = "long:engine:it:release"
-        self.assertEqual(list(inventory.nextest_cases(raw, variant, True, None)),
-                         [(variant, "engine::it", "samples")])
-        self.assertEqual(list(inventory.nextest_cases(raw, "draw-probe", None, {"layout"})),
-                         [("draw-probe", "engine::it", "layout")])
-        raw["rust-suites"]["engine::it"]["status"] = "skipped"
-        with self.assertRaisesRegex(ValueError, "was not listed"):
-            list(inventory.nextest_cases(raw, "workspace", None, None))
+    def test_tidy_drops_the_rows_of_cpu_tests(self):
+        older = ("engine::it\tparse\tcpu\tworkspace\tcrates/engine/tests/it.rs\n"
+                 "engine::it\tpublication\tdevice\tworkspace\tcrates/engine/tests/it.rs\n"
+                 "engine::it\tcapture\tdevice\ttarget:script/cost.py\tcrates/engine/tests/it.rs\n"
+                 "engine\topen\tworkspace\n"
+                 "engine::it\tpublication\tfeature:engine:trace\n")
+        rows = [line for line in shapes.device_tests.tidied(older).splitlines() if not line.startswith("#")]
+        self.assertEqual(rows, ["engine\topen\tworkspace", "engine::it\tpublication\tworkspace, feature:engine:trace"])
 
     def test_string_errors(self):
         self.pair("string-errors", "pub async fn load() -> Result<\n Vec<(u8, u8)>, String\n> { todo!() }",
@@ -262,18 +200,6 @@ test_role="fixtures"
         self.write("crates/thrum-render/src/capabilities/recipe.rs", 'fn device() { instance.request_device(&options); }')
         self.assertEqual(self.sites("device-request"), [])
 
-    def test_device_request_checks_explicit_benchmark_modules(self):
-        bench = "crates/engine/benches"
-        self.write(f"{bench}/route.rs", '#[path = "../tests/support/route.rs"] mod route;')
-        self.write("crates/engine/tests/support/route.rs", '#[path = "device.rs"] mod device;')
-        self.write("crates/engine/tests/support/device.rs", 'fn open() { adapter.request_device(&options); }')
-        self.write("crates/engine/tests/unrelated.rs", 'fn test() { adapter.request_device(&options); }')
-        errors = shapes.check(self.root, "device-request", [bench])
-        self.assertEqual(len(errors), 1)
-        self.assertIn("crates/engine/tests/support/device.rs:1: device-request:", errors[0])
-        self.write("crates/engine/tests/support/device.rs", 'fn open() { recipe.open(&instance, None); }')
-        self.assertEqual(shapes.check(self.root, "device-request", [bench]), [])
-
     def test_whole_file_gate(self):
         self.pair("whole-file-gpu-gate", '#![cfg(target_os = "macos")]\n#[test] fn cpu() {}',
                   '#[cfg(target_os = "macos")]\n#[test] fn gpu() {}\n#[test] fn cpu() {}',
@@ -331,19 +257,7 @@ test_role="fixtures"
         self.write("crates/engine/tests/rgba8_vec3.rs", "")
         self.assertEqual(self.sites("history-names"), [])
 
-    def test_pins_are_discovered_and_expire(self):
-        self.write("scripts/g5_probe.py", "")
-        plan = {"work_packages": [{"status": "in_progress", "items": [{"id": "WP1.1", "check": "python3 scripts/g5_probe.py"}]}]}
-        self.write("docs/plans/OTHER/DONE.json", json.dumps(plan))
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(shapes.check(self.root, "history-names", ["scripts"]), [])
-        plan["work_packages"][0]["status"] = "done"
-        self.write("docs/plans/OTHER/DONE.json", json.dumps(plan))
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertTrue(shapes.check(self.root, "history-names", ["scripts"]))
-
-    def test_missing_zero_and_stale_allowance(self):
-        self.assertTrue(shapes.check(self.root, "string-errors", ["missing"]))
+    def test_a_stale_allowance_and_a_nested_archive(self):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(shapes.check(self.root, tighten=True), [])
         baseline = json.loads((self.root / shapes.BASELINE).read_text())
@@ -363,41 +277,16 @@ test_role="fixtures"
         self.assertEqual(shapes.inventory(archive)[0]["rules"]["string-errors"]["files"],
                          {"crates/engine/src/lib.rs": 1})
 
-    # The evidence folder's name is built in parts so this suite does not name it.
-    EVIDENCE = "docs/" + "evidence"
-
     def counted(self, rule):
         return sorted({path for path, _ in self.sites(rule)})
 
-    def test_evidence_path(self):
-        self.pair("evidence-path", f'const RECORD: &str = "../../{self.EVIDENCE}/CLOUDS/cost.json";',
-                  'const RECORD: &str = "tests/fixtures/clouds/cost.json";')
-        self.pair("evidence-path", f"RECORD = ROOT / '{self.EVIDENCE}/WATERS/M2-cost.json'\n",
-                  "RECORD = ROOT / '.orchestrate/evidence/WATERS/M2-cost.json'\n", "scripts/cost_record.py")
-        # The evidence store restores history, and data files are not source.
-        self.write("scripts/evidence_store.py", f'MANIFEST = "{self.EVIDENCE}/BULK.json"\n')
-        self.write("scripts/test_evidence_store.py", f'NAME = "{self.EVIDENCE}/example/large.mp4"\n')
-        self.write("examples/game/tests/fixtures/controls.json", f'["{self.EVIDENCE}/render/a.png"]')
-        self.write(f"{self.EVIDENCE}/notes.py", f'"{self.EVIDENCE}/x"')
-        self.assertEqual(self.sites("evidence-path"), [])
-
-    def script_plan(self, check, status):
-        plan = {"work_packages": [{"id": "WP1", "status": status, "items": [{"id": "WP1.1", "check": check}]}]}
-        self.write("docs/plans/OTHER/DONE.json", json.dumps(plan))
-
-    def test_done_when_checks_read_checked_in_plan(self):
-        self.assertIn("python3 scripts/test_shape_ratchet.py", shape_matchers.done_when_checks(shapes.ROOT))
-
     def test_script_caller_refuses_a_script_nothing_names(self):
         self.write("scripts/orphan_tool.py", "print('orphan')\n")
-        with contextlib.redirect_stdout(io.StringIO()):
-            errors = shapes.check(self.root, "script-caller", ["scripts"])
-        self.assertIn("scripts/orphan_tool.py:1: script-caller: name the script from what runs it", "\n".join(errors))
-        self.assertIn("patterns.md#scripts-and-benches", "\n".join(errors))
+        self.assertEqual(self.sites("script-caller"), [("scripts/orphan_tool.py", 1)])
         # Each caller the design names keeps it out of the count.
         callers = {
             "dev": "python3 scripts/orphan_tool.py\n",
-            "tools/xtask/src/main.rs": XTASK_EXCLUSIONS + 'python(&["scripts/orphan_tool.py"])?;',
+            "tools/xtask/src/main.rs": 'python(&["scripts/orphan_tool.py"])?;',
             ".github/workflows/ci.yml": "run: python3 scripts/orphan_tool.py\n",
             "crates/engine/tests/route.rs": 'const TOOL: &str = "../../scripts/orphan_tool.py";',
             "ORCHESTRATE.md": "- **Main-branch check tool:** `python3 scripts/orphan_tool.py`; every 1h\n",
@@ -408,14 +297,8 @@ test_role="fixtures"
                 self.write(caller, text)
                 self.assertEqual(self.counted("script-caller"), [])
                 (self.root / caller).unlink()
-        for status in ("in_progress", "done"):
-            with self.subTest(status=status):
-                self.script_plan("python3 scripts/orphan_tool.py --check", status)
-                self.assertEqual(self.counted("script-caller"), [])
-        (self.root / "docs/plans/OTHER/DONE.json").unlink()
-        # Plans prose and records are not callers.
-        for record in ("docs/plans/OTHER/PLAN.md", f"{self.EVIDENCE}/OTHER/M1.md"):
-            self.write(record, "Ran `python3 scripts/orphan_tool.py`.\n")
+        # A design's prose is not a caller.
+        self.write("docs/plans/OTHER/DESIGN.md", "Ran `python3 scripts/orphan_tool.py`.\n")
         self.assertEqual(self.counted("script-caller"), ["scripts/orphan_tool.py"])
 
     def test_script_caller_follows_scripts_and_suites(self):
@@ -441,15 +324,6 @@ test_role="fixtures"
         self.assertEqual(self.counted("script-caller"),
                          ["scripts/nested/nested_helper.py", "scripts/stray_helper.py",
                           "scripts/stray_tool.py", "scripts/test_stray_tool.py"])
-        # A suite the check excludes by name runs nowhere, so it keeps nothing.
-        self.write("tools/xtask/src/main.rs",
-                   'const EXCLUDED_SCRIPT_SUITES: &[(&str, &str)] = &[("test_suite_only", "fails")];\n')
-        self.assertIn("scripts/suite_helper.py", self.counted("script-caller"))
-        # A main.rs that lost the list fails loudly rather than counting excluded suites as run.
-        self.write("tools/xtask/src/main.rs", "fn main() {}\n")
-        with self.assertRaisesRegex(ValueError, "EXCLUDED_SCRIPT_SUITES"):
-            self.counted("script-caller")
-        (self.root / "tools/xtask/src/main.rs").unlink()
         for path in ("scripts/suite_helper.py", "scripts/test_suite_only.py",
                      "scripts/nested/nested_helper.py", "scripts/nested/test_nested_only.py"):
             (self.root / path).unlink()
@@ -463,10 +337,8 @@ test_role="fixtures"
 
     def test_bench_runner(self):
         self.bench_manifest()
-        with contextlib.redirect_stdout(io.StringIO()):
-            errors = shapes.check(self.root, "bench-runner", ["crates/engine/Cargo.toml"])
-        self.assertIn("crates/engine/Cargo.toml:4: bench-runner: name the bench from what runs it", "\n".join(errors))
-        self.assertIn("crates/engine/Cargo.toml:7: bench-runner:", "\n".join(errors))
+        self.assertEqual(self.sites("bench-runner"),
+                         [("crates/engine/Cargo.toml", 4), ("crates/engine/Cargo.toml", 7)])
         # A plain word counts as a name only beside the word bench; a compound name anywhere.
         self.write("scripts/frame_report.py", "frame = 1\nprint('valley_culling done')\n")
         self.assertEqual(self.sites("bench-runner"), [("crates/engine/Cargo.toml", 4)])
@@ -474,20 +346,17 @@ test_role="fixtures"
         self.assertEqual(self.sites("bench-runner"), [("crates/engine/Cargo.toml", 7)])
         for runner in ("dev", "tools/xtask/src/main.rs", ".github/workflows/ci.yml", "docs/TIMING.md"):
             with self.subTest(runner=runner):
-                head = XTASK_EXCLUSIONS if runner == "tools/xtask/src/main.rs" else ""
-                self.write(runner, head + "cargo bench -p engine --bench valley_culling\n")
+                self.write(runner, "cargo bench -p engine --bench valley_culling\n")
                 self.assertEqual(self.sites("bench-runner"), [])
                 (self.root / runner).unlink()
-        for record in ("docs/plans/OTHER/PLAN.md", f"{self.EVIDENCE}/OTHER/M1.md"):
-            self.write(record, "cargo bench -p engine --bench valley_culling\n")
+        self.write("docs/plans/OTHER/DESIGN.md", "cargo bench -p engine --bench valley_culling\n")
         self.assertEqual(self.sites("bench-runner"), [("crates/engine/Cargo.toml", 7)])
 
     def test_shader_text_edit(self):
         bad = 'const SHADER: &str = include_str!("lit.wgsl");\nfn variant() -> String { SHADER.replace("LIGHTS", "4") }'
         good = 'const SHADER: &str = include_str!("lit.wgsl");\nfn variant() -> String { format!("const LIGHTS = 4u;\\n{SHADER}") }'
         self.write("crates/engine/src/lit.rs", bad)
-        with contextlib.redirect_stdout(io.StringIO()):
-            errors = shapes.check(self.root, "shader-text-edit", ["crates/engine/src/lit.rs"])
+        errors = self.found("shader-text-edit", "crates/engine/src/lit.rs")
         self.assertIn("crates/engine/src/lit.rs:2: shader-text-edit: make the variant a separate entry point", "\n".join(errors))
         self.write("crates/engine/src/lit.rs", good)
         self.assertEqual(self.sites("shader-text-edit"), [])
@@ -576,8 +445,6 @@ mod drawing { use crate::synthetic::Draw; }
         """One more site than the committed count fails the check, which names the kit and the patterns."""
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
         self.write(path, bad)
-        # The test file is a target of its own, which no plan names here.
-        self.write(".config/unplanned-test-binaries.txt", f"engine {Path(path).stem}\n")
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(shapes.check(self.root, tighten=True), [])
         git = ["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t"]
@@ -660,7 +527,7 @@ mod drawing { use crate::synthetic::Draw; }
                     'fn again() { assert!(Instant::now() < deadline); }', "crates/engine/tests/clock.rs")
 
 
-    # The three counts that hold the test tiers' habits: GATE-TIME mechanism 12.
+    # The counts that keep tests quick.
 
     def committed(self):
         """Record the counts as they stand and commit them, as a landing does."""
@@ -756,119 +623,28 @@ slow-timeout = { period = "10s" }
         self.write(".config/nextest.toml", config + "\n" + table.format(after=2))
         self.passes("limit-exempt")
 
-    LONG = '#[test]\n#[ignore = "long: `./dev long-tests` runs it on main"]\nfn {name}() {{}}\n'
-
-    def test_main_tier_counts_entries_and_long_tests(self):
-        self.write(".config/long-tests.txt", "# a comment\nengine scene release\n\nengine features=probe\n")
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles"))
-        self.assertEqual(sorted(self.sites("main-tier")), [(".config/long-tests.txt", 2), (".config/long-tests.txt", 4),
-                                                           ("crates/engine/tests/scene.rs", 2)])
-        # A comment or a string that spells the attribute is not a long test.
-        self.write("crates/engine/src/other.rs", '// #[ignore = "long: x"]\nconst S: &str = "#[ignore = \\"long: x\\"]";\n')
-        self.assertEqual(len(self.sites("main-tier")), 3)
-        self.committed()
-        self.passes("main-tier")
-        # A long test added to a binary the list already names adds no line, and still fails.
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles") + self.LONG.format(name="drifts"))
-        errors = self.refused("main-tier")
-        self.assertIn("crates/engine/tests/scene.rs:", errors)
-        self.assertIn("make the test fast", errors)
-        self.assertIn("LOG.md for a planner", errors)
-        self.assertIn("patterns.md#a-main-tier-test", errors)
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles"))
-        self.passes("main-tier")
-        self.write(".config/long-tests.txt", "# a comment\nengine scene release\n\nengine features=probe\nengine flow release\n")
-        errors = self.refused("main-tier")
-        self.assertIn(".config/long-tests.txt:", errors)
-        self.assertIn("patterns.md#a-main-tier-test", errors)
-
-    def test_main_tier_rises_only_through_its_version(self):
-        self.write(".config/long-tests.txt", "engine scene release\n")
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles"))
-        self.committed()
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles") + self.LONG.format(name="drifts"))
-        self.refused("main-tier")
-        # The landing a done-when item asks for raises the version, and the count starts again from it.
-        version, section, remedy = shapes.RULES["main-tier"]
-        self.addCleanup(shapes.RULES.__setitem__, "main-tier", (version, section, remedy))
-        shapes.RULES["main-tier"] = (version + 1, section, remedy)
-        self.refused("main-tier")  # the recorded counts are stale until the landing records them
-        self.committed()
-        self.passes("main-tier")
-        self.write("crates/engine/tests/scene.rs", self.LONG.format(name="settles") + self.LONG.format(name="drifts")
-                   + self.LONG.format(name="sinks"))
-        self.assertIn("main-tier: total 4 exceeds historical low 3", self.refused("main-tier"))
-
-    UNPLANNED = ".config/unplanned-test-binaries.txt"
-
-    def plan_check(self, check, status="not_started"):
-        plan = {"work_packages": [{"id": "WP1", "status": status, "items": [{"id": "WP1.1", "check": check}]}]}
-        self.write("docs/plans/OTHER/DONE.json", json.dumps(plan))
-
-    def test_test_binary_holds_targets_no_plan_names(self):
+    def test_test_binary_counts_the_targets_that_could_join_it(self):
+        self.write("crates/engine/tests/it.rs", "mod scene_more;\n")
         self.write("crates/engine/tests/scene.rs", "#[test]\nfn settles() {}\n")
         self.write("crates/engine/tests/flow/main.rs", "mod helper;\n")
         self.write("crates/engine/tests/flow/helper.rs", "")
         self.write("crates/engine/tests/support/mod.rs", "")
-        self.write("crates/engine/tests/it.rs", "mod scene_more;\n")
         self.write("crates/listed/Cargo.toml", '[package]\nname = "listed"\nautotests = false\n\n'
-                   '[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n')
+                   '[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n'
+                   '[[test]]\nname = "probe"\nrequired-features = ["probe"]\n\n'
+                   '[[test]]\nname = "page"\nharness = false\n')
         self.write("crates/listed/tests/support/kept.rs", "")
         self.write("crates/listed/tests/ignored.rs", "")
-        self.write(self.UNPLANNED, "# <package> <test target>\nengine scene\nlisted kept\n")
-        self.plan_check("cargo test -p engine --test flow -- --test-threads=1", "done")
-        # A helper module, a module of another target and a file under autotests = false are not targets.
-        found = sorted((p, n) for p, n, *_ in shape_matchers.test_targets(self.root, shapes.files_in(self.root),
-                                                                  self.manifests()))
-        self.assertEqual(found, [("engine", "flow"), ("engine", "it"), ("engine", "scene"), ("listed", "kept")])
+        # A helper module, `it`, a file under autotests = false, a feature's tests and a harness are not counted.
+        self.assertEqual(sorted(path for path, _ in self.sites("test-binary")),
+                         ["crates/engine/tests/flow/main.rs", "crates/engine/tests/scene.rs", "crates/listed/Cargo.toml"])
         self.committed()
         self.passes("test-binary")
-        # A new test file that Cargo finds fails, and names its target.
         self.write("crates/engine/tests/drift.rs", "#[test]\nfn drifts() {}\n")
         errors = self.refused("test-binary")
-        self.assertIn("crates/engine/tests/drift.rs:1: test-binary: test target engine drift", errors)
-        self.assertIn("add the test to a test file that exists", errors)
+        self.assertIn("crates/engine/tests/drift.rs:1: test-binary: 1 above historical file count 0", errors)
+        self.assertIn("add the test to the package's `it` target", errors)
         self.assertIn("patterns.md#an-existing-test-binary", errors)
-        # So does a [[test]] table in a package that lists its targets, at the table's name.
-        self.write("crates/listed/Cargo.toml", '[package]\nname = "listed"\nautotests = false\n\n'
-                   '[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n[[test]]\nname = "ignored"\n')
-        self.assertIn("crates/listed/Cargo.toml:10: test-binary: test target listed ignored", self.refused("test-binary"))
-        # An open done-when item whose check runs it with --test names it.
-        self.plan_check("sh -c 'cargo test -p engine --test=drift && cargo test -p listed --test ignored "
-                        "&& cargo test -p engine --test flow'")
-        self.passes("test-binary")
-        # Listing one instead raises the count, which only falls.
-        self.plan_check("cargo test -p listed --test ignored && cargo test -p engine --test flow")
-        self.write(self.UNPLANNED, "# <package> <test target>\nengine scene\nlisted kept\nengine drift\n")
-        errors = self.refused("test-binary")
-        self.assertIn(f"{self.UNPLANNED}:", errors)
-        with contextlib.redirect_stdout(io.StringIO()):
-            self.assertTrue(shapes.check(self.root, tighten=True), "tighten cannot grant the new line")
-
-    def test_test_binary_names_a_target_only_in_the_packages_a_check_selects(self):
-        self.write("crates/other/Cargo.toml", '[package]\nname = "other"\n')
-        self.write("crates/engine/tests/visibility.rs", "")
-        self.write("crates/other/tests/visibility.rs", "")
-        # A check that runs another package's target of the same name does not name this one.
-        self.plan_check("cargo test -p other --test visibility")
-        errors = self.refused("test-binary")
-        self.assertIn("test target engine visibility", errors)
-        self.assertNotIn("test target other visibility", errors)
-        named = lambda check: sorted(shape_matchers.checked_targets(
-            check, {"engine", "other"}, {"crates/engine": "engine", "crates/other": "other"}))
-        both = [("engine", "visibility"), ("other", "visibility")]
-        self.assertEqual(named("cargo test --package=engine --test=visibility"), [("engine", "visibility")])
-        self.assertEqual(named("sh -c 'cargo nextest run -p other -p engine --test visibility'"), both)
-        self.assertEqual(named("cargo test --workspace --test visibility"), both)
-        self.assertEqual(named("cargo test --test visibility"), both)
-        self.assertEqual(named("cd crates/other && cargo test --test visibility"), [("other", "visibility")])
-        self.assertEqual(named("cargo test --manifest-path crates/engine/Cargo.toml --test visibility"),
-                         [("engine", "visibility")])
-        self.assertEqual(named("cargo test -p other --test a && cargo test -p engine --test b"),
-                         [("engine", "b"), ("other", "a")])
-        self.plan_check("cargo test -p other --test visibility && cargo test -p engine --test visibility")
-        self.committed()
-        self.passes("test-binary")
 
     def test_a_refusal_does_not_hide_another_rules_errors(self):
         self.write(".config/nextest.toml", self.NEXTEST)
@@ -880,34 +656,16 @@ slow-timeout = { period = "10s" }
         self.assertIn("limit-exempt: the default limit", errors)
         self.assertIn("string-errors", errors)
 
-    def test_test_binary_refuses_a_line_whose_target_is_gone(self):
-        self.write("crates/engine/tests/scene.rs", "")
-        self.write("crates/engine/tests/floating.rs", "")
-        self.write(".config/long-tests.txt", "engine floating release\n")
-        self.write(self.UNPLANNED, "engine scene\n")
-        self.committed()
-        (self.root / "crates/engine/tests/scene.rs").unlink()
-        errors = self.refused("test-binary")
-        self.assertIn(f"{self.UNPLANNED}:1: test-binary: engine has no test target scene: remove the line", errors)
-        self.write(self.UNPLANNED, "")
-        self.committed()
-        self.passes("test-binary")
-        # The main-tier list names a target too.
-        self.write(".config/long-tests.txt", "")
-        self.assertIn("test target engine floating", self.refused("test-binary"))
-
-    def manifests(self):
-        import tomllib
-        return {path.parent.relative_to(self.root): tomllib.loads(path.read_text())
-                for path in self.root.rglob("Cargo.toml")}
-
     def test_the_pattern_entries_exist_and_name_their_rules(self):
-        patterns = (Path(shapes.ROOT) / shapes.PATTERNS).read_text()
-        for rule in ("limit-exempt", "main-tier", "test-binary", "device-tests", "layering"):
-            section = shapes.RULES[rule][1]
-            self.assertIn(f'<a id="{section}"></a>', patterns)
-            entry = patterns.split(f'<a id="{section}"></a>', 1)[1].split("<a id=", 1)[0]
-            self.assertIn(f"`{rule}`", entry, rule)
+        sections, name = {}, None
+        for line in (Path(shapes.ROOT) / shapes.PATTERNS).read_text().splitlines():
+            if line.startswith("## "):
+                name = line[3:].lower().replace(" ", "-")
+            elif line.startswith("<a id="):
+                name = line.split('"')[1]
+            sections[name] = sections.get(name, "") + line
+        for rule, (_, section, _) in shapes.RULES.items():
+            self.assertIn(f"`{rule}`", sections.get(section, ""), rule)
 
 
 if __name__ == "__main__":

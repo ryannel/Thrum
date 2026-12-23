@@ -1,6 +1,6 @@
 # LIGHT-BAKING: optional baked lighting, made apart from the game
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 the brief, whose labels
 I1 to I16 the work packages carry. C04, C05, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md) and

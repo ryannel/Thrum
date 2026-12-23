@@ -1,45 +1,45 @@
-# GATE-TIME design (complete — WP1 through WP51)
+# How a change is checked
 
-All 51 work packages of `GATE-TIME` are Done. This page summarises the delivered verification architecture; full
-per-WP history lives in Git (`git log -p -- docs/plans/GATE-TIME/DESIGN.md`). Current operational rules live in
-[ORCHESTRATE.md](../../../ORCHESTRATE.md#test-tiers) and [CONTRIBUTING.md](../../../CONTRIBUTING.md#tests-and-the-check).
+[CONTRIBUTING](../../../CONTRIBUTING.md#tests-and-the-check) gives the commands. This page says how they are built and
+why, for whoever changes `tools/xtask`. The module's work packages and measurements are in Git
+(`git log -- docs/plans/GATE-TIME/DESIGN.md`).
 
-## Mechanisms
+<a id="mechanisms"></a>
 
-- **Tiered verification:** pre-merge `./dev check` runs CPU-only guards, lints, Windows type-check (on macOS), and
-  selected package CPU/doc/feature tests; scheduled `main` checks run hourly `gpu-tests`, 4-hourly `workspace-tests`
-  (`./dev check-all`), `long-tests`, `cross-target`, and `exact-images`.
-- **Diff-based selection & pass/failure records:** `tools/xtask/src/selection/` selects packages, guards, and script
-  suites from the diff against `origin/main` (enforcing declared cross-package reads). Clean committed passes write
-  shared pass records so unchanged checks skip; main-branch failures write failure records so confirm/bisect runs
-  retrace only failed cases (`--whole` forces a full run).
-- **Per-process isolation, 10 s limit, and three verdicts:** cargo-nextest runs tests side by side (`RAYON_NUM_THREADS=1`
-  on merge) with one isolated retry on timeout; main-branch commands exit `0` (pass), `1` (fail), or `75` (unjudged on
-  unavailable hardware or repeated timeout on a busy Mac).
-- **Shared build caches & Mac merge admission:** per-module caches under `.git/orchestrate/build-output/<MODULE>`,
-  detached merge Cargo cache, and 14 shared merge test slots keep concurrent builders fast.
+## The three commands
+
+| Command | For | Runs |
+|---|---|---|
+| `./dev quick` | While working | Only what the edit can reach, with incremental compilation, and says what it left out |
+| `./dev check` | Once, before a push | Every guard and lint, and the CPU tests, doc tests and suites the branch can reach |
+| `./dev slow` | On demand | The tiers `./dev check` leaves out: the GPU tests, the long tests, every CPU test, the exact images and the cross-target builds |
+
+- **Selection** (`selection/`) compares the tree with `origin/main`, or with `HEAD` for `quick`. It picks the changed
+  packages and what depends on them, the doc tests and feature builds of those packages, and the script suites whose
+  inputs changed. A test that reads a file outside its package needs an entry in `DECLARED_EDGES`, and a guard
+  refuses a read without one, so a change to that file reaches the test.
+- **One process a test, ten seconds each.** cargo-nextest runs the tests side by side. One stopped at ten seconds runs
+  once more, alone, with thirty.
+- **Three answers.** 0 is a pass, 1 a failure and 75 unjudged: the Mac was too busy when a test was stopped a second
+  time, or a device was not to be had. Load never turns into a failure or a pass.
+- **GPU tests are listed; nothing else is.** `.config/device-tests.tsv` names the tests that need a device. Every other
+  test is a CPU test. `./dev check` runs those with `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
+  fails there and prints its line for the list.
+- **One heavy GPU run at a time.** The commands that draw take a file lock (`scripts/device_lock.py`,
+  `gpu_slot.rs`) around the part that draws, so two checkouts never measure or stall each other.
+- **Incremental compilation** is on for a build at a prompt and in `./dev quick`. `./dev check` turns it off: an
+  incremental build has crashed the compiler after a checkout changed revision, and its output cannot be shared through
+  sccache. `scripts/incremental_bound.py` bounds the space it takes.
 
 ## The guard rules
 
-`./dev check` and `./dev check-docs` enforce shrink-only ratchets and repository invariants:
-- Distinct workspace GPU test count (`.config/device-tests.tsv`), timeout-exempt list, `.config/long-tests.txt` count,
-  and `.config/unplanned-test-binaries.txt` can only fall without an explicit plan version bump.
-- Every package's integration tests compile into one `tests/it.rs` binary unless exempted; `#[ignore]` requires a
-  reason; undeclared cross-package reads are refused.
+`./dev check` and `./dev check-docs` run `scripts/repo_check.py`, whose shape rules are described in
+[REPO-RULES](../REPO-RULES/DESIGN.md). Those that keep tests quick: the names exempt from the ten-second limit may only
+fall; a package's integration tests build into one `it` target; `#[ignore]` needs a reason, and a long test needs a line
+in `.config/long-tests.txt`, which names the build that runs it; and every feature-gated test is in a build that runs.
 
 <a id="a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47"></a>
-
-- **Held-for-failure accountability (WP47):** every `not-run` line (`owner=<MODULE>:WP<n>`) and every failure-held
-  long line (`# held-for-failure owner=<MODULE>:WP<n>`) in `.config/long-tests.txt` must name an open (non-Done) work
-  package in its module's `DONE.json`; `./dev check-docs` refuses missing or Done owners.
-
 <a id="the-sdks-chrome-code-is-linted-before-a-merge-wp44"></a>
 
-- **SDK Chrome linting before merge (WP44):** `./dev check` includes `wasm32-unknown-unknown` Clippy coverage for the
-  SDK's browser paths whenever reachable packages change.
-
-<!-- Preserved anchors for GATE-TIME PLAN.md and LOG.md -->
-<a id="the-goal"></a>
-<a id="files-each-work-package-touches"></a>
-<a id="a-merge-runs-the-doc-tests-and-feature-cases-of-the-packages-it-tests-wp51"></a>
-<a id="child-programs-in-tests-and-macoss-first-run-scan-wp52"></a>
+`./dev check` lints the SDK's Chrome code for `wasm32-unknown-unknown`, and type-checks the workspace for Windows, because
+neither shows on a Mac. A failing test is fixed or deleted; there is no list of tests held out.

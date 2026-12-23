@@ -65,11 +65,7 @@ def execute(target, artifact, scratch, method):
     )
     request = json.dumps({"method": method, "args": []})
     browser_cmd = ["node", "scripts/sim2d_browser.mjs", scratch, request, "deformables_run"]
-    held_chrome = False
-    if os.environ.get("ORCHESTRATE_SCRIPT"):
-        held, _ = simulator_lifecycle.ancestor_locks()
-        held_chrome = "chrome" in held
-    raw = command(browser_cmd) if held_chrome else device_command("chrome", browser_cmd)
+    raw = device_command("chrome", browser_cmd)
     result = json.loads(raw)
     return result["result"], {
         "user_agent": result["userAgent"],

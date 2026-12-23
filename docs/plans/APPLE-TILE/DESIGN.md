@@ -1,7 +1,7 @@
 # Apple tile recipe and backend dataflow (G3t)
 
 9 November 2026. Planned, unbuilt except the carried creation-counter and traffic-probe work.
-Brief · [Done when](DONE.json) ·
+
 [Boundary](../../design/decisions/G3T-METAL-BOUNDARY.md) · [G4 consumer](../APPLE-PRESENTATION/DESIGN.md).
 C04/C06/C07/C08/C12 in [CONTRACTS](../../design/CONTRACTS.md) govern.
 The lead commissioned this scoped re-plan on 9 November after the [second design review](../../../.orchestrate/evidence/APPLE-TILE/design-review-2.md)

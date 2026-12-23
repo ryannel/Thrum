@@ -8,9 +8,9 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
-import sys
 import tempfile
 
+import device_lock
 from sdk_mcp import Mcp, position
 from sdk_outside_game import ROOT, installed, process, run, wait_for
 
@@ -96,12 +96,7 @@ fn replay_the_retained_run() -> Result {
     frames = work / "frames"
     native_command = [tool, "run", "--mac", "--record", run_file,
                       "--capture-fixed", frames, "--capture-plan", plan]
-    if orchestrate := os.environ.get("ORCHESTRATE_SCRIPT"):
-        native_command[:0] = [
-            sys.executable, orchestrate, "lock", "--worktree", ROOT, "gpu", "--",
-            sys.executable, "-c", "import os, sys; os.chdir(sys.argv[1]); os.execv(sys.argv[2], sys.argv[2:])",
-            game,
-        ]
+    native_command = device_lock.wrap("gpu", native_command)
     run(log, native_command, game, env)
     native = json.loads((frames / "frames.json").read_text())
     assert "Apple M3 Max" in native["device"], native["device"]

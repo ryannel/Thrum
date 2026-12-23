@@ -1,6 +1,6 @@
 # GAME-UI: health bars, timers, menus and a join screen drawn in the game's own frame
 
-13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C05, C06, C07, C11 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
 the U1 design and
 [RENDER-2D](../RENDER-2D/DESIGN.md) govern.

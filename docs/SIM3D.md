@@ -176,8 +176,7 @@ This API handles translation and queries, with no rigid-body solver.
 ## Reproduce the reference
 
 Run these commands from the repository root. Follow the [toolchain and target
-setup](../CONTRIBUTING.md) and set `ORCHESTRATE_SCRIPT` to the installed
-`agent_loop.py`. Chrome needs Node, Chrome and the matching `wasm-bindgen`.
+setup](../CONTRIBUTING.md). Chrome needs Node, Chrome and the matching `wasm-bindgen`.
 The simulator needs the configured Xcode simulator runtime and iPhone 18 Pro.
 The command takes device locks around each invocation.
 

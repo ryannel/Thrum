@@ -5,7 +5,7 @@ TAAU on this Mac (Metal) and hardware Chrome (WebGPU), both on the portable reci
 submissions. Chrome timings cover page callbacks at the tested product sizes. Earlier COOKED-DRAW evidence covers
 indexed-path parity and simulator cooked drawing, rotation and lifecycle as function only. Physical iPhone
 measurements remain open. [CONTENT-LOOP M3](../../../.orchestrate/evidence/CONTENT-LOOP/M3.md) ·
-[COOKED-DRAW M1](../../plans/COOKED-DRAW/DONE.json)
+COOKED-DRAW M1
 
 The original decision was recorded on 6 November 2026 and revised that night for the in-game seam. Implementation
 began before the first written checkpoint. An independent reviewer derived requirements from the brief and

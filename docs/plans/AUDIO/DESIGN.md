@@ -3,7 +3,7 @@
 27 November 2026, revised 28 November 2026 after [design review 1](../../../.orchestrate/evidence/AUDIO/design-review-1.md),
 [design review 2](../../../.orchestrate/evidence/AUDIO/design-review-2.md) and the [WP3 and WP4 design review](../../../.orchestrate/evidence/AUDIO/design-review-4.md).
 On 2 December 2026 [music in layers](#13-music-in-layers) and a replaced track were added, as WP5, from the first outside game's request, and revised that day after [WP5's design review](../../../.orchestrate/evidence/AUDIO/design-review-5.md) and [its second](../../../.orchestrate/evidence/AUDIO/design-review.md).
-On 13 December 2026 [a lost device is found again](#a-lost-device-is-found-again) was added to mechanism 10, as WP6, from the code review of 12 December (finding AU1-1). [done-when file](DONE.json) ·
+On 13 December 2026 [a lost device is found again](#a-lost-device-is-found-again) was added to mechanism 10, as WP6, from the code review of 12 December (finding AU1-1).
 [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [the vision and scope document](../VISION.md).
 [C11 in CONTRACTS](../../design/CONTRACTS.md#c11-input-audio-and-ui-lifecycle--p1a1u1-with-f1) governs, and
 [the Game SDK's audio entry](../../sdk/sound.md) is what the first consumer expects.
@@ -921,7 +921,7 @@ These hold in every work package.
 
 ## The work packages
 
-The first six, in build order. WP7–WP10 extend these below. The plan names each and [the done-when file](DONE.json) holds its items.
+The first six, in build order. WP7–WP10 extend these below. The plan names each and the done-when file holds its items.
 
 | Work package | Builds | Waits for |
 |---|---|---|

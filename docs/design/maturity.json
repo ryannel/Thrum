@@ -1,7 +1,7 @@
 {
 "schema_version": 2,
 
-"reading": "A row is a capability: what someone can see or do. Each status is one word; device has one for each target a proof ran on, and a target it does not name, a physical iPhone among them, is not_run. rests_on names the work packages (MODULE:WPn, recorded in docs/plans/MODULE/RECORD.json) or commit that prove the states. Until that record says a named work package is Done, the row is its builder's claim. waits_on names the open work that will settle a state. reach says how a game uses it: an SDK chapter, engine crates or none. The states and the five rules for what a landing writes are in docs/design/MATURITY.md; history is in Git.",
+"reading": "A row is a capability: what someone can see or do. Each status is one word; device has one for each target a proof ran on, and a target it does not name, a physical iPhone among them, is not_run. rests_on says in plain words what proves the states: a test, a measurement, a guide or a commit. waits_on says what will settle a state that is open. reach says how a game uses it: an SDK chapter, engine crates or none. Older entries name a work package (MODULE:WPn) of the queue that closed on 23 December 2026; git show 24899b717:docs/plans/MODULE/RECORD.json prints its record. The states and the five rules for what a landing writes are in docs/design/MATURITY.md; history is in Git.",
 
 "targets": ["mac-metal", "chrome-webgpu", "ios-sim", "linux-host"],
 

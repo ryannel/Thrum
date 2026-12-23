@@ -18,7 +18,6 @@ import argparse
 from contextlib import ExitStack, contextmanager, nullcontext
 import http.server
 import json
-import os
 from pathlib import Path
 import re
 import shutil
@@ -32,6 +31,7 @@ import threading
 import time
 import urllib.request
 
+import device_lock
 import background_launch
 import lease_build
 import simulator_lifecycle
@@ -708,8 +708,7 @@ def passed(output, revision, mode, result):
 
 
 def lock(name, command):
-    return [sys.executable, simulator_lifecycle.orchestration_script(), "lock", name, "--worktree", str(ROOT), "--",
-            *map(str, command)]
+    return device_lock.wrap(name, command)
 
 
 PREPARED = {"build.log", "lease-builds.jsonl", "lease-builds.prebuild.log", "web-build.log"}

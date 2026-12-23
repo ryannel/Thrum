@@ -6,7 +6,7 @@ use super::{
     Attempt, Retried, Stopped, Verdict, attempt_in, exact_filter, fixture, judge, lines,
     measure_while, retry_stopped,
 };
-use crate::merge_retry::Load;
+use crate::load::Load;
 
 fn stopped(name: &str) -> Stopped {
     Stopped {

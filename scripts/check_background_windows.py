@@ -2601,20 +2601,37 @@ open(sys.argv[2], 'w').write(json.dumps(row))
 """
 
 
+POWER_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d [+-]\d{4}) (\S+)\s+(.*)$")
+POWER_ASSERTION = re.compile(r"PID \d+\(.*?\) (\w+) (\w+) \"(.*?)\"")
+
+
+def power_events():
+    """The display notices and Thrum's own assertions in the Mac's power log, oldest first."""
+    text = subprocess.run(["/usr/bin/pmset", "-g", "log"], capture_output=True, encoding="utf-8", errors="replace",
+                          timeout=120).stdout
+    events = []
+    for line in text.splitlines():
+        if not (match := POWER_LINE.match(line)):
+            continue
+        try:
+            t = datetime.datetime.strptime(match[1], "%Y-%m-%d %H:%M:%S %z").timestamp()
+        except ValueError:
+            continue
+        if "Display is turned on" in match[3]:
+            events.append({"t": t, "kind": "on"})
+        elif (found := POWER_ASSERTION.search(match[3])) and found[3].startswith("Thrum "):
+            events.append({"t": t, "kind": "assertion", "action": found[1], "type": found[2], "name": found[3]})
+    return events
+
+
 def wake_declarations(events, start, end):
     """User-activity declarations under Thrum's lease wake name created in [start, end] of the power log."""
-    import night_report
-    return [row for row in events if row["kind"] == "assertion" and row.get("type") in night_report.USER_TYPES
+    return [row for row in events if row["kind"] == "assertion" and row.get("type") == "UserIsActive"
             and row.get("action") == "Created" and row.get("name") == "Thrum lease wake" and start <= row["t"] <= end]
 
 
 def turned_on(events, start, end):
     return [row for row in events if row["kind"] == "on" and start <= row["t"] <= end]
-
-
-def power_events():
-    import night_report
-    return night_report.live_events()
 
 
 def panel_lease(output, name, limit=120):

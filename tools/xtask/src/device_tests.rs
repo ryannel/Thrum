@@ -1,7 +1,6 @@
-//! Workspace device-test inventory, touched-crate selection, short shared-crate checks and
-//! `./dev gpu-tests` runner (GATE-TIME WP29 and WP30).
+//! The list of tests that need a GPU, `.config/device-tests.tsv`, and `./dev gpu-tests`, which runs
+//! them.
 
-pub(crate) mod proof;
 mod short;
 
 use std::{
@@ -9,23 +8,24 @@ use std::{
     env,
     error::Error,
     io::{Read, Write},
-    path::{Path, PathBuf},
+    path::Path,
     process::Command,
     time::Instant,
 };
 
 use crate::{
-    DRAW_PROBE_TESTS, NEXTEST_STORE,
+    NEXTEST_STORE, gpu_slot,
     load_verdict::{self, MacProbe, NextestRerun, Probe, Rerun, Stopped, Verdict},
-    nextest::{self, TestTime},
-    selection::{Graph, MAIN_BRANCH},
+    nextest::{self, PoolWidth, TestTime},
+    selection::{Change, Graph, MAIN_BRANCH, change},
+    slow_tests::Judged,
 };
 
-/// Tracked workspace test inventory, populated by GATE-TIME WP28.
+/// One line for each test that needs a GPU: its cargo-nextest binary ID, its name, and the builds
+/// it exists in, separated by tabs. Every other test is a CPU test.
 pub(crate) const INVENTORY_PATH: &str = ".config/device-tests.tsv";
 
-/// Exit code for an unjudged run (EX_TEMPFAIL), such as an unavailable GPU device.
-/// Orchestrate's main-branch check scheduler preserves the last pass and leaves the run due.
+/// Exit code of a run that judged nothing (EX_TEMPFAIL), such as one with no GPU to use.
 pub(crate) const EXIT_UNJUDGED: u8 = 75;
 
 /// One exact Nextest case identity (`<binary_id> <case_name>`).
@@ -42,22 +42,34 @@ impl TestCase {
             .map_or(self.binary.as_str(), |(package, _)| package)
     }
 
+    pub(crate) fn from_full_name(name: &str) -> Option<Self> {
+        let (binary, name) = name.split_once(' ')?;
+        Some(Self {
+            binary: binary.to_owned(),
+            name: name.to_owned(),
+        })
+    }
+
     pub(crate) fn full_name(&self) -> String {
         format!("{} {}", self.binary, self.name)
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct Classification {
-    pub(crate) device: bool,
-    pub(crate) ignored: bool,
+/// The packages with a case that left the list since `base`.
+pub(crate) fn unlisted(root: &Path, base: &str) -> BTreeSet<String> {
+    let before = crate::selection::git(root, &["show", &format!("{base}:{INVENTORY_PATH}")])
+        .ok()
+        .and_then(|bytes| Inventory::parse(&String::from_utf8_lossy(&bytes)).ok());
+    match (before, Inventory::read(root)) {
+        (Some(before), Ok(now)) => before.unlisted_in(&now),
+        _ => BTreeSet::new(),
+    }
 }
 
-/// Parsed `.config/device-tests.tsv` for the workspace, draw-probe and ignored device variants.
+/// The parsed list: for each build, its device cases and whether each is ignored there.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Inventory {
-    variants: BTreeMap<String, BTreeMap<TestCase, Classification>>,
-    ignored_device: BTreeSet<TestCase>,
+    variants: BTreeMap<String, BTreeMap<TestCase, bool>>,
 }
 
 impl Inventory {
@@ -66,36 +78,23 @@ impl Inventory {
         Ok(Self::parse(&text)?)
     }
 
+    /// Reads the list. Until `python3 scripts/device_tests.py tidy` is run after a merge, it may
+    /// also hold the older five-column lines: a `cpu` one says nothing, and a `device` one is read.
     pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let mut inventory = Self::default();
         for (index, line) in text.lines().enumerate() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
+            if line.trim().is_empty() || line.starts_with('#') {
                 continue;
             }
             let fields: Vec<&str> = line.split('\t').collect();
-            let [binary, name, requirement, variants, source] = fields.as_slice() else {
-                return Err(format!(
-                    "{INVENTORY_PATH}:{}: expected 5 tab-separated fields",
-                    index + 1
-                ));
-            };
-            if fields
-                .iter()
-                .any(|field| field.is_empty() || *field != field.trim())
-            {
-                return Err(format!(
-                    "{INVENTORY_PATH}:{}: empty or padded field",
-                    index + 1
-                ));
-            }
-            let _ = source;
-            let device = match *requirement {
-                "device" => true,
-                "cpu" => false,
-                other => {
+            let (binary, name, variants) = match fields.as_slice() {
+                [_, _, "cpu", _, _] => continue,
+                [binary, name, variants] | [binary, name, "device", variants, _] => {
+                    (binary, name, variants)
+                }
+                _ => {
                     return Err(format!(
-                        "{INVENTORY_PATH}:{}: invalid requirement {other:?}",
+                        "{INVENTORY_PATH}:{}: expected `<binary ID>\\t<test>\\t<builds>`",
                         index + 1
                     ));
                 }
@@ -106,76 +105,73 @@ impl Inventory {
             };
             for variant in variants.split(", ") {
                 let ignored = variant.starts_with("ignored:");
-                if ignored && device {
-                    inventory.ignored_device.insert(case.clone());
-                }
                 let variant = variant.strip_prefix("ignored:").unwrap_or(variant);
-                let target = inventory.variants.entry(variant.into()).or_default();
-                if target
-                    .insert(case.clone(), Classification { device, ignored })
-                    .is_some()
-                {
-                    return Err(format!(
-                        "{INVENTORY_PATH}:{}: duplicate classification for {variant} {}",
-                        index + 1,
-                        case.full_name()
-                    ));
-                }
+                inventory
+                    .variants
+                    .entry(variant.into())
+                    .or_default()
+                    .insert(case.clone(), ignored);
             }
         }
         Ok(inventory)
     }
 
-    /// Ignored cases classified as requiring a device (e.g. SDK sprite appearance diagnostic).
-    pub(crate) fn ignored_device_cases(&self) -> &BTreeSet<TestCase> {
-        &self.ignored_device
+    /// The packages of the cases that `self` lists and `now` does not: each is a CPU test from here
+    /// on, and running it shows whether it still opens a device.
+    fn unlisted_in(&self, now: &Self) -> BTreeSet<String> {
+        let cases = |inventory: &Self| -> BTreeSet<TestCase> {
+            inventory
+                .variants
+                .values()
+                .flat_map(|cases| cases.keys().cloned())
+                .collect()
+        };
+        cases(self)
+            .difference(&cases(now))
+            .map(|case| case.package().to_owned())
+            .collect()
     }
 
-    /// Sorted workspace-variant cases matching `device` (`true` = GPU, `false` = CPU),
-    /// optionally restricted to `packages`.
-    pub(crate) fn workspace_cases(
-        &self,
-        device: bool,
-        packages: Option<&BTreeSet<String>>,
-    ) -> Vec<TestCase> {
-        self.select_cases("workspace", device, packages)
-    }
-
-    /// Sorted draw-probe-variant cases matching `device`, optionally restricted to `packages`.
-    pub(crate) fn draw_probe_cases(
-        &self,
-        device: bool,
-        packages: Option<&BTreeSet<String>>,
-    ) -> Vec<TestCase> {
-        self.select_cases("draw-probe", device, packages)
-    }
-    pub(crate) fn cases(
+    /// The device cases that run in the build `variant`, optionally only those of `packages`.
+    pub(crate) fn device_cases(
         &self,
         variant: &str,
-    ) -> impl Iterator<Item = (&TestCase, &Classification)> {
-        self.variants.get(variant).into_iter().flatten()
-    }
-
-    pub(crate) fn select_cases(
-        &self,
-        variant: &str,
-        device: bool,
         packages: Option<&BTreeSet<String>>,
     ) -> Vec<TestCase> {
-        self.cases(variant)
-            .filter(|(case, class)| {
-                !class.ignored
-                    && class.device == device
-                    && packages.is_none_or(|allowed| allowed.contains(case.package()))
+        self.variants
+            .get(variant)
+            .into_iter()
+            .flatten()
+            .filter(|(case, ignored)| {
+                !**ignored && packages.is_none_or(|allowed| allowed.contains(case.package()))
             })
             .map(|(case, _)| case.clone())
             .collect()
     }
+
+    /// The device cases that some build marks ignored.
+    fn ignored_device_cases(&self) -> BTreeSet<&TestCase> {
+        self.variants
+            .values()
+            .flatten()
+            .filter(|(_, ignored)| **ignored)
+            .map(|(case, _)| case)
+            .collect()
+    }
+
+    /// Every listed case, whatever its build, optionally only those of `packages`.
+    pub(crate) fn every_case(&self, packages: Option<&BTreeSet<String>>) -> BTreeSet<TestCase> {
+        self.variants
+            .values()
+            .flat_map(BTreeMap::keys)
+            .filter(|case| packages.is_none_or(|allowed| allowed.contains(case.package())))
+            .cloned()
+            .collect()
+    }
 }
 
-/// Exact Nextest `-E <filter>` arguments for `cases`, grouped one `-E` per binary ID.
-/// Multiple `-E` flags are OR'd by cargo-nextest while keeping every argument compact and exact.
-pub(crate) fn nextest_filter_args(cases: &[TestCase]) -> Vec<String> {
+/// cargo-nextest filters that match exactly `cases`, one for each binary.
+pub(crate) fn nextest_filters<'a>(cases: impl Iterator<Item = &'a TestCase>) -> Vec<String> {
     let mut by_binary: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for case in cases {
         by_binary
@@ -183,22 +179,21 @@ pub(crate) fn nextest_filter_args(cases: &[TestCase]) -> Vec<String> {
             .or_default()
             .push(case.name.as_str());
     }
-    let mut args = Vec::with_capacity(by_binary.len() * 2);
-    for (binary, names) in by_binary {
-        let filter = if names.len() == 1 {
-            format!("binary_id(={binary}) & test(={})", names[0])
-        } else {
-            let joined = names
-                .iter()
-                .map(|name| format!("test(={name})"))
-                .collect::<Vec<_>>()
-                .join(" | ");
-            format!("binary_id(={binary}) & ({joined})")
-        };
-        args.push("-E".to_owned());
-        args.push(filter);
-    }
-    args
+    by_binary
+        .into_iter()
+        .map(|(binary, names)| {
+            let tests: Vec<String> = names.iter().map(|name| format!("test(={name})")).collect();
+            format!("(binary_id(={binary}) & ({}))", tests.join(" | "))
+        })
+        .collect()
+}
+
+/// The `-E` arguments that select exactly `cases`. cargo-nextest ORs several.
+pub(crate) fn nextest_filter_args(cases: &[TestCase]) -> Vec<String> {
+    nextest_filters(cases.iter())
+        .into_iter()
+        .flat_map(|filter| ["-E".to_owned(), filter])
+        .collect()
 }
 
 /// Parsed CLI options for `./dev gpu-tests`.
@@ -215,15 +210,11 @@ pub(crate) struct CliOptions {
     pub(crate) list_only: bool,
     pub(crate) paths_from_stdin: bool,
     pub(crate) explicit_paths: Vec<String>,
-    pub(crate) record_path: Option<PathBuf>,
-    pub(crate) check_proof_path: Option<PathBuf>,
-    pub(crate) module: Option<String>,
-    pub(crate) item_proofs: Vec<String>,
     /// Exact device cases, each `<binary-id> <case>` as cargo-nextest names it.
     pub(crate) cases: Vec<String>,
 }
 
-const USAGE: &str = "usage: ./dev gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'... | --check-proof <path>) [--paths | --path <path>...] [--list] [--record <path> [--module <MOD>] [--item-proof <text>...]]";
+const USAGE: &str = "usage: ./dev gpu-tests (--workspace | --changed | --short | -p <package>... | --case '<binary-id> <case>'...) [--paths | --path <path>...] [--list]";
 
 fn next_flag_value(args: &[String], index: usize, name: &str) -> Result<String, String> {
     let Some(value) = args.get(index + 1) else {
@@ -254,25 +245,6 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
                     .push(next_flag_value(args, index, "path")?);
                 index += 1;
             }
-            "--record" => {
-                options.record_path = Some(PathBuf::from(next_flag_value(args, index, "path")?));
-                index += 1;
-            }
-            "--check-proof" => {
-                options.check_proof_path =
-                    Some(PathBuf::from(next_flag_value(args, index, "path")?));
-                index += 1;
-            }
-            "--module" => {
-                options.module = Some(next_flag_value(args, index, "module name")?);
-                index += 1;
-            }
-            "--item-proof" => {
-                options
-                    .item_proofs
-                    .push(next_flag_value(args, index, "item proof")?);
-                index += 1;
-            }
             "--case" => {
                 options.cases.push(next_flag_value(args, index, "case")?);
                 index += 1;
@@ -295,15 +267,6 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
             }
         }
         index += 1;
-    }
-    if options.check_proof_path.is_some() {
-        if options.workspace || options.changed || options.short || !options.packages.is_empty() {
-            return Err(
-                "--check-proof cannot be combined with --workspace, --changed, --short or -p"
-                    .to_owned(),
-            );
-        }
-        return Ok(options);
     }
     if !options.cases.is_empty()
         && (options.workspace || options.changed || options.short || !options.packages.is_empty())
@@ -333,7 +296,7 @@ pub(crate) fn parse_cli(args: &[String]) -> Result<CliOptions, String> {
         && options.cases.is_empty()
     {
         return Err(format!(
-            "gpu-tests requires --workspace, --changed, --short, --check-proof, or at least one -p <package>; {USAGE}"
+            "gpu-tests requires --workspace, --changed, --short, --case or at least one -p <package>; {USAGE}"
         ));
     }
     Ok(options)
@@ -354,51 +317,6 @@ pub(crate) fn touched_packages_for_paths(
         }
     }
     touched
-}
-
-fn changed_paths_for_gpu(dir: &Path, main: &str) -> Result<(String, Vec<String>), String> {
-    let run_git = |args: &[&str]| -> Result<Vec<u8>, String> {
-        let output = Command::new("git")
-            .arg("-C")
-            .arg(dir)
-            .args(args)
-            .output()
-            .map_err(|error| format!("git did not start: {error}"))?;
-        if !output.status.success() {
-            return Err(format!(
-                "git {} failed: {}",
-                args.join(" "),
-                String::from_utf8_lossy(&output.stderr).trim()
-            ));
-        }
-        Ok(output.stdout)
-    };
-    let nul_paths = |bytes: &[u8]| -> Vec<String> {
-        bytes
-            .split(|byte| *byte == 0)
-            .filter(|path| !path.is_empty())
-            .map(|path| String::from_utf8_lossy(path).into_owned())
-            .collect()
-    };
-    let base_bytes = run_git(&["merge-base", "HEAD", main])?;
-    let base = String::from_utf8_lossy(&base_bytes).trim().to_owned();
-    let mut paths: BTreeSet<String> = nul_paths(&run_git(&[
-        "diff",
-        "--name-only",
-        "--no-renames",
-        "-z",
-        &base,
-        "--",
-    ])?)
-    .into_iter()
-    .collect();
-    paths.extend(nul_paths(&run_git(&[
-        "ls-files",
-        "--others",
-        "--exclude-standard",
-        "-z",
-    ])?));
-    Ok((base, paths.into_iter().collect()))
 }
 
 /// What `./dev gpu-tests` will dispatch.
@@ -519,7 +437,10 @@ fn read_input_paths(root: &Path, options: &CliOptions) -> Result<(String, Vec<St
         let label = format!("explicit paths ({} paths)", paths.len());
         return Ok((label, paths.into_iter().collect()));
     }
-    let (base, paths) = changed_paths_for_gpu(root, MAIN_BRANCH)?;
+    let (base, paths) = match change(root, MAIN_BRANCH)? {
+        Change::Differs { base, paths } => (base, paths),
+        Change::Equal { base } => (base, Vec::new()),
+    };
     let label = format!(
         "merge-base {} with {MAIN_BRANCH}, {} paths",
         base.get(..12).unwrap_or(&base),
@@ -550,8 +471,8 @@ pub(crate) fn build_manifest(
             short_mode: false,
             packages: None,
             short_reasons: BTreeMap::new(),
-            workspace: inventory.workspace_cases(true, None),
-            draw_probe: inventory.draw_probe_cases(true, None),
+            workspace: inventory.device_cases("workspace", None),
+            draw_probe: inventory.device_cases("draw-probe", None),
             ignored_sdk_sprite: Vec::new(),
         });
     }
@@ -600,17 +521,16 @@ pub(crate) fn build_manifest(
         short_mode: false,
         packages: Some(selected),
         short_reasons: BTreeMap::new(),
-        workspace: inventory.workspace_cases(true, Some(&package_set)),
-        draw_probe: inventory.draw_probe_cases(true, Some(&package_set)),
+        workspace: inventory.device_cases("workspace", Some(&package_set)),
+        draw_probe: inventory.device_cases("draw-probe", Some(&package_set)),
         ignored_sdk_sprite: Vec::new(),
     })
 }
 
-/// The manifest of exact device cases named on the command line, each in the variant the inventory
-/// gives it: a replay of chosen cases through the runner's own dispatch and verdict (GATE-TIME WP37).
+/// The manifest of exact device cases named on the command line, each in the builds the list gives it.
 fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManifest, String> {
-    let workspace = inventory.workspace_cases(true, None);
-    let draw_probe = inventory.draw_probe_cases(true, None);
+    let workspace = inventory.device_cases("workspace", None);
+    let draw_probe = inventory.device_cases("draw-probe", None);
     let mut manifest = DispatchManifest {
         scope: format!("cases ({})", cases.len()),
         short_mode: false,
@@ -640,11 +560,8 @@ fn exact_cases(inventory: &Inventory, cases: &[String]) -> Result<DispatchManife
     Ok(manifest)
 }
 
-/// The exit of a device command that found no device: unjudged, never a failure (GATE-TIME WP37).
-#[expect(
-    clippy::print_stderr,
-    reason = "the main-branch check's log names why the run is unjudged"
-)]
+/// The exit of a device command that found no device: unjudged, never a failure.
+#[expect(clippy::print_stderr, reason = "the log names why the run is unjudged")]
 pub(crate) fn unavailable_device_exit(command: &str, available: Result<(), String>) -> Option<u8> {
     let reason = available.err()?;
     eprintln!("{command}: required GPU device unavailable ({reason}); unjudged");
@@ -722,7 +639,8 @@ pub(crate) struct PassReconciliation {
 }
 
 impl PassReconciliation {
-    pub(crate) fn all_passed(&self) -> bool {
+    #[cfg(test)]
+    fn all_passed(&self) -> bool {
         self.failed == 0
             && self.timed_out == 0
             && self.skipped == 0
@@ -789,89 +707,89 @@ pub(crate) fn reconcile_junit(
     result
 }
 
-fn validate_draw_probe_list(root: &Path, inventory: &Inventory) -> Result<(), String> {
-    let text = std::fs::read_to_string(root.join(DRAW_PROBE_TESTS))
-        .map_err(|error| format!("reading {DRAW_PROBE_TESTS}: {error}"))?;
-    let expected: BTreeSet<String> = text
-        .lines()
-        .filter_map(|line| {
-            let name = line.split('#').next()?.trim();
-            (!name.is_empty()).then(|| name.to_owned())
-        })
-        .collect();
-    let actual: BTreeSet<String> = inventory
-        .draw_probe_cases(true, None)
-        .into_iter()
-        .map(|case| case.name)
-        .collect();
-    if expected != actual {
-        return Err(format!(
-            "{INVENTORY_PATH} draw-probe device cases ({actual:?}) disagree with {DRAW_PROBE_TESTS} ({expected:?})"
-        ));
-    }
-    Ok(())
-}
-
-fn package_scope_args(cases: &[TestCase]) -> Vec<String> {
-    let packages: BTreeSet<&str> = cases.iter().map(TestCase::package).collect();
-    let mut args = Vec::with_capacity(packages.len() * 2);
-    for package in packages {
-        args.push("-p".to_owned());
-        args.push(package.to_owned());
-    }
-    args
-}
-
-fn prebuild_manifest(
-    manifest: &DispatchManifest,
-    workspace: Option<&Inventory>,
+/// Cargo's arguments that build the binaries holding `cases`: in the whole workspace when `whole`,
+/// else only their packages, with the features the workspace gives them.
+fn build_args(
+    graph: &Graph,
+    cases: &[TestCase],
+    whole: bool,
 ) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut args = Vec::new();
+    let mut args = if whole {
+        vec!["--workspace".to_owned()]
+    } else {
+        let names = cases.iter().map(|case| case.package().to_owned()).collect();
+        crate::cpu_tests::package_selection(&names)?
+    };
+    let binaries: BTreeSet<&str> = cases.iter().map(|case| case.binary.as_str()).collect();
+    let selectors: BTreeSet<Vec<String>> = graph
+        .packages
+        .iter()
+        .flat_map(|package| &package.test_targets)
+        .filter(|target| binaries.contains(target.id.as_str()))
+        .map(crate::selection::TestTarget::selector)
+        .collect();
+    args.extend(selectors.into_iter().flatten());
+    args.extend(nextest_filter_args(cases));
+    args.push("--no-tests=fail".to_owned());
+    Ok(args)
+}
+
+/// The runs of cargo-nextest `manifest` needs, each built before the GPU is taken.
+fn prepare(
+    root: &Path,
+    graph: &Graph,
+    manifest: &DispatchManifest,
+    whole: bool,
+) -> Result<Vec<VariantRun>, Box<dyn Error>> {
+    let mut runs = Vec::new();
     if !manifest.workspace.is_empty() {
-        args = match workspace {
-            Some(inventory) => crate::scoped::list_workspace_gpu(inventory, &manifest.workspace)?,
-            None => package_scope_args(&manifest.workspace),
-        };
-        args.extend(nextest_filter_args(&manifest.workspace));
-        args.push("--no-tests=fail".to_owned());
-        if workspace.is_none() {
-            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-            nextest::build_gpu_nextest(&refs)?;
-        }
+        runs.push(VariantRun {
+            variant: "workspace",
+            expected: manifest.workspace.clone(),
+            args: build_args(graph, &manifest.workspace, whole)?,
+            env: Vec::new(),
+        });
     }
     if !manifest.draw_probe.is_empty() {
-        let mut args = vec![
-            "-p".to_owned(),
-            "v1-game".to_owned(),
-            "--features".to_owned(),
-            "draw-probe".to_owned(),
-            "--test".to_owned(),
-            "cooked_assets_gpu".to_owned(),
-        ];
+        let mut args: Vec<String> = ["-p", "v1-game", "--features", "draw-probe"]
+            .map(Into::into)
+            .into();
+        args.extend(["--test", "cooked_assets_gpu"].map(Into::into));
         args.extend(nextest_filter_args(&manifest.draw_probe));
         args.push("--no-tests=fail".to_owned());
-        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        nextest::build_gpu_nextest(&refs)?;
+        runs.push(VariantRun {
+            variant: "draw-probe",
+            expected: manifest.draw_probe.clone(),
+            args,
+            env: Vec::new(),
+        });
     }
     if !manifest.ignored_sdk_sprite.is_empty() {
         short::build_sdk_cooker()?;
-        let mut args = package_scope_args(&manifest.ignored_sdk_sprite);
-        args.push("--lib".to_owned());
-        args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
-        args.push("--run-ignored".to_owned());
-        args.push("ignored-only".to_owned());
-        args.push("--no-tests=fail".to_owned());
-        let refs: Vec<&str> = args.iter().map(String::as_str).collect();
-        nextest::build_gpu_nextest(&refs)?;
+        let mut args = build_args(graph, &manifest.ignored_sdk_sprite, false)?;
+        args.extend(["--run-ignored", "ignored-only"].map(Into::into));
+        let output = short::prepare_sdk_sprite_fixture(root)?;
+        runs.push(VariantRun {
+            variant: "ignored-sdk-sprite",
+            expected: manifest.ignored_sdk_sprite.clone(),
+            args,
+            env: vec![(
+                "THRUM_SPRITE_PROOF_OUTPUT",
+                output.to_string_lossy().into_owned(),
+            )],
+        });
     }
-    Ok(args)
+    for run in &runs {
+        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
+        nextest::build(&args)?;
+    }
+    Ok(runs)
 }
 
 #[derive(Default)]
 struct RunTotals {
-    all_ok: bool,
     /// A failure other than a case stopped by the time limit: an assertion, a skip, a missing or
-    /// unexpected case, or a run that failed with no case stopped (GATE-TIME WP37).
+    /// unexpected case, or a run that failed with no case stopped .
     other_failure: bool,
     passed: usize,
     failed: usize,
@@ -888,9 +806,6 @@ struct RunTotals {
 
 impl RunTotals {
     fn absorb(&mut self, variant: &'static str, ran_ok: bool, rec: PassReconciliation) {
-        if !ran_ok || !rec.all_passed() {
-            self.all_ok = false;
-        }
         if rec.failed + rec.skipped + rec.missing > 0
             || !rec.unexpected.is_empty()
             || (!ran_ok && rec.timed_out == 0)
@@ -931,7 +846,7 @@ impl RunTotals {
     }
 
     /// Runs each stopped case once more, alone, after the others, and judges the run
-    /// (GATE-TIME WP37). A case that passes alone counts as passed.
+    ///. A case that passes alone counts as passed.
     fn settle(
         &mut self,
         rerun: &mut impl Rerun,
@@ -953,7 +868,6 @@ impl RunTotals {
             }
         }
         let verdict = load_verdict::judge(self.other_failure, &retried);
-        self.all_ok = verdict == Verdict::Pass;
         Ok((verdict, load_verdict::lines("gpu-tests", &retried)))
     }
 }
@@ -961,408 +875,122 @@ impl RunTotals {
 /// The hang guard of the `gpu-tests` profile in `.config/nextest.toml`, which the retry keeps.
 const GPU_TEST_LIMIT: f64 = 60.0;
 
-/// The totals of `./dev gpu-tests`' runs, the runs themselves, and their setup and execution seconds.
-type Executed = (RunTotals, Vec<VariantRun>, f64, f64);
-
-/// One run of cargo-nextest in `./dev gpu-tests`: its execution variant, arguments and
-/// environment, kept so a stopped case can run again alone with the same build.
+/// One run of cargo-nextest in `./dev gpu-tests`, kept so a stopped case can run again alone with
+/// the same build.
 struct VariantRun {
+    variant: &'static str,
+    expected: Vec<TestCase>,
     args: Vec<String>,
     env: Vec<(&'static str, String)>,
 }
 
 impl VariantRun {
-    fn alone(&self, store: &Path, case: &Stopped) -> Result<Command, Box<dyn Error>> {
+    fn env(&self) -> Vec<(&str, &str)> {
+        self.env.iter().map(|(k, v)| (*k, v.as_str())).collect()
+    }
+
+    fn alone(&self, case: &Stopped) -> Command {
         let filter = load_verdict::exact_filter(&case.name);
         let args: Vec<&str> = self.args.iter().map(String::as_str).collect();
-        let args = nextest::serial_args(&args, &filter);
-        let mut command = nextest::nextest_command(
-            store,
+        let mut command = nextest::command(
             "gpu-tests",
-            &args,
-            false,
-            nextest::PoolWidth::Machine,
-        )?;
-        for (key, value) in &self.env {
-            command.env(key, value);
-        }
-        Ok(command)
+            &nextest::serial_args(&args, &filter),
+            PoolWidth::Machine,
+        );
+        command.envs(self.env());
+        command
     }
 }
 
-/// The SDK sprite fixture the ignored sprite case reads, prepared before any device case runs,
-/// with the seconds it took.
-fn prepare_setup(
-    root: &Path,
-    manifest: &DispatchManifest,
-) -> Result<(Option<PathBuf>, f64), Box<dyn Error>> {
-    let setup_started = Instant::now();
-    let sprite_output = if manifest.ignored_sdk_sprite.is_empty() {
-        None
-    } else {
-        Some(short::prepare_sdk_sprite_fixture(root)?)
-    };
-    Ok((sprite_output, setup_started.elapsed().as_secs_f64()))
-}
-
-fn execute_manifest(
-    store: &Path,
-    manifest: &DispatchManifest,
-    workspace_args: Vec<String>,
-    (sprite_output, setup_seconds): (Option<PathBuf>, f64),
-) -> Result<Executed, Box<dyn Error>> {
-    let exec_started = Instant::now();
-
-    let mut totals = RunTotals {
-        all_ok: true,
-        ..RunTotals::default()
-    };
-    let mut runs = Vec::new();
-    let mut execute = |variant: &'static str,
-                       expected: &[TestCase],
-                       run: VariantRun|
-     -> Result<(), Box<dyn Error>> {
-        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
-        let env: Vec<(&str, &str)> = run.env.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        let (ran, xml) = nextest::run_gpu_nextest_env(store, "gpu-tests", &args, &env)?;
-        let rec = reconcile_junit(variant, expected, &xml);
-        totals.absorb(variant, ran.is_ok(), rec);
-        runs.push(run);
-        Ok(())
-    };
-
-    if !manifest.workspace.is_empty() {
-        execute(
-            "workspace",
-            &manifest.workspace,
-            VariantRun {
-                args: workspace_args,
-                env: Vec::new(),
-            },
-        )?;
-    }
-
-    if !manifest.draw_probe.is_empty() {
-        let mut args = vec![
-            "-p".to_owned(),
-            "v1-game".to_owned(),
-            "--features".to_owned(),
-            "draw-probe".to_owned(),
-            "--test".to_owned(),
-            "cooked_assets_gpu".to_owned(),
-        ];
-        args.extend(nextest_filter_args(&manifest.draw_probe));
-        args.push("--no-tests=fail".to_owned());
-        execute(
-            "draw-probe",
-            &manifest.draw_probe,
-            VariantRun {
-                args,
-                env: Vec::new(),
-            },
-        )?;
-    }
-
-    if !manifest.ignored_sdk_sprite.is_empty() {
-        let output_dir = sprite_output
-            .as_ref()
-            .ok_or("missing SDK sprite fixture output directory")?;
-        let mut args = package_scope_args(&manifest.ignored_sdk_sprite);
-        args.push("--lib".to_owned());
-        args.extend(nextest_filter_args(&manifest.ignored_sdk_sprite));
-        args.push("--run-ignored".to_owned());
-        args.push("ignored-only".to_owned());
-        args.push("--no-tests=fail".to_owned());
-        let env = vec![(
-            "THRUM_SPRITE_PROOF_OUTPUT",
-            output_dir.to_string_lossy().into_owned(),
-        )];
-        execute(
-            "ignored-sdk-sprite",
-            &manifest.ignored_sdk_sprite,
-            VariantRun { args, env },
-        )?;
-    }
-
-    // Setup through last assertion, as before the setup moved ahead of the slot (GATE-TIME WP41).
-    let execution_seconds = setup_seconds + exec_started.elapsed().as_secs_f64();
-    Ok((totals, runs, setup_seconds, execution_seconds))
-}
-
-fn admission_wait_seconds() -> f64 {
-    env::var("THRUM_GPU_ADMISSION_WAIT_SECS")
-        .ok()
-        .and_then(|v| v.trim().parse::<f64>().ok())
-        .filter(|v| v.is_finite() && *v >= 0.0)
-        .unwrap_or(0.0)
-}
-
-/// Entry point for `./dev gpu-tests`. Returns a process exit code (`0` pass, `1` failure,
-/// `75` unjudged when the required GPU device is unavailable or a case was stopped twice on a busy
-/// Mac, GATE-TIME WP37).
-/// `./dev gpu-tests --workspace` as the main-branch check (GATE-TIME WP40): it ends at once,
-/// building nothing, when nothing it runs is reached since its nearest passing ancestor. A run a
-/// failure record narrows runs only the recorded device cases (GATE-TIME WP42), and `--whole`
-/// runs every case whatever either record holds.
-pub(crate) fn run_workspace(
-    root: &Path,
-    plan: &crate::retrace::Plan,
-    found: &mut crate::retrace::Found,
-) -> Result<u8, Box<dyn Error>> {
-    use crate::{
-        retrace::{self, Plan},
-        since_pass::{self, MainCommand},
-    };
-    let args = ["--workspace".to_owned()];
-    let open = || crate::gpu_slot::Slot::from_env(root, true);
-    let decision = match plan {
-        Plan::Retrace(narrowed) => {
-            let inventory = Inventory::read(root)?;
-            let (cases, absent) = retrace::gpu_cases(&inventory, &narrowed.items);
-            retrace::say_absent(&absent);
-            if cases.is_empty() {
-                writeln!(
-                    std::io::stdout().lock(),
-                    "retrace: no recorded device case exists at this commit; exit 0, nothing built"
-                )?;
-                return Ok(0);
-            }
-            let args: Vec<String> = cases
-                .into_iter()
-                .flat_map(|case| ["--case".to_owned(), case])
-                .collect();
-            // A narrowed run's own failures are not recorded: the record stays as it was.
-            return crate::gpu_slot::decided(
-                "gpu-tests",
-                "only the recorded device cases",
-                since_pass::Decision::Everything("a failure record narrows this run".to_owned()),
-                open,
-                |slot| run_with(root, &args, slot, &mut retrace::Found::default()),
-            );
-        }
-        Plan::Whole => since_pass::whole_decision(MainCommand::GpuWorkspace),
-        Plan::Decide => {
-            let judged = since_pass::judged(root, MainCommand::GpuWorkspace);
-            since_pass::device_decision(MainCommand::GpuWorkspace, &judged, Graph::read, || {
-                Inventory::read(root)
-                    .map(|inventory| since_pass::device_case_packages(&inventory))
-                    .map_err(|error| error.to_string())
-            })
-        }
-    };
-    // GATE-TIME WP41: as the main-branch check it takes its own GPU slot for its device pass.
-    crate::gpu_slot::decided(
-        "gpu-tests",
-        "every workspace device case",
-        decision,
-        open,
-        |slot| run_with(root, &args, slot, found),
-    )
-}
-
-/// Whether `./dev gpu-tests` with `args` is the main-branch check's form, the only one that
-/// keeps a pass entry and may take its own GPU slot (GATE-TIME WP40, WP41), and if so whether it
-/// was given `--whole` (GATE-TIME WP42).
-pub(crate) fn main_form(args: &[String]) -> Option<bool> {
-    match args {
-        [flag] if flag == "--workspace" => Some(false),
-        [flag, whole] if flag == "--workspace" && whole == crate::retrace::WHOLE => Some(true),
-        _ => None,
-    }
-}
-
-/// Entry point for `./dev gpu-tests` run by a builder: it takes no GPU slot of its own.
-pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
-    run_with(
-        root,
-        args,
-        &mut crate::gpu_slot::Slot::NotOwn,
-        &mut crate::retrace::Found::default(),
-    )
-}
-
-fn run_with(
-    root: &Path,
-    args: &[String],
-    slot: &mut crate::gpu_slot::Slot,
-    found: &mut crate::retrace::Found,
-) -> Result<u8, Box<dyn Error>> {
-    let started = Instant::now();
+/// `./dev gpu-tests`: exit 0 for a pass, 1 for a failure, and 75 when nothing was judged, because
+/// there is no GPU, another run kept it, or a case was stopped twice on a busy Mac.
+pub(crate) fn run(root: &Path, args: &[String]) -> Result<Judged, Box<dyn Error>> {
     let options = parse_cli(args)?;
     let graph = Graph::read()?;
-    if let Some(proof_path) = &options.check_proof_path {
-        return proof::check_proof_record(root, &graph, proof_path);
-    }
     let inventory = Inventory::read(root)?;
-    validate_draw_probe_list(root, &inventory)?;
     let shared = short::SharedGpuChecks::read(root)?;
     shared.validate(&inventory)?;
     let manifest = build_manifest(root, &inventory, &shared, &graph, &options)?;
-
-    {
-        let mut out = std::io::stdout().lock();
-        manifest.write_manifest(&mut out)?;
+    manifest.write_manifest(&mut std::io::stdout().lock())?;
+    if options.list_only || manifest.total_cases() == 0 {
+        return Ok(Judged::passed());
     }
-    if options.list_only {
-        return Ok(0);
+    if let Some(code) = unavailable_device_exit("gpu-tests", check_device_available()) {
+        return Ok(Judged::unjudged(code));
     }
-    if manifest.total_cases() == 0 {
-        writeln!(
-            std::io::stdout().lock(),
-            "gpu-tests: 0 selected device cases; nothing to run ({:.2} s)",
-            started.elapsed().as_secs_f64()
-        )?;
-        return Ok(0);
-    }
-
-    if let Some(code) = unavailable_device_exit(
-        &format!(
-            "gpu-tests, withholding pass for {} selected device case(s)",
-            manifest.total_cases()
-        ),
-        check_device_available(),
-    ) {
-        return Ok(code);
-    }
-
-    crate::require_nextest()?;
-    let admission_seconds = admission_wait_seconds();
-    // GATE-TIME WP41: everything is built and set up before the device pass asks for a slot.
-    let build = || -> Result<_, Box<dyn Error>> {
-        let build_started = Instant::now();
-        let args = prebuild_manifest(&manifest, options.workspace.then_some(&inventory))?;
-        let build_seconds = build_started.elapsed().as_secs_f64();
-        Ok((args, build_seconds, prepare_setup(root, &manifest)?))
+    crate::check::require_nextest()?;
+    let started = Instant::now();
+    let runs = prepare(root, &graph, &manifest, options.workspace)?;
+    let built = started.elapsed();
+    let _slot = match gpu_slot::take("gpu-tests")? {
+        Ok(slot) => slot,
+        Err(code) => return Ok(Judged::unjudged(code)),
     };
-    crate::gpu_slot::build_then_device(
-        slot,
-        "the gpu-tests device pass",
-        build,
-        |(args, build_seconds, setup), _watch| {
-            device_pass(
-                root,
-                &graph,
-                &options,
-                &manifest,
-                started,
-                (admission_seconds, build_seconds),
-                args,
-                setup,
-                found,
-            )
-        },
-        crate::gpu_slot::stop_children_and_exit,
-    )
-}
-
-/// The device pass of `./dev gpu-tests`: every selected device case, the retries, the verdict
-/// lines and the proof record.
-fn device_pass(
-    root: &Path,
-    graph: &Graph,
-    options: &CliOptions,
-    manifest: &DispatchManifest,
-    started: Instant,
-    (admission_seconds, build_seconds): (f64, f64),
-    args: Vec<String>,
-    setup: (Option<PathBuf>, f64),
-    found: &mut crate::retrace::Found,
-) -> Result<u8, Box<dyn Error>> {
     let store = root.join(NEXTEST_STORE);
-    let (mut totals, runs, setup_seconds, execution_seconds) =
-        execute_manifest(&store, manifest, args, setup)?;
-    let mut rerun = NextestRerun {
-        junit: store.join("gpu-tests").join("junit.xml"),
-        command: |case: &Stopped| runs[case.run].alone(&store, case),
-    };
-    let (verdict, retry_lines) = totals.settle(&mut rerun, &mut MacProbe::new())?;
-    // GATE-TIME WP42: each case that did not pass, unless a case ran that none expected.
-    if totals.unexpected == 0 {
-        found.set(
-            totals
-                .verdicts
-                .iter()
-                .filter(|verdict| verdict.outcome != CaseOutcome::Pass)
-                .map(|verdict| crate::retrace::gpu_item(&verdict.case))
-                .collect(),
-            options.workspace,
+    let mut totals = RunTotals::default();
+    for run in &runs {
+        let args: Vec<&str> = run.args.iter().map(String::as_str).collect();
+        let (ran, xml) = nextest::run(&store, "gpu-tests", &args, PoolWidth::Machine, &run.env())?;
+        totals.absorb(
+            run.variant,
+            ran.is_ok(),
+            reconcile_junit(run.variant, &run.expected, &xml),
         );
     }
-    let wall_seconds = started.elapsed().as_secs_f64();
-
-    {
-        let mut out = std::io::stdout().lock();
+    let mut rerun = NextestRerun {
+        junit: store.join("gpu-tests").join("junit.xml"),
+        command: |case: &Stopped| Ok(runs[case.run].alone(case)),
+    };
+    let (verdict, retry_lines) = totals.settle(&mut rerun, &mut MacProbe::new())?;
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "\ngpu-tests verdicts:")?;
+    for verdict in &totals.verdicts {
         writeln!(
             out,
-            "\ngpu-tests verdicts ({} selected):",
-            manifest.total_cases()
-        )?;
-        for verdict in &totals.verdicts {
-            let timing = verdict
-                .seconds
-                .map_or_else(|| "     -  ".to_owned(), |s| format!("{s:>6.2} s"));
-            writeln!(
-                out,
-                "  {:<7}  {timing}  {:<18}  {} {}",
-                verdict.outcome.label(),
-                verdict.variant,
-                verdict.case.binary,
-                verdict.case.name
-            )?;
-        }
-        writeln!(
-            out,
-            "gpu-tests timing: admission {admission_seconds:.2} s (outside merge admission), \
-             build {build_seconds:.2} s, setup {setup_seconds:.2} s, \
-             execution {execution_seconds:.2} s (setup through last assertion), \
-             wall {wall_seconds:.2} s"
-        )?;
-        writeln!(
-            out,
-            "gpu-tests summary: {} passed, {} failed, {} timed out, {} skipped, {} missing, {} unexpected ({} selected, {wall_seconds:.1} s wall)",
-            totals.passed,
-            totals.failed,
-            totals.timed_out,
-            totals.skipped,
-            totals.missing,
-            totals.unexpected,
-            manifest.total_cases(),
-        )?;
-        for line in retry_lines {
-            writeln!(out, "{line}")?;
-        }
-    }
-
-    if let Some(record_path) = &options.record_path {
-        let timing = proof::ProofTiming {
-            admission: admission_seconds,
-            build: build_seconds,
-            setup: setup_seconds,
-            execution: execution_seconds,
-            wall: wall_seconds,
-        };
-        proof::write_proof_record(
-            root,
-            graph,
-            record_path,
-            options.module.as_deref(),
-            &options.item_proofs,
-            manifest,
-            &totals.verdicts,
-            timing,
-            totals.all_ok,
+            "  {:<7}  {:>6.2} s  {}  {}",
+            verdict.outcome.label(),
+            verdict.seconds.unwrap_or_default(),
+            verdict.variant,
+            verdict.case.full_name()
         )?;
     }
-
-    Ok(verdict.exit_code())
+    writeln!(
+        out,
+        "gpu-tests: {} passed, {} failed, {} timed out, {} skipped, {} missing, {} unexpected; \
+         build {:.0} s, tests {:.0} s",
+        totals.passed,
+        totals.failed,
+        totals.timed_out,
+        totals.skipped,
+        totals.missing,
+        totals.unexpected,
+        built.as_secs_f64(),
+        started.elapsed().saturating_sub(built).as_secs_f64(),
+    )?;
+    if totals.missing > 0 {
+        writeln!(
+            out,
+            "a missing case is a line of {INVENTORY_PATH} whose test is gone; remove the line"
+        )?;
+    }
+    for line in retry_lines {
+        writeln!(out, "{line}")?;
+    }
+    let failed: BTreeSet<String> = totals
+        .verdicts
+        .iter()
+        .filter(|verdict| verdict.outcome != CaseOutcome::Pass)
+        .map(|verdict| verdict.case.full_name())
+        .collect();
+    Ok(Judged {
+        code: verdict.exit_code(),
+        failed: failed.into_iter().collect(),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::{
-        collections::BTreeSet,
-        path::{Path, PathBuf},
-    };
+    use std::{collections::BTreeSet, path::Path};
 
     use super::{
         CaseOutcome, CliOptions, Inventory, TestCase, nextest_filter_args, parse_cli,
@@ -1394,45 +1022,36 @@ mod tests {
     fn sample_inventory() -> Inventory {
         Inventory::parse(concat!(
             "# header\n",
+            // A CPU row of the older form is ignored.
             "thrum-core\tclock::ticks\tcpu\tworkspace\tcrates/thrum-core/src/lib.rs\n",
-            "thrum-asset-gpu::it\tdrawn_publication::reloads\tdevice\tworkspace, feature:thrum-asset-gpu:draw-probe\tcrates/thrum-asset-gpu/tests/it.rs\n",
-            "thrum-asset-gpu::it\twgsl_records::layout\tcpu\tworkspace\tcrates/thrum-asset-gpu/tests/it.rs\n",
-            "water-scene::foam_scene_gpu\twind_sweep\tdevice\tworkspace\texamples/water/tests/foam_scene_gpu.rs\n",
-            "water-scene::foam_scene_gpu\tten_minutes\tdevice\tignored:workspace, long:water-scene:foam_scene_gpu:release\texamples/water/tests/foam_scene_gpu.rs\n",
-            "v1-game::cooked_assets_gpu\ta_fetched_edit\tdevice\tworkspace, draw-probe\texamples/v1-game/tests/cooked_assets_gpu.rs\n",
+            "thrum-asset-gpu::it\tdrawn_publication::reloads\tworkspace, feature:thrum-asset-gpu:draw-probe\n",
+            "water-scene::foam_scene_gpu\twind_sweep\tworkspace\n",
+            "water-scene::foam_scene_gpu\tten_minutes\tignored:workspace, long:water-scene:foam_scene_gpu:release\n",
+            "v1-game::cooked_assets_gpu\ta_fetched_edit\tworkspace, draw-probe\n",
         ))
         .unwrap()
     }
 
     #[test]
-    fn inventory_partitions_workspace_and_draw_probe_without_overlap() {
+    fn the_committed_list_reads_and_holds_each_build() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let inventory = Inventory::read(&root).expect("read .config/device-tests.tsv");
-        let gpu_ws: BTreeSet<_> = inventory.workspace_cases(true, None).into_iter().collect();
-        let cpu_ws: BTreeSet<_> = inventory.workspace_cases(false, None).into_iter().collect();
-        let gpu_dp: BTreeSet<_> = inventory.draw_probe_cases(true, None).into_iter().collect();
-        let cpu_dp: BTreeSet<_> = inventory
-            .draw_probe_cases(false, None)
-            .into_iter()
-            .collect();
-
-        assert!(!gpu_ws.is_empty());
-        assert!(!cpu_ws.is_empty());
-        assert!(gpu_ws.is_disjoint(&cpu_ws));
-        assert_eq!(gpu_dp.len(), 4);
-        assert!(cpu_dp.is_empty());
-        super::validate_draw_probe_list(&root, &inventory).expect("draw-probe list matches");
+        for build in ["workspace", "draw-probe"] {
+            assert_ne!(inventory.device_cases(build, None), [], "{build}");
+        }
     }
 
     #[test]
-    fn package_selection_filters_workspace_and_draw_probe_cases() {
+    fn package_selection_filters_each_build_s_cases() {
         let inv = sample_inventory();
-        let two: BTreeSet<String> = ["water-scene", "thrum-asset-gpu"]
-            .into_iter()
-            .map(str::to_owned)
+        let set = |names: &[&str]| -> BTreeSet<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        let names: Vec<String> = inv
+            .device_cases("workspace", Some(&set(&["water-scene", "thrum-asset-gpu"])))
+            .iter()
+            .map(TestCase::full_name)
             .collect();
-        let ws = inv.workspace_cases(true, Some(&two));
-        let names: Vec<String> = ws.iter().map(TestCase::full_name).collect();
         assert_eq!(
             names,
             [
@@ -1440,12 +1059,25 @@ mod tests {
                 "water-scene::foam_scene_gpu wind_sweep",
             ]
         );
-        // Draw-probe belongs to v1-game and is not selected for water-scene + thrum-asset-gpu.
-        assert_eq!(inv.draw_probe_cases(true, Some(&two)), []);
+        assert_eq!(
+            inv.device_cases("draw-probe", Some(&set(&["water-scene"]))),
+            []
+        );
+        assert_eq!(
+            inv.device_cases("draw-probe", Some(&set(&["v1-game"])))
+                .len(),
+            1
+        );
+        assert_eq!(inv.device_cases("workspace", Some(&set(&[]))), []);
+    }
 
-        let game: BTreeSet<String> = ["v1-game".to_owned()].into_iter().collect();
-        assert_eq!(inv.draw_probe_cases(true, Some(&game)).len(), 1);
-        assert_eq!(inv.workspace_cases(true, Some(&BTreeSet::new())), []);
+    #[test]
+    fn a_line_that_leaves_the_list_selects_its_package() {
+        let before =
+            Inventory::parse("sea::it\tdraws\tworkspace\nsky\topens\tworkspace\n").unwrap();
+        let now = Inventory::parse("sea::it\tdraws\tworkspace, draw-probe\n").unwrap();
+        assert_eq!(before.unlisted_in(&now), BTreeSet::from(["sky".to_owned()]));
+        assert_eq!(now.unlisted_in(&before), BTreeSet::new());
     }
 
     #[test]
@@ -1519,20 +1151,12 @@ mod tests {
                 ..CliOptions::default()
             }
         );
-        assert_eq!(
-            parse_cli(&to_vec(&["--check-proof", "tmp/proof.json"])).unwrap(),
-            CliOptions {
-                check_proof_path: Some(PathBuf::from("tmp/proof.json")),
-                ..CliOptions::default()
-            }
-        );
         assert!(parse_cli(&to_vec(&[])).is_err());
         assert!(parse_cli(&to_vec(&["--workspace", "--changed"])).is_err());
         assert!(parse_cli(&to_vec(&["--workspace", "--short"])).is_err());
         assert!(parse_cli(&to_vec(&["--short", "--changed"])).is_err());
         assert!(parse_cli(&to_vec(&["--workspace", "-p", "water-scene"])).is_err());
         assert!(parse_cli(&to_vec(&["--paths"])).is_err());
-        assert!(parse_cli(&to_vec(&["--check-proof", "a.json", "--short"])).is_err());
     }
 
     #[test]
@@ -1555,9 +1179,9 @@ mod tests {
             nextest_filter_args(&cases),
             [
                 "-E",
-                "binary_id(=other) & test(=solo)",
+                "(binary_id(=other) & (test(=solo)))",
                 "-E",
-                "binary_id(=pkg::it) & (test(=a::one) | test(=b::two))",
+                "(binary_id(=pkg::it) & (test(=a::one) | test(=b::two)))",
             ]
         );
     }
@@ -1607,86 +1231,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn shared_render_contract_edits_select_cpu_proofs_on_both_sides() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .and_then(Path::parent)
-            .expect("workspace root");
-        let graph = Graph::read().expect("read workspace graph");
-        let inventory = Inventory::read(root).expect("read device-tests.tsv");
-        let cpu_cases_for = |path: &str| -> BTreeSet<String> {
-            let crate::selection::Selection::Packages(selected) =
-                crate::selection::select(&graph, &[path.to_owned()])
-            else {
-                panic!("expected package selection for {path}");
-            };
-            let packages: BTreeSet<String> = selected.into_keys().collect();
-            inventory
-                .workspace_cases(false, Some(&packages))
-                .into_iter()
-                .map(|case| case.full_name())
-                .collect()
-        };
-
-        // WP31.1: C02/C07 producer and consumer edits both select the two-slot CPU proof
-        // and the two V1 publication/slot-churn CPU proofs without device access.
-        let c02_c07_cases = [
-            "thrum-render::extract two_slot_extraction_preserves_history_retires_missing_row_and_resets_reused_slot",
-            "thrum-render::extract stale_generation_on_slot_reuse_fails_consumed_row_contract",
-            "v1-game scene::tests::published_deltas_match_full_visual_extraction_through_churn_and_skips",
-            "v1-game scene::tests::physical_slot_is_used_instead_of_stable_identity_as_gpu_slot",
-        ];
-        for path in [
-            "crates/thrum-core/src/world.rs",
-            "crates/thrum-render/src/extract.rs",
-            "crates/thrum-render/src/synthetic/scene_apply.rs",
-        ] {
-            let cpu = cpu_cases_for(path);
-            for expected in c02_c07_cases {
-                assert!(
-                    cpu.contains(expected),
-                    "{path} must select CPU case {expected}"
-                );
-            }
-        }
-        let v1_scene_cpu = cpu_cases_for("examples/v1-game/src/scene.rs");
-        for expected in [
-            "v1-game scene::tests::published_deltas_match_full_visual_extraction_through_churn_and_skips",
-            "v1-game scene::tests::physical_slot_is_used_instead_of_stable_identity_as_gpu_slot",
-        ] {
-            assert!(
-                v1_scene_cpu.contains(expected),
-                "examples/v1-game/src/scene.rs must select CPU case {expected}"
-            );
-        }
-
-        // WP31.2: Rust packing and WGSL consumer edits both select the view-record layout
-        // and offset proofs on CPU without device access.
-        let view_abi_cases = [
-            "thrum-render synthetic::view::temporal_tests::continuous_halton_values_and_exact_record_layout",
-            "thrum-render::wgsl_records synthetic_view_record_matches_scene_wgsl_layout_and_offsets",
-            "thrum-render::wgsl_records a_changed_view_record_field_offset_fails",
-            "thrum-render::wgsl_records all_production_buffer_structs_match_rust_records",
-        ];
-        for path in [
-            "crates/thrum-render/src/synthetic/view.rs",
-            "crates/thrum-render/src/records.rs",
-            "crates/thrum-render/src/records/view.wgsl",
-            "crates/thrum-render/src/records/view_aux.wgsl",
-            "crates/thrum-render/src/synthetic/synthetic.wgsl",
-        ] {
-            let cpu = cpu_cases_for(path);
-            for expected in view_abi_cases {
-                assert!(
-                    cpu.contains(expected),
-                    "{path} must select CPU case {expected}"
-                );
-            }
-        }
-    }
-
-    /// `./dev gpu-tests`' three verdicts (GATE-TIME WP37), from its own first-pass reconciliation and
+    /// `./dev gpu-tests`' three verdicts, from its own first-pass reconciliation and
     /// retry, with the clock and the Mac's measured load supplied by the fixture.
     mod load_verdict {
         use super::super::{
@@ -1715,10 +1260,7 @@ mod tests {
                 .iter()
                 .map(|&(name, seconds, ended)| (BINARY, name, seconds, ended))
                 .collect();
-            let mut totals = RunTotals {
-                all_ok: true,
-                ..RunTotals::default()
-            };
+            let mut totals = RunTotals::default();
             let ran_ok = cases
                 .iter()
                 .all(|&(_, _, ended)| matches!(ended, Ended::Pass));
@@ -1742,7 +1284,6 @@ mod tests {
             let (verdict, lines) = totals.settle(&mut rerun, &mut FixedLoad::busy()).unwrap();
             assert_eq!(verdict.exit_code(), 0);
             assert_eq!(rerun.started, [(full(STOPPED), 0)]);
-            assert!(totals.all_ok);
             assert_eq!((totals.passed, totals.timed_out), (2, 0));
             let line = lines.iter().find(|line| line.contains(STOPPED)).unwrap();
             assert!(
@@ -1773,7 +1314,6 @@ mod tests {
             let mut rerun = ScriptedRerun::default().with(&full(STOPPED), 60.0, true, false);
             let (verdict, lines) = totals.settle(&mut rerun, &mut FixedLoad::quiet()).unwrap();
             assert_eq!(verdict.exit_code(), 1);
-            assert!(!totals.all_ok);
             assert!(
                 lines
                     .iter()
@@ -1827,12 +1367,8 @@ mod tests {
             assert_eq!(options.cases, ["p::it a::gpu_case", "p lib_gpu"]);
             let mixed = ["--case", "p::it a::gpu_case", "--workspace"].map(String::from);
             assert!(parse_cli(&mixed).is_err());
-            let inventory = Inventory::parse(
-                "p::it\ta::gpu_case\tdevice\tworkspace\tsrc/a.rs\n\
-                 p::it\ta::cpu_case\tcpu\tworkspace\tsrc/a.rs\n\
-                 p\tlib_gpu\tdevice\tworkspace\tsrc/lib.rs\n",
-            )
-            .unwrap();
+            let inventory =
+                Inventory::parse("p::it\ta::gpu_case\tworkspace\np\tlib_gpu\tworkspace\n").unwrap();
             let manifest = exact_cases(&inventory, &options.cases).unwrap();
             let names: Vec<String> = manifest.workspace.iter().map(TestCase::full_name).collect();
             assert_eq!(names, ["p::it a::gpu_case", "p lib_gpu"]);

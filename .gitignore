@@ -1,6 +1,6 @@
 # Rust build products. Keep Cargo.lock for reproducible engine builds.
 **/target/
-# A builder checkout's link to its module build cache (scripts/module_build_cache.py).
+# A link in place of the build folder.
 /target
 *.profraw
 *.profdata
@@ -8,8 +8,7 @@
 # Owned scratch experiments and bulk generated output.
 /tmp/
 
-# Evidence copies restored by scripts/evidence_store.py from .config/evidence-manifest.json.
-# Run records belong in .orchestrate/evidence/<MODULE>/ and the merge refuses new files here.
+# Run records belong in .orchestrate/evidence/<MODULE>/, never here.
 /docs/evidence/
 
 # Local Python tooling and environments.

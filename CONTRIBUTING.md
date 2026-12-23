@@ -1,149 +1,96 @@
 # Contributing to Thrum
 
-Use stable Rust and Python 3.11+. `./dev` (or `./dev.ps1` on PowerShell) selects the stable rustup toolchain,
-clears `RUSTC_WRAPPER` unless set explicitly, and sets `CARGO_INCREMENTAL=0` on checks.
+Use stable Rust and Python 3.11+. `./dev` (or `./dev.ps1` on PowerShell) picks the stable toolchain.
 
 **Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It uses the compiler the checks
 use, so nothing is built twice, and it builds incrementally: an edit to the renderer takes a seventh of the work. Each
 `./dev` start keeps that state under 8 GiB a checkout (`THRUM_INCREMENTAL_CAP`).
 
-**One-time setup on a clean clone:**
+**Once, on a clean clone:**
 ```sh
 rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim x86_64-pc-windows-msvc
 cargo install --locked cargo-nextest   # requires 0.9.150+
 rustup run stable cargo fetch --locked
 ```
-*(For `./dev check-mobile-core` also add `aarch64-apple-ios` and `aarch64-linux-android`; for `scripts/check_cross_target.sh` add `x86_64-unknown-linux-gnu`.)*
+*(`./dev check-mobile-core` also needs `aarch64-apple-ios` and `aarch64-linux-android`; `scripts/check_cross_target.sh` needs `x86_64-unknown-linux-gnu`.)*
 
-## Commands
+## The three commands
 
-| Command | What it does |
-| --- | --- |
-| `./dev help` | List contributor commands, one line each; `./dev help <command>` gives its forms, options and exit codes |
-| `./dev check` | Pre-merge gate: repo guards, docs, rustfmt, selected Clippy/Windows type-check, selected CPU script suites, and fast CPU tests + doc tests + extra feature-line CPU cases for changed packages and declared readers (GPU forbidden) |
-| `./dev check-all` | Full workspace CPU suite (all packages, doc tests, feature-line CPU cases, refusal controls, and CPU script suites) |
-| `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <pkg>`) or shared render/GPU quick check (`--short`); supports `--record` / `--check-proof` |
-| `./dev long-tests` | Run `.config/long-tests.txt` ignored long tests and feature-line device tests (GPU required) |
-| `./dev selection` | Show what `./dev check` selects for the current diff (or `--paths` from stdin) |
-| `./dev check-docs` | Markdown links/anchors, skill metadata, maturity ledger shape, crate policy, and the SDK book, whose examples compile only when the change reaches them |
-| `./dev check-web` | Lint SDK, AudioWorklet, transport, V1 game, app, and starter for `wasm32-unknown-unknown` |
-| `./dev check-windows` | Type-check all workspace targets for `x86_64-pc-windows-msvc` (macOS) |
-| `./dev check-mobile-core` | Compile `thrum-core` for iOS, iOS sim, and Android, plus starter facade for iOS sim |
-| `./dev fmt` | Apply `rustfmt` |
-| `./dev starter` / `./dev scene <dir>` | Cook, watch, and launch the [starter](examples/starter/README.md) or a scene package (macOS) |
-| `./dev build-cache [attach\|report\|release]` | Manage per-module Cargo build caches (`.git/orchestrate/build-output/<MODULE>`) |
+| When | Command | What it does |
+| --- | --- | --- |
+| While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
+| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, and the CPU tests, doc tests and script suites the branch can reach |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images and the cross-target builds, in one table. Name tiers to run only those; `--continue` runs what did not pass |
 
-**Targeted verification scripts:**
-- **Browser check (Chrome):** `sh examples/v1-game/web/build.sh` (or `--dev` for material reload), then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
-- **External game rules check:** `python3 scripts/game_rules.py /path/to/game`.
-- **SDK release name sync:** after editing the package name in `crates/thrum/Cargo.toml`, run `python3 scripts/sdk_release_name.py`.
-- **SDK proofs:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>` (MCP target proof), `python3 scripts/sdk_match_build_identity.py` (Mac two-build admission), and [sdk_recording.py](scripts/sdk_recording.py) (solo save/replay).
-- **Offline shadow diagnostic:** `python3 scripts/atmosphere_finite_disk.py`.
+Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
+alone. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.
 
-## Code, crate, and lint standards
+A command answers 0 for a pass, 1 for a failure and 75 for unjudged: the Mac was too busy, or a device was not to be had.
+Run an unjudged tier again when the Mac is quieter.
+
+**Other checks:**
+- **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
+- **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
+- **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, `python3 scripts/sdk_match_build_identity.py`,
+  [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
+- **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
+
+## Code
 
 Start from [the roadmap](docs/plans/ROADMAP.md), [where things live](docs/plans/ARCHITECTURE.md), the owning design and
 [CONTRACTS.md](docs/design/CONTRACTS.md). Follow [thrum-engineering](.agents/skills/thrum-engineering/references/building.md).
 
-- **Boundaries:** keep simulation rules independent of rendering, transport, and platform I/O. Local and remote inputs
-  share one validation and authority path.
-- **Crates and dependencies:** add a crate only for a clear boundary or platform need and register every `Cargo.toml`
-  under `crates/`, `tools/`, or `examples/` in [.config/architecture.toml](.config/architecture.toml). Pin direct
-  third-party crates with `=version` plus a policy entry (licence, purpose, target cost). Never vendor third-party
-  engine code without provenance, licence/notices, and rationale.
-- **Rust and Clippy:** `./dev check` enforces `rustfmt` and Clippy `all` + `pedantic` + workspace restriction lints
-  (`Cargo.toml`, `clippy.toml`) with warnings denied. Use `#[expect(lint, reason = "...")]` on the narrowest item
-  (`#[allow]` is refused). Production code forbids `unsafe` (unless an approved exception documents every safety
-  invariant), avoids `unwrap` and stdout printing, and keeps `pub` for exports only.
-- **Guard backstops:** keep `#[cfg(test)]` to test modules, put a reason on every `#[ignore]`, and keep functions
-  ≤ 200 lines, production files ≤ 2,500 code lines (note at 1,000), and test files ≤ 4,000 (note at 2,000). Split by
-  responsibility, not to game a count.
-- **Performance:** use the owning design's [cost account](docs/design/AI-PERFORMANCE.md#the-cost-account-in-each-owning-design)
-  before choosing data layouts. Document invariants and regeneration steps for specialised internal paths, and keep the
-  public API small. Never make timing claims from unit tests.
+- **Boundaries:** simulation rules know nothing of rendering, transport or platform I/O. Local and remote inputs share
+  one validation and authority path.
+- **Crates and dependencies:** add a crate only for a clear boundary or a platform. Register its `Cargo.toml` in
+  [.config/architecture.toml](.config/architecture.toml). Pin a third-party crate with `=version` and a policy entry
+  (licence, purpose, target cost).
+- **Lints:** Clippy `all` and `pedantic` run with warnings denied. Use `#[expect(lint, reason = "...")]` on the narrowest
+  item; `#[allow]` is refused. Production code has no `unsafe` without an approved exception, no `unwrap` and no
+  printing.
+- **Size:** functions up to 200 lines, production files up to 2,500 code lines, test files up to 4,000. Split by
+  responsibility.
+- **Performance:** follow the design's [cost account](docs/design/AI-PERFORMANCE.md#the-cost-account-in-each-owning-design)
+  before choosing a data layout. A unit test makes no timing claim.
 
 ## Tests and the check
 
-[ORCHESTRATE.md](ORCHESTRATE.md#test-tiers) defines the merge, main, and work-package test tiers, the 10-second limit,
-the shrink-only ratchets, and the 0/1/75 verdicts. This section covers how to work with them.
+Adding a CPU test needs no registration: write it, and `./dev quick` runs it. [Patterns](.agents/skills/thrum-engineering/references/patterns.md#tests)
+says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DESIGN.md) says how the commands work.
 
-- **Adding tests:** put new integration test files under `tests/<file>.rs` and wire them into the package's single
-  `tests/it.rs` target (`mod <file>;`). Test CPU-decidable logic without a GPU on the smallest world where every
-  assertion can fail. If a test needs exclusive device access or a custom thread pool, declare it in
-  `.config/nextest.toml` (merge runs with `RAYON_NUM_THREADS=1`).
-- **Device-test inventory:** [.config/device-tests.tsv](.config/device-tests.tsv) classifies every test case's device
-  requirement (union-merged via `.gitattributes`). When adding, renaming, or moving tests, update it and verify with:
-  ```sh
-  python3 scripts/device_tests.py discover tmp/device-inventory
-  python3 scripts/device_tests.py verify tmp/device-inventory
-  ```
-  After lowering the workspace GPU test count, run `python3 scripts/shape_rules.py tighten`. Scripts that launch GPU
-  proofs live in [.config/device-test-paths.tsv](.config/device-test-paths.tsv).
-- **Declaring cross-package reads:** `./dev check` selects packages from the diff against `origin/main` (shared root
-  files like `Cargo.toml`, `dev`, `tools/xtask/`, and `.config/nextest.toml` trigger all merge guards and script
-  suites). If a Rust test reads `docs/`, `tests/fixtures/`, or another package's files, declare the edge in
-  `tools/xtask/src/selection.rs`; if a guard or script suite reads outside `scripts/`, declare its inputs in
-  `tools/xtask/src/selection/steps.rs` or `tools/xtask/src/selection/suites.rs`. Check selection with `./dev selection`.
-- **Pass and failure records:** clean committed passes record entries under
-  `$(git rev-parse --git-common-dir)/thrum-pass-record/` so unchanged main-branch checks skip cleanly; failed main-branch
-  runs record only the failing cases under `thrum-failure-record/` for fast confirm/bisect retracing. Pass `--whole`
-  (`./dev check-all --whole`, `./dev gpu-tests --workspace --whole`, `./dev long-tests --whole`) to force a full run.
-- **Caches and scheduling:** builders automatically attach `target` to `.git/orchestrate/build-output/<MODULE>` (capped
-  at 24 GiB; delete `<root>/<MODULE>` when idle to reset, or run `./dev build-cache report|release`). Configured Mac
-  merges (`THRUM_MERGE_VERIFY=1 ./dev check`) reuse a detached Cargo worktree cache (`THRUM_MERGE_CACHE=0` to bypass),
-  share 14 test slots across overlapping merges, stop on first failure, and archive logs under
-  `.orchestrate/evidence/GATE-TIME/merge-verification/`. Local `./dev check` runs all lanes to completion and prints
-  per-step timings plus the ten slowest tests.
-- **Long tests and held failures:** mark long tests `#[ignore = "long: ..."]` and list their binary in
-  `.config/long-tests.txt` with the unguarded fault (requires a plan item). Tests held out for failure must cite an
-  open fix package (`owner=<MODULE>:WP<n>` on `not-run`, or `# held-for-failure owner=<MODULE>:WP<n>` on long lines).
-- **Hardware requests (macOS V1 game):** pass `THRUM_HARDWARE` as a comma-separated list (`ray-query` required,
-  `ray-query?` preferred); captures require all listed hardware.
+- **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
+- **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
+- **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
+  `./dev quick` and `./dev check` with the line to add. After merging a branch that still lists CPU tests there, run
+  `python3 scripts/device_tests.py tidy`.
+- **A long test** is `#[ignore = "long: <why this length>"]`, with its binary in `.config/long-tests.txt`.
+- **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in
+  `tools/xtask/src/selection.rs`, so a change there reaches it. The guard names a missing one. A new script suite needs
+  no entry. `./dev selection` shows what a change selects.
+- **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
-**Running tests by hand:**
 ```sh
-# One test file or single test via nextest
-cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'
-cargo nextest run --locked --offline -p thrum-core --test it -E 'test(=clock::display_callbacks_do_not_set_simulation_rate)'
-
-# Touched-crate GPU tests, short shared-crate GPU check, or full long-tests tier
-./dev gpu-tests --changed          # or -p <package> (add --record / --check-proof for pre-review reuse)
-./dev gpu-tests --short
-./dev long-tests
-
-# One ignored long test (drop --release for debug binaries in .config/long-tests.txt)
+cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
-  cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test_name>
+  cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
 ```
 
-## Review and evidence
+GPU commands take the GPU by themselves, one heavy run at a time. For a script of your own that measures or draws for
+long, use `python3 scripts/device_lock.py gpu -- <command>`; `quiet` also holds off the other devices.
 
-- **Where files go:** keep run records, logs, and captures uncommitted in `.orchestrate/evidence/<MODULE>/` with exact
-  reproduction metadata (command, revision, tool versions, SHA-256). Keep test data in `tests/fixtures/<module>/` or
-  beside crate tests, copied-file provenance in `docs/provenance/<MODULE>.md`, and large scratch in `tmp/<task>/`
-  ([ASSET-LIFECYCLE.md](docs/ASSET-LIFECYCLE.md)). Merges refuse tracked files under `docs/evidence/`.
-- **Bulk cross-worktree captures:** store large captures in the local evidence store via
-  `python3 scripts/evidence_store.py put tmp/<task>/capture.mp4 --path docs/evidence/MODULE/capture.mp4`, commit only
-  `.config/evidence-manifest.json`, and restore with `python3 scripts/evidence_store.py restore <path>`.
-- **Capture and ledger rules:** use [docs/CAPTURE.md](docs/CAPTURE.md) for unattended Mac/Chrome/iOS captures,
-  [building.md](.agents/skills/thrum-engineering/references/building.md#which-claim-needs-which-evidence) for visual
-  evidence, and [MATURITY.md](docs/design/MATURITY.md#what-a-landing-writes) before touching `maturity.json`.
-  Docs-only edits need `./dev check-docs`.
+## Files and captures
+
+Run records and captures stay out of Git, in `tmp/<task>/` or `.orchestrate/evidence/<MODULE>/`. Data that a check reads
+is test data, in `tests/fixtures/<module>/` or beside the tests. A copied file's origin goes in
+`docs/provenance/<MODULE>.md`. [Storage](docs/ASSET-LIFECYCLE.md), [captures](docs/CAPTURE.md) and
+[the maturity ledger](docs/design/MATURITY.md#what-a-landing-writes) have their own rules.
 
 ## Exact image baselines and the reference guard
 
-No exact-image run is required before merging. After merges, `exact-images` runs
-`python3 scripts/exact_baselines.py verify --full` on `main` (needs Metal, Chrome, and ≥ 16 GiB free) and traces any
-confirmed mismatch to the culprit commit (`main-check exact-images` reports status).
+`./dev slow exact-images` draws the registered images on Metal and in Chrome and compares them byte for byte. It needs
+16 GiB free. `./dev check` draws nothing: it compares the references, their definitions and the comparison code with the
+pins in [.config/exact-baselines.json](.config/exact-baselines.json).
 
-- **Pre-merge guard:** `./dev check` runs `python3 scripts/exact_baselines.py guard` (CPU-only), comparing protected
-  references, comparison files, and definitions in [.config/exact-baselines.json](.config/exact-baselines.json) against
-  their pinned Git object hashes.
-- **Planned refresh (owning module only):**
-  1. Record a ruling anchor in [ARCHITECTURE.md](docs/plans/ARCHITECTURE.md#exact-baselines).
-  2. Regenerate and commit the references on your branch.
-  3. Hold the `gpu` lock to run `python3 scripts/exact_baselines.py verify --full`.
-  4. Copy the printed pin hashes into `.config/exact-baselines.json` alongside a refreshed `refresh` block (`anchor`,
-     `module`, and `milestone` WP ID), commit, and merge everything in one landing.
-- **Retiring a baseline:** move its identity and owner to `retired` in `.config/exact-baselines.json` with a `refresh`
-  citing the ruling anchor (deleting without retiring fails the guard).
+To change one on purpose, commit the new references, run `python3 scripts/exact_baselines.py guard`, copy the pin it
+prints, say why in that baseline's `refresh`, and commit. To retire one, move its id and owner to `retired` with a
+`refresh`.

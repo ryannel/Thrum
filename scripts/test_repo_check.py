@@ -132,42 +132,6 @@ class DevLauncher(unittest.TestCase):
                     self.assertEqual(json.loads(result.stdout)["wrapper"], supplied or "")
 
 
-class HeldOutTests(unittest.TestCase):
-    def test_held_out_requires_one_open_owner_for_each_kind_of_exception(self):
-        for line in ("p not-run it features=f {owner} # fails on startup",
-                     "p it release # held-for-failure {owner} fails under load"):
-            with self.subTest(line=line), tempfile.TemporaryDirectory() as directory:
-                root = Path(directory)
-                plan = root / "docs/plans/MODULE-2"
-                plan.mkdir(parents=True)
-
-                def errors(owner):
-                    return repo_check.check_held_out(root, line.format(owner=owner))
-
-                for bad in ("", "owner=MODULE-2", "owner=../MODULE:WP2", "owner=MODULE-2:WP2 owner=M:WP1"):
-                    self.assertIn("owner=<MODULE>:WP<n>", errors(bad)[0])
-                valid = "owner=MODULE-2:WP2"
-                self.assertIn("cannot verify", errors(valid)[0])
-                (plan / "DONE.json").write_text(json.dumps({"work_packages": [{"id": "WP1"}]}))
-                self.assertIn("missing", errors(valid)[0])
-                item = {"id": "WP2", "status": "in_progress"}
-                (plan / "DONE.json").write_text(json.dumps({"work_packages": [item]}))
-                self.assertEqual(errors(valid), [])
-                (plan / "RECORD.json").write_text(json.dumps({"work_packages": {"WP2": {"done": {"by": "review"}}}}))
-                self.assertIn("is Done", errors(valid)[0])
-                (plan / "RECORD.json").write_text("bad record")
-                self.assertIn("cannot verify", errors(valid)[0])
-                (plan / "RECORD.json").write_text("{}")
-                item["status"] = "done"
-                (plan / "DONE.json").write_text(json.dumps({"work_packages": [item]}))
-                self.assertIn("is Done", errors(valid)[0])
-
-    def test_held_out_leaves_a_duration_based_long_test_alone(self):
-        with tempfile.TemporaryDirectory() as directory:
-            text = "# example held-for-failure\np it debug # one hour soak\np features=one it\n"
-            self.assertEqual(repo_check.check_held_out(Path(directory), text), [])
-
-
 class PublishedManifests(unittest.TestCase):
     def test_outside_exact_version_requires_a_reason(self):
         declared = {"requirement": "=1.2.3"}
@@ -413,7 +377,7 @@ class RepositoryChecks(unittest.TestCase):
             self.assertEqual(len(unlisted), 1)
             self.assertIn("crates/core/tests/support/fly.rs:2: long test hour", unlisted[0])
             self.assertIn(".config/long-tests.txt", unlisted[0])
-            other.write_text("#[test]\n#[ignore = \"long: probe\"]\nfn probe() {}\n")
+            other.write_text("#[test]\n#[ignore = \"long: drift after an hour\"]\nfn probe() {}\n")
             self.assertTrue(any("long test probe" in e for e in check(root, metadata, listed)))
             soak.write_text("mod fly;\n#[test]\n#[ignore = \"measurement\"]\nfn timing() {}\n")
             other.write_text("")
@@ -543,12 +507,6 @@ class RepositoryChecks(unittest.TestCase):
             # A library test module is covered only by a whole entry.
             self.assertTrue(any("src/tests/device.rs" in e
                                 for e in check(root, metadata, "render features=counters seam zz_probe_gpu\n")))
-            # A binary listed as not run, with its owner and failure, is accounted for; without them it is not.
-            not_run = listed.replace("probe stage", "probe stage newer").replace("game features=render/fault fault\n", "")
-            self.assertEqual(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X:WP1 # fails\n"), [])
-            self.assertEqual(len(check(root, metadata, not_run + "game not-run fault features=render/fault owner=X:WP1\n")), 1)
-            self.assertIn(".config/long-tests.txt:3: expected `<package> not-run",
-                          repo_check.parse_main_tier_list(not_run + "game not-run fault features=render/fault\n")[2][0])
             # The list's own lines are checked against the workspace.
             wrong = check(root, metadata, listed + "game features=nothing stage\nnone features=x\ngame features=probe gone\n")
             self.assertIn(".config/long-tests.txt:4: game has no feature nothing", wrong)
@@ -706,12 +664,6 @@ class LedgerShape(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
-        plans = self.root / "docs/plans/SKY"
-        plans.mkdir(parents=True)
-        packages = [{"id": "WP1", "status": "done", "items": []}, {"id": "WP2", "status": "parked", "items": []},
-                    {"id": "WP3", "status": "not_started", "items": []}]
-        (plans / "DONE.json").write_text(json.dumps({"module": "SKY", "work_packages": packages}))
-        (plans / "RECORD.json").write_text(json.dumps({"work_packages": {"WP1": {"done": {"by": "review"}}}}))
         (self.root / "docs/sdk").mkdir()
         (self.root / "docs/sdk/llms.txt").write_text("- [Skies](skies.md): Light a sky.\n")
         (self.root / "crates/thrum-sky").mkdir(parents=True)
@@ -737,7 +689,7 @@ class LedgerShape(unittest.TestCase):
         }
 
     def faults(self, value, text=None):
-        return ledger.check(self.root, ledger.layout(value) if text is None else text)[0]
+        return ledger.check(self.root, ledger.layout(value) if text is None else text)
 
     def refused(self, value, *words, text=None):
         errors = self.faults(value, text)
@@ -832,16 +784,14 @@ class LedgerShape(unittest.TestCase):
         value["capabilities"][0]["responsibility"] = "Z9"
         self.refused(value, "maturity row clear_sky", "'Z9' is not listed", "from responsibilities")
 
-    def test_ledger_refuses_pointer_to_a_work_package_no_done_when_has(self):
+    def test_ledger_takes_what_a_state_rests_on_as_plain_text(self):
         value = self.ledger()
-        value["capabilities"][0]["rests_on"] = ["SKY:WP9"]
-        self.refused(value, "maturity row clear_sky", "SKY:WP9 is a work package no done-when file has")
-        value = self.ledger()
-        value["capabilities"][0]["waits_on"] = ["RAIN:WP1 settles the wet look"]
-        self.refused(value, "maturity row clear_sky", "RAIN:WP1")
-        value = self.ledger()
-        value["capabilities"][0]["rests_on"] = ["1b7647014"]
+        value["capabilities"][0]["rests_on"] = ["crates/thrum-sky/tests/it/noon.rs", "1b7647014"]
         self.assertEqual(self.faults(value), [])
+        value["capabilities"][0]["rests_on"] = "a sentence"
+        self.refused(value, "maturity row clear_sky", "rests_on is a list")
+        value["capabilities"][0]["rests_on"] = []
+        self.refused(value, "maturity row clear_sky", "needs rests_on")
 
     def test_ledger_refuses_a_layout_other_than_the_one_layout(self):
         value = self.ledger()
@@ -860,33 +810,9 @@ class LedgerShape(unittest.TestCase):
             self.assertEqual(ledger.main(["--layout"]), 0)
         self.assertEqual(path.read_text(encoding="utf-8"), text)
 
-    def test_ledger_notes_a_done_wait_and_a_parked_pointer_without_failing(self):
-        value = self.ledger()
-        value["capabilities"][0]["waits_on"] = ["SKY:WP1 measures it in Chrome"]
-        value["capabilities"][0]["rests_on"] = ["SKY:WP1", "SKY:WP2"]
-        errors, notes = ledger.check(self.root, ledger.layout(value))
-        self.assertEqual(errors, [])
-        self.assertTrue(any("waits_on SKY:WP1 is Done" in note for note in notes), notes)
-        self.assertTrue(any("SKY:WP2, which is parked" in note for note in notes), notes)
-
-    def test_ledger_faults_do_not_read_records(self):
-        value = self.ledger()
-        (self.root / "docs/plans/SKY/RECORD.json").unlink()
-        self.assertEqual(self.faults(value), [])
-
     def test_landed_ledger_holds_its_shape(self):
         root = Path(__file__).resolve().parents[1]
-        self.assertEqual(ledger.check(root)[0], [])
-
-
-def load_tests(loader, suite, _pattern):
-    """Keep shape fixtures in the ordinary ./dev check self-test gate too."""
-    import test_shape_rules
-    import test_shape_ratchet
-
-    for module in (test_shape_rules, test_shape_ratchet):
-        suite.addTests(loader.loadTestsFromModule(module))
-    return suite
+        self.assertEqual(ledger.check(root), [])
 
 
 if __name__ == "__main__":

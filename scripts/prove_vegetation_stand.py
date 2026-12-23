@@ -2,7 +2,7 @@
 """Record the fixed and elapsed T2 stand and the matched, capture-off cost arms.
 
 Use prebuilt binaries and a fresh cooked store. Wrap only a target's 'run' in
-the orchestrate gpu or chrome lock, then pack the final effect-free record.
+scripts/device_lock.py gpu or chrome, then pack the final effect-free record.
 """
 import argparse
 import gzip
@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 
+import device_lock
 from check_canopy_cost import PIN, pinned_publications
 from run_v1_showcase import store_root
 
@@ -329,12 +330,9 @@ def pack(args):
 
 
 def measure(args):
-    # The orchestrate foreground lock owns this claim and clears it on exit.
-    claim = Path(subprocess.check_output(
-        ['git', 'rev-parse', '--git-common-dir'], text=True).strip()) / 'orchestrate/quiet.json'
-    reservation = read(claim)
-    if reservation['work_package'] != 'VEGETATION WP1' or not reservation['lease']:
-        raise ValueError('run measure in the WP1 foreground quiet window')
+    if not set(device_lock.DEVICES) <= device_lock.held():
+        raise ValueError('run measure under python3 scripts/device_lock.py quiet --')
+    reservation = sorted(device_lock.held())
     began = time.time()
     takes = list(args.take or MEASUREMENT_TAKES)
     if args.target:
@@ -349,8 +347,6 @@ def measure(args):
         if any((folder / take).exists() for take in takes):
             raise ValueError('quiet measurement needs fresh output for every arm')
         run(args)
-    if read(claim)['id'] != reservation['id']:
-        raise ValueError('the quiet claim changed during the stand run')
     if len(stores) == 1:
         target = next(iter(stores))
         write(args.output / target / 'reservation.json', {

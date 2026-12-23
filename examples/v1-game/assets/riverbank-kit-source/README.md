@@ -65,15 +65,15 @@ the matching route and parameter files hold the same light and share the same 1.
 
 ```sh
 light=morning
-python3 "$ORCHESTRATE_SCRIPT" lock gpu -- python3 scripts/capture_v1_runtime.py \
+python3 scripts/device_lock.py gpu -- python3 scripts/capture_v1_runtime.py \
   --binary target/release/v1-game --case checkpoint --mode fixed --recipe portable --extent 1280 720 --overlay off \
   --params "$work/routes/$light.params.json" --store "$store" --output "$work/mac-$light-fixed"
-python3 "$ORCHESTRATE_SCRIPT" lock gpu -- env THRUM_CAPTURE_ENCODING=raw python3 scripts/capture_v1_runtime.py \
+python3 scripts/device_lock.py gpu -- env THRUM_CAPTURE_ENCODING=raw python3 scripts/capture_v1_runtime.py \
   --binary target/release/v1-game --case route --mode realtime --admission wait --recipe portable --extent 960 540 \
   --params "$work/routes/$light.params.json" --route "$work/routes/$light.mac-route.json" \
   --store "$store" --output "$work/mac-$light-realtime"
 mode=fixed
-python3 "$ORCHESTRATE_SCRIPT" lock chrome -- node scripts/capture_v1_browser.mjs \
+python3 scripts/device_lock.py chrome -- node scripts/capture_v1_browser.mjs \
   --scene day --mode "$mode" --overlay off --web-root target/v1-game-web-proving \
   --route-file "$work/routes/$light.fixed.json" --riverbank-store "$store" \
   --output "$work/chrome-$light-$mode"

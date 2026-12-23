@@ -1,6 +1,6 @@
 # Showcase: the exit scene and the V1 exit record (G7)
 
-13 November 2026. [done-when file](DONE.json) ·
+13 November 2026.
 [module list](../ARCHITECTURE.md) · [the brief](../VISION.md). Governed by
 [the route decision](../../design/decisions/G7-SHOWCASE-ROUTE.md), which built the launch and the six-stop route,
 by C04, C05, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md), and by
@@ -1147,7 +1147,7 @@ The Thrum lead accepts the external game against the [forest valley milestone](.
 2, 4 and 7. For the submitted game and engine revisions and asset pins, verify the correctness, lifecycle
 and required oracle checks, a green Thrum `./dev check` and independent code and evidence review. Require a
 clean-context reviewer's pass on the running scene with working weather, time of day and time-lapse controls.
-Use [WP17.1 through WP17.4](DONE.json) and the forest display-refresh sitting below to judge the whole scene
+Use WP17.1 through WP17.4 and the forest display-refresh sitting below to judge the whole scene
 and fresh presentations at display refresh on both native Mac and hardware Chrome. Either target left open
 keeps the racer on hold.
 

@@ -23,7 +23,7 @@ From the repository root, build the scene and cooker. Use a new output folder un
 cargo build --locked --offline -p mirror-scene -p thrum-cook
 mkdir -p tmp/scene-views-m2
 target/debug/thrum-cook cook examples/mirror/assets tmp/scene-views-m2/store
-python3 "$ORCHESTRATE_LOOP" lock gpu --worktree . -- env \
+python3 scripts/device_lock.py gpu -- env \
   THRUM_ASSET_STORE=tmp/scene-views-m2/store THRUM_MATERIAL=examples/mirror/material.wgsl \
   THRUM_MIRROR_INSPECT=tmp/scene-views-m2/run target/debug/mirror-scene
 python3 examples/mirror/package_inspection.py tmp/scene-views-m2/run tmp/scene-views-m2/review

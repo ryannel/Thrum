@@ -1,6 +1,5 @@
 """Lifecycle check preparation and simulator launch ownership."""
 
-import json
 from pathlib import Path
 import shutil
 import sys
@@ -83,17 +82,6 @@ class SimulatorDispatch(unittest.TestCase):
 
     def test_coordinator_reuses_its_simulator_lock(self):
         self.dispatch(inherited=True)
-
-    def test_only_a_holder_in_the_process_ancestry_owns_this_launch(self):
-        processes = '81 80\n80 79\n79 1\n90 1\n'
-        for holder, expected in [(79, True), (90, False)]:
-            with self.subTest(holder=holder):
-                report = json.dumps({'locks': [{'lock': 'simulator', 'holders': [{'pid': holder}]}]})
-                with patch.dict(host_lifecycle.os.environ, {'ORCHESTRATE_SCRIPT': 'agent_loop.py'}), \
-                     patch.object(host_lifecycle.os, 'getppid', return_value=81), \
-                     patch.object(host_lifecycle.subprocess, 'check_output', side_effect=[report, processes]):
-                    admitted, _ = simulator.admission()
-                    self.assertEqual(bool(admitted), expected)
 
 
 if __name__ == '__main__':

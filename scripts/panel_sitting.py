@@ -1,8 +1,8 @@
-"""Run a built-in-panel measurement in the repository's quiet window.
+"""Run a built-in-panel measurement while nothing else uses this Mac's GPU, Chrome or simulator.
 
     python3 scripts/panel_sitting.py [--wait 10m] [--record DIR] -- COMMAND...
 
-The quiet window holds every other builder while it drains, so a measurement
+The quiet window waits for every device run in progress and holds the next, so a measurement
 that cannot use the panel must not ask for it. This entry point wakes the
 display and checks the panel first. It asks for the window only when the local
 console is unlocked and exactly one online display is the built-in panel,
@@ -11,17 +11,16 @@ can change during the drain, and refuses without running COMMAND if the panel
 is no longer usable. Either refusal exits 75. Leaving the window releases it.
 
 COMMAND keeps its own checks, such as the live panel witness during recording.
-ORCHESTRATE_SCRIPT must name the installed agent_loop.py.
 """
 import argparse
 import ctypes
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
 import time
 
+import device_lock
 from qualify_mac_m2 import physical_display, save
 
 REFUSED = 75  # EX_TEMPFAIL: nothing ran, so the measurement can be tried again later.
@@ -81,16 +80,12 @@ def main(argv=None):
         if not checked(record, 'admission'):
             return REFUSED
         return subprocess.call(command)
-    script = os.environ.get('ORCHESTRATE_SCRIPT')
-    if not script:
-        parser.error('set ORCHESTRATE_SCRIPT to the installed agent_loop.py')
     if not checked(record, 'preflight'):
         return REFUSED
     inside = [sys.executable, str(Path(__file__).resolve()), '--inside']
     if record:
         inside += ['--record', str(record)]
-    return subprocess.call([sys.executable, script, 'lock', 'quiet', '--wait', args.wait, '--',
-                            *inside, '--', *command])
+    return subprocess.call(device_lock.wrap('quiet', [*inside, '--', *command], wait=args.wait))
 
 
 if __name__ == '__main__':

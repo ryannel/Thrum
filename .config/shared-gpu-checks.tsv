@@ -1,8 +1,8 @@
-# Shared render/GPU crate short device-check mapping (GATE-TIME WP30).
+# Shared render/GPU crate short device-check mapping.
 # Columns (tab-separated):
 #   Scope	Path prefix	Nextest binary ID	Fully qualified case	Mode	What it exercises
 # Matching uses longest-prefix match per changed non-doc path, then takes the deduplicated union.
-# Every (Nextest binary ID, Fully qualified case) must appear as a `device` case in `.config/device-tests.tsv`.
+# Every (Nextest binary ID, Fully qualified case) is a line of `.config/device-tests.tsv`.
 thrum-render	crates/thrum-render/	thrum-render	runtime::tests::submitted_capture::pending_scene_grid_pixels_keep_their_identity_across_surface_viewport_resize	workspace	SyntheticScene + FrameHost render pipeline, Metal submission, viewport resize and submitted pixel readback
 thrum-asset-gpu	crates/thrum-asset-gpu/	thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_direct	workspace	CookedAssets upload, material hook WGSL compile, direct indexed draw pipeline and submitted pixel readback
 thrum-sea-flow	crates/thrum-sea/src/flow.wgsl	water-scene::flow_bands_gpu	submitted_depth_tracks_running_water_in_calm	workspace	Sea flow.wgsl pipeline in water-scene, Metal depth submission, fitted flow current and drawn RMS height assertions

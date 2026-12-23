@@ -1,20 +1,16 @@
-# The test runner's configuration for `./dev check` and the feature tests of `./dev long-tests`.
-# Each runs every case in its own process, side by side across the selected test binaries
-# (ORCHESTRATE.md, Test tiers; GATE-TIME mechanisms 8 and 16).
-# A package's test files are modules of one test target, `it` (GATE-TIME mechanism 10), so a filter
-# selects a file's tests in it by their module, as `binary(=it) & test(/^<file>::/)`.
-# A test relies on no other test of its binary having run and on no static it shares with one. A
-# test that needs a device to itself joins a group below, and one that starts a thread pool is
-# counted as heavy, in the landing that adds it.
-# `./dev check` starts every test process with Rayon's default pool one thread wide
-# (`RAYON_NUM_THREADS=1`, GATE-TIME WP35), on both passes and as the merge's check; `./dev check-all`,
-# `./dev long-tests` and `./dev gpu-tests` keep the machine's width. A test that proves a many-thread
-# route builds its own pool of an explicit width and declares that weight in both the default and
-# `merge-first` profiles below.
+# The test runner's configuration for every command that runs Rust tests: `./dev quick`, `check`,
+# `check-all`, `gpu-tests` and `long-tests`. Each case runs in its own process, side by side.
+# A package's test files are modules of one test target, `it`, so a filter selects a file's tests by
+# their module, as `binary(=it) & test(/^<file>::/)`.
+# A test relies on no other test having run and on no static it shares with one. One that needs a
+# device to itself joins a group below, and one that starts a thread pool is counted as heavy.
+# `./dev quick` and `./dev check` start each test process with Rayon's default pool one thread wide
+# (`RAYON_NUM_THREADS=1`); the other commands keep the machine's width. A test that proves a
+# many-thread route builds its own pool of an explicit width and declares that weight below.
 
-# Both commands use this minimum version and check it before starting any test binary.
+# The commands use this minimum version and check it before starting any test binary.
 nextest-version = { required = "0.9.150" }
-experimental = ["wrapper-scripts", "setup-scripts"]
+experimental = ["setup-scripts"]
 
 [store]
 # Relative to the workspace root, and the same whatever `CARGO_TARGET_DIR` says: `./dev check` reads
@@ -25,19 +21,16 @@ dir = "target/nextest"
 # Every test runs and reports. Nextest itself never retries a failed test.
 fail-fast = false
 retries = 0
-# A test still running at ten seconds, the merge tier's bound for one test, is stopped. Because the
-# check runs beside builders, `./dev check` retries each stopped case once, after the others.
-# On the Mac, the retry wrapper below owns the per-case limit. The rule `limit-exempt` refuses
-# a default later than ten seconds.
+# A test still running at ten seconds is stopped; `./dev check` runs it once more, alone, after the
+# others. The rule `limit-exempt` refuses a later default.
 slow-timeout = { period = "10s", terminate-after = 1 }
 final-status-level = "slow"
 
 [profile.default.junit]
-# `./dev check` reads this report for its ten slowest tests and the tests it stopped.
+# `./dev check` reads this report for its slowest tests and the tests it stopped.
 path = "junit.xml"
 
 # Resolve the SDK dependency graphs before starting the five CPU proofs.
-# These tests remain on both the merge and hourly CPU paths.
 [scripts.setup.sdk-feature-trees]
 command = ["python3", "crates/thrum/tests/resolve_feature_trees.py"]
 
@@ -62,7 +55,7 @@ command = ["python3", "tools/thrum-cli/tests/build_sdk_match_dev_fixture.py"]
 filter = 'package(thrum-cli) & (test(/^match_(dev_authority|dev_network|dev_reads|invites|lobby|pause|prediction|prediction_3d|profiles|roster|saves|world)::/)|test(/^code_reload_world::code_reload_in_a_match_is_refused_with_reason$/))'
 setup = "sdk-match-dev-fixture"
 
-# RENDER-2D WP9's and WP13's Metal cases read a sheet the workspace's cooker cooks. Cook it first.
+# The sprite-sheet Metal cases read a sheet the workspace's cooker cooks. Cook it first.
 [scripts.setup.sprite-looks-cooked]
 command = ["python3", "crates/thrum/tests/cook_sprite_looks.py"]
 
@@ -79,7 +72,7 @@ filter = 'package(thrum-cli) & test(/^serve_contract::/)'
 setup = "sdk-serve-fixture"
 
 # Warm macOS first-launch scanning for the uplifted `thrum` binary and static CLI fixture scripts
-# before `thrum-cli::it` case timers start (WP148).
+# before `thrum-cli::it` case timers start.
 [scripts.setup.thrum-cli-warm-launch]
 command = ["python3", "tools/thrum-cli/tests/warm_cli_launch.py"]
 
@@ -100,52 +93,15 @@ setup = "lightbake-worker-warm-launch"
 filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'
 setup = "sdk-match-dev-fixture"
 
-[profile.merge-first]
-# Admission time is inside the wrapper and outside the ten seconds of test execution.
-# The wrapper stops the admitted process. The outer limit catches a stuck wrapper.
-slow-timeout = { period = "5m", terminate-after = 1, grace-period = "0s" }
-
-[profile.merge-first.junit]
-path = "junit.xml"
-store-success-output = true
-store-failure-output = true
-
-[scripts.wrapper.merge-first]
-command = ["sh", "-c", 'exec "$THRUM_MERGE_FIRST_EXECUTABLE" __merge-first "$@"', "merge-first"]
-target-runner = "within-wrapper"
-
-[[profile.merge-first.scripts]]
-filter = "all()"
-run-wrapper = "merge-first"
-
 [profile.workspace-rerun]
-# Used only for the exact-case serial pass of `./dev check-all` (GATE-TIME mechanism 15): each stopped
-# case runs once more, alone, in its own run, while the Mac's load is measured. Stopped again on a busy
-# Mac it leaves the check unjudged (exit 75); on a quiet Mac it fails (GATE-TIME WP37).
+# The second run of a stopped case: alone, while the Mac's load is measured. Stopped again on a busy
+# Mac it leaves the check unjudged (exit 75); on a quiet Mac it fails.
 slow-timeout = { period = "30s", terminate-after = 1 }
-
-[profile.merge-rerun]
-# Only the Mac merge's local serial pass. The wrapper enforces a 30 s wall stop and a
-# processor-time bound of 10 s per declared thread. Nextest's outer limit catches a stuck wrapper.
-slow-timeout = { period = "35s", terminate-after = 1, grace-period = "0s" }
-
-[profile.merge-rerun.junit]
-path = "junit.xml"
-store-success-output = true
-store-failure-output = true
-
-[scripts.wrapper.merge-retry]
-command = ["sh", "-c", 'exec "$THRUM_MERGE_RETRY_EXECUTABLE" __merge-retry "$THRUM_MERGE_RETRY_GATE" "$@"', "merge-retry"]
-target-runner = "within-wrapper"
-
-[[profile.merge-rerun.scripts]]
-filter = "all()"
-run-wrapper = "merge-retry"
 
 [profile.main-tier]
 # Feature tests have a hang guard. Run every case and report every failure without retries. A case the
 # guard stops runs once more, alone, after every feature line, under the same guard; stopped again on a
-# busy Mac it leaves `./dev long-tests` unjudged (exit 75), on a quiet Mac it fails (GATE-TIME WP37).
+# busy Mac it leaves `./dev long-tests` unjudged (exit 75), on a quiet Mac it fails.
 # Keep each selected verdict and its output to catch skipped GPU proofs.
 slow-timeout = { period = "120s", terminate-after = 1 }
 fail-fast = false
@@ -157,11 +113,11 @@ store-success-output = true
 store-failure-output = true
 
 [profile.gpu-tests]
-# Device tests run by `./dev gpu-tests` on main (hourly, under the shared GPU lock) or locally.
+# Device tests, run by `./dev gpu-tests` while it holds the GPU.
 # Inherits test-groups and threads-required overrides from default. Uses a 60 s hang guard and
 # writes its JUnit report so `./dev gpu-tests` verifies every selected case and verdict. A case the
 # guard stops runs once more, alone, after the others, under the same guard; stopped again on a busy
-# Mac it leaves the run unjudged (exit 75), on a quiet Mac it fails (GATE-TIME WP37).
+# Mac it leaves the run unjudged (exit 75), on a quiet Mac it fails.
 slow-timeout = { period = "60s", terminate-after = 1 }
 fail-fast = false
 retries = 0
@@ -189,7 +145,7 @@ chart-cadence = { max-threads = 1 }
 water-interaction = { max-threads = 1 }
 # Not a device mutex: the game's cooked-row and lent-product cases each draw a game host through
 # edited cooked content and wait on the device every frame, so beyond two at once they only queue
-# there and each runs past ten seconds (GATE-TIME M9).
+# there and each runs past ten seconds.
 game-cooked-content = { max-threads = 2 }
 fauna-gpu = { max-threads = 1 }
 
@@ -240,7 +196,7 @@ threads-required = 4
 
 [[profile.default.overrides]]
 # The forced Rayon routes run on a pool of their own, four wide, to exercise chunks and systems
-# across threads (WP35).
+# across threads.
 filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
 threads-required = 4
 
@@ -279,115 +235,12 @@ threads-required = 4
 filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
 threads-required = 12
 
-# The exempt list: each test over ten seconds alone on the test build `./dev check` uses, as
-# GATE-TIME M8 measured it. It is empty: GATE-TIME M2, M9 and M3 made each test fast or moved it to
-# the main tier. No landing adds a name (the rule `limit-exempt`).
-
 [[profile.default.overrides]]
 # Exercises the native executor's pool on independent query rows.
 filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
 threads-required = 4
 
 [[profile.default.overrides]]
-# Validates every distinct composed renderer shader across a fixed 4-worker pool (TEST-SUPPORT WP10).
+# Validates every distinct composed renderer shader across a fixed 4-worker pool.
 filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
 threads-required = 4
-
-# Nextest uses the default profile's threads-required to schedule locally. Pass the
-# same weight to the Mac admission and local retry wrappers. The merge verification suite checks both.
-
-[[profile.merge-first.overrides]]
-filter = 'package(=water-scene) & kind(lib) & test(/^shore::tests::(each_walk_builds_with_the_shipping_water_profile|shoaling_opens_an_air_column_and_support_stays_on_the_roof)$/)'
-run-extra-args = ["--thrum-merge-weight=8"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-river-model) | (package(water-scene) & kind(lib) & test(=shore::bed::tests::walk_has_connected_shores_and_conserves_each_surveyed_discharge))'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(=thrum-core) & ((binary(=it) & test(/^(g2s_chunked_kernel::(forced_rayon_runs_independent_chunks_at_the_same_time|serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically|earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode|a_kernel_panic_restores_every_chunk_in_every_mode)|profile_resources::nonfinite_resources_refuse_atomically_after_merges_and_recover|g2_edit_ownership::ordered_parallel_merge_cannot_append_another_systems_structural_edit)$/)) | (kind(lib) & test(=sim::publication::page_tests::parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory)))'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^cooked_view_gpu::(material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu|foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips)$/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_another_thread_delivers)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
-run-extra-args = ["--thrum-merge-weight=12"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-first.overrides]]
-filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(=water-scene) & kind(lib) & test(/^shore::tests::(each_walk_builds_with_the_shipping_water_profile|shoaling_opens_an_air_column_and_support_stays_on_the_roof)$/)'
-run-extra-args = ["--thrum-merge-weight=8"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-river-model) | (package(water-scene) & kind(lib) & test(=shore::bed::tests::walk_has_connected_shores_and_conserves_each_surveyed_discharge))'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(=thrum-core) & ((binary(=it) & test(/^(g2s_chunked_kernel::(forced_rayon_runs_independent_chunks_at_the_same_time|serial_rayon_and_forced_chunks_commit_refuse_and_rewind_identically|earlier_writers_and_unchanged_rows_restore_exactly_in_every_mode|a_kernel_panic_restores_every_chunk_in_every_mode)|profile_resources::nonfinite_resources_refuse_atomically_after_merges_and_recover|g2_edit_ownership::ordered_parallel_merge_cannot_append_another_systems_structural_edit)$/)) | (kind(lib) & test(=sim::publication::page_tests::parallel_warm_capture_matches_serial_for_endpoint_and_temporal_columns_without_a_directory)))'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^cooked_view_gpu::(material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu|foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips)$/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-render) & test(gpu_capture_pixels_waits_for_a_readback_another_thread_delivers)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = '(package(water-scene) & test(=surf_cut::island_gale_coarse_to_fine_matches_the_whole_cut)) | (package(thrum-water-model) & test(=surf_cut::many_component_coarse_to_fine_matches_the_whole_cut))'
-run-extra-args = ["--thrum-merge-weight=12"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(thrum-engine) & test(=rules::parallel_query_matches_the_serial_loop)'
-run-extra-args = ["--thrum-merge-weight=4"]
-
-[[profile.merge-rerun.overrides]]
-filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
-run-extra-args = ["--thrum-merge-weight=4"]

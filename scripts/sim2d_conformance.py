@@ -15,6 +15,7 @@ import tomllib
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 
+import device_lock
 import simulator_lifecycle
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -49,10 +50,7 @@ def command(args):
 
 def device_command(resource, args):
     """Lock each device invocation, never the whole multi-trace cost campaign."""
-    script = os.environ.get("ORCHESTRATE_SCRIPT")
-    if not script:
-        raise RuntimeError("Set ORCHESTRATE_SCRIPT to agent_loop.py; target invocations take their own device locks")
-    return command([sys.executable, script, "lock", resource, "--", *args])
+    return command(device_lock.wrap(resource, args))
 
 
 def identity():

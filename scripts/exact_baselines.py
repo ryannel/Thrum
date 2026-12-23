@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Verify registered exact images on main, and tell a commit whether main's run covers it.
+"""Draw and compare the registered exact images, and guard their references.
 
-`verify` asks the main-branch check named MAIN_CHECK whether a passing run contains HEAD.
-It draws nothing and takes no lock. `verify --full` draws and compares every registered
-baseline here: the main-branch check runs it on main's tip, and a planned refresh runs it
-on its candidate under the gpu lock. Its compact records live in tmp/baseline-guard;
-successful bulk captures are discarded after comparison. `guard` checks registered
-references, definitions and comparison files against their recorded pins.
+`verify` draws every registered baseline from this checkout's commit on Metal and Chrome and compares
+it with its reference, holding the GPU and Chrome (scripts/device_lock.py). `motion` draws the native
+matrices' real-time arms instead and holds every device. Compact records live in tmp/baseline-guard;
+successful bulk captures are discarded after comparison.
+
+`guard`, part of `./dev check`, draws nothing. It refuses an edit to a registered reference, definition
+or comparison file that is not a refresh: commit the edit, copy the pin that `guard` prints for that
+commit, say why in the baseline's `refresh`, and commit that. A removed baseline moves its id and owner
+to `retired`, with its own `refresh`.
 """
 import argparse
 from datetime import datetime, timezone
@@ -22,10 +25,11 @@ import subprocess
 import sys
 import time
 
+import device_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = '.config/exact-baselines.json'
 SCRATCH = 'tmp/baseline-guard'
-MAIN_CHECK = 'exact-images'  # the `Main-branch check` line in ORCHESTRATE.md
 
 
 def git(*args, root=ROOT):
@@ -72,12 +76,10 @@ def pin(entry, objects):
 
 def guard(root=ROOT):
     """CPU-only check of HEAD and its merge base; no bypass or local state."""
-    from repo_check import anchors
     base = git('merge-base', 'HEAD', 'refs/remotes/origin/main', root=root)
     current = json.loads(git('show', f'HEAD:{REGISTRY}', root=root))
     previous = json.loads(git('show', f'{base}:{REGISTRY}', root=root))
     objects, old_objects = tree(root, 'HEAD'), tree(root, base)
-    rulings = anchors(git('show', 'HEAD:docs/plans/ARCHITECTURE.md', root=root))
     old = {entry['id']: entry for entry in previous['baselines']}
     active, retired = current['baselines'], current.get('retired', [])
     errors = []
@@ -86,10 +88,9 @@ def guard(root=ROOT):
         errors.append(f"baseline {entry['id']} owner {entry['owner']}: rule 1: {message}")
 
     def refresh_valid(entry):
-        refresh = entry.get('refresh', {})
-        if (not isinstance(refresh, dict) or refresh.get('anchor') not in rulings
-                or not refresh.get('module') or not refresh.get('milestone')):
-            fail(entry, 'refresh must name an existing module-list anchor, module and milestone')
+        refresh = entry.get('refresh')
+        if not isinstance(refresh, dict) or not str(refresh.get('why', '')).strip():
+            fail(entry, 'refresh must say why, as {"why": "..."}')
 
     identities = [entry['id'] for entry in active + retired]
     if len(identities) != len(set(identities)):
@@ -170,23 +171,6 @@ def prune_scratch(root=ROOT, tier='verify'):
             for child in directory.iterdir():
                 if child.is_dir() and not child.is_symlink():
                     shutil.rmtree(child)
-
-
-def covered_by_main(root=ROOT):
-    """Exit status of the shared main-branch run's answer for HEAD: 0 once a pass contains it.
-
-    The orchestrate script sets ORCHESTRATE_SCRIPT for every check it runs. Its statuses pass
-    through unchanged: 1 for a commit not on main yet or a failure that held, 75 while a run
-    is still under way.
-    """
-    script = os.environ.get('ORCHESTRATE_SCRIPT')
-    if not script:
-        print('exact baselines: `verify` reads the main-branch check, which needs the orchestrate script. '
-              f'Run it as an item check, or ask directly: python3 <agent_loop.py> main-check {MAIN_CHECK}. '
-              'To draw and compare here, for a planned refresh, hold the gpu lock and run verify --full.',
-              file=sys.stderr)
-        return 2
-    return subprocess.run([sys.executable, script, 'main-check', MAIN_CHECK, '--worktree', str(root)]).returncode
 
 
 def save(path, value):
@@ -313,40 +297,7 @@ def run_stage(command, *, root, environment, stream, name, output, baseline, mot
     return run_fixed_child(command, name=name, seconds=600, steps=steps, **options)
 
 
-def read_motion_reservation(root, token, revision):
-    from capture_result import CaptureUnjudged
-    try:
-        common = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir', root=root))
-        claim = json.loads((common / 'orchestrate/quiet.json').read_text())
-        if claim.get('motion_token') != token or claim.get('revision') != revision or not token:
-            raise ValueError('claim changed')
-        os.kill(claim['pid'], 0)
-    except (OSError, ValueError, KeyError) as error:
-        raise CaptureUnjudged('quiet reservation lost') from error
-
-
-def confirm_motion_scheduler(root, token):
-    """The scheduler alone holds this run's lock while its capture may qualify."""
-    import fcntl
-    from capture_result import CaptureUnjudged
-
-    common = Path(git('rev-parse', '--path-format=absolute', '--git-common-dir', root=root))
-    try:
-        with (common / 'orchestrate/native-motion/runs' / token / 'scheduler.lock').open('rb') as handle:
-            try:
-                fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            except BlockingIOError:
-                return
-    except FileNotFoundError:
-        pass
-    raise CaptureUnjudged('motion scheduler stopped before publishing a result')
-
-
-def verify(root=ROOT):
-    return capture(root)
-
-
-def capture(root, *, motion=False, reservation=None):
+def verify(root=ROOT, *, motion=False):
     from capture_result import CaptureUnjudged, reported_incomplete_condition
 
     if git('status', '--porcelain', '--untracked-files=all', root=root):
@@ -369,12 +320,7 @@ def capture(root, *, motion=False, reservation=None):
                    ['CARGO_TARGET_DIR', 'RUSTFLAGS', 'CARGO_ENCODED_RUSTFLAGS', 'RUSTC', 'RUSTC_WRAPPER']}
     environment['RUSTC_WRAPPER'] = ''
 
-    def check_reservation():
-        if motion:
-            read_motion_reservation(root, reservation, report['revision'])
-
     def run(name, command, baseline=None):
-        check_reservation()
         start = time.monotonic()
         log = output / (name + '.log')
         identity = f"baseline {baseline['id']} owner {baseline['owner']}: " if baseline else ''
@@ -482,11 +428,7 @@ def capture(root, *, motion=False, reservation=None):
             archive_manifest(directory, output / (name + '-manifest.json.gz'))
         if git('status', '--porcelain', '--untracked-files=all', root=root) or key != content_key(root) or git('rev-parse', 'HEAD', root=root) != report['revision']:
             raise ValueError('checkout changed while verifier ran; run cannot pass')
-        check_reservation()
-        if motion:
-            confirm_motion_scheduler(root, reservation)
-            report['confirmed_motion_run'] = reservation
-        else:
+        if not motion:
             shutil.rmtree(web_root)
             report['baselines'] = [entry['id'] for entry in entries]
         report['passed'] = True
@@ -508,17 +450,17 @@ def git_version_command(command, root):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('command', choices=['verify', 'guard', 'motion'])
-    parser.add_argument('--full', action='store_true',
-                        help='with verify: draw and compare every registered baseline at this commit')
-    parser.add_argument('--reservation', help='quiet batch reservation token for motion')
+    parser.add_argument('--full', action='store_true', help='accepted for older callers; verify is always full')
     args = parser.parse_args()
     try:
-        if args.command == 'verify':
-            return verify() if args.full else covered_by_main()
-        if args.command == 'motion':
-            return capture(ROOT, motion=True, reservation=args.reservation)
+        if args.command != 'guard':
+            devices = ('gpu', 'chrome') if args.command == 'verify' else device_lock.DEVICES
+            if not set(devices) <= device_lock.held():
+                again = [sys.executable, str(Path(__file__).resolve()), args.command]
+                return subprocess.run(device_lock.wrap(devices, again), cwd=ROOT).returncode
+            return verify(motion=args.command == 'motion')
         start = time.monotonic()
         guard()
         print(f'Guard seconds: {time.monotonic() - start:.6f}; load: {os.getloadavg()}')

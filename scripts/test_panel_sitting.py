@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -37,25 +36,22 @@ class PanelSittingTests(unittest.TestCase):
     def test_failed_preflight_never_asks_for_the_quiet_window(self):
         with TemporaryDirectory() as folder:
             folder = Path(folder)
-            claimed = folder / 'claimed'
-            fake = folder / 'agent_loop.py'
-            fake.write_text(f'from pathlib import Path\nPath({str(claimed)!r}).write_text("lock")\n')
             ineligible = {'eligible': False, 'reason': 'the built-in panel is not online, active and awake',
                           'online': [VIRTUAL]}
-            with (patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': str(fake)}),
+            with (patch.object(panel_sitting.subprocess, 'call') as call,
                   patch.object(panel_sitting, 'panel_state', return_value=ineligible)):
                 code = panel_sitting.main(['--record', str(folder / 'rec'), '--', 'false'])
             self.assertEqual(code, panel_sitting.REFUSED)
-            self.assertFalse(claimed.exists())
+            call.assert_not_called()
             self.assertFalse(json.loads((folder / 'rec/panel-preflight.json').read_text())['eligible'])
 
     def test_eligible_preflight_asks_for_the_window_and_rechecks_inside_it(self):
-        with (patch.dict(os.environ, {'ORCHESTRATE_SCRIPT': '/x/agent_loop.py'}),
+        with (patch.dict(os.environ, {'THRUM_LOCKS_HELD': ''}),
               patch.object(panel_sitting, 'panel_state', return_value={'eligible': True, 'reason': None}),
               patch.object(panel_sitting.subprocess, 'call', return_value=0) as call):
             self.assertEqual(panel_sitting.main(['--wait', '5m', '--', 'measure', 'apple-tile']), 0)
         argv = call.call_args.args[0]
-        self.assertEqual(argv[1:6], ['/x/agent_loop.py', 'lock', 'quiet', '--wait', '5m'])
+        self.assertEqual(argv[2:5], ['quiet', '--wait', '5m'])
         inner = argv[argv.index('--') + 1:]
         self.assertEqual(inner[1], str(Path(panel_sitting.__file__).resolve()))
         self.assertEqual(inner[2], '--inside')
@@ -76,14 +72,6 @@ class PanelSittingTests(unittest.TestCase):
               patch.object(panel_sitting.subprocess, 'call', return_value=3) as call):
             self.assertEqual(panel_sitting.main(['--inside', '--', 'measure', '--recipe', 'portable']), 3)
         call.assert_called_once_with(['measure', '--recipe', 'portable'])
-
-    def test_missing_orchestrate_script_stops_before_waking_the_display(self):
-        with (patch.dict(os.environ, {}, clear=True),
-              patch.object(panel_sitting, 'panel_state') as probe,
-              patch.object(sys, 'stderr'),
-              self.assertRaises(SystemExit)):
-            panel_sitting.main(['--', 'measure'])
-        probe.assert_not_called()
 
 
 if __name__ == '__main__':
