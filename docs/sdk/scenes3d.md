@@ -34,8 +34,8 @@ What stands still belongs in the scene's [level](levels3d.md) instead: a model t
 drawn and solid at once.
 
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
-works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
-T0215.
+works in both. In a 3D game it stands before the sky. A game that has a `Camera2d` scene and a
+`Camera3d` scene is refused at startup with T0215.
 
 ## Shapes and materials
 

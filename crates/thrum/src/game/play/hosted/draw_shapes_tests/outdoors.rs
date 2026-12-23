@@ -29,6 +29,10 @@ fn open(first: Camera3d, then: Option<Camera3d>, device: &OpenedDevice) -> Outco
             }
         });
     });
+    hosted(game, device)
+}
+
+fn hosted(game: Game, device: &OpenedDevice) -> Outcome<Host> {
     let mut host = Offscreen::new(
         Hosted::new(game.test()?, Assets::default(), None)?,
         &device.device,
@@ -105,6 +109,27 @@ fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
     Ok(())
 }
 
+/// A scene with only an interface has the sky behind all of it.
+fn check_menu(device: &OpenedDevice, output: &Path) -> Outcome {
+    #[derive(Scene, Default)]
+    struct Menu;
+
+    #[derive(Scene)]
+    struct Field;
+
+    let game = Game::new("Menu").scene(|_: &mut Scene<Menu>| {});
+    let game = game.scene(|scene: &mut Scene<Field>| scene.camera(Camera3d::default()));
+    let mut host = hosted(game, device)?;
+    for millis in [20, 200] {
+        let image = picture(&mut host, millis, output, "menu")?;
+        for (x, y) in [(0, 0), (320, 180), (0, 359), (320, 359), (639, 359)] {
+            let [r, g, b] = image.px(x, y);
+            assert!(b >= g && g > r && b > 80, "{x}, {y}: {:?}", [r, g, b]);
+        }
+    }
+    Ok(())
+}
+
 /// Wherever a frame function puts the camera, the next picture is drawn.
 fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
     let nowhere = f32::NAN;
@@ -132,6 +157,7 @@ fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
 
 pub(super) fn check(device: &OpenedDevice, output: &Path, log: &mut String) -> Outcome {
     check_horizon(device, output)?;
+    check_menu(device, output)?;
     check_anywhere(device, output)?;
     writeln!(
         log,
