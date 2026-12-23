@@ -106,6 +106,15 @@ fn two_programs_take_turns_and_the_report_holds_what_the_design_lists() {
     assert_eq!(record.stopped, Stopped::Resolved);
     assert_eq!(record.finding.answer, Answer::Faster);
     assert!((record.finding.gap.interval.median + 3.0).abs() < 1.0e-9);
+    let memory = record
+        .launches
+        .iter()
+        .flat_map(|launch| launch.memory_bytes);
+    assert!(
+        memory
+            .into_iter()
+            .all(|bytes| bytes.is_some() == cfg!(target_os = "macos"))
+    );
     // Two rounds of both kinds, and which kind goes first changes.
     let kinds: Vec<_> = record.launches.iter().map(|launch| launch.copy).collect();
     assert_eq!(kinds, [false, true, true, false]);

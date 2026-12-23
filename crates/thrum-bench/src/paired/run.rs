@@ -335,14 +335,26 @@ fn machine_load() -> f64 {
 }
 
 /// A process's peak memory footprint, which on Apple silicon includes what its GPU work holds.
+///
+/// Apple's `footprint` tool gives the same number, but macOS can hold it until somebody at the Mac
+/// allows it to look at another process, and a run with nobody there would wait for ever.
+#[cfg(target_os = "macos")]
+#[expect(
+    unsafe_code,
+    reason = "the standard library does not read another process's memory use"
+)]
 fn footprint(process: u32) -> Option<u64> {
-    let read = Command::new("/usr/bin/footprint")
-        .args(["--format", "bytes", "--pid", &process.to_string()])
-        .output()
-        .ok()?;
-    let text = String::from_utf8(read.stdout).ok()?;
-    let line = text
-        .lines()
-        .find_map(|line| line.trim().strip_prefix("phys_footprint_peak:"))?;
-    line.split_whitespace().next()?.parse().ok()
+    let process = libc::c_int::try_from(process).ok()?;
+    let mut usage = std::mem::MaybeUninit::<libc::rusage_info_v4>::zeroed();
+    // SAFETY: the buffer is the structure this flavour fills, and it outlives the call.
+    let read =
+        unsafe { libc::proc_pid_rusage(process, libc::RUSAGE_INFO_V4, usage.as_mut_ptr().cast()) };
+    // SAFETY: the structure holds integers alone, so even the zeros it began with are a value.
+    let usage = unsafe { usage.assume_init() };
+    (read == 0).then_some(usage.ri_lifetime_max_phys_footprint)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn footprint(_process: u32) -> Option<u64> {
+    None
 }
