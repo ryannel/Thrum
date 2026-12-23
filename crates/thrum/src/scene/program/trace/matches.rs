@@ -132,7 +132,11 @@ fn nothing_matched(name: &str, matches: &Matches) -> String {
     if matches.entities == 0 {
         return format!("`{name}` matched nothing: the world has no entities.");
     }
-    let blame = matches.blame();
+    let mut blame = matches.blame();
+    // Entities one need away say the most. When there are none, no entity is close.
+    if blame.first().is_some_and(|row| row.alone > 0) {
+        blame.retain(|row| row.alone > 0);
+    }
     let reasons: Vec<_> = blame
         .iter()
         .map(|row| {

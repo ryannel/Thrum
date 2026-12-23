@@ -556,10 +556,7 @@ impl CommandTable {
         {
             return Ok(());
         }
-        let known = self
-            .find_cli(name)
-            .map(CliEntry::accepted_flags)
-            .unwrap_or_default();
+        let known = self.find_cli(name).map_or_default(CliEntry::accepted_flags);
         let near = crate::refusal::nearest(flag, known, 1);
         let hint = near
             .first()

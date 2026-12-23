@@ -390,7 +390,11 @@ fn a_rule_that_changed_nothing_says_what_it_was_given() -> Result {
         serde_json::json!([{
             "name": "parameter 1 (Query<(&mut Transform2d, &Fuse), With<Frozen>>)", "matched": 0, "of": 3,
             "needs": ["&mut Transform2d", "&Fuse", "With<Frozen>", "enabled"],
-            "excluded_by": [{"needs": "&mut Transform2d", "excluded": 1, "alone": 1}],
+            "excluded_by": [
+                {"needs": "&mut Transform2d", "excluded": 1, "alone": 1},
+                {"needs": "&Fuse", "excluded": 2, "alone": 0},
+                {"needs": "With<Frozen>", "excluded": 2, "alone": 0},
+            ],
         }]),
         "{report}"
     );
@@ -400,7 +404,7 @@ fn a_rule_that_changed_nothing_says_what_it_was_given() -> Result {
         why.contains("With<Frozen>>)` matched none of 3 entities"),
         "{why}"
     );
-    assert!(why.contains("but &mut Transform2d"), "{why}");
+    assert!(why.contains("but &mut Transform2d."), "{why}");
     assert!(
         why.contains("(Events<Signal>)` had no Signal event"),
         "{why}"

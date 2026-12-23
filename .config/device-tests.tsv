@@ -504,7 +504,7 @@ thrum-cli	tools_page::polls::tests::one_wait_does_not_block_another_observer_or_
 thrum-cli	tools_page::polls::tests::timeout_keeps_the_receipt_and_close_drops_the_parked_socket	cpu	workspace	tools/thrum-cli/src/tools_page/polls.rs
 thrum-cli	tools_page::tests::native_requests_do_not_wait_for_an_unfinished_reply	cpu	workspace	tools/thrum-cli/src/tools_page.rs
 thrum-cli::it	book::prints_the_index_every_chapter_and_the_full_book_byte_equal	cpu	workspace	tools/thrum-cli/tests/book.rs
-thrum-cli::it	book::refuses_an_unknown_chapter_with_the_list_of_chapters	cpu	workspace	tools/thrum-cli/tests/book.rs
+thrum-cli::it	book::refuses_an_unknown_name_with_the_nearest_ones	cpu	workspace	tools/thrum-cli/tests/book.rs
 thrum-cli::it	change_and_see::a_receipt_covers_lifted_art_but_ordinary_frame_edits_and_rust_layout_skip_clippy	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::an_unconfirmed_load_cannot_make_a_revert_look_fresh	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::arbitrary_root_expansion_is_checked_for_a_second_rules_module	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
@@ -1432,6 +1432,7 @@ thrum-engine::it	input_trace_rules::the_camera_keeps_a_cut_until_the_first_submi
 thrum-engine::it	input_trace_rules::the_prefix_and_unrelated_resources_are_never_copied_for_a_trace	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::uninstrumented_prefix_adds_no_allocations_or_profile_work	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::warmed_ticks_have_the_same_cost_with_and_without_dev	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::a_rule_that_changed_nothing_says_what_it_was_given	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	level_contacts::a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
 thrum-engine::it	level_contacts::a_move_can_exclude_its_own_collider	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
 thrum-engine::it	level_contacts::a_parented_teleport_sweeps_the_composed_path_after_the_cut	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
@@ -4433,6 +4434,11 @@ thrum-cli::it	command_table::duplicate_entry_is_refused_at_startup_naming_both	c
 thrum-cli::it	command_table::four_module_folders_are_wired_into_the_table	cpu	workspace	tools/thrum-cli/tests/command_table.rs
 thrum-cli::it	command_table::help_and_tools_list_come_from_the_command_table	cpu	workspace	tools/thrum-cli/tests/command_table.rs
 thrum-cli::it	command_table::module_in_its_own_folder_adds_cli_command_and_mcp_tool	cpu	workspace	tools/thrum-cli/tests/command_table.rs
+thrum-cli::it	discovery::a_refused_tool_call_is_an_error_with_a_code_and_never_waits	cpu	workspace	tools/thrum-cli/tests/discovery.rs
+thrum-cli::it	discovery::docs_and_describe_answer_the_same_over_mcp	cpu	workspace	tools/thrum-cli/tests/discovery.rs
+thrum-cli::it	discovery::every_command_describes_itself_and_answers_in_one_failure_shape	cpu	workspace	tools/thrum-cli/tests/discovery.rs
+thrum-cli::it	discovery::every_tool_argument_is_described_with_its_choices_and_shape	cpu	workspace	tools/thrum-cli/tests/discovery.rs
+thrum-cli::it	discovery::exit_codes_tell_a_missing_game_from_a_refused_one	cpu	workspace	tools/thrum-cli/tests/discovery.rs
 thrum-cli::it	content_report::capability_report_matches_cooker_list_via_cli_and_mcp_with_empty_path	cpu	workspace	tools/thrum-cli/tests/content_report.rs
 thrum-cli::it	content_report::local_model_rig_and_instances_inspect_via_cli_and_mcp_with_empty_path	cpu	workspace	tools/thrum-cli/tests/content_report.rs
 thrum-cli::it	content_report::unsupported_format_and_missing_texture_fail_cleanly_leaving_project_and_store_unchanged	cpu	workspace	tools/thrum-cli/tests/content_report.rs
@@ -4620,6 +4626,7 @@ thrum-engine::it	particle_effects::stream_rate_path_spacing_and_stop_behaviour	c
 thrum-engine::it	particle_effects::unused_particles_allocate_no_storage_and_world_digest_is_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
 thrum-engine	game::play::hosted::shapes::tests::empty_shapes_leave_frame_rows_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
 thrum-engine	game::play::hosted::shapes::tests::shape_sprite_scene_configures_centred_box_and_disc_frames	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
+thrum-engine	dev::wire::tests::a_malformed_request_is_answered_under_its_own_id	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/dev/wire.rs
 thrum-engine::it	draw_shapes::capacity_100_drops_101st_shape_whole_and_counts_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::dashed_line_counts_only_dashes_in_view	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::lasting_shape_runs_on_screen_clock_and_expires	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
@@ -4774,4 +4781,16 @@ thrum-review::it	sequence::a_download_holds_every_kept_picture_in_order_and_says
 thrum-cli	review::page::tests::the_page_reads_only_the_review_paths_and_says_why_a_take_is_not_there	cpu	workspace	tools/thrum-cli/src/review/page.rs
 thrum-cli	review::tick_rate::tests::a_rate_comes_from_the_one_literal_and_is_never_guessed_between_two	cpu	workspace	tools/thrum-cli/src/review/tick_rate.rs
 thrum-cli	mcp::experiment::tests::a_repeated_offset_pictures_the_paused_tick_again_without_a_step	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
+thrum-cli	book::lookup::tests::an_unknown_name_names_the_nearest	cpu	workspace	tools/thrum-cli/src/book/lookup.rs
+thrum-cli	book::lookup::tests::each_kind_of_name_opens_a_short_answer	cpu	workspace	tools/thrum-cli/src/book/lookup.rs
+thrum-cli	book::lookup::tests::every_name_answers_in_under_four_kilobytes	cpu	workspace	tools/thrum-cli/src/book/lookup.rs
+thrum-cli	book::search::tests::words_find_the_chapter_item_and_command_that_teach_them	cpu	workspace	tools/thrum-cli/src/book/search.rs
+thrum-cli	book::tests::the_book_splits_into_sections_items_and_codes	cpu	workspace	tools/thrum-cli/src/book.rs
+thrum-cli	describe::tests::every_variable_the_tool_reads_is_described	cpu	workspace	tools/thrum-cli/src/describe.rs
+thrum-cli	describe::tests::the_index_names_everything_and_each_section_opens	cpu	workspace	tools/thrum-cli/src/describe.rs
+thrum-cli	describe::tests::what_a_game_cannot_reach_says_so	cpu	workspace	tools/thrum-cli/src/describe.rs
+thrum-cli	mcp::arguments::tests::a_wrong_argument_is_refused_by_name_with_what_is_allowed	cpu	workspace	tools/thrum-cli/src/mcp/arguments.rs
+thrum-cli	refusal::tests::every_refusal_has_one_shape	cpu	workspace	tools/thrum-cli/src/refusal.rs
+thrum-cli	refusal::tests::the_book_lists_every_code_and_ending_with_its_meaning	cpu	workspace	tools/thrum-cli/src/refusal.rs
+thrum-cli	refusal::tests::the_nearest_names_are_near	cpu	workspace	tools/thrum-cli/src/refusal.rs
 thrum-animation::it	footing::no_foot_near_the_floor_slides_through_any_change_of_gait_held_or_not	cpu	workspace	crates/thrum-animation/tests/footing.rs

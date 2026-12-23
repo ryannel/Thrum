@@ -318,7 +318,7 @@ impl<'a> Session<'a> {
         }
         let mut rows = reply["result"][section].take();
         if let Some(name) = name {
-            let list = rows.as_array().map(Vec::as_slice).unwrap_or_default();
+            let list = rows.as_array().map_or_default(Vec::as_slice);
             let key = |row: &'_ Value| -> Option<String> {
                 let name = ["name", "key", "map"]
                     .into_iter()
