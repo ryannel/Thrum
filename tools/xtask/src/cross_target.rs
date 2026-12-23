@@ -39,12 +39,13 @@ if [ -n "$out" ]; then : >"$out"; fi
 exit 0
 "#;
 
-/// An archiver that writes an empty archive.
+/// An archiver that writes an archive with no members. A compiler cache reads each archive it is
+/// given, so an empty file won't do.
 const FAKE_AR: &str = r#"#!/usr/bin/env bash
 for a in "$@"; do
   case "$a" in
-    -out:*|/OUT:*|/out:*) : >"${a#*:}"; exit 0;;
-    *.a|*.lib) : >"$a"; exit 0;;
+    -out:*|/OUT:*|/out:*) printf '!<arch>\n' >"${a#*:}"; exit 0;;
+    *.a|*.lib) printf '!<arch>\n' >"$a"; exit 0;;
   esac
 done
 exit 0
