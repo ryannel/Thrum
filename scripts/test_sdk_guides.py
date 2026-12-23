@@ -364,11 +364,12 @@ class Coverage(unittest.TestCase):
         self.assertEqual(mcp_errors(calls, self.tools), [])
 
     def test_error_codes_are_explained(self):
-        # Every code the SDK or the tool can refuse with has a row in the errors chapter.
+        # Every code the SDK or the tool can refuse with has a row in the errors chapter. A derive's
+        # compile error starts with its code.
         codes = set()
-        for folder in ("crates/thrum/src", "tools/thrum-cli/src"):
+        for folder in ("crates/thrum/src", "crates/thrum-derive/src", "tools/thrum-cli/src"):
             for source in (ROOT / folder).rglob("*.rs"):
-                codes |= set(re.findall(r'"(T\d{4})"', source.read_text()))
+                codes |= set(re.findall(r'"(T\d{4})[":]', source.read_text()))
         explained = set(re.findall(r"^\| (T\d{4}) \|", (BOOK / "errors.md").read_text(), re.M))
         self.assertGreater(len(codes), 50)
         self.assertEqual(sorted(codes - explained), [], "add a row for each code to docs/sdk/errors.md")
