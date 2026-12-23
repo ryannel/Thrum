@@ -6,8 +6,8 @@ A game sees the same picture from the same scene. It gets a smaller memory footp
 that need the Apple recipe.
 
 General terms are in [the glossary](../GLOSSARY.md). [Presentation](../APPLE-PRESENTATION/DESIGN.md) owns reconstruction, the
-governor, extended range and pacing. [The Metal boundary decision](../../design/decisions/G3T-METAL-BOUNDARY.md) records why
-the whole renderer is not written in Metal. Paths below are inside `crates/thrum-render/src/`.
+governor, extended range and pacing. [The hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) says
+when the whole renderer would be written in Metal. Paths below are inside `crates/thrum-render/src/`.
 
 ## The shape
 
@@ -121,8 +121,8 @@ identity. The target must be prepared for it. An ordinary one prepares and pays 
 - If one opaque producer in the view cannot write identity, identity is refused and depth stays available. A partly filled
   answer would name the surface behind the one that is visible.
 
-[COOKED-DRAW](../COOKED-DRAW/DESIGN.md) supplies codes for cooked meshes, and [T2-CAPTURE](../T2-CAPTURE/DESIGN.md) reads
-them.
+[COOKED-DRAW](../COOKED-DRAW/DESIGN.md) supplies codes for cooked meshes. Only the renderer's tests
+read them so far: no [capture](../../CAPTURE.md) does.
 
 ## Rules that must hold
 

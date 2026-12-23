@@ -1,4 +1,4 @@
-//! Ruling 7 shadow proof on a river surface and its foam on Metal.
+//! Shadow proof on a river surface and its foam on Metal.
 #[cfg(target_os = "macos")]
 use super::support;
 

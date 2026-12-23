@@ -1,4 +1,4 @@
-//! Rain in the one water ([ruling 3 for `PUDDLES`]): two rain bands, wave layers beside
+//! Rain in the one water: two rain bands, wave layers beside
 //! the wind's that are a function of time and of the rain's committed rate over the last
 //! second, and keep nothing of their own between evaluations. Drops fall on a schedule
 //! drawn from a hash of place and time; a scheduled drop falls if the rate at the tick it
@@ -12,8 +12,6 @@
 //!
 //! Also here: a body's wave support at a point, which `WATERS`' film reads, so that wet
 //! ground on a shore shares its edge.
-//!
-//! [ruling 3 for `PUDDLES`]: ../../../docs/plans/ARCHITECTURE.md
 use crate::{Field, Map, MapSample, WaterError};
 use std::sync::{Arc, OnceLock};
 use thrum_sea_model::Sample;

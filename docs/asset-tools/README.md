@@ -1,71 +1,80 @@
-# AI asset tools: context for the valley
+# Making assets with AI tools
 
-**What we're after.** The forest valley should read as a shipped high-end game in motion, at real-time cost on Mac
-and in Chrome. Assets are judged in our engine, at the game camera, under our light, against the module's
-inspection list. How you get there is your call. Below is what the current tools can do, where they fall short,
-and what people do about it. It was researched on 11 Dec 2026 and is untested, so check a tool's docs before
-relying on it. Detail and sources are in [3D tools](tools-3d.md), [image and material tools](tools-image.md) and
-[skills](skills-adopted.md).
+For an agent that has to make a model, a texture or a material. It says what the tools can do and where they let you down.
+How you make the asset is your choice, and it is judged in the engine: at the game's camera, in its light, moving.
 
-## Tools
+**This was read from vendors' pages on 11 December 2026 and never tried here.** Models, prices and terms change every few
+weeks, so read the vendor's own page before you rely on a line below. Ask the owner before spending anything.
 
-**3D generators: Tripo, Meshy, Rodin, Hunyuan (hosted).**
-- What they do: turn an image or text into a textured mesh in minutes. Their APIs also offer delighting, quad
-  remeshing, low-poly output with a baked normal map, part splitting, UV unwrapping and rigging, including
-  quadrupeds.
-- Where they fall short:
-  - thin and many-part forms, such as foliage, needles and branches;
-  - consistent scale and style across a set;
-  - topology and UVs;
-  - lighting baked into the textures.
-- No public test covers rocks, cliffs or vegetation.
-- Common mitigations: shared reference sheets and palettes across a set; delighting; remeshing and baking from
-  the untouched high-poly; comparing generators on our own assets.
+A generator's key lives in an environment variable of the shell that uses it, never in a file, a command line or a log.
+Write down the task's id and the rights the vendor gives beside each asset you keep.
 
-**Image models: Nano Banana 3 (Gemini API) and others.**
-- What they do: reference and turnaround sheets, concept art, textures, edits and cut-outs with true
-  transparency.
-- Nano Banana 3 can also paint depth, normal and segmentation maps aligned with the image.
-- Where they fall short:
-  - Those maps come back as colour pictures encoded by your prompt, and normals are in camera space.
-  - Relative depth is usable, but metric depth isn't.
-  - Multi-view consistency is unproven.
-- Common mitigations: spell out the encoding in the prompt; feed the clean colour image into each map request;
-  combine depth for large forms with normals for fine detail in code.
+## What each kind of tool is good for
 
-**Material tools: PATINA, Material Maker, Substance Sampler.**
-- What they do: turn an image or text into a PBR set, often tileable. PATINA does this on fal; Material Maker is
-  open source; Substance Sampler converts images to materials and removes baked light.
-- Where they fall short: tiling seams and visible repetition over large areas, and baked lighting in moss and
-  litter.
+**Hosted 3D generators** (Tripo, Meshy, Rodin, Hunyuan) turn a picture or a sentence into a textured mesh in minutes. All
+are driven by a REST API with a key, so they suit unattended work. Tripo's MCP does not: it signs in through a browser.
 
-**Blender 5.2, headless.**
-- What it does: everything around the generators, including cleanup, retopology, UVs, baking, LODs, atlases,
-  geometry nodes and glTF export.
-- Where it falls short: geometry-nodes Python changed in 5.2.
+- They also remesh, cut a mesh into parts, unwrap, remove baked light and rig. Meshy rigs four-legged animals. Meshy can
+  return a low-poly mesh with a normal map baked from the dense one.
+- **They fail on thin and many-part things:** leaves, needles, branches, grass. Nobody reports success with a conifer. Model
+  those in Blender, or by code.
+- Topology is dense and untidy, unwrapping is poor, and the size is arbitrary. Light is often baked into the colour.
+- Nothing keeps a set consistent in scale and style, except shared reference pictures and a fixed palette.
+- No test was found of rocks, cliffs or plants. Try two generators on your own picture before choosing one.
+- Results are deleted after some days (Tripo: seven), and the same request gives a different mesh next time. Download what
+  you choose at once, and keep the file, not the prompt.
 
-**glTF command-line tools: gltf-transform, meshoptimizer/gltfpack, Khronos glTF-Validator.**
-- What they do: inspect, optimise, simplify and validate glTF files.
+**Image models** (Google's Nano Banana, `gemini-nano-banana-3`, and others) make reference sheets, concept art, textures and
+cut-outs with real transparency, and edit from up to 14 reference pictures.
 
-## Pitfalls that fail silently
+- Nano Banana 3 also paints depth, surface normals and segmentation that line up with a picture. They come back as colours
+  that you define in the prompt and decode yourself. Normals are relative to the camera, and depth is good for shape but
+  not for metres.
+- No model promises a texture that tiles, a true side view, or the same object from several sides.
 
-- Data maps (normals, roughness, height) handled as colour. They must be linear, lossless and in one agreed
-  normal convention.
-- Generative upscaling of data maps.
-- Baking before cleanup.
+**Material tools** turn a picture or a sentence into colour, normal, roughness and height maps. PATINA (hosted, on fal)
+makes maps that tile and agree with each other. Material Maker (free, MIT) is a node graph for procedural ones and for
+deriving one map from another. Substance Sampler converts pictures and removes baked light. Watch for repetition over large
+areas, and for baked shadow in moss and litter.
 
-## Skills
+**Blender**, run as `blender --background --python script.py`, does everything in between: cleaning up, remeshing,
+unwrapping, baking, levels of detail, geometry nodes and glTF export. Version 5.2 changed how Python reads geometry-node
+properties. Blender MCP servers need the open window, so don't plan an unattended run on one.
 
-- **Gemini:** Google's `google-gemini/gemini-skills` (official).
-- **Blender:** `EL4CTEO/blender-skills` (MIT, widely used, young). It runs headless; read and pin what you use.
-- **Meshy:** an official MCP.
-- **Tripo:** its MCP needs a browser sign-in, so its REST API suits unattended work better.
-- **GUI-bound Blender MCPs** don't run unattended.
+**glTF tools** (`gltf-transform`, `gltfpack` from meshoptimizer, Khronos's `glTF-Validator`) inspect, simplify and check a
+file from the command line.
 
-## Limits
+## A route that people report working
 
-- **Spending:** any API spend needs the owner's go-ahead.
-- **Non-commercial tools:** Ubisoft CHORD, TRELLIS.2's dependencies and some depth and normal estimator
-  checkpoints are research-only or non-commercial, fine for judging but not for shipped assets.
-- **Hunyuan's open weights** exclude the UK and EU.
-- **Commercial terms:** check before shipping.
+Make a reference picture. Generate the mesh from it and treat the result as a sculpt. Remesh it, unwrap it again, and bake
+the detail of the dense one onto it. For a set, feed accepted results back in as references.
+
+## Mistakes that give no error
+
+- **A data map treated as colour.** Normals, roughness and height must be stored linear and lossless, never as JPEG.
+- **Normals the wrong way up.** glTF wants green pointing up; DirectX textures point it down. Check with a lit sphere.
+- **Generative upscaling of a data map.** It invents detail. Enlarge the colour, then derive the others again.
+- **Baking before cleaning up,** and remeshing without unwrapping and baking again.
+- **Dark or bright fringes on cut-outs.** Spread the colour under the transparent pixels, and look at it small.
+- **Judging one tile.** Repeat it three by three, lit, before accepting it.
+
+## Licences
+
+Some tools may be used to compare and never to ship:
+
+- **Research or non-commercial only:** Ubisoft CHORD, the larger Depth Anything 3 models, FLUX `dev`, and parts TRELLIS.2
+  depends on.
+- **Hunyuan's open weights** exclude the EU, the UK and South Korea.
+- **Tripo** gives commercial rights on paid plans only. Meshy's and Rodin's terms were not read.
+
+## Agent skills for these tools
+
+Google's `google-gemini/gemini-skills` keeps an agent on current model names. `EL4CTEO/blender-skills` (MIT) is the most used
+set that runs Blender without a window, and it is young. A skill runs code on this Mac: read it, copy the parts you want and
+pin them, and do not run its installer.
+
+## Keep what you choose
+
+The owner's asset library, `/Users/ryannel/Workspace/asset-library`, holds the chosen masters and how they were made. Record
+the tool, its version, the input and the licence beside each. [Where files go](../ASSET-LIFECYCLE.md) says what enters this
+repository.

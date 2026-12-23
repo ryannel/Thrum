@@ -1,44 +1,179 @@
 # How a change is checked
 
-[CONTRIBUTING](../../../CONTRIBUTING.md#tests-and-the-check) gives the commands. This page says how they are built and
-why, for whoever changes `tools/xtask`. The module's work packages and measurements are in Git
-(`git log -- docs/plans/GATE-TIME/DESIGN.md`).
+The checks tell whoever edits the engine, within minutes and on a Mac that other people are using, whether the edit
+broke something a game or a player relies on. They never turn a busy Mac into a red result. This page is for changing
+the checks themselves: `tools/xtask`, the shape rules, the test kit and the exact images.
+[CONTRIBUTING](../../../CONTRIBUTING.md#the-three-commands) gives the commands, and
+[patterns](../../../.agents/skills/thrum-engineering/references/patterns.md#tests) says how to write a test.
 
-<a id="mechanisms"></a>
+## Shape
 
-## The three commands
+`./dev` picks the compiler and the environment and starts `tools/xtask`.
 
-| Command | For | Runs |
-|---|---|---|
-| `./dev quick` | While working | Only what the edit can reach, with incremental compilation, and says what it left out |
-| `./dev check` | Once, before a push | Every guard and lint, and the CPU tests, doc tests and suites the branch can reach |
-| `./dev slow` | On demand | The tiers `./dev check` leaves out: the GPU tests, the long tests, every CPU test, the exact images and the cross-target builds |
+| File in `tools/xtask/src/` | What it owns |
+|---|---|
+| `quick.rs` | `./dev quick`: format, lint and test the packages an edit touches, and say what is left |
+| `check.rs`, `check_schedule.rs` | `./dev check` and `check-all`: the steps, and which run side by side |
+| `slow_tests.rs`, `long_tests.rs` | `./dev slow` and its tiers. Results stay in `target/slow-tests.json`, so `--continue` runs only what did not pass |
+| `selection.rs`, `selection/` | Which packages, script suites and guards a set of changed files can reach |
+| `nextest.rs`, `load_verdict.rs`, `load.rs` | The time limit, the second run and the measure of load |
+| `cpu_tests.rs`, `device_tests.rs` | Which tests need a device, from `.config/device-tests.tsv` |
+| `gpu_slot.rs` | The device locks, shared with `scripts/device_lock.py` |
 
-- **Selection** (`selection/`) compares the tree with `origin/main`, or with `HEAD` for `quick`. It picks the changed
-  packages and what depends on them, the doc tests and feature builds of those packages, and the script suites whose
-  inputs changed. A test that reads a file outside its package needs an entry in `DECLARED_EDGES`, and a guard
-  refuses a read without one, so a change to that file reaches the test.
-- **One process a test, ten seconds each.** cargo-nextest runs the tests side by side. One stopped at ten seconds runs
-  once more, alone, with thirty.
-- **Three answers.** 0 is a pass, 1 a failure and 75 unjudged: the Mac was too busy when a test was stopped a second
-  time, or a device was not to be had. Load never turns into a failure or a pass.
-- **GPU tests are listed; nothing else is.** `.config/device-tests.tsv` names the tests that need a device. Every other
-  test is a CPU test. `./dev check` runs those with `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
-  fails there and prints its line for the list.
-- **One heavy GPU run at a time.** The commands that draw take a file lock (`scripts/device_lock.py`,
-  `gpu_slot.rs`) around the part that draws, so two checkouts never measure or stall each other.
-- **Incremental compilation** is on in `./dev cargo` and `./dev quick`. `./dev check` turns it off: an
-  incremental build has crashed the compiler after a checkout changed revision, and its output cannot be shared through
-  sccache. `scripts/incremental_bound.py` bounds the space it takes.
+`./dev check` first runs three fast guards: the exact images' references, the repository rules, and reads of undeclared
+files. If one fails, nothing else starts. The rest runs in lanes side by side: `rustfmt`, the script suites, in
+`check-all` the suite for games' rules crates, and one lane for everything that writes `target/`. There a failed step
+ends its own lane only, so one run shows every kind of failure. A new step is a `Step` in `check_schedule.rs`, its work
+in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
 
-## The guard rules
+## Decisions that bind
 
-`./dev check` and `./dev check-docs` run `scripts/repo_check.py`, whose shape rules are described in
-[REPO-RULES](../REPO-RULES/DESIGN.md). Those that keep tests quick: the names exempt from the ten-second limit may only
-fall; a package's integration tests build into one `it` target; `#[ignore]` needs a reason, and a long test needs a line
-in `.config/long-tests.txt`, which names the build that runs it; and every feature-gated test is in a build that runs.
+- **A change is checked by what it touches.** `selection.rs` compares the tree with the merge base on `origin/main` and
+  picks the tests of the changed packages, and the suites and guards whose inputs changed. Running everything made each
+  check as slow as the slowest crate. A path that no rule places selects the whole workspace, so a gap in the rules
+  costs time and never hides a fault. `./dev selection` prints the choice.
+- **Files every build shares are the exception.** A change to `Cargo.toml`, `Cargo.lock`, the toolchain, `dev` or
+  `.config/nextest.toml` (`SHARED_INPUTS`) runs every lint, guard and suite, but only xtask's own tests. After
+  changing a dependency or the compiler, run `./dev check-all`.
+- **A test's reads outside its package are declared.** Cargo cannot see them, so `DECLARED_EDGES` names each one, and a
+  guard (`selection/reads.rs`) refuses a path out of a package that neither an edge nor a dependency covers.
+- **Three depths on the CPU.** `quick` lints and tests the changed packages. `check` takes the whole branch, lints the
+  whole workspace, and adds the browser and Windows builds, doc tests, feature builds and suites. Neither tests the
+  packages that depend on yours, nor runs the cases that first build a game with the SDK, such as those of `thrum-cli`
+  for the dev link and matches. `check-all` does both, with each guard's own controls.
+- **One process a test.** cargo-nextest runs the tests (`.config/nextest.toml`), so one test that hangs or crashes takes
+  nothing else with it.
+- **Ten seconds, then once more alone.** A test stopped at ten seconds runs again by itself with thirty, while xtask
+  samples the Mac's load every 250 ms. If it is stopped again, the answer is 75, unjudged, when more threads outside the
+  test were running or waiting to run than the Mac has processors, and a failure otherwise. A failed assertion is always a failure.
+  `quick` gives thirty seconds from the start. GPU tests have sixty and long tests two minutes, and a stopped one is
+  run again and judged in the same way.
+- **Three answers everywhere: 0 pass, 1 failure, 75 unjudged.** Load never becomes a failure or a pass.
+- **Only GPU tests are listed.** The CPU commands set `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
+  panics with the line to add. The GPU commands set `THRUM_REQUIRE_GPU=1` on the Mac, so a missing adapter fails and is
+  never a silent skip.
+- **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, one each for `gpu`,
+  `chrome` and `simulator`; `quiet` takes them all. They are always taken in one order, so two runs cannot wait for each
+  other for ever. A run waits fifteen minutes and then answers 75. The exact images still build while they hold one.
+- **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
+  state after a checkout changes revision. `scripts/incremental_bound.py` holds that state under 8 GiB a checkout.
+- **Tests run one Rayon thread each in `quick` and `check`.** The runner already fills the processors. A test that
+  proves work crosses threads asks for its own width.
 
-<a id="the-sdks-chrome-code-is-linted-before-a-merge-wp44"></a>
+<a id="the-guard-rules"></a>
 
-`./dev check` lints the SDK's Chrome code for `wasm32-unknown-unknown`, and type-checks the workspace for Windows, because
-neither shows on a Mac. A failing test is fixed or deleted; there is no list of tests held out.
+## The repository rules
+
+`scripts/repo_check.py` checks links and headings, the crate policy in `.config/architecture.toml`, the maturity ledger,
+that every test file is built, and the **shape rules**. A shape rule finds a pattern the code is leaving behind, such as
+an error passed as a string or a package that reads another's files. `RULES` in `scripts/shape_matchers.py` lists them,
+each with the section of patterns that explains it and its remedy, which the failure prints.
+
+Each rule is a ratchet, so nobody has to clean the codebase before a rule can hold and nobody is stopped by code they
+did not write. `.config/shape-baseline.json` holds the count for each file, and the check has two halves:
+
+- **The tree:** every file's count equals its entry. After you lower one, run `python3 scripts/shape_rules.py tighten`.
+- **The history:** a rule's total may not exceed the lowest it has had on the first-parent history of `HEAD`. Adding a
+  violation and editing the baseline to match is therefore refused. Moving code between files is free, because the total
+  is what counts. A changed matcher raises the rule's version, which starts its history again.
+
+A copy without Git history, as the game gate makes, gets the first half only. A shallow clone is refused. No flag skips
+a rule: fix the code, or change the rule in front of a reviewer. State a rule in the code's terms, never as a demand for
+a plan or a record.
+
+`script-caller` has a catch. A script counts as used when `./dev`, CI, a suite, another used script or a tracked
+document outside `docs/plans/` names it, so removing the last mention of a script from a guide fails the check. Delete
+the script too.
+
+<a id="the-kit"></a>
+
+## The test kit
+
+`crates/thrum-test-support` holds the jobs every GPU test repeats: the device, readback, waiting, a small target,
+scratch folders, and the check that a WGSL record matches its Rust struct. `crates/thrum-fixtures` holds scenes that
+more than one package draws, as plain data with no dependencies.
+
+- **They are two packages** because the proving ground's library draws a fixture too. A dev-dependency cannot reach a
+  library build, and wgpu test code must never reach one. `test-crate-edges` holds the edges, through `test_role` in
+  `.config/architecture.toml`, and holds games outside the repository to the same rule.
+- **One gate.** `gpu(test, backend)` gives a GPU, or prints `thrum-gpu-skip:` straight to standard error, where Rust's
+  harness cannot swallow it, and the test returns. With `THRUM_REQUIRE_GPU=1` that skip is a failure.
+- **One device recipe.** The kit opens the device the engine ships with, from `thrum-render`, and a test may only take
+  limits or features away. `thrum-render`'s own unit tests use that crate's `test_device`: Cargo compiles a crate under
+  test a second time, so its types would not match the kit's.
+- **Waits have an end that shows.** `wait::until` fails the test at its deadline. `progress::Pending` is for one named
+  result. A separate thread ends the process after 120 seconds and prints the last frame or tick seen, even when the
+  test's own thread is stuck in the driver. Progress on other work never extends it.
+- **Time is stepped.** `clock::ResidentClock` admits one due tick at a time. A test that read the wall clock while its
+  world thread started late was refused for overload, and a longer deadline could not fix it.
+- **A scratch folder goes even when its test is killed.** `Scratch::with_runner_cleanup` starts a helper outside the
+  test's process group that removes the folder when the test is stopped by force. Large cooked folders need it, because
+  destructors do not run then.
+
+## Code this Mac never runs
+
+- **Chrome and Windows, in `./dev check`.** It lints the SDK's Chrome code for wasm and type-checks Windows, because
+  neither fault shows in a Mac build. The feature sets are linted one at a time, or Cargo would join their features and
+  hide one.
+
+<a id="other-platforms"></a>
+
+- **Linux and Windows, in `./dev slow cross-target`.** `scripts/check_cross_target.sh` type-checks every target of the
+  workspace. It links nothing and gives C and C++ build scripts stand-in compilers, so it proves that the code compiles
+  there, not that it runs. Warnings are allowed.
+
+<a id="what-ships"></a>
+
+- **What ships, in the same command.** Dev-dependencies switch on the renderer's `creation-counters` and `test-support`,
+  and Cargo joins features across a workspace build. So no workspace check compiles the code a player gets. The script
+  lints the shipped Mac features, the iPhone build, and counters without pinned Metal, each in a build of its own.
+
+## Exact images
+
+Five sets of reference pictures of the proving ground must come out the same to the byte, one from Metal and four from
+Chrome. `.config/exact-baselines.json` says how each is drawn and compared, and `scripts/exact_baselines.py` does it.
+They catch a change to the picture that nobody meant. [Where things live](../ARCHITECTURE.md#exact-baselines) holds the
+rulings on when one may change.
+
+- **`verify`** (`./dev slow exact-images`) draws them all from a clean commit, holding the GPU and Chrome. Each Chrome
+  page reports the hash of the Wasm it loaded, so a stale bundle fails whatever it drew. **`motion`** runs the Mac
+  captures that need real time, and holds every device.
+- **`guard`** runs in `./dev check` and draws nothing. Each baseline has a **pin**, a hash of its definition, its
+  references and the comparison's code. The guard refuses a pin that does not match, or one that changed without a new
+  reason in `refresh`. Without it, a red picture could be made green by regenerating the reference or loosening the
+  comparison.
+- **The comparison's code is pinned too.** Any edit to a listed script, even a comment, needs new pins for every
+  baseline that lists it.
+- **A Mac capture that could not judge is 75,** never a pass or a difference. A Chrome capture that did not finish is a
+  failure, so read its message before you suspect the picture. There is no retry inside the verifier, because
+  a second attempt that passes hides a fault that comes and goes.
+
+[CONTRIBUTING](../../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) has the steps to change one.
+
+## Games outside the repository
+
+`scripts/game_gate.py` builds a game against any engine checkout. The games repository is `thrum-projects/thrum-games`
+beside the main checkout. `scripts/thrum_projects.py` finds it from Git's common directory, so every worktree finds the
+same one, and `THRUM_GAMES` names another place. The gate works on a detached copy inside a folder of links, where
+`thrum` and `thrum-games` sit side by side, so a game's `../../thrum/crates/…` paths need no edit and its lockfile is
+not touched.
+
+## What was tried and failed
+
+- **Running every test on every change** made each check as slow as the slowest crate.
+- **Gating a whole test file on macOS** hid tests that need no GPU from Linux and Windows. `whole-file-gpu-gate` refuses
+  it.
+- **Returning early when there is no GPU** let a run pass that had tested nothing.
+- **Raising a deadline** did not mend tests that lost their place on a busy Mac. Step the clock, or wait for a named
+  result.
+
+A slow test is made small and a failing one is fixed or deleted. There is no list of tests held out, and the names
+exempt from the time limit may only fall (`limit-exempt`).
+
+## Known limits
+
+- No test runs on Linux, Windows or an iPhone.
+- An edit that breaks the behaviour of a package that depends on yours shows only in `./dev check-all`.
+- `./dev slow --continue` skips a tier that passed, even at an earlier commit. The table shows the commit of each
+  result. After a fix, run the tiers it could touch again by name.
+- The slower tiers run only when somebody asks, so a fault only they can see waits on `main` until then.

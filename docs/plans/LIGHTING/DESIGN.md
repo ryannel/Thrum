@@ -8,8 +8,8 @@ choosing any technique.
 [ATMOSPHERE](../ATMOSPHERE/DESIGN.md) owns the sky, the Sun's shadow maps and
 [screen-space occlusion](../ATMOSPHERE/DESIGN.md#ambient-occlusion). [RAY-TRACING](../RAY-TRACING/DESIGN.md) owns
 everything a ray does. [POST-PROCESS](../POST-PROCESS/DESIGN.md) owns bloom and the display curve.
-[The lighting decision](../../design/decisions/LIGHTING-AND-CAMERA.md) compares other engines. General terms are in
-[the glossary](../GLOSSARY.md). Paths are inside `crates/thrum-render/src/` unless they start with another crate, and
+[The lighting decision](../../design/decisions/LIGHTING-AND-CAMERA.md) says which step each effect belongs to. General
+terms are in [the glossary](../GLOSSARY.md). Paths are inside `crates/thrum-render/src/` unless they start with another crate, and
 `probe_volume/` and `screen_reflection/` are inside `synthetic/`.
 
 ## The shape

@@ -324,7 +324,7 @@ because `solids.rs` does not read the predicted pose; materials are gathered whe
 shows the ground's; a reload that must prepare its scene again asks for a sprite scene; every entity is visited for
 every page; and cooked meshes are not drawn. No SDK name reaches 3D collision yet, so the ground is only drawn.
 [SIM-3D](../SIM-3D/DESIGN.md) owns that collision and the walking move, whose stair handling is improved on `space3d` in
-`734547936`. [GAME-SDK-3D](../GAME-SDK-3D/DESIGN.md) covers what 3D games need next.
+`734547936`. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk) says what 3D games need next.
 
 ## The tool
 

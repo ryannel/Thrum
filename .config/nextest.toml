@@ -94,8 +94,8 @@ filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'
 setup = "sdk-match-dev-fixture"
 
 [profile.quick]
-# `./dev quick` answers about an edit, so a busy Mac gets three times the limit and no second run. The
-# limit itself is `./dev check`'s to hold.
+# `./dev quick` answers about an edit, so a busy Mac gets three times the limit. A stopped test still runs
+# once more by itself (tools/xtask/src/check.rs). The limit itself is `./dev check`'s to hold.
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [profile.quick.junit]
