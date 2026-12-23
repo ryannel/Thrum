@@ -1,4 +1,4 @@
-//! M3.3, ruling 2 for falls: a fall follows the gauge. In the lake's valley the channel's fall
+//! A fall follows the gauge. In the lake's valley the channel's fall
 //! into the tarn runs in every sample, and the second way out's fall onto the terrace, with the
 //! terrace's own fall into the tarn, only in the highest.
 //! - Where both samples run a part of a lip, its discharge, launch depth and speed and its path

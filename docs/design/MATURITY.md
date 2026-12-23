@@ -1,100 +1,58 @@
-# The maturity ledger's rules
+# How to read and edit the maturity ledger
 
-[The maturity ledger](maturity.json) says where each capability of the engine stands, in one short row, so that an
-agent or the owner reads it whole in one read. It holds where things stand and nothing of how they got there: that
-is in Git. These are its rules.
+[The maturity ledger](maturity.json) says where each capability of the engine stands, in one short row each, so that an agent
+can read it whole at once. `thrum describe` reads it to tell a game's maker what they can use. It holds where things stand and
+nothing about how they got there, which is in Git.
 
 ## What a row is
 
-A row is a capability: one thing a game or a contributor can use, named as a plan names what someone can see or
-do, such as "Ray-traced Sun and lamp shadows". A planning module has one row, unless parts of what it builds stand
-differently in one of the four statuses or wait on different things; then each such part has a row. A
-responsibility nothing is built for has one row that says so. No row is for a work package, a landing, a review or
-a milestone.
-
-The ledger has seven top-level keys: `schema_version` (2), `reading` (how to read a row), `targets` (the targets a
-`device` status may name), `state_vocabulary`, `responsibilities` (the 32 of
-the engine requirements of 1 November 2026, each with `id`, `name`, `design` and, for a child, `parent`),
-`capabilities` (the rows) and `techniques` (the technique register of
-[the performance design](AI-PERFORMANCE.md#technique-register), each with `technique`, `source`, `owner` and
-`capability`, the id of the row that carries its status).
-
-## Each field and state
+A row is one thing a game or a contributor can use, named as somebody would see it, such as "Ray-traced Sun and lamp
+shadows". A module has one row unless its parts stand differently. A piece of work, a landing or a review never has a row.
 
 | Field | Holds |
 |---|---|
-| `id` | A stable name in lower case with underscores. An id an open item names is kept |
-| `name` | What someone can see or do |
-| `responsibility` | One id from `responsibilities` |
-| `reach` | How a game uses it: `sdk <chapter>`, the chapter of the SDK's book that teaches it; `crate <name> ...`, the engine crates that offer it when the SDK does not; or `none`, when it is not built, is only in an example scene or serves contributors. `thrum describe` tells makers what it says |
-| `modules` | The planning modules that build it |
-| `implementation`, `correctness`, `visuals` | One state each |
-| `device` | A state for each target a proof ran on. A target it does not name is `not_run`, which covers a physical iPhone, Windows and Android |
-| `rests_on` | What the states rest on, in plain words: a test by its path or name, a measurement with its date, a guide or a commit. An older entry names a work package, as `WATERS:WP8` |
-| `waits_on`, optional | What will settle a state that is still open, in a few words |
-| `note`, optional | One sentence for what the words cannot say: an opt-in, a recipe or target one status leaves out, a known weakness, or one headline figure with "under load" beside it |
+| `id` | a stable name in lower case with underscores |
+| `name` | what someone can see or do |
+| `responsibility` | one id from the ledger's `responsibilities` |
+| `reach` | how a game uses it: `sdk <chapter>`, `crate <name> ...`, or `none` when it is not built or serves only the engine |
+| `modules` | the modules that build it |
+| `implementation`, `correctness`, `visuals` | one state each, below |
+| `device` | a state for each target a proof ran on; a target it does not name is `not_run` |
+| `rests_on` | what proves the states, in plain words: a test by name, a dated measurement, a guide or a commit |
+| `waits_on` (optional) | what will settle an open state |
+| `note` (optional) | one sentence for what the states cannot say |
 
-| Status | States, the first being where a row starts | What a state means |
-|---|---|---|
-| `implementation` | `not_started`, `partial`, `feature_complete` | `feature_complete`: all that the capability means to be is on main |
-| `correctness` | `not_run`, `failing`, `partial`, `passed` | `passed`: the tests in `rests_on` pass for all that is implemented. `partial`: for part of it |
-| `visuals` | `not_reviewed`, `not_applicable`, `inspected`, `changes_requested`, `accepted` | `inspected`: judged in the running game against an inspection list. `changes_requested`: a review or the owner asked for a change that is still open. `accepted`: the owner's steer, which gates nothing |
-| `device`, for each target | `not_run`, `function_only`, `under_load`, `qualified`, `failing`, `out_of_scope` | `function_only`: it ran and behaved, with no timing claimed, as on the simulator or a stand-in. `under_load`: its cost was recorded as a tripwire while other builders worked. `qualified`: a sitting that a design asks for by name was held and passed. `failing`: the latest record shows a collapse |
+The states of each status, from where a row starts:
 
-A row with any state above where a row starts names its proof in `rests_on`. A row has no date, no "review owed",
-no path into the working folder and no table of figures.
+- **`implementation`**: `not_started`, `partial`, `feature_complete`, which means all it is meant to be is on main.
+- **`correctness`**: `not_run`, `failing`, `partial`, `passed`, which means the tests in `rests_on` pass for all that is
+  built.
+- **`visuals`**: `not_reviewed`, `not_applicable`, `inspected` (judged in motion in the running game), `changes_requested`,
+  `accepted` (the owner's word, which nothing waits for).
+- **`device`**: `not_run`, `function_only` (it ran, and nothing is claimed about speed), `under_load` (its cost was recorded
+  while others used the machine), `qualified` (measured alone, as its design asks, and passed), `failing`, `out_of_scope`.
+
+The four are kept apart because one does not imply another. Passing tests say nothing about the look, and a good look on a
+Mac says nothing about Chrome.
+
+The `design` paths in the ledger's `responsibilities` name files that are gone. Find a module's design through
+[where things live](../plans/ARCHITECTURE.md).
 
 ## What a landing writes
 
-These five rules are the whole of it.
+1. A landing that changes what a row says edits that row in place.
+2. A landing that changes nothing a row says writes nothing here. Most landings write nothing.
+3. A landing adds a row only for a capability that no row covers.
+4. Figures, captures, weaknesses and what was tried go in the design, the guide or the commit message. The row points to
+   them and does not copy them.
+5. When a feature is deleted, its row goes.
 
-1. A landing that changes what a row says edits that row in place: its states, `reach`, `rests_on`,
-   `waits_on` and `note`.
-2. A landing that changes nothing a row says writes nothing to the ledger. Most landings write nothing.
-3. A landing adds a row only for a capability no row covers, and never one for a piece of work.
-4. Figures, captures, lists of weaknesses and accounts of what was tried go in the module's design or guide, or in
-   the commit message. The row points; it does not copy.
-5. When a tool or a feature is deleted, its row goes.
+Edit a row as one line. `python3 scripts/ledger.py --layout` puts the file in its one layout, and `./dev check-docs` and
+`./dev check` refuse anything `scripts/ledger.py` does not accept, with a message that says what to write instead. The limits
+are 800 characters a row, 400 a technique and 50,000 bytes in all, which is what one read by an agent can hold. The file is
+nearly full, so shorten a row when you add one.
 
-Edit a row as one line and keep the file in the one layout: `python3 scripts/ledger.py --layout` rewrites the file
-into it and leaves a file already in it byte for byte as it was.
+## Older entries
 
-## Entries that name a work package
-
-Until 23 December 2026 the work ran as numbered work packages, and `rests_on` and `waits_on` named them, as
-`WATERS:WP8`. Their records and done-when files left the tree when that queue closed. To read one, run
-`git show 24899b717:docs/plans/WATERS/RECORD.json`, or `DONE.json` beside it. Replace such an entry with plain words
-when you next edit its row.
-
-## What the check refuses
-
-`./dev check-docs` and the repository guards of `./dev check` run `scripts/ledger.py` and refuse a ledger with:
-
-- a top-level key outside the seven, or a key of the old shape, whose message points at the five rules above;
-- a row field outside the twelve above, or a required one missing;
-- a `reach` that names no chapter of the book or no crate, or one other than `none` on a row nothing is built for;
-- a state outside the vocabulary;
-- a `device` target outside `targets`;
-- a row over 800 characters written on one line;
-- a technique over 400 characters, or one whose `capability` is no row;
-- a file over 50,000 bytes;
-- an id used twice;
-- a `responsibility` that is not listed;
-- a `rests_on` or `waits_on` that is not a list of plain sentences or names;
-- a layout other than the one layout, in which each row is one line with an empty line before the next.
-
-Each message names the row or key and says what to write instead. The check
-fails on nothing that changes without an edit to the ledger.
-
-The size comes from a measured read: one call of Claude Code's Read tool, with no offset and no limit, returns
-about 58,000 bytes of ledger text, so the cap of 50,000 leaves room for text that costs more tokens a byte.
-
-## The long ledger and its history
-
-Until 19 December 2026 the ledger was a long record of 856,424 bytes: landing and slice entries, copies of the
-records, the paper reviews of 1 and 2 November, the paper design's decision, design-stage and integration-review
-statuses, and the design digests. This document then also held dated sections from "Historical review sequence"
-on, describing those reviews. Commit `83f8e47fb` is the last to hold the long ledger and those sections. A
-document that cites a ledger record by a name the ledger no longer has means the ledger at that commit, which
-`git show 83f8e47fb:docs/design/maturity.json` prints. Rows that described code no longer on main were not carried
-over: the N1 and I1 slices that `d1505b8ec` removed, and the headless release toolchain that `DEAD-TOOLS` WP1 deleted.
+Some `rests_on` and `waits_on` entries name a numbered work package, such as `WATERS:WP8`, from a queue that has closed. To
+read its record, run `git show 24899b717:docs/plans/WATERS/RECORD.json`. Write plain words instead when you next edit the row.

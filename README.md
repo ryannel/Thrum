@@ -11,12 +11,12 @@ device can do, and in Chrome on WebGPU.
   has it.
 
 2D games are in good shape. 3D is strong in the renderer and new in the public SDK.
-[The roadmap](docs/plans/ROADMAP.md) says what is being worked on, and [the vision](docs/plans/VISION.md) where it is going.
+[The roadmap](docs/plans/ROADMAP.md) says what comes next.
 
 ## Make a game
 
-Making your own game? Start with [Make a game with Thrum](docs/sdk/README.md). You need stable Rust, and no checkout of the
-engine. Put a full commit ID from this repository in place of `REVISION`, because nothing is in a registry yet.
+Making your own game? Start with [Make a game with Thrum](docs/sdk/README.md). You need stable Rust and no checkout of the
+engine. Nothing is in a registry yet, so put a full commit ID from this repository in place of `REVISION`.
 
 ```sh
 cargo install --locked --git https://github.com/ryannel/Thrum.git --rev REVISION thrum-cli
@@ -25,29 +25,24 @@ cd starboard
 thrum run
 ```
 
-`thrum docs` prints the same book in the terminal.
+**An agent** needs only the installed tool. `thrum describe` lists what Thrum has, `thrum docs <word>` answers about one
+thing or prints a chapter of the book, and `thrum mcp` plays and inspects the running game.
 
 ## Work on the engine
 
-Install stable Rust through `rustup`, and Python 3.11 or later.
+Install stable Rust through `rustup`, and Python 3.11 or later. On Windows, use Git Bash for `./dev`, or `./dev.ps1`.
 
 ```sh
 rustup toolchain install stable --profile minimal --component rustfmt --component clippy
 rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim
-./dev starter
+./dev starter      # a lit scene that reloads as you edit it; add --web for Chrome
+./dev quick        # checks what you changed
 ```
 
-`./dev starter` opens a rock on lit ground under a physical sky, with sliders for the Sun, and reloads its assets when you
-save them. Add `--web` for the same scene in Chrome. On Windows use Git Bash for `./dev`, or `./dev.ps1` from PowerShell.
+1. [AGENTS.md](AGENTS.md) is how work runs here, for people and agents alike.
+2. [The roadmap](docs/plans/ROADMAP.md) says what to pick up, and [where things live](docs/plans/ARCHITECTURE.md) which crate
+   and which design it is in.
+3. [CONTRIBUTING.md](CONTRIBUTING.md) has the commands, the tests and the checks.
 
-Read [the contributor instructions](AGENTS.md) and [how to build, test and check](CONTRIBUTING.md), then
-[where things live](docs/plans/ARCHITECTURE.md). [Engine scenes](docs/ENGINE-SCENES.md) covers scenes written against the
-engine's own crates. `examples/v1-game` is the engine's proving ground, with frozen content that its checks compare against.
-The V1 game itself lives in the games repository, and `python3 scripts/game_gate.py v1-game mac --exit` builds and checks it
-against this checkout.
-
-## More to read
-
-[All documentation](docs/README.md) · [Engine design](docs/design/README.md) ·
-[What each capability has proved](docs/design/maturity.json) ([how to read it](docs/design/MATURITY.md)) ·
-[Where imported work came from](docs/provenance/IMPORT.md)
+[All documentation](docs/README.md) is one page of links.
+[Where imported work came from](docs/provenance/IMPORT.md) is recorded too.

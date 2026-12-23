@@ -11,7 +11,20 @@ rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-si
 cargo install --locked cargo-nextest   # requires 0.9.150+
 rustup run stable cargo fetch --locked
 ```
-*(`./dev check-mobile-core` also needs `aarch64-apple-ios` and `aarch64-linux-android`; `scripts/check_cross_target.sh` needs `x86_64-unknown-linux-gnu`.)*
+*(`./dev check-mobile-core` also needs `aarch64-apple-ios` and `aarch64-linux-android`; `scripts/check_cross_target.sh` needs `aarch64-apple-ios` and `x86_64-unknown-linux-gnu`.)*
+
+## What do you want to do?
+
+| To | Go to |
+| --- | --- |
+| Check an edit | [The three commands](#the-three-commands) |
+| Write a test | [Tests and the check](#tests-and-the-check), then [patterns](.agents/skills/thrum-engineering/references/patterns.md#tests) |
+| See what the engine draws, or walk the visual battery | [Seeing the engine](docs/CAPTURE.md) |
+| Open a real Mac window without disturbing its owner | [Unattended windows](docs/CAPTURE.md#unattended-appkit-windows) |
+| Show that a change is faster | [Paired timing](docs/PAIRED-TIMING.md) |
+| Keep a turn of a game, point at a moment in it, or run its rules thousands of times | [Takes, markers and trials](docs/plans/PLAY-REVIEW/DESIGN.md) |
+| Change a reference picture on purpose | [Exact images](#exact-image-baselines-and-the-reference-guard) |
+| Change the checks, a repository rule or the test kit | [How a change is checked](docs/plans/GATE-TIME/DESIGN.md) |
 
 ## The three commands
 
@@ -56,7 +69,7 @@ Start from [the roadmap](docs/plans/ROADMAP.md), [where things live](docs/plans/
 ## Tests and the check
 
 Adding a CPU test needs no registration: write it, and `./dev quick` runs it. [Patterns](.agents/skills/thrum-engineering/references/patterns.md#tests)
-says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DESIGN.md) says how the commands work.
+says how to write a good one.
 
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
 - **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
@@ -75,8 +88,9 @@ CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
   ./dev cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
 ```
 
-GPU commands take the GPU by themselves, one heavy run at a time. For a script of your own that measures or draws for
-long, use `python3 scripts/device_lock.py gpu -- <command>`; `quiet` also holds off the other devices.
+The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves, one heavy run at a time. The
+capture and weather scripts do not: start them, and any script of your own that draws for long, with
+`python3 scripts/device_lock.py gpu -- <command>`. `quiet` also holds off the other devices.
 
 ## Files and captures
 
@@ -88,8 +102,13 @@ is test data, in `tests/fixtures/<module>/` or beside the tests. A copied file's
 ## Exact image baselines and the reference guard
 
 `./dev slow exact-images` draws the registered images on Metal and in Chrome and compares them byte for byte. It needs
-16 GiB free. `./dev check` draws nothing: it compares the references, their definitions and the comparison code with the
-pins in [.config/exact-baselines.json](.config/exact-baselines.json).
+a clean commit, 16 GiB free and rustup's 1.99.1 toolchain, which it names itself. `./dev check` draws nothing: it
+compares the references, their definitions and the comparison code with the pins in
+[.config/exact-baselines.json](.config/exact-baselines.json).
+
+[Two rules](docs/plans/ARCHITECTURE.md#exact-baselines) say when one may change. A failed run stops at its first
+difference and keeps what it drew under `tmp/baseline-guard/`. Look at it first. The new reference is the Mac's
+checkpoint files, or Chrome's `manifest.json` compressed with gzip.
 
 To change one on purpose, commit the new references, run `python3 scripts/exact_baselines.py guard`, copy the pin it
 prints, say why in that baseline's `refresh`, and commit. To retire one, move its id and owner to `retired` with a

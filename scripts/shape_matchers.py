@@ -114,7 +114,7 @@ DEADLINE_ASSERT = re.compile(r'\bassert\s*!\s*\(\s*(?:(?:::\s*)?std\s*::\s*time\
 
 
 # Test readbacks that do a different job from the kit's, by file and enclosing function, each with its reason.
-# Add one only for a site that is not a readback the kit could do; see docs/plans/TEST-SUPPORT/DESIGN.md#the-kit.
+# Add one only for a site that is not a readback the kit could do; see docs/plans/GATE-TIME/DESIGN.md#the-kit.
 TEST_READBACK_EXEMPT = {
     ("examples/mirror/tests/pool_gpu/retire.rs", "copy_buffer"):
         "the wasm view fixture's readback; it yields to a browser timer between polls, which a blocking wait cannot",

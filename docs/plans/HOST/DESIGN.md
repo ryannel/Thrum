@@ -1,182 +1,140 @@
-# Host: one device recipe, one host core, one contract for a game
+# Hosting a game: the device, the shells and the sky kit
 
-14 November 2026, revised 15 November after [the first design review](../../../.orchestrate/evidence/HOST/design-review.md).
+This module is everything between a game and the platform it runs on. It opens the graphics device, runs one game type in a
+Mac window, on a web page or off-screen, and gives a new scene its controls, its reload and its profiler. A game maker meets
+it as "the same scene opens everywhere, says what went wrong and can be tuned while it runs".
 
-[module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
-[the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T4 (H01, H15, M01, M02, M03, M56,
-M76, M78, M79) · [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
+Paths are inside `crates/thrum-app/src/` unless they start with `crates/`. The window's own rules are in
+[PLATFORM-RUNTIME-MAC](../PLATFORM-RUNTIME-MAC/DESIGN.md), the page's in [PLATFORM-RUNTIME-WEB](../PLATFORM-RUNTIME-WEB/DESIGN.md)
+and the phone's in [PLATFORM-RUNTIME-IOS](../PLATFORM-RUNTIME-IOS/DESIGN.md). [Engine scenes](../../ENGINE-SCENES.md)
+teaches the kit.
 
-## The request
+## The shape
 
-Two requests meet here. The lead's order for the review's fixes: "one device recipe and host core (T4)", then the
-error convention. And the owner on the game: "it sounds like we're blurring the lines between the engine and the
-game a ton. Please let's separate out the game as much as we can", for which the lead's task says "engine
-host/shell code moves into engine crates (also H15/M03)".
-
-## Purpose and who it is for
-
-There are three shells (the Mac window, the browser page, the iPhone app) and several capture paths, and each
-builds its own device request, fault watch, recovery, pause policy and wait-until-drawn loop. The copies disagree,
-and the disagreements reach players: no compressed textures and no sea on iPhone, a GPU error that kills the Mac
-window and is survived on iPhone. The V1 game then wraps the engine's frame host in about sixty forwarding
-methods, which every shell and bench goes through, so the game's public surface is mostly the engine's.
-
-This module gives every host one implementation of each, in the engine. Its users are the people who run a game
-on each platform, and the next game: [GAME-SPLIT](../GAME-SPLIT/DESIGN.md) can only lift a game out of the
-repository once the game holds none of the engine's host code.
-
-## What others do
-
-Bevy asks for its device in one place (`RenderPlugin`, from `WgpuSettings`, which takes the adapter's limits by
-default), and winit gives every platform one `ApplicationHandler` to implement. Unreal's RHI and SDL's GPU device
-are the same idea: the platform differs under one request and one lifecycle. wgpu's native default for an
-uncaptured error is to panic, so a host that installs no handler dies on an error another host records.
-
-## Mechanisms
-
-**1. The device recipe**, in `thrum-render`'s capabilities, beside the registry it feeds. One entry point takes
-an instance, an optional surface, a profile and an optional restriction, and returns the adapter, device, queue
-and capability record. It owns:
-
-- **The request.** A *native* profile asks for every timing and content feature the adapter offers and for the
-  adapter's own limits. A *portable* profile is the browser's: the request Chrome gets today. It is a named input
-  with its reason, the hardware-native decision's "the browser runs the portable recipe", not a second copy. So
-  Chrome's cooked content keeps the portable profile and no exact baseline moves. Compressed textures in Chrome
-  would change default output; that is `CONTENT-LOOP`'s to propose under the baseline rules.
-- **The restriction.** A caller may lower limits and remove features from what its profile asks, and can add
-  nothing. Tests need it: `thrum-sea` proves that it refuses a device with seven storage buffers a stage, and runs
-  its harness on WebGPU's default limits as well as the adapter's. Those are test inputs, so they go through the
-  one request as a restricted profile and not around it. No shell passes a restriction.
-- **The fault watch.** One watch holds the lost flag, the device generation, the first loss message and the first
-  uncaptured error. An uncaptured error is recorded and the process lives. Only the abort goes: what a fault
-  invalidates is unchanged. A delayed execution error still retires the device generation and resets its
-  histories, as [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4) and
-  `APPLE-PRESENTATION` require, where an isolated validation error is recorded and the generation carries on.
-- **The surface.** The SDR format preference, and a configure that clears a stale drawable after a loss by
-  retrying inside an error scope where the platform has one.
-- **The first device generation**, as one constant.
-
-`TEST-SUPPORT`'s gate hands tests a device from the same recipe, by profile and restriction. The
-`device-request` rule holds every other call site at zero.
-
-**2. The host core.** Three things every shell decides, each in one place:
-
-| What | Where | Why there |
+| Part | What it does | Where |
 |---|---|---|
-| Pause and overload: draining, the explicit resume, one count for each overload episode, the race with a resume not yet consumed | `thrum-core`, beside the clock that defines overload | It decides whether simulated time is lost or counted twice, and it has no platform in it. It serves a world on its own thread and one stepped inline |
-| What a surface outcome means: reconfigure, recover, skip | One platform-neutral function in `thrum-app` | The same outcome is recovered on the Mac and fatal on the web today |
-| Drawing one frame without a readback, and waiting for cooked content to be drawn | The frame host, and `thrum-asset-gpu` | About thirty sites pump staging by reading a full frame back |
+| `DeviceRecipe` | Opens every device: adapter, features, limits, fault watch | `crates/thrum-render/src/capabilities/device.rs` |
+| `Game` | What a game implements to be hosted | `game.rs` |
+| Three hosts of a `Game` | The window, the page and `Offscreen<G>` | `app.rs`, `web/page.rs`, `offscreen.rs` |
+| `WorldLifecyclePolicy` | Pause, overload and resume | `crates/thrum-core/src/sim/world_lifecycle.rs` |
+| `surface_action` | What a surface result means: draw, skip or reconfigure | `surface.rs` |
+| `FrameRequest`, `FrameReply` | One frame asked of a render owner, and its answer | `frame.rs` |
+| `SkyGame` | A `Game` made from a camera, a look and a list of contributions | `sky.rs`, `sky/` |
+| `Controls` | Typed settings with a panel on the Mac and on the page | `crates/thrum-controls/` |
+| The profiler | Rows of frame costs, in the same panel | `profile.rs`, `profile/` |
 
-**3. The game holds the engine's frame host.** The game exposes its scene, its world and its own controls, and
-shells, benches and the iPhone app hold `thrum_render`'s frame host directly. Capture to disk goes one way, on the
-engine's offscreen driver; the second capture path under `src/bin/window/` goes.
+The iPhone shell shares the device recipe, the lifecycle policy, the surface rule and the frame types. It has a contract of
+its own, `MobileGame` (`ios/game.rs`), because UIKit owns its loop.
 
-**4. One contract for a hosted game.** `thrum-app`'s `Game` exists only on macOS because it names winit's key type,
-and the browser has a second contract. The contract becomes one platform-neutral half (prepare, apply edits, read
-back, replay, controls, world) with a key type the shell owns, and an adapter for each of the window, the page and
-the offscreen driver. The browser's binding of typed controls becomes the engine's, as the Mac panel is. The Mac
-qualification harness takes its control and schedule from its caller and attaches as one observer, so the shell
-names nothing of any game. The test of the whole: a second game copies nothing from the first.
+### How a frame passes through a `Game`
 
-The same platform-neutral half holds the render owner's frame job and reply: the request a shell sends its render
-owner for one frame and what comes back (the late-acquired target time, the frame samples, the outcome). The Mac's
-render actor and the iPhone app's render owner each define their own today, with the same two sample slots. They
-become one pair of types that both use. The iPhone app keeps its owner thread and everything UIKit; it does not
-go onto the game contract here.
+1. `prepare` builds the scene and the world once, on the first device. After a lost device the game's `replay` gives the
+   whole state of the picture again, so a game must keep what it has asked for.
+2. The host takes the game's edits (`take_edits`, `frame_edits`) on the main thread and hands them to the render owner,
+   which calls `apply`.
+3. The world steps, the frame is drawn, and `readback` collects what the game wants to see of it.
+4. `observe` gives that back to the game on the main thread. An answer older than the latest edit is dropped, so it cannot
+   undo the edit. `observe_frame` gives the game the finished timings.
 
-**5. Typed errors in the shells** (T3), last, when the signatures have stopped moving.
+`prepare` may return a world that the render owner steps itself (`Prepared::inline`). Every SDK game and every `SkyGame` does.
+`examples/v1-game` runs its world on a thread of its own.
 
-## The drifts, and where each ends
+### Who owns each kind of state
 
-| Drift between hosts today | Ends as | Closed in |
-|---|---|---|
-| Features: content features on the Mac, timing only on iPhone and in the browser | The native profile everywhere native; the portable profile, by name, in the browser | WP1 |
-| Limits: `downlevel_defaults` on iPhone, wgpu's defaults elsewhere | The adapter's limits on every native host | WP1 |
-| Adapter choice differs between the two game capture paths | The recipe's one choice | WP1 |
-| Fault watch: three, with different contents | The recipe's one watch | WP1 |
-| An uncaptured error is fatal on the Mac and in the browser, survived on iPhone | Recorded and survived | WP1 |
-| Surface configure retries on the Mac only | The recipe's configure | WP1 |
-| The SDR format list, three copies; the first generation, eleven literals | One of each | WP1 |
-| A validation failure at acquire is fatal in the browser | Recovered, by the one outcome mapping | WP2 |
-| Pause and overload, four copies | One policy in core | WP2 |
-| Waiting for cooked content by reading frames back, about thirty sites | Render once and await drawn | WP3 |
-| The game's forwarding host, and two ways to capture the game to disk | The engine's frame host held directly; one capture path | WP3 |
-| `Game` exists on macOS only; the browser has a second contract; the sky kit builds its host twice | One contract, three adapters, one construction | WP4 |
-| The Mac qualification harness names a game's control | An observer given its control by its caller | WP4 |
-| The render owner's frame job and reply, written twice (Mac and iPhone) | One pair of types in `thrum-app` | WP4 |
-| The iPhone app's owner thread, UIKit lifecycle, surface lease, touch and command table | Stay in the iPhone app; `GAME-UI` WP6 moves them to `thrum-app` | Not here |
-| The display link: Swift on iPhone, `objc2` on the Mac | A fact of the platform | Not a drift |
-
-A work package is judged on its own rows. WP2 closes the device, fault, surface and lifecycle policies; the contract
-and the render owner's types are WP4's, and a review of WP2 does not ask for them.
-
-## Interfaces
-
-| Interface | For |
+| State | Owner |
 |---|---|
-| **Device recipe**: a device, its capability record and its fault watch from one request, by profile and optional restriction | Every shell, capture, bench and test; `TEST-SUPPORT` |
-| **World lifecycle policy**: pause, overload and resume for both drive styles | The three shells; `SESSION` WP7's driven world extends it |
-| **Render once** and **await drawn** | Shells, captures, tests |
-| **Game contract**: what a game implements to run in the window, on the page and offscreen | Games, the kit scenes; `GAME-UI` WP6 adds the iPhone adapter |
-| **Frame job and reply**: what a shell's render owner is asked for one frame, and what it answers | The Mac render actor, the iPhone app's owner; `GAME-UI` WP6 |
+| Device, first loss and first error | `DeviceWatch`, one for each device |
+| Whether time is running | `WorldLifecyclePolicy`, called by each shell |
+| The value of a control | `Controls`. The panel, the page and the game read it and keep no copy |
+| Timings | the frame host in `thrum-render`. The profiler only shows them |
+| The look, and what became of it | `Look` in `thrum-render`, and `FrameHost::resolved_look` |
 
-## Not built here
+## Decisions that bind
 
-The iPhone app's UIKit lifecycle and render owner stay where they are until `GAME-UI` WP6 moves them into
-`thrum-app`; this module makes that a move by taking out first what the copies share: the device request (WP1),
-the lifecycle and surface policy (WP2), the forwarding host (WP3) and the frame job and reply (WP4). A still scene that renders at
-the display's full rate forever (M58) is left: idling a host changes what the cadence qualification measured, and
-belongs with the governor.
+### One recipe opens every device
 
-## What it must not do
+Each shell once asked for its own features and limits. The iPhone then had no compressed textures and no sea, and one GPU
+error closed the Mac window but not the phone's. The rule `device-request` in `scripts/shape_matchers.py` now refuses a device
+request anywhere else.
 
-Change what a registered baseline draws; edit a check or a test another module left for its lifecycle; put a
-game's control, scene or type in an engine crate; read the environment in a library.
+- **`Native` asks for the adapter's own limits and every timing and content feature it offers. `Portable` asks for WebGPU's
+  default limits.** Chrome uses `Portable`, so its picture does not depend on the machine. A game may add compressed textures.
+  If the browser refuses them, the device is opened once more without them.
+- **Ray queries and mesh shaders are in neither profile.** A game names them in `Game::hardware_requests`, and only the Mac
+  window and headless Mac devices ask for them. An effect that needs one falls back if nobody asked.
+- **A `DeviceRestriction` may lower a profile and never raise it.** That is how a test proves an effect refuses a small device.
+  A shell uses one only for a deliberate fault or to open a replacement device with fewer features.
+- **A GPU error is recorded and the game lives.** wgpu's own default is to abort. `DeviceWatch` keeps the first loss and the
+  first uncaptured error. When a command buffer fails after it was submitted, the Mac and iPhone shells treat the device as
+  lost and open another.
 
-## Proof
+### Time belongs to one policy
 
-Unit tests hold the recipe, the fault watch, the policy and the outcome mapping, each with a case that fails
-without the fix. Each target then runs its own lifecycle: a real window, a real Chrome and the iPhone simulator,
-through the checks the platform modules left, unedited. The simulator proves function only. The verifier holds the
-image in every work package.
+Whether a pause or an overload loses time is a rule about the world, so it is in `thrum-core` and has no platform in it. An
+overload counts once however long it lasts. Work already accepted drains before a resume. Four copies of this used to
+disagree.
 
-## A fixed capture commits every due tick (WP7)
+A shell that steps the world inline may stop after a slice of real time and finish the due ticks on a later callback
+(`ClockedWorld::with_tick_work_slice`). **A fixed capture must clear the slice** (`clear_tick_work_slice`). Otherwise a slow
+machine records a different tick for the same picture.
 
-On inline-stepped platforms (`wasm32` and `ios`), `WorldDriver::with_simulation` in
-`examples/v1-game/src/host/world.rs` configures `ClockedWorld::with_tick_work_slice(Duration::from_millis(2))`
-so a slow tick in interactive play yields the rest of the display callback and leaves any remaining due ticks
-queued for later callbacks. In Chrome `mode=fixed` (`examples/v1-game/web/capture.mjs`), the capture page steps
-synthetic 60 Hz timestamps (`base + (ordinal + 1) * 1000 / 60`) and waits explicitly for GPU and export slots
-between frames. Converted to integer nanoseconds by `PageClock`, two ticks fall due with zero sub-tick remainder
-at 140 of the 481 route ordinals ([replay and diagnosis](../../../.orchestrate/evidence/BASELINE-GUARD/fixed-capture-stall/handoff.md)).
-Because `ClockedWorld::advance` times `game.step()` against the 2 ms slice on the real clock (`Instant`), any
-two-tick ordinal whose first tick takes at least 2 ms of wall time leaves the second tick queued
-(`queued_ticks = 1`), which disables interpolation on `TickClock` and records `(tick - 1, alpha = 1)` in place
-of `(tick, alpha = 0)` on identical pixels.
+### One contract for every host
 
-A world configured for fixed capture runs with no elapsed `tick_work_slice`: every due tick admitted in that
-call commits in the same drive regardless of wall time, bounded only by `ClockConfig`'s deterministic per-call
-cap (`4`) and queue cap (`8`), where a 60 Hz fixed step never admits more than `2`. Clearing or overriding an
-active `tick_work_slice` is platform-neutral on `ClockedWorld` / `WorldDriver` so a CPU test on the Mac can prove
-it against a `Duration::ZERO` slice with no wall-clock sleep. Under
-[the amended ruling](../ARCHITECTURE.md#a-fixed-capture-that-stalls), `examples/v1-game/web/capture.mjs` and
-`examples/v1-game/src/browser.rs` enable fixed-capture stepping when and only when `mode=fixed`, before stepping
-capture frames. Interactive browser play, `mode=realtime` capture and `examples/v1-game-ios` keep the 2 ms slice.
-All four retained Chrome references already match the no-queued-tick replay at every record, so no reference,
-comparator, registry definition or pin changes.
+A scene's source is the same file on the Mac, in Chrome and off-screen. A separate web starter lost, because every scene
+would then be written twice. `examples/starter` has no code for one target.
 
-## Local failure report (WP6)
+**A wrapper round another `Game` must forward every method.** Many have defaults, so a forgotten one compiles and does
+nothing. Forgetting `hardware_requests` or `prefer_apple_tile_with` silently turns ray effects off.
 
-Track 15 U5 follows PLAY-REVIEW WP1. The shell can retain a small local report keyed by that build
-revision and, when available, a take identity. Use the last world commit and the last submitted frame
-with its own shown tick and generation. A paused or dropped frame need not match the commit. Mark a
-missing field unavailable. Record only those identifiers, clean shutdown state and bounded diagnostic
-codes from the existing typed fault path. Exclude paths, free text, inputs, source assets and secrets.
+`Offscreen<G>` draws into a texture. It shows what the game draws and proves nothing about windows, display timing or
+colour on a panel.
 
-Coalesce updates in bounded storage off the tick and render threads. Replace one of two versioned,
-checksummed records at a time. On restart read the newest complete one and distinguish an unclean exit
-from a reported device loss. Give the last durable tick if a later commit never reached disk. No crash
-handler needs the device or a working allocator. Inject loss during recovery and kill a local fixture
-mid-write after a known commit. Recover the prior record, reject a torn replacement, verify a clean quit
-and check a seeded secret and private path never reach disk. No upload or change to recovery policy.
-Measure writer lag and bytes with reporting enabled. Disabled adds no storage traffic.
+### The sky kit starts from the standard look
+
+`SkyGame::new(controls, camera, update)` begins with `Look::standard()`, and `with_look` replaces it. The kit prints what each
+request became once at the start, with the reason for each fallback. Read that line first when a picture is missing something.
+Directions: +Y is up, north is −Z, east is +X, and distances are in metres.
+
+Choose a device for a headless picture with `SkyGame::headless_device`. It states the same preferences as the window, so both
+get the same recipe.
+
+### Controls have one model
+
+One declaration gives a slider, toggle, text field, readout or table on both platforms. A person's edit is clamped and
+counted, because a slider dragged too far should stop at its end. A value from code or a parameter file is refused by name when
+it is wrong, and the file's other values still apply (`Controls::apply_file`).
+
+A reloaded game may declare different controls, so **the whole set is replaced at once** (`replace_declarations`). Old
+handles then name nothing, and an edit not yet taken is dropped, never given to the control that took its place. Merging by
+key lost, because it needs a rule for every kind of change. The Mac panel rebuilds its rows inside the same window. A page
+reloads.
+
+### The profiler measures nothing itself
+
+It shows the timings the frame host already collects. A second timer would disagree with the first.
+
+- **Timestamps are read back in a later submission,** after the frame has finished (`resolve_if_ready` in
+  `crates/thrum-render/src/timing.rs`). Reading them in the frame's own submission would save one, but Metal then returned
+  stale or zero times (M3 Max, November 2026).
+- **Off costs nothing.** `FrameHost::set_timing_requested(false)` stops the GPU timestamps. Hiding the rows alone would go on
+  paying for them. A run that writes a report keeps timing on.
+- **A missing number shows its reason, never zero.** The causes are no timestamp support, timing off, a faulted batch, or no
+  recent frame. Chrome rounds to 0.1 ms, so a cheaper pass reads "< 0.1 ms".
+- **Rows are medians of the last 120 frames,** refreshed four times a second, and go stale after 2 s (`profile/window.rs`).
+  The window empties when the profiler is switched or the device replaced.
+- **"Callback interval" is when the shell was asked for a frame.** It is not the display's rate.
+- **Shared work is shown as shared** (`profile/system_costs.rs`). A pass names its owners. Overlapping time of two systems
+  goes to the pair, and time with an unknown owner stays unassigned. Splitting it between them would invent a number.
+
+## Known limits
+
+- **`with_apple_quality_governor` can do nothing.** It and `with_recipe_temporal_sampling` choose MetalFX only where the Apple
+  tile recipe is already running, and do not ask for that recipe. Only a look with rays does
+  (`Look::prefer_apple_tile_with` in `crates/thrum-render/src/look.rs`), and only on a Mac that has them. The standard look
+  has rays, for its light probes. A Mac scene that turns them off gets the portable recipe and no governor. The line printed at
+  the start names the recipe and not the lost request. The preference is applied in two places, `app/device.rs` for the
+  window and `sky/capture.rs` for headless pictures, so change both or a capture stops matching the window.
+- `Game` holds several methods that only the Mac window calls, such as `window_device_fault`.
+- A still scene is drawn at the display's full rate. Nothing idles the host.
+- The shells print faults and keep nothing for the next start, so a crash leaves no report.
+- `MobileGame` is separate from `Game`, and nothing adapts one to the other, so a `SkyGame` does not open on a phone.

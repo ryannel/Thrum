@@ -1,4 +1,4 @@
-//! M2.6: ruling 3 on the CPU. `thrum-water-model`'s surface model sums two rain bands
+//! Rain bands on the CPU. `thrum-water-model`'s surface model sums two rain bands
 //! through its one sum. The bands are a function of time and of the committed rate
 //! history; a drop is born by the rate at its own tick, so rings run out their second
 //! after a stop and none is born in a dry spell; scheduled rings follow the rain up to the

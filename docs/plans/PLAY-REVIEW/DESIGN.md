@@ -1,241 +1,110 @@
-# PLAY-REVIEW: turns that are kept, markers that point into them, and comparisons a designer plays
+# Takes, markers and headless trials
 
-20 December 2026.
-[module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-the brief, whose labels R1 to R6,
-P9 and I12 the work packages carry. C02, C07, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) bind it.
+A designer plays a game an agent is changing. When something is wrong they pause, copy one line of text and paste it
+into any chat. Any agent with the project turns that line into the exact frame, plays the game back to it, fixes the
+rule and shows the same moment before and after. For a question no single turn answers, such as whether a gentler rudder
+makes more players miss the mark, the same rules run thousands of times with no window.
 
-## The request
+[The agent guide](../../sdk/agent.md#record-a-turn-as-motion) teaches the commands. This page is for changing what is
+behind them.
 
-The owner, in chat on 20 December 2026: "We want to push hard on making this AI first and AI native. Trying
-to get that workflow working as FAST as possible so designers can work with their agents and iterate at
-incredible speed around concepts and ideas." And: "I think this process is most effective when we give the
-AI agent and the human the same thing to look at when they are building." The owner wants "screen shots,
-recorded video and a visual portal where a human can go to explore" and says "we're not going to build a UI
-level designer for example." On feedback: "I think this can be as simple as a copy and paste reference to a
-point in the simulation." [Decision 10](../VISION.md#decisions) keeps "the existing game SDK, dev link and
-game rules authoritative".
+## Shape
 
-## Purpose and scope
+| Where | What it holds |
+|---|---|
+| `crates/thrum-review/src/store.rs`, `take.rs` | A **take**: one turn of a game, kept whole, and the folder that keeps them |
+| `crates/thrum-review/src/marker.rs` | A **marker**: the line that names a frame, and a point in it |
+| `crates/thrum-review/src/sequence.rs`, `compare.rs` | What each kind of recording may claim, and how two takes line up |
+| `tools/thrum-cli/src/mcp/experiment/` | Recording: steps a turn, reads the world and keeps the take |
+| `tools/thrum-cli/src/review/` | `thrum takes`, replay, restore, capture on the clock, and the local review page |
+| `crates/thrum-playtest/` | Trials of a game's rules across processes, and the comparison of settings |
+| `examples/helm-course` | The small game the trials are tested on: a ship with drift, wind from a seed, and a mark to stop at |
 
-An agent changes a game and gives the designer something to play, with stills and motion of the same turn
-before and after. The designer pauses at the moment that is wrong, copies one line of text and pastes it
-beside their own words in whatever chat they use. A fresh agent with the project resolves that line
-through the tool to the exact frame, tick and view, reproduces it, fixes it and shows the comparison again.
+`thrum-review` draws nothing and starts no game. It keeps and checks what the tool hands it.
 
-**Consumers.** Designers and agents. `PLAYTEST`, which opens a seed in a playable build through a marker
-(its WP3). `BENCHMARKS`, which times the loop. `LIGHTING`, for comparing lighting modes (WP7 here).
+**A turn becomes a take.** The tool starts a game of its own with an empty save folder, or marks the designer's paused
+game and puts it back afterwards. It notes the world, sends the actions, steps the turn, and keeps ten parts: the build,
+the rule set, content, settings, start state, seed, the SDK's recording of the inputs, events, readings and captures.
+Each part and picture is a file named by its hash. The **take's identity is the hash of its manifest**, so equal turns
+are one take and nothing in it can change unnoticed.
 
-**What exists**, all `GAME-SDK`'s and all kept: [the experiment](../../sdk/agent.md#repeat-a-turn-from-the-same-tick),
-which repeats a turn from the same tick and pairs pictures, with pins that last one connection; saves and
-recordings (WP13, WP104); input traces with pixel differences (WP91, WP92); the camera in a trace (WP117);
-code reload that keeps the world (WP30, WP90); the tools page and panel (WP29); `thrum mcp` (WP32); the
-export (WP27). `T2-CAPTURE` gives submitted images with their session, submission and time records.
-`CONTENT-LOOP` WP6 gives the identity of the content a frame drew.
+**A take becomes play again.** Replay checks the rule set, starts the game from the start state, sends the recorded
+inputs and compares the world's digest at each captured tick. Restore stops at one marked frame.
 
-**Commissioned.** A new crate, `thrum-review`, with no GPU dependency, and this module's folder in the
-tool.
+**Changing what a take holds** changes its manifest, and so its format number (`MANIFEST_FORMAT` in `store.rs`). The
+store still reads the format before. Keep that up, or every pinned take and pasted marker is lost.
 
-**Not built:**
+| State | Owner |
+|---|---|
+| Recordings, saves and world images | The SDK. A take holds the SDK's own recording and has no format of its own for one |
+| Takes, pins and the storage budget | `TakeStore`, in the game's `.thrum/takes`, which Git ignores |
+| The project's identity | `.thrum/project-id`, which Git keeps, so every clone is the same project |
+| The submitted pictures and their records | [Engine capture](../../CAPTURE.md#how-a-frame-is-taken) |
+| What counts as a win, a miss or a score | The game. No engine crate knows a genre |
 
-- **No chat, comments, upload or account.** A marker is text the designer carries. Nothing is stored about
-  what they said.
-- **No integration with any agent harness.** The tool and MCP are the interface.
-- **No editor.** No level designer and no timeline editor.
-- **No second recording format.** A take points at the SDK's recording, save and trace, and adds only what
-  ties them to pictures.
-- **No development control in a shipped game.** A release cannot open the dev link, read a take or run an
-  authoring command.
-- **No hosting.** A shareable build is a local folder and a local link. Publishing is a separate act of
-  the owner's.
+## Decisions that bind
 
-## Mechanisms
+- **A marker is text, not a link or a file.** It is `thrum1:<project>:<take>:f<frame>:t<tick>:<fraction>`, with a point
+  `:x,y` if one was picked, and at most 160 characters. It survives a chat and needs no server. A frame has one
+  spelling, so two people who mark it write the same line.
+- **Nothing is ever swapped in.** A marker from another project is refused before the search. A take that has gone is
+  named as gone. The nearest frame is never offered, because a fix judged on the wrong moment is worse than an error.
+- **A missing picture does not lose the take.** Its record, inputs and readings still open, marked as having no picture.
+- **Rules that changed are refused.** Replay names both rule sets. Playing old inputs under new rules gives another turn
+  that looks like the old one.
+- **Recordings say what they are.** `sampled` is chosen stills, `fixed` one paused picture for every tick, and
+  `realtime` a capture of the turn played on the clock. `Sequence` refuses frames its mode could not have made. So
+  stills can never pass as motion, and smooth stepping never as proof that the game runs smoothly.
+- **A realtime take is played twice.** The turn is stepped first, to know its inputs and world, and then played in a
+  fresh game while the engine's submitted frames are captured. Both start from the first unpaused world.
+- **A comparison is matched or says why not.** Takes line up by ticks from each one's own start, and by the fraction
+  between ticks. A different picture size, view or camera leaves them unpaired with the reason. A difference in framing
+  would otherwise read as a difference in the game.
+- **Space is bounded and pins are safe.** The store holds 64 MiB. Past that the oldest unpinned takes go. If the pinned
+  ones alone leave no room, the new take is refused.
+- **The recording is limited** to 120 ticks for `fixed`, and to 600 frames or ten seconds for `realtime`
+  (`mcp/experiment/motion.rs`). A take is for a moment, and a long capture belongs to [engine
+  capture](../../CAPTURE.md).
 
-### 1. A take (WP1)
+## Headless trials
 
-A **take** is the durable record of one turn. It holds the build, rule-set identity, content identity,
-settings, start state, seed, timed actions, events, requested readings and capture references. Events and
-readings match what the experiment supplied, including empty collections. Each project has a stable, opaque
-identifier safe to share. The manifest includes it, lists each part with its hash and gives each captured
-frame a unique index within the take. The take's identity is the hash of the manifest, so an altered part
-or an edited manifest is refused by name.
+A **scenario** is everything that decides a run: the rule set, a seed, a start, the inputs, the settings and when to
+stop. A **trial** is one run of it. `Runner` starts the game's own headless program several times and sends each a
+scenario as a line of JSON. A sweep (`sweep.rs`) runs the same seeds under each value of one setting.
 
-The indexed frame record keeps the capture session and submission, tick pair and fraction, drawn
-publication, view and extent separately from the picture. A missing picture leaves the record intact
-and the take opens with that reference marked unavailable.
+- **Workers are processes,** so a rule that panics loses one trial and not the batch. The runner starts another worker
+  and goes on. Results come back in the order asked, so the number of workers changes nothing.
+- **A miss and a crash are kept apart.** A ship that never reaches the mark is an **outcome**. A worker that died or ran
+  out of time is an **infrastructure failure**, with no score. Counting a crash as a loss would make a broken build look
+  like a hard game.
+- **Settings are compared seed by seed.** The report averages the differences between runs of the same seed and gives a
+  95% interval, because the spread between seeds is much wider than the effect. It needs two pairs. When the interval
+  includes no difference, it names no winner.
+- **A run is kept small.** Each trial keeps its score and digest. Full traces are kept for the median run, the worst
+  miss and the farthest outlier, and any other can be run again from its scenario.
+- **A worker links no renderer or sound.** Keep it so: a trial must run on a machine with neither.
 
-Takes live in a project folder Git ignores. The budget counts stored bytes, counting a shared part once.
-When an addition needs space, expire unpinned takes in creation order until it fits. Pinned takes never
-expire. If the existing pins and a proposed pinned turn together exceed the limit, the store refuses
-the new pin and reports the budget as the reason.
+`python3 scripts/playtest_tree.py` checks that last rule for the course. Nothing runs it for you.
 
-The experiment's pin becomes a pinned take. The experiment still rewinds to the turn's start and never
-rewrites a file. Replay runs the SDK from the retained start with the recorded rules and inputs, producing
-fresh tick digests and capture records for comparison with the originals.
+## The wait for a change
 
-### 2. A marker (WP2)
+An agent's speed is mostly the wait between saving a file and seeing the result. `python3 scripts/iteration_bench.py`
+times that wait from outside, as an agent has it, with an installed `thrum`: from `thrum new` to the first picture, and
+from a saved rule, scene or shader to the picture that shows it. `--busy 12` runs compilers beside it. Read a time only
+with the load printed next to it. It is a record and never a gate.
 
-A **marker** names one retained frame in a single line of at most 160 printable ASCII characters. It
-encodes a version, the originating project identifier, take identity, frame index, tick and fraction,
-and optionally a point as a share of the frame. It contains no path, host name, credential or user name.
+## Known limits
 
-The tool and MCP compare the project identifiers offline before looking up the take. A mismatch names
-both projects even when the local store has no files from the origin. For a local marker the resolver
-verifies the take belongs to that project and reports a missing take as unavailable by identity.
-Neither case returns a substitute frame.
-
-The index selects the exact frame record even when two submissions share a paused tick and fraction.
-The resolver checks the marker's time against that record and returns the record with any point in
-both relative coordinates and pixels of the recorded extent. A point over the sky resolves with no
-object. Naming the object under the point is optional enrichment that WP8 adds for 3D and
-`GAME-SDK` WP79 and WP80 add for 2D. The marker's text does not change when it arrives.
-
-### 3. Seeing it (WP3)
-
-Under [ruling 4 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15), the loopback tools page
-(`tools/thrum-cli/src/tools_page.rs` and `tools/thrum-cli/support/tools.{html,js,css}`) gains an
-additive **Review** tab backed by the project's take store on the same loopback origin, leaving
-`Entities`, `Profile`, `Settings`, `Network` and existing `/poll` and dev-link messages unchanged.
-Because takes live on disk in the project's store, the Review tab lists, plays, pauses, scrubs,
-compares, downloads and copies markers across browser refreshes, refused saves, and game disconnects or
-reconnects. An empty store shows an explicit empty state, and a frame whose picture blob was removed
-shows its retained metadata as unavailable with no substitute frame while keeping marker copy active.
-
-A take records how its frames were captured so three kinds stay apart and labelled in the store, tool
-and MCP outputs, sequence downloads and the browser UI:
-
-- **[Sampled stills](../GLOSSARY.md#sampled-still)** (`sampled`): paused committed-tick checkpoints
-  (`older_tick == newer_tick`, `fraction == 1.0`) at selected offsets such as `experiment`'s `[0]` or
-  `[0, 3, 6, 12]`, never shown as continuous motion.
-- **[Fixed playback](../GLOSSARY.md#fixed-playback)** (`fixed`): a deterministic paused-step
-  `T2-CAPTURE` submitted sequence of one frame per committed tick over a contiguous span
-  (`T_start..=T_end` with `T_start >= 1`, turn offsets `0..=ticks`, `older_tick == newer_tick == T`,
-  `fraction == 1.0`, zero omitted ticks), captured by stepping a paused development session one tick
-  per `picture` (`costs: true`, `gpu: false`) so every frame carries its `T2-CAPTURE` session,
-  submission and camera descriptor. Unlike `T2-CAPTURE`'s unpaused `--capture-fixed` proof-harness
-  flag, `fixed` playback never runs an interpolating clock and never claims committed tick `0` (a fresh
-  paused session begins at committed tick `1` with [game's tick](../GLOSSARY.md#games-tick) `0`);
-  playback advances one frame per tick at the game's simulated tick rate with no runtime pacing claim,
-  and a sequence with `T_start == 0`, a missing interior tick, `older_tick != newer_tick` or a
-  non-unit fraction is refused as `fixed` playback.
-- **[Realtime capture](../GLOSSARY.md#realtime-capture)** (`realtime`): an elapsed-time `T2-CAPTURE`
-  submitted sequence (`offscreen` on `mac-metal` or `chrome-webgpu`) driven by monotonic host or
-  browser elapsed time while the world runs on its clock. Each frame record keeps its monotonic elapsed
-  timestamp from the sequence start beside `older_tick`, `newer_tick` and interpolation `fraction` in
-  `[0, 1]`, and the sequence records its total elapsed span, submitted frame count and omitted
-  opportunities. Playback and scrubbing follow those elapsed timestamps — holding the active frame
-  across any real gap rather than re-timing frames to uniform spacing — and the label states elapsed
-  submission pacing without claiming physical display swaps or panel refresh.
-
-An agent records, compares and restores motion takes through `PLAY-REVIEW`'s entries in
-`tools/thrum-cli/src/review/` (`thrum takes` on the command line and `takes` in `thrum mcp`, documented
-in `docs/sdk/agent.md`):
-
-- **Record** (`thrum takes --record` / `takes` with `operation: "record"`): captures and retains a
-  motion take in the project's take store on `offscreen` (`mac-metal`, no display lease) or
-  `chrome-webgpu` in either `fixed` (`1..=120` stepped ticks, recording `ticks + 1` contiguous frames
-  at turn offsets `0..=ticks` over `T_start..=T_start + ticks` with `T_start >= 1`) or `realtime`
-  (`1..=600` submitted frames or up to `10_000 ms` of monotonic host or browser elapsed time), with
-  optional setting overrides, timed control actions (up to 32 actions), requested world readings, label
-  and pin (`fixed` in `thrum mcp` may also record from an attached paused session).
-- **Compare** (`thrum takes --compare` / `takes` with `operation: "compare"`): compares two retained
-  takes at a requested turn offset and fraction.
-- **Restore** (`thrum takes --restore` / `takes` with `operation: "restore"`): given a retained take
-  selector or a plain-text WP2 marker, resolves it offline, verifies that the game's current `rule_set`
-  matches the take's `rule_set` before stepping (refusing any mismatch with both rule-set identities
-  named), and replays from the retained start state, seed, settings and recording to the frame's
-  committed `newer_tick` paused on `offscreen` (`mac-metal`) or `chrome-webgpu`, returning the verified
-  committed tick, game tick, world digest, requested world readings and submitted `picture`. Because a
-  paused replay submits `fraction == 1.0`, restoring a marker from an interpolated `realtime` frame
-  (`fraction != 1.0`, `older_tick != newer_tick`) pauses at `newer_tick` and reports
-  `exact_fraction: false` alongside the marker's recorded `(older_tick, newer_tick, fraction)` so the
-  paused checkpoint is never mistaken for the marked mid-tick fraction, while offline marker resolution
-  returns the exact retained `FrameRecord` and picture.
-
-Alongside its view slot name and pixel `extent`, a frame record carries an optional comparable
-**[camera descriptor](../GLOSSARY.md#camera-descriptor)** for the submitted view (in 2D, the camera's
-world `centre` and `pixels_per_unit`; in 3D, the view's camera pose and projection once 3D scenes
-enter). Comparing two takes at a turn offset and fraction aligns their frames by turn tick offset from
-each take's `start_tick` (`older_tick - start_tick` and `newer_tick - start_tick`) and `fraction`, so
-two takes of the same turn align at step `k` even when a paused setting edit shifted `start_tick`: they
-are **[Paired](../GLOSSARY.md#paired-comparison)** and shown side by side at equal scale only when both
-takes supply that offset and fraction with known, matching camera descriptors (view slot, pose/centre,
-projection/scale and `extent`). When camera descriptors differ, when either frame lacks camera
-parameters, or when one take lacks that offset and fraction, the comparison marks them visibly
-**Unpaired** with the reason named and never pairs them as matched before-and-after stills.
-
-From the Review tab the designer copies the WP2 single-line marker for the frame on screen (whole-frame
-by default, or with relative point coordinates after clicking a spot on the frame) and downloads the
-take's recorded sequence as a self-contained archive (such as a stored `.zip`) holding the available
-lossless PNG frames in frame-index order and a JSON sequence manifest with the take identity, capture
-mode, frame records, camera descriptors, extents, picture hashes or unavailability, and `realtime`
-elapsed timestamps, span and omissions.
-
-### 4. Variants (WP4)
-
-A **variant** is a named set of source changes with the takes made under it. History is replayed only
-under its original rules. The same input plan is run again from a compatible start under changed rules as
-a separate run, which keeps its own digest and the first tick where it diverged. Switching the playable
-variant never overwrites source: the tool builds a variant beside the working tree. A broken save is
-refused and the last playable variant keeps running.
-
-### 5. Sharing (WP5)
-
-A portable local playtest is the web export with the take beside it, served from a local link, and a
-second clean export with no development part in it. Both start without a checkout, and assets and notices
-travel with the export.
-
-## Range and proof
-
-The first range is [the vision's](../VISION.md#creative-development-after-v1): the six-tick steering turn
-of the 2D starter, then step 12 (turn offset `12`, [game's tick](../GLOSSARY.md#games-tick) `12`,
-`CourseState.tick == 12`, committed tick `T_start + 12`) of [`PLAYTEST`'s course](../PLAYTEST/DESIGN.md#the-course),
-recovered after a reconnect and after a failed edit. Store, marker, sequence-mode, camera-pairing,
-timeline-scrub, mid-tick restore metadata and sequence-archive behaviour is proved by CPU tests in
-`thrum-review`. What crosses the tool is proved by a session that ends and another that starts: WP3
-proves recording `fixed` playback and `realtime` capture takes through `thrum takes` and `thrum mcp`,
-paired versus unpaired camera comparison at turn offset `12` across baseline `helm.steering = 1.0`, a
-lower candidate setting (`0.8`) and a changed camera, and cross-session recovery of the step-12 course
-overshoot (matching `examples/helm-course`'s 12-step headless trial on `seed = 0`), world digest and
-submitted `picture` from a copied whole-frame marker alone (with no screenshot or object pick, and
-across a refused save, an interpolated-marker check and a rule-set mismatch check) on both `mac-metal`
-(`offscreen`) and `chrome-webgpu` using isolated scratch copies of `examples/helm-course`. The browser
-Review tab is a user journey a reviewer walks in Chrome across empty store, missing picture, refused
-save, narrow (`760 px`) resize, play/pause/scrub, `Fixed playback` versus `Realtime capture`, `Paired`
-versus `Unpaired` stills, sequence download and marker copy. 3D diagnosis (WP8) waits for the
-observations `GAME-SDK` WP94 to WP96 need.
-
-## Interfaces
-
-**Provided.**
-
-| Interface | To | What it is |
-|---|---|---|
-| **Takes, sequences, comparisons and restore** | `PLAYTEST`, `BENCHMARKS`, `LIGHTING`, designers, agents | Mechanisms 1 and 3: retained takes, agent-facing `fixed` and `realtime` recording, paired/unpaired still comparisons, sequence downloads, cross-session tick restore, and the browser Review tab |
-| **Markers** | Designers, agents, `PLAYTEST`, `BENCHMARKS` | Mechanism 2: the text, offline resolution, and marker-driven restore |
-| **Variants** | Agents, `PLAYTEST`, `BENCHMARKS` | Mechanism 4 |
-
-**Used.** `GAME-SDK`'s recording, save, trace, experiment, reload, tools page, MCP, export and command
-table. `T2-CAPTURE`'s session, submission and time records. `CONTENT-LOOP`'s drawn publication. This
-module's files in the tool are its folder `tools/thrum-cli/src/review/` and, from WP1, the experiment's
-files under `src/mcp/`, by [ruling 4 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15). No
-contract's text changes.
-
-## Risks
-
-- **A take pins an old build.** A marker still resolves, and replay says the build differs and offers the
-  variant that made it.
-- **Captures are large.** The budget and expiry bound them, and a marker survives its picture.
-- **The experiment's files have two owners for a time.** `GAME-SDK`'s open work that touches `src/mcp/`
-  (WP109, WP115) is additive and lands by rebase.
-
-## Proof and builder handoff
-
-Register the crate in `.config/architecture.toml`. Add commands and MCP tools only in this module's folder,
-through [the command table](../GAME-SDK/DESIGN.md#the-tool). Change no recording,
-save or trace format. Write each landing's ledger line by
-[the five rules](../../design/MATURITY.md#what-a-landing-writes).
-
-## Open questions
-
-None for the owner.
+- **Any 3D game is always unpaired.** `CameraDescriptor` describes a 2D view only, so `compare` reports that no camera
+  was recorded. A person can still judge the two pictures.
+- **A marker's point names a place, not a thing.** The `object` it could name is always empty.
+- **A frame between two ticks cannot be restored exactly.** The game pauses on the newer tick and says so. The picture
+  in the take is still the one that was marked.
+- **Replay starts the game again for every captured frame,** from the start of the turn. A take of 120 ticks is slow.
+- **The tick rate is read from the game's source** (`review/tick_rate.rs`), because the running game does not report it.
+  A rate that is not a plain number needs `tick_hz`.
+- **Takes stay on the machine that made them.** A marker sent to another clone names a take that clone does not have.
+- **Trials have no command.** A game's own tests or a small program use the crate. A failing trial cannot be opened in
+  the playable game, and no player in the engine presses buttons at random or finds its own way.
+- **A hung trial waits for ever** unless the caller sets `RunnerConfig::with_timeout`, and a worker's error output is
+  thrown away.

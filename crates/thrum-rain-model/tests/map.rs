@@ -1,4 +1,4 @@
-//! M1.6, ruling 1 on the CPU: the map takes a hollows body and answers by the point test,
+//! The map takes a hollows body and answers by the point test,
 //! with no current and no wind gain; its identity and generation hold through a merge; it
 //! refuses a body in another's water or margin and one over the profile's counts; and it
 //! holds a table that stands two levels in wet cells that touch.
