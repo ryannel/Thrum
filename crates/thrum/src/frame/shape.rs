@@ -1,5 +1,4 @@
-//! Drawn 2D shapes for one picture or a lasting time (RENDER-2D mechanism 12, built in the
-//! SDK under seam ruling 7).
+//! Drawn 2D shapes for one picture or a lasting time.
 //!
 //! Shapes are screen state kept in [`Looks`]. They never write a
 //! component, a resource or the tick page. After each picture's frame functions run,

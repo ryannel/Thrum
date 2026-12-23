@@ -1,19 +1,20 @@
 # Engine design
 
 Start with [the vision](../plans/VISION.md), [the roadmap](../plans/ROADMAP.md) and
-[where things live](../plans/ARCHITECTURE.md). Each module's reasons are in `../plans/<MODULE>/DESIGN.md`. Where a document
-here disagrees with a module's design, the module's design wins, and where either disagrees with the code, correct it.
+[where things live](../plans/ARCHITECTURE.md). Each module's reasons are in `docs/plans/<MODULE>/DESIGN.md`. This folder
+holds what belongs to no single module. Where a page and the code disagree, the code is right: correct the page.
 
-- **[Contracts](CONTRACTS.md)** hold the rules shared between crates: identity and units, the tick and the frame, cooked
-  content, light and materials, the network and saves, errors and limits.
-- **[The maturity ledger](maturity.json)** has one row for each capability, and [its rules](MATURITY.md) say how to read it.
-- **[Performance policy](AI-PERFORMANCE.md)** and [its reasons](decisions/PERFORMANCE-PHILOSOPHY-2026-11-06.md) say when to
-  spend effort on speed. [The hardware-native decision](decisions/HARDWARE-NATIVE-ENGINE.md) says how a device-specific path
-  earns its place.
-- **[How agents and people work together](AI-DEVELOPMENT.md)** covers tools, visual review and the owner's steering.
-- **[Accepted decisions](decisions/)** record a choice, its alternatives and its reason. The ones that shape the picture most
-  are [lighting and camera](decisions/LIGHTING-AND-CAMERA.md) and
-  [the sea and cloud port](decisions/SEA-AND-CLOUD-PORT.md).
+- **[Contracts](CONTRACTS.md)** are the rules shared between crates. Read the one you are about to touch.
+- **[The performance policy](AI-PERFORMANCE.md)** says when to spend effort on speed, and how to prove a gain.
+- **[How agents and people work together](AI-DEVELOPMENT.md)** says where guidance belongs and who judges a picture.
+- **[The maturity ledger](maturity.json)** says what each capability has proved. [Its rules](MATURITY.md) say how to read
+  and edit it.
 
-The programme that preceded the build, its reviews and research, and the module plans and logs that ran until 23 December
-2026 are in Git history. `git log --all --full-history -- docs/design/research` finds them.
+## Decisions
+
+A choice has a page here only if somebody could undo it by accident and pay for it.
+
+- **[Use the hardware each device has](decisions/HARDWARE-NATIVE-ENGINE.md)**, and keep one path that runs everywhere.
+- **[Light first, then reconstruction, then the camera](decisions/LIGHTING-AND-CAMERA.md).**
+- **[The world is stored in Thrum's own columns](decisions/WORLD-STORAGE.md)**, not in an ECS library.
+- **[Broadsides is a resource, not a design](decisions/SEA-AND-CLOUD-PORT.md)**, and what may be copied from it.

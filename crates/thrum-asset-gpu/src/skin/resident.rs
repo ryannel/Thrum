@@ -1,13 +1,17 @@
 //! Admission and staged immutable geometry for a skinned resident.
 use std::sync::Arc;
 
-use thrum_asset::animation::SkinnedProduct;
+use thrum_asset::animation::{SkinVertex, SkinnedProduct};
 
-use crate::staging::{Bytes, StagingPlan};
+use crate::draw::model::Look;
+use crate::staging::{Bytes, Records, StagingPlan};
 
 pub(crate) struct Resident {
     pub(crate) product: Arc<SkinnedProduct>,
-    pub(crate) vertices: wgpu::Buffer,
+    vertices: wgpu::Buffer,
+    /// The vertices with the texture coordinates of the model's own materials, when those are
+    /// not the vertices' own.
+    material_vertices: Option<wgpu::Buffer>,
     pub(crate) indices: wgpu::Buffer,
     pub(crate) vertex_count: u32,
     pub(crate) count: u32,
@@ -15,16 +19,21 @@ pub(crate) struct Resident {
     pub(crate) locomotion: Option<Arc<thrum_animation::Locomotion>>,
 }
 
-struct Stream(Arc<SkinnedProduct>, bool);
+/// The product's own vertices.
+struct Vertices(Arc<SkinnedProduct>);
 
-impl Bytes for Stream {
+/// The product's own indices.
+struct Indices(Arc<SkinnedProduct>);
+
+impl Bytes for Vertices {
     fn bytes(&self) -> &[u8] {
-        let skin = self.0.skin();
-        if self.1 {
-            bytemuck::cast_slice(skin.vertices())
-        } else {
-            bytemuck::cast_slice(skin.indices())
-        }
+        bytemuck::cast_slice(self.0.skin().vertices())
+    }
+}
+
+impl Bytes for Indices {
+    fn bytes(&self) -> &[u8] {
+        bytemuck::cast_slice(self.0.skin().indices())
     }
 }
 
@@ -40,8 +49,7 @@ impl Resident {
             u32::try_from(product.skin().vertices().len()).map_err(|_| "skin vertex count")?;
         let count =
             u32::try_from(product.skin().indices().len()).map_err(|_| "skin index count")?;
-        let buffer = |plan: &mut StagingPlan, vertex, label, usage| {
-            let bytes = Arc::new(Stream(Arc::clone(&product), vertex));
+        let buffer = |plan: &mut StagingPlan, bytes: Arc<dyn Bytes>, label, usage| {
             let size = bytes.bytes().len() as u64;
             if size > device.limits().max_buffer_size {
                 return Err("skin exceeds device buffer limit");
@@ -55,25 +63,47 @@ impl Resident {
             plan.buffer(bytes, buffer.clone());
             Ok(buffer)
         };
+        let vertex_usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE;
         let vertices = buffer(
             plan,
-            true,
+            Arc::new(Vertices(Arc::clone(&product))),
             "cooked skin vertices",
-            wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
+            vertex_usage,
         )?;
+        let skin = product.skin();
+        let material_vertices = skin
+            .material_uvs()
+            .map(|uvs| {
+                let vertices = skin.vertices().iter().zip(uvs);
+                let records: Vec<_> = vertices
+                    .map(|(&vertex, &uv)| SkinVertex { uv, ..vertex })
+                    .collect();
+                let records = Arc::new(Records(records));
+                buffer(plan, records, "cooked skin material vertices", vertex_usage)
+            })
+            .transpose()?;
         let indices = buffer(
             plan,
-            false,
+            Arc::new(Indices(Arc::clone(&product))),
             "cooked skin indices",
             wgpu::BufferUsages::INDEX,
         )?;
         Ok(Self {
             product,
             vertices,
+            material_vertices,
             indices,
             vertex_count,
             count,
             locomotion,
         })
+    }
+    /// The vertices a placement draws: a model wearing its own materials may use texture
+    /// coordinates that textures named by a caller do not.
+    pub(crate) fn vertices(&self, look: &Look) -> &wgpu::Buffer {
+        match look {
+            Look::Model(_) => self.material_vertices.as_ref().unwrap_or(&self.vertices),
+            Look::Named(_) => &self.vertices,
+        }
     }
 }

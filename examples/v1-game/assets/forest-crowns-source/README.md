@@ -75,8 +75,7 @@ the original walking orbit and the portable cutout draw. Browser UI and display 
 are not evidence. Compare the generation-1 root in the target identity with the restore receipt
 before inspecting the fixed view and 1× walk.
 
-See the [redistribution and recovery record](../../../../docs/provenance/FOREST-ASSETS.md) and
-the [walking-height delivery](../../../../docs/plans/FOREST-ASSETS/DESIGN.md#walking-height-crown-delivery).
+See the [redistribution and recovery record](../../../../docs/provenance/FOREST-ASSETS.md#walking-crowns).
 
 ## Version 2 for the backlit grove (WP5)
 

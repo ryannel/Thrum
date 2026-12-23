@@ -31,7 +31,7 @@ VOCABULARY = {
     "device": ["not_run", "function_only", "under_load", "qualified", "failing", "out_of_scope"],
 }
 TECHNIQUE = ("technique", "source", "owner", "capability")
-RESPONSIBILITY = {"id", "name", "design", "parent"}
+RESPONSIBILITY = {"id", "name", "parent"}
 REACH = "write \"sdk <chapter>\", \"crate <name> ...\" or \"none\", as `thrum describe` tells a game's maker"
 
 
@@ -157,8 +157,8 @@ def check(root, text=None):
     if len(ids) != len(set(ids)):
         errors.append(f"{LEDGER}: a responsibility id is used twice; list each once")
     for entry in responsibilities:
-        if not isinstance(entry, dict) or not {"id", "name", "design"} <= set(entry) <= RESPONSIBILITY:
-            errors.append(f"{LEDGER}: responsibility {entry!r} has fields outside id, name, design and parent")
+        if not isinstance(entry, dict) or not {"id", "name"} <= set(entry) <= RESPONSIBILITY:
+            errors.append(f"{LEDGER}: responsibility {entry!r} has fields outside id, name and parent")
     errors += check_rows(root, ledger)
     rows = {r.get("id") for r in ledger.get("capabilities", []) if isinstance(r, dict)}
     for index, technique in enumerate(ledger.get("techniques", [])):

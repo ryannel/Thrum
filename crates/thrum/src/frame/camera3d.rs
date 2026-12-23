@@ -182,6 +182,7 @@ impl View {
         (self.rotation * Point::X).to_array()
     }
 
+    #[cfg(any(feature = "play", test))]
     pub(crate) fn up(self) -> [f32; 3] {
         (self.rotation * Point::Y).to_array()
     }

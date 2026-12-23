@@ -94,7 +94,7 @@ pub(crate) fn read_wgsl(group: u32, first_binding: u32) -> String {
 
 /// WGSL helper supplied to `RAY-TRACING`'s batch provider so ray hits evaluate the
 /// exact same `probe_irradiance(world_point, world_normal, fallback)` as the forward
-/// light step (seam ruling 2). Ray hits pass `vec3(0.0)` as the unfilled fallback so
+/// light step. Ray hits pass `vec3(0.0)` as the unfilled fallback so
 /// closed rooms never seed their multi-bounce from open sky before probes fill.
 #[must_use]
 pub(crate) fn hit_indirect_wgsl(group: u32) -> String {

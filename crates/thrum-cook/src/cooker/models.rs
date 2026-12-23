@@ -1,15 +1,15 @@
 //! Planning a glTF model: its geometry waits on its buffers, and each of its maps is a texture job.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use thrum_asset::{ContentHash, ProductKind};
 
 use super::identity::action_key;
-use super::{Cooker, Job, ModelJob};
+use super::{Cooker, Job, ModelJob, Round};
 use crate::CookError;
-use crate::material::Model;
+use crate::material::{Map, Model};
 
 impl Cooker {
     /// The model at `path`, whose bytes have `hash`, without the maps whose images are missing.
@@ -45,12 +45,113 @@ impl Cooker {
         if model
             .maps
             .iter()
-            .flat_map(crate::material::Map::files)
+            .flat_map(Map::files)
             .all(|file| files.contains_key(file))
         {
             return Ok(model);
         }
-        Ok(Arc::new(model.available(files)))
+        Ok(Arc::new(model.without(|map| {
+            let file = map.files().find(|file| !files.contains_key(*file))?;
+            Some(format!("its image {} is missing", file.display()))
+        })))
+    }
+
+    /// Fit each `geometry` job to the maps `round` settled, so that no published model names a map
+    /// its publication lacks: one that would keep every other model from drawing too.
+    ///
+    /// A map that failed keeps its last good product and stays a failure. One that never had a
+    /// product is left out of the model and becomes a note. When the next sweep may mend it, the
+    /// model waits for that instead.
+    pub(super) fn settle_maps(&self, geometry: Vec<Job>, round: &mut Round) -> Vec<Job> {
+        // Every product of a head shares its model, and its maps are named after the skin.
+        let mut settled = HashMap::<PathBuf, Result<Arc<Model>, String>>::new();
+        for job in &geometry {
+            if !matches!(job.kind, ProductKind::Mesh | ProductKind::Skin) {
+                continue;
+            }
+            let Some(ModelJob { model, .. }) = &job.model else {
+                continue;
+            };
+            let lost = self.lost_maps(&job.name, model, round);
+            if lost.is_empty() {
+                continue;
+            }
+            let waits = lost
+                .iter()
+                .find(|(name, _)| round.unsettled.contains(&format!("{}{name}", job.name)));
+            let outcome = if let Some((name, reason)) = waits {
+                Err(format!("its map {name} is not ready: {reason}"))
+            } else {
+                round.failed.retain(|(name, _)| {
+                    !name
+                        .strip_prefix(job.name.as_str())
+                        .is_some_and(|map| lost.contains_key(map))
+                });
+                Ok(Arc::new(model.without(|map| lost.get(&map.name).cloned())))
+            };
+            settled.insert(job.source.clone(), outcome);
+        }
+        geometry
+            .into_iter()
+            .filter_map(|mut job| match settled.get(&job.source) {
+                None => Some(job),
+                Some(Ok(model)) => {
+                    let key = action_key(
+                        job.kind,
+                        job.profile,
+                        self.config.quality,
+                        false,
+                        &job.inputs,
+                    );
+                    job.key = model.geometry_key(key);
+                    job.model = Some(ModelJob {
+                        model: Arc::clone(model),
+                        map: None,
+                    });
+                    Some(job)
+                }
+                Some(Err(reason)) => {
+                    round.failed.push((job.name, reason.clone()));
+                    None
+                }
+            })
+            .collect()
+    }
+
+    /// The maps of the model published as `name` that this cycle will publish for no profile,
+    /// each with the reason.
+    fn lost_maps(&self, name: &str, model: &Model, round: &Round) -> BTreeMap<String, String> {
+        let mut lost = BTreeMap::new();
+        for map in &model.maps {
+            let mut refusal = None;
+            let published = self.config.profiles.iter().any(|&profile| {
+                let binding = (format!("{name}{}", map.name), profile);
+                refusal = refusal.or(round.refused.get(&binding));
+                round.products.contains_key(&binding)
+                    || self.published.contains_key(&binding)
+                        && !round.refused.contains_key(&binding)
+            });
+            if published {
+                continue;
+            }
+            let failure = round
+                .failed
+                .iter()
+                .find(|(failed, _)| failed.strip_prefix(name) == Some(&map.name))
+                .map(|(_, reason)| reason);
+            let reason = failure.or(refusal).map_or("", String::as_str);
+            let files: Vec<_> = map.files().map(|file| file.display().to_string()).collect();
+            let image = if files.is_empty() {
+                "its image".to_owned()
+            } else {
+                format!("its image {}", files.join(" or "))
+            };
+            lost.insert(
+                map.name.clone(),
+                format!("{image} cannot be used: {reason}"),
+            );
+        }
+        lost
     }
 
     /// One texture job for each map and profile of the model published as `name`.

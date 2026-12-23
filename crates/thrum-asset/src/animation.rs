@@ -6,7 +6,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
 use crate::container::Container;
-use crate::layout::{Submesh, mesh_tag};
+use crate::layout::{Submesh, material_tag, mesh_tag};
 use crate::{AssetError, ContentHash, ProductBytes};
 
 /// Container magic for a skeleton.
@@ -226,6 +226,7 @@ pub struct Skin {
     vertices: Range<usize>,
     indices: Range<usize>,
     submeshes: Vec<Submesh>,
+    material_uvs: Option<Range<usize>>,
     binding: ContentHash,
 }
 
@@ -246,12 +247,14 @@ impl Skin {
                 ..Submesh::default()
             });
         }
+        let material_uvs = c.range_or_empty::<[f32; 2]>(material_tag::UV)?;
         let binding = ContentHash::from_bytes(*c.one::<[u8; 32]>(*b"BIND")?);
         let skin = Self {
             bytes,
             vertices,
             indices,
             submeshes,
+            material_uvs,
             binding,
         };
         if skin.vertices().is_empty()
@@ -263,6 +266,11 @@ impl Skin {
                 .any(|&i| i as usize >= skin.vertices().len())
         {
             return Err(AssetError::Malformed("skin triangle indices"));
+        }
+        if skin.material_uvs().is_some_and(|uvs| {
+            uvs.len() != skin.vertices().len() || !uvs.as_flattened().iter().all(|x| x.is_finite())
+        }) {
+            return Err(AssetError::Malformed("skin material texture coordinates"));
         }
         let mut covered = 0_usize;
         for submesh in &skin.submeshes {
@@ -322,6 +330,14 @@ impl Skin {
     pub fn materials(&self) -> Result<crate::ModelMaterials, AssetError> {
         let c = Container::parse(&self.bytes, SKIN_MAGIC)?;
         crate::ModelMaterials::read(&c, self.submeshes.len())
+    }
+
+    /// Texture coordinates of the model's own materials, as [`crate::MeshProduct::material_uvs`].
+    #[must_use]
+    pub fn material_uvs(&self) -> Option<&[[f32; 2]]> {
+        self.material_uvs
+            .clone()
+            .map(|range| bytemuck::cast_slice(&self.bytes[range]))
     }
 
     /// Require the declared binding and validate every palette reference.

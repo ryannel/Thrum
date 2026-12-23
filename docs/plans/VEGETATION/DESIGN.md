@@ -100,6 +100,11 @@ An impostor blends the three captured views nearest the eye, uses recorded depth
 with today's Sun, shadow and ambient light (`draw/foliage/impostor.wgsl`). Baked light would be wrong as soon as the Sun
 moved. It writes the depth of its flat card, so it can cut wrongly into something that stands inside the crown.
 
+Whatever makes the two atlases must match how `impostor.wgsl` reads them. Both use the same tile rectangles, and all
+directions and lengths are in the mesh's own space. The colour atlas holds unlit colour, with coverage in alpha. The second
+one holds the normal as `0.5 + 0.5 × n`, with depth in alpha: 0 at the view's near plane and 1 at its far plane, measured from
+the crown's pivot away from the eye.
+
 ### Wind is a shared function of root, clock and mask
 
 The mask's red channel is stem bend and its green channel leaf flutter. Both must be zero at the root, and a plant is

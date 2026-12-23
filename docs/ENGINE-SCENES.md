@@ -1,92 +1,70 @@
-# Engine scenes
+# Write an engine scene
 
-An engine scene is written against the engine's own crates rather than [the public SDK](sdk/README.md). The starter, the
-proving ground and the water and sky scenes are engine scenes. Make a game with the SDK; write an engine scene when you are
-working on the engine and the SDK does not reach the feature yet.
+An engine scene is written against the engine's own crates. Write one when you work on the engine and
+[the public SDK](sdk/README.md) does not reach the feature yet, or to show a feature on its own. Make a game with the SDK.
+What an engine scene gives you, and the SDK's 3D does not yet, is the whole standard look, cooked glTF models, clouds,
+water and lamps.
 
-**Start from the starter.** `./dev starter` cooks its assets, watches them and opens a lit scene, and `./dev scene <folder>`
-does the same for a copy. Add `--web` to build the same source for Chrome. The
-[starter's README](../examples/starter/README.md) covers placing meshes, bringing your own, parameters, materials and how to
-read the frame profiler. Its scene is about 40 lines on the sky kit, `thrum_app::sky`.
+## Start from the nearest one
 
-## Live cooked assets
+| You want | Start from |
+|---|---|
+| A lit 3D scene under the sky | [The starter](../examples/starter/README.md): `./dev starter`, then its steps for a scene of your own |
+| A small subject with its own material | [The lighthouse](../examples/lighthouse/README.md) or [the stones](../examples/stones/README.md) |
+| Water | `examples/water` |
+| A reflection or a second camera | `examples/mirror` |
+| Sprites in 2D | `examples/crowd-2d-view`, with [the sprite page](SPRITE-SCENES.md) |
+| A match between machines, in windows | `examples/match-proof`, with [the session page](SESSION.md) |
 
-The starter commands above already watch the scene's asset directory. For the authored V1 valley, make an editable
-copy and run the watcher from the repository root. Keep this terminal open while you edit.
+`./dev scene <folder>` builds the scene and the cooker, cooks the folder's `assets/`, watches them and opens the window.
+`--web` serves the same source to Chrome. A 3D scene needs no more than the sky kit, `thrum_app::sky`: controls, a camera,
+meshes and a look. The starter's README teaches it, with reloading, parameters, pictures without a window and the frame
+profiler.
+
+`examples/v1-game` is not a place to start. It is the engine's proving ground, and its content is frozen because checks
+compare against it.
+
+## When the kit is not enough
+
+Implement `thrum_app::Game` yourself when you need your own world, renderer source or interface. `prepare` receives the
+open device and returns a prepared `FrameHost`. Two things are then yours that the kit does for you:
+
+- **Take the standard look.** Give `Look::standard()` to the scene with `Look::request`, to each view with `Look::dress`
+  and to the atmosphere with `Look::light`, and return its `hardware_requests` and `prefer_apple_tile_with` from your
+  `Game`. A bare `SyntheticScene` has no occlusion, bounced light, reflections or bloom, and nothing says so.
+- **Answer every hook your scene needs.** One you leave at its default does nothing.
+
+## Draw cooked assets
+
+- **Placed models.** Build a `CookedConfig::new(source, meshes)` with `MeshPlacement::model(name)` for a glTF that wears its
+  own materials, or `MeshPlacement::new(mesh, texture)` for one you dress. Names are paths under the source folder without
+  extensions, and transforms are in metres. Attach one `CookedAssets` to the host as a contribution.
+- **Meshes on moving entities.** Prepare a `CookedRows` with one name for each entity slot, give its `selection` to the
+  scene, and pass the same rows to `CookedAssets::with_rows`.
+  [How cooked rows work](plans/CONTENT-LOOP/DESIGN.md#entity-geometry-lives-in-an-arena-that-never-moves)
+- **A texture or volume for a pass of your own.** Name it in `CookedConfig::leased`, and hand `CookedAssets::lease()` to the
+  contribution that reads it. [The rules of a lease](plans/CONTENT-LOOP/DESIGN.md#a-borrowed-texture-is-a-lease)
+- **Your own GPU work.** [Write a scene effect](EFFECTS.md).
+
+## Edit the proving ground's valley while it runs
+
+The valley's assets do not go through `./dev scene`. Watch a copy, so that the frozen ones stay as they are:
 
 ```sh
 mkdir -p tmp/my-valley
 cp -R examples/v1-game/assets/showcase tmp/my-valley/source
-cargo run --locked --offline -p thrum-cook -- watch tmp/my-valley/source tmp/my-valley/store --serve 127.0.0.1:7878
+./dev cargo run -p thrum-cook -- watch tmp/my-valley/source tmp/my-valley/store --serve 127.0.0.1:7878
 ```
 
-Once the watcher reports its first publication, launch the Mac valley in a second terminal.
+When the watcher reports its first publication, open the valley from a second terminal:
 
 ```sh
 THRUM_ASSET_STORE=tmp/my-valley/store THRUM_SCENE=valley THRUM_VALLEY_MESHES=on \
-  THRUM_ROUTE_OVERLAY=proof THRUM_RECONSTRUCTION=taau cargo run --locked --offline --release -p v1-game
+  THRUM_RECONSTRUCTION=taau ./dev cargo run --release -p v1-game
 ```
 
-For Chrome, install the Wasm tools from the [starter's web setup](../examples/starter/README.md), then build
-and serve V1.
+For Chrome, run `sh examples/v1-game/web/build.sh`, serve `target/v1-game-web` on `127.0.0.1:8765`, and open
+`http://127.0.0.1:8765/?assets=http%3A%2F%2F127.0.0.1%3A7878&meshes=on&reconstruction=taau`.
 
-```sh
-sh examples/v1-game/web/build.sh
-python3 -m http.server 8765 --bind 127.0.0.1 --directory target/v1-game-web
-```
-
-Open `http://127.0.0.1:8765/?assets=http%3A%2F%2F127.0.0.1%3A7878&meshes=on&reconstruction=taau`
-in Chrome with hardware WebGPU.
-
-Save `ground.png`, or export `rock.gltf` and its buffer, under `tmp/my-valley/source`. The watcher treats file notices
-as hints and also sweeps the source tree. It hashes changed inputs, cooks affected products, then replaces `HEAD`
-with the new manifest pointer. Mac maps the products and Chrome fetches and verifies the changed content addresses.
-Each running host stages copies across frames and keeps the previous set drawing until every reader can switch
-in the same submitted frame.
-
-If an image or mesh fails to import, check the watcher's terminal for the asset name and reason. If the game
-cannot use a cooked product, check its cooked-content diagnostics. The affected product keeps its last good version.
-Correct the named file and save again. A multi-file save can produce a valid intermediate preview, such as a changed
-glTF using the previous buffer. That preview can stay on screen until the remaining file arrives. Once the save
-finishes, the products match a fresh cook of those finished inputs. The working-file preview feeds presentation only.
-
-For a module integrating cooked content, use these public entry points.
-
-- **Placements.** Build a `CookedConfig::new(source, meshes)` with `MeshPlacement::model(name)` for each model that
-  wears its own glTF materials, or `MeshPlacement::new(mesh_name, texture_name)` for a mesh dressed in textures you
-  name. Use the source-relative names without extensions and assign transforms in world metres. Construct
-  `CookedAssets` once and attach it as a `SceneContribution` on the host.
-- **Entity meshes.** Prepare `CookedRows::from_store` or `CookedRows::from_generation` with one source name per row,
-  including repeated names where rows share a product. Assign each entity slot a stable row choice,
-  build `selection` from those choices, and prepare the host with those rows. Pass the same rows to
-  `CookedAssets::with_rows`. The renderer keeps the entity slots and bucket membership when a row changes.
-  The exit's scene follows this route with a separate row for each of its authored entity meshes.
-  [Cooked meshes on entities](COOKED-MESH-ROWS.md)
-- **Textures and volumes for another pass.** Declare the logical name and texture dimension in
-  `CookedConfig::leased`, pass `CookedAssets::lease()` to the contribution, and sample the offered views during
-  that frame. Follow the lease's device identity, serial and submission rules when retaining bindings or history.
-  [Sampling cooked products](COOKED-LEASES.md)
-
-## Ambient occlusion
-
-Set `SyntheticScene::ambient_occlusion` before preparing a 3D scene. The request selects a
-radius in metres and a preferred method.
-
-```rust
-use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
-
-scene.ambient_occlusion = AmbientOcclusionRequest::Radius {
-    metres: 1.0,
-    preferred: AmbientOcclusionMethod::ScreenSpace,
-};
-```
-
-Screen-space occlusion is available on the portable recipe, Apple tile and Chrome WebGPU.
-It darkens indirect light where nearby visible opaque surfaces meet. A traced preference uses
-ray queries on Apple tile when admitted. If preparation or ray admission fails, the scene uses
-screen-space occlusion at the requested radius and reports the reason. Read the active method,
-request and fallback reason from `FrameHost::ambient_occlusion_selection()`.
-
-Set `scene.ambient_occlusion = AmbientOcclusionRequest::Off` to prepare a scene without ambient
-occlusion. This is the engine default. The V1 showcase valley and exit scene both request
-screen-space occlusion at 1 metre.
+Save `ground.png` or `rock.gltf` in the copy, and the running valley changes. A bad file is named in the watcher's terminal,
+and the last good version stays on screen. An edit saved as several files can show a mixture until the last one arrives.

@@ -1,57 +1,49 @@
-# AI-first engine and game development
+# How agents and people work together
 
-Thrum is built for AI discoverability, headless tooling, and extreme iteration speed first — giving coding agents and
-human designers the same view of the game, reliable public interfaces, and automated checks that catch regressions
-before human review. For code and test rules see
-[CONTRIBUTING.md](../../CONTRIBUTING.md) and [thrum-engineering](../../.agents/skills/thrum-engineering/SKILL.md).
+Thrum is built by AI agents and steered by its owner. Agents start cold, forget between sessions and work many at a time, so
+the engine must explain itself, answer questions without a window, and catch mistakes before a person has to.
+[AGENTS.md](../../AGENTS.md) says how work runs, and [CONTRIBUTING](../../CONTRIBUTING.md) has the commands.
 
-## Instructions vs. tools
+## Put a rule where it cannot be missed
 
-Put guidance close to where it applies and enforce invariants in code, types, and checks rather than prose:
+Use the strongest place that fits. Prose is the last resort, because nobody notices when it stops being true.
 
-- **Short root instructions (`AGENTS.md`):** project identity, authoritative paths, and limits an agent cannot infer
-  from the repository alone.
-- **Task skills (`SKILL.md` + references):** non-obvious judgement, adopted code shapes, and diagnosis routes.
-- **Types, public SDK, and linters:** narrow public surfaces (`crates/thrum`), ownership/visibility boundaries,
-  `rustfmt`, Clippy, and `.config/architecture.toml` dependency guards.
-- **Automated checks and headless capture:** `./dev check`, scheduled `main` checks (`gpu-tests`, `workspace-tests`,
-  `long-tests`, `exact-images`, `cross-target`, `audio-module`), deterministic replay, and T2 engine capture.
+1. **A type or a refusal.** The wrong thing does not compile, or fails by name with the next step in the message.
+2. **A check** that runs before every push: a test, a lint, or the crate boundaries in `.config/architecture.toml`.
+3. **A comment beside the code** that says why.
+4. **A skill** in `.agents/skills/` for judgement that a check cannot make.
+5. **`AGENTS.md`** for the few things every session must know. Every line there is paid for by every session.
 
-## How work runs
+## What an agent needs from the engine
 
-Work comes from [the roadmap](../plans/ROADMAP.md) under the rules in [AGENTS.md](../../AGENTS.md). One agent takes one item
-in its own worktree, proves it and pushes. Somebody who did not build it judges what a player would see.
+A new feature is not finished until an agent can use it without a person watching. The `thrum` tool and its MCP server are
+the way in ([its design](../plans/GAME-SDK/DESIGN.md)).
 
-## The development interface agents need
+- **Find it.** `thrum describe` lists what the engine can do and how a game reaches it.
+- **See inside.** The committed world, the cost of each pass, and why a request got a fallback.
+- **Change it quickly.** A save shows in the running scene. An edit that fails leaves the last good picture and says why.
+  Nothing stale is ever shown as new. After a change to saving, run
+  `python3 scripts/check_starter_live_reload.py <output folder>`: it saves good and bad edits into the starter and checks
+  what is drawn.
+- **Run it again exactly.** The same inputs give the same ticks, and a marker takes a person and an agent to the same moment
+  ([takes and markers](../plans/PLAY-REVIEW/DESIGN.md)).
 
-Whether working on the engine or building a game through the [Game SDK](../sdk/README.md), agents need fast,
-self-describing, headless operations through the local CLI and MCP:
-
-- **Discover:** version, targets, public APIs, capabilities, schemas, defaults, and tool commands.
-- **Inspect:** committed world state, entity/component data, physics/lighting/nav diagnostics, asset revisions, and
-  per-pass frame cost.
-- **Change & build:** fast edit → cook → run loops with explicit revisions and clear errors; never silently activate
-  stale builds or bakes.
-- **Run, observe & collaborate:** isolated headless or windowed runs, deterministic replay, visual/audio capture,
-  and shared playable views with copyable moment markers so human and agent always look at the exact same state.
-
-Diagnostics carry clear IDs, source locations, and causes; bulk captures stay on disk linked from compact reports.
+Messages name the thing, the cause and the next step. Large captures stay on disk and the report links to them.
 
 ## Visual review and human steering
 
-Agents judge visual output themselves so the owner steers direction and taste without becoming a bottleneck.
+Agents judge pictures themselves, so that the owner steers taste and direction and is never a step that work waits for.
 
-- **AAA look in motion, fast execution:** rendering work aims for shipped high-end game quality (such as *Red Dead
-  Redemption 2* skies and *Sea of Thieves* water) as fast as possible — prioritising plausible, atmospheric, temporally
-  stable visuals over academic physical accuracy. Physical/`f64` references are diagnostics for finding causes when
-  output looks wrong, never pass gates.
-- **Whole look first:** every visual review watches the running game in motion at 1× and asks first whether it would
-  pass as the same feature in a shipped high-end game. Stills alone cannot certify animation, water, clouds, or pacing.
-- **Layered verification:**
-  1. *Automated checks & exact baselines:* catch NaNs, clipping, broken shaders, and unintended pixel changes
-     (deliberate shader improvements refresh baselines in the same landing).
-  2. *Inspection list & clean-context reviewer:* T2 engine capture (`still`, `fixed`, or `realtime`) on the named
-     target, reviewed independently against the bar a shipped game sets.
-  3. *Asynchronous owner steering:* owner feedback adjusts the bar without pausing ongoing builds.
-- **Truthful target claims:** visual and hardware claims come only from the named target (or an explicitly labelled
-  proxy), never from headless state checks or intended descriptions.
+- **The bar is a shipped high-end game in motion,** such as the skies of *Red Dead Redemption 2* or the water of *Sea of
+  Thieves*. Plausible and steady beats physically exact.
+- **Look at the whole first.** Watch the running game at normal speed and ask whether it would pass as the same feature in
+  that game. Only then look for faults in the parts. A review that ticks off parts can pass a whole that looks wrong.
+- **Somebody else looks too.** Give a reviewer who did not build it the movie and a list of what to look for, and not your
+  opinion.
+- **A still proves nothing about motion.** Shimmer, swimming and popping need a sequence
+  ([how to capture](../CAPTURE.md)).
+- **Exact pictures catch accidents, not bad taste.** A deliberate shader change refreshes them in the same landing
+  ([the rules](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
+- **Claim only the device you looked at.** Label a stand-in as one.
+
+Owner feedback raises or moves the bar while building goes on. Do not stop to wait for a reply to a report.

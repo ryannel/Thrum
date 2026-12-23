@@ -250,7 +250,7 @@ pub struct CookReport {
     /// product.
     pub refused: Vec<(String, Profile, String)>,
     /// What the models cooked this cycle ask for that Thrum leaves out or draws another way, such
-    /// as a blended material or a missing image, by asset.
+    /// as a blended material or an image that is missing or unreadable, by asset.
     pub notes: Vec<(String, String)>,
     /// Time spent cooking.
     pub cook_time: Duration,
@@ -281,6 +281,17 @@ struct CookPlan {
     retry: bool,
     fonts: BTreeMap<PathBuf, FontBindings>,
     animation_families: Vec<[String; 3]>,
+}
+
+/// What the jobs of one cycle have produced so far.
+#[derive(Default)]
+struct Round {
+    products: Products,
+    failed: Vec<(String, String)>,
+    refused: BTreeMap<Binding, String>,
+    failed_sheets: HashSet<String>,
+    /// Failures that the next sweep may mend without an edit, by asset.
+    unsettled: HashSet<String>,
 }
 
 /// The input a font may claim and the private PNG bindings discovery may expose.
@@ -323,6 +334,26 @@ impl Job {
             &self.source,
             self.model.as_ref().and_then(|model| model.map),
         )
+    }
+
+    /// Whether this job writes a model's geometry, whose table names at least one map.
+    fn names_maps(&self) -> bool {
+        self.model
+            .as_ref()
+            .is_some_and(|job| job.map.is_none() && !job.model.maps.is_empty())
+    }
+}
+
+impl Round {
+    /// Record the failure of `job`, which the next sweep may mend when `unsettled`.
+    fn fail(&mut self, job: &Job, error: &CookError, unsettled: bool) {
+        self.failed.push((job.name.clone(), error.to_string()));
+        if unsettled {
+            self.unsettled.insert(job.name.clone());
+        }
+        if job.kind == ProductKind::SpriteSheet {
+            self.failed_sheets.insert(job.name.clone());
+        }
     }
 }
 
@@ -675,108 +706,28 @@ impl Cooker {
         let start = Instant::now();
         let CookPlan {
             jobs,
-            mut failed,
-            mut retry,
+            failed,
+            retry,
             fonts,
             animation_families,
         } = self.plan();
-        let mut products = BTreeMap::new();
-        let mut misses = Vec::new();
-        let mut refused = BTreeMap::new();
-        for job in jobs {
-            if let Some(reason) = self.refusals.get(&job.key) {
-                refused.insert((job.name, job.profile), reason.clone());
-                continue;
-            }
-            match self.cached_action(&job.key) {
-                Some(product) => {
-                    report.reused += 1;
-                    products.insert((job.name, job.profile), (job.kind, product));
-                }
-                None => misses.push(job),
-            }
-        }
-        // Planning emits all profiles of a source together. Cache hits leave
-        // that order intact, and only groups with misses need preparation.
-        misses.sort_by(|left, right| left.preparation().cmp(&right.preparation()));
-        let groups: Vec<_> = misses
-            .chunk_by(|a, b| a.preparation() == b.preparation())
-            .collect();
-        let outcomes: Vec<_> = groups
-            .into_par_iter()
-            .map(|jobs| {
-                let prepared = self.prepare(&jobs[0]);
-                let animation_report = match &prepared {
-                    Ok(PreparedSource::Animation(cooked)) => Some(&cooked.report),
-                    Ok(PreparedSource::Face(cooked)) => Some(&cooked.report),
-                    _ => None,
-                }
-                .map(|report| {
-                    let mut report = report.clone();
-                    report.asset = jobs[0]
-                        .name
-                        .split_once('/')
-                        .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
-                    report
-                });
-                let products = prepared.map(|prepared| {
-                    jobs.par_iter()
-                        .map(|job| self.run(job, &prepared))
-                        .collect::<Vec<_>>()
-                });
-                (jobs, animation_report, products)
-            })
-            .collect();
-        // A source can change after hashing but before cooking. Retry even if its next stable
-        // hash equals the cached hash: no new revision would otherwise trigger that job.
-        let mut failed_sheets = HashSet::new();
-        for (jobs, animation_report, outcomes) in outcomes {
-            let outcomes = match outcomes {
-                Ok(outcomes) => outcomes,
-                Err(error) => {
-                    let job = &jobs[0];
-                    retry |= self.retry_failure(job, &error);
-                    failed.extend(jobs.iter().map(|job| (job.name.clone(), error.to_string())));
-                    if job.kind == ProductKind::SpriteSheet {
-                        failed_sheets.insert(job.name.clone());
-                    }
-                    continue;
-                }
-            };
-            if let Some(anim) = animation_report {
-                report.animations.push(anim);
-            }
-            if let Some(ModelJob { model, map: None }) = &jobs[0].model {
-                let notes = model.notes.iter();
-                report
-                    .notes
-                    .extend(notes.map(|note| (jobs[0].name.clone(), note.clone())));
-            }
-            report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
-            report.volume_preparations += usize::from(jobs[0].kind == ProductKind::Volume);
-            for (job, outcome) in jobs.iter().zip(outcomes) {
-                match outcome {
-                    Ok(product) => {
-                        report.cooked += 1;
-                        self.remember_action(job.key, product);
-                        products.insert((job.name.clone(), job.profile), (job.kind, product));
-                    }
-                    Err(CookError::Refused(reason)) => {
-                        self.refusals.insert(job.key, reason.clone());
-                        refused.insert((job.name.clone(), job.profile), reason);
-                    }
-                    Err(error) => {
-                        // A deterministic import failure has already been reported. Only unfinished
-                        // I/O or inputs that moved during the import need another unchanged sweep.
-                        retry |= self.retry_failure(job, &error);
-                        failed.push((job.name.clone(), error.to_string()));
-                        if job.kind == ProductKind::SpriteSheet {
-                            failed_sheets.insert(job.name.clone());
-                        }
-                    }
-                }
-            }
-        }
+        let mut round = Round {
+            failed,
+            ..Round::default()
+        };
+        // A model's geometry names its maps, so it waits to learn which of them exist.
+        let (geometry, others) = jobs.into_iter().partition(Job::names_maps);
+        self.work(others, &mut round, &mut report);
+        let geometry = self.settle_maps(geometry, &mut round);
+        self.work(geometry, &mut round, &mut report);
+        let Round {
+            mut products,
+            mut failed,
+            refused,
+            failed_sheets,
+            unsettled,
+        } = round;
+        let retry = retry || !unsettled.is_empty();
         // Every encoding of a sheet describes the same frame table; retain the whole previous
         // product family if one encoding failed after another profile had succeeded or hit cache.
         if !failed_sheets.is_empty() {
@@ -837,6 +788,108 @@ impl Cooker {
             .collect();
         self.retry = retry;
         Ok(report)
+    }
+
+    /// Take each job's product from the cache or cook it.
+    fn work(&mut self, jobs: Vec<Job>, round: &mut Round, report: &mut CookReport) {
+        let mut misses = Vec::new();
+        for job in jobs {
+            if let Some(reason) = self.refusals.get(&job.key) {
+                round
+                    .refused
+                    .insert((job.name, job.profile), reason.clone());
+                continue;
+            }
+            match self.cached_action(&job.key) {
+                Some(product) => {
+                    report.reused += 1;
+                    round
+                        .products
+                        .insert((job.name, job.profile), (job.kind, product));
+                }
+                None => misses.push(job),
+            }
+        }
+        // Planning emits all profiles of a source together. Cache hits leave
+        // that order intact, and only groups with misses need preparation.
+        misses.sort_by(|left, right| left.preparation().cmp(&right.preparation()));
+        let groups: Vec<_> = misses
+            .chunk_by(|a, b| a.preparation() == b.preparation())
+            .collect();
+        let outcomes: Vec<_> = groups
+            .into_par_iter()
+            .map(|jobs| {
+                let prepared = self.prepare(&jobs[0]);
+                let animation_report = match &prepared {
+                    Ok(PreparedSource::Animation(cooked)) => Some(&cooked.report),
+                    Ok(PreparedSource::Face(cooked)) => Some(&cooked.report),
+                    _ => None,
+                }
+                .map(|report| {
+                    let mut report = report.clone();
+                    report.asset = jobs[0]
+                        .name
+                        .split_once('/')
+                        .map_or_else(|| jobs[0].name.clone(), |(stem, _)| stem.to_owned());
+                    report
+                });
+                let products = prepared.map(|prepared| {
+                    jobs.par_iter()
+                        .map(|job| self.run(job, &prepared))
+                        .collect::<Vec<_>>()
+                });
+                (jobs, animation_report, products)
+            })
+            .collect();
+        // A source can change after hashing but before cooking. Retry even if its next stable
+        // hash equals the cached hash: no new revision would otherwise trigger that job.
+        for (jobs, animation_report, outcomes) in outcomes {
+            let outcomes = match outcomes {
+                Ok(outcomes) => outcomes,
+                Err(error) => {
+                    let job = &jobs[0];
+                    let unsettled = self.retry_failure(job, &error);
+                    for job in jobs {
+                        round.fail(job, &error, unsettled);
+                    }
+                    continue;
+                }
+            };
+            if let Some(anim) = animation_report {
+                report.animations.push(anim);
+            }
+            if let Some(ModelJob { model, map: None }) = &jobs[0].model {
+                let notes = model.notes.iter();
+                report
+                    .notes
+                    .extend(notes.map(|note| (jobs[0].name.clone(), note.clone())));
+            }
+            report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
+            report.volume_preparations += usize::from(jobs[0].kind == ProductKind::Volume);
+            for (job, outcome) in jobs.iter().zip(outcomes) {
+                match outcome {
+                    Ok(product) => {
+                        report.cooked += 1;
+                        self.remember_action(job.key, product);
+                        round
+                            .products
+                            .insert((job.name.clone(), job.profile), (job.kind, product));
+                    }
+                    Err(CookError::Refused(reason)) => {
+                        self.refusals.insert(job.key, reason.clone());
+                        round
+                            .refused
+                            .insert((job.name.clone(), job.profile), reason);
+                    }
+                    Err(error) => {
+                        // A deterministic import failure has already been reported. Only unfinished
+                        // I/O or inputs that moved during the import need another unchanged sweep.
+                        let unsettled = self.retry_failure(job, &error);
+                        round.fail(job, &error, unsettled);
+                    }
+                }
+            }
+        }
     }
 
     fn resolve_font_bindings(
@@ -1318,7 +1371,7 @@ impl Cooker {
         let import = |cook: &dyn Fn(&Path) -> Result<PreparedSource, CookError>| {
             let prepared = cook(&job.source);
             for (path, hash) in &job.inputs {
-                if ContentHash::of(&std::fs::read(self.config.source.join(path))?) != *hash {
+                if hash_file(&self.config.source.join(path))? != *hash {
                     return Err(changed());
                 }
             }
@@ -1326,9 +1379,11 @@ impl Cooker {
         };
         if let Some(ModelJob { model, map }) = &job.model {
             return match map {
-                Some(map) => {
-                    import(&|path| model.maps[*map].prepare(path).map(PreparedSource::Texture))
-                }
+                Some(map) => import(&|path| {
+                    let map = &model.maps[*map];
+                    map.prepare(&self.config.source, path)
+                        .map(PreparedSource::Texture)
+                }),
                 None if crate::face::is_source(&job.source) => {
                     import(&|path| crate::face::cook(path, model).map(PreparedSource::Face))
                 }
@@ -1563,6 +1618,13 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
     Some((logical_name(&stem), kind, linear))
 }
 
+/// The hash of a file's bytes, without holding them: every map of a model checks the whole model.
+fn hash_file(path: &Path) -> std::io::Result<ContentHash> {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update_reader(std::fs::File::open(path)?)?;
+    Ok(ContentHash::from_bytes(*hasher.finalize().as_bytes()))
+}
+
 /// A colour texture tagged for the foliage renderer's half-alpha test.
 fn is_cutout(path: &Path) -> bool {
     path.file_stem()
@@ -1786,6 +1848,47 @@ mod tests {
                 .is_none()
         );
         drop(cooker);
+    }
+
+    #[test]
+    fn a_model_waits_for_an_image_saved_during_its_cook() {
+        use crate::demo::{ModelWriter, Part};
+        let root = thrum_test_support::Scratch::new("restored-image");
+        let source = root.join("source");
+        std::fs::create_dir_all(&source).expect("source");
+        let mut model = ModelWriter::default();
+        let texture = model.texture(4, 4, |_, _| [200; 4]).expect("image");
+        let json =
+            format!(r#"{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":{texture}}}}}}}"#);
+        let material = model.material(&json).expect("material");
+        let panel = Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        model.part(panel, Some(material));
+        model.write_gltf(&source, "a").expect("model");
+        let path = source.join("a 0.png");
+        let original = std::fs::read(&path).expect("original image");
+        let mut cooker = Cooker::open(CookConfig {
+            source: source.clone(),
+            store: root.join("store"),
+            profiles: vec![Profile::Portable],
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })
+        .expect("open");
+        let scan = cooker.stat.scan_all(&source).expect("scan valid bytes");
+        std::fs::write(&path, &original[..40]).expect("interrupted save");
+        let early = cooker.cycle(scan, Duration::ZERO).expect("cycle");
+        // Published without its map, the model would lose its colour for as long as the save takes.
+        let failed: Vec<_> = early.failed.iter().map(|(name, _)| name.as_str()).collect();
+        assert_eq!(failed, ["a", "a 0", "a#0.colour"]);
+        assert_eq!((early.notes.len(), early.published), (0, None));
+        std::fs::write(&path, original).expect("finished save");
+        let now = SystemTime::now() + Duration::from_secs(2);
+        let whole = cooker
+            .sweep(now, || true)
+            .expect("sweep")
+            .expect("restoration is a change");
+        assert_eq!((whole.failed.len(), whole.notes.len()), (0, 0));
+        assert!(whole.published.is_some());
     }
 
     #[test]
