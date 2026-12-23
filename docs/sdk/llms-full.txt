@@ -6266,7 +6266,7 @@ fields the rule could read.
 
 A rule that ran has a row in `queries` for each query it takes: what the query
 `needs`, and how many live entities it `matched` of how many there are. When it
-matched none, `excluded_by` lists the needs that kept entities out. `excluded`
+matched none, `excluded_by` lists each need that kept entities out. `excluded`
 counts the entities that fail that need, and `alone` those that fail nothing
 else, so a need with entities `alone` is the one to look at. `events` says how
 many events were waiting for the rule. A rule that ran and changed nothing also

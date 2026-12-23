@@ -784,21 +784,12 @@ pub(crate) struct Matches {
 
 #[cfg(feature = "dev")]
 impl Matches {
-    /// The requirements to look at when nothing matched: those that alone kept entities out, or
-    /// else those most entities fail.
+    /// The requirements that kept entities out, the likeliest cause first.
     pub(crate) fn blame(&self) -> Vec<&Requirement> {
-        let most = |count: fn(&Requirement) -> usize| {
-            let top = self.requirements.iter().map(count).max().unwrap_or(0);
-            let rows = self.requirements.iter();
-            rows.filter(move |row| top > 0 && count(row) == top)
-                .collect::<Vec<_>>()
-        };
-        let alone = most(|row| row.alone);
-        if alone.is_empty() {
-            most(|row| row.excluded)
-        } else {
-            alone
-        }
+        let mut rows: Vec<_> = self.requirements.iter().collect();
+        rows.retain(|row| row.excluded > 0);
+        rows.sort_by_key(|row| std::cmp::Reverse((row.alone, row.excluded)));
+        rows
     }
 }
 
