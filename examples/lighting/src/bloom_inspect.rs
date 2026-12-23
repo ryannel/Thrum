@@ -111,7 +111,7 @@ impl std::str::FromStr for Reconstruction {
 }
 
 /// The lighting example on `reconstruction`.
-fn game(
+fn courtyard(
     reconstruction: Reconstruction,
     bloom: bool,
 ) -> Result<SkyGame, Box<dyn std::error::Error>> {
@@ -128,7 +128,7 @@ pub(super) fn run_inspect(
     reconstruction: Reconstruction,
 ) -> Result<(), Box<dyn std::error::Error>> {
     fs::create_dir_all(output)?;
-    let template = game(reconstruction, true)?;
+    let template = courtyard(reconstruction, true)?;
     let (device, queue, caps) = pollster::block_on(template.headless_device())?;
     fs::write(
         output.join("adapter.txt"),
@@ -142,7 +142,7 @@ pub(super) fn run_inspect(
 
     for (arm, bloom) in [("off", false), ("on", true)] {
         // SDR surface stills + realtime pan (on bloom-on arm).
-        let mut game = self::game(reconstruction, bloom)?;
+        let mut game = courtyard(reconstruction, bloom)?;
         let chain = game.observe_camera_chain();
         game.reload();
         let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
@@ -180,7 +180,7 @@ pub(super) fn run_inspect(
         drop(scene);
 
         // EDR surface (Rgba16Float) stills.
-        let mut edr_game = self::game(reconstruction, bloom)?;
+        let mut edr_game = courtyard(reconstruction, bloom)?;
         edr_game.reload();
         let mut edr_scene = Offscreen::with_surface(
             edr_game,
@@ -450,8 +450,8 @@ fn capture_far_pan(
             let [width, height] = FAR_PAN_CROP;
             let first = ((EXTENT[1] - height) / 2) as usize;
             let left = ((EXTENT[0] - width) / 2 * 4) as usize;
-            let rows = image.rgba.chunks_exact(EXTENT[0] as usize * 4);
-            for row in rows.skip(first).take(height as usize) {
+            let (rows, _) = image.rgba.as_chunks::<{ EXTENT[0] as usize * 4 }>();
+            for row in rows.iter().skip(first).take(height as usize) {
                 raw.write_all(&row[left..left + width as usize * 4])?;
             }
         }
