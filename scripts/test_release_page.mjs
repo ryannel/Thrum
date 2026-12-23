@@ -29,6 +29,9 @@ function fakeScene(choices = ['low', 'medium', 'high']) {
     ],
     controls_json: () => JSON.stringify({ revision: 1, controls: scene.controls }),
     control_changes: () => (scene.changes.length ? JSON.stringify({ revision: 2, changed: scene.changes.splice(0) }) : undefined),
+    submitted: 0n, finished: undefined,
+    last_submission: () => scene.submitted,
+    completed_submission: () => scene.finished,
     edit_control(key, value) {
       scene.controls.find(control => control.key === key).value = value;
       scene.changes.push({ key, value });
@@ -47,7 +50,7 @@ function fakeScene(choices = ['low', 'medium', 'high']) {
 }
 
 /** One visit, opened up to the page's first state. `serve` answers a request by its path. */
-async function visit({ found = adapter(), address = ROOT, remembered, quality = true, scene = fakeScene(), serve, importScene, open } = {}) {
+async function visit({ found = adapter(), address = ROOT, remembered, quality = true, scene = fakeScene(), serve, importScene, open, painted, lent } = {}) {
   const seen = { views: [], requests: [], addresses: [], remembered, stopped: 0, reloads: 0, driven: 0, errors: [] };
   let location = address;
   let pageFetch;
@@ -61,8 +64,10 @@ async function visit({ found = adapter(), address = ROOT, remembered, quality = 
     },
     sizes: async () => SIZES,
     address: () => location,
-    setAddress(url) {
+    lent: () => lent,
+    setAddress(url, visitor) {
       location = url;
+      lent = visitor;
       seen.addresses.push(url);
     },
     remembered: () => seen.remembered,
@@ -70,6 +75,7 @@ async function visit({ found = adapter(), address = ROOT, remembered, quality = 
       seen.remembered = name;
     },
     now: () => 0,
+    painted: painted ?? (async () => {}),
     replaceFetch(fetch) {
       pageFetch = fetch;
     },
@@ -101,7 +107,7 @@ async function visit({ found = adapter(), address = ROOT, remembered, quality = 
   await release.open();
   return {
     release, scene, seen, fetch: (path, init) => pageFetch(ROOT + path, init), location: () => location,
-    view: () => seen.views.at(-1),
+    view: () => seen.views.at(-1), lent: () => lent,
     async start() {
       await release.start();
       await settle();
@@ -288,7 +294,7 @@ test('6: the first quality is the address’s, the remembered one, then the reco
     await page.start();
     assert.equal(page.view().state, 'loading', 'the choice is made before the poster lifts');
     assert.equal(page.scene.controls[1].value, expected);
-    assert.deepEqual(page.view().quality, { label: 'Water quality', choices: ['low', 'medium', 'high'], current: expected });
+    assert.deepEqual(page.view().quality, { label: 'Water quality', choices: ['low', 'medium', 'high'], current: expected, changing: false });
   }
   const none = await visit({ remembered: 'epic', scene: fakeScene(['calm', 'rough']) });
   await none.start();
@@ -307,7 +313,7 @@ test('the scene sees its launch parameters, and the visitor’s address comes ba
   assert.equal(page.seen.addressWhileOpening, `${ROOT}?mirror=calm`);
   await page.picture();
   assert.equal(page.location(), address);
-  page.release.choose('high');
+  await page.release.choose('high');
   assert.equal(page.location(), `${ROOT}?quality=high&from=mail`);
   assert.deepEqual([page.seen.remembered, page.view().quality.current, page.scene.controls[1].value], ['high', 'high', 'high']);
   page.release.choose('epic');
@@ -332,4 +338,82 @@ test('the page and the scene’s own words each learn of every control change', 
   ]);
   assert.equal(page.view().quality.current, 'low');
   assert.equal(page.seen.page.control_changes(), undefined);
+});
+
+test('a visit reloaded while its address is lent takes its own back', async () => {
+  const address = `${ROOT}?quality=low`;
+  const page = await visit({ address });
+  await page.start();
+  assert.deepEqual([page.location(), page.lent()], [`${ROOT}?mirror=calm`, address]);
+  const again = await visit({ address: page.location(), lent: page.lent() });
+  assert.deepEqual([again.location(), again.lent()], [address, undefined]);
+  await again.start();
+  assert.equal(again.view().quality.current, 'low');
+});
+
+/** A running page whose `painted` waits for the test. */
+async function changing() {
+  let paint;
+  const page = await visit({ painted: () => new Promise(shown => { paint = shown; }) });
+  await page.start();
+  await page.picture();
+  return { ...page, async paint() { paint(); await settle(); },
+    quality: () => [page.view().quality.current, page.view().quality.changing, page.scene.controls[1].value],
+    callbacks(count) {
+      for (let each = 0; each < count; each += 1) {
+        page.scene.submitted += 1n;
+        page.release.afterFrame();
+      }
+    } };
+}
+
+test('a change of quality is on the screen before the scene hears of it, and ends with the GPU', async () => {
+  for (const by of ['the page', 'the scene’s words']) {
+    const page = await changing();
+    if (by === 'the page') page.release.choose('low');
+    else assert.equal(page.seen.page.edit_control('water.quality', 'low', 0), true);
+    assert.deepEqual(page.quality(), ['low', true, 'medium'], `${by}: announced, not yet asked for`);
+    page.callbacks(30);
+    assert.deepEqual(page.quality(), ['low', true, 'medium'], `${by}: nothing ends before it was asked for`);
+    await page.paint();
+    page.scene.finished = page.scene.submitted;
+    page.callbacks(5);
+    assert.deepEqual(page.quality(), ['low', true, 'low'], `${by}: pictures from before the change don’t end it`);
+    page.callbacks(30);
+    assert.equal(page.view().quality.changing, true, `${by}: the GPU is still busy`);
+    page.scene.finished = page.scene.submitted;
+    page.callbacks(1);
+    assert.deepEqual(page.quality(), ['low', false, 'low'], by);
+  }
+});
+
+test('the last of several choices wins, and one the scene makes itself is announced', async () => {
+  const page = await changing();
+  page.release.choose('low');
+  page.release.choose('high');
+  await page.paint();
+  assert.deepEqual([page.quality(), page.seen.remembered], [['high', true, 'high'], 'high']);
+  page.release.choose('low');
+  page.callbacks(1);
+  assert.equal(page.view().quality.current, 'low', 'the report of the change before does not undo a newer choice');
+  await page.paint();
+  page.scene.finished = 1000n;
+  page.callbacks(10);
+  assert.deepEqual(page.quality(), ['low', false, 'low']);
+  page.scene.edit_control('water.quality', 'high');
+  page.callbacks(1);
+  assert.deepEqual(page.quality(), ['high', true, 'high']);
+});
+
+test('a refused change goes back, and a scene that stops meanwhile keeps the choice for the next load', async () => {
+  const page = await changing();
+  page.scene.edit_control = () => { throw Error('no'); };
+  page.release.choose('low');
+  await page.paint();
+  assert.deepEqual([page.quality(), page.seen.remembered], [['medium', false, 'medium'], undefined]);
+  const stopped = await changing();
+  stopped.release.choose('low');
+  stopped.release.threw(Error('no'));
+  await stopped.paint();
+  assert.deepEqual([stopped.quality(), stopped.seen.remembered], [['low', false, 'medium'], 'low']);
 });

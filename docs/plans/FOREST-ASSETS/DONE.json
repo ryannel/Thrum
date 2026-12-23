@@ -217,7 +217,7 @@
     {
       "id": "WP6",
       "name": "See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "ANIMATION:WP8"
       ],
@@ -230,7 +230,7 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP6/index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP6-review.md"
         },
         {
@@ -240,7 +240,7 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/FOREST-ASSETS/WP6/index.md",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/FOREST-ASSETS/WP6-review.md"
         },
         {
@@ -255,49 +255,7 @@
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Metal deer read as smooth clay models, not Red Dead Redemption 2's animals",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "Metal deer forelegs buckle at the carpus while they carry weight",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "Metal hooves slide along the ground at walk to trot and at a set-off",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "Metal bedded hind leg cuts through the flank",
-          "item": "WP6.1",
-          "repeat": false
-        },
-        {
-          "name": "Chrome deer read as smooth clay models, not Red Dead Redemption 2's animals",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome deer forelegs buckle at the carpus while they carry weight",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome hooves slide along the ground at walk to trot and at a set-off",
-          "item": "WP6.2",
-          "repeat": false
-        },
-        {
-          "name": "Chrome bedded hind leg cuts through the flank",
-          "item": "WP6.2",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

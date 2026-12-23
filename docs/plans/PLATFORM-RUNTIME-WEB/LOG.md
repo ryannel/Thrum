@@ -160,3 +160,9 @@
   - **A cost for `WATERS`.** Switching the water's preset held the picture still for 8 to 10 s in early takes and 0.2 to 0.7 s in later ones. Probably
     pipelines compiling before the system has cached them, not traced. The Mac prepares a preset beside the running one, and Chrome doesn't.
   - **Seen, not changed.** The SDK's `ExportedStore` (`crates/thrum/src/game/play/web.rs`) could use `web::read_exported_store`.
+- 2026-12-23 Builder, WP5 after its first review: the page now says a quality is changing before it asks the scene, and that it has changed once the GPU
+  has finished pictures made with it. `scripts/record_release_page.mjs` records loads and quality changes with shaders the Mac has never compiled.
+  - **Traced.** The water makes about ten pipelines in the first three frames of a change, and the GPU finished those frames 8 s later, which stops the
+    page as well. Removing that wait is still for `WATERS`: Chrome needs its pipelines made beside the running ones.
+  - **Also changed.** A folder with a file its owner added is refused, not replaced. A reload during the download keeps the visitor's address. The
+    browser check fails on a fetched file that the size list doesn't name.

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Records what a visitor sees on a release page, in hardware Chrome, as films with the page's own
 // timing. The takes are the first load on a slowed connection at a desktop's and a phone's width, a
-// change of quality, and each way the page can fail.
+// change of quality, and each way the page can fail. The loads and the changes of quality run
+// shaders the machine has never compiled, as a new visitor's does.
 //
 //   node scripts/record_release_page.mjs --built <folder> --output <folder> [--take <name>]...
 //   node scripts/record_release_page.mjs --built <folder> --pictures <scene>
@@ -23,6 +24,27 @@ const DESKTOP = { width: 1280, height: 800, scale: 1 };
 const PHONE = { width: 390, height: 844, scale: 2 };
 // Twenty megabits a second, an ordinary home or phone connection.
 const SLOW = 2.5e6;
+
+/**
+ * Script that gives the machine shaders it has never compiled, as a new visitor's has. A new Chrome
+ * profile isn't enough, because macOS keeps compiled pipelines of its own. Constants with four or
+ * more decimals move by a few of the smallest steps a 32-bit number has, differently for each take.
+ * Rounder ones, such as 0.5 and 2.0, stay: moving those opens lines in the water's surface.
+ */
+function firstVisit() {
+  const steps = 1 + Math.floor(Math.random() * 60);
+  return `if (globalThis.GPUDevice) {
+    const make = GPUDevice.prototype.createShaderModule;
+    const moved = text => {
+      const number = new Float32Array([text]);
+      new Uint32Array(number.buffer)[0] += ${steps};
+      return number[0].toFixed(12);
+    };
+    GPUDevice.prototype.createShaderModule = function (asked) {
+      return make.call(this, { ...asked, code: asked.code.replace(/\\b\\d+\\.\\d{4,}\\b(?!e)/g, moved) });
+    };
+  }`;
+}
 
 /** Record the tab's own pictures until `act` ends, then write them as a film at their own times. */
 async function film(tab, file, act) {
@@ -53,7 +75,9 @@ async function film(tab, file, act) {
   // The longest the picture stood still once the scene ran, to tell a slow scene from a stuck one.
   const running = marks.find(([label]) => label === 'running')?.[1] ?? Infinity;
   const gaps = frames.slice(1).map(({ at }, index) => (frames[index].at > running ? at - frames[index].at : 0));
-  return { frames: frames.length, longestGapRunning: Number(Math.max(0, ...gaps).toFixed(2)), marks: Object.fromEntries(marks.map(([label, at]) => [label, Number((at - frames[0].at).toFixed(2))])) };
+  // Each stand-still of half a second or more after that: when it began and how long it was.
+  const still = gaps.flatMap((gap, index) => (gap >= 0.5 ? [[frames[index].at - frames[0].at, gap].map(each => Number(each.toFixed(2)))] : []));
+  return { frames: frames.length, still, longestGapRunning: Number(Math.max(0, ...gaps).toFixed(2)), marks: Object.fromEntries(marks.map(([label, at]) => [label, Number((at - frames[0].at).toFixed(2))])) };
 }
 
 const FAILURES = {
@@ -85,14 +109,16 @@ const load = async (tab, site, mark) => {
 const quality = async (tab, site, mark) => {
   await tab.call('Page.navigate', { url: site.url });
   await tab.start();
-  await tab.reach('running');
+  await tab.reach('running', 180000);
   mark('running');
   await delay(2000);
   for (const name of ['low', 'ultra']) {
     mark(name);
     // The list is the browser's own window, which a recording of the page can't show.
     await tab.evaluate(`(() => { const list = document.querySelector('#quality'); list.focus(); list.value = '${name}'; list.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await delay(3000);
+    await until(() => tab.evaluate(`document.querySelector('#notice').dataset.shown === 'changed'`), `${name} to be ready`, 180000);
+    mark(`${name} ready`);
+    await delay(4000);
     assert(await tab.state() === 'running', `the scene stopped at ${name}`);
   }
 };
@@ -127,11 +153,11 @@ const TAKES = {
   'ring-phone': ['ring', PHONE, load, SLOW],
   'water-quality-desktop': ['water', DESKTOP, quality],
   'water-quality-phone': ['water', PHONE, quality],
-  ...Object.fromEntries(Object.entries(FAILURES).map(([name, fault]) => [`water-${name}`, ['water', DESKTOP, failure(fault), undefined, fault.before]])),
+  ...Object.fromEntries(Object.entries(FAILURES).map(([name, fault]) => [`water-${name}`, ['water', DESKTOP, failure(fault), undefined, fault.before ?? '']])),
 };
 
 async function record(name) {
-  const [scene, viewport, act, rate, before] = TAKES[name];
+  const [scene, viewport, act, rate, before = firstVisit()] = TAKES[name];
   const work = path.join(output, 'work', name);
   const folder = path.join(work, 'release');
   const list = await releaseFolder(scene, { built: path.join(built, scene), output: folder });

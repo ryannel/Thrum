@@ -65,7 +65,8 @@ export async function releaseFolder(name, { built, store = path.join(built, 'sto
 export async function sizeList(folder) {
   const index = await fs.readFile(path.join(folder, 'index.html'), 'utf8');
   const page = JSON.parse(/<script id="release" type="application\/json">(.*)<\/script>/.exec(index)[1]);
-  return { page, ...JSON.parse(await fs.readFile(path.join(folder, page.sizes), 'utf8')) };
+  const poster = /<img id="poster" src="(?:\.\.\/)*([^"]*)"/.exec(index)[1];
+  return { page, poster, ...JSON.parse(await fs.readFile(path.join(folder, page.sizes), 'utf8')) };
 }
 
 /** Cook a scene's assets again with its plain white texture tinted, into a copy of its store. */

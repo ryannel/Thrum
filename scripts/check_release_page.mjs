@@ -25,6 +25,14 @@ const same = (found, expected, label) => {
   assert(a === b, `${label}: ${a} instead of ${b}`);
 };
 const listed = list => ({ ...list.start, ...list.later });
+/** Nothing is fetched that is neither in the size list nor the page's own. */
+function onlyListed(site, list) {
+  const { page } = list;
+  const own = new Set(['index.html', page.sizes, page.film, page.words?.html, page.words?.script,
+    ...['page.js', 'release.js', 'host-page.js', 'thrum-controls.js'].map(name => page.entry.replace(/[^/]*$/, name))]);
+  const strays = site.log.map(each => each.path).filter(each => !(each in listed(list)) && !own.has(each) && each !== list.poster);
+  assert(strays.length === 0, `fetched without being listed: ${strays}`);
+}
 const sent = (site, from = 0) => site.log.slice(from).reduce((sum, each) => sum + each.bytes, 0);
 
 /** Open the page, start it and wait for its picture. Answers the requests of the visit. */
@@ -71,6 +79,7 @@ async function firstVisit(name, tab, site, list) {
     await wordsControl(tab);
   }
   await delay(Math.max(0, first.pictured + 30000 - Date.now()));
+  onlyListed(site, list);
   const heads = site.log.slice(first.from).filter(each => each.path === list.page.store);
   assert(heads.length === 1, `the store's record was asked for ${heads.length} times`);
   assert(await tab.state() === 'running', 'the scene is no longer running');

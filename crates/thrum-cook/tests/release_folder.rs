@@ -364,4 +364,11 @@ fn a_name_outside_its_folder_and_a_folder_of_someone_elses_are_refused() {
     project.write("out/notes.txt", "mine");
     assert!(project.refusal().contains("not a release folder"));
     assert!(project.root.join("out/notes.txt").exists());
+
+    std::fs::remove_file(project.root.join("out/notes.txt")).expect("the project's files");
+    project.release();
+    project.release();
+    project.write("out/CNAME", "stones.test");
+    assert!(project.refusal().contains("out/CNAME"));
+    assert!(project.root.join("out/CNAME").exists());
 }
