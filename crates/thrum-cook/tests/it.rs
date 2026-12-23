@@ -15,6 +15,7 @@ mod lightmap_layout;
 mod locomotion_rig;
 mod locomotion_set;
 mod look_chain;
+mod model_materials;
 mod music_layers;
 mod music_layers_hostile;
 mod music_plays_once;

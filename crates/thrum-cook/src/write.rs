@@ -1,9 +1,11 @@
 //! Writers for the formats `thrum-asset` reads: Thrum containers and KTX2.
 
 use bytemuck::Pod;
-use thrum_asset::Ktx2Format;
 use thrum_asset::ktx2::{HEADER_LEN, IDENTIFIER, LEVEL_INDEX_LEN};
-use thrum_asset::layout::{CONTAINER_FORMAT, ContainerHeader, SECTION_ALIGN, Section};
+use thrum_asset::layout::{
+    CONTAINER_FORMAT, ContainerHeader, SECTION_ALIGN, Section, material_tag,
+};
+use thrum_asset::{Ktx2Format, ModelMaterials};
 
 /// Builds a Thrum container: header, section table, 64-byte-aligned payloads.
 pub(crate) struct ContainerWriter {
@@ -28,6 +30,15 @@ impl ContainerWriter {
             bytemuck::cast_slice(values).to_vec(),
         ));
         self
+    }
+
+    /// The sections of a model's own materials, or nothing for a model that names none.
+    pub(crate) fn materials(self, table: Option<&ModelMaterials>) -> Self {
+        let Some(table) = table else { return self };
+        let table = table.sections();
+        self.section(material_tag::SUBMESH_MATERIALS, &table.submeshes)
+            .section(material_tag::MATERIALS, &table.materials)
+            .section(material_tag::NAMES, &table.names)
     }
 
     pub(crate) fn finish(self) -> Vec<u8> {

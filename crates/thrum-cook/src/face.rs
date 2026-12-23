@@ -13,6 +13,9 @@
 //!
 //! A corrective's weight is always the product of its drivers' weights, so its own rest weight
 //! and its column in a weight channel have no effect.
+//!
+//! The skin carries the head's own materials ([`crate::material`]), and its maps are published
+//! under the skin's name.
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -26,9 +29,11 @@ use thrum_asset::animation::{
     JointTransform, MAX_JOINTS, MAX_SHAPES, MIN_JOINT_SCALE, ROOT_PARENT, SKIN_MAGIC, ShapeOffset,
     ShapeParts, Skeleton, Skin, SkinVertex,
 };
+use thrum_asset::layout::{Submesh, mesh_tag};
 use thrum_asset::{ContentHash, ProductBytes, ProductKind};
 
 use crate::animation::{AnimationCookReport, influences};
+use crate::material::Model;
 use crate::{CookError, mesh, write::ContainerWriter};
 
 pub(crate) const KINDS: [(ProductKind, &str); 3] = [
@@ -72,7 +77,7 @@ fn reject(reason: impl std::fmt::Display) -> CookError {
     CookError::Source(format!("face: {reason}"))
 }
 
-pub(crate) fn cook(path: &Path) -> Result<Cooked, CookError> {
+pub(crate) fn cook(path: &Path, model: &Model) -> Result<Cooked, CookError> {
     let import = |source: gltf::Error| CookError::MeshImport {
         path: Some(path.into()),
         source,
@@ -93,17 +98,34 @@ pub(crate) fn cook(path: &Path) -> Result<Cooked, CookError> {
     let rig = Rig::read(&nodes, &source_skin, &buffers)?;
     let mut shapes = read_shapes(head, &source_mesh)?;
     let mut report = AnimationCookReport::default();
-    let (vertices, indices) =
-        read_geometry(&source_mesh, &buffers, &rig, &mut shapes, &mut report)?;
+    let Geometry {
+        vertices,
+        indices,
+        submeshes,
+        worn,
+    } = read_geometry(
+        &source_mesh,
+        &buffers,
+        &rig,
+        model,
+        &mut shapes,
+        &mut report,
+    )?;
+    let materials = model.table(worn)?;
     let clips = read_clips(&document, &buffers, head.index(), &rig, &shapes)?;
 
     let skeleton = Skeleton::encode(&rig.joints);
     let opened = Skeleton::open(ProductBytes::copy_from(&skeleton))?;
-    let skin = ContainerWriter::new(SKIN_MAGIC)
+    let mut skin = ContainerWriter::new(SKIN_MAGIC)
         .section(*b"BIND", &[*opened.binding().as_bytes()])
         .section(*b"VERT", &vertices)
-        .section(*b"INDX", &indices)
-        .finish();
+        .section(*b"INDX", &indices);
+    if materials.is_some() {
+        skin = skin
+            .section(mesh_tag::SUBMESHES, &submeshes)
+            .materials(materials.as_ref());
+    }
+    let skin = skin.finish();
     let face = FaceRig::encode(&FaceParts {
         binding: opened.binding(),
         vertex_count: u32::try_from(vertices.len()).map_err(|_| reject("too many vertices"))?,
@@ -546,16 +568,27 @@ fn check_type(
     check_accessor(accessor, what)
 }
 
+/// Every primitive's vertices and triangles in turn, with the range and material of each.
+struct Geometry {
+    vertices: Vec<SkinVertex>,
+    indices: Vec<u32>,
+    submeshes: Vec<Submesh>,
+    worn: Vec<u32>,
+}
+
 /// The skin's vertices and indices, every primitive in turn, filling in each shape's offsets.
 fn read_geometry(
     mesh: &gltf::Mesh<'_>,
     buffers: &[buffer::Data],
     rig: &Rig,
+    model: &Model,
     shapes: &mut [ShapeParts],
     report: &mut AnimationCookReport,
-) -> Result<(Vec<SkinVertex>, Vec<u32>), CookError> {
+) -> Result<Geometry, CookError> {
     let mut vertices = Vec::new();
     let mut indices = Vec::new();
+    let mut submeshes = Vec::new();
+    let mut worn = Vec::new();
     for primitive in mesh.primitives() {
         let at = |what: &str| format!("primitive {} {what}", primitive.index());
         if primitive.mode() != gltf::mesh::Mode::Triangles {
@@ -571,7 +604,14 @@ fn read_geometry(
             Some(a) => read_items(&a, buffers, Dimensions::Vec3, &at("normals"))?,
             None => mesh::smooth_normals(&positions, &own),
         };
-        let uvs = read_uvs(&primitive, buffers, count, &at("texture coordinates"))?;
+        let (material, uv_set) = model.slot(&primitive.material());
+        let uvs = read_uvs(
+            &primitive,
+            buffers,
+            uv_set,
+            count,
+            &at("texture coordinates"),
+        )?;
         let (joints, weights) = read_influences(&primitive, buffers, rig, &at("skin weights"))?;
         let sets = joints.len() / count;
         if normals.len() != count
@@ -626,9 +666,20 @@ fn read_geometry(
                 weights,
             });
         }
+        submeshes.push(Submesh {
+            index_offset: u32::try_from(indices.len()).map_err(reject)?,
+            index_count: u32::try_from(own.len()).map_err(reject)?,
+            ..Submesh::default()
+        });
+        worn.push(material);
         indices.extend(own.into_iter().map(|index| index + base));
     }
-    Ok((vertices, indices))
+    Ok(Geometry {
+        vertices,
+        indices,
+        submeshes,
+        worn,
+    })
 }
 
 fn read_indices(
@@ -661,17 +712,18 @@ fn read_indices(
 fn read_uvs(
     primitive: &gltf::Primitive<'_>,
     buffers: &[buffer::Data],
+    set: u32,
     vertices: usize,
     what: &str,
 ) -> Result<Vec<[f32; 2]>, CookError> {
-    let Some(accessor) = primitive.get(&Semantic::TexCoords(0)) else {
+    let Some(accessor) = primitive.get(&Semantic::TexCoords(set)) else {
         return Ok(vec![[0.0; 2]; vertices]);
     };
     let types = [DataType::U8, DataType::U16, DataType::F32];
     check_type(&accessor, Dimensions::Vec2, &types, what)?;
     primitive
         .reader(|buffer| data(buffers, &buffer))
-        .read_tex_coords(0)
+        .read_tex_coords(set)
         .map(|uvs| uvs.into_f32().collect())
         .ok_or_else(|| outside(what))
 }

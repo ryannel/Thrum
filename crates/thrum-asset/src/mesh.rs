@@ -2,7 +2,7 @@ use crate::container::Container;
 use crate::layout::{
     MESH_MAGIC, MeshMeta, Meshlet, MeshletBounds, Submesh, VertexAttributes, mesh_tag,
 };
-use crate::{AssetError, ProductBytes};
+use crate::{AssetError, ModelMaterials, ProductBytes};
 
 /// Zero-copy view of a cooked meshlet mesh.
 ///
@@ -82,6 +82,16 @@ impl MeshProduct {
     /// Submesh ranges.
     pub fn submeshes(&self) -> &[Submesh] {
         self.view().submeshes
+    }
+
+    /// The model's own materials, one for every submesh. A product cooked before materials were
+    /// recorded, or a source without any, has glTF's default material throughout.
+    ///
+    /// # Errors
+    /// Refuses a material table that does not cover the submeshes or holds invalid values.
+    pub fn materials(&self) -> Result<ModelMaterials, AssetError> {
+        let container = Container::parse(&self.bytes, MESH_MAGIC)?;
+        ModelMaterials::read(&container, self.submeshes().len())
     }
 
     /// Linear check that every index and meshlet reference is in range.

@@ -39,6 +39,7 @@ pub mod ktx2;
 pub mod layout;
 pub mod lightmap_layout;
 mod manifest;
+mod material;
 mod mesh;
 mod profile;
 mod remote;
@@ -54,6 +55,7 @@ pub use hash::ContentHash;
 pub use head::Head;
 pub use ktx2::{Ktx2, Ktx2Format, Ktx2Level};
 pub use manifest::{Manifest, ManifestEntry, nav_tile_name};
+pub use material::{AlphaMode, MaterialSections, ModelMaterial, ModelMaterials};
 pub use mesh::MeshProduct;
 pub use profile::{ProductKind, Profile, ProfileChoice, preferred_profiles};
 #[cfg(target_arch = "wasm32")]

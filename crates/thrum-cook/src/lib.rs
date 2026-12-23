@@ -22,6 +22,7 @@ mod font;
 pub mod inspect;
 pub mod lightmap;
 mod locomotion;
+mod material;
 mod mesh;
 #[cfg(target_os = "macos")]
 pub mod metallib;

@@ -42,7 +42,7 @@ fn cutout_mips_keep_half_alpha_coverage_when_possible() {
         (2, 1, bytes(&[140, 110])),
         (1, 1, bytes(&[110])),
     ];
-    preserve_cutout_coverage(&mut mips);
+    preserve_cutout_coverage(&mut mips, 128);
     assert_eq!(
         mips[1]
             .2

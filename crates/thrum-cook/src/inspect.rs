@@ -176,6 +176,8 @@ pub struct MeshInspection {
     pub material_count: usize,
     /// Declared materials and their referenced textures.
     pub materials: Vec<MaterialSummary>,
+    /// What the file asks for that the cooker leaves out or Thrum draws another way.
+    pub notes: Vec<String>,
 }
 
 /// Summary of one animation clip in a rig source.

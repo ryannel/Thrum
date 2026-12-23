@@ -259,4 +259,6 @@ pub struct SheetFrame {
 }
 
 mod font;
+mod material;
 pub use font::*;
+pub use material::*;
