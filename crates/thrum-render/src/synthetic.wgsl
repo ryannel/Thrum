@@ -9,8 +9,7 @@ fn scene_storage_scale() -> f32 { return scene_exposure.x; }
 @group(1) @binding(18) var<uniform> environment_light: EnvironmentLight;
 struct LocalSource {
     position_radius: vec4<f32>,
-    // The radius of the glowing body, which does not shade its own light.
-    candela_bulb: vec4<f32>,
+    candela: vec4<f32>,
     // An axis scaled so that its product with the direction from the light, plus w, runs from zero
     // at the cone's edge to one inside it. All round is zero and one.
     cone: vec4<f32>,
@@ -129,7 +128,7 @@ fn local_irradiance(source: LocalSource, displacement: vec3<f32>, distance_squar
     let radial = distance/radius;
     let fade = max(0.0,1.0-radial*radial*radial*radial);
     let beam = clamp(source.cone.w-dot(source.cone.xyz,l),0.0,1.0);
-    return source.candela_bulb.rgb*(beam*beam*fade*fade/max(distance_squared,0.0001));
+    return source.candela.rgb*(beam*beam*fade*fade/max(distance_squared,0.0001));
 }
 fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
                   n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {

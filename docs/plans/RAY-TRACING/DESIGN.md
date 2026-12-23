@@ -413,8 +413,8 @@ Sun goes out when the disc's centre meets the ridge. That is WP3's stated limit.
 the 32 lamps that matter most from the camera (`synthetic/raytrace/lamps.rs`): 256 texels square, every direction from the
 lamp folded on to it, each texel the distance to the first caster within the lamp's reach. `local_radiance` reads the
 map, filtered over three texels, and compares each texel with the plane of the surface it lights, so an edge is soft and
-no surface shades itself. A lamp may name the radius of the body its light leaves, and the rays start there, so the body
-casts no shadow of its own light. A lamp past the 32 is unshadowed.
+no surface shades itself. A lamp may name the box its own body fills, turned as the body is, and the rays start where they
+leave it. So the body casts no shadow of its own light, and a wall close beside a long body still stops it. A lamp past the 32 is unshadowed.
 
 A new lamp's map is traced before its first picture. Then a quality value, eight by default, says how many maps are
 traced again for each picture: the two nearest lamps every time, then lamps that moved, then the oldest. A map is read

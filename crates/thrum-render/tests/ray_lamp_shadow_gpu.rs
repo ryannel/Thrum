@@ -75,6 +75,7 @@ mod metal {
         }
         wall_outside_camera_and_sun_volumes_still_casts(&device, &queue, &caps);
         mirrored_receiver_keeps_its_exposed_lamp_light(&device, &queue, &caps);
+        a_long_lamp_beside_a_wall_lights_its_own_side_only(&device, &queue, &caps);
     }
     }
 
@@ -185,5 +186,39 @@ mod metal {
             }
         }
         assert!(samples.iter().all(|rgb| *rgb == samples[0]));
+    }
+
+    /// A tube a metre long stands 15 cm from a wall that runs along it. The wall is nearer than the
+    /// tube is long, and the tube's own ends do not shade what they point at.
+    #[cfg(target_os = "macos")]
+    #[expect(clippy::print_stdout, reason = "test proof log")]
+    fn a_long_lamp_beside_a_wall_lights_its_own_side_only(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        caps: &thrum_render::capabilities::DeviceCapabilities,
+    ) {
+        let at = Vec3::new(0.0, 0.1, 1.0);
+        let half = Vec3::new(0.5, 0.03, 0.03);
+        let wall = fixture::box_at(1, Vec3::new(0.0, 0.6, 0.8), Vec3::new(1.2, 0.6, 0.05));
+        let mut scene = fixture::scene(Vec3::ZERO, &[wall, fixture::box_at(2, at, half)]);
+        scene.lamp_shadows = true;
+        scene.local_lights = vec![SyntheticPointLight {
+            body: glam::Mat3::from_diagonal(half).to_cols_array_2d(),
+            ..lamp(at, 5.0, [500.0; 3])
+        }];
+        let [behind, beyond_the_end] = [Vec3::ZERO, Vec3::new(1.9, 0.0, 1.0)];
+        let mut seen = |shadows| {
+            scene.lamp_shadows = shadows;
+            let (prepared, target) =
+                fixture::prepare(device, caps, queue, &scene, fixture::sun(Vec3::Y, 0.0));
+            let pixels = support::submit_bytes(device, queue, &prepared, &target);
+            [behind, beyond_the_end].map(|point| fixture::sample(&scene.view, &pixels, point)[0])
+        };
+        let ([dark, lit], [through, open]) = (seen(true), seen(false));
+        println!(
+            "long lamp: behind the wall {dark}, past its end {lit}, unshadowed {through} {open}"
+        );
+        assert!(dark <= 2 && through > 20, "{dark} of {through}");
+        assert!(lit.abs_diff(open) <= 1 && open > 12, "{lit} of {open}");
     }
 }

@@ -597,15 +597,16 @@ fn lamp(look: &LightLook3d) -> SyntheticPointLight {
                 inner,
                 outer,
             }),
-        bulb: look.bulb.clamp(0.0, MAX_LIGHT_RADIUS),
+        body: look.body,
     }
 }
 
-/// The row of a model that is one thing with its lamp: as bright as a ball its size that gives the
-/// lamp's light, but never so bright that its colour is lost.
+/// The row of a model that is one thing with its lamp: its surface gives the lamp's light evenly,
+/// but never so bright that its colour is lost.
 fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRecord {
     let [r, g, b, _] = material.color.0.map(crate::Num::float);
-    let face = std::f32::consts::PI * look.bulb * look.bulb;
+    // A convex body shows a quarter of its surface, taken over every side it is seen from.
+    let face = look.surface / 4.0;
     let shine = (look.candela() / face.max(1e-4)).min(MOST_SHINE.max(GLOW * light));
     MaterialRecord {
         emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
@@ -714,7 +715,8 @@ mod tests {
             reach: 6.0,
             toward: None,
             angle: std::f32::consts::TAU,
-            bulb: 0.1,
+            body: [[0.1, 0.0, 0.0], [0.0, 0.1, 0.0], [0.0, 0.0, 0.1]],
+            surface: std::f32::consts::PI * 0.04,
             glow: true,
         };
         let round = lamp(&bulb);
