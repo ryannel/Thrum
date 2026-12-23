@@ -6,7 +6,8 @@ use thrum_render::contribution::QualityInvalidation::{Age, EffectHistory, None a
 mod support;
 
 /// Display cadences and the reduced mesh leave every body answer as it was. A helper of the
-/// preset change case, which runs it on the same portable Metal device.
+/// preset change case, which runs it on the same portable device profile. Another profile would
+/// compile every shader a second time, close to a minute on a loaded Mac.
 #[cfg(target_os = "macos")]
 fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
     use std::time::Duration;
@@ -33,8 +34,15 @@ fn display_cadence_preserves_all_body_answers(gpu: &thrum_test_support::Gpu) {
         let mut water =
             water_with_spectrum(Some((-80.0, [-2.0, -2.0], 4.0)), profile, spectrum.clone());
         water.enable_foam([8.0, 0.0]).expect("mapped foam");
+        // The profile the preset runs opened, so their compiled shaders serve these scenes too.
+        let (device, queue) = gpu.device(
+            thrum_test_support::Profile::Portable,
+            &thrum_test_support::Restriction::default(),
+        );
+        let caps =
+            thrum_render::capabilities::DeviceCapabilities::capture(&gpu.adapter, &device, 1);
         let mut rig = Rig::with_scene(
-            support::device(&gpu.fresh_adapter()),
+            (device, queue, caps),
             &view,
             sun(2.0, 0.0),
             &[],
