@@ -25,7 +25,7 @@ RULES = {
     "test-readback": (1, "tests", "read back with thrum_test_support::readback::{buffer, texture}, or append a Readback to the encoder under test and wait on its submission"),
     "test-deadline": (1, "tests", "wait with thrum_test_support::wait::until, which fails the test at its deadline"),
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
-    "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the line ./dev check prints, and remove the line with the test; a CPU test is listed nowhere"),
+    "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the command ./dev quick prints when it runs, and remove its line when the test moves or goes; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
     "test-binary": (3, "an-existing-test-binary", "add the test to the package's `it` target as a module, or to a test file that exists: each target is one more link in every build. A target of its own is for tests behind a Cargo feature (`required-features`) or with their own harness (`harness = false`)"),
 }

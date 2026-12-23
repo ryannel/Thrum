@@ -129,8 +129,7 @@ def guard(root, paths, manifests, changed=None):
         if marks is None:
             refused.append((INVENTORY, number, f"{label} is no longer a test: remove the line"))
         elif "::" in binary and "/" not in binary and binary not in targets:
-            refused.append((INVENTORY, number, f"{label}: {binary} is no longer a test target: remove the line, and "
-                                               "if the test moved, ./dev quick prints the command that lists it again"))
+            refused.append((INVENTORY, number, f"{label}: {binary} is no longer a test target: remove the line"))
         if (binary, case) in seen:
             refused.append((INVENTORY, number, f"{label} is listed twice: {TIDY}"))
         seen.add((binary, case))
