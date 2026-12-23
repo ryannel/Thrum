@@ -22,7 +22,9 @@ pub const RETAINED: usize = 8;
 
 const NO_CULLING: &str =
     "the 2D sprite pass draws every accepted row and has no culling stage to count";
-const NO_3D: &str = "a 2D scene draws no 3D content; a 3D scene's frame costs fill this section";
+const NO_3D: &str = "a 2D scene draws no 3D content";
+const NOT_COUNTED: &str =
+    "the report counts no 3D content; the time of each 3D pass is under `gpu`, by name";
 
 /// One rule's time over the ticks one host call committed.
 #[derive(Clone, Debug, PartialEq)]
@@ -395,16 +397,21 @@ fn build(entry: &Entry) -> Value {
     report["gpu"] = gpu(bound, completed);
     report["sprites"] = sprites(completed);
     report["memory"] = memory(bound, completed);
+    let (culling, solid) = if completed.sprites.is_some() {
+        (NO_CULLING, NO_3D)
+    } else {
+        (NOT_COUNTED, NOT_COUNTED)
+    };
     report["inapplicable"] = json!({
-        "culling": NO_CULLING,
-        "depth": NO_3D,
-        "shadows": NO_3D,
-        "lights": NO_3D,
-        "meshes": NO_3D,
-        "terrain": NO_3D,
-        "plants": NO_3D,
-        "water": NO_3D,
-        "sky": NO_3D,
+        "culling": culling,
+        "depth": solid,
+        "shadows": solid,
+        "lights": solid,
+        "meshes": solid,
+        "terrain": solid,
+        "plants": solid,
+        "water": solid,
+        "sky": solid,
     });
     report
 }

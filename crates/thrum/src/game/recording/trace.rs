@@ -1,6 +1,7 @@
 //! Reconstruct local presentation independently of authoritative tick admission.
 mod picture;
 mod probe;
+mod solids;
 use super::{Game, Playback, Recording, TestGame, TickInputs, verify};
 use crate::game::assets::Assets;
 use crate::{

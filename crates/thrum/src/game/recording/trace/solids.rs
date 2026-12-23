@@ -1,0 +1,79 @@
+//! What a traced picture of a 3D scene shows: its view, and each model with where it stands on the
+//! screen.
+use super::{TestGame, Value, json};
+use crate::{Data, Model, frame::camera3d::View, game::models::ShownAs};
+use glam::{Mat3, Vec3};
+
+pub(super) fn camera(view: View) -> Value {
+    json!({"eye": view.eye, "direction": view.forward(), "fov": view.fov})
+}
+
+/// The box on the screen around a model, or `None` when a part of it is behind the view.
+fn bounds(view: View, extent: [f32; 2], model: Model, shown: &ShownAs) -> Option<[f32; 4]> {
+    let axis = |x, y, z| Vec3::from_array(shown.pose.rotation.rotate(crate::vec3(x, y, z)).f32());
+    let turned = Mat3::from_cols(axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1));
+    let half = Vec3::from_array(model.size.f32()) * 0.5;
+    let middle = if model.standing { half.y } else { 0.0 };
+    let (mut min, mut max) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+    for corner in 0..8 {
+        let side = |bit: u32| if corner & bit == 0 { -1.0 } else { 1.0 };
+        let local = half * Vec3::new(side(1), side(2), side(4)) + Vec3::Y * middle;
+        let point = turned * (local * Vec3::from_array(shown.scale));
+        let at = view.pixel(
+            (point + Vec3::from_array(shown.pose.position)).to_array(),
+            extent,
+        )?;
+        for i in 0..2 {
+            min[i] = min[i].min(at[i]);
+            max[i] = max[i].max(at[i]);
+        }
+    }
+    Some([min[0], min[1], max[0] - min[0], max[1] - min[1]])
+}
+
+impl super::Screen {
+    pub(super) fn drawn_models(&self, game: &TestGame, view: View, items: &mut Value) {
+        let Some(page) = game.runtime.latest() else {
+            return;
+        };
+        let extent = self.extent.map(|axis| axis as f32);
+        let looks = game.screen.looks.borrow();
+        let world = game.runtime.read();
+        let mut entities = Vec::new();
+        crate::runtime::collect_entities(&world, &mut entities);
+        for (entity, handle) in entities {
+            let Some(shown) = game
+                .shown_model(&page, &looks.models, entity, 1.0)
+                .filter(|shown| !shown.hidden)
+            else {
+                continue;
+            };
+            let id = format!("{:032x}", entity.0);
+            let look = looks.models.get(entity).copied().unwrap_or_default();
+            items[format!("model/{id}")] = json!({
+                "entity": id,
+                "prefab": prefab(game, &world, handle),
+                "position": shown.pose.position,
+                "rotation": shown.pose.rotation.dev_read(),
+                "scale": shown.scale,
+                "solid": shown.model.solid.dev_read(),
+                "size": shown.model.size.dev_read(),
+                "material": look.material(shown.model.material).dev_read(),
+                "bounds": bounds(view, extent, shown.model, &shown),
+            });
+        }
+    }
+}
+
+/// The prefab an entity was made from.
+pub(super) fn prefab<'a>(
+    game: &'a TestGame,
+    world: &thrum_core::sim::WorldRead<'_>,
+    handle: thrum_core::Handle,
+) -> Option<&'a str> {
+    let id = game.dev_origin(world, handle)?;
+    let prefabs = &game.authority.program.prefabs;
+    prefabs
+        .keys_and_names()
+        .find_map(|(key, name)| (key == id).then_some(name))
+}

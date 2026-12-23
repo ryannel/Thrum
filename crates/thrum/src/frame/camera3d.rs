@@ -182,6 +182,21 @@ impl View {
         (self.rotation * Point::Y).to_array()
     }
 
+    /// Where a world point shows, in pixels from the top left. `None` behind the view.
+    #[cfg(any(feature = "dev", test))]
+    pub(crate) fn pixel(self, point: [f32; 3], extent: [f32; 2]) -> Option<[f32; 2]> {
+        let away = Point::from_array(point) - Point::from_array(self.eye);
+        let seen = self.rotation.conjugate() * away;
+        if -seen.z < self.near {
+            return None;
+        }
+        let scale = extent[1] * 0.5 / (self.fov.to_radians() * 0.5).tan() / -seen.z;
+        Some([
+            seen.x.mul_add(scale, extent[0] * 0.5),
+            (-seen.y).mul_add(scale, extent[1] * 0.5),
+        ])
+    }
+
     fn between(self, to: Self, fraction: f32) -> Self {
         let blend = |from: f32, to: f32| from + (to - from) * fraction;
         Self {

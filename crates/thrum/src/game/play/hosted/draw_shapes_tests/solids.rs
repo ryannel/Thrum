@@ -129,6 +129,10 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     assert_eq!(pictures(), 1, "one picture runs the frame functions once");
     drop(host.host().device_prepare_inputs()?);
     assert_eq!(pictures(), 1, "a replacement device draws no picture");
+    for extent in [[160, 90], EXTENT] {
+        assert!(host.host_mut().resize_scene_surface(extent)?);
+    }
+    assert_eq!(pictures(), 1, "a resize draws no picture");
     assert_eq!(hue(at_post(&empty)), "green", "{:?}", at_post(&empty));
 
     // A colour, shape and material no picture has shown, first spawned late.

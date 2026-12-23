@@ -109,7 +109,12 @@ impl Screen {
                 })
                 .collect::<Vec<_>>()
         );
-        self.drawn_world(game, &projection, &mut items);
+        if let Some(view) = game.screen.view3d {
+            items["camera"] = super::solids::camera(view);
+            self.drawn_models(game, view, &mut items);
+        } else {
+            self.drawn_world(game, &projection, &mut items);
+        }
         for voice in game.screen.speaker.borrow().sounding() {
             items[format!("sound/{:032x}", voice.entity.0)] = json!({"sound":format!("{:?}",voice.sound),"volume":voice.volume,
                 "pitch":voice.pitch,"held":voice.held,"at":voice.at.dev_read()});
@@ -144,14 +149,7 @@ impl Screen {
                 continue;
             };
             let pose = Pose2d::sample(at, None, 1.0, false, false);
-            let prefab = game.dev_origin(&world, handle).and_then(|id| {
-                game.authority
-                    .program
-                    .prefabs
-                    .keys_and_names()
-                    .find(|(k, _)| *k == id)
-                    .map(|(_, n)| n)
-            });
+            let prefab = super::solids::prefab(game, &world, handle);
             let id = format!("{:032x}", entity.0);
             if let Ok(shape) = game.get::<Shape2d>(entity) {
                 let size = [shape.size.x.float(), shape.size.y.float()];

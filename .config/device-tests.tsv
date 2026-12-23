@@ -4802,3 +4802,4 @@ thrum-engine::it	scenes3d::the_sky_and_the_camera_change_from_a_frame_function	c
 thrum-engine::it	scenes3d::a_game_with_a_flat_and_a_deep_scene_is_refused_with_what_to_do	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes3d.rs
 thrum-engine::it	scenes3d::a_scene_with_only_an_interface_works_in_a_3d_game	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes3d.rs
 thrum-render	synthetic::picture_rows::tests::a_placed_row_lasts_one_picture	cpu	workspace	crates/thrum-render/src/synthetic/picture_rows.rs
+thrum-engine::it	scenes3d::a_trace_tells_where_the_camera_and_each_model_were_seen	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/scenes3d.rs
