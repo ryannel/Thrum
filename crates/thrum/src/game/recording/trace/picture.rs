@@ -223,7 +223,7 @@ impl Screen {
 /// A sound's place in a 3D scene and what a wall takes of it, for the sounds that have either.
 fn sounds_in_depth(item: &mut Value, at: Option<crate::Vec3>, muffle: f32) {
     if at.is_some() {
-        item["at3d"] = at.dev_read().into();
+        item["at3d"] = at.dev_read();
     }
     if muffle > 0.0 {
         item["muffle"] = json!(muffle);

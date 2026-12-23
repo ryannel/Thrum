@@ -27,10 +27,11 @@ pub(crate) struct Loader {
     thread: Option<JoinHandle<()>>,
 }
 
-/// The names to read, and whether they changed since the loader looked; `true` marks a track.
+/// The names to read, once they are given, and whether they changed since the loader looked;
+/// `true` marks a track.
 #[derive(Default)]
 struct Watched {
-    names: Arc<[(String, bool)]>,
+    names: Option<Arc<[(String, bool)]>>,
     changed: bool,
 }
 
@@ -65,7 +66,7 @@ impl Products for Loader {
     fn watch(&mut self, names: Vec<(String, bool)>) {
         let mut watched = self.watched.lock().unwrap_or_else(PoisonError::into_inner);
         *watched = Watched {
-            names: names.into(),
+            names: Some(names.into()),
             changed: true,
         };
     }
@@ -89,7 +90,12 @@ fn load(store: &AssetStore, watched: &Mutex<Watched>, send: &Sender<Product>, st
             if std::mem::take(&mut watched.changed) {
                 seen = None;
             }
-            Arc::clone(&watched.names)
+            watched.names.clone()
+        };
+        let Some(names) = names else {
+            // They come with the picture that made this loader.
+            std::thread::sleep(Duration::from_millis(2));
+            continue;
         };
         if let Ok(Some(head)) = store.read_head()
             && seen != Some(head)

@@ -47,19 +47,20 @@ fn keep_sound(
     let deep = next.is_3d();
     let speaker = next.screen.speaker.get_mut();
     speaker.carry_on(current.screen.speaker.get_mut());
+    #[cfg(not(target_arch = "wasm32"))]
+    if speaker.output.is_none() {
+        crate::sound::output::attach(
+            speaker,
+            &assets.sounds,
+            &assets.tracks,
+            assets.store.as_deref(),
+            assets.sound_tap.clone(),
+            deep,
+        );
+    }
     if let Some(output) = &mut speaker.output {
         output.catalogue(&assets.sounds, &assets.tracks, deep);
-        return;
     }
-    #[cfg(not(target_arch = "wasm32"))]
-    crate::sound::output::attach(
-        speaker,
-        &assets.sounds,
-        &assets.tracks,
-        assets.store.as_deref(),
-        assets.sound_tap.clone(),
-        deep,
-    );
 }
 
 pub(super) fn replace(
