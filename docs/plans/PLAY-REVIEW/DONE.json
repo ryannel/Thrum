@@ -67,8 +67,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP2/wp2-1-cpu-tests.log: 6 of 6 marker:: tests on 28bb1de24 plus the test registry and log committed next.",
           "verdict": "",
           "review": ""
         },
@@ -79,8 +79,8 @@
           "ask": "Read how a marker is resolved. Does resolving need anything but the project's takes and the tool: a chat, an upload, a comments store, an account or a network call? The answer must be no.",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP2/marker.py offscreen passed on 28bb1de24 (the next commit changes only the test registry and plan files): summary.json, commands.jsonl, session1-transcript.jsonl, session2-transcript.jsonl and session3-transcript.jsonl beside it. Two submissions of the paused tick at turn offset 12 have distinct markers, the same from the command, MCP and the tools page's clipboard (page-point.png). New processes with every socket refused resolve all three to session 1's own records, and again after a refused save. Resolving reads only the project's take store (TakeStore::resolve).",
           "verdict": "",
           "review": ""
         }

@@ -4699,3 +4699,11 @@ thrum-render	synthetic::mesh_rows::tests::live_reservation_is_twice_the_content_
 thrum-render	synthetic::mesh_rows::tests::live_reservation_is_the_declared_capacity	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
 thrum-render	synthetic::mesh_rows::tests::live_reservation_stops_at_the_binding_limit	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
 thrum-render	synthetic::mesh_rows::tests::live_reservation_refuses_what_does_not_fit_and_keeps_the_old_row	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/synthetic/mesh_rows/tests.rs
+thrum-review::it	marker::a_marker_is_one_short_line_that_gives_nothing_private_away	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	marker::markers_round_trip_and_other_text_is_refused_by_name	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	marker::two_frames_of_one_paused_tick_keep_their_own_submission_and_extent	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	marker::a_point_keeps_its_pixel_and_one_over_the_sky_has_no_known_object	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	marker::a_take_that_is_gone_is_named_and_no_frame_stands_in	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	marker::a_foreign_marker_is_refused_with_both_projects_and_a_clone_is_not_foreign	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-cli	review::page::tests::the_page_reads_only_the_review_paths_and_says_why_a_take_is_not_there	cpu	workspace	tools/thrum-cli/src/review/page.rs
+thrum-cli	mcp::experiment::tests::a_repeated_offset_pictures_the_paused_tick_again_without_a_step	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
