@@ -46,6 +46,10 @@ resolve** is the end of that copy's interval that lies further from zero.
 - **Cannot tell**: it does not. If there is a gap, it is probably smaller than what the run could resolve, or the Mac was too
   busy. It never means that the two are equal. Try a longer `--seconds`, or a calmer moment.
 
+Trust the size of a gap only when the run resolves well under a millisecond. On a crowded Mac a run that resolved 1.58 ms put a
+gap of 1 ms at 5.63 ms, with an interval of 2.18 to 8.88 ms. The interval covers the load that the run met, not the load it would have
+met at another time.
+
 The run stops when it can resolve half a millisecond or when its time is up, and says which. It decides from the copy
 alone. Don't repeat a run until it gives the answer you hoped for. Take a longer one instead.
 
