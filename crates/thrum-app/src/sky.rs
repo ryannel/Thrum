@@ -698,10 +698,6 @@ impl SceneSource<SourceTick> for SkyScene {
         let lighting = self
             .air(lighting, source, alpha)
             .map_err(FrameError::Render)?;
-        let view = self
-            .look
-            .dress(&view, self.reconstruction, extent)
-            .map_err(FrameError::Render)?;
         let view = match lighting {
             // A flat incident-light meter, darkened below daylight so twilight reads dim.
             FrameLighting::Atmosphere(_) => device_picture::meter_daylight(
@@ -730,6 +726,10 @@ impl SceneSource<SourceTick> for SkyScene {
         } else {
             self.overlay
         });
+        let view = self
+            .look
+            .dress(&view, self.reconstruction, extent)
+            .map_err(FrameError::Render)?;
         let view = match (&self.stars, lighting) {
             (Some(stars), FrameLighting::Atmosphere(air)) => {
                 let basis = (stars.basis)(source, alpha, air.toward_sun());
