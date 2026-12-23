@@ -3,7 +3,7 @@ use crate::abi::MaterialRecord;
 use crate::extract::RenderRow;
 use crate::synthetic::{
     PictureRows, SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticVertex,
-    mesh_rows::{MeshRowGeometry, MeshRowStatus, MeshRows},
+    mesh_rows::{MeshRowError, MeshRowGeometry, MeshRowStatus, MeshRows},
 };
 
 fn triangle(scale: f32) -> SyntheticMesh {
@@ -174,21 +174,13 @@ async fn live_host(
     meshes: Vec<SyntheticMesh>,
     source: LiveSource,
 ) -> (FrameHost<StaticWorld, LiveSource>, MeshRows) {
-    let updates = MeshRows::new(meshes.clone()).with_spare_meshes(3 - meshes.len());
-    let mut scene = SyntheticScene::grid(2).expect("scene");
-    scene.materials = vec![MaterialRecord::default()];
+    let spare = 3 - meshes.len();
+    let updates = MeshRows::new(meshes).with_spare_meshes(spare);
+    let materials = vec![MaterialRecord::default()];
+    let mut scene = SyntheticScene::for_rows(2, materials, &updates).expect("scene");
     scene.reserve_materials(1);
     scene.sun_shadows = true;
     scene.camera_culling = CullMode::Occlusion;
-    scene.meshes = Some(Arc::new(SyntheticMeshes {
-        meshes,
-        slots: vec![SyntheticMeshChoice::Mesh(0); 2],
-        updates: Some(updates.clone()),
-    }));
-    for row in &mut scene.instances {
-        row.deactivate();
-        row.set_material(0);
-    }
     let tick = SourceTick {
         epoch: 5,
         tick: 0,
@@ -264,6 +256,15 @@ async fn a_running_scene_draws_what_a_prepared_one_does(
             "mesh {index}"
         );
     }
+    // The places are the prepared scene's: asking a clone for more adds none,
+    // and the scene draws on.
+    let before = live.capture_pixels().expect("before the late request");
+    let late = MeshRowGeometry::new(wide, 128 << 20).expect("geometry");
+    assert_eq!(
+        meshes.clone().with_spare_meshes(4).add(late),
+        Err(MeshRowError::Capacity)
+    );
+    assert_eq!(live.capture_pixels().expect("after it"), before);
     // A material no shader here can draw is put back, and the row let go.
     let broken = MaterialRecord {
         base_rgba: [f32::NAN; 4],

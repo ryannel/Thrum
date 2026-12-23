@@ -54,6 +54,8 @@ pub struct MeshRowGeometry {
 
 impl MeshRowGeometry {
     /// Apply the arena's admission and pack one row on the caller's thread.
+    /// `max_binding` is the most bytes one of the mesh's two arrays may take on
+    /// the device: [`FrameHost::mesh_row_binding_limit`](crate::runtime::FrameHost::mesh_row_binding_limit).
     /// # Errors
     /// Returns a named admission error without changing any row.
     pub fn new(mesh: SyntheticMesh, max_binding: u64) -> Result<Self, MeshRowError> {
@@ -125,6 +127,8 @@ pub(super) struct State {
     pub(super) pending: Option<Publication>,
     /// Places for meshes beyond `current`, taken in order.
     pub(super) spare: usize,
+    /// A prepared arena has its rows, so `spare` can only be taken.
+    pub(super) prepared: bool,
     /// Meshes added and not yet submitted, in index order after `current`.
     pub(super) added: std::collections::VecDeque<Added>,
     /// Rows whose added mesh the arena had no room for.
@@ -192,9 +196,21 @@ impl MeshRows {
             base_colour_rows: Vec::new(),
             identity: None,
             spare: 0,
+            prepared: false,
             added: std::collections::VecDeque::new(),
             refused: Vec::new(),
         })))
+    }
+
+    /// A copy of the meshes here now, for the scene that will draw them.
+    pub(super) fn authored(&self) -> Vec<SyntheticMesh> {
+        self.state().map_or_else(Vec::new, |state| {
+            state
+                .current
+                .iter()
+                .map(|mesh| SyntheticMesh::clone(mesh))
+                .collect()
+        })
     }
 
     /// Start with the same admitted geometry used by the scene's selection.
@@ -203,14 +219,27 @@ impl MeshRows {
     }
 
     /// Keep `count` places for meshes [added](Self::add) while the scene runs.
-    /// Set before preparation. Their bytes come out of the arena's reservation
-    /// ([`Self::with_binding_limit`]).
+    /// Set before preparation: once a scene has been prepared its places are
+    /// fixed, and this changes nothing. Their bytes come out of the arena's
+    /// reservation ([`Self::with_binding_limit`]).
+    /// [`SyntheticScene::for_rows`](super::SyntheticScene::for_rows) shows a
+    /// whole scene set up this way.
     #[must_use]
     pub fn with_spare_meshes(self, count: usize) -> Self {
-        if let Some(mut state) = self.state() {
+        if let Some(mut state) = self.state()
+            && !state.prepared
+        {
             state.spare = count;
         }
         self
+    }
+
+    /// Hold the places to those the prepared arena has.
+    pub(super) fn fix_places(&self, places: usize) {
+        if let Some(mut state) = self.state() {
+            state.spare = places.saturating_sub(state.current.len() + state.added.len());
+            state.prepared = true;
+        }
     }
 
     /// How many meshes a row can choose among: those here now, and every place
@@ -228,7 +257,10 @@ impl MeshRows {
     /// A mesh of up to 1 MiB ([`ROW_WRITE_BYTES`]) added before a picture is
     /// drawn is in that picture; a larger one arrives over the next few, and
     /// until then its rows draw nothing. Nothing is prepared again and no
-    /// history is lost. [`Self::mesh_status`] says when it has arrived.
+    /// history is lost. [`Self::mesh_status`] says when it has arrived. The
+    /// example's `1 << 20` stands for the device's own limit, which
+    /// [`FrameHost::mesh_row_binding_limit`](crate::runtime::FrameHost::mesh_row_binding_limit)
+    /// gives.
     ///
     /// ```
     /// use thrum_render::synthetic::{SyntheticMesh, SyntheticVertex};
@@ -254,7 +286,8 @@ impl MeshRows {
     /// ```
     ///
     /// # Errors
-    /// Refuses a mesh when no spare place is left.
+    /// Refuses a mesh when no spare place is left. A scene keeps the number of
+    /// places it was prepared with.
     pub fn add(&self, mesh: MeshRowGeometry) -> Result<u32, MeshRowError> {
         let mut state = self.state().ok_or(MeshRowError::Capacity)?;
         let index = u32::try_from(state.current.len() + state.added.len())
@@ -268,7 +301,8 @@ impl MeshRows {
     }
 
     /// Where the mesh at `index` stands: still being written, here, or refused
-    /// because the arena's reservation is full. `None` if there is no such mesh.
+    /// because the arena's reservation is full. A mesh published into a refused
+    /// place is here like any other. `None` if there is no such mesh.
     #[must_use]
     pub fn mesh_status(&self, index: u32) -> Option<MeshRowStatus> {
         let state = self.state()?;
