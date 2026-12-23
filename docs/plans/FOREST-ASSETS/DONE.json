@@ -217,7 +217,7 @@
     {
       "id": "WP6",
       "name": "See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "ANIMATION:WP8"
       ],
