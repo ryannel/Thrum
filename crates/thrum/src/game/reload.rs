@@ -39,6 +39,9 @@ pub(crate) struct SceneShape {
     pub(crate) schema: u128,
     pub(crate) phases: Vec<String>,
     pub(crate) resources: Vec<NamedSchema>,
+    /// Whether the scene's rules use 3D space or a 3D level, which its image then holds.
+    #[serde(default)]
+    pub(crate) space3d: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -102,6 +105,7 @@ impl WorldShape {
                     schema: names.schema,
                     phases,
                     resources,
+                    space3d: program.space3d(index).0,
                 }
             })
             .collect();
@@ -138,9 +142,12 @@ impl WorldShape {
                 self.capacity, rebuilt.capacity
             ));
         }
-        // A prefab declaration can add or remove engine-owned columns
-        // such as Origin. Name the declaration the author can change.
+        // A prefab declaration, or a rule's first use of 3D space, can add or remove engine-owned
+        // columns such as Origin. Name what the author can change.
         if let Some(reason) = compare_prefabs(&self.prefabs, &rebuilt.prefabs) {
+            return Err(reason);
+        }
+        if let Some(reason) = compare_space3d(&self.scenes, &rebuilt.scenes) {
             return Err(reason);
         }
         if let Some(reason) = compare_named("component", &self.components, &rebuilt.components) {
@@ -214,6 +221,22 @@ fn compare_resources(old: &[ResourceShape], new: &[ResourceShape]) -> Option<Str
         return Some(format!("resource {} was added", short_name(&added.name)));
     }
     None
+}
+
+fn compare_space3d(old: &[SceneShape], new: &[SceneShape]) -> Option<String> {
+    let (_, right) = old
+        .iter()
+        .zip(new)
+        .find(|(left, right)| left.name == right.name && left.space3d != right.space3d)?;
+    let uses = if right.space3d {
+        "now use"
+    } else {
+        "no longer use"
+    };
+    Some(format!(
+        "the rules of scene {} {uses} 3D space or a 3D level",
+        short_name(&right.name)
+    ))
 }
 
 fn compare_scenes(old: &[SceneShape], new: &[SceneShape]) -> Option<String> {
@@ -626,6 +649,33 @@ impl Game {
 #[cfg(test)]
 mod tests {
     use crate::prelude::*;
+
+    #[test]
+    fn a_first_or_last_use_of_3d_space_is_named() -> Result {
+        fn still(_: Query<'_, &Transform3d>) {}
+        fn look(space: Space3d<'_>) {
+            let _near = space.within(Vec3::ZERO, 1).count();
+        }
+        let yard = |looks: bool| {
+            Game::new("Yard").scene(move |scene: &mut Scene| {
+                scene.rules(still);
+                if looks {
+                    scene.rules(look);
+                }
+            })
+        };
+        for (before, says) in [
+            (false, "now use 3D space"),
+            (true, "no longer use 3D space"),
+        ] {
+            let handoff = yard(before).test()?.take_reload_handoff()?;
+            let (_, outcome) = yard(!before).start_for_reload(handoff)?;
+            assert!(!outcome.kept_world);
+            let why = outcome.diagnostic.unwrap_or_default();
+            assert!(why.contains(says), "{why}");
+        }
+        Ok(())
+    }
 
     #[test]
     fn removing_the_last_prefab_names_the_game_declaration() -> Result {
