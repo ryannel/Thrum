@@ -8,6 +8,7 @@ use std::{
 use serde_json::Value;
 
 use super::{Cargo, Result, has_kind, package, text, warm};
+use crate::engine;
 
 const WRAPPER: &str = include_str!("../../support/rules-rustc.rs");
 const RUSTDOC: &str = include_str!("../../support/rules-rustdoc.rs");
@@ -76,23 +77,17 @@ pub(super) fn check_root_name(
     } else {
         command.arg("--lib");
     }
-    let output = command
-        .args([
-            "--",
-            "-Z",
-            "unstable-options",
-            "--output-format",
-            "json",
-            "--document-private-items",
-            "--document-hidden-items",
-        ])
-        .output()?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr)
-            .trim_end()
-            .to_owned()
-            .into());
-    }
+    command.args([
+        "--message-format=json",
+        "--",
+        "-Z",
+        "unstable-options",
+        "--output-format",
+        "json",
+        "--document-private-items",
+        "--document-hidden-items",
+    ]);
+    shared(cargo, &mut command)?;
     let crate_name = name.replace('-', "_");
     let folder = probe_target(cargo)?.join("doc");
     let document = folder.join(format!("{crate_name}.json"));
@@ -192,7 +187,12 @@ pub(super) fn build(
         Ok(command)
     };
     let (artifacts, extra) = if has_kind(target, "bin") {
-        let wrapper = compile(&cargo.compiler, work, "rules-rustc", WRAPPER, |_| {})?;
+        // The same program serves every game, so macOS scans it once.
+        let name = format!("rules-rustc-{}", &super::sha256(WRAPPER)[..12]);
+        let wrapper = work.join(&name);
+        engine::program(cargo, engine::Lane::Game, &wrapper, || {
+            compile(&cargo.compiler, work, &name, WRAPPER, |_| {}).map(drop)
+        })?;
         // The library sits by the game's Cargo output, not the command's, so every command that
         // probes this game reads the one its last compile of the binary wrote.
         let library = probe_target(cargo)?
@@ -200,12 +200,14 @@ pub(super) fn build(
             .join(text(cargo.game, "name")?)
             .join(format!("lib{}.rlib", name.replace('-', "_")));
         std::fs::create_dir_all(library.parent().ok_or("probe library has no folder")?)?;
+        let own = cargo.engine.wrapper(cargo.directory).unwrap_or_default();
         let probe = |marker: &str| -> Result<Vec<Value>> {
-            messages(
-                command(Some(marker))?
-                    .env("RUSTC_WRAPPER", &wrapper)
-                    .env("THRUM_RULES_PROBE_LIBRARY", &library),
-            )
+            let mut command = command(Some(marker))?;
+            command
+                .env("RUSTC_WRAPPER", &wrapper)
+                .env("THRUM_NEXT_WRAPPER", &own)
+                .env("THRUM_RULES_PROBE_LIBRARY", &library);
+            shared(cargo, &mut command)
         };
         let mut artifacts = probe(MARKER)?;
         if !current(&library) {
@@ -218,7 +220,7 @@ pub(super) fn build(
         }
         (artifacts, Some(library))
     } else {
-        (messages(&mut command(None)?)?, None)
+        (shared(cargo, &mut command(None)?)?, None)
     };
     let mut links = BTreeSet::new();
     let mut library = extra;
@@ -263,6 +265,17 @@ pub(super) fn build(
         for path in links {
             command.args(["-L", &path]);
         }
+    })
+}
+
+/// Run one of the probe's builds from the shared engine build. A web game's host-side probe selects
+/// other engine code by a variable that Cargo's names for units do not include, so it stays apart.
+fn shared(cargo: &Cargo<'_>, command: &mut Command) -> Result<Vec<Value>> {
+    if cargo.web.is_some() {
+        return messages(command);
+    }
+    engine::build(cargo, engine::Lane::Game, &probe_target(cargo)?, || {
+        messages(command)
     })
 }
 
@@ -335,7 +348,16 @@ fn compile(
 }
 
 pub(crate) fn messages(command: &mut Command) -> Result<Vec<Value>> {
-    let output = command.output()?;
+    messages_or(command, |_, message| message.into())
+}
+
+/// Run a Cargo build for its messages. `refuse` makes the error from those of a failed build and
+/// the text a person would read.
+pub(crate) fn messages_or(
+    command: &mut Command,
+    refuse: impl FnOnce(&[Value], String) -> Box<dyn std::error::Error>,
+) -> Result<Vec<Value>> {
+    let output = super::without_network(command)?;
     let messages: Vec<Value> = output
         .stdout
         .split(|byte| *byte == b'\n')
@@ -364,7 +386,7 @@ pub(crate) fn messages(command: &mut Command) -> Result<Vec<Value>> {
             )
             .into());
         }
-        return Err(message.into());
+        return Err(refuse(&messages, message));
     }
     Ok(messages)
 }

@@ -101,6 +101,7 @@ pub(crate) fn run(
         web,
         compiler,
         path,
+        engine: environment.engine.clone(),
     };
     let closure = closure(&cargo, target)?;
     let digest = rules::check(&cargo, &output).map_err(|error| {

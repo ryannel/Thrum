@@ -18,9 +18,9 @@ use std::{
 use crate::{
     Result,
     args::{GameCommand, Mode, Page},
-    catalog, metadata,
+    catalog, engine, metadata,
     rules::{Cargo, has_kind, package, probe::messages, text},
-    source, tools_page,
+    source, stages, tools_page,
 };
 
 /// The lease helper will wait for this command to exit. Build only the
@@ -306,15 +306,23 @@ fn launch_game(
             // Validate the actual library before opening a device, as on
             // an engine restart. This avoids compiling and linking a second
             // copy of the game just to run its startup checks.
-            let parts = crate::rules::warm::start(
-                cargo,
-                output,
-                || mac_reload::build_parts(cargo, &session, 1, &live.accepted),
-                |parts, pass| {
-                    live.verify_start()?;
-                    mac_reload::preflight(cargo, parts, pass)
-                },
-            )?;
+            let start = || {
+                crate::rules::warm::start(
+                    cargo,
+                    output,
+                    || mac_reload::build_parts(cargo, &session, 1, &live.accepted),
+                    |parts, pass| {
+                        live.verify_start()?;
+                        stages::time("check_start_ms", || {
+                            mac_reload::preflight(cargo, parts, pass)
+                        })
+                    },
+                )
+            };
+            let parts = match start() {
+                Err(why) if mac_reload::link_again(&*why) => start()?,
+                result => result?,
+            };
             let child =
                 native_two_part(cargo.directory, cargo.assets, command, &parts, &entry, link)?;
             native_parts = Some(parts);
@@ -866,7 +874,12 @@ fn compile_game(
             .collect::<Result<_>>()?;
         build.env("THRUM_SDK_CONTENT_JSON", serde_json::to_string(&content)?);
     }
-    let artifacts = messages(&mut build)?;
+    let artifacts = if matches!(mode, Mode::Web | Mode::Ios) {
+        messages(&mut build)?
+    } else {
+        let target = Path::new(text(cargo.metadata, "target_directory")?);
+        engine::build(cargo, engine::Lane::Game, target, || messages(&mut build))?
+    };
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     if !artifacts.iter().any(|artifact| {
         artifact["reason"] == "compiler-artifact" && artifact["package_id"] == sdk["id"]
