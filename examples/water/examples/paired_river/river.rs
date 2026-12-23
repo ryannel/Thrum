@@ -181,7 +181,8 @@ fn added_work(game: SkyGame) -> SkyGame {
 }
 
 /// Runs the exchange. The first argument is the water quality, in the words of
-/// `THRUM_WATER_QUALITY`, and a second names a file of shader edits. The first may also be `added-work-alone` to time the added work by itself.
+/// `THRUM_WATER_QUALITY`, and a second names a file of shader edits. The first may also be
+/// `added-work-alone` to time the added work by itself.
 pub(crate) fn run() -> std::io::Result<()> {
     let argument = std::env::args().nth(1);
     if argument.as_deref() == Some("added-work-alone") {
