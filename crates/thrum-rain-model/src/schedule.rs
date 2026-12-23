@@ -21,6 +21,12 @@ pub trait RainReceivers: Send {
     /// for the preview of a drop still in flight.
     fn surface_at(&self, point: [f64; 2], time: f64) -> Option<DropSurface>;
 
+    /// A rigid receiver supplies only its own solid surfaces. A miss
+    /// belongs to the world schedule. There are no rings on this grid.
+    fn shelter_only(&self) -> bool {
+        false
+    }
+
     /// Rigid receivers above this domain, in stable order. Their local
     /// grids are immutable while the prepared view is in use.
     fn moving(&self) -> &[crate::MovingReceiver] {
@@ -163,6 +169,8 @@ pub struct ScheduledImpact {
     pub phases: DropPhases,
     /// Near share in the radial transition.
     pub weight: f64,
+    /// Suppress all lake phases when a moving surface intercepted this path.
+    pub intercepted: bool,
 }
 
 /// Reusable scratch space for one view.
@@ -171,6 +179,7 @@ pub struct ImpactSchedule {
     scratch: DropScratch,
     speeds: Vec<f64>,
     visible: Vec<ScheduledImpact>,
+    crossing: crate::moving::InterceptionScratch,
 }
 
 // SplitMix64, with signed cell coordinates and time bins interpreted as
@@ -192,6 +201,43 @@ fn key(seed: u64, coordinate: i64) -> u64 {
 const HZ: f64 = 8.0;
 const LIFE: f64 = 1.0;
 
+// The drop can only meet the receiver after descending through its
+// ceiling. Velocity extrema bound all wind bends, including the preview
+// beyond the current tick. This is a rejection test, never a hit test.
+struct Sweep {
+    min: [f64; 2],
+    max: [f64; 2],
+}
+
+impl Sweep {
+    fn new(history: &DropHistory) -> Self {
+        let mut sweep = Self {
+            min: [f64::INFINITY; 2],
+            max: [f64::NEG_INFINITY; 2],
+        };
+        for field in history.pages() {
+            for (i, v) in field.drift_velocity().into_iter().enumerate() {
+                sweep.min[i] = sweep.min[i].min(v);
+                sweep.max[i] = sweep.max[i].max(v);
+            }
+        }
+        sweep
+    }
+
+    fn misses(&self, drop: FallingDrop, grid: &ShelterGrid, bottom: f64) -> bool {
+        let first = (drop.start[1] - grid.ceiling()).max(0.) / drop.fall;
+        let last = (drop.start[1] - bottom) / drop.fall;
+        let edge = |i: usize, v: f64, lo: bool| {
+            drop.start[i * 2] + v * if (v >= 0.) == lo { first } else { last }
+        };
+        grid.misses(
+            [edge(0, self.min[0], true), 0., edge(1, self.min[1], true)],
+            [edge(0, self.max[0], false), 0., edge(1, self.max[1], false)],
+            1e-8,
+        )
+    }
+}
+
 struct View<'a> {
     tiles: &'a dyn RainReceivers,
     field: ReceiverField<'a>,
@@ -204,6 +250,8 @@ struct View<'a> {
     slots: u32,
     speeds: &'a [f64],
     mean_speed: f64,
+    sweep: Option<Sweep>,
+    oldest: f64,
 }
 
 impl ImpactSchedule {
@@ -282,7 +330,16 @@ impl ImpactSchedule {
         } else {
             rate.min(quality.ceiling())
         };
+        let sweep = tiles.shelter_only().then(|| Sweep::new(history));
+        let oldest = now
+            - if sweep.is_some() {
+                Impact::SPLASH_LIFE
+            } else {
+                LIFE
+            };
         let view = View {
+            oldest,
+            sweep,
             tiles,
             field,
             bands,
@@ -295,7 +352,7 @@ impl ImpactSchedule {
             slots,
             peak,
         };
-        let from = ((now - LIFE - flight).max(first) * HZ).floor() as i64;
+        let from = ((oldest - flight).max(first) * HZ).floor() as i64;
         let to = (now * HZ).floor() as i64;
         for bin in from..=to {
             let at = bin as f64 / HZ;
@@ -306,7 +363,7 @@ impl ImpactSchedule {
             };
             // Each cell is defined before any camera crop. Bound the set
             // of world anchors that can reach the patch during this bin.
-            let (lo, hi) = bounds(history, (now - LIFE).max(start), stop, drift);
+            let (lo, hi) = bounds(history, oldest.max(start), stop, drift);
             let cell = |i: usize, edge: f64, offset: f64| {
                 (window.centre[i] + edge - offset).floor() as i64
             };
@@ -347,6 +404,12 @@ impl ImpactSchedule {
                 }
             }
         }
+        self.crossing.mask(
+            tiles.moving(),
+            history,
+            &mut self.visible,
+            &mut self.scratch,
+        );
         &self.visible
     }
 }
@@ -394,7 +457,7 @@ impl View<'_> {
             })
             .unwrap_or(table.classes.len() - 1);
         let fall = self.speeds[class] * (history.fall_at(time)? / self.mean_speed);
-        if time + (self.window.top - self.window.bottom) / fall < self.now - LIFE {
+        if time + (self.window.top - self.window.bottom) / fall < self.oldest {
             return None;
         }
         let release = history.drift(time)?;
@@ -410,6 +473,13 @@ impl View<'_> {
             birth: u,
             shelter: uniform(h, 6),
         };
+        if self
+            .sweep
+            .as_ref()
+            .is_some_and(|s| s.misses(drop, self.field.shelters, self.window.bottom))
+        {
+            return None;
+        }
         let base = |p, time| {
             self.tiles.surface_at(p, time).or(Some(DropSurface {
                 height: self.window.bottom,
@@ -418,6 +488,9 @@ impl View<'_> {
             }))
         };
         let impact = drop.trace_from(history, release, self.field.shelters, scratch, base)?;
+        if self.sweep.is_some() && !matches!(impact.receiver, Receiver::Shelter(_)) {
+            return None;
+        }
         let xz = [impact.point[0], impact.point[2]];
         let weather = if impact.time >= history.end()? {
             history.latest()?.at(xz)?
@@ -442,6 +515,7 @@ impl View<'_> {
             impact,
             phases,
             weight,
+            intercepted: false,
         })
     }
 }

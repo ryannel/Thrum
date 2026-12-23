@@ -5,8 +5,8 @@ mod moving;
 use super::RainSurface;
 use std::sync::{Arc, Mutex};
 use thrum_rain_model::{
-    DropScratch, ImpactSchedule, RainImpacts, RainReceivers, RainRegion, RainWindow, Receiver,
-    ScheduledImpact, StreamCursor,
+    ImpactSchedule, RainImpacts, RainReceivers, RainRegion, RainWindow, Receiver, ScheduledImpact,
+    StreamCursor,
 };
 use thrum_render::contribution::ContributionFrame;
 use thrum_sea::rain::Bands;
@@ -219,7 +219,6 @@ fn contact_vertices_read_the_submitted_event_layout() {
 #[derive(Default)]
 struct Contacts {
     schedule: ImpactSchedule,
-    crossing: DropScratch,
     events: Vec<Event>,
     spray: Vec<Event>,
     report: RainImpactReport,
@@ -324,14 +323,10 @@ impl Contacts {
             impact,
             phases,
             weight,
+            intercepted,
         } in visible
         {
-            if matches!(impact.receiver, Receiver::Water(_))
-                && tiles
-                    .moving()
-                    .iter()
-                    .any(|body| body.intercepts(impact, history, &mut self.crossing))
-            {
+            if intercepted {
                 self.report.intercepted += 1;
                 continue;
             }

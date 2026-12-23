@@ -1809,6 +1809,7 @@ thrum-rain-model::it	moving_receiver::a_patch_uses_its_own_angular_velocity_in_t
 thrum-rain-model::it	moving_receiver::heave_cannot_move_a_drop_that_landed_before_the_next_tick	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::lake_interception_uses_the_pose_at_crossing_even_after_the_launch_has_moved	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::matching_the_wind_keeps_vertical_mass_and_a_turn_moves_the_lee	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
+thrum-rain-model::it	moving_receiver::shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::the_deck_exports_runoff_once_and_rejects_bad_predecessors_atomically	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::the_two_shutter_endpoints_and_the_live_splash_follow_different_poses	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	point_test::one_level_for_the_whole_body_fails_the_flood	cpu	workspace	crates/thrum-rain-model/tests/point_test.rs

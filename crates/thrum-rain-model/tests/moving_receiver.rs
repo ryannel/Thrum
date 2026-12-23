@@ -372,3 +372,120 @@ fn heave_cannot_move_a_drop_that_landed_before_the_next_tick() {
     assert_eq!(deck.pose_at(0.), None);
     close(deck.pose_at(now).unwrap().position, run().position);
 }
+
+// The brute-force view keeps every world bin and every scalar pose
+// lookup. Compare the complete drop identities through changing wind,
+// a retained-history eviction, sub-tick shutters and future previews.
+struct Reference<'a> {
+    field: thrum_rain_model::ReceiverField<'a>,
+    boats: &'a [MovingReceiver],
+}
+impl thrum_rain_model::RainReceivers for Reference<'_> {
+    fn field(&self) -> thrum_rain_model::ReceiverField<'_> {
+        self.field
+    }
+    fn moving(&self) -> &[MovingReceiver] {
+        self.boats
+    }
+    fn highest_bed(&self) -> f64 {
+        0.
+    }
+    fn surface_at(&self, _: [f64; 2], _: f64) -> Option<DropSurface> {
+        (!self.boats.is_empty()).then_some(DropSurface {
+            height: 0.,
+            normal: [0., 1., 0.],
+            receiver: Receiver::Water(3.),
+        })
+    }
+}
+
+#[test]
+fn shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn() {
+    use thrum_rain_model::{
+        ImpactSchedule, RainImpacts, RainReceivers, RainWindow, ReceiverField, RingProfile,
+    };
+    use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
+    let domain = RainRegion {
+        origin: [-64.; 2],
+        spacing: 128.,
+        size: [1, 1],
+    };
+    let open = ShelterGrid::prepare([-1.; 2], [2, 2], &[], &Profile::default()).unwrap();
+    let mut deck = boat();
+    let mut world = DropHistory::new(DT).unwrap();
+    let mut rates = RateHistory::dry(DT, -1, 62);
+    let mut scratch = DropScratch::default();
+    let mut schedule = ImpactSchedule::default();
+    let mut hits = [0; 3];
+    for tick in 0..192 {
+        let now = (tick + 1) as f64 * DT;
+        let mut pose = moving(now);
+        pose.position[1] += 0.12 * (now * 3.).sin();
+        pose.velocity[1] = 0.36 * (now * 3.).cos();
+        let velocity = if (tick / 23) % 2 == 0 {
+            [11., -7., 0.]
+        } else {
+            [3., -8., -5.]
+        };
+        let flux = interval(tick).flux;
+        deck.apply(interval(tick), pose, velocity).unwrap();
+        world
+            .commit(
+                RainField::from_cells(domain, tick, vec![Precipitation { velocity, flux }])
+                    .unwrap(),
+            )
+            .unwrap();
+        rates.commit(flux);
+        if !matches!(tick, 23 | 67 | 124 | 148 | 191) {
+            continue;
+        }
+        let bands = RainBands::new(
+            RainBandsProfile::default(),
+            Arc::new(RingProfile::default().table()),
+            rates.clone(),
+            Arc::new(open.canopy().clone()),
+        )
+        .unwrap();
+        let time = now - 0.31 * DT;
+        let view = RainWindow {
+            centre: [0., 0.],
+            top: 3.3,
+            bottom: -0.2,
+        };
+        let reference = Reference {
+            field: deck.field(),
+            boats: &[],
+        };
+        let full = schedule
+            .evaluate(&reference, &bands, RainImpacts::High, view, time, DT)
+            .iter()
+            .copied()
+            .filter(|r| matches!(r.impact.receiver, Receiver::Shelter(_)))
+            .collect::<Vec<_>>();
+        let culled = schedule.evaluate(&deck, &bands, RainImpacts::High, view, time, DT);
+        assert_eq!(culled, full, "body schedule at {tick}");
+        hits[0] += full.len();
+        let lake = Reference {
+            field: ReceiverField {
+                weather: domain,
+                region: domain,
+                shelters: &open,
+                exposures: &[1.],
+                history: &world,
+                cursor: deck.cursor(),
+            },
+            boats: std::slice::from_ref(&deck),
+        };
+        let view = RainWindow {
+            centre: [pose.position[0], 0.],
+            ..view
+        };
+        for r in schedule.evaluate(&lake, &bands, RainImpacts::High, view, time, DT) {
+            assert!(matches!(r.impact.receiver, Receiver::Water(_)));
+            let intercepted = deck.intercepts(r.impact, &world, &mut scratch);
+            assert_eq!(r.intercepted, intercepted, "lake schedule at {tick}, {r:?}");
+            hits[1 + usize::from(intercepted)] += 1;
+        }
+    }
+    assert!(hits.iter().all(|n| *n > 100), "{hits:?}");
+}

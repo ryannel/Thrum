@@ -400,7 +400,7 @@ impl ShelterGrid {
 
     // A lake can occupy most of the domain. Reject an entire bundle of
     // edge rays outside the occupied columns before walking individual cells.
-    fn misses(&self, a: Point, b: Point, pad: f64) -> bool {
+    pub(crate) fn misses(&self, a: Point, b: Point, pad: f64) -> bool {
         (0..2).any(|k| {
             let i = k * 2;
             a[i].max(b[i]) + pad < self.low[k] || a[i].min(b[i]) - pad > self.high[k]

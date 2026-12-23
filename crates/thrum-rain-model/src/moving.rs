@@ -11,6 +11,7 @@ use glam::{DQuat, DVec3};
 use std::{collections::VecDeque, sync::Arc};
 
 mod contacts;
+pub(crate) use contacts::InterceptionScratch;
 pub use contacts::MovingContact;
 
 /// World pose and twist of a rigid receiver at a committed tick.
@@ -323,7 +324,13 @@ impl MovingReceiver {
             ..MovingReceipt::default()
         };
         self.pending.clear();
-        for (p, &old) in self.prepared.patches.iter().zip(&self.stores) {
+        // A seam and its plank partition one physical sample. Expose
+        // their shared point once, then step each material independently.
+        for group in self.prepared.patches.chunk_by(|a, b| {
+            a.local.map(f64::to_bits) == b.local.map(f64::to_bits)
+                && a.normal.map(f64::to_bits) == b.normal.map(f64::to_bits)
+        }) {
+            let p = &group[0];
             let v = motion.relative_velocity(p.local, velocity);
             if !v.iter().all(|x| x.is_finite()) || v[1] >= 0. {
                 return Err(RainError::Input(
@@ -344,27 +351,30 @@ impl MovingReceiver {
                 }
             }
             let input = flux * dt;
-            let mut class = self.prepared.classes[p.class];
             let normal =
                 (DQuat::from_array(motion.rotation) * DVec3::from_array(p.normal)).to_array();
-            class.relief *= relief_share(&class, normal);
-            let mut next = old;
-            let flow = step_store(
-                &class,
-                &mut next,
-                input / 1000.,
-                interval.drying * dt / 1000.,
-                dt,
-            );
-            let scale = 1000. * p.area;
-            let kg = input * p.area;
-            self.pending.push((next, kg));
-            receipt.incident += kg;
-            receipt.before += old.water(class.pores) * scale;
-            receipt.after += next.water(class.pores) * scale;
-            receipt.dried += flow.dried * scale;
-            receipt.percolated += flow.percolated * scale;
-            receipt.external_reservoir += flow.runoff * scale;
+            for p in group {
+                let old = self.stores[self.pending.len()];
+                let mut class = self.prepared.classes[p.class];
+                class.relief *= relief_share(&class, normal);
+                let mut next = old;
+                let flow = step_store(
+                    &class,
+                    &mut next,
+                    input / 1000.,
+                    interval.drying * dt / 1000.,
+                    dt,
+                );
+                let scale = 1000. * p.area;
+                let kg = input * p.area;
+                self.pending.push((next, kg));
+                receipt.incident += kg;
+                receipt.before += old.water(class.pores) * scale;
+                receipt.after += next.water(class.pores) * scale;
+                receipt.dried += flow.dried * scale;
+                receipt.percolated += flow.percolated * scale;
+                receipt.external_reservoir += flow.runoff * scale;
+            }
         }
         let error = receipt.balance_error();
         if !error.is_finite() || error.abs() > 1e-9 * (1. + receipt.before + receipt.incident) {

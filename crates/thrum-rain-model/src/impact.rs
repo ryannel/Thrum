@@ -84,12 +84,15 @@ impl FallingDrop {
         a: [f64; 2],
         time: f64,
     ) -> Option<[f64; 3]> {
-        let b = history.drift(time)?;
-        Some([
+        Some(self.displaced(a, history.drift(time)?, time))
+    }
+
+    pub(crate) fn displaced(self, a: [f64; 2], b: [f64; 2], time: f64) -> [f64; 3] {
+        [
             self.start[0] + (b[0] - a[0]),
             self.start[1] - self.fall * (time - self.time),
             self.start[2] + (b[1] - a[1]),
-        ])
+        ]
     }
 
     /// Trace from the entry plane to ground or water. Follow every wind
@@ -219,6 +222,7 @@ pub struct DropScratch {
 }
 
 impl Impact {
+    pub(crate) const SPLASH_LIFE: f64 = 0.12;
     /// Incident world velocity immediately before contact, in metres
     /// per second. A later gust cannot redirect an existing splash.
     pub fn velocity(self, history: &DropHistory) -> Option<[f64; 3]> {
@@ -242,7 +246,7 @@ impl Impact {
             out.streak = head.zip(tail).map(|(h, t)| [h, t]);
         }
         let age = now - self.time;
-        if (0.0..0.12).contains(&age) && !matches!(self.receiver, Receiver::Crown(_)) {
+        if (0.0..Self::SPLASH_LIFE).contains(&age) && !matches!(self.receiver, Receiver::Crown(_)) {
             out.splash = Some(age);
         }
         if (0.0..1.0).contains(&age) && matches!(self.receiver, Receiver::Water(_)) {
