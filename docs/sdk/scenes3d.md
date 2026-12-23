@@ -91,7 +91,8 @@ last picture used and `model_pose(entity)` where it stood.
 | `Camera3d::eyes_of_my_character()` | Sees from your character's eyes, at `.height(m)`. |
 
 `.look(Walk::LOOK)` turns the last two with the player's hand, in the picture that reads it. The rule
-that walks the character reads the same action, so both agree on which way is ahead.
+that walks the character reads the same [`Aim`](input.md#look-up-down-and-around), so both agree on
+which way is ahead.
 
 ```rust
 use thrum::prelude::*;
@@ -100,8 +101,9 @@ use thrum::prelude::*;
 struct Walk {
     #[bind(Keys::WASD, Pad::LEFT_STICK)]
     go: Stick,
-    #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)]
-    look: Heading,
+    #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    #[aim(pitch = -70.0..=40.0)]
+    look: Aim,
 }
 
 fn yard(scene: &mut Scene) {
@@ -115,9 +117,8 @@ fn yard(scene: &mut Scene) {
 }
 
 fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
-    // A heading grows to the right, and an angle turns to the left.
-    let ahead = Rot3::about_y(walk.look.angle() * -1);
-    at.position += ahead.rotate(vec3(walk.go.x, 0, -walk.go.y)) * (Num::from(5) * tick.dt());
+    let ahead = walk.look.direction_xz();
+    at.position += (ahead * walk.go.y + ahead.right() * walk.go.x) * (tick.dt() * 5);
 }
 ```
 

@@ -52,9 +52,10 @@ finishes, the products match a fresh cook of those finished inputs. The working-
 
 For a module integrating cooked content, use these public entry points.
 
-- **Placements.** Build a `CookedConfig::new(source, meshes)` with `MeshPlacement::model(name)` for each model that wears
-  its own glTF materials, or `MeshPlacement::new(mesh_name, texture_name)` for a mesh dressed in textures you name. Use the source-relative names without extensions and assign transforms in world metres.
-  Construct `CookedAssets` once and attach it as a `SceneContribution` on the host.
+- **Placements.** Build a `CookedConfig::new(source, meshes)` with `MeshPlacement::model(name)` for each model that
+  wears its own glTF materials, or `MeshPlacement::new(mesh_name, texture_name)` for a mesh dressed in textures you
+  name. Use the source-relative names without extensions and assign transforms in world metres. Construct
+  `CookedAssets` once and attach it as a `SceneContribution` on the host.
 - **Entity meshes.** Prepare `CookedRows::from_store` or `CookedRows::from_generation` with one source name per row,
   including repeated names where rows share a product. Assign each entity slot a stable row choice,
   build `selection` from those choices, and prepare the host with those rows. Pass the same rows to
