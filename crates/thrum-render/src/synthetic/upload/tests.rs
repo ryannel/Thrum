@@ -11,6 +11,14 @@ impl super::InstanceUpload {
     }
 }
 
+impl Tables {
+    /// One material and no mesh to choose.
+    pub(in crate::synthetic) const ONE: Self = Self {
+        materials: 1,
+        meshes: 0,
+    };
+}
+
 #[test]
 fn changed_slots_form_bounded_contiguous_writes() {
     let runs = |dirty: &[u32]| {

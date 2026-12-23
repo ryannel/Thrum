@@ -347,23 +347,6 @@ impl SyntheticScene {
         }
     }
 
-    /// Make room for `spare` more materials while the scene runs. A spare row
-    /// is a plain white one until the game samples its own.
-    ///
-    /// ```
-    /// use thrum_render::synthetic::SyntheticScene;
-    ///
-    /// let mut scene = SyntheticScene::grid(1)?;
-    /// let authored = scene.materials.len();
-    /// scene.reserve_materials(32);
-    /// assert_eq!(scene.materials.len(), authored + 32);
-    /// # Ok::<(), thrum_render::error::RenderError>(())
-    /// ```
-    pub fn reserve_materials(&mut self, spare: usize) {
-        self.materials
-            .resize(self.materials.len() + spare, MaterialRecord::default());
-    }
-
     /// Generate a bounded regular grid. Instance IDs remain stable; one draw
     /// renders the active prefix. The default view uses the historical orthographic
     /// diagnostic coordinates; callers may supply a checked perspective view.

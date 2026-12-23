@@ -27,7 +27,7 @@ use crate::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     present::{PresentError, PresentationBinding, SurfacePresenter, SurfaceProfile},
     synthetic::{
-        CullMode, CullingCounts, FrameLighting, OffscreenTarget, PreparedSynthetic,
+        CullMode, CullingCounts, FrameLighting, OffscreenTarget, PictureRows, PreparedSynthetic,
         SceneApplyReport, SceneTimingLayout, SyntheticScene, SyntheticView,
     },
     timing::{FrameCounters, GpuTimings, TimingError, TimingFrame, TimingRecords, TimingStats},
@@ -236,13 +236,7 @@ pub trait SceneSource<P> {
     /// Place rows for this picture alone, after [`Self::frame`] has settled the
     /// camera: things that follow the eye, or that a frame function moves
     /// without waiting for a tick.
-    fn sample_rows(
-        &self,
-        _source: SourceTick,
-        _alpha: f32,
-        _rows: &mut crate::synthetic::PictureRows<'_>,
-    ) {
-    }
+    fn sample_rows(&self, _source: SourceTick, _alpha: f32, _rows: &mut PictureRows<'_>) {}
 }
 
 /// Load-time selection of the prepared scene half.

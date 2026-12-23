@@ -15,15 +15,6 @@ pub(super) struct Tables {
     pub(super) meshes: u32,
 }
 
-#[cfg(test)]
-impl Tables {
-    /// One material and no mesh to choose.
-    pub(super) const ONE: Self = Self {
-        materials: 1,
-        meshes: 0,
-    };
-}
-
 pub(super) struct PackedInstances {
     pub(super) rows: Vec<InstanceRecord>,
     physical_to_slot: Vec<u32>,
