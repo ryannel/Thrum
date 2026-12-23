@@ -377,7 +377,7 @@ def prove(args):
     runs = {'parent first': (parent, {'same': again, 'added': added}),
             'added first': (added, {'swapped': parent})}
     waiting = [(walk, recipe, run) for walk in ('forest', 'river') for recipe in RECIPES for run in runs]
-    outcomes = {}
+    outcomes, longest = {}, {}
     attempt = 0
     while waiting:
         attempt += 1
@@ -385,7 +385,8 @@ def prove(args):
         for case in waiting:
             walk, recipe, run = case
             left = args.limit - (time.monotonic() - begun)
-            if left < (150 if run == 'parent first' else 100):
+            # A run can't be cut short, so none starts that would not finish in the time left.
+            if left < longest.get((walk, run), 120):
                 unjudged.append(case)
                 continue
             first, seconds = runs[run]
@@ -394,13 +395,19 @@ def prove(args):
             versions = [launcher(names[id(version)], version, walk, recipe, {}, folder)
                         for version in (first, *(seconds[kind] for kind in kinds))]
             # Two launches share out the forest's 251 frames, so that the whole proof fits its limit.
-            run_pairs(driver, make_plan(versions, walk, args, args.seconds, 2 if walk == 'forest' else 1), folder)
+            shares = 2 if walk == 'forest' else 1
+            # The river's frame takes about 40 ms at the usual size, and other work on the GPU
+            # disturbs a long frame more, so the proof draws it at half that size.
+            sized = argparse.Namespace(**{**vars(args), 'output': args.output if walk == 'forest' else [1280, 720]})
+            started = time.monotonic()
+            run_pairs(driver, make_plan(versions, walk, sized, args.seconds, shares), folder)
+            longest[walk, run] = max(longest.get((walk, run), 0), time.monotonic() - started)
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
                 row = summary(json.loads((own / 'report.json').read_text()))
                 verdict = judge(kind, row, cost['ms'])
                 record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kind, 'attempt': attempt,
-                                       'verdict': verdict, **row})
+                                       'verdict': verdict, 'output': sized.output, **row})
                 name = f'{walk}-{recipe}-{kind}-{attempt}'
                 shutil.copy2(own / 'report.md', EVIDENCE.joinpath('reports').resolve() / f'{name}.md')
                 print(f'{verdict:8} {line(name, row)}', flush=True)
@@ -408,7 +415,8 @@ def prove(args):
                 if verdict == 'unjudged' and case not in unjudged:
                     unjudged.append(case)
             save(EVIDENCE, 'prove.json', record)
-        if len(unjudged) == len(waiting) and args.limit - (time.monotonic() - begun) < 150:
+        if not any(args.limit - (time.monotonic() - begun) >= longest.get((walk, run), 120)
+                   for walk, _, run in unjudged):
             break
         waiting = unjudged
     record['seconds'] = time.monotonic() - begun
