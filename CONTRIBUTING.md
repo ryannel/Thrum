@@ -68,6 +68,9 @@ says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DES
 - **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in
   `tools/xtask/src/selection.rs`, so a change there reaches it. The guard names a missing one. A new script suite needs
   no entry. `./dev selection` shows what a change selects.
+- **A changed frame graph** fails the test that holds its record, `tests/records/*.txt`, with the difference and the
+  command that rewrites the record: `THRUM_UPDATE_RECORDS=1 ./dev gpu-tests --case '<binary> <case>'`. The record's own
+  diff is what gets reviewed. State a rule, such as an option that is off adding nothing, as an assertion beside it.
 - **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
 ```sh

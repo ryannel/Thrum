@@ -1,14 +1,13 @@
 use super::device;
-use std::fmt::Write;
 use thrum_render::atmosphere::AtmosphereFrame;
 use thrum_render::synthetic::{
     CaptureSource, FrameLighting, OffscreenTarget, PreparedSynthetic, SyntheticScene, SyntheticView,
 };
-use thrum_test_support::{BeforeChartSnapshot, BeforeLightSplit};
+use thrum_test_support::record::GraphRecord;
 
 pub(crate) fn prove_scenes(gpu: &thrum_test_support::Gpu) {
     let (device, queue, caps) = device(gpu, 11);
-    let mut records = String::new();
+    let mut record = GraphRecord::default();
     for stars in [false, true] {
         let mut scene = SyntheticScene::grid(1).expect("valid graph-kind fixture");
         scene.sun_shadows = true;
@@ -56,38 +55,16 @@ pub(crate) fn prove_scenes(gpu: &thrum_test_support::Gpu) {
                     stars,
                     "fixture must select its named variant"
                 );
-                writeln!(records, "stars={stars} source={source:?} capture={capture}")
-                    .expect("snapshot string");
-                writeln!(
-                    records,
-                    "names={:?}\norder={:?}\nslots={}",
-                    graph.pass_names().collect::<Vec<_>>(),
-                    graph.pass_order,
-                    graph.transient_slots
-                )
-                .expect("snapshot string");
-                let light = BeforeLightSplit::new(&graph);
-                let chart = BeforeChartSnapshot::new(&graph);
-                let mut resources = String::new();
-                for life in chart.lifetimes(light.lifetimes(&graph)) {
-                    writeln!(
-                        resources,
-                        "life={:?}:{}..{}:{:?}",
-                        life.resource, life.first, life.last, life.transient_slot
-                    )
-                    .expect("snapshot string");
-                }
-                for storage in chart.attachments(&graph) {
-                    writeln!(
-                        resources,
-                        "storage={:?}:{}",
-                        storage.resource, storage.reason
-                    )
-                    .expect("snapshot string");
-                }
-                records.push_str(&light.resource_indices(&chart.resource_indices(&resources)));
+                record.add(
+                    &format!("stars={stars} source={source:?} capture={capture}"),
+                    &graph,
+                    "",
+                );
             }
         }
     }
-    assert_eq!(records, include_str!("scene-baseline.txt"));
+    record.check(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/records/scene_3d_restricted.txt"
+    ));
 }

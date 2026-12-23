@@ -1,6 +1,6 @@
 //! Graph and allocation witness for a presented 3D host that requests MetalFX.
 
-use std::{fmt::Write as _, time::Duration};
+use std::time::Duration;
 
 use crate::support::{sprite_fixture as fixture, sprite_graph_snapshot};
 use thrum_render::{
@@ -8,9 +8,10 @@ use thrum_render::{
     runtime::{FrameConfig, FrameHost},
     synthetic::{CullMode, DisplayOverlay, Reconstruction, TwinReason},
 };
+use thrum_test_support::record::GraphRecord;
 
-pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
-    let mut records = String::new();
+pub(crate) fn record(gpu: &thrum_test_support::Gpu) -> GraphRecord {
+    let mut record = GraphRecord::default();
     let extent = [64, 48];
     for recipe in fixture::RECIPES {
         let (device, queue, caps) = fixture::metal(gpu, recipe, 1);
@@ -64,9 +65,8 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                 );
             }
             let graph = host.scene_graph().expect("prepared presented graph");
-            let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
-            let buffers = usize::try_from(buffers).expect("live buffers") - chart.buffer_count();
             assert!(graph.pass_names().any(|name| name == provider.pass));
+            assert!(graph.pass_names().all(|name| !name.contains("interface")));
             let creation = host.creation_report();
             assert!(
                 creation
@@ -81,33 +81,12 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                     .all(|row| !row.label.contains("interface"))
             );
 
-            writeln!(
-                records,
-                "{recipe} {format:?} {reconstruction:?} buffers={buffers}"
-            )
-            .expect("write selector and buffer census");
-            writeln!(
-                records,
-                "{:?} order={:?} slots={}",
-                graph.pass_names().collect::<Vec<_>>(),
-                graph.pass_order,
-                graph.transient_slots
-            )
-            .expect("write pass order");
-            let slots: Vec<_> = graph
-                .lifetimes
-                .iter()
-                .filter_map(|life| {
-                    Some((life.transient_slot?, &life.resource, life.first, life.last))
-                })
-                .collect();
-            let resources = format!(
-                "storage={:?}\ntransients={slots:?}",
-                chart.attachments(&graph)
+            record.add(
+                &format!("{recipe} {format:?} {reconstruction:?}"),
+                &graph,
+                &format!("{buffers} live buffers"),
             );
-            writeln!(records, "{}", chart.resource_indices(&resources))
-                .expect("write attachment storage and transient slots");
         }
     }
-    records
+    record
 }

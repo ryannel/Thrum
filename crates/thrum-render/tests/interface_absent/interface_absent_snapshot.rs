@@ -1,15 +1,14 @@
-//! Snapshot collector that also compiles against the unmodified prerequisite.
+//! The 2D scene variants whose compiled graphs are recorded: no interface, no light.
 
-use std::fmt::Write as _;
-
-use crate::support::{sprite_fixture as fixture, sprite_graph_snapshot};
+use crate::support::sprite_fixture as fixture;
 use thrum_render::{
     sprite::{SpriteRect, SpriteRow, SpriteScene},
     synthetic::CaptureSource,
 };
+use thrum_test_support::record::GraphRecord;
 
-pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
-    let mut record = String::new();
+pub(crate) fn record(gpu: &thrum_test_support::Gpu) -> GraphRecord {
+    let mut record = GraphRecord::default();
     for recipe in fixture::RECIPES {
         let (_device, queue, caps) = fixture::metal(gpu, recipe, 1);
         for format in [fixture::FORMAT, fixture::FLOAT] {
@@ -41,22 +40,12 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                 let graph = host
                     .scene_graph_variant(capture.is_some())
                     .expect("prepared 2D graph");
-                writeln!(record, "2D {recipe} {format:?} {capture:?}").expect("write 2D selector");
-                writeln!(
-                    record,
-                    "{:?} order={:?} slots={}",
-                    graph.pass_names().collect::<Vec<_>>(),
-                    graph.pass_order,
-                    graph.transient_slots
-                )
-                .expect("write 2D pass order");
-                writeln!(
-                    record,
-                    "storage={:?}\nlifetimes={:?}",
-                    graph.attachment_storage, graph.lifetimes
-                )
-                .expect("write 2D attachment lifetimes");
-                writeln!(record, "{}", host.storage_report()).expect("write 2D resident storage");
+                assert!(graph.pass_names().all(|pass| !pass.contains("interface")));
+                record.add(
+                    &format!("{recipe} {format:?} capture={capture:?}"),
+                    &graph,
+                    &host.storage_report().to_string(),
+                );
                 let counts = host.creation_report();
                 assert!(
                     counts
@@ -74,5 +63,5 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
             }
         }
     }
-    record + &sprite_graph_snapshot::snapshot(gpu)
+    record
 }

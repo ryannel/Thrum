@@ -278,9 +278,9 @@ fn metal_every_texel_every_mip_all_scopes_resize_and_replacement() {
 }
 
 #[test]
-fn existing_scene_variants_keep_compiled_order_storage_and_slots() {
+fn the_graphs_of_a_device_with_no_optional_feature_match_their_record() {
     let Some(gpu) = thrum_test_support::gpu(
-        "existing_scene_variants_keep_compiled_order_storage_and_slots",
+        "the_graphs_of_a_device_with_no_optional_feature_match_their_record",
         Some(wgpu::Backend::Metal),
     ) else {
         return;

@@ -210,14 +210,71 @@ fn history_refuses_partial_updates_duplicate_producers_and_early_result() {
 }
 
 #[test]
-fn absent_effect_preserves_day_night_capture_graphs_exactly() {
-    let Some(gpu) = thrum_test_support::gpu(
-        "absent_effect_preserves_day_night_capture_graphs_exactly",
-        Some(wgpu::Backend::Metal),
-    ) else {
+fn a_contribution_that_declares_nothing_adds_nothing_to_day_night_and_capture_graphs() {
+    use crate::support::{sprite_fixture as fixture, sprite_graph_snapshot};
+    use thrum_render::{
+        contribution::SceneContributions,
+        runtime::{CaptureLimits, FrameConfig, FrameHost},
+        synthetic::{CaptureSource, CullMode, DisplayOverlay, Reconstruction},
+    };
+    use thrum_test_support::record::describe;
+
+    let Some(gpu) = thrum_test_support::gpu("an empty effect", Some(wgpu::Backend::Metal)) else {
         return;
     };
-    crate::graph_kinds::support::prove_scenes(&gpu);
+    let (_device, queue, caps) = fixture::metal(&gpu, "portable", 1);
+    for stars in [false, true] {
+        let (scene, lighting) = sprite_graph_snapshot::scene(
+            stars,
+            CullMode::Direct,
+            Reconstruction::Off,
+            DisplayOverlay::Off,
+        );
+        let mut source = fixture::Scene::new(Vec::new(), 1);
+        source.view = scene.view;
+        source.lighting = Some(lighting);
+        let mut host = pollster::block_on(FrameHost::new(
+            &caps,
+            &queue,
+            FrameConfig {
+                render_extent: [32, 32],
+                surface: None,
+            },
+            fixture::World::default(),
+            source,
+            scene,
+            1.0,
+        ))
+        .expect("prepare the 3D host");
+        let mut graphs = Vec::new();
+        for attached in [false, true] {
+            if attached {
+                host.set_scene_contribution(Box::new(SceneContributions::default()))
+                    .expect("attach a contribution that declares nothing");
+            }
+            for capture in [
+                None,
+                Some(CaptureSource::Sdr),
+                Some(CaptureSource::SceneLinear),
+            ] {
+                if let Some(capture) = capture {
+                    host.enable_submitted_capture_from(1, CaptureLimits::default(), capture)
+                        .expect("prepare the captured graph");
+                }
+                let graph = host
+                    .scene_graph_variant(capture.is_some())
+                    .expect("a compiled graph");
+                assert_eq!(
+                    graph.pass_names().any(|name| name == "atmosphere stars"),
+                    stars
+                );
+                graphs.push(describe(&graph, ""));
+                host.disable_submitted_capture();
+            }
+        }
+        let (without, with) = graphs.split_at(3);
+        assert_eq!(without, with, "stars={stars}");
+    }
 }
 
 #[test]

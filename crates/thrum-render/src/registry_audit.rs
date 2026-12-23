@@ -2,9 +2,9 @@
 //! compiled pass declared, and what its key says it should have declared.
 //! Not part of the renderer's interface.
 
-#[cfg(feature = "test-support")]
-use crate::graph::{AccessKind, ResourceId};
 use crate::graph::{CompiledGraph, ResourceScope};
+#[cfg(feature = "test-support")]
+use crate::graph::{Lifetime, ResourceDescriptor};
 use crate::pass_key::{AtmosphereStage, PassKey, SecondaryStage};
 use crate::timing::TimingCategory;
 
@@ -54,110 +54,43 @@ pub fn pipeline_pass_count(graph: &CompiledGraph) -> usize {
     graph.pipeline_pass_count()
 }
 
-/// What the atmosphere keeps that recorded graphs predate: the retained chart inputs, and the
-/// reflection chain with its encoding.
+/// One resource a compiled graph uses.
 #[cfg(feature = "test-support")]
-pub fn atmosphere_later_resources(graph: &CompiledGraph) -> impl Iterator<Item = &ResourceId> {
-    use crate::atmosphere::graph::{CHAIN_ENCODING_OWNER, CHAIN_OWNER, SNAPSHOT_OWNER};
-    graph.lifetimes.iter().filter_map(|life| {
-        matches!(
-            graph.resource_scope(&life.resource),
-            Some(ResourceScope::Persistent {
-                owner: SNAPSHOT_OWNER | CHAIN_OWNER | CHAIN_ENCODING_OWNER,
-                ..
-            })
-        )
-        .then_some(&life.resource)
-    })
+#[derive(Clone, Copy, Debug)]
+pub struct ResourceUse<'a> {
+    /// What the resource was declared as.
+    pub descriptor: &'a ResourceDescriptor,
+    /// Who keeps it.
+    pub scope: ResourceScope,
+    /// Its first and last pass, by position in execution order, and its transient slot.
+    pub lifetime: &'a Lifetime,
+    /// A texture's storage decision.
+    pub storage: Option<&'static str>,
 }
 
-/// Persistent storage read-writes on matching passes, for historical graph comparisons.
+/// Every resource `graph` uses, by first pass and then declaration.
+///
+/// # Panics
+/// Panics if a lifetime names a resource the graph does not hold.
 #[cfg(feature = "test-support")]
-pub fn persistent_read_writes(
-    graph: &CompiledGraph,
-    matches_pass: impl Fn(&str) -> bool,
-) -> impl Iterator<Item = &ResourceId> {
-    graph
-        .pass_bindings()
-        .filter(move |(_, pass)| matches_pass(&pass.name))
-        .flat_map(|(_, pass)| &pass.reads)
-        .filter_map(move |access| {
-            (access.kind == AccessKind::StorageReadWrite
-                && matches!(
-                    graph.resource_scope(&access.resource),
-                    Some(ResourceScope::Persistent { .. })
-                ))
-            .then_some(&access.resource)
-        })
-}
-
-/// Each persistent three-dimensional texture a matching pass samples, followed
-/// by the imported one it also samples that was declared next, for historical
-/// graph comparisons. Panics when a retained volume has no such neighbour.
-#[cfg(feature = "test-support")]
-pub fn sampled_volume_pairs(
-    graph: &CompiledGraph,
-    matches_pass: impl Fn(&str) -> bool,
-) -> Vec<&ResourceId> {
-    let sampled: Vec<_> = graph
-        .pass_bindings()
-        .filter(|(_, pass)| matches_pass(&pass.name))
-        .flat_map(|(_, pass)| &pass.reads)
-        .filter(|access| {
-            access.kind == AccessKind::SampledRead
-                && matches!(
-                    graph.resource_descriptor(&access.resource),
-                    Some(crate::graph::ResourceDescriptor::Texture {
-                        dimension: crate::graph::TextureKind::D3 { .. },
-                        ..
-                    })
-                )
-        })
-        .map(|access| &access.resource)
-        .collect();
-    sampled
-        .iter()
-        .filter(|resource| {
-            matches!(
-                graph.resource_scope(resource),
-                Some(ResourceScope::Persistent { .. })
-            )
-        })
-        .flat_map(|retained| {
-            let next = sampled
+pub fn resource_uses(graph: &CompiledGraph) -> impl Iterator<Item = ResourceUse<'_>> {
+    graph.lifetimes.iter().map(|lifetime| {
+        let resource = &lifetime.resource;
+        ResourceUse {
+            descriptor: graph
+                .resource_descriptor(resource)
+                .expect("a lifetime's resource is declared"),
+            scope: graph
+                .resource_scope(resource)
+                .expect("a lifetime's resource is declared"),
+            lifetime,
+            storage: graph
+                .attachment_storage
                 .iter()
-                .find(|resource| {
-                    resource.declaration_index() == retained.declaration_index() + 1
-                        && graph.resource_scope(resource)
-                            == Some(ResourceScope::Imported { initialized: true })
-                })
-                .expect("an imported volume declared after the retained one");
-            [*retained, *next]
-        })
-        .collect()
-}
-
-/// Both sides of buffer history read as storage by a matching pass.
-#[cfg(feature = "test-support")]
-pub fn storage_history_sides(
-    graph: &CompiledGraph,
-    matches_pass: impl Fn(&str) -> bool,
-) -> impl Iterator<Item = &ResourceId> {
-    graph
-        .pass_bindings()
-        .filter(move |(_, pass)| matches_pass(&pass.name))
-        .flat_map(|(_, pass)| &pass.reads)
-        .filter_map(move |access| {
-            let scope = graph.resource_scope(&access.resource)?;
-            (access.kind == AccessKind::StorageRead
-                && matches!(scope, ResourceScope::History { .. }))
-            .then_some(scope)
-        })
-        .flat_map(move |scope| {
-            graph.lifetimes.iter().filter_map(move |life| {
-                (graph.resource_scope(&life.resource) == Some(scope)).then_some(&life.resource)
-            })
-        })
+                .find(|storage| storage.resource == *resource)
+                .map(|storage| storage.reason),
+        }
+    })
 }
 
 /// Metadata supplied by an atmosphere stage key before device preparation.

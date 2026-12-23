@@ -330,7 +330,7 @@ thrum-render::it	dynamic_scale::drawn_rectangle_protects_reconstruction_inputs_a
 thrum-render::it	dynamic_scale::scale_steps_create_no_gpu_objects	feature:thrum-render:creation-counters, workspace
 thrum-render::it	edr_transform::metal_half_attachment_preserves_the_measured_sun_and_is_monotone	feature:thrum-render:creation-counters, workspace
 thrum-render::it	edr_transform::metal_undithered_sdr_attachment_keeps_ordered_core_codes	feature:thrum-render:creation-counters, workspace
-thrum-render::it	effect_state::absent_effect_preserves_day_night_capture_graphs_exactly	feature:thrum-render:creation-counters, workspace
+thrum-render::it	effect_state::a_contribution_that_declares_nothing_adds_nothing_to_day_night_and_capture_graphs	feature:thrum-render:creation-counters, workspace
 thrum-render::it	far_aerial_gpu::lent_air_extends_continuously_and_preserves_the_finite_operation	feature:thrum-render:creation-counters, workspace
 thrum-render::it	frame_error_kinds::usage_world_and_gpu_faults_have_distinct_kinds	feature:thrum-render:creation-counters, workspace
 thrum-render::it	generation_transition::metal::a_detached_extent_preserves_current_capture_admission	feature:thrum-render:creation-counters, workspace
@@ -349,13 +349,13 @@ thrum-render::it	gpu::prepared_scene_pixels_timestamps_and_disabled_path	feature
 thrum-render::it	gpu::scene_depth_uses_32_bit_float	feature:thrum-render:creation-counters, workspace
 thrum-render::it	gpu::sun_cascades_shadow_near_and_far_receivers_from_off_camera_casters	feature:thrum-render:creation-counters, workspace
 thrum-render::it	gpu::two_submitted_views_keep_their_own_camera_and_exposure_pixels	feature:thrum-render:creation-counters, workspace
-thrum-render::it	graph_kinds::existing_scene_variants_keep_compiled_order_storage_and_slots	feature:thrum-render:creation-counters, workspace
 thrum-render::it	graph_kinds::metal_every_texel_every_mip_all_scopes_resize_and_replacement	feature:thrum-render:creation-counters, workspace
+thrum-render::it	graph_kinds::the_graphs_of_a_device_with_no_optional_feature_match_their_record	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::ground_fog_sun_visibility	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::metal_clear_is_identity_and_clouds_scale_only_solar_scatter	feature:thrum-render:creation-counters, workspace
 thrum-render::it	haze_scale_gpu::sky_overlay_with_sun_path	feature:thrum-render:creation-counters, workspace
-thrum-render::it	interface_absent::presented_metalfx_and_its_twin_match_before_the_interface	feature:thrum-render:creation-counters, workspace
-thrum-render::it	interface_absent::unchanged_graphs_are_the_main_prerequisite_and_only_the_control_allocates_interface_objects	feature:thrum-render:creation-counters, workspace
+thrum-render::it	interface_absent::presented_metalfx_and_its_twin_match_their_record	feature:thrum-render:creation-counters, workspace
+thrum-render::it	interface_absent::the_2d_graphs_match_their_record_and_only_the_control_allocates_interface_objects	feature:thrum-render:creation-counters, workspace
 thrum-render::it	light_records::light_modes_match_the_pre_split_pixels	feature:thrum-render:creation-counters, workspace
 thrum-render::it	mesh_stage_request_gpu::descriptor_adjustment_respects_recipe_restrictions	feature:thrum-render:creation-counters, workspace
 thrum-render::it	mesh_stage_request_gpu::metal_launch_and_preference_retry	feature:thrum-render:creation-counters, workspace
@@ -409,7 +409,7 @@ thrum-render::it	scene_2d::admits_only_2d_requests_and_runs_upload_and_simulate_
 thrum-render::it	scene_2d::float_mode_retires_the_8_bit_attachment_and_only_runs_two_plain_passes	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_2d::generation_prepares_only_the_sprite_and_output_resources	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_2d::lighting::lighting_costs_nothing_unasked	feature:thrum-render:creation-counters, workspace
-thrum-render::it	scene_2d::retained_3d_graphs_match_the_starting_commit	feature:thrum-render:creation-counters, workspace
+thrum-render::it	scene_2d::the_3d_graphs_match_their_record	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_2d_lifecycle::float_mode_survives_generation_and_capture_transitions	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_2d_lifecycle::redraws_at_the_surface_grid_after_host_transitions_and_device_replacement	feature:thrum-render:creation-counters, workspace
 thrum-render::it	scene_view_absent_gpu::an_idle_view_slot_leaves_every_main_shader_variant_unchanged	feature:thrum-render:creation-counters, workspace
@@ -713,11 +713,10 @@ v1-game::it	ray_tracing::lifecycle	feature:v1-game:draw-probe,creation-counters
 v1-game::it	ray_tracing::shadow_cost	ignored:feature:v1-game:draw-probe,creation-counters
 v1-game::it	ray_tracing::sun_out	feature:v1-game:draw-probe,creation-counters
 v1-game::it	ray_tracing::valley_cost	ignored:feature:v1-game:draw-probe,creation-counters
-v1-game::it	sprite_scene_3d_control::apple_tile_v1_float_graphs_match_before_the_interface	workspace
-v1-game::it	sprite_scene_3d_control::apple_tile_v1_sdr_graphs_match_before_the_interface	workspace
-v1-game::it	sprite_scene_3d_control::portable_v1_float_graphs_match_before_the_interface	workspace
-v1-game::it	sprite_scene_3d_control::portable_v1_sdr_graphs_match_before_the_interface	workspace
-v1-game::it	sprite_scene_3d_control::v1_game_3d_graphs_match_before_sprite_preparation	workspace
+v1-game::it	sprite_scene_3d_control::apple_tile_v1_float_graphs_match_their_record	workspace
+v1-game::it	sprite_scene_3d_control::apple_tile_v1_sdr_graphs_match_their_record	workspace
+v1-game::it	sprite_scene_3d_control::portable_v1_float_graphs_match_their_record	workspace
+v1-game::it	sprite_scene_3d_control::portable_v1_sdr_graphs_match_their_record	workspace
 v1-game::it	sprite_sheets_gpu::a_picture_selected_name_uses_the_repacked_frame_and_trim	workspace
 v1-game::it	sprite_sheets_gpu::a_retained_handle_survives_repack_absence_and_restoration	workspace
 v1-game::it	sprite_sheets_gpu::corrupt_png_keeps_the_last_good_sheet	workspace
