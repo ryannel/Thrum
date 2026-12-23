@@ -8,6 +8,7 @@ static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::Co
 
 mod exit_scene;
 mod game_alone;
+mod routes;
 mod simulation;
 
 #[cfg(feature = "proving")]

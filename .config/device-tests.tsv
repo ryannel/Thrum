@@ -780,7 +780,9 @@ water-scene::it	falls_gpu::a_uniform_sampled_chart_uses_the_single_current_resou
 water-scene::it	falls_gpu::metal_map_agrees_with_the_model_down_the_rock_below_a_brink	workspace
 water-scene::it	falls_gpu::sheet_draws_before_the_gather_and_writes_temporal_inputs	workspace
 water-scene::it	falls_gpu::the_metal_gather_reads_translucent_water_over_the_unchanged_opaque_depth	workspace
-water-scene::it	floating_gpu::actual_gale_keeps_the_fleet_in_contact_on_metal	ignored:workspace, long:water-scene:it::floating_gpu:release
+water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
+water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_five_metres_per_second	ignored:workspace, long:water-scene:it::floating_gpu:release
+water-scene::it	floating_gpu::a_gale_keeps_the_fleet_in_contact_on_metal_at_rest	ignored:workspace, long:water-scene:it::floating_gpu:release
 water-scene::it	floating_gpu::running_scene_drains_metal_answers_and_draws_the_fleet	workspace
 water-scene::it	flow_bands_gpu::map_without_flow_keeps_the_pre_wp5_graph_and_storage	workspace
 water-scene::it	flow_bands_gpu::submitted_calm_surface_and_mailbox_follow_the_current	workspace

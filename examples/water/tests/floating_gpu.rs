@@ -208,130 +208,145 @@ struct BodyRecord {
 }
 
 thrum_test_support::macos_gpu_test! {
-#[ignore = "long: `./dev long-tests` runs it on main, from .config/long-tests.txt"]
-fn actual_gale_keeps_the_fleet_in_contact_on_metal() {
-    let Some(test_gpu) = thrum_test_support::gpu(
-        "actual_gale_keeps_the_fleet_in_contact_on_metal",
-        Some(wgpu::Backend::Metal),
-    ) else {
+#[ignore = "long: two simulated minutes of a gale on the GPU's own answers, for a drifting fleet"]
+fn a_gale_keeps_the_fleet_in_contact_on_metal_at_rest() {
+    gale_on_metal("a_gale_keeps_the_fleet_in_contact_on_metal_at_rest", 0.0);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+#[ignore = "long: two simulated minutes of a gale on the GPU's own answers, for a slow fleet"]
+fn a_gale_keeps_the_fleet_in_contact_on_metal_at_five_metres_per_second() {
+    gale_on_metal("a_gale_keeps_the_fleet_in_contact_on_metal_at_five_metres_per_second", 5.0);
+}
+}
+
+thrum_test_support::macos_gpu_test! {
+#[ignore = "long: two simulated minutes of a gale on the GPU's own answers, for a fast fleet"]
+fn a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second() {
+    gale_on_metal("a_gale_keeps_the_fleet_in_contact_on_metal_at_fifteen_metres_per_second", 15.0);
+}
+}
+
+/// What builds up over ten minutes is held on the CPU, by `gale_bounds`. This holds the scene that
+/// runs, whose bodies stand on the GPU's own answers one and two ticks late.
+#[cfg(target_os = "macos")]
+fn gale_on_metal(test: &str, speed: f32) {
+    let Some(test_gpu) = thrum_test_support::gpu(test, Some(wgpu::Backend::Metal)) else {
         return;
     };
-    let seconds = 600_u32;
+    let seconds = 120_u32;
     let final_tick = seconds * 60;
     // Cover the old detachment interval at a frame per tick. Then use the
     // scene's normal 30 Hz capture cadence while physics stays at 60 Hz.
     let dense_ticks = 60 * 60;
-    for speed in [15.0, 5.0, 0.0] {
-        let scene =
-            water_scene::floating::build(Wind::Gale, false, speed, std::f32::consts::PI, false)
-                .expect("head-sea gale scene");
-        let mailbox = scene.mailbox.clone();
-        let observe_pose = scene.observer();
-        let record = Arc::new(Mutex::new(FleetRecord::default()));
-        let write = Arc::clone(&record);
-        scene.observe_steps(move |step| {
-            let mut record = write.lock().expect("step record");
-            record.tick = step.tick;
-            let body = &mut record.bodies[step.id as usize];
-            body.least_contact = Some(
-                body.least_contact
-                    .map_or(step.contact, |old| old.min(step.contact)),
-            );
-            assert!(
-                step.contact > 0.0,
-                "body {} lost all contact at tick {} at {speed} m/s: {:.4} m",
-                step.id,
-                step.tick,
-                step.contact
-            );
-            assert!(
-                step.up > 0.62,
-                "body {} listed or capsized at tick {}, speed {speed}",
-                step.id,
-                step.tick
-            );
-            body.correlation[0] += step.heave * step.waterline;
-            body.correlation[1] += step.heave * step.heave;
-            body.correlation[2] += step.waterline * step.waterline;
-            body.gpu_points += u64::from(step.gpu_points);
-            body.max_draft_error = body
-                .max_draft_error
-                .max((step.heave - step.waterline).abs());
-            if step.tick % 120 == 1 || step.tick == u64::from(final_tick) {
-                if let Some(begin) = body.energy {
-                    let overage = step.energy - begin - body.input;
-                    body.worst_energy_overage = body.worst_energy_overage.max(overage);
-                    assert!(
-                        overage <= 0.8,
-                        "body {} at {speed} m/s, tick {}: energy gained {}, supplied {}",
-                        step.id,
-                        step.tick,
-                        step.energy - begin,
-                        body.input
-                    );
-                }
-                body.energy = Some(step.energy);
-                body.input = 0.0;
-            }
-            body.input += step.work.water + step.work.motor;
-        });
-        let mut host = support::Fixture::from_game(&test_gpu, [96, 64], scene.game, scene.report);
-        let begin = std::time::Instant::now();
-        let baseline = observe_pose()[0].position.x;
-        for tick in (0..=dense_ticks).chain(((dense_ticks + 2)..=final_tick).step_by(2)) {
-            host.frame_without_timings(f64::from(tick) * 0.016_666_667);
-            if tick > 0 && tick % 3600 == 0 {
-                eprintln!(
-                    "gale {speed} m/s: {} simulated seconds, {:.1} wall seconds",
-                    tick / 60,
-                    begin.elapsed().as_secs_f64()
+    let scene = water_scene::floating::build(Wind::Gale, false, speed, std::f32::consts::PI, false)
+        .expect("head-sea gale scene");
+    let mailbox = scene.mailbox.clone();
+    let observe_pose = scene.observer();
+    let record = Arc::new(Mutex::new(FleetRecord::default()));
+    let write = Arc::clone(&record);
+    scene.observe_steps(move |step| {
+        let mut record = write.lock().expect("step record");
+        record.tick = step.tick;
+        let body = &mut record.bodies[step.id as usize];
+        body.least_contact = Some(
+            body.least_contact
+                .map_or(step.contact, |old| old.min(step.contact)),
+        );
+        assert!(
+            step.contact > 0.0,
+            "body {} lost all contact at tick {} at {speed} m/s: {:.4} m",
+            step.id,
+            step.tick,
+            step.contact
+        );
+        assert!(
+            step.up > 0.62,
+            "body {} listed or capsized at tick {}, speed {speed}",
+            step.id,
+            step.tick
+        );
+        body.correlation[0] += step.heave * step.waterline;
+        body.correlation[1] += step.heave * step.heave;
+        body.correlation[2] += step.waterline * step.waterline;
+        body.gpu_points += u64::from(step.gpu_points);
+        body.max_draft_error = body
+            .max_draft_error
+            .max((step.heave - step.waterline).abs());
+        if step.tick % 120 == 1 || step.tick == u64::from(final_tick) {
+            if let Some(begin) = body.energy {
+                let overage = step.energy - begin - body.input;
+                body.worst_energy_overage = body.worst_energy_overage.max(overage);
+                assert!(
+                    overage <= 0.8,
+                    "body {} at {speed} m/s, tick {}: energy gained {}, supplied {}",
+                    step.id,
+                    step.tick,
+                    step.energy - begin,
+                    body.input
                 );
             }
+            body.energy = Some(step.energy);
+            body.input = 0.0;
         }
-        let final_poses = observe_pose();
-        assert!(
-            final_poses
-                .iter()
-                .all(|body| (body.rotation * DVec3::Y).y > 0.62)
-        );
-        let actual_speed = (baseline - final_poses[0].position.x) / f64::from(seconds);
-        assert!(
-            (actual_speed - f64::from(speed)).abs() < 0.3,
-            "actual speed {actual_speed}"
-        );
-        let record = record.lock().expect("step record");
-        assert_eq!(record.tick, u64::from(final_tick));
-        for (id, body) in record.bodies.iter().enumerate() {
-            let [cross, heave, waves] = body.correlation;
-            let tracking = cross / (heave * waves).sqrt();
-            assert!(
-                tracking > 0.88,
-                "body {id} at {speed} m/s tracks at {tracking}"
-            );
-            assert!(
-                body.max_draft_error < 1.6,
-                "body {id} at {speed} m/s departed from its draft by {} m",
-                body.max_draft_error,
-            );
-            assert!(
-                body.gpu_points >= (record.tick - 2) * 6,
-                "missing GPU samples for body {id}: {}",
-                body.gpu_points
-            );
+        body.input += step.work.water + step.work.motor;
+    });
+    let mut host = support::Fixture::from_game(&test_gpu, [96, 64], scene.game, scene.report);
+    let begin = std::time::Instant::now();
+    let baseline = observe_pose()[0].position.x;
+    for tick in (0..=dense_ticks).chain(((dense_ticks + 2)..=final_tick).step_by(2)) {
+        host.frame_without_timings(f64::from(tick) * 0.016_666_667);
+        if tick > 0 && tick % 3600 == 0 {
             eprintln!(
-                "gale {speed} m/s, body {id}: least contact {:.4} m, peak draft error {:.4} m, tracking {tracking:.4}, GPU stations {}, maximum unaccounted energy {:.4} J/kg",
-                body.least_contact.expect("observed contact"),
-                body.max_draft_error,
-                body.gpu_points,
-                body.worst_energy_overage
+                "gale {speed} m/s: {} simulated seconds, {:.1} wall seconds",
+                tick / 60,
+                begin.elapsed().as_secs_f64()
             );
         }
-        let stats = mailbox.stats();
-        assert_eq!(stats.dispatches, u64::from(final_tick) + 1);
-        assert_eq!(stats.blocking_reads, 0);
-        eprintln!("gale {speed} m/s: actual {actual_speed:.3} m/s, {stats:?}");
     }
-}
+    let final_poses = observe_pose();
+    assert!(
+        final_poses
+            .iter()
+            .all(|body| (body.rotation * DVec3::Y).y > 0.62)
+    );
+    let actual_speed = (baseline - final_poses[0].position.x) / f64::from(seconds);
+    assert!(
+        (actual_speed - f64::from(speed)).abs() < 0.3,
+        "actual speed {actual_speed}"
+    );
+    let record = record.lock().expect("step record");
+    assert_eq!(record.tick, u64::from(final_tick));
+    for (id, body) in record.bodies.iter().enumerate() {
+        let [cross, heave, waves] = body.correlation;
+        let tracking = cross / (heave * waves).sqrt();
+        assert!(
+            tracking > 0.88,
+            "body {id} at {speed} m/s tracks at {tracking}"
+        );
+        assert!(
+            body.max_draft_error < 1.6,
+            "body {id} at {speed} m/s departed from its draft by {} m",
+            body.max_draft_error,
+        );
+        assert!(
+            body.gpu_points >= (record.tick - 2) * 6,
+            "missing GPU samples for body {id}: {}",
+            body.gpu_points
+        );
+        eprintln!(
+            "gale {speed} m/s, body {id}: least contact {:.4} m, peak draft error {:.4} m, tracking {tracking:.4}, GPU stations {}, maximum unaccounted energy {:.4} J/kg",
+            body.least_contact.expect("observed contact"),
+            body.max_draft_error,
+            body.gpu_points,
+            body.worst_energy_overage
+        );
+    }
+    let stats = mailbox.stats();
+    assert_eq!(stats.dispatches, u64::from(final_tick) + 1);
+    assert_eq!(stats.blocking_reads, 0);
+    eprintln!("gale {speed} m/s: actual {actual_speed:.3} m/s, {stats:?}");
 }
 
 const DT: f64 = 1.0 / 60.0;

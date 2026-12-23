@@ -207,28 +207,18 @@ fn fly_span(test: &str, field_meshes: bool, with_occlusion: bool, span: &Span) {
     }
 }
 
-/// A later case reaches its first tick through the world's own fixed-step
-/// updates at the same callback times, with no view.
-fn advance_to_span(
-    hosts: &mut [FrameHost<GameWorld, GameScene>],
-    span: &Span,
-    progress: &std::cell::Cell<u64>,
-) {
-    for tick in 1..span.first {
-        progress.set(tick);
-        let now = Duration::from_nanos(tick * TICK_NS + 1);
-        for host in &mut *hosts {
-            let report = host
-                .advance_without_rendering(now)
-                .expect("field world update");
-            assert_eq!(report.tick, tick, "one world tick per callback");
-            assert_eq!(
-                report.completed_ticks, 1,
-                "tick {tick} updated the world once"
-            );
-            assert!(!report.submitted, "no view before the case's first tick");
-        }
-    }
+/// Step a host's world to `tick`, by its own fixed-step update, with no view.
+fn step_unseen(host: &mut FrameHost<GameWorld, GameScene>, tick: u64) {
+    let now = Duration::from_nanos(tick * TICK_NS + 1);
+    let report = host
+        .advance_without_rendering(now)
+        .expect("field world update");
+    assert_eq!(report.tick, tick, "one world tick per callback");
+    assert_eq!(
+        report.completed_ticks, 1,
+        "tick {tick} updated the world once"
+    );
+    assert!(!report.submitted, "no view of tick {tick}");
 }
 
 #[expect(
@@ -324,20 +314,35 @@ fn fly_inner(
         let extent = [640, 360];
         let mut compared = 0;
         let mut observed = vec![failure::FrameObservation::default(); hosts.len()];
-        advance_to_span(&mut hosts, span, progress);
+        // A later case reaches its first tick through the same updates.
+        for tick in 1..span.first {
+            progress.set(tick);
+            for host in &mut hosts {
+                step_unseen(host, tick);
+            }
+        }
         for tick in span.first..=span.last {
             progress.set(tick);
             let now = Duration::from_nanos(tick * TICK_NS + 1);
             let (mut frustum_drawn, mut occlusion_drawn) = (None, None);
             for (index, host) in hosts.iter_mut().enumerate() {
                 let mode = host.camera_culling();
+                // Direct draws every slot of the field, a second a frame, and takes nothing from the
+                // frame before, so it draws only what is compared.
+                if mode == CullMode::Direct && !sampled(tick, full) {
+                    step_unseen(host, tick);
+                    continue;
+                }
                 let retirement = Pending::new(
                     "field frame retirement",
                     format_args!("tick {tick}, {mode:?}"),
                 );
                 let report = host.drive(now, None).expect("field tick");
                 assert_eq!(report.tick, tick, "one tick per callback");
-                assert!(report.submitted, "every tick submits, so history matches");
+                assert!(
+                    report.submitted,
+                    "Occlusion meets each tick with the one before it"
+                );
                 // Retire this host's only outstanding frame before any further drive.
                 let sample = retirement
                     .wait(|_| host.poll_completed())
