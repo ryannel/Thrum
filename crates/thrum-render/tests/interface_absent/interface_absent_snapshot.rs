@@ -44,7 +44,7 @@ pub(crate) fn record(gpu: &thrum_test_support::Gpu) -> GraphRecord {
                 record.add(
                     &format!("{recipe} {format:?} capture={capture:?}"),
                     &graph,
-                    &host.storage_report().to_string(),
+                    &host.storage_report(),
                 );
                 let counts = host.creation_report();
                 assert!(

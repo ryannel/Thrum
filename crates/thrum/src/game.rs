@@ -1288,18 +1288,6 @@ pub struct TestGame {
 }
 
 impl TestGame {
-    /// Whether this game's scenes show a 3D world.
-    #[cfg(any(
-        feature = "multiplayer",
-        all(
-            feature = "play",
-            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-        )
-    ))]
-    pub(super) fn is_3d(&self) -> bool {
-        self.views.iter().any(|view| view.camera3d.is_some())
-    }
-
     pub(super) fn install_effects(
         &mut self,
         effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,

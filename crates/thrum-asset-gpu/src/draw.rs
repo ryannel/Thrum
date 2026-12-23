@@ -1104,10 +1104,7 @@ impl Pipelines {
                 };
                 slots[placement_index] = Some(bound_meshes);
                 bound_meshes += 1;
-                let attributes = match (&look, &mesh.material_attributes) {
-                    (Look::Model(_), Some(own)) => own,
-                    _ => &mesh.attributes,
-                };
+                let attributes = mesh.attributes_for(look.model().is_some());
                 Some(BoundMesh {
                     ray_mesh: mesh.ray_mesh.as_ref().map(|mesh| mesh.blas.clone()),
                     ray_normals: mesh.ray_mesh.as_ref().and_then(|mesh| mesh.normals.clone()),

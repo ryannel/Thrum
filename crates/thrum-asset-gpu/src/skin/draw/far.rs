@@ -457,7 +457,8 @@ impl Pipelines {
             };
             let camera = matches!(view, View::Camera(_));
             pass.set_bind_group(if camera { 3 } else { 1 }, &list.draw, &[]);
-            pass.set_vertex_buffer(0, instance.resident.vertices(&instance.look).slice(..));
+            let own = instance.look.model().is_some();
+            pass.set_vertex_buffer(0, instance.resident.vertices_for(own).slice(..));
             pass.set_index_buffer(
                 instance.resident.indices.slice(..),
                 wgpu::IndexFormat::Uint32,

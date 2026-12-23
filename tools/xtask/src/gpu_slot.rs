@@ -77,7 +77,7 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
             told = true;
             let holder = std::fs::read_to_string(path).unwrap_or_default();
             writeln!(
-                std::io::stdout().lock(),
+                io::stdout().lock(),
                 "waiting up to {} s for the GPU: {}",
                 wait.as_secs(),
                 holder.trim()
@@ -146,7 +146,7 @@ pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
         return Ok(Ok(Slot { _held: Some(file) }));
     }
     writeln!(
-        std::io::stderr().lock(),
+        io::stderr().lock(),
         "{what}: the GPU stayed in use for {} s; nothing was judged (exit {EXIT_UNJUDGED})",
         wait.as_secs()
     )?;

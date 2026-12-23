@@ -77,6 +77,17 @@ fn store_manifest(store: &AssetStore, head: &Head) -> Result<Manifest, String> {
     store.load_manifest(head).map_err(|error| error.to_string())
 }
 
+impl GpuMesh {
+    /// The attributes a draw reads: a model wearing its `own` materials may use texture coordinates
+    /// that textures named by a caller do not.
+    pub(crate) fn attributes_for(&self, own: bool) -> &wgpu::Buffer {
+        match &self.material_attributes {
+            Some(attributes) if own => attributes,
+            _ => &self.attributes,
+        }
+    }
+}
+
 /// A mesh resident on the GPU, with one indexed draw per meshlet.
 #[derive(Clone)]
 pub(crate) struct GpuMesh {

@@ -451,7 +451,8 @@ pub(super) async fn validate_attempt<T>(
 ) -> Result<T, FrameError> {
     let attempt = async || {
         let pipelines = super::CompileTogether::begin();
-        let prepared = attempt().await;
+        // Boxed, because a preparation's state is kilobytes and this keeps it out of every caller's.
+        let prepared = Box::pin(attempt()).await;
         let compiled = pipelines.finish();
         let prepared = prepared?;
         compiled.map_err(FrameError::Render)?;

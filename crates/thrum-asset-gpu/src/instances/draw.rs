@@ -824,11 +824,13 @@ impl Bound {
                 continue;
             }
             let rows = state.lists.slice(range.clone());
+            let own = !wear.painted;
             match &shape.geometry {
                 Geometry::Still(mesh) => {
+                    let attributes = mesh.attributes_for(own).slice(..);
                     let [second, third] = match view {
-                        ModelPass::Forward(_) => [mesh.attributes.slice(..), rows],
-                        ModelPass::Caster { .. } => [rows, mesh.attributes.slice(..)],
+                        ModelPass::Forward(_) => [attributes, rows],
+                        ModelPass::Caster { .. } => [rows, attributes],
                     };
                     pass.set_vertex_buffer(0, mesh.positions.slice(..));
                     pass.set_vertex_buffer(1, second);
@@ -836,7 +838,7 @@ impl Bound {
                     pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
                 }
                 Geometry::Moving(skin) => {
-                    pass.set_vertex_buffer(0, skin.vertices.slice(..));
+                    pass.set_vertex_buffer(0, skin.vertices_for(own).slice(..));
                     pass.set_vertex_buffer(1, rows);
                     pass.set_index_buffer(skin.indices.slice(..), wgpu::IndexFormat::Uint32);
                 }
