@@ -55,9 +55,9 @@ fn model_surface(input: VertexOutput) -> ModelSurface {
         let stored = (texel.xyz - vec3(128.0 / 255.0)) * (255.0 / 127.0);
         normal = model_mapped_normal(normal, across, down, uv_across, uv_down,
             vec3(stored.xy * relief, max(stored.z, 0.001)));
-        // Alpha is the GGX width of the tilt this mip has averaged away.
+        // Alpha falls from one by the GGX width of the tilt this mip has averaged away.
         let alpha = roughness * roughness;
-        let lost = texel.a * relief;
+        let lost = (1.0 - texel.a) * relief;
         roughness = sqrt(sqrt(min(alpha * alpha + lost * lost, 1.0)));
     }
     material.surface.y = roughness;

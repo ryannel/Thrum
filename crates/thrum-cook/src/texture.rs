@@ -62,6 +62,16 @@ pub(crate) fn colour_mips(mut image: image::RgbaImage, cutoff: Option<u8>) -> Te
     let mut mips = mip_chain(width, height, image.into_raw(), true, cutoff.is_some());
     if let Some(cutoff) = cutoff {
         preserve_cutout_coverage(&mut mips, cutoff);
+        // The ASTC encoder's slower presets lose the colour of a block with zero alpha throughout,
+        // which the edge of the next block would sample. One code is as absent as none.
+        if cutoff > 1 {
+            for texel in mips
+                .iter_mut()
+                .flat_map(|level| level.2.as_chunks_mut::<4>().0)
+            {
+                texel[3] = texel[3].max(1);
+            }
+        }
     }
     TextureMips::new(false, mips)
 }
@@ -75,13 +85,15 @@ pub(crate) fn data_mips(image: image::RgbaImage) -> TextureMips {
     )
 }
 
-/// A tangent-space normal map. Each mip stores the unit mean direction, and in alpha the widening
-/// of a GGX lobe that the averaged-away tilt amounts to.
+/// A tangent-space normal map. Each mip stores the unit mean direction, and in alpha one less the
+/// widening of a GGX lobe that the averaged-away tilt amounts to.
 ///
 /// The mean of unit normals shortens as they spread. Treating them as a von Mises–Fisher lobe of
 /// concentration `k = L(3 - L²)/(1 - L²)` for mean length `L` (Banerjee et al. 2005), the squared
-/// GGX width grows by `2/k`; alpha holds the square root of that, so a normal scale multiplies it
-/// just as it multiplies the tilt.
+/// GGX width grows by `2/k`; alpha holds one less the square root of that, which a normal scale
+/// multiplies just as it multiplies the tilt. A texel that lost nothing is opaque: the ASTC encoder
+/// spends its precision on the direction then, and its slower presets fail on a direction under
+/// zero alpha.
 pub(crate) fn normal_mips(image: &image::RgbaImage) -> TextureMips {
     let (width, height) = image.dimensions();
     let store = |mean: &[glam::Vec3]| {
@@ -97,7 +109,7 @@ pub(crate) fn normal_mips(image: &image::RgbaImage) -> TextureMips {
                 } else {
                     widening.min(1.0).sqrt()
                 };
-                [code(unit.x), code(unit.y), code(unit.z), to_u8(lost)]
+                [code(unit.x), code(unit.y), code(unit.z), to_u8(1.0 - lost)]
             })
             .collect::<Vec<u8>>()
     };

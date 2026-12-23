@@ -65,7 +65,7 @@ pub struct ModelMaterial {
     pub double_sided: bool,
     /// Base colour and alpha.
     pub colour_map: Option<String>,
-    /// Tangent-space normal, +X along +U and +Y towards smaller V; alpha holds the tilt that
+    /// Tangent-space normal, +X along +U and +Y towards smaller V; alpha falls from one by the tilt that
     /// smaller mips have averaged away.
     pub normal_map: Option<String>,
     /// Occlusion, roughness and metalness in red, green and blue.

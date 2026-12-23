@@ -136,8 +136,8 @@ fn cooker_identity_golden_model_maps() {
     const RAMP: [u8; 4] = [0, 1, 2, 3];
     use crate::demo::{ModelWriter, Part, normal_texel};
     let pins = [
-        "c42d03890ddfc1b77bcb2c1cdf614968a5bfe7d3fc930c7daedcec210f14bc58",
-        "df978a052940e42b78966c55989af7b9ae3deedb6b036538fbfac4ad47122819",
+        "6a3c52ed2d16d70cd5a2bd05b4948c149531defa973c705e47e36472acbe0b64",
+        "54ce2f85eec65d342494d97d317bf408bce108ea95ff3cd2ffb55d23e48ace0a",
         "1403749bcf95d9aa59ccc3d89616efad767c1570cb2c114bc55706a97b04a6e2",
         "5117e172536c454a118960baffed083291a8e542d89890809dd4d82cc911756e",
     ];

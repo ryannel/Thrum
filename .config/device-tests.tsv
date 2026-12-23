@@ -4782,3 +4782,4 @@ thrum-cook::it	model_materials::what_thrum_does_not_draw_is_reported_by_name	cpu
 thrum-cook::it	model_materials::a_head_carries_its_materials_in_its_skin	cpu	workspace	crates/thrum-cook/tests/model_materials.rs
 thrum-asset-gpu	draw::model::tests::model_shaders_compile_on_every_vertex_stage	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/model/tests.rs
 thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/model_materials.rs
+thrum-cook	texture::tests::a_normal_map_keeps_its_directions_in_every_astc_quality	cpu	workspace	crates/thrum-cook/src/texture/tests.rs

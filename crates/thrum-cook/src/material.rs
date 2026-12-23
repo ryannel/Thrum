@@ -19,7 +19,7 @@ use crate::texture::{self, TextureMips};
 /// Version of the recipes that turn an image into a map: the BLAKE3 digest of the pinned products
 /// `cooker_identity_golden_model_maps` cooks.
 pub(crate) const MAP_VERSION: &str =
-    "2620f939c3b300ad26dbe2107732234665c23e6dd28b2448bba9f5ad163f0930";
+    "b911ecc8a14312ff29e2de186773aa8aca85e0e0c17526f27eef53fbb81e70bb";
 
 /// What a map means, which decides its colour space, channels and mip filter.
 #[derive(Clone, Copy, Debug, PartialEq)]
