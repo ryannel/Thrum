@@ -22,8 +22,6 @@ thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_d
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_direct	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_indirect	feature:thrum-asset-gpu:draw-probe, workspace
-thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_direct	feature:thrum-asset-gpu:draw-probe, workspace
-thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_indirect	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_on_each_path	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-asset-gpu::it	drawn_publication::remote_feed_reports_the_head_its_drawn_set_was_fetched_with	feature:thrum-asset-gpu:draw-probe, workspace
