@@ -77,7 +77,7 @@ pub(crate) fn prove_scenes(gpu: &thrum_test_support::Gpu) {
                     )
                     .expect("snapshot string");
                 }
-                for storage in &graph.attachment_storage {
+                for storage in chart.attachments(&graph) {
                     writeln!(
                         resources,
                         "storage={:?}:{}",
