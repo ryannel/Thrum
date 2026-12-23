@@ -112,3 +112,63 @@ fn slide_stops_velocity_at_contacts_and_never_lifts() {
     assert_eq!(moved.slide(v(3, -4, 2)), v(0, 0, 2));
     assert_eq!(moved.slide(v(-3, 4, 2)), v(-3, 4, 2));
 }
+
+/// A walker put down at the height of the ground, whose foot dips into a slope, sets off over it
+/// as freely as one that fell and came to rest there.
+#[test]
+fn a_walker_on_a_hill_sets_off_up_and_down_it() {
+    let settings = MoveSettings {
+        step_height: ratio(81, 256),
+        snap_distance: ratio(81, 256),
+        slope_limit: ratio(181, 256),
+        ..MoveSettings::default()
+    };
+    let mut stuck = Vec::new();
+    for height in 1..=3 {
+        let hill = [0, height, height, 0].repeat(4).into_iter().map(n);
+        let grid = Heightfield::new(4, 4, n(4), v(-6, 0, -6), hill.collect()).expect("a hill");
+        let hill = PieceBuilder::default().heightfield(0, grid);
+        let level = FixedLevel::assemble(&[hill.expect("a hill")]);
+        let step = |mover: Shape, across: Number| {
+            let motion = xyz(across, ratio(-1, 180), Number::ZERO);
+            let moved = move_shape(mover, motion, motion * n(60), fixed(&level), settings);
+            let moved = moved.expect("a walk");
+            let gone = moved
+                .legs()
+                .first()
+                .map_or(ZERO, |leg| moved.end - leg.start);
+            (mover.translated(gone), gone)
+        };
+        for at in 0..48 {
+            let along = ratio(at + 14, 16);
+            let ground = along * ratio(height, 4) + ratio(3, 256);
+            for drop in [Number::ZERO, ratio(1, 2)] {
+                let foot = xyz(n(-6) + along, ground + drop, ratio(at % 9, 3));
+                let [ball, person, _] = movers(foot);
+                for mut mover in [ball, person] {
+                    for _ in 0..if drop > Number::ZERO { 100 } else { 0 } {
+                        mover = step(mover, Number::ZERO).0;
+                    }
+                    for across in [ratio(1, 12), ratio(-1, 12), ratio(1, 120)] {
+                        let (mut walker, mut gone) = (mover, Number::ZERO);
+                        for _ in 0..8 {
+                            let next = step(walker, across);
+                            walker = next.0;
+                            gone = gone + next.1.x;
+                        }
+                        // Climbing out of the slope costs a little once, and nothing after.
+                        if (gone - across * n(8)).abs() > ratio(1, 32) {
+                            stuck.push((height, drop, mover, across, gone));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    assert!(
+        stuck.is_empty(),
+        "{} stuck: {:?}",
+        stuck.len(),
+        stuck.first()
+    );
+}

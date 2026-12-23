@@ -57,7 +57,9 @@ fn home() -> V {
 }
 
 fn watch_senses() -> Senses {
-    Senses::new(MemoryConfig::new(8, 60))
+    // Room for the whole herd, the walker and a noise, so that a percept ages out instead of
+    // giving way to a neighbour.
+    Senses::new(MemoryConfig::new(32, 60))
         .with_sight(Sight::new(n(30), N::ZERO, WALKER_LAYER, WALL_LAYER).expect("sight"))
         .with_hearing(HearingEntry::new(NOISE_SNAP))
         .with_proximity(Proximity::new(n(5)).expect("proximity"))

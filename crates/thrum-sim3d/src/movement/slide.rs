@@ -173,7 +173,9 @@ pub(super) fn slide(
             let surface = contact(scene, path, hit, remaining);
             state.blocked = true;
             remember_step(step, path, remaining, surface, grounded, settings);
-            if hit.sweep.depth > Number::ZERO {
+            let floor = surface.class == Surface::Floor
+                && settings.classify(surface.normal) == Surface::Floor;
+            if hit.sweep.depth > Number::ZERO && !floor {
                 // The measured exit plane takes precedence over classification
                 // for motion that would go deeper into an initial overlap.
                 state.planes.add(

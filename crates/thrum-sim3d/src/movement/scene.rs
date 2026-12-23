@@ -217,6 +217,10 @@ impl Scene<'_> {
                 return;
             }
             if pair.depth > Number::ZERO {
+                // A probe along the surface can come out deeper by rounding alone.
+                if !inward(motion, pair.normal) {
+                    return;
+                }
                 let probe = motion * (tolerance / motion.length()).min(Number::ONE);
                 if self.test(mover.translated(probe), shape).depth <= pair.depth {
                     return;
@@ -299,6 +303,7 @@ impl Scene<'_> {
     /// Keep each end clear of new shapes and no deeper in an initial overlap.
     pub(super) fn safe_end(&self, start: Vector3, motion: Vector3) -> Vector3 {
         let before = self.shape(start);
+        let rounding = SweepGap::Tolerance.units() / n(1 << 10);
         let mut motion = motion;
         for _ in 0..12 {
             let end = start + motion;
@@ -307,7 +312,7 @@ impl Scene<'_> {
             self.visit(Bounds::shape(after), |_, shape| {
                 if clear && let Some(after) = self.test_near(after, shape, Number::ZERO) {
                     let before = self.test(before, shape);
-                    clear = before.gap == Number::ZERO && after.depth <= before.depth;
+                    clear = before.gap == Number::ZERO && after.depth <= before.depth + rounding;
                 }
             });
             if clear {
@@ -325,13 +330,15 @@ impl Scene<'_> {
         for slot in 0..tried.len() {
             let mut next = None;
             self.near(position, ride(), |target, _, pair| {
-                if pair.depth == Number::ZERO
+                if pair.depth <= SweepGap::Tolerance.units()
                     && pair.gap < ride()
                     && !inward(-motion, pair.normal)
                     && !tried.contains(&Some(target))
-                    && next.is_none_or(|(gap, id, _)| order((pair.gap, target), (gap, id)).is_lt())
+                    && next.is_none_or(|(gap, id, _)| {
+                        order((pair.gap - pair.depth, target), (gap, id)).is_lt()
+                    })
                 {
-                    next = Some((pair.gap, target, pair.normal));
+                    next = Some((pair.gap - pair.depth, target, pair.normal));
                 }
             });
             let Some((gap, target, normal)) = next else {
