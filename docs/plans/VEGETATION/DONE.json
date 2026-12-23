@@ -559,8 +559,8 @@
           ],
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP23/README.md",
           "verdict": "",
           "review": ""
         },
@@ -579,8 +579,8 @@
             "Cargo.lock"
           ],
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/VEGETATION/WP23/wp23.2-check.log",
           "verdict": "",
           "review": ""
         }
