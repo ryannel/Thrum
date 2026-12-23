@@ -1142,6 +1142,38 @@
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
         "at": "2026-12-13T11:37:27Z"
+      },
+      "ready_for_review": {
+        "commit": "5812911766671dcea79cb41187b964791f467429",
+        "checked": "92f02c5e77679271b49fa8918d5dde8b0234f0aa",
+        "at": "2026-12-23T03:18:02Z",
+        "reused": [
+          "WP13.1"
+        ],
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
+        "path": "headless",
+        "usage": {
+          "input": 277951,
+          "cached": 11785934,
+          "output": 18093,
+          "incomplete_turns": 1,
+          "turns": 3,
+          "cost_usd": 5.729515
+        },
+        "session_usage": {
+          "input": 277951,
+          "cached": 11785934,
+          "output": 18093,
+          "incomplete_turns": 1,
+          "turns": 3,
+          "cost_usd": 5.729515
+        }
       }
     },
     "WP14": {

@@ -824,7 +824,7 @@
     {
       "id": "WP13",
       "name": "A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "A handful of rocks reserves tens of megabytes on every device profile, not gigabytes. The reservation is a stated function of the scene's content that a test holds on the Mac's default profile, the way a shipped engine sizes a geometry pool from a content budget and never from the device's ceiling.",
       "items": [
         {
