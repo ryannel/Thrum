@@ -242,7 +242,7 @@ impl SlotBytes {
             Ok(value)
         }) {
             Ok(value) => Loaded::Ready(value),
-            Err(error) => Loaded::Failed(error.to_string()),
+            Err(error) => Loaded::Failed(error.why()),
         }
     }
 

@@ -96,6 +96,13 @@ impl Error {
         }
     }
 
+    /// What was refused and why, for a message that has a code and a remedy of its own.
+    pub(crate) fn why(&self) -> String {
+        let (Self::Invalid { object, cause } | Self::Refused(Diagnostic { object, cause, .. })) =
+            self;
+        format!("{object}: {cause}")
+    }
+
     pub(crate) fn refused(
         code: &'static str,
         object: impl Into<String>,

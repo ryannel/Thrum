@@ -251,7 +251,7 @@ impl Setup {
             let held = storage.slot_bytes(entry.slot);
             let (value, input, unread) =
                 (entry.initial)(held.as_ref().ok().and_then(Option::as_ref), content, state);
-            if let Some(why) = held.as_ref().err().map(ToString::to_string).or(unread) {
+            if let Some(why) = held.as_ref().err().map(Error::why).or(unread) {
                 storage
                     .notices
                     .push(unreadable(&storage.backend, entry.slot, &why));
@@ -299,7 +299,7 @@ impl Storage {
         let held = self.slot_bytes(slot);
         if let Err(why) = held.and_then(|held| held.as_ref().map_or(Ok(()), read)) {
             self.notices
-                .push(unreadable(&self.backend, slot, &why.to_string()));
+                .push(unreadable(&self.backend, slot, &why.why()));
         }
     }
 
@@ -642,7 +642,7 @@ impl TestGame {
                 self.save_tick(),
             ),
             Ok(None) => Loaded::Missing,
-            Err(error) => Loaded::Failed(error.to_string()),
+            Err(error) => Loaded::Failed(error.why()),
         }
     }
 

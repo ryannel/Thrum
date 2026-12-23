@@ -76,3 +76,19 @@ fn a_stored_value_is_held_to_todays_range_and_type() {
     assert_eq!(written["gone.key"], true);
     assert_eq!(written["view.angle"], 90.0);
 }
+
+/// The message says where the old file goes, and the file is there once the game has written its own.
+#[test]
+fn a_game_with_no_local_settings_leaves_the_file_alone() {
+    let folder = Scratch::new("no-local-settings");
+    let file = folder.join("settings.json");
+    std::fs::write(&file, "{bad").unwrap();
+    let mut game = Game::new("Plain").scene(|_: &mut Scene| {}).test().unwrap();
+    game.use_settings(KeptFile::at(file.clone())).unwrap();
+    game.step().unwrap();
+    game.screen().picture(true).unwrap();
+    assert_eq!(game.screen().diagnostics(), <&[String]>::default());
+    drop(game);
+    assert_eq!(std::fs::read(&file).unwrap(), b"{bad");
+    assert_eq!(std::fs::read_dir(folder.path()).unwrap().count(), 1);
+}
