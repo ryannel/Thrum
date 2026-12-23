@@ -465,8 +465,7 @@ mod tests {
                 "`kind`",
             ),
         ] {
-            writer.write_all(request.as_bytes())?;
-            writer.write_all(b"\n")?;
+            writer.write_all(format!("{request}\n").as_bytes())?;
             link.wait_for_input(Duration::from_secs(1))?;
             assert!(link.receive().is_empty(), "{request}");
             let sent: Vec<u8> = link.output.drain(..).collect();

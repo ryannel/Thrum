@@ -275,7 +275,7 @@ impl Solids {
                 ) else {
                     return;
                 };
-                let (model, at) = (model.0, at.0);
+                let (model, at) = (model.0, game.world_place(page, Entity(id.0), at.0));
                 if state.tree.is_disabled(Entity(id.0)) {
                     return;
                 }
@@ -284,7 +284,10 @@ impl Solids {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
                 }
-                let cut = state.cuts.contains(&Entity(id.0));
+                // A thing goes with what it is attached to, over a jump too.
+                let mut family =
+                    std::iter::successors(Some(Entity(id.0)), |&entity| state.tree.parent(entity));
+                let cut = family.any(|entity| state.cuts.contains(&entity));
                 if cut && new_tick {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
                 }
@@ -402,20 +405,23 @@ impl Solids {
                 }
             }
         };
-        for (entity, dressing) in looks.models.iter() {
-            if dressing.moves() || dressing.hides() {
-                place(rows, entity);
-            }
-        }
+        let mut moved: Vec<Entity> = looks
+            .models
+            .iter()
+            .filter(|(_, dressing)| dressing.moves() || dressing.hides())
+            .map(|(entity, _)| entity)
+            .collect();
         #[cfg(feature = "multiplayer")]
         if let Ok(entity) = game.my_character()
             && game.screen.prediction.pose3d(entity).is_some()
-            && looks
-                .models
-                .get(entity)
-                .is_none_or(|dressing| !dressing.moves() && !dressing.hides())
+            && !moved.contains(&entity)
         {
+            moved.push(entity);
+        }
+        // What is attached to a thing goes with it.
+        while let Some(entity) = moved.pop() {
             place(rows, entity);
+            moved.extend(game.authority.state.tree.children(entity));
         }
     }
 
@@ -525,6 +531,59 @@ mod tests {
             parts(Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
             0
         );
+    }
+
+    /// The row of an attached model stands where the rules have it, and jumps with its parent.
+    #[test]
+    fn a_part_has_its_row_on_its_parent() -> crate::Result {
+        use crate::prelude::*;
+
+        #[derive(Component)]
+        struct Hull;
+
+        #[derive(Resource, Default)]
+        struct Go(bool);
+
+        fn jump(mut hulls: Query<'_, &mut Transform3d, With<Hull>>, mut go: ResMut<'_, Go>) {
+            for hull in &mut hulls {
+                if std::mem::take(&mut go.0) {
+                    hull.teleport(vec3(90, 0, 0));
+                }
+            }
+        }
+
+        let mut game = Game::new("Yard")
+            .component::<Hull>()
+            .resource(Go::default())
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(jump);
+            })
+            .test()?;
+        let hull = game.spawn((Transform3d::at(10, 0, 0), Model::cuboid(2, 1, 4), Hull))?;
+        let turret = game.spawn((Transform3d::ORIGIN, Model::cuboid(1, 1, 1)))?;
+        game.run(move |mut entities: Entities<'_>| {
+            let mount = Transform3d::at(0, 1, 0);
+            entities.attach(turret).to(hull).keep_local(mount);
+        })?;
+        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
+        let solids = Solids::of(&game, capacity, Look::reference(), Reconstruction::Off);
+        let rows = (capacity * POOLS + 1) as usize;
+        let mut rows = RenderExtractor::new(rows, rows);
+        let mut row = |game: &TestGame| {
+            solids.extract(&mut rows, &game.runtime.latest().unwrap(), game);
+            let frame = rows.frame();
+            let row = frame.ids().iter().position(|id| *id == turret.0).unwrap();
+            (frame.current()[row], frame.history_valid()[row])
+        };
+        game.step()?;
+        assert_eq!(row(&game).0, [10.0, 1.0, 0.0]);
+        game.step()?;
+        assert_eq!(row(&game), ([10.0, 1.0, 0.0], true));
+        game.run(|mut go: ResMut<'_, Go>| go.0 = true)?;
+        game.step()?;
+        assert_eq!(row(&game), ([90.0, 1.0, 0.0], false));
+        Ok(())
     }
 
     #[test]

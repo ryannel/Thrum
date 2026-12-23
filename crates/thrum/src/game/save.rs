@@ -141,7 +141,8 @@ fn player_value<T: SaveType + Resource + Default>(
 #[derive(Default)]
 pub(super) struct Setup {
     pub(super) backend: Backend,
-    replay: StartingValues,
+    /// What slots hold that the backend does not keep.
+    held: StartingValues,
     fixtures: Vec<(Target, Result<SlotBytes>)>,
 }
 
@@ -188,7 +189,7 @@ impl Setup {
     ) -> Result<Storage> {
         let mut storage = Storage {
             backend: self.backend,
-            fixtures: self.replay,
+            fixtures: self.held,
             persisted,
             ..Storage::default()
         };
@@ -273,7 +274,7 @@ impl Setup {
     pub(super) fn replay(values: StartingValues) -> Self {
         Self {
             backend: Backend::Replay,
-            replay: values,
+            held: values,
             ..Self::default()
         }
     }
@@ -291,6 +292,40 @@ fn unreadable(backend: &Backend, slot: Slot, why: &str) -> String {
 }
 
 impl Storage {
+    /// The slots for the next build of the running game to start on, with writes still on their way.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) fn hand_on(&self) -> Setup {
+        Setup {
+            backend: self.backend.clone(),
+            held: if self.backend.asynchronous() {
+                StartingValues::new()
+            } else {
+                self.fixtures.clone()
+            },
+            fixtures: Vec::new(),
+        }
+    }
+
+    /// Go on telling what became of the writes the build before asked for.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) fn carry_on(&mut self, from: &mut Self) {
+        for (slot, status) in std::mem::take(&mut from.status) {
+            self.status.entry(slot).or_insert(status);
+        }
+        for (slot, tick) in std::mem::take(&mut from.write_ticks) {
+            self.write_ticks.entry(slot).or_insert(tick);
+        }
+        self.notices.append(&mut from.notices);
+    }
+
     /// Before a slot's first write, look at what it holds. `read` says why this game cannot use it.
     fn look_at(&mut self, slot: Slot, read: impl FnOnce(&SlotBytes) -> Result) {
         if slot.check().is_err() || !self.looked_at.insert(slot.name()) {

@@ -127,6 +127,16 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "How many compile jobs to run. Builds then run one after another.",
     ),
     (
+        "THRUM_ENGINE_CACHE",
+        true,
+        "The folder that keeps engine builds for games to share. `off` makes each game build its own.",
+    ),
+    (
+        "THRUM_ENGINE_CACHE_GIB",
+        true,
+        "How large that folder may grow, in GiB. It is 10 otherwise.",
+    ),
+    (
         "THRUM_BROWSER",
         true,
         "The browser program that opens a page.",
@@ -596,16 +606,25 @@ mod tests {
 
     #[test]
     fn every_variable_the_tool_reads_is_described() {
-        let read = include_str!("lib.rs");
-        let read =
-            &read[read.find("fn from_vars").unwrap()..read.find("/// Dispatch the").unwrap()];
-        for name in read.split('"').filter(|word| {
-            word.starts_with("THRUM_") && word.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
-        }) {
-            assert!(
-                ENVIRONMENT.iter().any(|(known, ..)| *known == name),
-                "{name}"
-            );
+        for (source, end) in [
+            (include_str!("lib.rs"), "/// Dispatch the"),
+            (include_str!("engine.rs"), "/// The wrapper Cargo would use"),
+        ] {
+            let read = &source[source.find("fn from_vars").unwrap()..source.find(end).unwrap()];
+            let mut names = read
+                .split('"')
+                .filter(|word| {
+                    word.starts_with("THRUM_")
+                        && word.bytes().all(|b| b.is_ascii_uppercase() || b == b'_')
+                })
+                .peekable();
+            assert!(names.peek().is_some());
+            for name in names {
+                assert!(
+                    ENVIRONMENT.iter().any(|(known, ..)| *known == name),
+                    "{name}"
+                );
+            }
         }
     }
 }

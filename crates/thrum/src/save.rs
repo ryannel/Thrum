@@ -428,7 +428,7 @@ pub enum SaveStatus {
     ),
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) enum Backend {
     #[default]
     Memory,

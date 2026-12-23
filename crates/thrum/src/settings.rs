@@ -724,6 +724,18 @@ impl Storage {
         if !self.file.is_kept() {
             return Ok(());
         }
+        let values = self.values(panel);
+        if self.written != values {
+            let bytes = serde_json::to_vec_pretty(&values)
+                .map_err(|error| Error::invalid("settings", error.to_string()))?;
+            self.file.write(bytes);
+            self.written = values;
+        }
+        Ok(())
+    }
+
+    /// Every setting's value now, as the file holds them.
+    fn values(&self, panel: &Panel) -> Map<String, Json> {
         let mut values = self.carried.clone();
         values.extend(panel.controls.specs().iter().filter_map(|spec| {
             let key = spec.key();
@@ -734,12 +746,19 @@ impl Storage {
                 .or_else(|| panel.value(key).map(SettingValue::json))?;
             Some((key.to_owned(), value))
         }));
-        if self.written != values {
-            let bytes = serde_json::to_vec_pretty(&values)
-                .map_err(|error| Error::invalid("settings", error.to_string()))?;
-            self.file.write(bytes);
-            self.written = values;
-        }
-        Ok(())
+        values
+    }
+
+    /// Take over the file and what it was last given, and return every value it stands for.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(crate) fn carry_on(&mut self, from: &mut Self, panel: &Panel) -> Map<String, Json> {
+        let values = from.values(panel);
+        self.file = std::mem::take(&mut from.file);
+        self.written = std::mem::take(&mut from.written);
+        values
     }
 }

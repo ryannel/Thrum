@@ -59,6 +59,13 @@ impl Retained {
         }
     }
 
+    /// The same prepared rows with nothing in them, for another game to fill.
+    #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(super) fn emptied(&self) -> Self {
+        let sprites = u32::try_from(self.sprites.len()).unwrap_or(u32::MAX);
+        Self::new(self.sprite_slot_start, sprites, self.tiles.capacity)
+    }
+
     pub(super) fn extract(
         &mut self,
         sink: &mut SpriteSink<'_>,
