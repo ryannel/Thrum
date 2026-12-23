@@ -1,6 +1,6 @@
-//! Mechanism 3's nav state: which tiles are usable, their generations, the
-//! queue of tiles waiting and its credit, with mechanism 13's nav gates and
-//! mechanism 11's routes. It is authority state: a few whole numbers for each
+//! The nav state: which tiles are usable, their generations, the
+//! queue of tiles waiting and its credit, with the nav gates and
+//! the routes. It is authority state: a few whole numbers for each
 //! tile and gate and no tile geometry.
 
 use std::collections::BTreeMap;

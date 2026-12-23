@@ -890,11 +890,7 @@ fn a_fold_between_two_boxes_does_not_trip_a_body() {
 }
 
 /// Box of centre and half extents.
-type Slab = ([f32; 3], [f32; 3]);
-
-fn vector([x, y, z]: [f32; 3]) -> Vector3 {
-    v(x, y, z)
-}
+type Slab = (Vector3, Vector3);
 
 /// The slabs as level pieces, static or kinematic bodies, or each in turn. The first body is
 /// given the identity 1.
@@ -902,7 +898,6 @@ fn built(build: &str, slabs: &[Slab]) -> (Vec<BodyEntry>, FixedLevel) {
     let mut bodies = Vec::new();
     let mut pieces = Vec::new();
     for (&(centre, half), at) in slabs.iter().zip(0_u8..) {
-        let (centre, half) = (vector(centre), vector(half));
         let kind = match build {
             "mixed" => ["level", "static", "kinematic"][usize::from(at % 3)],
             _ => build,
@@ -964,44 +959,37 @@ fn lowest(body: &Body) -> N {
 
 /// Ground that the body beside it nearly fills. The floor's top is at 0 and `gap` is left on
 /// each side of a body of `half`.
-fn snug_places(half: [f32; 3], gap: f32) -> [(&'static str, Vec<Slab>); 6] {
-    let [x, _, z] = half;
-    let floor = ([0.0, -0.5, 0.0], [5.0, 0.5, 5.0]);
-    let side = |sign: f32, rise: f32, long: f32| {
-        let middle = sign * (x + gap + 0.5);
-        ([middle, rise - 1.0, 0.0], [0.5, 1.0, long])
+fn snug_places(half: Vector3, gap: N) -> [(&'static str, Vec<Slab>); 6] {
+    let (x, z) = (half.x, half.z);
+    let floor = (v(0.0, -0.5, 0.0), v(5.0, 0.5, 5.0));
+    let sides = |rise: f32, long: N| {
+        let (out, up) = (x + gap + n(0.5), n(rise) - N::ONE);
+        [out, -out].map(|out| {
+            let half = Vector3::new(n(0.5), N::ONE, long);
+            (Vector3::new(out, up, N::ZERO), half)
+        })
     };
-    let end = |sign: f32| ([0.0, 1.0, sign * (z + gap + 0.5)], [2.0, 2.0, 0.5]);
+    let slot = sides(2.0, n(3.0));
+    let out = z + gap + n(0.5);
+    let ends = [out, -out].map(|out| (Vector3::new(N::ZERO, N::ONE, out), v(2.0, 2.0, 0.5)));
     // The body stands over the join, with most of it on the second.
-    let tiles = [
-        ([-4.7 * x - 0.7, -0.5, 0.0], [4.0 * x + 0.7, 0.5, 5.0]),
-        ([3.3 * x + 0.7, -0.5, 0.0], [4.0 * x + 0.7, 0.5, 5.0]),
-    ];
-    let ledge = |sign: f32| ([sign * (x + 0.45), -0.5, 0.0], [0.5, 0.5, 5.0]);
-    let slot = [side(1.0, 2.0, 3.0), side(-1.0, 2.0, 3.0)];
-    let place = |ground: &[Slab], walls: &[Slab]| [ground, walls].concat();
+    let wide = n(4.0) * x + n(0.7);
+    let tiles = [n(-0.7) * x - wide, n(-0.7) * x + wide].map(|x| {
+        (
+            Vector3::new(x, n(-0.5), N::ZERO),
+            Vector3::new(wide, n(0.5), n(5.0)),
+        )
+    });
+    let out = x + n(0.45);
+    let ledges = [out, -out].map(|out| (Vector3::new(out, n(-0.5), N::ZERO), v(0.5, 0.5, 5.0)));
+    let place = |parts: &[&[Slab]]| parts.concat();
     [
-        ("slot", place(&[floor], &slot)),
-        (
-            "shaft",
-            place(&[floor], &[slot[0], slot[1], end(1.0), end(-1.0)]),
-        ),
-        (
-            "gap in a row of blocks",
-            place(&[floor], &[side(1.0, 1.0, z), side(-1.0, 1.0, z)]),
-        ),
-        (
-            "kerbs",
-            place(&[floor], &[side(1.0, 0.1, 5.0), side(-1.0, 0.1, 5.0)]),
-        ),
-        ("slot over a join", place(&tiles, &slot)),
-        (
-            "shaft with ledges",
-            place(
-                &[ledge(1.0), ledge(-1.0)],
-                &[slot[0], slot[1], end(1.0), end(-1.0)],
-            ),
-        ),
+        ("slot", place(&[&[floor], &slot])),
+        ("shaft", place(&[&[floor], &slot, &ends])),
+        ("gap in a row of blocks", place(&[&[floor], &sides(1.0, z)])),
+        ("kerbs", place(&[&[floor], &sides(0.1, n(5.0))])),
+        ("slot over a join", place(&[&tiles, &slot])),
+        ("shaft with ledges", place(&[&ledges, &slot, &ends])),
     ]
 }
 
@@ -1009,35 +997,34 @@ fn snug_places(half: [f32; 3], gap: f32) -> [(&'static str, Vec<Slab>); 6] {
 /// side. Only the second may take the push away.
 #[test]
 fn a_box_floor_holds_a_body_whatever_stands_beside_it() {
-    let bodies: [(&str, [f32; 3]); 4] = [
-        ("crate", [0.5, 0.5, 0.5]),
-        ("small crate", [0.2, 0.2, 0.2]),
-        ("book", [0.02, 0.12, 0.085]),
-        ("card", [0.003, 0.1, 0.1]),
+    let bodies = [
+        ("crate", v(0.5, 0.5, 0.5)),
+        ("small crate", v(0.2, 0.2, 0.2)),
+        ("book", v(0.02, 0.12, 0.085)),
+        ("card", v(0.003, 0.1, 0.1)),
     ];
     for build in ["level", "static", "kinematic", "mixed"] {
         for (name, half) in bodies {
             for gap in [0.0_f32, 0.001, 0.003, 0.004] {
-                for (place, slabs) in snug_places(half, gap) {
+                for (place, slabs) in snug_places(half, n(gap)) {
                     // The ledges reach 5 cm under a body's sides. How the slabs are built
                     // matters the same to every body, so only the crates try each way.
-                    let small = half[0] < 0.2;
+                    let small = half.x < n(0.2);
                     if small && (build != "static" || place == "shaft with ledges") {
                         continue;
                     }
                     let (mut entries, level) = built(build, &slabs);
-                    let mut stand = |id: u128, y: f32| {
-                        let shape = BodyShape::Cuboid {
-                            half_extents: vector(half),
-                        };
-                        let body = Body::solid(shape, N::ONE, v(0.0, y, 0.0), Turn::IDENTITY);
+                    let mut stand = |id: u128, y: N| {
+                        let shape = BodyShape::Cuboid { half_extents: half };
+                        let at = Vector3::new(N::ZERO, y, N::ZERO);
+                        let body = Body::solid(shape, N::ONE, at, Turn::IDENTITY);
                         entries.push(BodyEntry {
                             id: StableId(id),
                             body: body.expect("body"),
                         });
                     };
-                    stand(100, half[1] + 0.06);
-                    stand(101, half[1] * 3.0 + 0.12);
+                    stand(100, half.y + n(0.06));
+                    stand(101, half.y * n(3.0) + n(0.12));
                     let (mut step, mut contacts) = (BodyStep::new(), Contacts::new());
                     let case = format!("{name} in a {place}, {build}, {gap} m to each side");
                     for tick in 0..30 {
@@ -1060,12 +1047,12 @@ fn a_box_floor_holds_a_body_whatever_stands_beside_it() {
 fn a_lift_carries_a_crate_up_a_shaft_that_fits_it() {
     for build in ["level", "static", "kinematic", "mixed"] {
         for gap in [0.0_f32, 0.001, 0.002, 0.003, 0.004] {
-            let wall = 1.0 + gap;
+            let out = N::ONE + n(gap);
             let walls = [
-                ([wall, 0.0, 0.0], [0.5, 5.0, 2.0]),
-                ([-wall, 0.0, 0.0], [0.5, 5.0, 2.0]),
-                ([0.0, 0.0, wall], [2.0, 5.0, 0.5]),
-                ([0.0, 0.0, -wall], [2.0, 5.0, 0.5]),
+                (Vector3::new(out, N::ZERO, N::ZERO), v(0.5, 5.0, 2.0)),
+                (Vector3::new(-out, N::ZERO, N::ZERO), v(0.5, 5.0, 2.0)),
+                (Vector3::new(N::ZERO, N::ZERO, out), v(2.0, 5.0, 0.5)),
+                (Vector3::new(N::ZERO, N::ZERO, -out), v(2.0, 5.0, 0.5)),
             ];
             let (mut entries, level) = built(build, &walls);
             let deck = BodyShape::Cuboid {

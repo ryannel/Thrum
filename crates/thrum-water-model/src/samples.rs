@@ -1,4 +1,4 @@
-//! A river's flow samples and its gauge (`RIVERS` ruling 2). A river is solved once for each flow
+//! A river's flow samples and its gauge. A river is solved once for each flow
 //! sample; each sample records its gauge level. Every chart row of the river (level, current,
 //! loss and flow gains) is the mix, linear in the gauge, of the two samples whose gauge levels
 //! bracket it, in every cell both samples wet. Between two samples a cell the upper wets and the

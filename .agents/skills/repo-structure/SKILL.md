@@ -5,8 +5,7 @@ description: Place Thrum repository files, promote selected assets and evidence,
 
 # Repository and retention
 
-Use [the layout](../../../docs/REPOSITORY.md) when placing or moving files. Use
-[the lifecycle rules](../../../docs/ASSET-LIFECYCLE.md) for asset generation, promotion,
+Use [where files go](../../../docs/ASSET-LIFECYCLE.md) when placing or moving files, and for asset generation, promotion,
 bulk outputs, optimization campaigns and cleanup. Read only the relevant scope.
 
 Keep one canonical design and one selected asset source chain. Scratch work belongs to an identified

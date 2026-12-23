@@ -113,7 +113,9 @@ impl TestMatchSetup {
     /// use thrum::prelude::*;
     /// #[derive(Content)] struct Enemy { speed: Num }
     /// fn game() -> Game { Game::new("Room").scene(|_: &mut Scene| {}) }
+    /// # fn main() {
     /// let _setup = TestMatch::setup(game).with_content("bat", Enemy { speed: num(4) });
+    /// # }
     /// ```
     pub fn with_content<T: ContentType>(mut self, name: impl Into<String>, value: T) -> Self {
         self.shared_fixtures
@@ -193,7 +195,9 @@ impl TestMatchSetup {
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// # fn main() {
     /// let _table = TestMatch::setup(game).start_match().unwrap();
+    /// # }
     /// ```
     pub fn start_match(self) -> Result<TestMatch> {
         self.boot(false)
@@ -208,7 +212,9 @@ impl TestMatchSetup {
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// # fn main() {
     /// let _table = TestMatch::setup(game).start_match_with_no_window().unwrap();
+    /// # }
     /// ```
     pub fn start_match_with_no_window(self) -> Result<TestMatch> {
         self.boot(true)
@@ -276,8 +282,10 @@ impl TestMatchSetup {
 /// use thrum::prelude::*;
 /// mod rules {}
 /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=2)).scene(|_: &mut Scene| {}) }
+/// # fn main() {
 /// let mut match_test = TestMatch::new(game).unwrap();
 /// let _peer = match_test.join(Link::default()).unwrap();
+/// # }
 /// ```
 pub struct TestMatch {
     factory: fn() -> Game,
@@ -320,7 +328,9 @@ impl TestMatch {
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
+    /// # fn main() {
     /// let _table = TestMatch::new(game).unwrap();
+    /// # }
     /// ```
     pub fn new(factory: fn() -> Game) -> Result<Self> {
         Self::setup(factory).start_match()

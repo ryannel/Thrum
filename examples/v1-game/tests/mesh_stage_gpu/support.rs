@@ -274,7 +274,7 @@ const TIMESTAMPS: wgpu::Features = wgpu::Features::TIMESTAMP_QUERY
     .union(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
 
 /// A Metal process holds at most 32 timestamp query sets, whichever wgpu device asks
-/// (`docs/plans/APPLE-PRESENTATION/DESIGN.md#timestamp-query-sets-and-metals-limit-wp16`). A
+/// (`docs/plans/APPLE-PRESENTATION/DESIGN.md#timestamp-query-sets-and-metals-limit`). A
 /// timed frame host with the submitted-colour tap holds four (one per frame slot and one per
 /// staging slot) and briefly six while it replaces its slots, and the engine refuses a host it
 /// has no room for. The `metal::` cases run side by side in one process, so only the cases that

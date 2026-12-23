@@ -488,9 +488,8 @@ impl Rigid for Body3d {
             || self.state.turn != old.state.turn
     }
 
-    fn mark_support_changed(&mut self) {
-        self.state.disturb();
-    }
+    // The step sees that a body of any kind has another shape than it left there.
+    fn mark_support_changed(&mut self) {}
 }
 
 impl Data for Body3d {

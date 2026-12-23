@@ -1,5 +1,5 @@
 //! A hollows body: a rectangle of ground whose cells each belong to one hollow, with one
-//! level for each hollow (PUDDLES ruling 1). A point's water is its cell's hollow's level
+//! level for each hollow. A point's water is its cell's hollow's level
 //! where that stands above the cell's bed. The game moves the levels with the tick; the
 //! rectangle, the bed and the labels are content and never change while it runs.
 use crate::{BodyKind, Map, MapSample, Row, WaterError};

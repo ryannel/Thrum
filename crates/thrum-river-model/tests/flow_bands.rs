@@ -1,4 +1,4 @@
-//! M3.5, ruling 3 on the CPU: `thrum-water-model` holds the two flow bands' spectrum and an f64
+//! Flow bands on the CPU: `thrum-water-model` holds the two flow bands' spectrum and an f64
 //! evaluator on the cascades' loop, and its surface adds them at a chart's flow gains through the
 //! same sum, depth limit and moments as a cascade.
 //! - With no wind, the surface over a prepared riffle has the chop's rms height, by the

@@ -27,9 +27,9 @@ and how hard.
 
 | Target | What it is | Run | Capture | Edge conditions |
 |---|---|---|---|---|
-| mac-metal | This M3 Max, 120 Hz ProMotion, Metal | `scripts/run_v1_showcase.py`, `./dev` scenarios | [T2 engine capture](docs/plans/T2-CAPTURE/DESIGN.md): `still`, `fixed`, or `realtime`; active-panel rows separate | Low sun, storm, distance, fast camera, full refresh |
-| chrome-webgpu | Chrome, portable WebGPU recipe | the browser showcase | [T2 engine capture](docs/plans/T2-CAPTURE/DESIGN.md): `fixed` or `realtime`; DOM/browser chrome separate | Same scenarios as mac-metal |
-| ios-sim | iPhone 18 Pro simulator (function only, never speed) | the iOS route | [T2 engine capture](docs/plans/T2-CAPTURE/DESIGN.md) + `simctl` for UI/lifecycle | Rotation, background and foreground |
+| mac-metal | This M3 Max, 120 Hz ProMotion, Metal | `scripts/run_v1_showcase.py`, `./dev` scenarios | [engine capture](docs/CAPTURE.md): `still`, `fixed`, or `realtime`; active-panel rows separate | Low sun, storm, distance, fast camera, full refresh |
+| chrome-webgpu | Chrome, portable WebGPU recipe | the browser showcase | [engine capture](docs/CAPTURE.md): `fixed` or `realtime`; DOM/browser chrome separate | Same scenarios as mac-metal |
+| ios-sim | iPhone 18 Pro simulator (function only, never speed) | the iOS route | [engine capture](docs/CAPTURE.md) + `simctl` for UI/lifecycle | Rotation, background and foreground |
 
 - Name a target in the [maturity ledger](docs/design/MATURITY.md) by these words, plus `linux-host`. Label a Mac stand-in for
   the iPhone `proxy:iphone`. There is no physical iPhone.

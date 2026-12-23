@@ -1,9 +1,8 @@
-//! Ray batch provider entry (seam ruling 3).
+//! Ray batch provider entry.
 //!
 //! Callers (such as `LIGHTING`'s probe volume) emit a buffer of [`RayBatchRequest`]
 //! records and receive [`RayBatchResult`] records without naming hardware ray queries.
-//! `LIGHTING` WP2 supplies the hardware ray-query provider here; `RAY-TRACING` WP11
-//! adds the compute tracer behind the same batch entry.
+//! Hardware ray queries are the only provider. A device without them gets no probe volume.
 
 use bytemuck::{Pod, Zeroable};
 

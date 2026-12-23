@@ -1,4 +1,4 @@
-//! M2.3, ruling 1: a chart may declare a brink end, where the ground drops away below its level.
+//! A chart may declare a brink end, where the ground drops away below its level.
 //! The map prepares such a chart, gives its own row up to the brink with no mix, and names no
 //! body on the ground below; the same chart without the brink end is refused as before. The
 //! chart below the fall has no source body. The expected rows are worked out here from the

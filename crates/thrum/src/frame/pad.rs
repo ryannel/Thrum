@@ -967,7 +967,7 @@ mod tests {
                     "Pad" => Pad::parse(&source).is_some(),
                     "Keys" => axis_keys(&source).is_some() || stick_keys(&source).is_some(),
                     "Mouse" | "Pointer" => {
-                        ["LEFT", "RIGHT", "MIDDLE", "look_x()", "LOOK"].contains(&name)
+                        ["LEFT", "RIGHT", "MIDDLE", "look_x()", "look()", "LOOK"].contains(&name)
                     }
                     "Touch" => {
                         parse_button_label(&source).is_some()

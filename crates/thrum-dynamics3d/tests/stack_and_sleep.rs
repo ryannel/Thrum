@@ -100,6 +100,13 @@ fn over<'a>(level: &'a FixedLevel, piece_ids: &'a [u64]) -> LevelInput<'a> {
     }
 }
 
+fn unnamed(level: &FixedLevel) -> LevelInput<'_> {
+    LevelInput {
+        piece_ids: None,
+        ..over(level, &[])
+    }
+}
+
 /// Settings under which nothing ever sleeps.
 fn sleepless() -> Settings {
     Settings {
@@ -498,6 +505,121 @@ fn moving_changing_or_removing_a_support_wakes_what_rests_on_it() {
     }
 }
 
+/// A door or bridge kept as two bodies that take turns under one identity. The step has seen
+/// both, and only what it last left there counts.
+#[test]
+fn another_body_under_a_supports_identity_wakes_what_rests_on_it() {
+    let (level, ids) = (box_floor(), [FLOOR]);
+    let slab = |half: Vector3, y: f32| {
+        Body::fixed(
+            BodyShape::Cuboid { half_extents: half },
+            v(0.0, y, 0.0),
+            Turn::IDENTITY,
+        )
+        .expect("slab")
+    };
+    let half = v(1.0, 0.5, 1.0);
+    let raised = |support: Body| {
+        let mut world = World::new(vec![
+            support,
+            metre_crate(v(0.0, 3.5, 0.0)),
+            metre_crate(v(5.0, 0.5, 0.0)),
+        ]);
+        world.fall_asleep(&mut BodyStep::new(), over(&level, &ids));
+        world
+    };
+    let up = raised(slab(half, 2.5));
+    // Each was left at rest by a step of its own world, under the same identity.
+    let lowered = raised(slab(half, 1.5)).body(1).clone();
+    let thinner = raised(slab(v(1.0, 0.3, 1.0), 2.5)).body(1).clone();
+    for (name, other, want) in [("lower", lowered, 2.5), ("thinner", thinner, 3.3)] {
+        let mut world = up.clone();
+        *world.body(1) = other;
+        let mut run = BodyStep::new();
+        let stats = world.step(&mut run, &Settings::default(), over(&level, &ids));
+        assert_eq!((stats.woke, stats.asleep), (1, 1), "{name}");
+        for _ in 0..60 {
+            world.step(&mut run, &Settings::default(), over(&level, &ids));
+        }
+        let height = world.body(2).position.y;
+        assert!((height - n(want)).abs() < n(0.01), "{name}: at {height:?}");
+    }
+
+    let mut same = up.clone();
+    *same.body(1) = raised(slab(half, 2.5)).body(1).clone();
+    let stats = same.step(
+        &mut BodyStep::new(),
+        &Settings::default(),
+        over(&level, &ids),
+    );
+    assert_eq!(stats.asleep, 2, "the same slab again changes nothing");
+}
+
+#[test]
+fn a_sleeper_put_back_in_the_world_wakes() {
+    let (level, ids) = (box_floor(), [FLOOR]);
+    let settings = Settings::default();
+    let mut bodies = vec![
+        Body::fixed(
+            BodyShape::Cuboid {
+                half_extents: v(1.0, 0.5, 1.0),
+            },
+            v(0.0, 0.5, 0.0),
+            Turn::IDENTITY,
+        )
+        .expect("block"),
+        metre_crate(v(0.0, 1.5, 0.0)),
+        metre_crate(v(5.0, 0.5, 0.0)),
+    ];
+    // One that rests on nothing, so that its going ends no contact.
+    bodies.push(metre_crate(v(-5.0, 4.0, 0.0)));
+    bodies[3].gravity_scale = N::ZERO;
+    let mut world = World::new(bodies);
+    let mut run = BodyStep::new();
+    world.fall_asleep(&mut run, over(&level, &ids));
+    assert_eq!(world.asleep(), [2, 3, 4]);
+
+    let floating = world.bodies.remove(3);
+    let kept = world.bodies.remove(1);
+    world.step(&mut run, &settings, over(&level, &ids));
+    world.bodies.remove(0);
+    world.step(&mut run, &settings, over(&level, &ids));
+    world.bodies.extend([kept, floating]);
+    let stats = world.step(&mut run, &settings, over(&level, &ids));
+    assert_eq!((stats.woke, stats.asleep), (2, 1));
+    for _ in 0..60 {
+        world.step(&mut run, &settings, over(&level, &ids));
+    }
+    let height = world.body(2).position.y;
+    assert!(height < n(0.51), "the crate fell, to {height:?}");
+}
+
+/// Without identities the step cannot tell which piece went, so it wakes everything.
+#[test]
+fn a_change_in_the_number_of_unnamed_pieces_wakes_every_sleeper() {
+    let mut builder = PieceBuilder::default();
+    let pieces = [-10.0, 0.0, 10.0].map(|x| slab(&mut builder, x, 4.0));
+    let all = FixedLevel::assemble(&pieces);
+    let mut world = World::new(vec![
+        metre_crate(v(-10.0, 0.5, 0.0)),
+        metre_crate(v(10.0, 0.5, 0.0)),
+    ]);
+    let mut run = BodyStep::new();
+    world.fall_asleep(&mut run, unnamed(&all));
+    let stats = world.step(&mut run, &Settings::default(), unnamed(&all));
+    assert_eq!((stats.woke, stats.asleep), (0, 2));
+
+    let fewer = FixedLevel::assemble(&pieces[1..]);
+    let stats = world.step(&mut run, &Settings::default(), unnamed(&fewer));
+    assert_eq!((stats.woke, stats.awake), (2, 2));
+    for _ in 0..60 {
+        world.step(&mut run, &Settings::default(), unnamed(&fewer));
+    }
+    assert!(world.body(1).position.y < n(-1.0), "the first crate fell");
+    let height = world.body(2).position.y;
+    assert!(height > n(0.49), "the other stands, at {height:?}");
+}
+
 #[test]
 fn a_moving_lift_keeps_its_load_awake_until_it_stops() {
     let (level, ids) = (box_floor(), [FLOOR]);
@@ -723,7 +845,7 @@ fn one_fast_body_widens_only_its_own_search() {
 }
 
 #[test]
-fn bad_sleep_settings_and_saved_sleep_are_refused() {
+fn bad_settings_piece_identities_and_saved_sleep_are_refused() {
     let good = Settings::default();
     let bad = [
         Settings {
@@ -745,14 +867,29 @@ fn bad_sleep_settings_and_saved_sleep_are_refused() {
     }
 
     let mut world = World::new(vec![metre_crate(v(0.0, 0.5, 0.0))]);
+    let mut builder = PieceBuilder::default();
+    let halves = [-15.0, 15.0].map(|x| slab(&mut builder, x, 15.0));
+    let repeated = BodyStep::new().step_with_level(
+        0,
+        &Settings::default(),
+        &mut world.bodies,
+        Some(over(&FixedLevel::assemble(&halves), &[FLOOR, FLOOR])),
+        &mut Contacts::new(),
+        &mut Vec::new(),
+    );
+    assert_eq!(repeated, Err(StepError::Settings), "one identity twice");
+
     let (level, ids) = (box_floor(), [FLOOR]);
     world.fall_asleep(&mut BodyStep::new(), over(&level, &ids));
     let good = to_bytes(|digest| world.bodies[0].body.encode(digest));
     let decodes =
         |bytes: &[u8]| Body::decode(&mut StateReader::new(bytes, 1 << 16).expect("reader")).is_ok();
     assert!(decodes(&good));
-    // The sleep mark, and whether the body has been still, are the last two bytes.
-    for (at, value) in [(good.len() - 2, 3), (good.len() - 1, 1)] {
+    // The kind comes first, since only a dynamic body sleeps. The marks stand before the force and
+    // the torque, and whether the body has been still comes last.
+    let (kind, marks, still) = (0, good.len() - 26, good.len() - 1);
+    assert_eq!(good[marks], 4, "only the mark of sleep");
+    for (at, value) in [(kind, 0), (marks, 4 + 8), (still, 1)] {
         let mut broken = good.clone();
         broken[at] = value;
         assert!(!decodes(&broken), "byte {at} as {value}");

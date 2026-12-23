@@ -39,13 +39,14 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 | The look | The standard look, lamps, and a sky that can be hazy, dusk or night | A yard, a street and a room built from SDK calls pass a look review on both targets |
 | Models | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
 | Bodies | `Body3d`: stacks that rest, get hit and wake | The template's crates fall over the same way in a replay |
-| Characters | Skinned models, gaits and held things | A walking person in the template, driven by the same move |
-| World | Clouds, water, weather and streamed ground as SDK calls | `examples/starter` and one engine scene are ported and lose their engine code |
+| Characters | Skinned models, gaits and held things ([design](next/people.md)) | A walking person in the template, driven by the same move |
+| World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
 
 A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
 today, then builds without its patches.
 
-Files: `crates/thrum/src/`, `tools/thrum-cli/templates/`, `docs/sdk/`.
+Files: `crates/thrum/src/`, `tools/thrum-cli/templates/`, `docs/sdk/`. A design in `docs/plans/next/` is settled and not
+built. Its first part is the book page, which moves to `docs/sdk/` as its slices land, and then the design goes.
 
 ### 2. See every change in under a second
 
@@ -123,11 +124,11 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 In rough order, each when the item before it needs it or a builder is free.
 
-- **Game feel in 3D:** first-person look, a held model with its own field of view, recoil, a lens stage, distance and echo
-  in sound. River Gun wrote all of these by hand.
+- **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens,
+  distance and echo in sound. River Gun wrote all of these by hand.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
-- **Rules off the frame thread**, so a heavy tick never drops a picture.
+- **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
 - **Layered terrain and streamed worlds** for places larger than one valley.
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.

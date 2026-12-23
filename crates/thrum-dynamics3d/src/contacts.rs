@@ -5,7 +5,10 @@ use thrum_core::{
 };
 use thrum_sim3d::Vector3;
 
-use crate::body::{decode_vector, encode_vector, vec_is_finite};
+use crate::{
+    Body, BodyEntry, BodyKind,
+    body::{decode_vector, encode_vector, vec_is_finite},
+};
 
 /// One contact point a manifold keeps between ticks: which features touch and the impulses
 /// the solver left on it, which warm-start the next tick's solve.
@@ -200,15 +203,19 @@ pub fn event_id(tick: u64, a: StableId, partner: ContactPartner, kind: ContactEv
     digest.finish()
 }
 
-/// Every retained contact manifold and active sensor overlap, in canonical identity order.
+/// Every retained contact manifold and active sensor overlap, in canonical identity order, and
+/// what the last step left at rest.
 ///
-/// This is world state: the next tick's warm-starts and event transitions depend on it.
+/// This is world state: the next tick's warm-starts, event transitions and sleepers depend on it.
 /// Keep it in the game's authority resources so the world digest, the undo journal and a
 /// baseline cover it.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Contacts {
     pub(crate) entries: Vec<ContactEntry>,
     pub(crate) sensors: Vec<SensorOverlap>,
+    /// Each sleeping, static and kinematic body as the last step left it, in identity order. A
+    /// body that differs from its entry here, or has none, was changed, replaced or put in since.
+    pub(crate) left: Vec<BodyEntry>,
     /// What the sleeping bodies settled in. None while nothing sleeps.
     pub(crate) surroundings: Option<Surroundings>,
 }
@@ -220,8 +227,31 @@ pub(crate) struct Surroundings {
     pub(crate) friction: N,
     pub(crate) restitution: N,
     pub(crate) layers: u64,
-    /// The level's piece identities in ascending order.
-    pub(crate) pieces: Vec<u64>,
+    pub(crate) pieces: Pieces,
+}
+
+/// What a level's caller says of which pieces it has.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Pieces {
+    /// How many there are. Which is which is not known once the number changes.
+    Counted(u64),
+    /// Their identities in ascending order.
+    Named(Vec<u64>),
+}
+
+impl Default for Pieces {
+    fn default() -> Self {
+        Self::Counted(0)
+    }
+}
+
+impl Pieces {
+    pub(crate) fn has(&self, piece: u64) -> bool {
+        match self {
+            Self::Counted(count) => piece < *count,
+            Self::Named(ids) => ids.binary_search(&piece).is_ok(),
+        }
+    }
 }
 
 impl StateEncode for Surroundings {
@@ -230,10 +260,13 @@ impl StateEncode for Surroundings {
         self.friction.encode(digest);
         self.restitution.encode(digest);
         self.layers.encode(digest);
-        u64::try_from(self.pieces.len())
-            .expect("piece count fits")
-            .encode(digest);
-        for piece in &self.pieces {
+        let (named, count) = match &self.pieces {
+            Pieces::Counted(count) => (None, *count),
+            Pieces::Named(ids) => (Some(ids), ids.len() as u64),
+        };
+        named.is_some().encode(digest);
+        count.encode(digest);
+        for piece in named.into_iter().flatten() {
             piece.encode(digest);
         }
     }
@@ -246,22 +279,29 @@ impl StateDecode for Surroundings {
             friction: N::decode(reader)?,
             restitution: N::decode(reader)?,
             layers: u64::decode(reader)?,
-            pieces: Vec::new(),
+            pieces: Pieces::default(),
         };
-        let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
-        reader.charge_allocation(
-            count
-                .checked_mul(size_of::<u64>())
-                .ok_or(StateDecodeError::Limit)?,
-        )?;
-        now.pieces.reserve_exact(count);
-        for _ in 0..count {
-            let piece = u64::decode(reader)?;
-            if now.pieces.last().is_some_and(|&last| last > piece) {
-                return Err(StateDecodeError::Invalid);
+        let named = bool::decode(reader)?;
+        let count = u64::decode(reader)?;
+        now.pieces = if named {
+            let count = usize::try_from(count).map_err(|_| StateDecodeError::Invalid)?;
+            reader.charge_allocation(
+                count
+                    .checked_mul(size_of::<u64>())
+                    .ok_or(StateDecodeError::Limit)?,
+            )?;
+            let mut ids = Vec::with_capacity(count);
+            for _ in 0..count {
+                let piece = u64::decode(reader)?;
+                if ids.last().is_some_and(|&last| last >= piece) {
+                    return Err(StateDecodeError::Invalid);
+                }
+                ids.push(piece);
             }
-            now.pieces.push(piece);
-        }
+            Pieces::Named(ids)
+        } else {
+            Pieces::Counted(count)
+        };
         if now.is_finite() {
             Ok(now)
         } else {
@@ -356,6 +396,13 @@ impl StateEncode for Contacts {
         for sensor in &self.sensors {
             sensor.a.0.encode(digest);
             sensor.b.0.encode(digest);
+        }
+        u64::try_from(self.left.len())
+            .expect("body count fits")
+            .encode(digest);
+        for entry in &self.left {
+            entry.id.0.encode(digest);
+            entry.body.encode(digest);
         }
         self.surroundings.is_some().encode(digest);
         if let Some(surroundings) = &self.surroundings {
@@ -455,12 +502,25 @@ impl StateDecode for Contacts {
             prev_sensor = Some(overlap);
             sensors.push(overlap);
         }
+        let left_count =
+            usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+        let mut left: Vec<BodyEntry> = Vec::with_capacity(left_count.min(1024));
+        for _ in 0..left_count {
+            let id = StableId(u128::decode(reader)?);
+            let body = Body::decode(reader)?;
+            let awake = body.kind() == BodyKind::Dynamic && !body.is_asleep();
+            if awake || left.last().is_some_and(|prior| prior.id >= id) {
+                return Err(StateDecodeError::Invalid);
+            }
+            left.push(BodyEntry { id, body });
+        }
         let surroundings = bool::decode(reader)?
             .then(|| Surroundings::decode(reader))
             .transpose()?;
         Ok(Self {
             entries,
             sensors,
+            left,
             surroundings,
         })
     }

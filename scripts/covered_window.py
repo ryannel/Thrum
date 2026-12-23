@@ -1,7 +1,7 @@
 """WP18: whether a game window behind the owner's windows presents and measures as a leased one does.
 
 The figures a measured game gives and the design's rule over them
-(docs/plans/PLATFORM-RUNTIME-MAC/DESIGN.md, "Whether the shared display is needed"). The arm that takes
+(docs/plans/PLATFORM-RUNTIME-MAC/DESIGN.md, "Why there is a shared virtual display"). The arm that takes
 the measurement is `check_background_windows.py covered`; this module is shared by it and its test.
 """
 
