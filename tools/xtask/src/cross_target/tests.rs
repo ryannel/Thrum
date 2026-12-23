@@ -14,6 +14,7 @@ fn snapshot(dir: &Path) -> Vec<(String, String, u32, SystemTime)> {
         "x86_64-linux-gnu-g++",
         "ml64.exe",
         "libcxx/__config_site",
+        "rustc-cache",
     ] {
         let path = dir.join(name);
         let metadata = fs::symlink_metadata(&path).unwrap();
@@ -62,7 +63,7 @@ impl Drop for Scratch {
 fn windows_type_check_shims_are_identical_across_preparations() {
     let scratch = Scratch::new("shims-identical");
     let dir = scratch.0.clone();
-    assert_eq!(prepare(&dir, SDK_CONFIG_SITE).unwrap(), 6);
+    assert_eq!(prepare(&dir, SDK_CONFIG_SITE).unwrap(), 7);
     let first = snapshot(&dir);
     // A coarse file-system clock would hide a rewrite; wait past it.
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -142,4 +143,26 @@ fn windows_type_check_environment_names_only_the_stable_folder_and_sdk() {
     assert_eq!(vars.len(), 7);
     assert!(shim_dir().ends_with("thrum-cross-target-shims"));
     assert!(!shim_dir().starts_with(env::current_dir().unwrap()));
+}
+
+#[test]
+fn a_compiler_cache_runs_rustc_and_never_the_stand_in_c_compiler() {
+    let scratch = Scratch::new("shims-cache");
+    let dir = scratch.0.clone();
+    prepare(&dir, SDK_CONFIG_SITE).unwrap();
+    let vars = wrapper_environment(&dir, Some("/bin/echo".into()));
+    // `cc` wraps the C compiler when the Rust wrapper's name is a cache it knows.
+    let (_, wrapper) = vars
+        .iter()
+        .find(|(name, _)| *name == "RUSTC_WRAPPER")
+        .unwrap();
+    assert_eq!(Path::new(wrapper), dir.join("rustc-cache"));
+    let output = Command::new(wrapper)
+        .args(["rustc", "--crate-name", "two words"])
+        .envs(vars.iter().map(|(name, value)| (*name, value)))
+        .output()
+        .unwrap();
+    assert_eq!(output.stdout, b"rustc --crate-name two words\n");
+    assert!(wrapper_environment(&dir, None).is_empty());
+    assert!(wrapper_environment(&dir, Some(OsString::new())).is_empty());
 }
