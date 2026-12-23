@@ -58,20 +58,24 @@ def take(name, wait):
 
     path = directory() / f"{name}.lock"
     path.parent.mkdir(parents=True, exist_ok=True)
-    handle = path.open("a+")
     deadline, told = time.monotonic() + wait, False
-    while True:
-        try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            break
-        except BlockingIOError:
-            if time.monotonic() >= deadline:
-                handle.close()
-                return None
-            if not told:
-                told = True
-                print(f"waiting up to {wait:.0f} s for {name}: {path.read_text().strip()}", file=sys.stderr, flush=True)
-            time.sleep(min(0.25, wait))
+    handle = path.open("a+")
+    # Whoever is next holds a second lock while it waits, so a run that asks again at once comes after it.
+    with path.with_suffix(".next").open("a+") as following:
+        for wanted in (following, handle):
+            while True:
+                try:
+                    fcntl.flock(wanted, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        handle.close()
+                        return None
+                    if not told:
+                        told = True
+                        print(f"waiting up to {wait:.0f} s for {name}: {path.read_text().strip()}",
+                              file=sys.stderr, flush=True)
+                    time.sleep(min(0.25, wait))
     # Whoever waits next reads who holds it.
     handle.truncate(0)
     handle.write(f"held by process {os.getpid()} in {os.getcwd()}\n")

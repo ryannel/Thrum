@@ -57,33 +57,38 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
-    let mut file = File::options()
-        .read(true)
-        .append(true)
-        .create(true)
-        .open(path)?;
+    let open = |path: &Path| {
+        let mut options = File::options();
+        options.read(true).append(true).create(true).open(path)
+    };
+    // Whoever is next holds a second lock while it waits. A run that gives the GPU back and asks
+    // again at once, as the long tests do between two entries, then comes after it.
+    let next = open(&path.with_extension("next"))?;
+    let mut file = open(path)?;
     let started = Instant::now();
     let mut told = false;
-    loop {
-        match file.try_lock() {
-            Ok(()) => break,
-            Err(TryLockError::WouldBlock) => {}
-            Err(TryLockError::Error(error)) => return Err(error.into()),
+    for wanted in [&next, &file] {
+        loop {
+            match wanted.try_lock() {
+                Ok(()) => break,
+                Err(TryLockError::WouldBlock) => {}
+                Err(TryLockError::Error(error)) => return Err(error.into()),
+            }
+            if started.elapsed() >= wait {
+                return Ok(None);
+            }
+            if !told {
+                told = true;
+                let holder = std::fs::read_to_string(path).unwrap_or_default();
+                writeln!(
+                    io::stdout().lock(),
+                    "waiting up to {} s for the GPU: {}",
+                    wait.as_secs(),
+                    holder.trim()
+                )?;
+            }
+            thread::sleep(Duration::from_millis(250).min(wait));
         }
-        if started.elapsed() >= wait {
-            return Ok(None);
-        }
-        if !told {
-            told = true;
-            let holder = std::fs::read_to_string(path).unwrap_or_default();
-            writeln!(
-                io::stdout().lock(),
-                "waiting up to {} s for the GPU: {}",
-                wait.as_secs(),
-                holder.trim()
-            )?;
-        }
-        thread::sleep(Duration::from_millis(250).min(wait));
     }
     // Whoever waits next reads who holds it.
     file.set_len(0)?;
@@ -170,6 +175,27 @@ mod tests {
         );
         drop(first);
         assert!(lock(&path, Duration::ZERO).unwrap().is_some());
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn a_run_that_asks_again_at_once_comes_after_the_one_that_waits() {
+        let folder = env::temp_dir().join(format!("thrum-gpu-turn-{}", std::process::id()));
+        let path = folder.join("gpu.lock");
+        let first = lock(&path, Duration::ZERO).unwrap().unwrap();
+        let waiting = thread::spawn({
+            let path = path.clone();
+            move || lock(&path, Duration::from_secs(30)).unwrap().unwrap()
+        });
+        // It is next once it holds the second lock.
+        let next = File::open(path.with_extension("next")).unwrap();
+        while next.try_lock().is_ok() {
+            next.unlock().unwrap();
+            thread::sleep(Duration::from_millis(1));
+        }
+        drop(first);
+        assert!(lock(&path, Duration::ZERO).unwrap().is_none());
+        drop(waiting.join().unwrap());
         std::fs::remove_dir_all(folder).unwrap();
     }
 

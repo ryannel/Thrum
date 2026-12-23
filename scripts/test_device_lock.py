@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import device_lock
 
@@ -33,6 +34,16 @@ class DeviceLock(unittest.TestCase):
         self.assertEqual((shown.returncode, shown.stdout), (3, "gpu,simulator\n"))
         holder = (Path(self.env["THRUM_LOCK_DIR"]) / "gpu.lock").read_text()
         self.assertIn("held by process", holder)
+
+    def test_a_run_that_asks_again_at_once_comes_after_the_one_that_waits(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            first = device_lock.take("gpu", 0)
+            waiting = subprocess.Popen(device_lock.wrap("gpu", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
+            self.assertIn("waiting up to 30 s for gpu", waiting.stderr.readline())
+            first.close()
+            self.assertIsNone(device_lock.take("gpu", 0))
+            self.assertEqual(waiting.wait(), 0)
+            waiting.stderr.close()
 
     def test_waits_read_as_seconds_minutes_or_hours(self):
         self.assertEqual([device_lock.seconds(text) for text in ("90", "10s", "5m", "1h")], [90, 10, 300, 3600])
