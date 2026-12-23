@@ -109,3 +109,52 @@ fn a_dispersing_puff_spreads_its_fading_coverage_over_the_growing_area() {
     same(&expanded,&reference.draw(31),"keep the remaining coverage during expansion");
 }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn a_longer_shutter_spreads_the_same_drop_over_a_longer_trail() {
+    use super::fixture::Fixture;
+    use glam::Vec3;
+    use thrum_particles::{Emitter,Particles,Source,Spread};
+    use thrum_render::extract::SourceTick;
+    struct Flash;
+    impl Source for Flash {
+        fn births(&self,tick:SourceTick,out:&mut Emitter<'_>){
+            if tick.tick==1 {
+                let mut b=super::launch(1);
+                b.position=Vec3::new(0.,1.5,0.);
+                b.velocity=Vec3::X*12.;
+                assert!(out.post(b));
+            }
+        }
+    }
+    let Some(gpu)=thrum_test_support::gpu("drop shutter",Some(wgpu::Backend::Metal)) else {return;};
+    let coverage=|stretch| {
+        let mut f=Fixture::portable(&gpu);
+        let mut kind=super::kind(1);
+        kind.gravity=Spread::fixed(0.);
+        kind.appearance.radius=[0.20;2];
+        kind.appearance.opacity=[0.65;2];
+        kind.appearance.stretch=stretch;
+        f.attach(Particles::new(&[kind],Flash).unwrap(),None);
+        let empty=f.draw(0);
+        let shot=f.draw(1);
+        let mut total=0u32;
+        let mut peak=0u8;
+        let mut pixels=0;
+        for (a,b) in empty.as_chunks::<4>().0.iter().zip(shot.as_chunks::<4>().0) {
+            let contrast=(0..3).map(|i|a[i].abs_diff(b[i])).max().unwrap();
+            total+=u32::from(contrast);
+            peak=peak.max(contrast);
+            pixels+=u32::from(contrast>0);
+        }
+        (total,peak,pixels)
+    };
+    // Sweep three diameters. Integrated contrast should stay close
+    // even after display mapping, with a much fainter centre.
+    let still=coverage(0.);
+    let trail=coverage(0.1);
+    assert!(still.0>0 && trail.2>still.2*2,"{still:?} vs {trail:?}");
+    assert!(trail.0*2>still.0 && trail.0*2<still.0*3,"{still:?} vs {trail:?}");
+    assert!(u16::from(trail.1)*2<u16::from(still.1),"{still:?} vs {trail:?}");
+}
+}

@@ -45,7 +45,8 @@ pub struct Appearance {
     pub opacity: [f32; 2],
     /// Fraction of the radius fading to the edge, in (0, 1].
     pub softness: f32,
-    /// Seconds of motion represented by the long axis.
+    /// Seconds of motion represented by the long axis. Coverage is
+    /// spread along the trail, preserving the projected area of the drop.
     pub stretch: f32,
     /// Share of scattered light in the forward lobe, in the range zero to one.
     pub forward: f32,

@@ -119,7 +119,10 @@ fn flight(kind: Kind, b: Batch, seed: u32, age: f32) -> Lit {
     // Keep the integrated coverage of subpixel spray as the camera recedes.
     let width = max(projected, 0.8);
     let length_px = length(trail);
-    let energy = projected * (projected + length_px) / (width * (width + length_px));
+    // Average the same drop over the shutter. Both stretching along
+    // the trail and widening a subpixel disc redistribute its original
+    // projected area. Speed alone must not brighten the spray.
+    let energy = projected * projected / (width * (width + length_px));
     let direction = select(vec2f(0.0,1.0), trail / max(length_px,1e-5), length_px > 1e-5);
     let axis = direction * (width + length_px);
     if any((abs(xy)-1.0) * screen > abs(axis) + width) { return Lit(); }

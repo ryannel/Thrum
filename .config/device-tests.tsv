@@ -4639,6 +4639,7 @@ thrum-particles::it	births::the_draw_uses_both_halves_of_each_key_and_the_partic
 thrum-particles::it	gpu_absent::a_shadowed_scene_without_a_kind_adds_no_work_or_visible_change	device	workspace	crates/thrum-particles/tests/gpu_absent.rs
 thrum-particles::it	gpu_candidate::a_traced_attempt_and_its_maps_retry_preserve_the_submitted_spray	device	workspace	crates/thrum-particles/tests/gpu_candidate.rs
 thrum-particles::it	gpu_time::a_dispersing_puff_spreads_its_fading_coverage_over_the_growing_area	device	workspace	crates/thrum-particles/tests/gpu_time.rs
+thrum-particles::it	gpu_time::a_longer_shutter_spreads_the_same_drop_over_a_longer_trail	device	workspace	crates/thrum-particles/tests/gpu_time.rs
 thrum-particles::it	gpu_time::a_new_device_has_both_pipelines_before_its_first_empty_frame	device	workspace	crates/thrum-particles/tests/gpu_time.rs
 thrum-particles::it	gpu_time::submitted_births_repeat_across_a_hold_and_survive_discard_and_capture	device	workspace	crates/thrum-particles/tests/gpu_time.rs
 thrum-particles::it	motion::display_lead_survives_long_runs_and_detached_captures_take_the_endpoint	cpu	workspace	crates/thrum-particles/tests/motion.rs
