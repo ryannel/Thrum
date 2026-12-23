@@ -73,7 +73,8 @@ are ignored, so a program may still print.
 | `{"draw":0}` | Draws that frame and waits until the GPU has finished with it | `{"finished":{"frame":0,"pose":[1.0,2.0,3.0],"output":[2560,1440],"drawn":[1280,720],"gpu_ms":8.4,"cpu_ms":2.1,"draw_calls":{"main":120}}}` |
 | `"stop"` | Exits with status 0 | none |
 
-- Frames come in rising order from zero to `frames` − 1. Each launch draws the whole walk once.
+- Frames come in rising order from zero to `frames` − 1. Each launch draws the whole walk once, unless the plan sets
+  `"shares": 2`. Then each launch draws every second frame and the next draws the rest.
 - Everything on the walk follows from the frame number. Never read the wall clock, or the two programs draw different worlds.
 - `gpu_ms` is the whole frame's time by the GPU's own timestamps, from the first pass to the end of the output. Report
   every frame, however slow.

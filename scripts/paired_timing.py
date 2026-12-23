@@ -191,11 +191,11 @@ def run_pairs(driver, plan, folder, locked=False):
     return json.loads((folder / 'report.json').read_text())
 
 
-def make_plan(versions, walk, args, seconds):
+def make_plan(versions, walk, args, seconds, shares=1):
     """The first two versions, and any others that the first is also held against."""
     return {'versions': versions[:2], 'others': versions[2:],
             'walk': {'walk': walk, 'output': args.output, 'scale_percent': args.scale, 'sun_hour': args.sun_hour},
-            'resolve_ms': args.resolve, 'seconds': seconds}
+            'resolve_ms': args.resolve, 'seconds': seconds, 'shares': shares}
 
 
 def driver_program(keep):
@@ -393,7 +393,8 @@ def prove(args):
             folder = work / f'{walk}-{recipe}-{run.replace(" ", "-")}-{attempt}'
             versions = [launcher(names[id(version)], version, walk, recipe, {}, folder)
                         for version in (first, *(seconds[kind] for kind in kinds))]
-            run_pairs(driver, make_plan(versions, walk, args, args.seconds), folder)
+            # Two launches share out the forest's 251 frames, so that the whole proof fits its limit.
+            run_pairs(driver, make_plan(versions, walk, args, args.seconds, 2 if walk == 'forest' else 1), folder)
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
                 row = summary(json.loads((own / 'report.json').read_text()))

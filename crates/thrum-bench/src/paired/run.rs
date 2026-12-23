@@ -26,6 +26,11 @@ pub struct Plan {
     pub others: Vec<Launcher>,
     /// The walk both draw.
     pub walk: Prepare,
+    /// Launches that share out the walk's frames between them: with two, each launch draws every
+    /// second frame and the next draws the rest, so two short launches cover what one long one
+    /// would. One draws the whole walk in every launch.
+    #[serde(default = "whole_walk")]
+    pub shares: u32,
     /// The run stops once it can resolve this gap, in milliseconds.
     pub resolve_ms: f64,
     /// The run starts no launch it does not expect to finish within this many seconds.
@@ -36,6 +41,10 @@ pub struct Plan {
     /// Longest wait for one frame, in seconds.
     #[serde(default = "frame_patience")]
     pub frame_patience: f64,
+}
+
+fn whole_walk() -> u32 {
+    1
 }
 
 fn frame_patience() -> f64 {
@@ -189,13 +198,15 @@ pub fn time(plan: &Plan, folder: &Path) -> Result<Vec<Record>, RunError> {
         let used = start.elapsed().as_secs_f64();
         longest_round = longest_round.max(used - begun);
         round += 1;
-        if round < FEWEST_ROUNDS {
+        // A run ends only when every frame has been drawn as often as every other.
+        let shares = plan.shares.max(1) as usize;
+        if round < FEWEST_ROUNDS || round % shares != 0 {
             continue;
         }
         let copy = turns(plan, &runs[0].1, true);
         let stopped = if copy.gap()?.interval.reach() <= plan.resolve_ms {
             Stopped::Resolved
-        } else if used + longest_round > plan.seconds {
+        } else if used + longest_round * f64::from(plan.shares.max(1)) > plan.seconds {
             Stopped::OutOfTime
         } else {
             continue;
@@ -282,8 +293,13 @@ fn launch(
     second.set_patience(patience);
     let mut players = [first, second];
     let mut drawn = Launch::default();
-    for frame in 0..about[0].frames {
-        let lead = (leads + frame as usize) % 2;
+    let shares = plan.shares.max(1);
+    let share = (0..shares).cycle().nth(round).unwrap_or(0);
+    for (turn, frame) in (share..about[0].frames)
+        .step_by(shares as usize)
+        .enumerate()
+    {
+        let lead = (leads + turn) % 2;
         // One program at a time: the second is asked only after the first has said that the GPU
         // finished with its frame.
         for side in [lead, 1 - lead] {

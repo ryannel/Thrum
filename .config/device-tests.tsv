@@ -4639,6 +4639,7 @@ thrum-bench::it	paired_exchange::a_program_that_stops_answering_ends_the_run_by_
 thrum-bench::it	paired_exchange::a_program_that_uses_this_crate_answers_the_documented_messages	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
 thrum-bench::it	paired_exchange::a_run_that_cannot_tell_says_what_it_could_resolve	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
 thrum-bench::it	paired_exchange::further_versions_share_the_copys_launches	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
+thrum-bench::it	paired_exchange::launches_that_share_the_walk_draw_every_frame_between_them	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
 thrum-bench::it	paired_exchange::two_programs_take_turns_and_the_report_holds_what_the_design_lists	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
 thrum-bench::it	paired_exchange::versions_that_draw_different_walks_or_sizes_are_refused	cpu	workspace	crates/thrum-bench/tests/paired_exchange.rs
 thrum-bench::it	record::completed_rows_and_failed_attempt_rejections	cpu	workspace	crates/thrum-bench/tests/record.rs

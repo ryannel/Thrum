@@ -19,7 +19,7 @@ use water_scene::shore::valley::{Arm, Reach};
 
 const FRAMES: u32 = 191;
 /// Frames held on the first pose so that history, waves and exposure have settled.
-const SETTLING_FRAMES: u32 = 32;
+const SETTLING_FRAMES: u32 = 12;
 const FRAME_TIME: Duration = Duration::from_nanos(16_666_667);
 
 struct Walk {

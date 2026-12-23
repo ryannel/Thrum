@@ -86,6 +86,7 @@ fn plan(versions: [Launcher; 2]) -> Plan {
             scale_percent: 50,
             sun_hour: Some(9.5),
         },
+        shares: 1,
         resolve_ms: 0.5,
         seconds: 1.0,
         prepare_patience: 20.0,
@@ -310,4 +311,25 @@ fn further_versions_share_the_copys_launches() {
     // Three kinds of launch, twice each: the copy ran once for both.
     let turns = fs::read_to_string(folder.0.join("turns")).expect("turns");
     assert_eq!(turns.lines().count(), 6 * 2 * 40 * 2);
+}
+
+#[test]
+fn launches_that_share_the_walk_draw_every_frame_between_them() {
+    let folder = Folder::new("shares");
+    let mut plan = plan([
+        version(&folder, "main", 20, &[]),
+        version(&folder, "mine", 17, &[]),
+    ]);
+    plan.shares = 2;
+    let records = time(&plan, &folder.0).expect("a finished run");
+    let drawn: Vec<Vec<u32>> = records[0]
+        .launches
+        .iter()
+        .filter(|launch| !launch.copy)
+        .map(|launch| launch.launch.frames[1].iter().map(|f| f.frame).collect())
+        .collect();
+    let every_second = |from| (from..40).step_by(2).collect::<Vec<u32>>();
+    assert_eq!(drawn, [every_second(0), every_second(1)]);
+    assert_eq!(records[0].finding.gap.pairs, 40);
+    assert_eq!(records[0].finding.answer, Answer::Faster);
 }

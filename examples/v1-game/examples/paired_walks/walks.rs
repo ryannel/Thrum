@@ -10,7 +10,7 @@ use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, mid_tick, run_tick
 use v1_game::paired_timing::{self, Walk};
 
 /// Frames drawn before the walk so that history and exposure have settled.
-const SETTLING_FRAMES: u64 = 30;
+const SETTLING_FRAMES: u64 = 12;
 
 #[derive(Default)]
 struct Game(Option<(Stage, paired_timing::Prepared)>);
