@@ -34,12 +34,8 @@
         "scripts/apple_tile_m2.py",
         "scripts/compare_v1_pixels.py"
       ],
-      "refresh": {
-        "anchor": "ruling-on-the-filtered-sun-shadow",
-        "module": "APPLE-TILE",
-        "milestone": "WP21"
-      },
-      "pin": "c1c82b235399ff4497b032fe7493e57a0b84351be73f56e9d80ee36dedd5c8b1"
+      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
+      "pin": "b469388d4972872c1b78553ebe1088d6e7f6e07e5a03cdfaaa560f4052360df7"
     },
     {
       "id": "chrome-day-sdr",
@@ -54,12 +50,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {
-        "anchor": "ruling-on-the-filtered-sun-shadow",
-        "module": "APPLE-TILE",
-        "milestone": "WP21"
-      },
-      "pin": "5059e392d329dda8f9d79c6ad56078db2fd84a2a909095adc38954c9e0b42be1"
+      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
+      "pin": "7cbdde93f98fee2bf40eede051aa37d433ad765b7835ca45360f577daf6bbac3"
     },
     {
       "id": "chrome-day-scene-linear",
@@ -74,12 +66,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {
-        "anchor": "ruling-on-the-filtered-sun-shadow",
-        "module": "APPLE-TILE",
-        "milestone": "WP21"
-      },
-      "pin": "017e7a12861091e4fcfd6d1bf50b01e863da641e7c43ff183f57795df9335d63"
+      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
+      "pin": "ff13efcd5b34fc51ab64fd1257d30873c5e907b7bce189a77b4f04c255893508"
     },
     {
       "id": "chrome-night-sdr",
@@ -94,12 +82,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {
-        "anchor": "ruling-on-the-shared-receiver-light",
-        "module": "APPLE-TILE",
-        "milestone": "WP19"
-      },
-      "pin": "bf8771f06cc0dac7a8bf621c99b0ba3455b8d3dcfc18b9b118c21cc648d6366d"
+      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
+      "pin": "cf33d9dccca7ead4b6a2054c038d9701a24bf08b9f282fe023993427f7e1d3e6"
     },
     {
       "id": "chrome-night-scene-linear",
@@ -114,12 +98,8 @@
         "scripts/exact_baselines.py",
         "scripts/apple_tile_m1_compare_browser.py"
       ],
-      "refresh": {
-        "anchor": "ruling-on-the-shared-receiver-light",
-        "module": "APPLE-TILE",
-        "milestone": "WP19"
-      },
-      "pin": "deec2261d8c2adffb7bbd86792df374d2dacc7b92731116af2af1d859b7dd448"
+      "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
+      "pin": "2209758a25a8be414052bbc17b89b50540ff35b13e4e8def095ab22f2e0b7e93"
     }
   ],
   "retired": []
