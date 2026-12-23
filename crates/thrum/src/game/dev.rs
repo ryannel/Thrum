@@ -419,7 +419,7 @@ impl TestGame {
             }
             // Sample idle when a context goes away, even without physical
             // device polling. Keys and axes need a release to re-arm.
-            if hold.epoch.is_some() && !hold.eligible(screen) {
+            if hold.epoch.is_some() && !hold.eligible(screen) && !hold.action.edit.holds_still() {
                 self.sampler
                     .neutralize_dev_control(hold, None)
                     .expect("validated dev action");
@@ -437,18 +437,18 @@ impl TestGame {
         for index in (0..link.actions.len()).rev() {
             if link.actions[index].action.ticks == Some(0) {
                 let hold = link.actions.swap_remove(index);
-                if hold.eligible(screen) {
+                if hold.eligible(screen) || hold.action.edit.holds_still() {
                     self.sampler.neutralize_dev_control(&hold, sampled)?;
                 }
             }
         }
         for hold in &mut link.actions {
-            if matches!(hold.action.edit, ActionEdit::Heading { .. }) {
+            if hold.action.edit.places_look() {
                 // Like the captured mouse, retain the last angle but only
                 // offer it when the screen can sample this context again.
                 hold.epoch = screen.binding_epoch(hold.context);
             }
-            if hold.eligible(screen) {
+            if hold.eligible(screen) || hold.action.edit.holds_still() {
                 self.sampler.dev_control(hold.player, &hold.action, None)?;
             }
         }
@@ -463,7 +463,7 @@ impl TestGame {
             if matches!(pending.action.edit, ActionEdit::Release) {
                 if let Some(index) = previous {
                     let hold = link.actions.swap_remove(index);
-                    if hold.eligible(screen) {
+                    if hold.eligible(screen) || hold.action.edit.holds_still() {
                         self.sampler.neutralize_dev_control(&hold, sampled)?;
                     }
                 } else if eligible {
@@ -497,7 +497,7 @@ impl TestGame {
                         .dev_control(pending.player, &pending.action, None)?;
                     pending.action.edit = ActionEdit::Hold { edge: false };
                 }
-                ActionEdit::Heading { .. } => {
+                ActionEdit::Heading { .. } | ActionEdit::Aim { .. } => {
                     if pending.epoch.is_none() {
                         continue;
                     }
@@ -546,6 +546,27 @@ impl TestGame {
             link.actions.push(pending);
         }
         Ok(())
+    }
+
+    /// Where a linked tool steered a player's look, if it did.
+    pub(super) fn linked_look(
+        &self,
+        player: crate::Player,
+        look: &crate::frame::aim::LiveLook,
+    ) -> Option<crate::Aim> {
+        let link = self.dev_link.as_ref()?;
+        link.actions
+            .iter()
+            .filter(|hold| {
+                hold.player == player
+                    && (hold.eligible(&self.screen.input) || hold.action.edit.holds_still())
+            })
+            .find(|hold| hold.action.map == look.map && hold.action.field == look.field)
+            .and_then(|hold| match hold.action.edit {
+                ActionEdit::Heading { angle } => crate::Heading::of(angle).as_aim(),
+                ActionEdit::Aim { aim } => Some(aim),
+                _ => None,
+            })
     }
 
     pub(super) fn count_dev_action_tick(&mut self) {
@@ -1325,7 +1346,8 @@ impl TestGame {
         let screen = &self.screen.input;
         // An explicitly timed action is queued for eligible game ticks. Without
         // a duration, play presses still obey the device's ordinary pause gate.
-        let epoch = (matches!(edit, ActionEdit::Release | ActionEdit::Heading { .. })
+        let epoch = (matches!(edit, ActionEdit::Release)
+            || edit.places_look()
             || action.ticks.is_some()
             || screen.accepts_play_presses())
         .then(|| screen.binding_epoch(context))

@@ -242,6 +242,18 @@ function mousePosition(event) {
         (event.clientX - box.left) * devicePixelRatio,
         (event.clientY - box.top) * devicePixelRatio);
 }
+// An aim turns by the mouse's raw movement where the browser gives it. A request the browser
+// refuses, such as one made just after Escape freed the pointer, waits for the next click.
+async function lockPointer() {
+    const waitForClick = () => { acquiringButton = undefined; };
+    if (!window.thrum?.wantsRawPointer?.()) return canvas.requestPointerLock()?.catch(waitForClick);
+    try {
+        await canvas.requestPointerLock({unadjustedMovement: true});
+    } catch (error) {
+        if (error.name !== "NotSupportedError") return waitForClick();
+        await canvas.requestPointerLock()?.catch(waitForClick);
+    }
+}
 function releaseInput() {
     acquiringButton = undefined;
     window.thrum?.focusLost();
@@ -258,7 +270,7 @@ canvas.addEventListener("mousedown", (event) => {
     }
     if (window.thrum?.wantsPointer() && document.pointerLockElement !== canvas) {
         acquiringButton = event.button;
-        canvas.requestPointerLock()?.catch(fail);
+        lockPointer();
         event.preventDefault();
         return;
     }

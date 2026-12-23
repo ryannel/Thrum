@@ -6,6 +6,7 @@ use std::ops::{Deref, Mul};
 use crate::{Angle, Data, Num, Vec2, Vec3, vec2};
 use frame::{Admission, Cursor};
 
+pub(crate) mod aim;
 pub(crate) mod command;
 pub(crate) mod frame;
 pub(crate) mod offer;
@@ -477,6 +478,13 @@ pub trait ActionField: Clone + Default {
     /// }
     /// ```
     fn admit(&mut self, sample: &Self, last: &mut Self, admission: Admission);
+    /// Hold an admitted `Aim` within its field's pitch limits. Other actions have none.
+    ///
+    /// ```
+    /// use thrum::__derive::{ActionField, AimLimits};
+    /// fn hold<A: ActionField>(value: &mut A) { value.limit(AimLimits::DEFAULT); }
+    /// ```
+    fn limit(&mut self, _: aim::AimLimits) {}
     ///
     /// ```
     /// fn release<A: ::thrum::__derive::ActionField>(value: &mut A) { value.finish_sample(); }
@@ -517,7 +525,9 @@ impl ActionField for Button {
                 self.held = true;
                 self.released = true;
             }
-            crate::dev::ActionEdit::Steer { .. } | crate::dev::ActionEdit::Heading { .. } => {
+            crate::dev::ActionEdit::Steer { .. }
+            | crate::dev::ActionEdit::Heading { .. }
+            | crate::dev::ActionEdit::Aim { .. } => {
                 return Err(crate::Error::invalid(
                     "dev input",
                     "a button cannot be steered",

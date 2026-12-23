@@ -228,6 +228,7 @@ pub(crate) struct Map {
         Option<InputContext>,
         &'static [crate::frame::touch::TouchBinding],
     ),
+    aims: Option<crate::frame::aim::AimMap>,
 }
 
 impl Map {
@@ -242,6 +243,7 @@ impl Map {
             allocate: || Box::new(Values::<A>::default()),
             capture: (A::CONTEXT, A::MOUSE_LOOK),
             touch: (A::CONTEXT, A::TOUCH_CONTROLS),
+            aims: crate::frame::aim::AimMap::of::<A>(),
         }
     }
 }
@@ -369,6 +371,19 @@ impl Maps {
         ),
     > {
         self.maps.iter().map(|(map, _)| map.touch)
+    }
+
+    pub(crate) fn aims(&self) -> impl Iterator<Item = crate::frame::aim::AimMap> {
+        self.maps.iter().filter_map(|(map, _)| map.aims)
+    }
+
+    /// The heading or aim this player holds in a map.
+    pub(crate) fn look(&self, player: Player, map: &str, field: &str) -> Option<crate::Aim> {
+        if self.players[player.seat()] != Some(player) {
+            return None;
+        }
+        let (_, values) = self.maps.iter().find(|(known, _)| known.name == map)?;
+        values.look(player.seat(), field)
     }
 
     /// Sample this player's devices from the screen, then add a test's own controls for the
@@ -620,6 +635,7 @@ trait MapValues: Send + Sync {
         sampled: Option<&ScreenInput>,
     ) -> Result<crate::dev::ActionEdit>;
 
+    fn look(&self, seat: usize, field: &str) -> Option<crate::Aim>;
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>);
     fn any(&self) -> &dyn Any;
     fn any_mut(&mut self) -> &mut dyn Any;
@@ -686,6 +702,10 @@ impl<A: Actions> MapValues for Values<A> {
     ) -> Result<crate::dev::ActionEdit> {
         let device = sampled.map(DeviceInput::tick::<A>);
         self.admitted[seat].dev_control(field, edit, device.as_ref())
+    }
+
+    fn look(&self, seat: usize, field: &str) -> Option<crate::Aim> {
+        self.admitted[seat].look(field)
     }
 
     fn poll_devices(&mut self, seat: usize, input: &ScreenInput, controls: Option<&dyn MapValues>) {

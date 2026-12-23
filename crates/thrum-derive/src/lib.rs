@@ -7,6 +7,7 @@ use proc_macro2::{Ident, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
 
+mod looks;
 mod rules_dependency;
 mod rules_sources;
 mod save;
@@ -81,13 +82,13 @@ pub fn phase(input: TokenStream) -> TokenStream {
 }
 
 /// Declare a map of shared actions.
-#[proc_macro_derive(Actions, attributes(bind, sent, context))]
+#[proc_macro_derive(Actions, attributes(aim, bind, sent, context))]
 pub fn actions(input: TokenStream) -> TokenStream {
     derive_actions(input, true)
 }
 
 /// Declare a map of actions read by the local screen.
-#[proc_macro_derive(LocalActions, attributes(bind, sent, context))]
+#[proc_macro_derive(LocalActions, attributes(aim, bind, sent, context))]
 pub fn local_actions(input: TokenStream) -> TokenStream {
     derive_actions(input, false)
 }
@@ -122,6 +123,21 @@ fn action_fields(input: &DeriveInput) -> syn::Result<&syn::FieldsNamed> {
     Ok(fields)
 }
 
+/// The input context an action map names, or the one its kind starts in.
+fn context(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
+    let context = input
+        .attrs
+        .iter()
+        .find(|attr| attr.path().is_ident("context"))
+        .map(syn::Attribute::parse_args::<syn::Expr>)
+        .transpose()?;
+    Ok(match context {
+        Some(context) => quote!(Some(#context)),
+        None if shared => quote!(Some(::thrum::InputContext::PLAY)),
+        None => quote!(None),
+    })
+}
+
 fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let name = &input.ident;
     let fields = action_fields(input)?;
@@ -137,17 +153,10 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let mut touch_controls = Vec::new();
     let mut field_table = Vec::new();
     let mut mouse_look = false;
-    let context = input
-        .attrs
-        .iter()
-        .find(|attr| attr.path().is_ident("context"))
-        .map(syn::Attribute::parse_args::<syn::Expr>)
-        .transpose()?;
-    let context = match context {
-        Some(context) => quote!(Some(#context)),
-        None if shared => quote!(Some(::thrum::InputContext::PLAY)),
-        None => quote!(None),
-    };
+    let mut looks = looks::Looks::new(name);
+    let mut look_fields = Vec::new();
+    let mut limits = Vec::new();
+    let context = context(input, shared)?;
     for field in &fields.named {
         let field_name = field.ident.as_ref().expect("named field");
         let ty = &field.ty;
@@ -161,6 +170,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 ),
             ));
         }
+        let aim = looks::limits(name, field, sent)?;
         if let Some(bindings) = binding.filter(|_| !sent) {
             let arguments = bindings.parse_args_with(
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
@@ -170,6 +180,8 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 let source = quote!(#argument).to_string().replace(' ', "");
                 source.starts_with("Mouse::look") || source == "Pointer::LOOK"
             });
+            looks.field(field, &arguments);
+            look_fields.push(field_name);
             for argument in &arguments {
                 if let Some(binding) = touch_binding_tokens(argument) {
                     touch_controls.push(binding);
@@ -200,6 +212,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                     name: stringify!(#field_name),
                     offset: ::core::mem::offset_of!(Self, #field_name),
                     bindings: &[#(stringify!(#arguments)),*],
+                    aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
                 }
             });
         }
@@ -225,6 +238,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
             axis_bits.push(quote!(<#ty as ::thrum::__derive::ActionField>::AXIS_BITS));
             action_bytes.push(quote!(<#ty as ::thrum::__derive::ActionField>::ACTION_BYTES));
             action_fields.push(field_name);
+            limits.push(aim);
         }
     }
     let (edit, device) = if dev_bindings.is_empty() {
@@ -264,6 +278,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 }
                 fn admit(&mut self, sample: &Self, last: &mut Self, admission: ::thrum::__derive::InputAdmission) {
                     #(::thrum::__derive::ActionField::admit(&mut self.#action_fields, &sample.#action_fields, &mut last.#action_fields, admission);)*
+                    #(::thrum::__derive::ActionField::limit(&mut self.#action_fields, #limits);)*
                     if matches!(admission, ::thrum::__derive::InputAdmission::Sample | ::thrum::__derive::InputAdmission::Bot) {
                         #(::core::clone::Clone::clone_from(&mut self.#sent_fields, &sample.#sent_fields);)*
                     }
@@ -300,6 +315,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     };
     Ok(quote! {
         #data
+        #looks
         #implementation
         impl ::thrum::__derive::ScreenActions for #name {
             const CONTEXT: Option<::thrum::InputContext> = #context;
@@ -310,6 +326,13 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
 
             fn sample(&mut self, input: &::thrum::__derive::DeviceInput<'_>) {
                 #(#field_bindings)*
+            }
+
+            fn look(&self, field: &str) -> Option<::thrum::Aim> {
+                #(if field == stringify!(#look_fields) {
+                    return ::thrum::__derive::BoundField::as_aim(&self.#look_fields);
+                })*
+                None
             }
         }
         impl #name { #(#constants)* }
@@ -341,6 +364,7 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
         "drag_x" => Some(quote!(::thrum::__derive::TouchBinding::DragX)),
         "tap" => Some(quote!(::thrum::__derive::TouchBinding::Tap)),
         "look_x" => Some(quote!(::thrum::__derive::TouchBinding::LookX)),
+        "look" => Some(quote!(::thrum::__derive::TouchBinding::Look)),
         "button" => {
             let syn::Expr::Lit(syn::ExprLit {
                 lit: syn::Lit::Str(label),
@@ -903,6 +927,9 @@ fn expand_params(input: &DeriveInput) -> syn::Result<Tokens> {
                 }
                 fn touch_bindings(bindings: &mut Vec<(Option<::thrum::InputContext>, &'static [::thrum::__derive::TouchBinding])>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::touch_bindings(bindings);)*
+                }
+                fn aims(aims: &mut Vec<::thrum::__derive::AimMap>) {
+                    #(<#field_types as ::thrum::__derive::FrameArgument>::aims(aims);)*
                 }
                 fn columns(columns: &mut Vec<::thrum::__derive::Column>) {
                     #(<#field_types as ::thrum::__derive::FrameArgument>::columns(columns);)*

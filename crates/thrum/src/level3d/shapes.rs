@@ -21,22 +21,18 @@ pub(super) struct Placed {
     pose: Transform3d,
 }
 
-/// How far to raise a model for its foot to be at its origin.
-///
-/// `Model::standing` and `Collider3d::standing` both stand a shape on this rule.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "Model::standing, in frame/model.rs, raises what is drawn by it"
-    )
-)]
-pub(crate) fn foot(model: &Model) -> Vec3 {
-    Vec3::UP * (model.size.y / 2)
+/// How far a model's centre is above its transform: half its height when it stands on its foot.
+fn lift(model: &Model) -> Vec3 {
+    if model.standing {
+        Vec3::UP * (model.size.y / 2)
+    } else {
+        Vec3::ZERO
+    }
 }
 
 impl Placed {
-    pub(super) fn new(model: &Model, pose: Transform3d) -> Self {
+    pub(super) fn new(model: &Model, mut pose: Transform3d) -> Self {
+        pose.position += pose.rotation.rotate(lift(model) * pose.scale);
         Self {
             solid: model.solid,
             half: model.size * pose.scale.abs() / 2,
@@ -96,6 +92,10 @@ impl Placed {
             Solid::Cylinder => {
                 return local.y.abs() <= tall && across <= radius * radius;
             }
+            Solid::Cone => {
+                let round = radius * (tall - local.y) / (tall * 2);
+                return local.y.abs() <= tall && across <= round * round;
+            }
             Solid::Sphere => local.y,
             Solid::Capsule => (local.y.abs() - (tall - radius).max(0)).max(0),
         };
@@ -109,6 +109,8 @@ impl Placed {
         // The outline from the foot to the top, as distances out and up.
         let outline: Vec<(Num, Num)> = if self.solid == Solid::Cylinder {
             vec![(radius, -tall), (radius, tall)]
+        } else if self.solid == Solid::Cone {
+            vec![(radius, -tall)]
         } else {
             let straight = if self.solid == Solid::Capsule {
                 (tall - radius).max(0)
@@ -125,7 +127,7 @@ impl Placed {
             let waist = usize::from(straight == 0);
             lower.chain(upper.into_iter().rev().skip(waist)).collect()
         };
-        let foot = if self.solid == Solid::Cylinder {
+        let foot = if matches!(self.solid, Solid::Cylinder | Solid::Cone) {
             tall
         } else {
             tall.max(radius)
@@ -227,6 +229,21 @@ mod tests {
     }
 
     #[test]
+    fn a_standing_cone_narrows_from_its_foot_to_its_point() {
+        let pose = Transform3d::at(1, 0, 0).scaled(2);
+        let placed = Placed::new(&Model::cone(1, 2).standing(), pose);
+        let level = level(placed);
+        for [out, up] in [[0, 4], [1, 2], [0, 0], [2, 0]] {
+            assert!(
+                gap(&level, vec3(1 + out, up, 0)) <= num(0.007),
+                "{out} {up}"
+            );
+        }
+        assert!(placed.holds(vec3(1.9, 2, 0)) && !placed.holds(vec3(2.1, 2, 0)));
+        assert!(placed.holds(vec3(1, 0.1, 0)) && !placed.holds(vec3(1, -0.1, 0)));
+    }
+
+    #[test]
     fn round_solids_take_more_sides_as_they_grow_and_faults_name_the_argument() {
         assert_eq!(
             [0.1, 1.0, 4.0, 100.0].map(|r| sides(num(r))),
@@ -237,7 +254,8 @@ mod tests {
         let far = Transform3d::ORIGIN.moved(Vec3::UP * (Num::ONE / Num::ZERO));
         let lost = Placed::new(&Model::cuboid(1, 1, 1), far);
         assert!(lost.fault().unwrap().contains("pose"));
-        assert_eq!(foot(&Model::capsule(0.35, 1.8)), vec3(0, 0.9, 0));
+        assert_eq!(lift(&Model::capsule(0.35, 1.8)), Vec3::ZERO);
+        assert_eq!(lift(&Model::capsule(0.35, 1.8).standing()), vec3(0, 0.9, 0));
         assert_eq!(Rot3::IDENTITY.rotate(Vec3::UP), Vec3::UP);
     }
 }

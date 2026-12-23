@@ -279,6 +279,15 @@ impl Angle {
         self.0
     }
 
+    /// The turn from just over −½ to ½, for a comparison either side of zero.
+    pub(crate) fn signed_turns(self) -> Num {
+        if self.0 > 0.5 {
+            self.0 - Num::ONE
+        } else {
+            self.0
+        }
+    }
+
     pub(crate) fn turns_f32(self) -> f32 {
         self.0.float()
     }

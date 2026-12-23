@@ -300,7 +300,7 @@ fn sampling(
                 _ => is_touch_call(binding, widget.trim_start_matches("Touch::")),
             }
         } else {
-            matches!(raw, Raw::Motion(_)) && binding.contains("Mouse") && binding.contains("look_x")
+            matches!(raw, Raw::Motion(_)) && binding.contains("Mouse") && binding.contains("look")
         }
     });
     let pressed =

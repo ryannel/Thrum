@@ -2,11 +2,11 @@
 
 use std::cell::RefCell;
 
-use crate::{Action, Heading, Key, Result};
+use crate::{Action, Aim, Key, Result, input::aim::AimLimits};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
-    input::{ScreenActions, ScreenInput},
+    input::{Look, ScreenActions, ScreenInput},
 };
 
 /// A gamepad control, named the way a binding names it.
@@ -319,6 +319,7 @@ pub(crate) fn source_label(binding: &str) -> Option<String> {
         ("Keys", "W_S") => "W/S".to_owned(),
         ("Keys", "LEFT_RIGHT") => "←/→".to_owned(),
         ("Keys", "UP_DOWN") => "↑/↓".to_owned(),
+        ("Touch", "look()") => "Drag".to_owned(),
         (_, name) => name.to_owned(),
     })
 }
@@ -534,12 +535,14 @@ pub struct RumblePulse {
     pub seconds: f32,
 }
 
-/// A player's own look settings for one `Heading`.
+/// A player's own look settings for one `Heading` or `Aim`.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct LookSetting {
     pub(crate) field: String,
     pub(crate) sensitivity: f64,
     pub(crate) invert_x: bool,
+    #[serde(default)]
+    pub(crate) invert_y: bool,
     /// The heading this setting continues from, in degrees, and the raw turn it was taken at.
     #[serde(skip)]
     pub(crate) base: Option<(f64, f64)>,
@@ -620,6 +623,12 @@ pub struct FieldBinding {
     /// fn bindings(field: &thrum::__derive::FieldBinding) -> &'static [&'static str] { field.bindings }
     /// ```
     pub bindings: &'static [&'static str],
+    /// The pitch limits of an `Aim` field.
+    ///
+    /// ```
+    /// fn aims(field: &thrum::__derive::FieldBinding) -> bool { field.aim.is_some() }
+    /// ```
+    pub aim: Option<AimLimits>,
 }
 
 /// The field an action names.
@@ -665,6 +674,8 @@ impl Bindings<'_> {
 
     /// Bind an action to a key or a pad button in place of its bindings from the same device.
     ///
+    /// An `Aim` takes `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`, and keeps its bindings for any other input.
+    ///
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
@@ -688,6 +699,11 @@ impl Bindings<'_> {
             <[String]>::to_vec,
         );
         let device = input.device();
+        // Only a stick can stand in for an aim's devices; a key would leave it with nothing to turn it.
+        if field.aim.is_some() && !matches!(input, Binding::Pad(Pad::LEFT_STICK | Pad::RIGHT_STICK))
+        {
+            return;
+        }
         let mut next: Vec<String> = current
             .into_iter()
             .filter(|source| source_device(source) != Some(device))
@@ -734,7 +750,7 @@ impl Bindings<'_> {
     /// #[derive(Actions)] pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
     /// fn faster(mut bindings: Bindings) { bindings.sensitivity(Walk::LOOK, 1.4); }
     /// ```
-    pub fn sensitivity<A: ScreenActions>(&mut self, action: Action<A, Heading>, scale: f32) {
+    pub fn sensitivity<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, scale: f32) {
         if !scale.is_finite() || scale <= 0.0 {
             return;
         }
@@ -748,8 +764,19 @@ impl Bindings<'_> {
     /// #[derive(Actions)] pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
     /// fn inverted(mut bindings: Bindings) { bindings.invert_x(Walk::LOOK, true); }
     /// ```
-    pub fn invert_x<A: ScreenActions>(&mut self, action: Action<A, Heading>, inverted: bool) {
+    pub fn invert_x<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, inverted: bool) {
         self.look(action, |look| look.invert_x = inverted);
+    }
+
+    /// Look down for a push up, and up for a push down.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
+    /// fn inverted(mut bindings: Bindings) { bindings.invert_y(Walk::LOOK, true); }
+    /// ```
+    pub fn invert_y<A: ScreenActions>(&mut self, action: Action<A, Aim>, inverted: bool) {
+        self.look(action, |look| look.invert_y = inverted);
     }
 
     /// The look action's sensitivity, 1 unless the player changed it.
@@ -764,7 +791,7 @@ impl Bindings<'_> {
         clippy::cast_possible_truncation,
         reason = "sensitivity is set from an f32 and kept as f64 only for integration"
     )]
-    pub fn sensitivity_of<A: ScreenActions>(&self, action: Action<A, Heading>) -> f32 {
+    pub fn sensitivity_of<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> f32 {
         self.setting(action)
             .map_or(1.0, |look| look.sensitivity as f32)
     }
@@ -777,11 +804,23 @@ impl Bindings<'_> {
     /// fn inverted(bindings: Bindings) -> bool { bindings.inverted_x(Walk::LOOK) }
     /// ```
     #[must_use]
-    pub fn inverted_x<A: ScreenActions>(&self, action: Action<A, Heading>) -> bool {
+    pub fn inverted_x<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> bool {
         self.setting(action).is_some_and(|look| look.invert_x)
     }
 
-    fn setting<A: ScreenActions>(&self, action: Action<A, Heading>) -> Option<LookSetting> {
+    /// Whether the look action's pitch is turned the other way.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
+    /// fn inverted(bindings: Bindings) -> bool { bindings.inverted_y(Walk::LOOK) }
+    /// ```
+    #[must_use]
+    pub fn inverted_y<A: ScreenActions>(&self, action: Action<A, Aim>) -> bool {
+        self.setting(action).is_some_and(|look| look.invert_y)
+    }
+
+    fn setting<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> Option<LookSetting> {
         let field = field_of(action)?;
         self.input
             .remap
@@ -790,9 +829,9 @@ impl Bindings<'_> {
             .cloned()
     }
 
-    fn look<A: ScreenActions>(
+    fn look<A: ScreenActions, T: Look>(
         &mut self,
-        action: Action<A, Heading>,
+        action: Action<A, T>,
         edit: impl FnOnce(&mut LookSetting),
     ) {
         let Some(field) = field_of(action) else {
@@ -806,6 +845,7 @@ impl Bindings<'_> {
             field: key.clone(),
             sensitivity: 1.0,
             invert_x: false,
+            invert_y: false,
             base: None,
         });
         let before = look.clone();

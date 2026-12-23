@@ -39,6 +39,20 @@ impl TestGame {
         self.sync_touch_bindings();
     }
 
+    /// Keep this screen's aims for every map a rule or a frame function reads.
+    pub(super) fn watch_aims(&mut self) {
+        let local = self.frames.iter().flatten().flat_map(|frame| &frame.aims);
+        self.screen
+            .input
+            .aims
+            .watch(self.authority.program.input.aims().chain(local.copied()));
+    }
+
+    /// Whether an aim holds the pointer, and so reads the mouse's raw movement.
+    pub(super) fn wants_raw_pointer(&self) -> bool {
+        self.wants_pointer() && self.screen.input.aim_holds_mouse()
+    }
+
     pub(super) fn sync_touch_bindings(&mut self) {
         let scene = self.authority.state.scene;
         self.screen.sync_touch_bindings(
@@ -330,6 +344,13 @@ impl TestGame {
         #[cfg(feature = "multiplayer")]
         self.prepare_lobby_picture();
         let state = &self.authority.state;
+        let entry = state.scene_entry;
+        let entering = self.shown_scene != Some(entry);
+        let turn = self.camera_turn(if entering {
+            self.views[state.scene].camera3d
+        } else {
+            self.screen.value()
+        });
         let world = self.runtime.read();
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
@@ -343,8 +364,6 @@ impl TestGame {
         });
         // A scene can draw as many sprites in a picture as it can hold entities.
         looks.sprite_limit = world.capacity();
-        let entry = state.scene_entry;
-        let entering = self.shown_scene != Some(entry);
         let effective_viewport = viewport.or(screen.test_window);
         if entering {
             let view = self.views[state.scene];
@@ -433,7 +452,7 @@ impl TestGame {
             state,
             runtime: &self.runtime,
             page: &page,
-            maps: self.sampler.maps(),
+            turn,
             alpha,
             dt,
             viewport: effective_viewport,
@@ -483,7 +502,9 @@ impl TestGame {
             effective_viewport,
             level_bounds,
         );
-        if let Some(picture) = picture3d {
+        if let Some(mut picture) = picture3d {
+            // A frame function can name another look.
+            picture.turn = self.camera_turn(self.screen.value());
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
         let max_particles = self.views[frame_scene].max_particles;
@@ -788,7 +809,26 @@ impl TestScreen<'_> {
     /// ```
     pub fn move_pointer(&mut self, dx: f32, dy: f32) {
         self.0.observe_input(|| Raw::Motion([dx, dy]));
-        self.0.screen.input.pointer([dx, dy], dx);
+        self.0.screen.input.pointer([dx, dy], 0.0);
+        self.0.screen.input.movement([dx, dy]);
+    }
+
+    /// Read where a heading or aim looks on this screen now, ahead of the tick that will admit it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)] struct Walk { #[bind(Mouse::look())] look: Aim }
+    /// fn read(_: Inputs<'_, Walk>) {}
+    /// let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.screen().pointer_captured(true);
+    /// game.screen().move_pointer(0.0, -100.0);
+    /// assert!(game.screen().look(Walk::LOOK).direction().y > 0);
+    /// ```
+    pub fn look<A: crate::__derive::ScreenActions, T: crate::__derive::Look>(
+        &self,
+        action: crate::Action<A, T>,
+    ) -> crate::Aim {
+        self.0.live_look(&crate::frame::aim::LiveLook::of(action))
     }
 
     /// Inspect the requested capture transition.

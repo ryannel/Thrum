@@ -87,7 +87,7 @@ const TOOLS: &[Tool] = &[
     ),
     (
         "input",
-        "Queue a seat action. edit.kind is hold, release, press or steer. Steering takes x and, for sticks, y. Specify ticks to queue a timed action while paused.",
+        "Queue a seat action. edit.kind is hold, release, press or steer. Steering takes x and, for sticks, y. A heading takes x in turns; an aim takes yaw as x and pitch as y, in turns. Specify ticks to queue a timed action while paused.",
         &[
             ("seat", "integer", true),
             ("map", "string", true),

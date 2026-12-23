@@ -7,10 +7,10 @@ use glam::{EulerRot, Quat, Vec3 as Point};
 
 use crate::{Data, Entity, Num, Seconds, Vec3, vec3};
 
-use super::camera::{Target, tremor};
-
-pub(crate) mod look;
-use look::{CameraLook, LiveLook};
+use super::{
+    aim::LiveLook,
+    camera::{Target, tremor},
+};
 
 /// How the camera stands about the point it follows.
 #[derive(Clone, Copy, PartialEq)]
@@ -339,17 +339,20 @@ impl Camera3d {
     }
 
     /// Turn the view with this action, which the rules read too. The view turns in the same
-    /// picture as the player's hand, before the next tick. A `Heading` grows to the right, so the
-    /// rule that walks where the view faces turns by `Rot3::about_y(walk.look.angle() * -1)`.
+    /// picture as the player's hand, before the next tick. An [`Aim`](crate::Aim) looks up and
+    /// down as well; a `Heading` only turns.
     ///
     /// ```
     /// use thrum::prelude::*;
     /// #[derive(Actions)]
-    /// pub struct Walk { #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)] pub look: Heading }
+    /// pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
     /// let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK);
     /// ```
     #[must_use]
-    pub fn look<A: crate::Actions, L: CameraLook>(mut self, action: crate::Action<A, L>) -> Self {
+    pub fn look<A: crate::__derive::ScreenActions, T: crate::__derive::Look>(
+        mut self,
+        action: crate::Action<A, T>,
+    ) -> Self {
         self.look = Some(LiveLook::of(action));
         self
     }

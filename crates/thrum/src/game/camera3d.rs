@@ -7,7 +7,6 @@ use crate::{
     Camera3d, Pose3d, Transform3d,
     data::Stored,
     frame::{ScreenState, camera::Target, camera3d::Followed},
-    input::frame::Maps,
     runtime::{Authority, State},
 };
 use thrum_core::sim::{GameRuntime, PublicationPage};
@@ -18,7 +17,8 @@ pub(super) struct Picture<'a> {
     pub(super) state: &'a State,
     pub(super) runtime: &'a GameRuntime<Authority>,
     pub(super) page: &'a PublicationPage,
-    pub(super) maps: &'a Maps,
+    /// How far the player's look turns the camera, in radians to the left and up.
+    pub(super) turn: Option<[f32; 2]>,
     pub(super) alpha: f32,
     pub(super) dt: f32,
     pub(super) viewport: Option<[f32; 2]>,
@@ -68,12 +68,7 @@ impl Picture<'_> {
     }
 
     fn settle(self, camera: &mut Camera3d, screen: &mut ScreenState, dt: f32) -> bool {
-        let player = screen.player.unwrap_or(crate::Player::FIRST);
-        camera.turn_to(
-            camera
-                .look
-                .and_then(|look| look.now(self.maps, player, &screen.input, screen.look_sample)),
-        );
+        camera.turn_to(self.turn);
         let followed = self.followed(camera, screen);
         camera.settle(followed, self.ground, self.snap, dt)
     }

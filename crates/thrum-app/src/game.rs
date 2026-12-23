@@ -403,6 +403,11 @@ pub trait Game {
         None
     }
 
+    /// Whether captured motion should be the mouse's raw movement, without pointer acceleration.
+    fn raw_pointer(&self) -> bool {
+        false
+    }
+
     /// Accept device pointer changes.
     fn pointer_event(&mut self, _event: PointerEvent) {}
 

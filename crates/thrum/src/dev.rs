@@ -193,11 +193,11 @@ pub enum ActionEdit {
     Release,
     /// Press and release across the next sample.
     Press,
-    /// Steer an axis, stick or heading, in turns for headings.
+    /// Steer an axis, stick, heading or aim, in turns for headings and aims.
     Steer {
-        /// Value for an axis or heading, or horizontal value for a stick.
+        /// Value for an axis or heading, horizontal value for a stick, or an aim's yaw.
         x: f32,
-        /// Vertical value for a stick.
+        /// Vertical value for a stick, or an aim's pitch.
         #[serde(default)]
         y: f32,
     },
@@ -207,9 +207,25 @@ pub enum ActionEdit {
         /// The angle supplied by the linked device.
         angle: crate::Angle,
     },
+    /// A typed absolute aim, normalized from a steering request.
+    #[serde(skip)]
+    Aim {
+        /// The turn and lift supplied by the linked device.
+        aim: crate::Aim,
+    },
 }
 
 impl ActionEdit {
+    /// Whether the edit places a look, which stays where it was put rather than being held.
+    pub(crate) const fn places_look(self) -> bool {
+        matches!(self, Self::Heading { .. } | Self::Aim { .. })
+    }
+
+    /// Whether the edit stands while its action's context is away, as an aim holds still.
+    pub(crate) const fn holds_still(self) -> bool {
+        matches!(self, Self::Aim { .. })
+    }
+
     pub(crate) fn direction(self) -> Result<(f32, f32)> {
         match self {
             Self::Release => Ok((0.0, 0.0)),

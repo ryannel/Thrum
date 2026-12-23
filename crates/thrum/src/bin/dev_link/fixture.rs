@@ -93,6 +93,7 @@ struct Clock {
     fire: Button,
     axis: Num,
     aim: Angle,
+    look: Aim,
 }
 
 #[derive(Data)]
@@ -209,6 +210,9 @@ struct Pad {
     move_x: Axis,
     #[bind(Mouse::look_x())]
     aim: Heading,
+    #[bind(Pad::RIGHT_STICK)]
+    #[aim(pitch = -45.0..=45.0)]
+    look: Aim,
 }
 
 fn cool(mut crowd: Query<'_, &mut Cooldown>) {
@@ -241,6 +245,7 @@ fn ordinary(
     clock.fire = sample.fire;
     clock.axis = *sample.move_x;
     clock.aim = sample.aim.angle();
+    clock.look = sample.look;
 }
 
 #[expect(
@@ -321,6 +326,7 @@ fn describe(picture: Arc<Mutex<f32>>) -> Game {
             fire: Button::default(),
             axis: Num::ZERO,
             aim: Angle::ZERO,
+            look: Aim::default(),
         })
         .scene(move |scene: &mut Scene<Room>| {
             scene.on_enter(|mut entities: Entities<'_>| {
@@ -379,6 +385,8 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
     let clock = game.resource::<Clock>()?;
     let feel = game.resource::<Feel>()?;
     let pack = game.resource::<Pack>()?;
+    let look = clock.look.direction();
+    let look = [look.x, look.y, look.z].map(|part| (part * 100).round().to_i32());
     let score = game
         .resource::<PerPlayer<Score>>()?
         .get(Player::FIRST)
@@ -394,6 +402,7 @@ fn snapshot(game: &thrum::TestGame) -> Result<Value> {
         "left": clock.left.num().to_float(), "seen_speed": clock.speed.to_float(),
         "speed": feel.speed.to_float(), "axis": clock.axis.to_float(),
         "facing": [clock.aim.cos().round().to_i32(), clock.aim.sin().round().to_i32()],
+        "look": look,
         "held": clock.held, "pressed": clock.pressed, "fire_held": clock.fire.held,
         "fire_released": clock.fire.released,
         "fire_presses": clock.fire.presses, "bonus": pack.bonus,

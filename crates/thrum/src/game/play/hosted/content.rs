@@ -50,6 +50,7 @@ pub(super) fn replace(current: &mut RunningGame, mut next: TestGame) {
         next.screen.speaker.get_mut().output = current.screen.speaker.get_mut().output.take();
     }
     next.dev_link = current.dev_link.take();
+    next.screen.input.aims.carry_on(&current.screen.input.aims);
     #[cfg(feature = "multiplayer")]
     {
         *current = RunningGame::Solo(Box::new(next));

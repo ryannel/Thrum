@@ -51,6 +51,7 @@ skylark::it	skylark_rules::a_buffered_press_before_landing_jumps_once	cpu	worksp
 skylark::it	skylark_rules::enters_a_route_reads_settings_and_runs_the_pickup_group_only_in_its_two_phases	cpu	workspace	examples/skylark/tests/skylark_rules.rs
 skylark::it	skylark_rules::spikes_kill_the_hero_and_expiry_cuts_to_the_last_flag	cpu	workspace	examples/skylark/tests/skylark_rules.rs
 skylark::it	skylark_rules::two_ticks_of_coyote_time_jump_but_eight_ticks_are_too_late	cpu	workspace	examples/skylark/tests/skylark_rules.rs
+thrum-app	app::raw_mouse::tests::a_captured_movement_is_read_before_acceleration	cpu	workspace	crates/thrum-app/src/app/raw_mouse.rs
 thrum-app	app::background::tests::automation_defaults_leave_ordinary_owner_launches_interactive	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::a_run_area_rides_in_the_selector_and_bounds_placement	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::exact_names_and_indices_use_appkit_screen_order	cpu	workspace	crates/thrum-app/src/app/background.rs
@@ -524,6 +525,7 @@ thrum-cli::it	change_and_see::start_fails_promptly_when_the_cpu_peer_exits_befor
 thrum-cli::it	change_and_see::tuning_and_unloaded_maps_keep_the_image_but_a_loaded_solid_change_reenters	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::warm_pipeline_compiles_only_code_and_refuses_without_disconnecting	cpu	workspace	tools/thrum-cli/tests/change_and_see.rs
 thrum-cli::it	change_and_see::web::web_development_selects_the_locked_tool_and_builds_the_game_once	cpu	workspace	tools/thrum-cli/tests/change_and_see/web.rs
+thrum-cli::it	dev_changes::a_linked_aim_steers_its_yaw_and_pitch_in_turns_within_its_limits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::asset_handles_round_trip_through_plain_optional_and_bounded_list_edits	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::button_edges_follow_the_presser_screen_across_pause_and_resume	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
 thrum-cli::it	dev_changes::composite_values_are_validated_admitted_and_replayed	cpu	workspace	tools/thrum-cli/tests/dev_changes.rs
@@ -1308,6 +1310,18 @@ thrum-engine	space::path::tests::follow_storage_record	cpu	feature:thrum-engine:
 thrum-engine	space::query::tests::tick_start_nearest_and_sweep_share_layer_selected_candidates	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space/query.rs
 thrum-engine	transform::rotation::tests::rotation_keeps_the_legacy_yaw_bytes_and_round_trips_tilt_exactly	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/transform/rotation.rs
 thrum-engine	transform::rotation::tests::rotation_refuses_invalid_yaw_and_zero_quaternion	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/transform/rotation.rs
+thrum-engine::it	aim::an_aim_is_a_direction_a_level_heading_and_a_rotation_that_agree	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_mouse_looks_right_and_up_and_the_pitch_stops_without_storing_the_excess	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_stick_and_a_mouse_turn_the_same_at_30_and_120_pictures_a_second	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_finger_drags_the_look_beside_the_stick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::the_screen_reads_the_look_in_the_picture_the_hand_moves_in	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_test_and_a_bot_aim_within_the_limits_and_a_missing_frame_holds_the_look	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::sensitivity_and_inverted_pitch_are_the_players_own_and_outlast_a_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_look_moves_to_the_other_stick_and_never_to_a_key	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::escape_and_a_menu_give_the_pointer_back_and_the_look_holds_still	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_recorded_look_rewinds_and_replays_to_the_same_digest	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::wrong_looks_are_refused_where_the_map_is_compiled	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
+thrum-engine::it	aim::a_match_sends_one_players_aim_and_predicts_it_on_their_own_screen	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/aim.rs
 thrum-engine::it	arrivals::arriving_players_and_bots_land_with_their_children_and_events	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
 thrum-engine::it	arrivals::every_departure_from_the_same_seat_keeps_its_value_for_the_tick	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs
 thrum-engine::it	arrivals::expiry_respawn_lands_before_the_next_expiry_rule	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/arrivals.rs

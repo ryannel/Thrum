@@ -79,6 +79,7 @@ pub use game::{
     HostPanel, Invite, Link, Lobby, MatchPose, Multiplayer, Pausing, Peer, Session, SessionState,
     StandardLobby, TestMatch, TestMatchSetup, TestService,
 };
+pub use input::aim::Aim;
 pub use input::command::{Command, Commands, Delivery, Outbox};
 pub use input::offer::{
     Answer, Asked, MyOffer, Offer, OfferId, OfferStatus, Offers, Pending, Tally,
@@ -263,15 +264,15 @@ pub use thrum_derive::Save;
 /// ```
 pub mod prelude {
     pub use crate::{
-        Action, Actions, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings, Body2d,
-        BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned, ClipAsset, Collider2d,
-        Color, Command, Commands, Component, Contact2d, ContactKind, Content, Cooldown, Data,
-        Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error, Event,
-        Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext, Inputs, Joined, Key,
-        Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d, List, LocalActions,
-        Mark, Material, Mix, Model, Music, MusicAsset, MusicLayer, MyInput, MyOffer, Num, Offer,
-        OfferId, OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending, PerPlayer,
-        Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
+        Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding, Bindings,
+        Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned, ClipAsset,
+        Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind, Content, Cooldown,
+        Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error,
+        Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext, Inputs, Joined,
+        Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d, List,
+        LocalActions, Mark, Material, Mix, Model, Music, MusicAsset, MusicLayer, MyInput, MyOffer,
+        Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending,
+        PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
         PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
         Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result,
         Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput,
@@ -325,8 +326,8 @@ pub mod __derive {
         DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,
     };
     pub use crate::entity::{Changes, family::FamilyRows};
-    pub use crate::frame::camera3d::look::CameraLook;
-    pub use crate::frame::input::{BoundField, DeviceInput, Field, ScreenActions};
+    pub use crate::frame::aim::AimMap;
+    pub use crate::frame::input::{BoundField, DeviceInput, Field, Look, ScreenActions};
     pub use crate::frame::pad::{FieldBinding, PadReading};
     pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
@@ -334,6 +335,7 @@ pub mod __derive {
         MakeValue,
     };
     pub use crate::game::{FirstScene, GamePart, Steering};
+    pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{
         ActionField,

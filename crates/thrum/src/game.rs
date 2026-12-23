@@ -875,6 +875,7 @@ impl Game {
             game.initialize_settings()?;
         }
         game.record_pose_cuts();
+        game.watch_aims();
         game.sync_input_state();
         if game.rules_digest.is_some() {
             game.initial_digest = Some(game.digest());
@@ -1424,9 +1425,6 @@ impl TestGame {
         }
         #[cfg(feature = "dev")]
         self.sample_dev_actions(poll)?;
-        if poll && let Some(look) = self.screen.value::<crate::Camera3d>().and_then(|c| c.look) {
-            self.screen.look_sample = look.sample(&self.screen.input);
-        }
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
         let screen_command = self
             .screen
