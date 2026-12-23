@@ -24,4 +24,6 @@ creation-trace = ["dep:tracing", "dep:tracing-subscriber"]
 render = ["dep:thrum-render"]
 # Time find-and-replace edits of the joined shaders (`scripts/paired_timing.py time --variants`).
 live-shaders = ["render", "thrum-render/live-shaders"]
+# A device without a GPU (`device_without_gpu`).
+no-gpu = ["wgpu/noop"]
 render-registry = ["render", "thrum-render/test-support"]

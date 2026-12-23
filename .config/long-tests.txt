@@ -42,7 +42,6 @@ thrum-sea it release # forward_cache_gpu portable light and high wind: base-texe
 #
 # <package> features=<feature>[,<feature>...] [<test binary> ...]
 thrum-render features=creation-counters
-thrum-render features=live-shaders lib # A saved shader reaches the running pipelines.
 thrum-asset-gpu features=draw-probe error_types it lib # FAUNA reads submitted caster depth.
 # draw-probe already enables the renderer's creation counters. Name the
 # dependency feature explicitly for the view-volume witnesses' manifest gates.

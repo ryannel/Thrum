@@ -14,7 +14,9 @@ use thrum_render::{
     runtime::{FrameHost, FrameWorld as _, SceneSource as _},
     synthetic::OUTPUT_FORMAT,
 };
-use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, scale, shader_edits};
+use thrum_test_support::paired::{
+    ADDS_WORK, AddedWork, Stage, scale, shader_edits, try_shader_edits,
+};
 use water_scene::shore::valley::{Arm, Reach};
 
 const FRAMES: u32 = 191;
@@ -93,7 +95,9 @@ impl Program for River {
             Box::new(|| {}),
         ))
         // An edited shader that does not compile says more than the pipeline that wanted it.
-        .map_err(|error| shader_edits().err().unwrap_or(error.to_string()))?
+        .map_err(|error| {
+            shader_edits().map_or_else(|refused| refused.to_string(), |_| error.to_string())
+        })?
         .host;
         host.set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
@@ -113,7 +117,7 @@ impl Program for River {
                 .into_iter()
                 .map(|knob| (knob.name, knob.value.to_string())),
         );
-        if let Some(shaders) = shader_edits()? {
+        if let Some(shaders) = shader_edits().map_err(|error| error.to_string())? {
             settings.insert("shaders each edit changed".to_owned(), shaders);
         }
         let mut walk = Walk {
@@ -176,14 +180,17 @@ fn added_work(game: SkyGame) -> SkyGame {
     }
 }
 
-/// Runs the exchange. The one argument is the water quality, in the words of
-/// `THRUM_WATER_QUALITY`, or `added-work-alone` to time the added work by itself.
+/// Runs the exchange. The first argument is the water quality, in the words of
+/// `THRUM_WATER_QUALITY`, and a second names a file of shader edits. The first may also be `added-work-alone` to time the added work by itself.
 pub(crate) fn run() -> std::io::Result<()> {
     let argument = std::env::args().nth(1);
     if argument.as_deref() == Some("added-work-alone") {
         let times = pollster::block_on(AddedWork::alone(100)).map_err(std::io::Error::other)?;
         let line = serde_json::to_string(&times)?;
         return std::io::stdout().write_all(format!("{line}\n").as_bytes());
+    }
+    if let Some(edits) = std::env::args_os().nth(2) {
+        try_shader_edits(&std::fs::read_to_string(edits)?).map_err(std::io::Error::other)?;
     }
     let quality = water_scene::settings::quality_from_variables(|_| argument.clone())
         .map_err(std::io::Error::other)?;

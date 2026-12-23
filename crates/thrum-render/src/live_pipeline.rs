@@ -12,15 +12,15 @@ use std::{
 static FRAME: AtomicU64 = AtomicU64::new(1);
 /// Frames a pipeline may go unused and still count as running every frame. A reload can fall
 /// inside a frame, before the pass is recorded.
-pub(super) const IDLE_FRAMES: u64 = 2;
+pub(crate) const IDLE_FRAMES: u64 = 2;
 
-pub(super) fn next_frame() {
+pub(crate) fn next_frame() {
     FRAME.fetch_add(1, Ordering::Relaxed);
 }
 
 /// When a pipeline was last used, kept after the pipeline itself has gone.
 #[derive(Debug, Default)]
-pub(super) struct Usage {
+pub(crate) struct Usage {
     last: AtomicU64,
     before: AtomicU64,
 }
@@ -35,13 +35,13 @@ impl Usage {
         }
     }
 
-    pub(super) fn ever(&self) -> bool {
+    pub(crate) fn ever(&self) -> bool {
         self.last.load(Ordering::Relaxed) != 0
     }
 
     /// Whether the pipeline ran some time ago and has stopped, as one does that made a table when
     /// the scene was prepared. A new version of it would never run by itself.
-    pub(super) fn finished(&self) -> bool {
+    pub(crate) fn finished(&self) -> bool {
         let last = self.last.load(Ordering::Relaxed);
         let before = self.before.load(Ordering::Relaxed);
         let every = if before == 0 { 0 } else { last - before };
@@ -53,7 +53,7 @@ impl Usage {
 /// shaders. It dereferences to its newest version, and its clones share every version.
 pub struct Live<T>(Arc<Versions<T>>);
 
-pub(super) struct Versions<T> {
+pub(crate) struct Versions<T> {
     first: Version<T>,
     usage: Arc<Usage>,
 }
@@ -73,18 +73,18 @@ impl<T> Version<T> {
 }
 
 impl<T> Live<T> {
-    pub(super) fn new(pipeline: T) -> Self {
+    pub(crate) fn new(pipeline: T) -> Self {
         Self(Arc::new(Versions {
             first: Version::new(pipeline),
             usage: Arc::default(),
         }))
     }
 
-    pub(super) fn downgrade(&self) -> Weak<Versions<T>> {
+    pub(crate) fn downgrade(&self) -> Weak<Versions<T>> {
         Arc::downgrade(&self.0)
     }
 
-    pub(super) fn usage(&self) -> Arc<Usage> {
+    pub(crate) fn usage(&self) -> Arc<Usage> {
         Arc::clone(&self.0.usage)
     }
 }
@@ -99,7 +99,7 @@ impl<T> Versions<T> {
     }
 
     /// Later uses take `pipeline`. Commands recorded with an older version keep it alive.
-    pub(super) fn replace(&self, pipeline: T) {
+    pub(crate) fn publish(&self, pipeline: T) {
         let mut next = Box::new(Version::new(pipeline));
         while let Err(refused) = self.newest().next.set(next) {
             next = refused;
@@ -145,8 +145,8 @@ mod tests {
         let clone = owner.clone();
         let borrowed: &String = &owner;
         let versions = owner.downgrade().upgrade().expect("a live pipeline");
-        versions.replace("second".to_owned());
-        versions.replace("third".to_owned());
+        versions.publish("second".to_owned());
+        versions.publish("third".to_owned());
         assert_eq!(borrowed, "first");
         assert_eq!(*owner, "third");
         assert_eq!(*clone, "third");

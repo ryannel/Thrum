@@ -917,8 +917,8 @@ for a pipeline whose layout comes from its shaders, such as the sprite pass, fit
 either, the graphics device is replaced by the path that already recovers a lost one, which makes everything again from
 the saved text while the world carries on. To make such a pass reload in place, give its pipeline an explicit layout.
 
-**Trials use the same place.** `THRUM_SHADER_EDITS` names find-and-replace edits that are applied to every joined text at
-launch. [Paired timing](../../PAIRED-TIMING.md) uses it to time several edits against the shaders as they are.
+**Trials use the same place.** `live_shaders::try_edits` applies find-and-replace edits to every joined text from launch.
+[Paired timing](../../PAIRED-TIMING.md) uses it to time several edits against the shaders as they are.
 
 ## Browser texture selection (WP24)
 

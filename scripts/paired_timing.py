@@ -62,9 +62,8 @@ WALKS = {
 # The parts of a walk that a report gives by themselves, as a name and its first frame. Another walk
 # is given in quarters.
 SEGMENTS = {'river': [('hold', 0), ('walk', 23), ('look up', 118)]}
-# The build that applies the edits of a variant at launch, and the variable that names their file.
+# The build that applies the edits of a variant at launch.
 TRIALS = 'thrum-test-support/live-shaders'
-EDITS = 'THRUM_SHADER_EDITS'
 RECIPES = {'portable': {'THRUM_RECIPE': 'portable', 'THRUM_RECONSTRUCTION': 'taau'},
            'apple-tile': {'THRUM_RECIPE': 'apple-tile', 'THRUM_RECONSTRUCTION': 'metalfx'}}
 
@@ -267,7 +266,10 @@ def variant_versions(args, checkout, variants, out, scratch):
         edits = out / 'edits' / str(at)
         edits.parent.mkdir(parents=True, exist_ok=True)
         edits.write_text('\0'.join(text for pair in pairs for text in pair))
-        versions.append(launcher(name, version, args.walk, args.recipe, settings | {EDITS: str(edits)}, out))
+        timed = launcher(name, version, args.walk, args.recipe, settings, out)
+        # Both programs take the file as their last argument.
+        timed['command'].append(str(edits))
+        versions.append(timed)
     return versions
 
 

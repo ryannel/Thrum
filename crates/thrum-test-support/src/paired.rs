@@ -43,6 +43,8 @@ pub enum StageError {
     InFlight,
     /// The frame came back without its GPU time.
     Untimed(Duration),
+    /// The edits of a timed variant can't be applied to the scene's shaders.
+    Edits(String),
     /// No render scale draws at this percentage.
     Scale(u32),
 }
@@ -59,6 +61,7 @@ impl std::fmt::Display for StageError {
             Self::Contribution(error) => write!(f, "scene contribution: {error}"),
             Self::InFlight => f.write_str("another frame is still in flight"),
             Self::Untimed(at) => write!(f, "the frame at {at:?} came back without its GPU time"),
+            Self::Edits(error) => write!(f, "shader edits: {error}"),
             Self::Scale(percent) => write!(f, "no render scale draws at {percent}%"),
         }
     }
@@ -216,6 +219,28 @@ pub fn scale(percent: u32) -> Result<RenderScale, StageError> {
         .ok_or(StageError::Scale(percent))
 }
 
+/// Apply the edits of a timed variant to the shaders made from here on: the text of the file that
+/// `scripts/paired_timing.py` writes.
+///
+/// # Errors
+/// A build that applies none, or a file that does not hold pairs.
+pub fn try_shader_edits(edits: &str) -> Result<(), StageError> {
+    #[cfg(all(
+        feature = "live-shaders",
+        any(target_os = "macos", target_os = "linux", target_os = "windows")
+    ))]
+    return thrum_render::live_shaders::try_edits(edits)
+        .map_err(|error| StageError::Edits(error.to_string()));
+    #[cfg(not(all(
+        feature = "live-shaders",
+        any(target_os = "macos", target_os = "linux", target_os = "windows")
+    )))]
+    Err(StageError::Edits(format!(
+        "this program was built without them ({} bytes given)",
+        edits.len()
+    )))
+}
+
 /// How many shaders each edit of a timed variant changed, for the report. None for a build that
 /// times no variants, and for the stock version of one. Ask once the scene has made its shaders and
 /// before it draws.
@@ -223,18 +248,29 @@ pub fn scale(percent: u32) -> Result<RenderScale, StageError> {
 /// # Errors
 /// A shader that does not compile with the edits, or an edit that no shader of the scene holds,
 /// because its time would be the stock version's.
-pub fn shader_edits() -> Result<Option<String>, String> {
+#[cfg_attr(
+    not(all(
+        feature = "live-shaders",
+        any(target_os = "macos", target_os = "linux", target_os = "windows")
+    )),
+    expect(
+        clippy::unnecessary_wraps,
+        reason = "a build that applies edits can refuse them"
+    )
+)]
+pub fn shader_edits() -> Result<Option<String>, StageError> {
     #[cfg(all(
         feature = "live-shaders",
         any(target_os = "macos", target_os = "linux", target_os = "windows")
     ))]
     {
-        let shaders = thrum_render::live_shaders::edited().map_err(|error| error.to_string())?;
+        let shaders = thrum_render::live_shaders::edited()
+            .map_err(|error| StageError::Edits(error.to_string()))?;
         if let Some(unused) = shaders.iter().position(|&shaders| shaders == 0) {
-            return Err(format!(
+            return Err(StageError::Edits(format!(
                 "edit {} finds its text in none of the scene's shaders",
                 unused + 1
-            ));
+            )));
         }
         let counts: Vec<String> = shaders.iter().map(ToString::to_string).collect();
         Ok((!counts.is_empty()).then(|| counts.join(", ")))

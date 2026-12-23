@@ -81,7 +81,7 @@ web-time = { version = "1.1.0", optional = true }
 thrum-transport = { path = "../thrum-transport" }
 # A local TLS listener for the match-service courier's tests.
 rcgen = "0.14.10"
-thrum-test-support = { path = "../thrum-test-support" }
+thrum-test-support = { path = "../thrum-test-support", features = ["no-gpu"] }
 
 [[test]]
 name = "it"

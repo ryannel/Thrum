@@ -24,7 +24,7 @@ const CONTEXTS: [[usize; 2]; 9] = [
 
 /// What became of one file's save in one joined text.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Carried {
+pub(crate) enum Carried {
     /// The text holds none of the changed lines.
     Absent,
     /// The text with the save applied.
@@ -35,7 +35,7 @@ pub(super) enum Carried {
 }
 
 /// Apply the change from `built` to `now` to `joined`, which was made from `built`.
-pub(super) fn carry(joined: &str, built: &str, now: &str) -> Carried {
+pub(crate) fn carry(joined: &str, built: &str, now: &str) -> Carried {
     if built == now || built.is_empty() {
         return Carried::Absent;
     }
@@ -162,7 +162,7 @@ fn changes(old: &[&str], new: &[&str]) -> Vec<(Range<usize>, Range<usize>)> {
 
 /// The file and line, counted from one, that `line` of `joined` came from: of the files that hold
 /// the line, the one that shares the most lines around it.
-pub(super) fn origin<'a>(
+pub(crate) fn origin<'a>(
     joined: &str,
     line: usize,
     files: impl Iterator<Item = (&'a str, &'a str)>,
@@ -201,9 +201,43 @@ pub(super) fn origin<'a>(
     best
 }
 
+/// Text to find in every shader, and what to put there, to time a trial without building it.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Edit {
+    pub(crate) find: String,
+    pub(crate) put: String,
+}
+
+/// Read edits whose parts are separated by a NUL: what to find, what to put there, and so on.
+/// `None` when a part has no partner or an edit finds nothing.
+pub(crate) fn edits(text: &str) -> Option<Vec<Edit>> {
+    if text.is_empty() {
+        return Some(Vec::new());
+    }
+    let parts: Vec<&str> = text.split('\0').collect();
+    let (pairs, rest) = parts.as_chunks::<2>();
+    let whole = rest.is_empty() && pairs.iter().all(|[find, _]| !find.is_empty());
+    whole.then(|| {
+        pairs
+            .iter()
+            .map(|[find, put]| Edit {
+                find: (*find).to_owned(),
+                put: (*put).to_owned(),
+            })
+            .collect()
+    })
+}
+
+/// Apply an edit wherever `joined` holds its text. `None` when it doesn't.
+pub(crate) fn exchange(joined: &str, edit: &Edit) -> Option<String> {
+    joined
+        .contains(&edit.find)
+        .then(|| joined.replace(&edit.find, &edit.put))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Carried, carry, changes, lines, origin};
+    use super::*;
 
     const FILE: &str =
         "// Sky.\nfn sky() -> f32 {\n    return 1.0;\n}\n\nfn sun() -> f32 {\n    return 2.0;\n}\n";
@@ -266,9 +300,23 @@ mod tests {
     fn an_error_is_led_back_to_the_file_that_shares_its_surroundings() {
         let other = "fn moon() -> f32 {\n    return 2.0;\n}\n";
         let joined = format!("// made by the program\n{other}{FILE}");
-        let files = || [("moon.wgsl", other), ("sky.wgsl", FILE)].into_iter();
-        assert_eq!(origin(&joined, 3, files()), Some(("moon.wgsl", 2)));
-        assert_eq!(origin(&joined, 11, files()), Some(("sky.wgsl", 7)));
+        let files = || [("moon", other), ("sky", FILE)].into_iter();
+        assert_eq!(origin(&joined, 3, files()), Some(("moon", 2)));
+        assert_eq!(origin(&joined, 11, files()), Some(("sky", 7)));
         assert_eq!(origin(&joined, 1, files()), None);
+    }
+
+    #[test]
+    fn edits_are_pairs_of_text() {
+        let pairs = edits("a\n\0b\0c\0").expect("two pairs");
+        let edit = |find: &str, put: &str| Edit {
+            find: find.to_owned(),
+            put: put.to_owned(),
+        };
+        assert_eq!(pairs, [edit("a\n", "b"), edit("c", "")]);
+        assert_eq!(edits(""), Some(Vec::new()));
+        assert_eq!((edits("a"), edits("\0b")), (None, None));
+        assert_eq!(exchange("cac", &pairs[1]).as_deref(), Some("a"));
+        assert_eq!(exchange("a", &pairs[1]), None);
     }
 }

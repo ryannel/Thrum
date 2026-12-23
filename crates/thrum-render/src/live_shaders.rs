@@ -17,12 +17,10 @@
 //! For both, [`Reloaded::remake`] says when the platform has to replace the graphics device, which
 //! makes everything again from the saved text while the world carries on.
 //!
-//! `THRUM_SHADER_EDITS` uses the same place for trials: it names a file of find-and-replace pairs
-//! that are applied to every joined text at launch. `scripts/paired_timing.py` writes it.
+//! [`try_edits`] uses the same place for trials: find-and-replace edits that are applied to every
+//! joined text from launch. `scripts/paired_timing.py` times them.
 
-mod handle;
 mod recipe;
-mod text;
 
 use std::{
     borrow::Cow,
@@ -36,20 +34,18 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-pub use handle::Live;
-use handle::{Usage, Versions};
 use recipe::{Made, Recipe, Shader};
-use text::Carried;
 
-use crate::runtime::{DeviceSite, PipelineInput};
+pub use crate::live_pipeline::Live;
+use crate::{
+    joined_text::{self as text, Carried, Edit},
+    live_pipeline::{IDLE_FRAMES, Usage, Versions, next_frame},
+    runtime::{DeviceSite, PipelineInput},
+};
 
 /// A host that draws only on request draws this many frames before [`reload`], which tells the
 /// passes that run every frame from those that ran once by when each last ran.
-pub const FRAMES_BEFORE_RELOAD: u64 = handle::IDLE_FRAMES + 1;
-
-/// Names a file of find-and-replace pairs to apply to every joined shader at launch. The parts are
-/// separated by a NUL: what to find, what to put there, and so on.
-pub const EDITS_VARIABLE: &str = "THRUM_SHADER_EDITS";
+pub const FRAMES_BEFORE_RELOAD: u64 = IDLE_FRAMES + 1;
 
 /// Threads that compile at once, so the frames being drawn keep some of the processor.
 const MOST_WORKERS: usize = 6;
@@ -62,7 +58,7 @@ static REMAKE: AtomicBool = AtomicBool::new(false);
 /// Run on each thread that is about to compile.
 static HOOK: OnceLock<fn()> = OnceLock::new();
 
-static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(|| Mutex::new(Registry::launch()));
+static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(Mutex::default);
 
 /// One saved file and the text the running shaders hold.
 struct Source {
@@ -76,13 +72,6 @@ struct Source {
     saved: String,
     /// The last save that compiled.
     good: String,
-}
-
-/// One pair of [`EDITS_VARIABLE`], and how many shaders it changed.
-struct Edit {
-    find: String,
-    put: String,
-    shaders: usize,
 }
 
 /// One shader the program made, in its newest version.
@@ -123,12 +112,12 @@ impl Owner {
         match (self, made) {
             (Self::Render(owner), Made::Render(pipeline)) => {
                 if let Some(owner) = owner.upgrade() {
-                    owner.replace(pipeline);
+                    owner.publish(pipeline);
                 }
             }
             (Self::Compute(owner), Made::Compute(pipeline)) => {
                 if let Some(owner) = owner.upgrade() {
-                    owner.replace(pipeline);
+                    owner.publish(pipeline);
                 }
             }
             _ => unreachable!("a recipe makes its owner's kind of pipeline"),
@@ -148,9 +137,10 @@ struct Registry {
     /// Whether shaders and pipelines are kept for later saves.
     watching: bool,
     sources: Vec<Source>,
-    /// [`EDITS_VARIABLE`] is set, even to a file without pairs.
+    /// [`try_edits`] was asked, even with none.
     trial: bool,
-    edits: Vec<Edit>,
+    /// The edits, and how many shaders each changed.
+    edits: Vec<(Edit, usize)>,
     modules: HashMap<wgpu::ShaderModule, Arc<Module>>,
     pipelines: Vec<Arc<Pipeline>>,
     waiting: Vec<(Arc<Pipeline>, Made)>,
@@ -300,7 +290,7 @@ fn registry() -> MutexGuard<'static, Registry> {
 }
 
 /// Follow the engine's shader files from here on: call this before the first shader is made. Returns
-/// the files, or none when the program runs away from its checkout or [tries edits](EDITS_VARIABLE),
+/// the files, or none when the program runs away from its checkout or [tries edits](try_edits),
 /// which are timed as they were at launch. `own` names files that the program reads and reloads by
 /// itself, such as its material hook.
 pub fn watch(own: &[PathBuf]) -> Vec<PathBuf> {
@@ -310,7 +300,8 @@ pub fn watch(own: &[PathBuf]) -> Vec<PathBuf> {
         .map_or_else(Vec::new, |checkout| watch_checkout(checkout, own))
 }
 
-fn watch_checkout(checkout: &Path, own: &[PathBuf]) -> Vec<PathBuf> {
+/// As [`watch`], for the shaders of another checkout.
+pub fn watch_checkout(checkout: &Path, own: &[PathBuf]) -> Vec<PathBuf> {
     let mut registry = registry();
     if !registry.watching && !registry.trial {
         let own: Vec<_> = own.iter().flat_map(std::fs::canonicalize).collect();
@@ -370,28 +361,13 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
 }
 
 impl Registry {
-    fn launch() -> Self {
-        let trial = std::env::var_os(EDITS_VARIABLE);
-        let edits = trial.as_ref().map_or_else(Vec::new, |path| {
-            let text = std::fs::read_to_string(path).unwrap_or_else(|error| {
-                panic!("{EDITS_VARIABLE}={}: {error}", Path::new(path).display())
-            });
-            parse_edits(&text)
-        });
-        Self {
-            trial: trial.is_some(),
-            edits,
-            ..Self::default()
-        }
-    }
-
     /// The text a shader is made from now: the trial edits, then the last saves that compiled.
     fn current<'a>(&mut self, built: &'a str) -> Cow<'a, str> {
         let mut text = Cow::Borrowed(built);
-        for edit in &mut self.edits {
-            if text.contains(&edit.find) {
-                text = text.replace(&edit.find, &edit.put).into();
-                edit.shaders += 1;
+        for (edit, shaders) in &mut self.edits {
+            if let Some(next) = text::exchange(&text, edit) {
+                text = next.into();
+                *shaders += 1;
             }
         }
         for source in &self.sources {
@@ -449,34 +425,42 @@ impl Registry {
     }
 }
 
-fn parse_edits(text: &str) -> Vec<Edit> {
-    if text.is_empty() {
-        return Vec::new();
+/// The parts of a trial's edits don't come in pairs, or an edit finds nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UnpairedEdits;
+
+impl fmt::Display for UnpairedEdits {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(
+            "shader edits must be pairs of what to find and what to put there, separated by a NUL",
+        )
     }
-    let parts: Vec<&str> = text.split('\0').collect();
-    let (pairs, rest) = parts.as_chunks::<2>();
-    assert!(
-        rest.is_empty() && pairs.iter().all(|[find, _]| !find.is_empty()),
-        "{EDITS_VARIABLE} must hold pairs of parts separated by a NUL"
-    );
-    pairs
-        .iter()
-        .map(|[find, put]| Edit {
-            find: (*find).to_owned(),
-            put: (*put).to_owned(),
-            shaders: 0,
-        })
-        .collect()
 }
 
-/// How many shaders each edit of [`EDITS_VARIABLE`] changed so far, in order.
+impl std::error::Error for UnpairedEdits {}
+
+/// Apply edits to the whole text of every shader made from here on, to time a trial without
+/// building it. `edits` holds what to find, what to put there, and so on, separated by a NUL. The
+/// program then follows no files, so that it stays as it was launched.
+///
+/// # Errors
+/// The parts are not pairs.
+pub fn try_edits(edits: &str) -> Result<(), UnpairedEdits> {
+    let edits = text::edits(edits).ok_or(UnpairedEdits)?;
+    let mut registry = registry();
+    registry.trial = true;
+    registry.edits = edits.into_iter().map(|edit| (edit, 0)).collect();
+    Ok(())
+}
+
+/// How many shaders each edit of [`try_edits`] changed so far, in order.
 ///
 /// # Errors
 /// The first shader that does not compile with the edits.
 pub fn edited() -> Result<Vec<usize>, ReloadError> {
     let registry = registry();
     registry.refused.clone().map_or_else(
-        || Ok(registry.edits.iter().map(|edit| edit.shaders).collect()),
+        || Ok(registry.edits.iter().map(|(_, shaders)| *shaders).collect()),
         Err,
     )
 }
@@ -624,13 +608,14 @@ pub(crate) fn compute(
     })
 }
 
-/// Count a frame that a host is about to record.
-pub(crate) fn recording() {
-    handle::next_frame();
+/// Count a frame that a host is about to record. [`FrameHost`](crate::frame::FrameHost) does.
+pub fn recording() {
+    next_frame();
 }
 
 /// Between two frames, install what a reload prepared. True when the picture's shaders changed.
-pub(crate) fn install() -> bool {
+/// [`FrameHost`](crate::frame::FrameHost) does.
+pub fn install() -> bool {
     if !WAITING.swap(false, Ordering::AcqRel) {
         return false;
     }
@@ -643,7 +628,7 @@ pub(crate) fn install() -> bool {
 }
 
 /// Forget what a replaced device made.
-pub(crate) fn retire(device: &wgpu::Device) {
+pub fn retire(device: &wgpu::Device) {
     let mut registry = registry();
     registry.modules.retain(|_, module| *module.site != *device);
     registry
@@ -756,11 +741,6 @@ fn stale(registry: &Registry) -> Result<Vec<Stale>, ReloadError> {
             continue;
         }
         let mut text = Cow::Borrowed(module.built.as_ref());
-        for edit in &registry.edits {
-            if text.contains(&edit.find) {
-                text = text.replace(&edit.find, &edit.put).into();
-            }
-        }
         for source in &changed {
             match text::carry(&text, &source.built, &source.saved) {
                 Carried::Absent => {}
@@ -992,6 +972,3 @@ fn work<I: Sync, T: Send>(items: &[I], task: impl Fn(&I) -> T + Sync) -> Vec<T> 
     done.sort_unstable_by_key(|(index, _)| *index);
     done.into_iter().map(|(_, made)| made).collect()
 }
-
-#[cfg(test)]
-mod tests;

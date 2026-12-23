@@ -8,6 +8,8 @@ pub mod allocations;
 pub mod clock;
 #[cfg(feature = "creation-trace")]
 pub mod creation_trace;
+#[cfg(feature = "no-gpu")]
+mod no_gpu;
 #[cfg(all(feature = "render", not(target_arch = "wasm32")))]
 pub mod paired;
 pub mod ppm;
@@ -19,6 +21,8 @@ pub mod target;
 pub mod wait;
 
 pub use allocations::CountingAllocator;
+#[cfg(feature = "no-gpu")]
+pub use no_gpu::device_without_gpu;
 pub use scratch::Scratch;
 #[cfg(feature = "render")]
 pub use thrum_render::capabilities::DeviceProfile as Profile;
