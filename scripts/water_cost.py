@@ -1798,8 +1798,16 @@ def boat_timing(rows, wet, tick, location):
     group = [f for f in rows if f['tick_frame'] == tick]
     assert len(group) == 12
     timed = timed_frames(group)
-    names = set().union(*(row['passes_ms'] for row in timed))
-    passes = {name: statistics.median(row['passes_ms'][name] for row in timed if name in row['passes_ms'])
+    # Inserting rain shifts the outer effect indices, including the two
+    # cloud passes. Retain the nested producer name. Never conflate passes.
+    labelled = []
+    for row in timed:
+        by_pass = {re.sub(r'^effect (?:after )?\d+: ', '', key): ms
+                   for key, ms in row['passes_ms'].items()}
+        assert len(by_pass) == len(row['passes_ms'])
+        labelled.append(by_pass)
+    names = set().union(*labelled)
+    passes = {name: statistics.median(row[name] for row in labelled if name in row)
               for name in sorted(names)}
     for suffix in ('rain streaks', 'rain bands'):
         assert any(p.endswith(suffix) for p in passes) == wet, (location, suffix, wet)
@@ -1843,15 +1851,26 @@ def boat_cost_pairs(take):
     for pair in take['pairs']:
         dry, wet = pair['arms']
         assert dry['wet'] is False and wet['wet'] is True
-        for key in ['forward_sampled_textures', 'surface_sampled_textures']:
-            assert 0 < wet[key] <= wet['sampled_texture_limit']
-            assert 0 < dry[key] <= dry['sampled_texture_limit']
+        # The water pipeline reports its texture count only for a rain
+        # layout. Both forward shaders can always be inspected.
+        assert dry['surface_sampled_textures'] is None
+        assert 0 < wet['surface_sampled_textures'] <= min(16, wet['sampled_texture_limit'])
+        for arm in (dry, wet):
+            assert 0 < arm['forward_sampled_textures'] <= min(16, arm['sampled_texture_limit'])
+        assert wet['forward_sampled_textures'] == dry['forward_sampled_textures'] + 1
         assert [(v['view'], v['start']) for v in dry['views']] == [('downwind', 124), ('turn', 358), ('wake', 594)]
         for control, storm in zip(dry['views'], wet['views'], strict=True):
             assert all(control[k] == storm[k] for k in ['view', 'start'])
             assert len(control['frames']) == 24
             for i, (a, b) in enumerate(zip(control['frames'], storm['frames'], strict=True)):
-                assert all(a[k] == b[k] for k in ['tick', 'alpha', 'front', 'tick_frame'])
+                assert all(a[k] == b[k] for k in ['tick', 'alpha', 'tick_frame'])
+                # The eye travels with a physical boat. The lake gains
+                # millimetre waves in the wet arm. Compare that sampling
+                # difference separately from front identity and quality.
+                assert a['front'][1:] == b['front'][1:]
+                assert 0 < a['front'][0] <= 1 and 0 < b['front'][0] <= 1
+                assert abs(a['front'][0] - b['front'][0]) < 1e-5
+                assert math.dist(a['eye'], b['eye']) < 0.01
                 assert a['tick'] == control['start'] + (i+1)//2
                 assert a['front'][3] == 0 and a['front'][1] > 0
                 assert not any(a['events']) and not any(a['bands'] or [])
