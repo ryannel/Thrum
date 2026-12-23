@@ -306,6 +306,7 @@ pub fn layouts() -> Vec<RecordLayout> {
         layout!(crate::synthetic::probe_volume::math::ProbeState, "ProbeState", offset, state),
         layout!(crate::synthetic::raytrace::batch::RayBatchRequest, "RayBatchRequest", origin, reach, direction, flags),
         layout!(crate::synthetic::raytrace::batch::RayBatchResult, "RayBatchResult", radiance, distance, hit_kind, padding0 as "_pad0", padding1 as "_pad1", padding2 as "_pad2"),
+        layout!(crate::synthetic::screen_reflection::ScreenReflectionFrame, "ScreenReflectionFrame", kept_view_proj, kept_inv_view_proj, current_to_previous, extent_phase_valid, drawn_tile_row, params, pixel),
         layout!(crate::synthetic::camera_bloom::BloomCompositeParams, "BloomCompositeParams", intensity, inv_levels, padding0, padding1),
     ]);
     layouts
