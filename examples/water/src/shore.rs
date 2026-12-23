@@ -13,7 +13,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
 use thrum_water_model::{Bed, SurfProfile};
 
 /// Shoreline to explore.
@@ -949,6 +949,7 @@ fn from_map(
             sky.temporal_inputs = true;
             sky.exposure_compensation_ev = 0.0;
         })
+        .with_look(Look::reference())
         .with_endpoint_sky(move |endpoint, alpha, sky| {
             let mut walk = *path.lock().expect("walk");
             walk.seconds = pass.elapsed(endpoint.tick, alpha);
@@ -961,7 +962,8 @@ fn from_map(
         })
     } else {
         let update = walk_controls(&mut panel, site, edit, depth)?;
-        let game = SkyGame::new(panel, initial, update).with_presentation_camera(move |alpha| {
+        let game = SkyGame::new(panel, initial, update).with_look(Look::reference());
+        let game = game.with_presentation_camera(move |alpha| {
             let mut walk = *path.lock().expect("walk");
             walk.seconds = (walk.seconds - (1.0 - f64::from(alpha)) / 60.0).max(0.0);
             walk.camera(site, &bed, &clearance)

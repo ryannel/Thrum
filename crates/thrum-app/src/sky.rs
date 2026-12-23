@@ -33,15 +33,20 @@
 mod ambient;
 mod camera_chain;
 mod global_illumination;
+mod look;
 pub use ambient::{AmbientOcclusionObserver, AmbientOcclusionReport, ambient_occlusion_gpu_ns};
 pub use camera_chain::CameraChainObserver;
 pub use global_illumination::{GlobalIlluminationObserver, ReflectionsObserver};
+pub use look::LookObserver;
+pub use thrum_render::atmosphere::Aerosol;
 pub use thrum_render::capabilities::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection, CameraChainRequest,
     CameraChainSelection, CameraEffects, CameraStage, GlobalIlluminationFallback,
     GlobalIlluminationMethod, GlobalIlluminationRequest, GlobalIlluminationSelection,
     RayStructureSelection, ReflectionsMethod, ReflectionsRequest, ReflectionsSelection,
 };
+pub use thrum_render::look::{Look, ResolvedLook, Sampling};
+pub use thrum_render::synthetic::SyntheticPointLight as PointLight;
 #[cfg(target_arch = "wasm32")]
 mod browser;
 #[cfg(any(test, target_os = "macos"))]
@@ -93,7 +98,7 @@ use thrum_render::{
 #[cfg(not(target_arch = "wasm32"))]
 use crate::Config;
 use crate::GameError;
-use crate::device_picture::{self, DevicePicture, FALLBACK_EXPOSURE, FAR_M, SOLAR_LUX};
+use crate::device_picture::{self, FALLBACK_EXPOSURE, FAR_M, SOLAR_LUX};
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 use crate::{Edits, Game, Gpu, Prepared};
 #[cfg(not(target_arch = "wasm32"))]
@@ -194,7 +199,7 @@ impl Error for CookedSetupError {
 }
 
 /// Linear base colour of the default ground: dry, grassy earth.
-pub const DEFAULT_GROUND: [f32; 3] = [0.16, 0.15, 0.11];
+pub const DEFAULT_GROUND: [f32; 3] = thrum_render::look::EARTH;
 /// Half the width of the ground square, in metres: it reaches within a pixel of the horizon
 /// from standing height, where the sky's own planet surface takes over.
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -258,8 +263,22 @@ impl Camera {
             NEAR_M,
             FAR_M,
         )
-        .map(|view| view.with_sdr_tone_map(SdrToneMap::NeutralHighlights))
         .map_err(FrameError::Render)
+    }
+
+    /// Whether moving from this camera to `next` in one update is a cut: a jump further than any
+    /// vehicle travels between two updates, or a turn past 60°. History from the old view would
+    /// only smear across the new one.
+    #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+    fn cuts_to(&self, next: &Self) -> bool {
+        const JUMP_M: f32 = 20.0;
+        let between = |from: [f32; 3], to: [f32; 3]| [0, 1, 2].map(|axis| to[axis] - from[axis]);
+        let dot = |a: [f32; 3], b: [f32; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        let moved = between(self.position, next.position);
+        let old = between(self.position, self.target);
+        let new = between(next.position, next.target);
+        dot(moved, moved) > JUMP_M * JUMP_M
+            || dot(old, new) < 0.5 * (dot(old, old) * dot(new, new)).sqrt()
     }
 }
 
@@ -268,7 +287,8 @@ impl Camera {
 pub struct Sky {
     /// Shared camera exposure bias in stops; positive values brighten the entire scene.
     pub exposure_compensation_ev: f32,
-    /// Produce depth, unjittered motion and reactive inputs for temporal consumers.
+    /// Produce depth, unjittered motion and reactive inputs for temporal consumers, and keep
+    /// their history through edits. On for a [`Look`] that builds up over frames.
     pub temporal_inputs: bool,
     /// Sun height above the horizon in degrees, -90 to 90; below zero is twilight or night.
     pub sun_elevation_degrees: f32,
@@ -563,7 +583,7 @@ impl FrameWorld for StillWorld {
 enum OverlayAir {
     Average,
     Spatial,
-    Medium(thrum_render::atmosphere::Aerosol),
+    Medium(Aerosol),
 }
 
 /// Sky, Sun, exposure and camera policy of a still scene, sampled by the renderer.
@@ -582,10 +602,9 @@ pub struct SkyScene {
     nightglow: bool,
     sky_overlay: Option<OverlayAir>,
     overcast: bool,
-    picture: DevicePicture,
+    look: Look,
+    reconstruction: Reconstruction,
     overlay: DisplayOverlay,
-    tone_map: SdrToneMap,
-    camera_effects: CameraEffects,
 }
 
 type StarBasis = dyn Fn(SourceTick, f32, [f32; 3]) -> [[f32; 3]; 3] + Send;
@@ -602,9 +621,7 @@ impl std::fmt::Debug for Stars {
     }
 }
 
-struct PresentationAerosol(
-    Box<dyn Fn(SourceTick, f32) -> thrum_render::atmosphere::Aerosol + Send>,
-);
+struct PresentationAerosol(Box<dyn Fn(SourceTick, f32) -> Aerosol + Send>);
 
 impl std::fmt::Debug for PresentationAerosol {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -670,19 +687,21 @@ impl SceneSource<SourceTick> for SkyScene {
         let camera = sky.camera;
         let view = camera
             .view(extent)?
-            .with_sdr_tone_map(self.tone_map)
             .with_history_epoch(sky.camera_epoch)
             .with_temporal_inputs(
-                sky.temporal_inputs || self.picture.reconstruction != Reconstruction::Off,
-            )
-            .with_camera_effects(self.camera_effects)
-            .map_err(FrameError::Render)?;
-        let view = self.picture.reconstruct(&view, extent);
+                sky.temporal_inputs || self.reconstruction != Reconstruction::Off,
+            );
         let lighting = match lighting {
             Some(published) => published,
             None => sky.lighting(self.nightglow)?,
         };
-        let lighting = self.air(lighting, source, alpha);
+        let lighting = self
+            .air(lighting, source, alpha)
+            .map_err(FrameError::Render)?;
+        let view = self
+            .look
+            .dress(&view, self.reconstruction, extent)
+            .map_err(FrameError::Render)?;
         let view = match lighting {
             // A flat incident-light meter, darkened below daylight so twilight reads dim.
             FrameLighting::Atmosphere(_) => device_picture::meter_daylight(
@@ -724,16 +743,22 @@ impl SceneSource<SourceTick> for SkyScene {
 }
 
 impl SkyScene {
-    fn air(&self, lighting: FrameLighting, source: SourceTick, alpha: f32) -> FrameLighting {
-        let FrameLighting::Atmosphere(mut frame) = lighting else {
-            return lighting;
+    fn air(
+        &self,
+        lighting: FrameLighting,
+        source: SourceTick,
+        alpha: f32,
+    ) -> Result<FrameLighting, RenderError> {
+        let FrameLighting::Atmosphere(frame) = lighting else {
+            return Ok(lighting);
         };
+        let mut frame = self.look.light(frame)?;
         if let Some(sample) = &self.presentation_aerosol {
             frame = frame.with_aerosol((sample.0)(source, alpha));
         } else if let Some(OverlayAir::Medium(fixed)) = self.sky_overlay {
             frame = frame.with_aerosol(fixed);
         }
-        FrameLighting::Atmosphere(match self.sky_overlay {
+        Ok(FrameLighting::Atmosphere(match self.sky_overlay {
             Some(OverlayAir::Spatial) => {
                 frame.with_view_volume().with_overlay_exposure_adaptation()
             }
@@ -741,7 +766,7 @@ impl SkyScene {
                 .with_logarithmic_view_volume_medium(1)
                 .with_overlay_exposure_adaptation(),
             Some(OverlayAir::Average) | None => frame,
-        })
+        }))
     }
 }
 
@@ -822,22 +847,6 @@ impl Error for ReloadError {
 type Reload = Box<dyn FnMut() -> Result<(), ReloadError>>;
 type ReloadReport = Box<dyn FnMut() -> Vec<Result<String, ReloadError>>>;
 
-#[derive(Clone, Copy)]
-enum SkySampling {
-    Spatial,
-    Taau,
-    Recipe {
-        #[cfg_attr(
-            not(any(test, target_os = "macos", target_arch = "wasm32")),
-            expect(
-                dead_code,
-                reason = "only the macOS and browser shells build the sky host that reads it"
-            )
-        )]
-        governor: bool,
-    },
-}
-
 /// A still scene under the sky, hosted by the app shell. See the [module](self) example.
 pub struct SkyGame {
     stars: Option<Stars>,
@@ -846,10 +855,10 @@ pub struct SkyGame {
     presentation_aerosol: Option<PresentationAerosol>,
     presentation_sky: Option<PresentationSky>,
     meter_medium: Option<MeterMedium>,
-    sampling: SkySampling,
+    look: Look,
+    look_observer: LookObserver,
     nightglow: bool,
     overlay: DisplayOverlay,
-    tone_map: SdrToneMap,
     sky_overlay: Option<OverlayAir>,
     overcast: bool,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -873,7 +882,7 @@ pub struct SkyGame {
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     scene_controls: Option<SceneControlsSource>,
     ground: Option<[f32; 3]>,
-    local_lights: Vec<thrum_render::synthetic::SyntheticPointLight>,
+    local_lights: Vec<PointLight>,
     sun_optical_depth: Option<thrum_render::atmosphere::SunOpticalDepth>,
     wetness: Option<thrum_render::wetness::WetnessProvider>,
     sun_path: Option<thrum_render::sun_path::SunPathProvider>,
@@ -891,36 +900,76 @@ pub struct SkyGame {
     reload_files: Vec<PathBuf>,
     #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
     cooked_stats: Option<Arc<Mutex<CookedStats>>>,
-    ambient_occlusion: AmbientOcclusionRequest,
     ambient_observer: AmbientOcclusionObserver,
-    global_illumination: GlobalIlluminationRequest,
     global_illumination_observer: GlobalIlluminationObserver,
-    camera_chain: CameraChainRequest,
     camera_chain_observer: CameraChainObserver,
-    camera_effects: CameraEffects,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     camera_effects_driver: Option<CameraEffectsDriver>,
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     refused_effects: Option<String>,
-    reflections: ReflectionsRequest,
     reflections_observer: ReflectionsObserver,
 }
 
 impl SkyGame {
-    /// Ask for camera chain stages (e.g. bloom) when this scene is prepared. Off unless set.
-    ///
-    /// # Errors
-    /// [`GameError::InvalidScene`] if previously set camera effects name a stage absent here.
-    pub fn with_camera_chain(mut self, request: CameraChainRequest) -> Result<Self, GameError> {
-        camera_chain::check_effects(request, self.camera_effects)?;
-        self.camera_chain = request;
-        Ok(self)
+    /// Render the scene with `look`, replacing every rendering choice made so far. A new scene
+    /// has [`Look::standard`]; [`Look::reference`] is the bare picture an exact comparison or a
+    /// cost harness names. The calls below change one field of the look.
+    #[must_use]
+    pub fn with_look(mut self, look: Look) -> Self {
+        self.look = look;
+        #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
+        {
+            self.sky.temporal_inputs = look.builds_up_over_frames();
+        }
+        self
+    }
+
+    /// The scene's look, as requested.
+    #[must_use]
+    pub fn look(&self) -> Look {
+        self.look
+    }
+
+    /// A handle reporting what the prepared scene's look resolved to on its device: the method
+    /// behind each feature and the reason for each fallback, printable as one line. The window
+    /// and a capture print that line too.
+    #[must_use]
+    pub fn observe_look(&self) -> LookObserver {
+        self.look_observer.clone()
+    }
+
+    /// Set the haze in the air, such as [`Aerosol::CLEAR`] or [`Aerosol::HAZY`]. A new scene has
+    /// [`Aerosol::ORDINARY`], about 60 km of visual range.
+    #[must_use]
+    pub fn with_air(mut self, air: Aerosol) -> Self {
+        self.look.air = Some(air);
+        self
+    }
+
+    /// Name the linear colour of the land the sky sees below the horizon, for a scene that draws
+    /// its own land in place of the kit's ground. It lights shade from below and colours the
+    /// distance. A scene with [`Self::with_ground`]'s ground uses that ground's colour.
+    #[must_use]
+    pub fn with_land_colour(mut self, colour: [f32; 3]) -> Self {
+        self.look.ground = Some(colour);
+        self
+    }
+
+    /// Ask for camera chain stages, such as bloom, when this scene is prepared. A stage left out
+    /// is off, whatever strength it had.
+    #[must_use]
+    pub fn with_camera_chain(mut self, request: CameraChainRequest) -> Self {
+        self.look.camera_chain = request;
+        if !request.bloom {
+            self.look.camera_effects.bloom_intensity = 0.0;
+        }
+        self
     }
 
     /// The requested camera chain stages.
     #[must_use]
     pub fn camera_chain(&self) -> CameraChainRequest {
-        self.camera_chain
+        self.look.camera_chain
     }
 
     /// A handle reporting what the prepared scene's camera chain resolved to.
@@ -934,8 +983,8 @@ impl SkyGame {
     /// # Errors
     /// [`GameError::InvalidScene`] if any value is out of range or names an unprepared stage.
     pub fn with_camera_effects(mut self, effects: CameraEffects) -> Result<Self, GameError> {
-        camera_chain::check_effects(self.camera_chain, effects)?;
-        self.camera_effects = effects;
+        camera_chain::check_effects(self.look.camera_chain, effects)?;
+        self.look.camera_effects = effects;
         Ok(self)
     }
 
@@ -960,8 +1009,8 @@ impl SkyGame {
     /// Ask for ambient occlusion within `request`'s radius, by its preferred method. A
     /// [`AmbientOcclusionMethod::Traced`] preference asks Metal for optional ray queries and
     /// the Apple tile recipe; where either is missing (Chrome, for one) it resolves to
-    /// screen-space occlusion and the [`AmbientOcclusionSelection`] names the reason. Off
-    /// unless set.
+    /// screen-space occlusion and the [`AmbientOcclusionSelection`] names the reason. The
+    /// standard look asks for screen-space occlusion within two metres.
     /// # Errors
     /// [`GameError::InvalidScene`] when an enabled radius is not a positive finite distance.
     pub fn with_ambient_occlusion(
@@ -969,21 +1018,22 @@ impl SkyGame {
         request: AmbientOcclusionRequest,
     ) -> Result<Self, GameError> {
         ambient::check(request)?;
-        self.ambient_occlusion = request;
+        self.look.ambient_occlusion = request;
         Ok(self)
     }
 
     /// The requested ambient occlusion.
     #[must_use]
     pub fn ambient_occlusion(&self) -> AmbientOcclusionRequest {
-        self.ambient_occlusion
+        self.look.ambient_occlusion
     }
 
     /// Ask for bounced light. [`GlobalIlluminationRequest::Screen`] tints shade with the
     /// colour of what the Sun strikes beside it on screen, on every recipe, Chrome included;
     /// its reach is the ambient occlusion radius where screen-space occlusion is on.
-    /// [`GlobalIlluminationRequest::Probes`] resolves to `Screen` until the probe volume
-    /// lands, and the [`GlobalIlluminationSelection`] names the reason. Off unless set.
+    /// [`GlobalIlluminationRequest::Probes`], which the standard look asks for, adds a probe
+    /// volume lit by hardware rays. Without them it resolves to `Screen`, and the
+    /// [`GlobalIlluminationSelection`] names the reason.
     /// # Errors
     /// [`GameError::InvalidScene`] when the reach is not a positive finite distance.
     pub fn with_global_illumination(
@@ -991,14 +1041,14 @@ impl SkyGame {
         request: GlobalIlluminationRequest,
     ) -> Result<Self, GameError> {
         global_illumination::check(request)?;
-        self.global_illumination = request;
+        self.look.global_illumination = request;
         Ok(self)
     }
 
     /// The requested global illumination.
     #[must_use]
     pub fn global_illumination(&self) -> GlobalIlluminationRequest {
-        self.global_illumination
+        self.look.global_illumination
     }
 
     /// A handle reporting what the prepared scene's global illumination resolved to.
@@ -1009,17 +1059,17 @@ impl SkyGame {
 
     /// Ask for glossy screen-space reflections. [`ReflectionsRequest::Screen`] marches
     /// the reflected ray through the last submitted frame's depth and colour on every
-    /// recipe and device, Chrome included. Off unless set.
+    /// recipe and device, Chrome included. The standard look asks for them.
     #[must_use]
     pub fn with_reflections(mut self, request: ReflectionsRequest) -> Self {
-        self.reflections = request;
+        self.look.reflections = request;
         self
     }
 
     /// The requested reflections.
     #[must_use]
     pub fn reflections(&self) -> ReflectionsRequest {
-        self.reflections
+        self.look.reflections
     }
 
     /// A handle reporting what the prepared scene's reflections resolved to.
@@ -1047,14 +1097,10 @@ impl SkyGame {
     }
 
     /// Whether this scene's picture builds up over submitted frames, so that one frame alone
-    /// would not show it: reconstruction, occlusion, bounced light, reflections or the view
-    /// volume's air.
+    /// would not show it: its look does, or the view volume's air.
     #[cfg(target_os = "macos")]
     fn builds_up_over_frames(&self) -> bool {
-        !matches!(self.sampling, SkySampling::Spatial)
-            || self.ambient_occlusion != AmbientOcclusionRequest::Off
-            || self.global_illumination != GlobalIlluminationRequest::Off
-            || self.reflections != ReflectionsRequest::Off
+        self.look.builds_up_over_frames()
             || matches!(
                 self.sky_overlay,
                 Some(OverlayAir::Spatial | OverlayAir::Medium(_))
@@ -1122,7 +1168,7 @@ impl SkyGame {
     /// Allocate the directional sky overlay written by a scene contribution.
     /// A supplied aerosol also declares the view volume and its near medium provider.
     #[must_use]
-    pub fn with_sky_overlay(mut self, medium: Option<thrum_render::atmosphere::Aerosol>) -> Self {
+    pub fn with_sky_overlay(mut self, medium: Option<Aerosol>) -> Self {
         self.sky_overlay = Some(medium.map_or(OverlayAir::Average, OverlayAir::Medium));
         self
     }
@@ -1154,7 +1200,7 @@ impl SkyGame {
     }
 
     /// A scene with `controls` in the panel, `camera`, the Sun 30° high in the south-east and
-    /// the default ground. `update` runs before every frame (and after every control edit) to
+    /// the default ground, rendered with [`Look::standard`]. `update` runs before every frame (and after every control edit) to
     /// map the controls onto the [`Sky`]; a value the renderer cannot draw is reported and the
     /// previous sky kept.
     /// # Panics
@@ -1174,10 +1220,10 @@ impl SkyGame {
             presentation_aerosol: None,
             presentation_sky: None,
             meter_medium: None,
-            sampling: SkySampling::Spatial,
+            look: Look::standard(),
+            look_observer: LookObserver::default(),
             nightglow: false,
             overlay: DisplayOverlay::Off,
-            tone_map: SdrToneMap::NeutralHighlights,
             sky_overlay: None,
             overcast: false,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
@@ -1187,7 +1233,7 @@ impl SkyGame {
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             sky: Sky {
                 exposure_compensation_ev: 0.0,
-                temporal_inputs: false,
+                temporal_inputs: Look::standard().builds_up_over_frames(),
                 sun_elevation_degrees: 30.0,
                 sun_azimuth_degrees: 135.0,
                 camera,
@@ -1225,18 +1271,13 @@ impl SkyGame {
             reload_files: Vec::new(),
             #[cfg(all(target_arch = "wasm32", feature = "browser-capture"))]
             cooked_stats: None,
-            ambient_occlusion: AmbientOcclusionRequest::Off,
             ambient_observer: AmbientOcclusionObserver::default(),
-            global_illumination: GlobalIlluminationRequest::Off,
             global_illumination_observer: GlobalIlluminationObserver::default(),
-            camera_chain: CameraChainRequest::NONE,
             camera_chain_observer: CameraChainObserver::default(),
-            camera_effects: CameraEffects::default(),
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             camera_effects_driver: None,
             #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
             refused_effects: None,
-            reflections: ReflectionsRequest::Off,
             reflections_observer: ReflectionsObserver::default(),
         }
     }
@@ -1253,46 +1294,43 @@ impl SkyGame {
 
     /// Place world-space point lights, in metres and RGB candela, in the sky scene.
     #[must_use]
-    pub fn with_local_lights(
-        mut self,
-        lights: Vec<thrum_render::synthetic::SyntheticPointLight>,
-    ) -> Self {
+    pub fn with_local_lights(mut self, lights: Vec<PointLight>) -> Self {
         self.local_lights = lights;
         self
     }
 
     /// Select the registry's temporal reconstructor and jittered sampling when
-    /// this scene is prepared. The default kit scene uses spatial sampling.
+    /// this scene is prepared, or one plain sample a pixel.
     #[must_use]
     pub fn with_temporal_sampling(mut self, enabled: bool) -> Self {
-        self.sampling = if enabled {
-            SkySampling::Taau
+        self.look.sampling = if enabled {
+            Sampling::Taau
         } else {
-            SkySampling::Spatial
+            Sampling::Spatial
         };
         self
     }
     /// Prepare jittered temporal reconstruction using MetalFX on the Apple tile
     /// recipe and TAAU on the portable recipe. Unsupported native providers
-    /// resolve through the renderer's prepared TAAU twin.
+    /// resolve through the renderer's prepared TAAU twin. The standard look does this.
     #[must_use]
     pub fn with_recipe_temporal_sampling(mut self) -> Self {
-        self.sampling = SkySampling::Recipe { governor: false };
+        self.look.sampling = Sampling::Recipe;
         self
     }
 
     /// Use recipe-selected reconstruction, with the governor enabled on Apple.
     #[must_use]
     pub fn with_apple_quality_governor(mut self) -> Self {
-        self.sampling = SkySampling::Recipe { governor: true };
+        self.look.sampling = Sampling::Governed;
         self
     }
 
     /// Choose the display response independently of the physical meter and
-    /// of the history stored for reconstruction. Defaults to neutral highlights.
+    /// of the history stored for reconstruction. The standard look has [`SdrToneMap::Standard`].
     #[must_use]
     pub fn with_sdr_tone_map(mut self, tone_map: SdrToneMap) -> Self {
-        self.tone_map = tone_map;
+        self.look.tone_map = tone_map;
         self
     }
 
@@ -1487,7 +1525,7 @@ impl SkyGame {
     #[must_use]
     pub fn with_endpoint_aerosol(
         mut self,
-        sample: impl Fn(SourceTick, f32) -> thrum_render::atmosphere::Aerosol + Send + 'static,
+        sample: impl Fn(SourceTick, f32) -> Aerosol + Send + 'static,
     ) -> Self {
         self.presentation_aerosol = Some(PresentationAerosol(Box::new(sample)));
         self
@@ -1867,7 +1905,7 @@ impl SkyGame {
     #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
     fn drive_effects(&mut self) -> Option<CameraEffects> {
         let candidate = self.camera_effects_driver.as_mut()?(&self.controls);
-        if let Err(error) = camera_chain::check_effects(self.camera_chain, candidate) {
+        if let Err(error) = camera_chain::check_effects(self.look.camera_chain, candidate) {
             let error = error.to_string();
             if self.refused_effects.as_ref() != Some(&error) {
                 eprintln!(
@@ -1879,8 +1917,8 @@ impl SkyGame {
             return None;
         }
         self.refused_effects = None;
-        (candidate != self.camera_effects).then(|| {
-            self.camera_effects = candidate;
+        (candidate != self.look.camera_effects).then(|| {
+            self.look.camera_effects = candidate;
             candidate
         })
     }
@@ -1968,38 +2006,20 @@ impl SkyGame {
             Some(sink)
         });
         let world = self.take_world();
-        ambient::check(self.ambient_occlusion)?;
-        global_illumination::check(self.global_illumination)?;
+        let mut look = self.look;
+        // The slab is the land. A look without a ground keeps the planet's own grey under it.
+        look.ground = look.ground.map(|land| self.ground.unwrap_or(land));
+        ambient::check(look.ambient_occlusion)?;
+        global_illumination::check(look.global_illumination)?;
         let mut scene = ground_scene(self.ground, &self.local_lights)?;
-        scene.ambient_occlusion = self.ambient_occlusion;
-        scene.global_illumination = self.global_illumination;
-        scene.camera_chain = self.camera_chain;
-        camera_chain::check_effects(self.camera_chain, self.camera_effects)?;
-        scene.view = scene
-            .view
-            .with_camera_effects(self.camera_effects)
+        look.request(&mut scene)
             .map_err(|error| GameError::InvalidScene(error.to_string()))?;
-        scene.reflections = self.reflections;
         scene.star_catalogue = self.stars.as_ref().map(|stars| stars.catalogue);
         scene.sky_overlay = self.sky_overlay.is_some();
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
         scene.wetness.clone_from(&self.wetness);
         scene.sun_path = self.sun_path;
-        let fixed = |reconstruction| DevicePicture {
-            reconstruction,
-            governed: false,
-        };
-        let picture = match self.sampling {
-            SkySampling::Spatial => fixed(Reconstruction::Off),
-            SkySampling::Taau => fixed(Reconstruction::Taau),
-            SkySampling::Recipe { governor } => {
-                let best = DevicePicture::best(capabilities);
-                DevicePicture {
-                    governed: best.governed && governor,
-                    ..best
-                }
-            }
-        };
+        let reconstruction = look.sampling.reconstruction(capabilities);
         let mut host = FrameHost::new(
             capabilities,
             queue,
@@ -2017,10 +2037,9 @@ impl SkyGame {
                 nightglow: self.nightglow,
                 sky_overlay: self.sky_overlay,
                 overcast: self.overcast,
-                picture,
+                look,
+                reconstruction,
                 overlay: self.overlay,
-                tone_map: self.tone_map,
-                camera_effects: self.camera_effects,
             },
             scene,
             FALLBACK_EXPOSURE,
@@ -2029,6 +2048,7 @@ impl SkyGame {
         if let Some(contribution) = self.contribution.take() {
             host.set_scene_contribution(contribution)?;
         }
+        self.look_observer.prepared(host.resolved_look());
         self.ambient_observer
             .prepared(host.ambient_occlusion_selection());
         self.global_illumination_observer
@@ -2037,7 +2057,7 @@ impl SkyGame {
             .prepared(host.camera_chain_selection());
         self.reflections_observer
             .prepared(host.reflections_selection());
-        picture.govern(&mut host)?;
+        device_picture::govern(&look, reconstruction, &mut host)?;
         Ok(host)
     }
 }
@@ -2050,35 +2070,21 @@ impl Game for SkyGame {
     type Readback = ();
 
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
-        if ambient::prefers_traced(self.ambient_occlusion)
-            || matches!(
-                self.global_illumination,
-                GlobalIlluminationRequest::Probes { .. }
-            )
-        {
-            &ambient::TRACED_HARDWARE
-        } else {
-            &[]
-        }
+        self.look.hardware_requests()
     }
 
     fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
-        if ambient::prefers_traced(self.ambient_occlusion)
-            || matches!(
-                self.global_illumination,
-                GlobalIlluminationRequest::Probes { .. }
-            )
-        {
-            &ambient::TRACED_APPLE_TILE
-        } else {
-            &[]
-        }
+        self.look.prefer_apple_tile_with()
     }
 
     fn observe_frame(&mut self, sample: &thrum_render::runtime::FrameSample) {
         self.ambient_observer.completed(sample);
     }
 
+    #[expect(
+        clippy::print_stderr,
+        reason = "what the look resolved to is reported to the person or agent running the scene"
+    )]
     async fn prepare<'a>(
         &'a mut self,
         gpu: Gpu<'a>,
@@ -2094,6 +2100,7 @@ impl Game for SkyGame {
                 },
             )
             .await?;
+        eprintln!("{}: {}", self.name, host.resolved_look());
         let prepared = Prepared::inline(host);
         #[cfg(target_os = "macos")]
         let prepared = Prepared {
@@ -2167,7 +2174,7 @@ impl Game for SkyGame {
             Some(self.sky),
             self.render_control_value,
             snapshot,
-            Some(self.camera_effects),
+            Some(self.look.camera_effects),
         )
     }
 
@@ -2175,16 +2182,16 @@ impl Game for SkyGame {
         if let Some(sky) = edits.0
             && host.source().sky != sky
         {
-            if sky.temporal_inputs {
+            if sky.temporal_inputs && !host.source().sky.camera.cuts_to(&sky.camera) {
                 host.continuous_source_mut().sky = sky;
             } else {
                 host.source_mut().sky = sky;
             }
         }
         if let Some(effects) = edits.3
-            && host.source().camera_effects != effects
+            && host.source().look.camera_effects != effects
         {
-            host.continuous_source_mut().camera_effects = effects;
+            host.continuous_source_mut().look.camera_effects = effects;
         }
         if !edits.no_changes() {
             let source = host.continuous_source_mut();
@@ -2209,7 +2216,7 @@ impl Game for SkyGame {
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 fn ground_scene(
     ground: Option<[f32; 3]>,
-    lights: &[thrum_render::synthetic::SyntheticPointLight],
+    lights: &[PointLight],
 ) -> Result<SyntheticScene, GameError> {
     let mut scene = SyntheticScene::grid(1).map_err(FrameError::Render)?;
     scene.sun_shadows = true;

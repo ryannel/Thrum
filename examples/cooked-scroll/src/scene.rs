@@ -5,7 +5,7 @@ use std::{
 
 use mirror_scene::{Pool, PoolPlane};
 use thrum_app::sky::{
-    Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyBuildError, SkyGame,
+    Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyBuildError, SkyGame,
 };
 use thrum_asset_gpu::{
     CookedDrawPath, CookedStats, DetailThresholds, FoliageBatch, FoliageDetailBand, FoliageInstance,
@@ -187,6 +187,7 @@ pub(super) fn build_arm(arm: Arm) -> Result<(SkyGame, Arc<Mutex<CookedStats>>), 
         sky.temporal_inputs = false;
         sky.camera = camera();
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(false)
     .with_tick_duration(TICK)

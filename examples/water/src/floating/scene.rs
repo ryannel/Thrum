@@ -10,7 +10,7 @@ use std::{
     },
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_sea_model::Spectrum;
 use thrum_water::{
     Water,
@@ -513,6 +513,7 @@ fn build_scene(
         sky.exposure_compensation_ev = 0.3;
         sky.temporal_inputs = true;
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(STEP)?

@@ -17,7 +17,9 @@ mod shared {
         sync::{Arc, Mutex},
         time::Duration,
     };
-    use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
+    use thrum_app::sky::{
+        Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyGame,
+    };
     use thrum_cloud_model::{
         Affinity, Fog, Ground, GroundProfile, GroundState, Parameters, Profile, State, Surface,
         SurfacePoint, Type,
@@ -258,6 +260,7 @@ mod shared {
             sky.sun_elevation_degrees = 4.2;
             sky.sun_azimuth_degrees = 0.;
         })
+        .with_look(Look::reference())
         .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
         .with_meshes(meshes)?
         .with_recipe_temporal_sampling()

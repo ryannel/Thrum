@@ -1858,6 +1858,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// What the live scene generation's rendering requests became on this device, with the
+    /// reason for each fallback.
+    #[must_use]
+    pub fn resolved_look(&self) -> crate::look::ResolvedLook {
+        crate::look::ResolvedLook {
+            recipe: self.device_capabilities().recipe().ok(),
+            reconstruction: self.reconstruction(),
+            ambient_occlusion: self.ambient_occlusion_selection(),
+            global_illumination: self.global_illumination_selection(),
+            reflections: self.reflections_selection(),
+            camera_chain: self.camera_chain_selection(),
+        }
+    }
+
     /// Rays traced per frame and GPU bytes held by the probe volume, when active.
     #[must_use]
     pub fn probe_volume_stats(&self) -> Option<(u32, u64)> {

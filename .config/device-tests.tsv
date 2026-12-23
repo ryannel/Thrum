@@ -1057,8 +1057,10 @@ thrum-app	profile::window::tests::late_completions_roll_the_bounded_window_and_e
 thrum-app	profile::window::tests::median_uses_both_centre_values_and_ignores_nonfinite_values	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::transitions_clear_samples_and_refresh_immediately_then_at_four_hz	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	sky::capture::tests::a_capture_refuses_a_parameter_file_with_a_refused_entry	cpu	workspace	crates/thrum-app/src/sky/capture.rs
+thrum-app	sky::tests::a_camera_jump_is_a_cut_and_ordinary_motion_is_not	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_game_owns_its_clock_and_the_default_kit_stays_still	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_hidden_ticking_kit_world_discards_the_partial_tick_and_holds_until_commit	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::a_new_scene_has_the_standard_look_and_each_call_changes_one_field	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_ticking_sky_world_states_its_clock	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::below_sea_level_view_preserves_eye_position_and_samples_valid_air	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::driven_camera_effects_are_refused_with_the_stage_and_kept	cpu	workspace	crates/thrum-app/src/sky/tests.rs
@@ -5491,7 +5493,7 @@ thrum-app	profile::window::tests::system_cost_rows_nested_example_and_fused_draw
 thrum-app	profile::window::tests::system_cost_rows_lone_fused_draw_adjacent_passes_and_missing_states	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::system_cost_rows_measures_processing_time_and_retained_bytes_on_and_off	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	sky::tests::ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced	cpu	workspace	crates/thrum-app/src/sky/tests.rs
-thrum-app	sky::tests::ambient_occlusion_defaults_off_and_refuses_unusable_radii	cpu	workspace	crates/thrum-app/src/sky/tests.rs
+thrum-app	sky::tests::ambient_occlusion_takes_any_request_and_refuses_unusable_radii	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::ambient_occlusion_gpu_duration_sums_only_the_active_methods_passes	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::ambient_occlusion_observer_reports_prepared_then_completed_frames	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-asset-gpu	draw::tests::material_occlusion_encodes_its_factor_and_occlusion_only_flag_on_every_placement_kind	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/tests.rs
@@ -5739,3 +5741,5 @@ thrum-engine::it	scenes3d::the_sky_and_the_camera_change_from_a_frame_function	c
 thrum-engine::it	scenes3d::a_game_with_a_flat_and_a_deep_scene_is_refused_with_what_to_do	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes3d.rs
 thrum-engine::it	scenes3d::a_scene_with_only_an_interface_works_in_a_3d_game	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/scenes3d.rs
 thrum-render	synthetic::picture_rows::tests::a_placed_row_lasts_one_picture	cpu	workspace	crates/thrum-render/src/synthetic/picture_rows.rs
+thrum-render	look::tests::a_look_states_its_scene_its_view_and_its_hardware	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/look.rs
+thrum-render	look::tests::a_resolved_look_reads_as_one_line	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/look.rs

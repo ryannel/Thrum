@@ -9,7 +9,7 @@ fn submitted_breaker_depth_motion_and_stage_history() {
     use std::sync::{Arc, Mutex};
     use support::surf::{CHOPPINESS, beach};
     use water_scene::lens_probe::STEP;
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_render::synthetic::SyntheticView;
     use thrum_water::{Profile, Water};
     use thrum_water_model::SurfProfile;
@@ -31,7 +31,7 @@ fn submitted_breaker_depth_motion_and_stage_history() {
     let eye = [CENTER[0], 3.0, CENTER[1]];
     let target = [CENTER[0] + 0.12, 0.0, CENTER[1]];
     let camera = Camera::look_at(eye, target, 45.0);
-    let game = SkyGame::new(Controls::new(), camera, |_, sky| sky.temporal_inputs = true)
+    let game = SkyGame::new(Controls::new(), camera, |_, sky| sky.temporal_inputs = true).with_look(Look::reference())
         .with_ground(None)
         .with_tick_duration(STEP)
         .expect("fixed ticks")

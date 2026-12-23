@@ -8,7 +8,9 @@ pub use pool::{Pool, PoolPlane};
 pub mod fixture;
 
 use std::{error::Error, time::Duration};
-use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
+use thrum_app::sky::{
+    Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyGame,
+};
 use thrum_render::synthetic::SyntheticPointLight;
 
 const LEVEL: f32 = 250.0;
@@ -72,6 +74,7 @@ pub fn build_with_pool(pool: Pool) -> Result<SkyGame, Box<dyn Error>> {
         sky.sun_elevation_degrees = c.get(elevation);
         sky.sun_azimuth_degrees = c.get(azimuth);
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_local_lights(vec![SyntheticPointLight {
         position: [-3.3, LAMP_BASE + 2.05, LAMP_Z - 0.1],

@@ -394,7 +394,7 @@ async fn scale_sequence(
         .view
         .with_jitter_sequence(0, [65, 37])
         .with_reconstruction(true);
-    let mut prepared = PreparedSynthetic::prepare(device, queue, 41, &scene)
+    let mut prepared = Box::pin(PreparedSynthetic::prepare(device, queue, 41, &scene))
         .await
         .unwrap();
     prepared.taau = Some(resolve);

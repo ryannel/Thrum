@@ -11,7 +11,7 @@ use std::{
 
 use thrum_app::{
     offscreen::Offscreen,
-    sky::{Camera, ContentStatus, Controls, SkyGame, headless_device},
+    sky::{Camera, ContentStatus, Controls, Look, SkyGame, headless_device},
 };
 use thrum_cloud_model::{DayChange, DayEdit, GroundState, Parameters, State};
 use thrum_core::WorldEpoch;
@@ -177,6 +177,7 @@ fn run_inner(
             sky.sun_elevation_degrees = 24.0;
             sky.sun_azimuth_degrees = 140.0;
         })
+        .with_look(Look::reference())
         .with_ground(None)
         .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))
         .map_err(|e| e.to_string())?

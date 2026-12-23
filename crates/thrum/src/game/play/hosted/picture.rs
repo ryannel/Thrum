@@ -52,7 +52,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     map_source: impl FnOnce(Source) -> V,
 ) -> Result<FrameHost<World, V>, GameError> {
     let solids = source.solids()?;
-    let picture = solids.picture();
+    let (look, reconstruction) = solids.look();
     let limit = solids.limit();
     let scene = solids.scene().map_err(FrameError::Render)?;
     let mut host = FrameHost::new_preparing(
@@ -66,7 +66,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     )
     .await
     .map_err(|error| too_large(limit, error))?;
-    picture.govern(&mut host)?;
+    device_picture::govern(&look, reconstruction, &mut host)?;
     Ok(host)
 }
 

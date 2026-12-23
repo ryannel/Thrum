@@ -1,7 +1,7 @@
 use std::f32::consts::PI;
 
 use thrum_app::sky::{
-    AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, Controls, CookedMaterial,
+    AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, Controls, CookedMaterial, Look,
     MeshPlacement, SkyBuildError, SkyGame,
 };
 
@@ -197,6 +197,7 @@ pub(super) fn build(temporal: bool) -> Result<SkyGame, SkyBuildError> {
         sky.temporal_inputs = temporal;
         sky.camera = camera(c.get(route));
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(temporal)
     .with_ambient_occlusion(arm.request())

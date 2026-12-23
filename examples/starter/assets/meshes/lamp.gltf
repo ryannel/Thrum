@@ -1,0 +1,86 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "examples/starter/generate.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "lamp"
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 312,
+   "type": "VEC3",
+   "min": [
+    -0.125,
+    -0.14,
+    -0.36
+   ],
+   "max": [
+    0.125,
+    0.42,
+    0.10825317547305484
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 312,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5125,
+   "count": 1476,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 3744
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 3744,
+   "byteLength": 3744
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 7488,
+   "byteLength": 5904
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "lamp.bin",
+   "byteLength": 13392
+  }
+ ]
+}

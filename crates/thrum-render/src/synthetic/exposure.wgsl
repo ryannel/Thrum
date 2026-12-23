@@ -42,11 +42,17 @@ fn resolve() {
     var lux = 0.0;
     var flags = NOT_METERED;
     var storage_scale = abs(policy.pre_exposure);
-    if policy.mode == EXPOSURE_INCIDENT || policy.mode == EXPOSURE_LOW_LIGHT {
+    let meter = policy.mode & (EXPOSURE_FACES_SUN - 1u);
+    if meter == EXPOSURE_INCIDENT || meter == EXPOSURE_LOW_LIGHT {
         flags = INVALID | NOT_METERED;
         if policy.atmosphere != 0u && finite(directional.direction_to_light.y)
             && valid_rgb(directional.irradiance.rgb) && valid_rgb(environment_light.horizontal_irradiance.rgb) {
             var incident = environment_light.horizontal_irradiance.rgb + directional.irradiance.rgb * max(directional.direction_to_light.y, 0.0) * incident_sun_factor();
+            if (policy.mode & EXPOSURE_FACES_SUN) != 0u && directional.direction_to_light.y < 0.5 {
+                // Flat ground catches little of a low Sun that walls and faces catch whole.
+                // Metering half of it keeps those within a stop of the ground meter.
+                incident = environment_light.horizontal_irradiance.rgb + directional.irradiance.rgb * 0.5 * incident_sun_factor();
+            }
             if any(policy.medium_factor != vec3(1.0)) {
                 incident *= policy.medium_factor;
             }
@@ -55,13 +61,13 @@ fn resolve() {
                 lux = measured;
                 // Key the real illuminance. The positive guard only protects log2.
                 var raw_ev = log2(max(measured * INCIDENT_METER_LUX_SCALE, 1e-20)) - parameters.y;
-                if policy.mode == EXPOSURE_LOW_LIGHT {
+                if meter == EXPOSURE_LOW_LIGHT {
                     raw_ev -= min(0.0, log2(key_value(measured) / key_value(ADAPTED_LUX)));
                 }
                 let storage_ev = clamp(raw_ev, parameters.z, parameters.w);
                 let storage_inverse = CAMERA_EXPOSURE_NORMALIZATION * exp2(storage_ev);
                 storage_scale = clamp(0.25 / storage_inverse, policy.meter_storage_floor, 64.0);
-                if policy.mode == EXPOSURE_LOW_LIGHT {
+                if meter == EXPOSURE_LOW_LIGHT {
                     // Compress the camera's gain at very low scene keys while
                     // preserving the pre-grade scale for dim HDR storage.
                     let depth = max(0.0, 1.5 - (raw_ev + parameters.y));

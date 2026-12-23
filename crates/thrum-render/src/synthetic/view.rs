@@ -391,6 +391,17 @@ impl SyntheticView {
         }
     }
 
+    /// Whether the incident meter also reads a surface that faces the Sun. Flat ground catches
+    /// little of a low Sun, so a ground meter alone over-exposes every wall it lights. Nothing
+    /// changes with the Sun above 30 degrees or in a view without an incident meter.
+    #[must_use]
+    pub fn with_sun_facing_meter(mut self, enabled: bool) -> Self {
+        if let Some(ExposurePolicy::IncidentHorizontal { faces_sun, .. }) = &mut self.exposure {
+            *faces_sun = enabled;
+        }
+        self
+    }
+
     /// Follow broad daylight loss under an overcast sky. The sky overlay
     /// must supply display adaptation. Local incident lux and HDR storage
     /// keep the physical meter reading.

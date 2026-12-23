@@ -87,6 +87,9 @@ drawn with the sky and is never stored in the chart, the diffuse light or the cu
 **The profile's own air is very clear.** `Aerosol::default()` is 4.4e-6 per metre at 550 nm, a visual range of 218 km
 with the profile's molecules, and an Ångström exponent of 0 (grey haze). A ridge 5 km off keeps 91% of its light in it,
 against 57 to 72% in ordinary air. `Aerosol::CLEAR`, `ORDINARY` and `HAZY` are 100, 60 and 30 km at an exponent of 1.3.
+The three are clean continental haze: they scatter 0.97 of the light they intercept, with a mean cosine of 0.65. With the
+profile's 0.91 and 0.8, which `Aerosol::default()` and `Aerosol::new` keep, a 60 km horizon away from the Sun went dull
+and purple instead of pale.
 A game can also give an amount and an exponent from 0 to 2 with `Aerosol::new` and `SkyGame::with_endpoint_aerosol`; a
 higher exponent reddens a low Sun through haze. A scene prepared without an aerosol refuses one later
 (`AtmospherePrepared::accepts`).

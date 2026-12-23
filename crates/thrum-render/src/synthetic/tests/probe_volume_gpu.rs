@@ -2,6 +2,7 @@
 //! and lifecycle, admission, fallback, cut/teleport/device-replace, discard
 //! and determinism (WP2.3).
 use super::*;
+use crate::atmosphere::AtmosphereFrame;
 use crate::capabilities::{
     AmbientOcclusionMethod::ScreenSpace, AmbientOcclusionRequest, DeviceProfile,
     GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest, RayProvider,

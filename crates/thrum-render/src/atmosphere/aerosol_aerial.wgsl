@@ -10,7 +10,7 @@ fn aerial_main(@builtin(global_invocation_id) id: vec3<u32>) {
     let h = atmosphere.camera_altitude.w;
     let origin = vec3(0.0, h, 0.0);
     let sun = atmosphere.sun_lux.xyz;
-    let phase = scattering_phase(dot(direction, sun));
+    let phase = medium_phase(dot(direction, sun));
     let limit = min(32000.0, top_distance(h, direction.y));
     var ray = empty_ray();
     var single = empty_ray();

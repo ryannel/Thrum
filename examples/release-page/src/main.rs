@@ -14,7 +14,7 @@ fn main() {
 mod scene {
     use std::{cell::Cell, rc::Rc};
     use thrum_app::sky::{
-        Camera, Controls, CookedMaterial, Display, MeshPlacement, SkyBuildError, SkyGame,
+        Camera, Controls, CookedMaterial, Display, Look, MeshPlacement, SkyBuildError, SkyGame,
     };
 
     /// Build the ring from its data file. The Sun turns towards `bearing` once one arrives.
@@ -44,6 +44,7 @@ mod scene {
             sky.sun_elevation_degrees = controls.get(elevation);
             sky.sun_azimuth_degrees = azimuth;
         })
+        .with_look(Look::reference())
         .with_meshes(stones)
         .map_err(Into::into)
     }

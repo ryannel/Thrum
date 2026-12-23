@@ -3,6 +3,7 @@
 //! lamp behind the card, and probe-volume far-side indirect read at `-n`.
 
 use super::*;
+use crate::atmosphere::AtmosphereFrame;
 use crate::capabilities::{DeviceProfile, GlobalIlluminationRequest};
 use crate::synthetic::translucent::{
     ThinTranslucentSurface, direct_radiance, indirect_diffuse_radiance,

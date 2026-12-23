@@ -5,7 +5,7 @@ use std::{
 
 use mirror_scene::{Pool, PoolPlane};
 use thrum_app::sky::{
-    Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyBuildError, SkyGame,
+    Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyBuildError, SkyGame,
 };
 use thrum_asset_gpu::{CookedDrawPath, CookedStats, MeshLod, RigidCulling};
 
@@ -160,6 +160,7 @@ pub(super) fn build(temporal: bool) -> Result<(SkyGame, Arc<Mutex<CookedStats>>)
         sky.temporal_inputs = temporal;
         sky.camera = camera(c.get(route));
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(temporal);
     let (meshes, lods) = structures();

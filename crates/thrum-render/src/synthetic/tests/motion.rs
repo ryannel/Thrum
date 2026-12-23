@@ -1,5 +1,6 @@
 //! Real Metal attachment readback; no reimplementation of the forward shader.
 use super::*;
+use crate::atmosphere::AtmosphereFrame;
 use glam::{Mat3, Mat4, Vec3, Vec4};
 
 fn decode_half(bits: u16) -> f32 {

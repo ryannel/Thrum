@@ -6,15 +6,17 @@
 use std::{cell::RefCell, sync::Arc};
 
 use glam::Vec3;
-use thrum_app::device_picture::{self, DevicePicture};
+use thrum_app::device_picture;
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::AtmosphereFrame,
+    capabilities::DeviceCapabilities,
     extract::{Basis, ExtractReport, RenderExtractor, RenderRow, SourceTick},
+    look::{Look, Sampling},
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, PictureRows, SdrToneMap, SyntheticMeshChoice, SyntheticMeshes,
+        FrameLighting, PictureRows, Reconstruction, SyntheticMeshChoice, SyntheticMeshes,
         SyntheticScene, SyntheticView,
     },
 };
@@ -39,7 +41,8 @@ const GLOW: f32 = 2.5;
 
 pub(super) struct Solids {
     capacity: u32,
-    picture: DevicePicture,
+    look: Look,
+    reconstruction: Reconstruction,
     retained: RefCell<Retained>,
 }
 
@@ -140,7 +143,7 @@ fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Pa
 }
 
 impl Solids {
-    pub(super) fn new(game: &TestGame, capacity: u32, picture: DevicePicture) -> Self {
+    pub(super) fn new(game: &TestGame, capacity: u32, device: &DeviceCapabilities) -> Self {
         let slots = capacity as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots];
         if let Some(page) = game.runtime.latest() {
@@ -152,9 +155,14 @@ impl Solids {
                 }
             });
         }
+        let look = Look {
+            sampling: Sampling::Governed,
+            ..Look::reference()
+        };
         Self {
             capacity,
-            picture,
+            look,
+            reconstruction: look.sampling.reconstruction(device),
             retained: RefCell::new(Retained {
                 materials,
                 changed: Vec::new(),
@@ -172,8 +180,9 @@ impl Solids {
         self.capacity
     }
 
-    pub(super) const fn picture(&self) -> DevicePicture {
-        self.picture
+    /// How the scene is drawn, and the reconstruction its device has for it.
+    pub(super) const fn look(&self) -> (Look, Reconstruction) {
+        (self.look, self.reconstruction)
     }
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
@@ -184,6 +193,7 @@ impl Solids {
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
         let rows = self.capacity * POOLS + 1;
         let mut scene = SyntheticScene::grid(1)?;
+        self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         let materials = &self.retained.borrow().materials;
         scene.materials = std::iter::once(Ground::flat().material)
@@ -424,10 +434,7 @@ impl Solids {
             view.near,
             device_picture::FAR_M,
         )?
-        .with_sdr_tone_map(SdrToneMap::NeutralHighlights)
-        .with_history_epoch(game.screen.view3d_cuts)
-        .with_temporal_inputs(true);
-        let seen = self.picture.reconstruct(&seen, extent);
+        .with_history_epoch(game.screen.view3d_cuts);
         let air = AtmosphereFrame::new(
             sky.toward_sun(),
             device_picture::SOLAR_LUX,
@@ -435,9 +442,10 @@ impl Solids {
             eye.y.max(0.0),
             1,
         )?;
+        let seen = device_picture::meter_daylight(&seen, 0.0, 0.0)?;
         Ok(SceneFrame {
-            view: device_picture::meter_daylight(&seen, 0.0, 0.0)?,
-            lighting: FrameLighting::Atmosphere(air),
+            view: self.look.dress(&seen, self.reconstruction, extent)?,
+            lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
     }
 }

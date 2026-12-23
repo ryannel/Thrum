@@ -16,7 +16,7 @@ mod storeroom;
 use std::{error::Error, time::Duration};
 use thrum_app::sky::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, Camera, CameraChainRequest, CameraEffects,
-    ContentStatus, Controls, CookedMaterial, GlobalIlluminationRequest, MeshPlacement,
+    ContentStatus, Controls, CookedMaterial, GlobalIlluminationRequest, Look, MeshPlacement,
     ReflectionsRequest, SkyGame,
 };
 use thrum_render::synthetic::SyntheticPointLight;
@@ -180,6 +180,7 @@ pub fn build_journey(
             sky.temporal_inputs = true;
         },
     )
+    .with_look(Look::reference())
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
     .with_ambient_occlusion(AmbientOcclusionRequest::Radius {
@@ -195,7 +196,7 @@ pub fn build_journey(
         CameraChainRequest::NONE.with_bloom()
     } else {
         CameraChainRequest::NONE
-    })?
+    })
     .with_camera_effects(CameraEffects {
         bloom_intensity: if bloom { 0.05 } else { 0.0 },
     })?

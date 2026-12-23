@@ -224,6 +224,7 @@ records! {
         extinction: [[f32; 4]; 2],
         scattering: [[f32; 4]; 2],
         surface_extinction: [f32; 4],
+        asymmetry: [f32; 4],
     }
     VolumeHistory {
         previous_view_projection: Matrix,

@@ -15,7 +15,7 @@ fn both_forward_material_paths_darkening() {
 #[cfg(target_os = "macos")]
 fn check(gpu: &thrum_test_support::Gpu) {
     use std::sync::{Arc, Mutex};
-    use thrum_app::sky::{Camera, Controls, CookedMaterial, MeshPlacement, SkyGame};
+    use thrum_app::sky::{Camera, Controls, CookedMaterial, Look, MeshPlacement, SkyGame};
     use thrum_water::wet_ground::{GroundClass, WetGround};
     use thrum_water_model::CanopyGrid;
 
@@ -48,6 +48,7 @@ fn check(gpu: &thrum_test_support::Gpu) {
         let game = SkyGame::new(Controls::new(), camera, |_, sky| {
             sky.sun_elevation_degrees = 53.0;
         })
+        .with_look(Look::reference())
         .with_ground(Some([albedo; 3]))
         .with_wetness(field.provider())
         .with_meshes(vec![

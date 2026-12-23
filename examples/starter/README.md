@@ -1,7 +1,8 @@
 # Thrum starter
 
-One cooked rock on lit ground under a physically based sky, a camera, two Sun sliders, an exposure-zones toggle
-and a reloadable material hook, in 40 lines of game code ([src/main.rs](src/main.rs), counting non-blank, non-comment lines). The game names no
+A small ruined place under a physically based sky: a stone wall with a doorway, paving, earth, rocks, a lamp and a
+copper pot, with a camera, two Sun sliders, an exposure-zones toggle and a reloadable material hook. It sets no
+rendering option, so the picture is [what any new scene gets](#the-look). It is 76 lines of game code ([src/main.rs](src/main.rs), counting non-blank, non-comment lines). The game names no
 engine game types: it uses the sky kit in `thrum_app::sky`, which brings the typed controls, cooked meshes, the
 ground, the material hook and the window.
 
@@ -46,7 +47,7 @@ platform tag, and macOS is the right assumption.
   fields and a moss example. One hook runs on every mesh placement, and it is not told which placement it is
   shading, so give different meshes different looks by world position. `emissive` is added radiance on the same
   scale as the sky's light, and exposure follows the sky: a lantern in a fresh scene needed about 60 to read as lit
-  at dusk, and more in daylight. There is no bloom, so a very bright value clips to flat white. The new material draws once it compiles, which takes about a second,
+  at dusk, and more in daylight. Bloom spreads a glow around whatever is much brighter than its surroundings. The new material draws once it compiles, which takes about a second,
   while the old one keeps drawing. A mistake is printed with its line and column, such as
   `material.wgsl:17:21: no definition in scope for identifier`, and the previous material keeps
   drawing.
@@ -102,8 +103,8 @@ rustup run stable cargo clippy --locked -p thrum-<name> --all-targets -- -D warn
 
 Count your lines after formatting, since rustfmt can add some.
 
-When replacing the rock with your own mesh, delete the copied `assets/meshes/rock.gltf` and `rock.bin` once
-your placements name the replacement. Update the copied `material.wgsl` comments to describe your mesh too.
+When replacing the starter's meshes with your own, delete the copied files in `assets/meshes/` and `generate.py` once
+your placements name the replacements. Update the copied `material.wgsl` comments to describe your mesh too.
 
 Keep the shape of [src/main.rs](src/main.rs): one ordinary `main` calling `thrum_app::sky::run`
 and a `scene` module containing `build`. The kit selects the Mac window or the Chrome runner;
@@ -133,6 +134,9 @@ Match `SkyBuildError::Control` or `SkyBuildError::Cooked` to distinguish them. A
   `./dev scene` sets.
 - `.with_ground(Some(colour))` or `.with_ground(None)`; see [The ground](#the-ground).
 
+- `.with_local_lights(vec![PointLight { .. }])`: lamps, by position, reach in metres and linear RGB intensity in
+  candela. A candle lantern is about 15; the Sun drowns it, and it lights a wall at night.
+
 World units are metres with +Y up and the ground at Y = 0. North is -Z and east is +X; the Sun's azimuth runs
 clockwise from north. Exposure follows a camera meter, so twilight reads dim rather than grey. `sky.toward_sun()` is
 the unit vector from the scene toward the Sun, `[cos(e)·sin(a), sin(e), −cos(e)·cos(a)]` for elevation `e` and
@@ -142,6 +146,34 @@ azimuth `a`. To face the Sun at the horizon, let `t = sky.toward_sun()` and aim 
 `Config::new(name, title)` gives a 1600×900 window titled `title`, diagnostics prefixed with `name`, and
 `THRUM_FRAMES=<n>` to close the window after `n` frames in scripted runs. Its fields are public: for example
 `Config { window_size: [1280, 720], ..Config::new("thrum-x", "X") }`.
+
+## The look
+
+A `Look` holds every rendering choice that is not content. `SkyGame::new` starts from `Look::standard()`:
+
+| Part | Standard |
+|---|---|
+| Sampling | the device's best temporal reconstruction: MetalFX on the Apple recipe, the portable resolve elsewhere |
+| Occlusion | screen-space, 2 m |
+| Bounced light | probes traced with hardware rays, or the screen-space bounce where the device has none |
+| Reflections | screen-space |
+| Camera | bloom at 0.05 |
+| Display curve | `SdrToneMap::Standard`: a metered grey card near sRGB 118, a sunlit white near 235 |
+| Exposure | an incident meter that also reads surfaces facing a low Sun |
+| Air and land | `Aerosol::ORDINARY` (60 km of visual range) over brown earth that lights the scene from below |
+
+Change one part with its own call, such as `.with_reflections(ReflectionsRequest::Off)`, `.with_air(Aerosol::HAZY)`,
+`.with_land_colour([0.6, 0.5, 0.35])` or `.with_sdr_tone_map(SdrToneMap::NeutralHighlights)`, or pass a whole look with
+`.with_look(Look { .. })`. `Look::reference()` is the bare picture for exact comparisons and for measuring one feature
+at a time. What each request became on the device, and why it fell back, is printed when the scene is prepared and with
+every capture, and `game.observe_look()` returns it:
+
+```
+thrum-starter: reconstruction MetalFX, occlusion screen-space, bounced light probes, reflections screen-space, bloom on; AppleTile recipe
+```
+
+At night the sky is black unless the scene asks for `.with_nightglow()`, which opens the exposure to starlight and
+so over-exposes anything a lamp lights.
 
 ## Place meshes
 
@@ -199,8 +231,8 @@ cooker reads:
 
 The cook prints a note for each thing a material asks for that Thrum does not draw, such as blended alpha, and for an
 image it cannot find. Triangles wind counter-clockwise seen from outside, as glTF specifies; back faces are drawn only
-where the material is double-sided. Skins and animations are ignored. The starter's rock was written by a standard-library Python
-recipe, [generate.py](../v1-game/assets/showcase/generate.py), which is a usable template for generating your own.
+where the material is double-sided. Skins and animations are ignored. The starter's wall, paving, earth, lamp and pot are
+written by [generate.py](generate.py), standard-library Python that is a usable template for generating your own.
 
 ## The ground
 
@@ -239,7 +271,8 @@ and the fix. Cook failures are printed by `thrum-cook`, and the previous generat
 
 ## Asset provenance
 
-`assets/meshes/rock.gltf`, `rock.bin` and `assets/textures/white.png` are byte-for-byte copies of
+[generate.py](generate.py) writes every mesh but the rock; run it after an edit and it rewrites the same bytes from
+the same source. `assets/meshes/rock.gltf`, `rock.bin` and `assets/textures/white.png` are byte-for-byte copies of
 `examples/v1-game/assets/showcase/`. They were generated in this repository by its stdlib Python
 recipe `examples/v1-game/assets/showcase/generate.py` (commit `a5f29b7`), with no third-party
 content. They are covered by the repository's own terms; Thrum has no distribution licence yet.
@@ -269,9 +302,8 @@ key is reported, while valid keys apply. The web form adds zero game lines.
 The command copies every `<folder>/*.params.json` into the served page folder at startup.
 For a copied scene, use `?params=<name>.params.json`. After editing that file, restart the web
 command and reopen the URL to apply the new copy. Page control edits are temporary and do not
-write the source parameter file. The kit page has no material hook or material reload button;
-`material.wgsl` is used by the Mac runner. The V1 game's separate development page supports a
-material hook, but `./dev scene --web` does not.
+write the source parameter file. The page draws the `material.wgsl` built into the binary and has no
+material reload; restart the web command after editing it.
 
 ## See where frame time goes
 

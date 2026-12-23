@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use thrum_app::sky::{Camera, ContentStatus, Controls, Display, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Display, Look, MeshPlacement, SkyGame};
 use thrum_sea_model::{Forcing, Spectrum};
 use thrum_water::Water;
 use thrum_water_model::{Bed, Body, BodyKind, Chart, End, Map, Stage};
@@ -335,6 +335,7 @@ fn build_scene(
             sky.temporal_inputs = true;
         },
     )
+    .with_look(Look::reference())
     .with_scene_controls(&["sea.stage", "lake.stage"], move |edit, _| {
         let tide = edit.number(tide).expect("registered tide");
         let lake = edit.number(lake).expect("registered lake stage");

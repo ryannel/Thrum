@@ -213,7 +213,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 
 /// The outlet float starts beyond the source join.
 pub const OUTLET_RELEASE: [f64; 2] = [218.0, 5.0];
@@ -679,6 +679,7 @@ fn selection_game(
             map.set_gauge(0, gauge).expect("bounded spring stage");
         }
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_nanos(16_666_667))?;

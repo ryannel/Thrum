@@ -17,7 +17,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, Controls, CookedMaterial, Display, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, Controls, CookedMaterial, Display, Look, MeshPlacement, SkyGame};
 use thrum_sea_model::{Forcing, Spectrum, Swell};
 use thrum_water::{Profile, Water};
 use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
@@ -383,6 +383,7 @@ pub(crate) fn build_open_sea(
             }
         },
     )
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;

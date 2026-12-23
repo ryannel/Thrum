@@ -162,7 +162,7 @@ thrum_test_support::macos_gpu_test! {
 fn a_uniform_sampled_chart_uses_the_single_current_resources() {
     use std::sync::{Arc, Mutex};
     use support::Fixture;
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_water_model::{Bed, Body, BodyKind, Chart, ChartSamples, FlowSample, Gauge, Map, River, Stage};
 
     let Some(gpu) = thrum_test_support::gpu("uniform river opt-out", Some(wgpu::Backend::Metal)) else { return; };
@@ -199,7 +199,7 @@ fn a_uniform_sampled_chart_uses_the_single_current_resources() {
             },
         ).expect("water with interaction and no falls");
         let report = water.report();
-        let game = SkyGame::new(Controls::new(), Camera::look_at([0.0, 4.0, -0.5], [0.0; 3], 48.0), |_, _| {})
+        let game = SkyGame::new(Controls::new(), Camera::look_at([0.0, 4.0, -0.5], [0.0; 3], 48.0), |_, _| {}).with_look(Look::reference())
             .with_ground(None)
             .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
         let mut fixture = Fixture::from_game(&gpu, [12, 8], game, report);

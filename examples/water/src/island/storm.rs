@@ -4,8 +4,8 @@ pub(super) mod bank;
 mod walk;
 
 use super::{
-    Arc, Bed, Body, BodyKind, ContentStatus, Controls, Duration, Error, Map, MeshPlacement, Mutex,
-    SkyGame, Water, Wind, rain_yard,
+    Arc, Bed, Body, BodyKind, ContentStatus, Controls, Duration, Error, Look, Map, MeshPlacement,
+    Mutex, SkyGame, Water, Wind, rain_yard,
 };
 use crate::{SharedMap, SharedReport, clouds::passage, quality};
 use thrum_cloud_model::{ColdPool, Front, Parameters, Sounding, State};
@@ -153,6 +153,7 @@ pub fn build_slanted_shelter(draw_water: bool) -> Result<Storm, Box<dyn Error>> 
         sky.sun_azimuth_degrees = 291.0;
         sky.temporal_inputs = true;
     })
+    .with_look(Look::reference())
     .with_endpoint_camera(|endpoint, alpha| walk::camera(endpoint.tick, alpha))
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))

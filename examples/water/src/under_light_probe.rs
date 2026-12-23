@@ -4,7 +4,7 @@ use std::{
     error::Error,
     sync::{Arc, Mutex},
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_sea_model::{Cascade, Spectrum};
 use thrum_water::{Optics, Profile, Water};
 use thrum_water_model::{Bed, Body, BodyKind, Map, Stage};
@@ -110,6 +110,7 @@ impl Probe {
             sky.sun_elevation_degrees = if ripple { 75.0 } else { 20.0 };
             sky.sun_azimuth_degrees = 90.0;
         })
+        .with_look(Look::reference())
         .with_ground(Some([0.09; 3]));
         let game = if shadowed {
             // The authored roof is a thin closed box. Place its lower face 15 cm

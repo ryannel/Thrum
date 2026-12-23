@@ -5,9 +5,7 @@ use std::{
     time::Duration,
 };
 
-use thrum_app::{
-    Edits, Game, GameError, Gpu, InlineWorld, PointerEvent, Prepared, device_picture::DevicePicture,
-};
+use thrum_app::{Edits, Game, GameError, Gpu, InlineWorld, PointerEvent, Prepared};
 use thrum_asset_gpu::CookedSource;
 use thrum_controls::Controls;
 use thrum_core::{
@@ -508,9 +506,8 @@ impl Hosted {
         }
         let solids = {
             let game = game.borrow_mut();
-            let picture = DevicePicture::best(gpu.capabilities);
             game.is_3d()
-                .then(|| solids::Solids::new(&game, capacity, picture))
+                .then(|| solids::Solids::new(&game, capacity, gpu.capabilities))
         };
         let source = Source {
             game,

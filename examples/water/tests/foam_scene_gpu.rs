@@ -338,7 +338,7 @@ fn compact_shore_power(gpu: &thrum_test_support::Gpu, body: usize) -> [f64; 2] {
         sync::{Arc, Mutex},
         time::Duration,
     };
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_water_model::{Bed, Body, BodyKind, Map, Profile, Stage};
 
     const LAKE_CENTRE: f64 = 49.0;
@@ -417,6 +417,7 @@ fn compact_shore_power(gpu: &thrum_test_support::Gpu, body: usize) -> [f64; 2] {
         Camera::look_at([70.0, 10.0, 3.0], [63.0, 7.5, 0.0], 65.0)
     };
     let game = SkyGame::new(Controls::new(), camera, |_, sky| sky.temporal_inputs = true)
+        .with_look(Look::reference())
         .with_ground(None)
         .with_tick_duration(Duration::from_nanos(16_666_667))
         .expect("supported tick")

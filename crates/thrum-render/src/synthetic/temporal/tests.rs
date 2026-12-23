@@ -1,5 +1,5 @@
 use super::super::*;
-use crate::capabilities::DeviceCapabilities;
+use crate::{atmosphere::AtmosphereFrame, capabilities::DeviceCapabilities};
 
 fn fixture() -> serde_json::Value {
     serde_json::from_str(TEMPORAL_WITNESS_JSON).expect("shared witness definition")

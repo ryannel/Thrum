@@ -24,7 +24,7 @@ fn game_receives_portable_keys_frame_edits_and_offscreen_readback() {
     use thrum_app::{
         Edits, Game, GameError, Gpu, KeyCode, KeyResponse, Prepared, WindowGame,
         offscreen::{Offscreen, OffscreenError},
-        sky::{Camera, Controls, SkyEdits, SkyGame, SkyScene, StillWorld},
+        sky::{Camera, Controls, Look, SkyEdits, SkyGame, SkyScene, StillWorld},
     };
     use thrum_render::{capabilities::DeviceProfile, runtime::FrameHost};
 
@@ -143,7 +143,8 @@ fn game_receives_portable_keys_frame_edits_and_offscreen_readback() {
     let count = Arc::clone(&updates);
     let sky = SkyGame::new(Controls::new(), camera, move |_, sky| {
         sky.sun_elevation_degrees = 5.0 + f32::from(count.fetch_add(1, Ordering::Relaxed));
-    });
+    })
+    .with_look(Look::reference());
     let mut game = GameProbe {
         sky,
         observed: Vec::new(),

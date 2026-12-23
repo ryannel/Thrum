@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_sea_model::{Component, Forcing, SeaError, Spectrum};
 use thrum_water::Water;
 use thrum_water_model::{
@@ -1245,6 +1245,7 @@ fn build_island(
                 .expect("bounded tide control");
         }
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?;

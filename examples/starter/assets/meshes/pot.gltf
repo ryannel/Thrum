@@ -1,0 +1,86 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "examples/starter/generate.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "pot"
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2448,
+   "type": "VEC3",
+   "min": [
+    -0.345,
+    0.0,
+    -0.345
+   ],
+   "max": [
+    0.345,
+    0.645,
+    0.345
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2448,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5125,
+   "count": 13824,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 29376
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 29376,
+   "byteLength": 29376
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 58752,
+   "byteLength": 55296
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "pot.bin",
+   "byteLength": 114048
+  }
+ ]
+}

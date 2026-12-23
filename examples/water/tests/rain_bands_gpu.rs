@@ -462,7 +462,7 @@ fn query_is_identical_at_both_rain_cadences() {
 thrum_test_support::macos_gpu_test! {
 fn the_moving_surface_filters_and_removes_live_rain() {
     use std::{sync::{Arc, Mutex}, time::Duration};
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_sea_model::{Cascade, Spectrum};
     use thrum_water::{Water, query::{BodyQuery, QueryLimits, QueryPoint}};
     use thrum_water_model::{Bed, Body, BodyKind, Chart, Map, OpenSky, RainBands, RainBandsProfile, RateHistory, Stage};
@@ -550,7 +550,7 @@ fn the_moving_surface_filters_and_removes_live_rain() {
         let report = water.report();
         let game = SkyGame::new(
             Controls::new(), Camera::look_at([0.5, 3.0, 2.0], [3.0, 1.0, 2.0], 60.0), |_, _| {},
-        ).with_tick_duration(step).unwrap()
+        ).with_look(Look::reference()).with_tick_duration(step).unwrap()
             .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
         let mut fixture = support::Fixture::from_game(&gpu, [96, 64], game, Arc::clone(&report));
         fixture.frame_without_timings(0.0);

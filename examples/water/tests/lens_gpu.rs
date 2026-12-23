@@ -403,7 +403,7 @@ thrum_test_support::macos_gpu_test! {
 fn metal_admits_a_dry_lens_over_a_live_wake_window() {
     use crate::support::{Fixture, optics::water_configured};
     use std::time::Duration;
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_render::runtime::FrameSample;
     use thrum_water::{Optics, Profile, interaction::Limits};
     use thrum_water_model::Impulse;
@@ -424,7 +424,7 @@ fn metal_admits_a_dry_lens_over_a_live_wake_window() {
         .default(0.0).add().expect("camera x control");
     let game = SkyGame::new(controls, view(0.0), move |controls, sky| {
         sky.camera = view(controls.get(camera_x));
-    })
+    }).with_look(Look::reference())
     .with_tick_duration(Duration::from_millis(20)).expect("fixed clock")
     .with_contribution(Box::new(water), || ContentStatus::Drawn(1));
     let mut rig = Fixture::from_game(&gpu, EXTENT, game, report);
