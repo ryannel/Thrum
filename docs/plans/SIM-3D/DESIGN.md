@@ -94,8 +94,10 @@ must still be tested, because the lower slot wins. `tests/oracle.rs` compares ev
 ### How the move walks
 
 `move_shape` sweeps, stops at the first thing met, slides along it with the motion that is left, and repeats for at most
-four rounds. A step is climbed and the floor is found again below. Moving first and pushing out afterwards is simpler
-and goes through thin walls.
+four rounds. A surface met where the character already stands spends no round, or a corner of the ground where six
+triangles meet would use up the walk before it began; of several floors there, the one that lifts the motion most is
+taken. A step is climbed and the floor is found again below. Moving first and pushing out afterwards is simpler and goes
+through thin walls.
 
 - **It rides just off the surface.** It stops within T/2, then rides at 3T/4, while anything within T counts as
   touching. The gap is why the next triangle in a floor never catches a foot.
@@ -105,11 +107,17 @@ and goes through thin walls.
   cannot lift anyone.
 - **A step must gain ground.** The move rises as far as there is headroom, crosses, and comes down. It is kept only if
   it lands on something that supports it and got further than the plain slide.
+- **The step height is measured from the floor the step begins on.** The rim of anything higher is a wall, to a rounded
+  foot too. Measured from the raised foot instead, a capsule climbed rims a radius higher than its step, a little each
+  tick.
 - **A rounded foot can stand on a stair's rim.** Within the step height, the edge of a walkable face counts as floor
   however steep the contact. Before that, capsules stalled at the edge or were thrown off it.
 - **Starting inside something never traps you.** Only motion that goes deeper is blocked, and a second depth test a
   little way along decides that. The normal alone cannot: it is one way out of several. A shallow overlap is set out
   like a gap.
+- **A floor that has risen into the foot lifts the character onto it**, by no more than a step. Nothing else pushes a
+  character out of what it begins inside. Without this a rider lost its fall into the deck each tick and sank through
+  it.
 - **`MoveResult::slide` gives the velocity to keep.** It removes what the contacts stopped and never adds a rise.
 - **Every leg with length takes time.** A path has up to 12 legs and joins from 0 to 1 across the tick, so another
   mover's shot can be swept against it.
@@ -158,7 +166,8 @@ trees from them.
 - **Translation only.** A move does not turn its shape, and there is no sweep of a turning one.
 - **One mover at a time.** Two characters that move in the same tick each see the other where the index has it. Movers
   do not push each other or share out motion.
-- **No carrying.** Riding a lift or a train is the rule's job.
+- **No carrying.** Riding a lift or a train is the rule's job, and its deck moves first. A deck that slides leaves a
+  rider that moved before it behind.
 - **No holes in a heightfield and no one-way surfaces.** Use a mesh for a cave mouth.
 - **Long diagonal rays over large ground are slow.** `FixedLevel::ray` and `ColliderIndex::ray` ask for everything in
   the box around the ray, not along it, and a first-hit ray does not stop early.

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use thrum_core::profile::Number;
+use thrum_core::profile::{Number, StateEncode};
 use thrum_sim3d::{Shape, Vector3};
 
 use crate::{
@@ -65,6 +65,23 @@ impl Part {
             Solid::Capsule(radius, half) => radius + half,
             Solid::Cuboid(half) => half.length(),
         }
+    }
+
+    /// Why nothing can meet this solid, if its size is the reason.
+    fn fault(&self) -> Option<String> {
+        let (what, sizes) = match self.solid {
+            Solid::Sphere(radius) => ("the radius of a sphere", [radius; 3]),
+            Solid::Capsule(radius, half) => ("the radius of a capsule", [radius, half, half]),
+            Solid::Cuboid(half) => ("a side of a cuboid", [half.x, half.y, half.z]),
+        };
+        let bad = |size: &&Num| !size.0.is_finite() || **size < 0;
+        let size = sizes.iter().find(bad)?;
+        let why = if size.0.is_finite() {
+            "negative"
+        } else {
+            "not finite"
+        };
+        Some(format!("{what} is {why}"))
     }
 
     fn lowest(&self) -> Num {
@@ -341,7 +358,7 @@ impl Collider3d {
                 "the compound has {count} parts where {MAX_PARTS} fit"
             ))
         } else {
-            None
+            self.parts().iter().find_map(Part::fault)
         }
     }
 }

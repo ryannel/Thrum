@@ -1,4 +1,5 @@
 use super::move_support::*;
+use thrum_core::profile::{Vector, rotate_vector};
 
 const STAIR: [i32; 3] = [77, 154, 231];
 
@@ -171,4 +172,169 @@ fn a_walker_on_a_hill_sets_off_up_and_down_it() {
         stuck.len(),
         stuck.first()
     );
+}
+
+fn person_settings() -> MoveSettings {
+    MoveSettings {
+        step_height: ratio(81, 256),
+        snap_distance: ratio(81, 256),
+        slope_limit: ratio(181, 256),
+        ..MoveSettings::default()
+    }
+}
+
+/// One tick of the chain a game writes: gravity, the move with what carries it, and the velocity
+/// the move leaves.
+fn tick(
+    mover: &mut Shape,
+    across: Vector3,
+    carried: Vector3,
+    fall: &mut Number,
+    scene: MoveScene<'_>,
+) -> MoveResult {
+    *fall = *fall - ratio(1, 3);
+    let velocity = across + xyz(Number::ZERO, *fall, Number::ZERO);
+    let motion = velocity / n(60) + carried;
+    let moved = move_shape(*mover, motion, motion, scene, person_settings());
+    let moved = moved.expect("a walk");
+    *mover = mover.translated(moved.end - moved.legs()[0].start);
+    *fall = moved.slide(velocity).y;
+    moved
+}
+
+/// No walk over open hills ends, whichever way it heads and whichever corner of the grid it
+/// begins on or crosses.
+#[test]
+fn a_walk_over_hills_never_stands_still() {
+    let toward = |turn: Number| {
+        let ahead = Vector {
+            x: ONE,
+            y: Number::ZERO,
+        };
+        rotate_vector(turn, ahead)
+    };
+    // Waves of 16 and 11 cells, a metre high and no steeper than 30 degrees.
+    let wave = |at: i32, length: i32| toward(ratio(at.rem_euclid(length), length)).y;
+    let side = 33;
+    let heights = (0..side)
+        .flat_map(|z| (0..side).map(move |x| wave(x, 16) * wave(z + 3, 11)))
+        .collect();
+    let grid = Heightfield::new(side, side, ONE, v(-16, 0, -16), heights).expect("hills");
+    let hills = PieceBuilder::default().heightfield(0, grid);
+    let level = FixedLevel::assemble(&[hills.expect("hills")]);
+    let mut stuck = Vec::new();
+    for heading in 0..32 {
+        let turn = toward(ratio(heading, 32));
+        let way = xyz(turn.x, Number::ZERO, turn.y);
+        for start in 0..9 {
+            let (x, z) = (start % 3 * 3 - 5, start / 3 * 4 - 4);
+            let ground = wave(x + 16, 16) * wave(z + 19, 11) + ratio(3, 256);
+            let speed = n(2 << ((heading + start) % 3));
+            let [_, mut mover, _] = movers(xyz(n(x), ground, n(z)));
+            let (mut fall, mut gone) = (Number::ZERO, Number::ZERO);
+            for step in 0..40 {
+                let before = mover;
+                let moved = tick(&mut mover, way * speed, ZERO, &mut fall, fixed(&level));
+                assert!(moved.resting.floor.is_some(), "{before:?} left the ground");
+                let part = (moved.end - moved.legs()[0].start).dot(way) * n(60) / speed;
+                gone = gone + part;
+                if part < half() && step > 1 {
+                    stuck.push((before, way * speed, part));
+                }
+            }
+            assert!(gone > n(37), "from {x}, {z} toward {way:?}: {gone:?} of 40");
+        }
+    }
+    assert!(
+        stuck.is_empty(),
+        "{} held: {:?}",
+        stuck.len(),
+        stuck.first()
+    );
+}
+
+/// A wall just above the step limit is a wall to every rounded walker, at every speed and
+/// heading, and a step just below it is climbed.
+#[test]
+fn the_step_limit_is_measured_from_the_foot_the_walk_began_on() {
+    let ways = [(ONE, Number::ZERO), (half(), ratio(7, 8))];
+    let ground = piece(0, block(v(0, -1, 0), v(40, 1, 40)));
+    // A step of 77/256 is climbed within a limit of 81/256, and one of 85/256 is not.
+    for (height, climbs) in [(77, true), (85, false), (128, false)] {
+        let top = ratio(height, 256);
+        let wall = piece(0, block(xyz(n(2), top - ONE, Number::ZERO), v(1, 1, 40)));
+        // The same wall made of triangles, as the side of a drawn cylinder is.
+        let corners = [ONE, n(3)].into_iter().flat_map(|x| {
+            [Number::ZERO, top]
+                .into_iter()
+                .flat_map(move |y| [n(-40), n(40)].map(|z| xyz(x, y, z)))
+        });
+        let faces = [[0, 1, 2], [1, 3, 2], [2, 3, 6], [3, 7, 6]];
+        for wall in [wall, mesh(corners.collect(), faces.to_vec())] {
+            let level = FixedLevel::assemble(&[ground.clone(), wall]);
+            for ((x, z), speed) in ways
+                .into_iter()
+                .flat_map(|way| [1, 4, 20].map(|at| (way, at)))
+            {
+                let foot = ratio(3, 256);
+                let ball = |radius| sphere(xyz(half() - radius, radius + foot, ZERO.z), radius);
+                let [_, person, _] = movers(xyz(Number::ZERO, foot, ZERO.z));
+                for mut mover in [person, ball(ratio(1, 4)), ball(half()), ball(n(2))] {
+                    let way = xyz(x, ZERO.y, z) * n(speed);
+                    let (mut fall, mut highest) = (ZERO.y, ZERO.y);
+                    for _ in 0..360 / speed {
+                        tick(&mut mover, way, ZERO, &mut fall, fixed(&level));
+                        highest = highest.max(moved_foot(mover));
+                    }
+                    let what = (height, x, speed, mover, highest);
+                    assert_eq!(highest > top, climbs, "{what:?}");
+                    assert!(climbs || highest < ratio(1, 32), "rolled up: {what:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A deck that has already moved into the walker's foot lifts it, whether or not the walker adds
+/// the deck's own motion, in its middle and at its edge.
+#[test]
+fn a_rising_deck_keeps_its_rider_on_top() {
+    for rise in [ratio(1, 240), ratio(1, 60), ratio(1, 15), ratio(1, 6)] {
+        for (carried, at) in [(true, 0), (false, 0), (true, 33), (false, 33)] {
+            for mut mover in movers(xyz(ratio(at, 32), ratio(3, 256), Number::ZERO)) {
+                let mut fall = Number::ZERO;
+                for step in 1..=60 {
+                    let top = xyz(Number::ZERO, rise * n(step), Number::ZERO);
+                    let deck = block(
+                        top - xyz(Number::ZERO, ratio(1, 4), Number::ZERO),
+                        xyz(ONE, ratio(1, 4), ONE),
+                    );
+                    let decks = index(&[deck]);
+                    let indexes = [MoveIndex {
+                        index: &decks,
+                        omit: &[],
+                    }];
+                    let scene = MoveScene {
+                        fixed: None,
+                        indexes: &indexes,
+                    };
+                    let lift = if carried { rise } else { Number::ZERO };
+                    let lift = xyz(Number::ZERO, lift, Number::ZERO);
+                    let moved = tick(&mut mover, ZERO, lift, &mut fall, scene);
+                    let what = (rise, carried, at, step, mover);
+                    assert!(moved.resting.floor.is_some(), "{what:?}");
+                    let above = moved_foot(mover) - top.y;
+                    let least = if at == 0 {
+                        ratio(2, 256)
+                    } else {
+                        -ratio(1, 32)
+                    };
+                    assert!(
+                        above >= least && above <= ratio(5, 256),
+                        "{what:?}: {above:?}"
+                    );
+                }
+            }
+        }
+    }
 }

@@ -11,7 +11,7 @@ mod slide;
 
 use path::Path;
 use scene::Scene;
-use slide::{Planes, clip, slide, try_snap};
+use slide::{Foot, Planes, clip, slide, try_snap};
 
 /// Maximum length of a requested kinematic motion, in world units.
 pub const MAX_MOVE_MOTION: i32 = MAX_HALF_GAP_MOTION;
@@ -50,8 +50,9 @@ pub struct MoveSettings {
     pub up: Vector3,
     /// Cosine of the steepest walkable slope, from zero through one.
     pub slope_limit: Number,
-    /// Maximum stair rise. Zero disables climbing. Within it a rounded mover also stands on the
-    /// rim of a walkable face, however steep the contact, so it rolls over a stair's edge.
+    /// Maximum stair rise, from the floor the step begins on. Zero disables climbing. Within it a
+    /// rounded mover also stands on the rim of a walkable face, however steep the contact, so it
+    /// rolls over a stair's edge. A higher rim is a wall, however shallow the contact.
     pub step_height: Number,
     /// Maximum downward floor search. Zero disables snapping. With it, a mover that begins on a
     /// floor and does not rise spends no motion pressing into that floor: the snap holds it there.
@@ -231,6 +232,9 @@ fn ride() -> Number {
 
 /// Sweep, slide and optionally follow the ground over one kinematic tick.
 ///
+/// A floor that has risen into the mover's foot, by no more than a stair, lifts it: the move ends
+/// on top of that floor. Nothing else pushes a mover out of what it begins inside.
+///
 /// The move owns no world state. Translate the supplied shape by the difference
 /// between its original anchor and the returned end to use its final pose.
 ///
@@ -261,7 +265,8 @@ pub fn move_shape(
     let mut path = Path::new(start);
     scene.initial_contacts(&mut path, motion);
     let mut step = None;
-    let mut state = slide(&scene, &mut path, motion, grounded, &mut step);
+    let foot = if grounded { Foot::Ground } else { Foot::Air };
+    let mut state = slide(&scene, &mut path, motion, foot, &mut step);
     if let Some(step) = step {
         state.try_step(&scene, &mut path, &step);
     }
@@ -271,7 +276,8 @@ pub fn move_shape(
     {
         try_snap(&scene, &mut path);
     }
-    let end = path.position();
+    let end = scene.stand(path.position());
+    path.travel(end, path.time());
     let resting = scene.resting(end);
     let mut planes = state.planes;
     for surface in [resting.floor, resting.wall, resting.ceiling]

@@ -28,9 +28,10 @@ pub struct Trace {
     /// One corrected digest per tick.
     pub timeline: Vec<u64>,
     /// Counts by name, each more than nothing in a full run.
-    pub witnesses: [(&'static str, u32); 11],
-    /// Ticks a walker spent inside something solid or under the ground, which must be none.
-    pub sunk: u32,
+    pub witnesses: [(&'static str, u32); 12],
+    /// What must never happen, by name: a tick inside something solid or under the ground, a walk
+    /// that stops on open ground, and a barrier climbed without a jump.
+    pub faults: [(&'static str, u32); 3],
     /// Rewinds performed.
     pub rewinds: u32,
     /// Rewinds whose digests differ from the ones they replaced.
@@ -109,8 +110,13 @@ pub fn trace(walkers: u32, ticks: u32, straight: bool) -> Result<Trace> {
             ("sheltered", run.sheltered),
             ("inside_room", run.inside_room),
             ("gate_moves", run.gate_moves),
+            ("barred", run.barred),
         ],
-        sunk: run.sunk,
+        faults: [
+            ("sunk", run.sunk),
+            ("stuck", run.stuck),
+            ("overstepped", run.overstepped),
+        ],
         rewinds,
         changed_rewinds,
     })

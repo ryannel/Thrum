@@ -2,7 +2,7 @@ use smallvec::SmallVec;
 use thrum_core::profile::StateEncode;
 use thrum_sim3d::{
     DOMAIN_BOUND, MAX_MOVE_CONTACTS, MAX_MOVE_MOTION, MoveContact, MoveIndex, MoveResult,
-    MoveScene, MoveSettings, MoveSurface, MoveTarget, Shape, Vector3, move_shape,
+    MoveScene, MoveSettings, MoveSurface, MoveTarget, QueryError, Shape, Vector3, move_shape,
 };
 
 use crate::{
@@ -107,7 +107,7 @@ impl<'t> Move3d<'t> {
         }
     }
 
-    /// The direction used to distinguish floors from ceilings.
+    /// The direction used to distinguish floors from ceilings. It must have a length.
     #[must_use]
     ///
     /// ```
@@ -115,10 +115,7 @@ impl<'t> Move3d<'t> {
     /// fn on_the_ceiling(moving: thrum::Move3d) -> thrum::Move3d { moving.up(vec3(0, -1, 0)) }
     /// ```
     pub fn up(mut self, direction: Vec3) -> Self {
-        let up = direction.normalized_or_zero();
-        if up != Vec3::ZERO {
-            self.up = up;
-        }
+        self.up = direction.normalized_or_zero();
         self
     }
 
@@ -147,8 +144,8 @@ impl<'t> Move3d<'t> {
         self
     }
 
-    /// The highest step a character on the ground climbs without a jump. It is 0.3 m unless said,
-    /// and zero climbs none.
+    /// The highest step a character on the ground climbs without a jump, from the floor it stands
+    /// on. It is 0.3 m unless said, and zero climbs none. The rim of anything higher is a wall.
     #[must_use]
     ///
     /// ```
@@ -227,17 +224,22 @@ impl<'t> Move3d<'t> {
             ));
         }
         if !finite(self.step) || self.step.length() > MAX_MOVE_MOTION {
+            let reason = if finite(self.step) {
+                "is too far to move in one tick"
+            } else {
+                "is not finite"
+            };
             return Err(self.refused(
                 "step",
-                format!("{:?} is too far to move in one tick", self.step),
+                format!("{:?} {reason}", self.step),
                 "Give a finite step of 4,096 m or less, and use teleport for a jump between places.",
             ));
         }
-        if !finite(self.up) {
+        if !finite(self.up) || self.up == Vec3::ZERO {
             return Err(self.refused(
                 "up",
-                "the direction is not finite",
-                "Give a finite direction.",
+                "the direction is not finite, or has no length",
+                "Give a finite direction with a length.",
             ));
         }
         let slope = self.max_slope.direction();
@@ -306,7 +308,13 @@ impl<'t> Move3d<'t> {
                 snap_distance: reach(self.snap_down).0,
             },
         )
-        .map_err(|error| query_error(self.call, "shape or step", error))?;
+        .map_err(|error| {
+            let argument = match error {
+                QueryError::MotionOutsideDomain | QueryError::HalfGapMotionTooLong => "step",
+                _ => "shape",
+            };
+            query_error(self.call, argument, error)
+        })?;
         Ok(self.moved(anchor(mover), result, &met))
     }
 

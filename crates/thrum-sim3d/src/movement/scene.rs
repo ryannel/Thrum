@@ -133,11 +133,76 @@ impl Scene<'_> {
         }
     }
 
-    /// The class of a surface as support. A contact too steep to walk on is still a floor on the
-    /// rim of a walkable face no higher above the mover's foot than a stair.
+    /// Height of a point above the floor of a mover that rides on it at a pose.
+    fn rise(&self, position: Vector3, point: Vector3) -> Number {
+        let up = self.settings.up;
+        (point - position).dot(up) + self.mover.foot(up) + ride()
+    }
+
+    /// Visit the flat faces that meet at a point, among them those of a mesh's other triangles.
+    fn faces_at(&self, point: Vector3, mut visit: impl FnMut(Vector3)) {
+        let near = Number::ONE / n(256);
+        let witness = Shape::Sphere {
+            center: point,
+            radius: Number::ZERO,
+        };
+        self.visit(Bounds::shape(witness).widen(near), |_, shape| {
+            if self.test_near(witness, shape, near).is_some() {
+                shape
+                    .rim_faces(point)
+                    .into_iter()
+                    .flatten()
+                    .for_each(&mut visit);
+            }
+        });
+    }
+
+    /// Whether a contact shallow enough to walk on is the rim of a step too high for a mover whose
+    /// foot was at `from`. A large ball or a raised one meets such a rim from above, and would roll
+    /// over it as over a slope. A slope itself and the ridge between two slopes are no rim.
+    pub(super) fn ledge(
+        &self,
+        from: Vector3,
+        normal: Vector3,
+        point: impl FnOnce() -> Vector3,
+    ) -> bool {
+        let is_floor = |normal| self.settings.classify(normal) == Surface::Floor;
+        if !is_floor(normal) {
+            return false;
+        }
+        let point = point();
+        if self.rise(from, point) <= self.step_limit() {
+            return false;
+        }
+        let edge = Number::ONE / n(1 << 10);
+        let (mut stands, mut steep) = (false, false);
+        self.faces_at(point, |face| {
+            let along = face.dot(normal);
+            stands |= is_floor(face) && along >= Number::ONE - edge;
+            steep |= !is_floor(face) && along > edge;
+        });
+        steep && !stands
+    }
+
+    /// Whether a contact that leans up is with something too high to step on.
+    fn too_high(&self, from: Vector3, normal: Vector3, point: impl Fn() -> Vector3) -> bool {
+        self.ledge(from, normal, &point)
+            || (self.settings.classify(normal) == Surface::Wall
+                && normal.dot(self.settings.up) > Number::ZERO
+                && self.rise(from, point()) > self.step_limit())
+    }
+
+    /// The highest step the mover may take. Without steps it still crosses a lip within a contact.
+    fn step_limit(&self) -> Number {
+        self.settings.step_height.max(SweepGap::Tolerance.units())
+    }
+
+    /// The class of a surface as support for a mover whose step began with its foot at `from`. A
+    /// contact too steep to walk on is still a floor on the rim of a walkable face no higher above
+    /// that foot than a stair.
     pub(super) fn support(
         &self,
-        position: Vector3,
+        from: Vector3,
         struck: Shape,
         normal: Vector3,
         point: impl FnOnce() -> Vector3,
@@ -151,11 +216,15 @@ impl Scene<'_> {
             return class;
         }
         let point = point();
-        let mover = self.shape(position);
-        let rise = (point - mover.reference()).dot(settings.up) + mover.foot(settings.up);
-        let on_rim = |face: Vector3| self.settings.classify(face) == Surface::Floor;
-        if rise <= settings.step_height && struck.rim_faces(point).into_iter().flatten().any(on_rim)
-        {
+        if self.rise(from, point) > settings.step_height {
+            return Surface::Wall;
+        }
+        let is_floor = |face: Vector3| settings.classify(face) == Surface::Floor;
+        let mut on_rim = struck.rim_faces(point).into_iter().flatten().any(is_floor);
+        if !on_rim && matches!(struck, Shape::Triangle { .. }) {
+            self.faces_at(point, |face| on_rim |= is_floor(face));
+        }
+        if on_rim {
             Surface::Floor
         } else {
             Surface::Wall
@@ -207,13 +276,23 @@ impl Scene<'_> {
         sweep_validated(mover, motion, shape, Vector3::ZERO, SweepGap::HalfTolerance)
     }
 
-    /// Contacts taken at the pose where a round begins.
+    /// The contact to take at the pose where a round begins: the floor that lifts the motion the
+    /// most, and so clears every other floor at that pose, or else the first in source order.
     pub(super) fn touching(&self, position: Vector3, motion: Vector3) -> Option<Hit> {
         let mover = self.shape(position);
         let tolerance = SweepGap::Tolerance.units();
-        let mut first: Option<Hit> = None;
+        let lift = |normal: Vector3| {
+            if self.settings.classify(normal) == Surface::Floor {
+                -motion.dot(normal) / self.settings.up.dot(normal).max(tolerance)
+            } else {
+                Number::ZERO
+            }
+        };
+        let mut first: Option<(Number, Hit)> = None;
         self.near(position, tolerance, |target, shape, pair| {
-            if first.is_some_and(|hit| hit.target < target) {
+            let lift = lift(pair.normal).max(Number::ZERO);
+            if first.is_some_and(|(most, hit)| order((-most, hit.target), (-lift, target)).is_lt())
+            {
                 return;
             }
             if pair.depth > Number::ZERO {
@@ -231,22 +310,24 @@ impl Scene<'_> {
             {
                 return;
             }
-            first = Some(Hit {
+            let sweep = SweepHit {
+                fraction: Number::ZERO,
+                normal: pair.normal,
+                point: pair.surface(mover, shape),
+                depth: if pair.depth > tolerance {
+                    pair.depth
+                } else {
+                    Number::ZERO
+                },
+            };
+            let hit = Hit {
                 target,
                 struck: shape,
-                sweep: SweepHit {
-                    fraction: Number::ZERO,
-                    normal: pair.normal,
-                    point: pair.surface(mover, shape),
-                    depth: if pair.depth > tolerance {
-                        pair.depth
-                    } else {
-                        Number::ZERO
-                    },
-                },
-            });
+                sweep,
+            };
+            first = Some((lift, hit));
         });
-        first
+        first.map(|(_, hit)| hit)
     }
 
     /// Earliest approaching hit of a full leg, in source order on a tie.
@@ -323,13 +404,20 @@ impl Scene<'_> {
         start
     }
 
-    pub(super) fn set_out(&self, position: Vector3, motion: Vector3) -> Vector3 {
+    /// Widen the gap to what a mover brushes along before it travels. The rim of a step too high
+    /// for the foot at `from` moves it back and never up, or each tick against it would climb.
+    pub(super) fn set_out(
+        &self,
+        position: Vector3,
+        motion: Vector3,
+        from: Option<Vector3>,
+    ) -> Vector3 {
         let mut position = position;
         // Requery after each change of pose, and skip the planes already tried.
         let mut tried = [None; 3];
         for slot in 0..tried.len() {
             let mut next = None;
-            self.near(position, ride(), |target, _, pair| {
+            self.near(position, ride(), |target, shape, pair| {
                 if pair.depth <= SweepGap::Tolerance.units()
                     && pair.gap < ride()
                     && !inward(-motion, pair.normal)
@@ -338,7 +426,12 @@ impl Scene<'_> {
                         order((pair.gap - pair.depth, target), (gap, id)).is_lt()
                     })
                 {
-                    next = Some((pair.gap - pair.depth, target, pair.normal));
+                    let point = || pair.surface(self.shape(position), shape);
+                    let back = from
+                        .filter(|&from| self.too_high(from, pair.normal, point))
+                        .and_then(|_| self.settings.horizontal(pair.normal).unit());
+                    let normal = back.unwrap_or(pair.normal);
+                    next = Some((pair.gap - pair.depth, target, normal));
                 }
             });
             let Some((gap, target, normal)) = next else {
@@ -352,6 +445,39 @@ impl Scene<'_> {
             position = self.safe_end(position, offset * fraction);
         }
         position
+    }
+
+    /// Raise a mover until it rides on the floor under it. A deck that has risen into a foot
+    /// carries it so, as does ground the mover was put down in. A foot deeper than a stair stays.
+    pub(super) fn stand(&self, position: Vector3) -> Vector3 {
+        let mover = self.shape(position);
+        let up = self.settings.up;
+        let (mut floor, mut rim) = (Number::ZERO, Number::ZERO);
+        let mut on_floor = false;
+        self.near(position, ride(), |_, shape, pair| {
+            let point = || pair.surface(mover, shape);
+            let short = (ride() + pair.depth - pair.gap) / up.dot(pair.normal).abs().max(ride());
+            if self.settings.classify(pair.normal) == Surface::Floor {
+                if !self.ledge(position, pair.normal, point) {
+                    on_floor = true;
+                    floor = floor.max(short);
+                }
+            } else if pair.depth > Number::ZERO
+                && self.support(position, shape, pair.normal, point) == Surface::Floor
+            {
+                rim = rim.max(short);
+            }
+        });
+        let rise = if on_floor { floor } else { rim };
+        // Rounding alone leaves a rider a hair under the ride, which is no reason to move it.
+        if rise <= ride() / n(16) || rise > self.step_limit() + ride() {
+            return position;
+        }
+        let motion = self.domain_motion(position, up * rise);
+        let fraction = self
+            .cast(position, motion, None)
+            .map_or(Number::ONE, |hit| hit.sweep.fraction);
+        self.safe_end(position, motion * fraction)
     }
 }
 

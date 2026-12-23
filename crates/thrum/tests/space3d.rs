@@ -248,6 +248,7 @@ fn a_collider_no_query_can_use_refuses_the_tick_by_name() -> Result {
         (Collider3d::compound(&[part; 9]), "9 parts where 8 fit"),
         (Collider3d::compound(&[]), "no parts"),
         (Collider3d::sphere(-1), "negative"),
+        (Collider3d::cuboid(1, -1, 1), "side of a cuboid is negative"),
         (Collider3d::sphere(1).offset(40_000, 0, 0), "outside"),
     ] {
         let mut game = game(|scene: &mut Scene| {
@@ -265,6 +266,42 @@ fn a_collider_no_query_can_use_refuses_the_tick_by_name() -> Result {
             "{text}"
         );
         assert_eq!(game.digest(), before);
+    }
+    Ok(())
+}
+
+#[test]
+fn a_question_that_makes_no_sense_names_its_argument() -> Result {
+    type Ask = fn(Space3d<'_>) -> bool;
+    let cases: [(&str, Ask); 7] = [
+        ("within, point", |space| {
+            space.within(vec3(num(0.0) / 0, 0, 0), 1).any()
+        }),
+        ("within, point", |space| {
+            space.within(vec3(0, 40_000, 0), 1).any()
+        }),
+        ("within, radius", |space| {
+            space.within(Vec3::ZERO, num(0.0) / 0).any()
+        }),
+        ("within, radius", |space| {
+            space.within(Vec3::ZERO, 40_000).any()
+        }),
+        ("within, radius", |space| space.within(Vec3::ZERO, -1).any()),
+        ("nearest, point", |space| {
+            space.nearest(vec3(0, num(1.0) / 0, 0)).any()
+        }),
+        ("nearest, within", |space| {
+            space.nearest(Vec3::ZERO).within(num(0.0) / 0).any()
+        }),
+    ];
+    for (argument, ask) in cases {
+        let mut game = game(move |scene: &mut Scene| {
+            scene.rules(move |space: Space3d<'_>| assert!(!ask(space)));
+        })?;
+        let error = game.step().expect_err(argument);
+        assert_eq!(error.code(), "T0310", "{argument}: {error}");
+        let text = error.to_string();
+        assert!(text.contains(&format!("Space3d::{argument}")), "{text}");
     }
     Ok(())
 }

@@ -16,6 +16,23 @@ const HILLS_HALF: Num = num(12.0);
 const STONE: Color = Color::rgb(0.6, 0.58, 0.54);
 const TIMBER: Color = Color::rgb(0.55, 0.4, 0.25);
 
+/// Blocks just too high to step on, as a middle and a height. Each is as long and as wide as
+/// twice `BARRIER_HALF`.
+const BARRIERS: [(Vec3, Num); 2] = [
+    (Vec3::lit(20.0, 0.0, -14.0), num(0.35)),
+    (Vec3::lit(-2.0, 0.0, -14.0), num(0.5)),
+];
+const BARRIER_HALF: Num = num(1.5);
+
+/// The height of the barrier a point is over or within `margin` of, if it is.
+pub(crate) fn barrier_near(at: Vec3, margin: Num) -> Option<Num> {
+    let reach = BARRIER_HALF + margin;
+    BARRIERS
+        .into_iter()
+        .find(|(middle, _)| (at.x - middle.x).abs() < reach && (at.z - middle.z).abs() < reach)
+        .map(|(_, height)| height)
+}
+
 /// Whether a point is over the rolling ground, where nothing else stands.
 pub(crate) fn in_the_hills(at: Vec3) -> bool {
     (at.x - HILLS.x).abs() < HILLS_HALF && (at.z - HILLS.z).abs() < HILLS_HALF
@@ -105,6 +122,11 @@ pub(crate) fn build(mut level: LevelMut3d<'_>) {
     // A ceiling most walkers just clear, and one only the small pass under.
     level.add_box(vec3(-20, 2.15, 6), vec3(8, 0.5, 6), GROUND);
     level.add_box(vec3(-20, 1.75, 14), vec3(8, 0.5, 6), GROUND);
+
+    for (middle, height) in BARRIERS {
+        let size = vec3(BARRIER_HALF * 2, height, BARRIER_HALF * 2);
+        level.add_box(middle + Vec3::UP * (height / 2), size, GROUND);
+    }
 
     let column = Model::cylinder(0.6, 4).material(STONE);
     for (x, z) in [(-6, 4), (-3, 8), (0, 3), (-5, 12), (1, 10)] {

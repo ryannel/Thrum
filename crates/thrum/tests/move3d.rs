@@ -144,73 +144,133 @@ fn a_jump_leaves_the_ground_and_a_ceiling_ends_it() -> Result {
     Ok(())
 }
 
+/// A deck and the way it moves each second.
 #[derive(Component)]
-struct Ferry;
+struct Deck(Vec3);
 
-#[derive(Component)]
-struct Rider(Num);
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    deck: Option<Entity>,
+}
 
-fn sail(mut ferries: Query<'_, &mut Transform3d, With<Ferry>>, tick: Tick) {
-    for at in &mut ferries {
-        at.position += vec3(3, 1, 0) * tick.dt();
+fn sail(mut decks: Query<'_, (&mut Transform3d, &Deck)>, tick: Tick) {
+    for (at, deck) in &mut decks {
+        at.position += deck.0 * tick.dt();
     }
 }
 
+/// The rule for riding in `docs/sdk/levels3d.md`, as it is written there.
 fn ride(
     space: Space3d<'_>,
-    mut riders: Query<'_, (Entity, &mut Transform3d, &mut Rider)>,
+    mut riders: Query<'_, (Entity, &mut Transform3d, &mut Rider, &Collider3d)>,
     tick: Tick,
 ) {
-    for (entity, at, rider) in &mut riders {
-        // The one obvious chain, with the ground's own motion added first.
-        let ground = space
-            .move_shape(at.position, &person(), vec3(0, -0.1, 0))
-            .except(entity)
-            .on((GROUND, WALLS));
-        let carried = ground
-            .floor()
-            .and_then(|floor| floor.entity)
-            .map_or(Vec3::ZERO, |ferry| space.motion_of(ferry).delta());
-        at.position += carried;
-        rider.0 -= tick.dt() * 20;
+    for (me, at, rider, shape) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider
+            .deck
+            .map_or(Vec3::ZERO, |deck| space.motion_of(deck).delta());
+        let step = Vec3::UP * rider.fall * tick.dt() + carried;
         let moved = space
-            .move_shape(at.position, &person(), Vec3::UP * rider.0 * tick.dt())
-            .except(entity)
-            .on((GROUND, WALLS));
-        if moved.on_floor() {
-            rider.0 = Num::ZERO;
-        }
+            .move_shape(at.position, shape, step)
+            .except(me)
+            .on(GROUND);
+        rider.deck = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(Vec3::UP * rider.fall).y;
         at.follow(&moved);
     }
 }
 
+/// Ride decks 0.4 m thick for two seconds after a second of rest, one for each way and shape,
+/// and return where each rider ends above the middle of its deck's top.
+fn voyage(ways: &[Vec3], rider_first: bool) -> Result<Vec<Vec3>> {
+    let mut game = Game::new("Decks")
+        .scene(move |scene: &mut Scene| {
+            if rider_first {
+                scene.rules((ride, sail));
+            } else {
+                scene.rules((sail, ride));
+            }
+        })
+        .test()?;
+    let mut crews = Vec::new();
+    for (berth, &way) in (0..).zip(ways) {
+        let shapes = [person(), Collider3d::cuboid(0.6, 1.8, 0.6).standing()];
+        for (side, shape) in (0..).zip(shapes) {
+            let at = vec3(side * 100, -0.2, berth * 100);
+            let deck = game.spawn((
+                Transform3d::from(at),
+                Collider3d::cuboid(4, 0.4, 4).on(GROUND),
+                Deck(Vec3::ZERO),
+            ))?;
+            let foot = Transform3d::from(at + vec3(0, 0.2, 0));
+            let rider = game.spawn((foot, shape.on(WALLS), Rider::default()))?;
+            crews.push((deck, rider, way));
+        }
+    }
+    game.step_ticks(60)?;
+    for &(deck, _, way) in &crews {
+        game.set(deck, Deck(way))?;
+    }
+    game.step_ticks(120)?;
+    crews
+        .into_iter()
+        .map(|(deck, rider, _)| {
+            let deck = game.get::<Transform3d>(deck)?.position;
+            Ok(game.get::<Transform3d>(rider)?.position - deck - vec3(0, 0.2, 0))
+        })
+        .collect()
+}
+
 #[test]
 fn a_moving_deck_carries_whoever_stands_on_it() -> Result {
-    let mut game = Game::new("Ferry")
-        .scene(|scene: &mut Scene| scene.rules((sail, ride)))
-        .test()?;
-    let [ferry, rider] = game.run(|mut entities: Entities<'_>| {
-        [
-            entities.spawn((
-                Transform3d::at(0, 1, 0),
-                Collider3d::cuboid(4, 0.5, 4).on(GROUND),
-                Ferry,
-            )),
-            entities.spawn((
-                Transform3d::at(1, 1.25, 0),
-                person().on(WALLS),
-                Rider(Num::ZERO),
-            )),
-        ]
-    })?;
-    game.step_ticks(120)?;
-    let deck = game.get::<Transform3d>(ferry)?.position;
-    let stood = game.get::<Transform3d>(rider)?.position;
-    assert!((deck.x - 6).abs() < 0.001, "{deck:?}");
-    assert!(
-        stood.distance(deck + vec3(1, 0.25, 0)) < 0.02,
-        "{deck:?} {stood:?}"
-    );
+    let ways = [
+        vec3(0, 0.25, 0),
+        vec3(0, 1, 0),
+        vec3(0, 4, 0),
+        vec3(0, 10, 0),
+        vec3(0, -1, 0),
+        vec3(5, 0, 0),
+        vec3(3, 1, 2),
+        vec3(3, -1, 2),
+    ];
+    for (rest, way) in voyage(&ways, false)?.chunks(2).zip(ways) {
+        for at in rest {
+            assert!(at.length() < 0.001, "{way:?}: {at:?}");
+        }
+    }
+    // A rider that moves before its deck is a tick behind it, and is still lifted.
+    for (rest, way) in voyage(&ways[..4], true)?.chunks(2).zip(ways) {
+        for at in rest {
+            let behind = *at + way / 60;
+            assert!(behind.length() < 0.001, "{way:?}: {at:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_barrier_above_the_step_stops_a_walk_at_any_heading() -> Result {
+    for (height, climbs) in [(0.3, true), (0.35, false), (0.5, false)] {
+        let game = yard(move |level| {
+            let height = num(height);
+            level.add_box(vec3(3, height / 2, 0), vec3(4, height, 60), GROUND);
+        })?;
+        for heading in [0, 30, 60] {
+            for speed in [2, 8] {
+                let way = Angle::degrees(heading).direction();
+                let way = vec3(way.x, 0, way.y) * speed;
+                let ends = walk(game.level3d(), vec3(0.3, 0, 0), way);
+                let highest = ends.iter().fold(num(0.0), |most, end| most.max(end.0.y));
+                let expected = if climbs { num(height) } else { num(0.0) };
+                assert!(
+                    (highest - expected).abs() < 0.01,
+                    "{height} m at {heading} degrees and {speed} m/s: {highest:?}"
+                );
+            }
+        }
+    }
     Ok(())
 }
 
@@ -219,7 +279,7 @@ fn a_move_that_cannot_be_made_names_what_is_wrong() -> Result {
     type Ask = fn(thrum::Move3d<'_>) -> thrum::Move3d<'_>;
     let ball = Collider3d::sphere(0.5);
     let same: Ask = |ask| ask;
-    let cases: [(&str, Vec3, Collider3d, Vec3, Ask); 11] = [
+    let cases: [(&str, Vec3, Collider3d, Vec3, Ask); 14] = [
         ("from", vec3(40_000, 0, 0), ball, Vec3::ZERO, same),
         ("step", Vec3::ZERO, ball, vec3(5_000, 0, 0), same),
         ("step", Vec3::ZERO, ball, vec3(num(1.0) / 0, 0, 0), same),
@@ -241,6 +301,21 @@ fn a_move_that_cannot_be_made_names_what_is_wrong() -> Result {
         ("up", Vec3::ZERO, ball, Vec3::ZERO, |ask| {
             ask.up(vec3(0, num(1.0) / 0, 0))
         }),
+        ("up", Vec3::ZERO, ball, Vec3::ZERO, |ask| ask.up(Vec3::ZERO)),
+        (
+            "shape",
+            Vec3::ZERO,
+            Collider3d::sphere(40_000),
+            Vec3::ZERO,
+            same,
+        ),
+        (
+            "shape",
+            Vec3::ZERO,
+            Collider3d::cuboid(1, -1, 1),
+            Vec3::ZERO,
+            same,
+        ),
         ("max_slope", Vec3::ZERO, ball, Vec3::ZERO, |ask| {
             ask.max_slope(Angle::degrees(120))
         }),

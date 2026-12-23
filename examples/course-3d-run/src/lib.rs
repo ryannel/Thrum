@@ -6,7 +6,7 @@ use serde_json::{Map, json};
 /// Run and serialize the course's trace.
 ///
 /// # Panics
-/// A tick was refused, or a walker got inside something solid.
+/// A tick was refused, a walker got inside something solid or over a barrier, or one stood still.
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen)]
 #[expect(
     clippy::fn_params_excessive_bools,
@@ -22,9 +22,10 @@ pub fn trace(
     _parallel: bool,
 ) -> String {
     let trace = rehearsal::trace(count, ticks, straight).expect("course trace");
-    assert_eq!(
-        trace.sunk, 0,
-        "a walker got inside something solid: {:?}",
+    assert!(
+        trace.faults.iter().all(|&(_, count)| count == 0),
+        "a walker went where it cannot or stopped on open ground: {:?} {:?}",
+        trace.faults,
         trace.witnesses
     );
     let digest = |digest: &u64| format!("{digest:016x}");

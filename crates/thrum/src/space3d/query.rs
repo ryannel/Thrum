@@ -1,7 +1,8 @@
 use std::cmp::Ordering;
 
 use smallvec::SmallVec;
-use thrum_sim3d::{QueryError, RayHit, Shape, SweepGap, SweepHit, Vector3};
+use thrum_core::profile::StateEncode;
+use thrum_sim3d::{DOMAIN_BOUND, QueryError, RayHit, Shape, SweepGap, SweepHit, Vector3};
 
 use crate::{
     Data, Entity, Error, Layer, Layers, Level3d, Num, Vec3,
@@ -11,7 +12,7 @@ use crate::{
     },
 };
 
-use super::{Body, Shapes, Space3d, ball, from_point, point, query_error, skin};
+use super::{Body, Shapes, Space3d, ball, finite, from_point, point, query_error, skin};
 
 /// An entity found by a query in space.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -97,7 +98,14 @@ impl Found3d<'_> {
     /// fn near_enough(space: Space3d) -> bool { space.nearest(Vec3::ZERO).within(5).any() }
     /// ```
     pub fn within(mut self, radius: impl Into<Num>) -> Self {
-        self.radius = Some(radius.into());
+        let radius = radius.into();
+        // Nothing is nearer than nothing, so a negative limit only finds nothing.
+        let fault = radius_fault(radius).filter(|&error| error != QueryError::NegativeRadius);
+        let fault = fault.map(|error| ("within", error));
+        if self.space.refuses(self.call, fault) {
+            self.area = None;
+        }
+        self.radius = Some(radius);
         self
     }
 
@@ -270,6 +278,31 @@ impl Found3d<'_> {
     }
 }
 
+/// Why no question can be asked about a point.
+fn point_fault(at: Vec3) -> Option<QueryError> {
+    let bound = Num::from(DOMAIN_BOUND);
+    if !finite(at) {
+        Some(QueryError::NonFinite)
+    } else if [at.x, at.y, at.z].iter().any(|axis| axis.abs() > bound) {
+        Some(QueryError::OutsideDomain)
+    } else {
+        None
+    }
+}
+
+/// Why no ball has this radius.
+fn radius_fault(radius: Num) -> Option<QueryError> {
+    if !radius.0.is_finite() {
+        Some(QueryError::NonFinite)
+    } else if radius < 0 {
+        Some(QueryError::NegativeRadius)
+    } else if radius > DOMAIN_BOUND {
+        Some(QueryError::OutsideDomain)
+    } else {
+        None
+    }
+}
+
 fn argument(error: QueryError, place: &'static str) -> &'static str {
     if error == QueryError::NegativeRadius {
         "radius"
@@ -296,6 +329,14 @@ fn order<K: Ord>(a: &(Num, K), b: &(Num, K)) -> Ordering {
 impl<'t> Space3d<'t> {
     pub(super) fn refuse(&self, error: Error) {
         self.level().refuse(error);
+    }
+
+    /// Refuse a call for the argument at fault, if there is one.
+    fn refuses(&self, call: &str, fault: Option<(&'static str, QueryError)>) -> bool {
+        if let Some((argument, error)) = fault {
+            self.refuse(query_error(call, argument, error));
+        }
+        fault.is_some()
     }
 
     /// The level this view of space meets.
@@ -343,9 +384,14 @@ impl<'t> Space3d<'t> {
     /// fn near_spawn(space: Space3d) -> bool { space.within(Vec3::ZERO, 2).any() }
     /// ```
     pub fn within(&self, point: Vec3, radius: impl Into<Num>) -> Found3d<'t> {
-        let ball = ball(point, radius.into());
-        let area = Area::Shapes(SmallVec::from_iter([ball]), Num::ZERO);
-        self.found("Space3d::within", point, Some(area))
+        const CALL: &str = "Space3d::within";
+        let radius = radius.into();
+        let fault = point_fault(point)
+            .map(|error| ("point", error))
+            .or_else(|| radius_fault(radius).map(|error| ("radius", error)));
+        let area = Area::Shapes(SmallVec::from_iter([ball(point, radius)]), Num::ZERO);
+        let area = (!self.refuses(CALL, fault)).then_some(area);
+        self.found(CALL, point, area)
     }
 
     /// Find collider centres by distance from this point.
@@ -354,7 +400,10 @@ impl<'t> Space3d<'t> {
     /// fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
     /// ```
     pub fn nearest(&self, point: Vec3) -> Found3d<'t> {
-        self.found("Space3d::nearest", point, Some(Area::Centres))
+        const CALL: &str = "Space3d::nearest";
+        let fault = point_fault(point).map(|error| ("point", error));
+        let area = (!self.refuses(CALL, fault)).then_some(Area::Centres);
+        self.found(CALL, point, area)
     }
 
     /// Cast a ray from start to end against the level and current colliders.
