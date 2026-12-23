@@ -1,4 +1,5 @@
 pub(crate) mod camera;
+pub(crate) mod camera3d;
 pub(crate) mod input;
 pub(crate) mod light;
 pub(crate) mod look;
@@ -9,6 +10,7 @@ mod pose;
 mod request;
 pub(crate) mod shader;
 pub(crate) mod shape;
+pub(crate) mod sky;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
@@ -938,6 +940,16 @@ pub(crate) struct ScreenState {
     /// recording whose own pictures gave the rig a place (WP117). A cut still
     /// lands it.
     pub(crate) keep_camera: bool,
+    /// Where the last picture of a 3D scene was seen from.
+    pub(crate) view3d: Option<camera3d::View>,
+    /// The fraction between ticks the last picture was drawn at.
+    pub(crate) drawn_alpha: Option<f32>,
+    /// Mistakes named once and not in every picture that repeats them.
+    pub(crate) said_once: std::collections::BTreeSet<&'static str>,
+    /// Counts the cuts of the 3D view: a picture after a cut keeps nothing of the one before.
+    pub(crate) view3d_cuts: u64,
+    /// Where the 3D camera's look stood when the last tick sampled it.
+    pub(crate) look_sample: camera3d::look::LookSample,
     /// The window size a windowless test draws its pictures for.
     pub(crate) test_window: Option<[f32; 2]>,
 }

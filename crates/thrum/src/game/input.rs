@@ -33,6 +33,11 @@ impl Sampler {
         }
     }
 
+    /// The input the last tick sampled.
+    pub(super) const fn maps(&self) -> &Maps {
+        &self.maps
+    }
+
     pub(super) fn frames(&self, roster: &Roster) -> [OfferedFrame; SEAT_COUNT] {
         let mut frames = [OfferedFrame::Neutral; SEAT_COUNT];
         for player in Players(roster).iter() {

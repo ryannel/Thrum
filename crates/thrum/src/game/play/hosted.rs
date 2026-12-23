@@ -5,7 +5,9 @@ use std::{
     time::Duration,
 };
 
-use thrum_app::{Edits, Game, GameError, Gpu, InlineWorld, PointerEvent, Prepared};
+use thrum_app::{
+    Edits, Game, GameError, Gpu, InlineWorld, PointerEvent, Prepared, device_picture::DevicePicture,
+};
 use thrum_asset_gpu::CookedSource;
 use thrum_controls::Controls;
 use thrum_core::{
@@ -13,16 +15,14 @@ use thrum_core::{
     sim::{PublicationPage, WorldAdvance, WorldPublication},
 };
 use thrum_render::{
+    abi::MaterialRecord,
     extract::{ExtractReport, RenderExtractor, SourceTick},
-    runtime::{
-        FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource,
-        SpriteSceneRequests,
-    },
+    runtime::{FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource, SpriteSceneRequests},
     sprite::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
         SpriteSink, SpriteView,
     },
-    synthetic::FrameLighting,
+    synthetic::{FrameLighting, PictureRows},
 };
 
 use super::{
@@ -34,6 +34,8 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod meshes;
+mod picture;
 mod shapes;
 mod solids;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
@@ -208,12 +210,6 @@ pub(super) enum DeviceEvent {
 }
 
 impl Hosted {
-    fn is_3d(&self) -> bool {
-        self.game
-            .as_ref()
-            .is_some_and(|game| game.views.iter().any(|view| view.camera3d.is_some()))
-    }
-
     pub(super) fn input(&self) -> SharedInput {
         Arc::clone(&self.input)
     }
@@ -411,7 +407,6 @@ impl Hosted {
         gpu: Gpu<'_>,
         map_source: impl FnOnce(Source) -> V,
     ) -> Result<Prepared<World, V>, GameError> {
-        let three = self.is_3d();
         let game = self
             .game
             .take()
@@ -534,12 +529,17 @@ impl Hosted {
                     .map(thrum_asset_gpu::CookedAssets::lease);
             }
         }
-        let solids = three.then(|| solids::Solids::new(&game.borrow_mut(), capacity));
-        let scene3d = solids.as_ref().map(solids::Solids::scene);
+        let solids = {
+            let game = game.borrow_mut();
+            let picture = DevicePicture::best(gpu.capabilities);
+            game.is_3d()
+                .then(|| solids::Solids::new(&game, capacity, picture))
+        };
         let source = Source {
             game,
             solids,
-            clock: Duration::ZERO,
+            clock: Cell::new(Duration::ZERO),
+            drawn: Cell::new(false),
             picture: None,
             rows: Vec::with_capacity(capacity as usize + 32),
             changes: Vec::new(),
@@ -577,26 +577,13 @@ impl Hosted {
             });
             writeln!(file, "capabilities {record}").map_err(rejected)?;
         }
-        let config = FrameConfig {
-            render_extent: gpu.surface.extent,
-            surface: Some(gpu.surface),
-        };
-        let mut host = if let Some(scene3d) = scene3d {
-            Box::pin(FrameHost::new_preparing(
-                gpu.capabilities,
-                gpu.queue,
-                config,
-                world,
-                map_source(source),
-                scene3d,
-                1.0 / 16_000.0,
-            ))
-            .await?
+        let mut host = if source.solids.is_some() {
+            Box::pin(picture::prepare3d(gpu, world, source, map_source)).await?
         } else {
             FrameHost::new_2d_preparing(
                 gpu.capabilities,
                 gpu.queue,
-                config,
+                picture::config(&gpu),
                 world,
                 map_source(source),
                 scene,
@@ -688,7 +675,7 @@ impl Game for Hosted {
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
-        if self.is_3d() {
+        if self.game.as_ref().is_some_and(|game| game.is_3d()) {
             thrum_render::runtime::SceneKind::ThreeD
         } else {
             thrum_render::runtime::SceneKind::TwoD
@@ -1863,7 +1850,10 @@ impl InlineWorld for World {
 pub(super) struct Source {
     game: SceneState<RunningGame>,
     solids: Option<solids::Solids>,
-    clock: Duration,
+    /// The screen's clock at the last picture.
+    clock: Cell<Duration>,
+    /// This host frame has drawn a picture.
+    drawn: Cell<bool>,
     picture: Option<Picture>,
     rows: Vec<SpriteRow>,
     changes: Vec<SpriteAppearanceChange>,
@@ -1917,6 +1907,7 @@ impl Source {
     /// latest submission, so [`Self::commit_submission`] sees only this frame's.
     pub(super) fn begin_frame(&mut self, prior: Option<u64>) {
         self.prior_submission.set(prior);
+        self.drawn.set(false);
         self.recycle_picture();
     }
 
@@ -1926,7 +1917,7 @@ impl Source {
     /// (Mac, web and iOS) calls this after its frame; returns whether a new
     /// picture was committed.
     pub(super) fn commit_submission(&self, game: &mut RunningGame, latest: Option<u64>) -> bool {
-        let submitted = latest != self.prior_submission.get() && self.picture.is_some();
+        let submitted = latest != self.prior_submission.get() && self.drawn.get();
         if submitted {
             self.prior_submission.set(latest);
             if game.frozen_trace() {
@@ -2022,10 +2013,29 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         extent: [u32; 2],
         _: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        let Some(solids) = &self.solids else {
-            return Err(FrameError::InvalidState("the SDK game has a 2D camera"));
-        };
-        solids.frame(&mut self.game.borrow_mut(), source, alpha, extent)
+        self.frame3d(source, alpha, extent)
+    }
+
+    fn scene_view(
+        &self,
+        _: SourceTick,
+        _: f32,
+        extent: [u32; 2],
+        _: Option<FrameLighting>,
+    ) -> Result<SceneFrame, FrameError> {
+        self.view3d(extent)
+    }
+
+    fn sample_materials(&self, _: SourceTick, _: f32, table: &mut [MaterialRecord]) {
+        if let Some(solids) = &self.solids {
+            solids.materials(&self.game.borrow_mut(), table);
+        }
+    }
+
+    fn sample_rows(&self, source: SourceTick, alpha: f32, rows: &mut PictureRows<'_>) {
+        if let Some(solids) = &self.solids {
+            solids.rows(&self.game.borrow_mut(), source, alpha, rows);
+        }
     }
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {
@@ -2113,52 +2123,10 @@ impl Source {
         alpha: f32,
         extent: [u32; 2],
     ) -> Result<Picture, String> {
-        let mut game = self.game.borrow_mut();
-        let page = game
-            .runtime
-            .latest()
-            .filter(|page| {
-                let id = page.id();
-                id.epoch.0 == source.epoch
-                    && id.tick == source.tick
-                    && page.timeline() == source.timeline
-            })
-            .ok_or("the published pair changed before the frame ran")?;
-        let now = game.screen.observed;
-        let dt = now
-            .saturating_sub(std::mem::replace(&mut self.clock, now))
-            .as_secs_f32();
+        self.draw(source, alpha, extent)?;
+        let game = self.game.borrow_mut();
+        let page = Self::page(&game, source)?;
         let extent = extent.map(|axis| axis as f32);
-        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
-        if let Some(written) = self
-            .ticket_clipboard
-            .lock()
-            .expect("ticket clipboard")
-            .written
-            .take()
-        {
-            game.screen.session.ticket_copy_result = Some(written);
-        }
-        // A trace already evaluated its frame functions.
-        if !game.frozen_trace() {
-            #[cfg(all(feature = "dev", target_os = "macos"))]
-            let dt = game.picture_dt(dt);
-            game.draw_sample(dt, Some(alpha), Some(extent))
-                .map_err(|error| error.to_string())?;
-        }
-        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
-        if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
-            self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
-        }
-        #[cfg(all(feature = "ui", feature = "multiplayer", target_arch = "wasm32"))]
-        {
-            if let Some(written) = super::web::take_copy_result() {
-                game.screen.session.ticket_copy_result = Some(written);
-            }
-            if let Some(text) = game.screen.session.ticket_copy.get_mut().take() {
-                super::web::copy_text(&text);
-            }
-        }
         // `draw_sample` settled the rig before the frame functions. A frozen
         // trace's picture shows the rig as the trace's own draw left it.
         let camera = game.screen.value::<Camera2d>().unwrap_or_default();
@@ -2538,6 +2506,14 @@ fn apply_pending_code_reload(host: &mut FrameHost<World, Source>) -> Result<(), 
         })?;
         let assets = Assets::load(rules_module)?;
         let (mut new_test_game, outcome) = new_game.start_for_reload(handoff)?;
+        if new_test_game.is_3d() != host.source().solids.is_some() {
+            return Err(crate::Error::refused(
+                "T0216",
+                "code reload",
+                "the game changed between a Camera2d and a Camera3d, and its window is prepared for the other",
+                "Stop the game and start it again.",
+            ));
+        }
         content::ready(
             &mut new_test_game,
             &host.source().game.borrow_mut(),
@@ -2633,6 +2609,16 @@ fn install_program(
         return Ok(());
     }
 
+    #[cfg(feature = "ui")]
+    let new_interface_display =
+        interface::Display::for_reload(new_has_interface, host.source().interface_output)?
+            .map(SceneState::new);
+    #[cfg(feature = "ui")]
+    let new_interface_config = new_interface_display
+        .as_ref()
+        .map(|display| display.borrow_mut().config());
+    #[cfg(not(feature = "ui"))]
+    let new_interface_config = None;
     let cooked = new_assets.store.clone().map(Into::into);
     let sprite_capacity = if new_assets.frames.is_empty() {
         0
@@ -2654,20 +2640,17 @@ fn install_program(
         .and_then(|total| total.checked_add(tile_capacity))
         .ok_or_else(|| rejected("too many world sprite slots"))?;
     let (reader, contribution) = AssetReader::prepare(new_assets, cooked, &mut scene)?;
-    #[cfg(feature = "ui")]
-    let new_interface_display =
-        interface::Display::for_reload(new_has_interface, host.source().interface_output)?
-            .map(SceneState::new);
-    #[cfg(feature = "ui")]
-    let new_interface_config = new_interface_display
-        .as_ref()
-        .map(|display| display.borrow_mut().config());
-    #[cfg(not(feature = "ui"))]
-    let new_interface_config = None;
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
-    pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
+    let solids = host.source().solids.as_ref().map(solids::Solids::picture);
+    let solids = solids.map(|picture| solids::Solids::new(&new_test_game, new_capacity, picture));
+    if let Some(solids) = &solids {
+        let scene = solids.scene().map_err(FrameError::Render)?;
+        pollster::block_on(host.replace_scene(scene, new_interface_config))?;
+    } else {
+        pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
+    }
     if let Some(contribution) = contribution {
         host.set_scene_contribution(Box::new(contribution))?;
     }
@@ -2681,6 +2664,7 @@ fn install_program(
             }
         }
         source.assets = reader;
+        source.solids = solids;
         source.retained = RefCell::new(Retained::new(new_capacity, sprite_capacity, tile_capacity));
         source.rows = Vec::with_capacity(new_capacity as usize + 32);
         source.changes.clear();

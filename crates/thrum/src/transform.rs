@@ -605,7 +605,8 @@ impl Transform3d {
         self
     }
 
-    /// Move immediately to a different point.
+    /// Move immediately to a different point. The next picture shows the entity there at once: it
+    /// and a camera that follows it do not glide over the way between.
     /// ```
     /// use thrum::prelude::*;
     /// let mut at = Transform3d::ORIGIN;
@@ -613,6 +614,7 @@ impl Transform3d {
     /// assert_eq!(at.position, vec3(3, 4, 5));
     /// ```
     pub fn teleport(&mut self, point: Vec3) {
+        crate::space::path::cut(self);
         self.position = point;
     }
 }

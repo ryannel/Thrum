@@ -454,6 +454,8 @@ pub(crate) struct SpaceRows {
     motion: Arc<MotionRows>,
     current: Arc<Snapshot>,
     paths: Arc<path::Paths>,
+    /// The 3D entities that teleported in this tick.
+    jumps: Vec<Entity>,
     rows: Vec<Body>,
 }
 
@@ -504,12 +506,14 @@ impl SpaceRows {
                 .iter()
                 .filter_map(|(entity, trace)| trace.cut.then_some(*entity)),
         );
+        output.extend(&self.jumps);
     }
 
     pub(crate) fn end_motion(&mut self) {
         if !self.paths.is_empty() {
             Arc::make_mut(&mut self.paths).clear();
         }
+        self.jumps.clear();
     }
 
     pub(crate) fn builds(&self) -> u64 {

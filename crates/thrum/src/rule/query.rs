@@ -619,7 +619,7 @@ fn journal_component<T: Component, R>(
     project: impl Fn(&mut R) -> &mut Option<T>,
     context: &mut Context<'_, '_>,
 ) -> Result {
-    if TypeId::of::<T>() == TypeId::of::<Transform2d>()
+    if [TypeId::of::<Transform2d>(), TypeId::of::<Transform3d>()].contains(&TypeId::of::<T>())
         && (context.candidate.state.space_cell.is_some() || context.candidate.state.presentation)
     {
         for row in rows.iter_mut() {

@@ -148,6 +148,41 @@ impl Color {
     /// ```
     pub const GREY: Self = Self::rgb(0.5, 0.5, 0.5);
 
+    /// Black.
+    ///
+    /// ```
+    /// assert_eq!(thrum::Color::BLACK, thrum::Color::rgb(0.0, 0.0, 0.0));
+    /// ```
+    pub const BLACK: Self = Self::rgb(0.0, 0.0, 0.0);
+
+    /// A warm red.
+    ///
+    /// ```
+    /// let _apple = thrum::Color::RED;
+    /// ```
+    pub const RED: Self = Self::hex(0xd9_38_2e);
+
+    /// A leaf green.
+    ///
+    /// ```
+    /// let _grass = thrum::Color::GREEN;
+    /// ```
+    pub const GREEN: Self = Self::hex(0x5f_a0_4b);
+
+    /// A clear blue.
+    ///
+    /// ```
+    /// let _team = thrum::Color::BLUE;
+    /// ```
+    pub const BLUE: Self = Self::hex(0x3b_76_d6);
+
+    /// The yellow of gold.
+    ///
+    /// ```
+    /// let _coin = thrum::Color::GOLD;
+    /// ```
+    pub const GOLD: Self = Self::hex(0xff_c9_4f);
+
     /// Make an opaque colour from linear RGB values.
     ///
     /// For a colour copied from an art tool, use [`Color::hex`] or [`Color::srgb`].
@@ -636,6 +671,8 @@ impl Dressings {
 #[derive(Default)]
 pub(crate) struct Looks {
     pub(crate) dressing: Dressings,
+    /// What frame functions change about 3D models in the current picture.
+    pub(crate) models: super::model::ModelDressings,
     pub(crate) bursts: Vec<Burst>,
     /// Sprites drawn with no entity, in the order they were drawn.
     pub(crate) sprites: Vec<Drawn>,
@@ -686,6 +723,7 @@ impl Looks {
         });
         self.dropped_sprites = 0;
         self.lights.begin(time);
+        self.models.begin(time);
         self.shapes.begin(time);
         self.dressing.retain(|_, dressing| {
             // A slot no frame function dressed in the last picture is freed.
@@ -901,7 +939,7 @@ impl Looks {
 pub struct Shown<'a, L> {
     pub(super) looks: &'a RefCell<Looks>,
     pub(crate) sounds: &'a RefCell<crate::sound::Speaker>,
-    time: f32,
+    pub(super) time: f32,
     kind: PhantomData<L>,
 }
 

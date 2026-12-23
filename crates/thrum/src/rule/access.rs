@@ -369,14 +369,17 @@ impl Signature {
             || crate::entity::contains_entities(self)
     }
 
-    pub(crate) fn writes_transform2d(&self) -> bool {
-        let key = Column::of::<Transform2d>().key;
+    pub(crate) fn writes_transform(&self) -> bool {
+        let keys = [
+            Column::of::<Transform2d>().key,
+            Column::of::<Transform3d>().key,
+        ];
         self.0.iter().any(|parameter| match parameter {
             Parameter::Query(_, projection) => projection
                 .access
                 .iter()
-                .any(|access| access.write && access.column.key == key),
-            Parameter::Character(_, column, write) => *write && column.key == key,
+                .any(|access| access.write && keys.contains(&access.column.key)),
+            Parameter::Character(_, column, write) => *write && keys.contains(&column.key),
             _ => false,
         })
     }

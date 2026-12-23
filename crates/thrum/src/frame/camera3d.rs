@@ -1,0 +1,896 @@
+//! The view of a 3D scene: where a screen's camera stands, what it follows and how it moves.
+//!
+//! A camera settles once for every picture. It takes the point it follows from the world page the
+//! picture shows and its turn from the look input of the same picture, and lands on one `View`.
+//! `game/camera3d.rs` decides when.
+use glam::{EulerRot, Quat, Vec3 as Point};
+
+use crate::{Data, Entity, Num, Seconds, Vec3, vec3};
+
+use super::camera::{Target, tremor};
+
+pub(crate) mod look;
+use look::{CameraLook, LiveLook};
+
+/// How the camera stands about the point it follows.
+#[derive(Clone, Copy, PartialEq)]
+enum Rig {
+    /// At one place, looking at another.
+    Fixed { eye: [f32; 3], target: [f32; 3] },
+    /// At an offset in the world's axes, looking at the point.
+    Beside,
+    /// On a sphere about the point.
+    Orbit,
+    /// At the point.
+    Eyes,
+}
+
+/// The view of a 3D scene. A scene with one is a 3D scene.
+///
+/// A camera follows something, or stands still:
+///
+/// - [`looking_at`](Self::looking_at) stands at one point and looks at another.
+/// - [`following_my_character`](Self::following_my_character) keeps an offset from the player's
+///   character, for a game seen from above or from the side.
+/// - [`orbiting_my_character`](Self::orbiting_my_character) stays behind the character and turns
+///   about it with the player's look: a third-person view.
+/// - [`eyes_of_my_character`](Self::eyes_of_my_character) looks out from the character: a
+///   first-person view.
+///
+/// A frame function changes the running camera through `Screen<Camera3d>`.
+///
+/// ```
+/// use thrum::prelude::*;
+/// #[derive(Actions)]
+/// pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+/// fn orchard(scene: &mut Scene) {
+///     scene.camera(
+///         Camera3d::orbiting_my_character()
+///             .look(Walk::LOOK)
+///             .distance(5.0)
+///             .height(1.6)
+///             .damping(seconds(0.12)),
+///     );
+/// }
+/// fn aim_down_sights(mut camera: Screen<Camera3d>) { camera.fov = 25.0; }
+/// ```
+#[derive(Clone, Copy)]
+pub struct Camera3d {
+    rig: Rig,
+    pub(crate) target: Target,
+    pub(crate) look: Option<LiveLook>,
+    /// The time the camera takes to close most of the gap to the point it follows. The player's
+    /// look is never damped.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn tight(mut camera: Screen<Camera3d>) { camera.damping = Seconds::ZERO; }
+    /// ```
+    pub damping: Seconds,
+    /// The vertical field of view in degrees, 50 unless set. A picture keeps it between 1 and 170.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn sprint(mut camera: Screen<Camera3d>) { camera.fov = 60.0; }
+    /// ```
+    pub fov: f32,
+    /// How close to the camera a surface can come and still show, in metres: 0.1 unless set, and
+    /// 0.02 for a view from a character's eyes.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn holding_a_tool(mut camera: Screen<Camera3d>) { camera.near = 0.02; }
+    /// ```
+    pub near: f32,
+    /// How far the view leans, in degrees: the scene turns clockwise for a positive angle.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn dizzy(mut camera: Screen<Camera3d>, frame: Frame) { camera.roll = 4.0 * frame.seconds().sin(); }
+    /// ```
+    pub roll: f32,
+    /// How far behind the point it follows an orbiting camera stays, in metres.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn step_back(mut camera: Screen<Camera3d>) { camera.distance = 8.0; }
+    /// ```
+    pub distance: f32,
+    /// How far above the followed entity's transform the camera looks at, or looks from for a
+    /// view from its eyes, in metres.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn crouch(mut camera: Screen<Camera3d>) { camera.height = 0.9; }
+    /// ```
+    pub height: f32,
+    /// How far an orbiting camera or a view from the eyes looks up, in degrees, on top of the
+    /// player's look: −15 unless set for an orbiting camera, which looks a little down.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn look_down(mut camera: Screen<Camera3d>) { camera.pitch = -40.0; }
+    /// ```
+    pub pitch: f32,
+    /// Where the camera stands from the point it follows, in metres: along the world's axes for a
+    /// camera made by `following_my_character` or `following`, and to the right, up and back of
+    /// the view for the others, as for a camera over the shoulder.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn other_shoulder(mut camera: Screen<Camera3d>) { camera.offset[0] = -camera.offset[0]; }
+    /// ```
+    pub offset: [f32; 3],
+    /// The time a shake takes to die away, 0.4 seconds unless set.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn long_shakes(mut camera: Screen<Camera3d>) { camera.shake_time = seconds(0.8); }
+    /// ```
+    pub shake_time: Seconds,
+    /// The tracked point and turn, `None` until the camera has settled once.
+    track: Option<Track>,
+    /// The last look, in radians, which holds while a menu has the player's input.
+    turn: [f32; 2],
+    shake: Option<Shake>,
+    cut: bool,
+    ease: Option<Ease>,
+    shown: View,
+    viewport: Option<[f32; 2]>,
+}
+
+/// What a damped camera follows, and where it has come to.
+#[derive(Clone, Copy, PartialEq)]
+struct Track {
+    point: [f32; 3],
+    /// The followed point of the last picture, which the point runs toward.
+    wish: [f32; 3],
+    /// The heading of a camera with no look, in unwrapped radians.
+    yaw: f32,
+    yaw_wish: f32,
+}
+
+#[derive(Clone, Copy)]
+struct Shake {
+    amount: f32,
+    start: Option<f32>,
+}
+
+#[derive(Clone, Copy)]
+struct Ease {
+    from: View,
+    duration: f32,
+    elapsed: f32,
+}
+
+/// Where a picture is seen from.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct View {
+    pub(crate) eye: [f32; 3],
+    pub(crate) rotation: Quat,
+    /// Vertical field of view in degrees.
+    pub(crate) fov: f32,
+    pub(crate) near: f32,
+}
+
+impl View {
+    pub(crate) fn forward(self) -> [f32; 3] {
+        (self.rotation * Point::NEG_Z).to_array()
+    }
+
+    pub(crate) fn up(self) -> [f32; 3] {
+        (self.rotation * Point::Y).to_array()
+    }
+
+    fn between(self, to: Self, fraction: f32) -> Self {
+        let blend = |from: f32, to: f32| from + (to - from) * fraction;
+        Self {
+            eye: std::array::from_fn(|axis| blend(self.eye[axis], to.eye[axis])),
+            rotation: self.rotation.slerp(to.rotation, fraction),
+            fov: blend(self.fov, to.fov),
+            near: blend(self.near, to.near),
+        }
+    }
+
+    /// Whether going from `self` to `to` in one picture is a jump rather than a movement.
+    fn jumps(self, to: Self) -> bool {
+        Point::from_array(self.eye).distance(Point::from_array(to.eye)) > JUMP_METRES
+            || self.rotation.angle_between(to.rotation) > JUMP_RADIANS
+    }
+}
+
+/// The followed entity in one picture.
+#[derive(Clone, Copy)]
+pub(crate) struct Followed {
+    pub(crate) pose: crate::Pose3d,
+    /// Land on it with no ease: it was teleported, or it is a new character.
+    pub(crate) snap: bool,
+}
+
+/// A camera moved further than this in one picture has jumped.
+const JUMP_METRES: f32 = 2.0;
+const JUMP_RADIANS: f32 = 0.5;
+/// An orbiting camera stays this far above level ground, in metres.
+const ABOVE_GROUND: f32 = 0.2;
+/// The degrees a shake of one metre turns the view, so that far things shake too.
+const SHAKE_TURN: f32 = 4.0;
+/// Short of straight up, where a view has no upright.
+const STEEPEST: f32 = 89.9;
+/// The window a picture is assumed to fill before any screen has reported one.
+const DEFAULT_EXTENT: [f32; 2] = [1280.0, 720.0];
+
+impl Default for Camera3d {
+    fn default() -> Self {
+        Self::looking_at([0.0, 3.0, 8.0], [0.0, 1.0, 0.0])
+    }
+}
+
+impl Camera3d {
+    const fn new(rig: Rig, target: Target) -> Self {
+        Self {
+            rig,
+            target,
+            look: None,
+            damping: Seconds::ZERO,
+            fov: 50.0,
+            near: 0.1,
+            roll: 0.0,
+            distance: 5.0,
+            height: 0.0,
+            pitch: 0.0,
+            offset: [0.0; 3],
+            shake_time: Seconds::lit(0.4),
+            track: None,
+            turn: [0.0; 2],
+            shake: None,
+            cut: false,
+            ease: None,
+            shown: View {
+                eye: [0.0, 3.0, 8.0],
+                rotation: Quat::IDENTITY,
+                fov: 50.0,
+                near: 0.1,
+            },
+            viewport: None,
+        }
+    }
+
+    /// Stand at one point and look at another.
+    ///
+    /// A frame function that moves the camera along a path of its own puts one of these in the
+    /// screen for every picture. A move of more than two metres in one picture is a cut.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _camera = Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]);
+    /// fn fly_by(mut camera: Screen<Camera3d>, frame: Frame) {
+    ///     *camera = Camera3d::looking_at([frame.in_scene(), 3.0, 8.0], [0.0, 1.0, 0.0]);
+    /// }
+    /// ```
+    pub fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self {
+        let mut camera = Self::new(Rig::Fixed { eye, target }, Target::Point);
+        camera.shown = camera.view_from(Point::ZERO, 0.0, None, None);
+        camera
+    }
+
+    /// Follow this screen's character from a fixed side, and hold the view while it has none.
+    /// [`offset`](Self::offset) says where the camera stands from it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _from_above = Camera3d::following_my_character().offset(0.0, 12.0, 7.0);
+    /// ```
+    pub const fn following_my_character() -> Self {
+        Self {
+            offset: [0.0, 2.0, 6.0],
+            ..Self::new(Rig::Beside, Target::Character)
+        }
+    }
+
+    /// Follow a particular entity from a fixed side, as
+    /// [`following_my_character`](Self::following_my_character) follows the character.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn watch(ball: Entity) -> Camera3d { Camera3d::following(ball).offset(0.0, 3.0, 6.0) }
+    /// ```
+    pub const fn following(entity: Entity) -> Self {
+        Self {
+            target: Target::Entity(entity),
+            ..Self::following_my_character()
+        }
+    }
+
+    /// Stay behind this screen's character and turn about it: a third-person view.
+    ///
+    /// The player's look turns it, once [`look`](Self::look) names the action. Without one it
+    /// stays behind the way the character faces, which suits a car or a plane. It stays above a
+    /// scene's level ground.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)]
+    /// pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+    /// let _camera = Camera3d::orbiting_my_character().look(Walk::LOOK).distance(5.0).height(1.6);
+    /// ```
+    pub const fn orbiting_my_character() -> Self {
+        Self {
+            height: 1.6,
+            pitch: -15.0,
+            ..Self::new(Rig::Orbit, Target::Character)
+        }
+    }
+
+    /// Look out from this screen's character: a first-person view. Without a
+    /// [`look`](Self::look) it faces and leans as the character does, for a cockpit.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)]
+    /// pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+    /// let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK).height(1.7);
+    /// ```
+    pub const fn eyes_of_my_character() -> Self {
+        Self {
+            height: 1.6,
+            near: 0.02,
+            ..Self::new(Rig::Eyes, Target::Character)
+        }
+    }
+
+    /// Turn the view with this action, which the rules read too. The view turns in the same
+    /// picture as the player's hand, before the next tick. A `Heading` grows to the right, so the
+    /// rule that walks where the view faces turns by `Rot3::about_y(walk.look.angle() * -1)`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)]
+    /// pub struct Walk { #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)] pub look: Heading }
+    /// let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK);
+    /// ```
+    #[must_use]
+    pub fn look<A: crate::Actions, L: CameraLook>(mut self, action: crate::Action<A, L>) -> Self {
+        self.look = Some(LiveLook::of(action));
+        self
+    }
+
+    /// Stay this far behind the point the camera follows, in metres.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::orbiting_my_character().distance(5.0);
+    /// ```
+    #[must_use]
+    pub const fn distance(mut self, metres: f32) -> Self {
+        self.distance = metres;
+        self
+    }
+
+    /// Look at, or from, this far above the followed entity's transform, in metres.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::eyes_of_my_character().height(1.7);
+    /// ```
+    #[must_use]
+    pub const fn height(mut self, metres: f32) -> Self {
+        self.height = metres;
+        self
+    }
+
+    /// Look this far up on top of the player's look, in degrees, or down for a negative angle.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::orbiting_my_character().pitch(-25.0);
+    /// ```
+    #[must_use]
+    pub const fn pitch(mut self, degrees: f32) -> Self {
+        self.pitch = degrees;
+        self
+    }
+
+    /// Stand this far from the point the camera follows, in metres: along the world's axes when it
+    /// follows from a fixed side, and to the right, up and back of the view for the others.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _from_above = Camera3d::following_my_character().offset(0.0, 12.0, 7.0);
+    /// let _over_the_shoulder = Camera3d::orbiting_my_character().distance(2.5).offset(0.6, 0.0, 0.0);
+    /// ```
+    #[must_use]
+    pub const fn offset(mut self, x: f32, y: f32, z: f32) -> Self {
+        self.offset = [x, y, z];
+        self
+    }
+
+    /// Start with the supplied follow damping. A view is the same at any picture rate.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _camera = Camera3d::following_my_character().damping(seconds(0.15));
+    /// ```
+    #[must_use]
+    pub const fn damping(mut self, time: Seconds) -> Self {
+        self.damping = time;
+        self
+    }
+
+    /// Set the vertical field of view, in degrees.
+    ///
+    /// ```
+    /// let _wide = thrum::Camera3d::eyes_of_my_character().fov(65.0);
+    /// ```
+    #[must_use]
+    pub const fn fov(mut self, degrees: f32) -> Self {
+        self.fov = degrees;
+        self
+    }
+
+    /// Show surfaces as close to the camera as this, in metres.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::orbiting_my_character().near(0.05);
+    /// ```
+    #[must_use]
+    pub const fn near(mut self, metres: f32) -> Self {
+        self.near = metres;
+        self
+    }
+
+    /// Lean the view by an angle in degrees.
+    ///
+    /// ```
+    /// let _tilted = thrum::Camera3d::default().roll(8.0);
+    /// ```
+    #[must_use]
+    pub const fn roll(mut self, degrees: f32) -> Self {
+        self.roll = degrees;
+        self
+    }
+
+    /// Edit the same rig from a frame function.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn ease(mut camera: Screen<Camera3d>) { camera.rig().damping = seconds(0.2); }
+    /// ```
+    pub fn rig(&mut self) -> &mut Self {
+        self
+    }
+
+    /// Follow this entity from now on, with the rig as it is: an orbiting camera orbits it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn spectate(mut camera: Screen<Camera3d>, other: Entity) { camera.rig().follow(other); }
+    /// ```
+    pub fn follow(&mut self, entity: Entity) {
+        self.target = Target::Entity(entity);
+    }
+
+    /// Shake the view, dying away over the rig's `shake_time`. The camera moves by up to `amount`
+    /// metres to each side and up and down, and turns a little with it. A shake asked for while
+    /// one plays takes the larger amount and starts again.
+    ///
+    /// ```
+    /// fn thunder(mut camera: thrum::Screen<thrum::Camera3d>) { camera.shake(0.2); }
+    /// ```
+    pub fn shake(&mut self, amount: impl Into<Num>) {
+        let amount = amount.into().float().max(0.0);
+        let playing = self.shake.map_or(0.0, |shake| shake.amount);
+        self.shake = Some(Shake {
+            amount: amount.max(playing),
+            start: None,
+        });
+    }
+
+    /// Show the next picture at the followed point, with no damping carried over and nothing of
+    /// the last view blended into it.
+    ///
+    /// ```
+    /// fn new_room(mut camera: thrum::Screen<thrum::Camera3d>) { camera.cut(); }
+    /// ```
+    pub fn cut(&mut self) {
+        self.cut = true;
+    }
+
+    /// Move to another camera over the given screen time, starting and stopping gently. The other
+    /// camera runs meanwhile, so the view arrives on a moving target. Asking for the camera that
+    /// is already running changes nothing.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn show_the_gate(mut camera: Screen<Camera3d>) {
+    ///     camera.ease_to(Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]), seconds(1.5));
+    /// }
+    /// ```
+    pub fn ease_to(&mut self, other: Self, duration: Seconds) {
+        if self.same_rig(&other) {
+            return;
+        }
+        let duration = duration.num().float();
+        let ease = (duration > 0.0).then_some(Ease {
+            from: self.shown,
+            duration,
+            elapsed: 0.0,
+        });
+        *self = Self {
+            turn: self.turn,
+            shake: self.shake,
+            shown: self.shown,
+            viewport: self.viewport,
+            cut: ease.is_none(),
+            track: None,
+            ease,
+            ..other
+        };
+    }
+
+    /// Where the last picture was seen from, in metres. Inside a frame function it is this
+    /// picture's, before any shake.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn near_water(camera: Screen<Camera3d>) -> bool { camera.eye()[1] < 1.0 }
+    /// ```
+    pub const fn eye(&self) -> [f32; 3] {
+        self.shown.eye
+    }
+
+    /// The unit direction the last picture looked along. Inside a frame function it is this
+    /// picture's, before any shake.
+    ///
+    /// ```
+    /// assert!(thrum::Camera3d::default().direction()[2] < 0.0);
+    /// ```
+    pub fn direction(&self) -> [f32; 3] {
+        self.shown.forward()
+    }
+
+    /// The line from the camera through a point of the screen, for picking what is under the
+    /// pointer. The point is in the pixels `Pointer::position` gives, from the top left.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Command)] struct GoTo(Vec3);
+    /// fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
+    ///     if let Some(place) = camera.ray(pointer.position()).at_height(0) {
+    ///         outbox.send(GoTo(place));
+    ///     }
+    /// }
+    /// ```
+    pub fn ray(&self, point: [f32; 2]) -> Ray3d {
+        let extent = self.viewport.unwrap_or(DEFAULT_EXTENT);
+        let reach = (self.shown.fov.to_radians() * 0.5).tan();
+        let across = (point[0] / extent[0]).mul_add(2.0, -1.0) * reach * extent[0] / extent[1];
+        let up = (point[1] / extent[1]).mul_add(-2.0, 1.0) * reach;
+        let along = (self.shown.rotation * Point::new(across, up, -1.0)).normalize_or(Point::NEG_Z);
+        let to_vec = |[x, y, z]: [f32; 3]| vec3(x, y, z);
+        Ray3d {
+            origin: to_vec(self.shown.eye),
+            direction: to_vec(along.to_array()),
+        }
+    }
+
+    pub(crate) const fn view(&self) -> View {
+        self.shown
+    }
+
+    pub(crate) const fn has_cut(&self) -> bool {
+        self.cut
+    }
+
+    pub(crate) const fn has_track(&self) -> bool {
+        self.track.is_some()
+    }
+
+    pub(crate) fn observe_viewport(&mut self, extent: [f32; 2]) {
+        self.viewport = Some(extent);
+    }
+
+    /// Whether two cameras stand and move alike, whatever each is doing now.
+    pub(crate) fn same_rig(&self, other: &Self) -> bool {
+        let bits = |camera: &Self| {
+            let [x, y, z] = camera.offset;
+            [
+                camera.fov,
+                camera.near,
+                camera.roll,
+                camera.distance,
+                camera.height,
+                camera.pitch,
+                x,
+                y,
+                z,
+            ]
+            .map(f32::to_bits)
+        };
+        self.rig == other.rig
+            && self.target == other.target
+            && self.look == other.look
+            && self.damping == other.damping
+            && self.shake_time == other.shake_time
+            && bits(self) == bits(other)
+    }
+
+    /// Take back this camera's movement from before the picture, and keep its rig and shake.
+    pub(crate) fn rewind(&mut self, before: &Self) {
+        self.track = before.track;
+        self.shown = before.shown;
+    }
+
+    /// Take the player's look, which holds while none is given.
+    pub(crate) fn turn_to(&mut self, look: Option<[f32; 2]>) {
+        self.turn = look.unwrap_or(self.turn);
+    }
+
+    /// Take over from the camera a frame function replaced: its look, and the view it last
+    /// showed to tell a jump by.
+    pub(crate) fn carry_view(&mut self, from: &Self) {
+        self.turn = from.turn;
+        self.shown = from.shown;
+    }
+
+    /// Settle the unshaken view for one picture. Returns whether the picture cuts to it.
+    ///
+    /// `snap` lands on the followed point with no damping. A cut also tells the renderer that
+    /// nothing of the last picture belongs in this one.
+    pub(crate) fn settle(
+        &mut self,
+        followed: Option<Followed>,
+        ground: Option<f32>,
+        snap: bool,
+        dt: f32,
+    ) -> bool {
+        let before = self.shown;
+        let asked = std::mem::take(&mut self.cut);
+        if asked {
+            self.ease = None;
+        }
+        let fresh = self.track.is_none();
+        let jumped = asked || followed.is_some_and(|followed| followed.snap);
+        let track = self.follow_on(followed, snap || jumped, dt);
+        let view = self.view_from(
+            Point::from_array(track.point),
+            track.yaw,
+            followed.map(|followed| followed.pose.rotation),
+            ground,
+        );
+        self.shown = self
+            .ease
+            .map_or(view, |ease| ease.from.between(view, ease.progress()));
+        self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
+    }
+
+    /// Move the tracked point and heading toward what the camera follows.
+    ///
+    /// The point trails by the exact answer for a target that runs in a straight line between two
+    /// pictures, so it comes to the same place however many pictures the way is cut into.
+    fn follow_on(&mut self, followed: Option<Followed>, snap: bool, dt: f32) -> Track {
+        let Some(Followed { pose, .. }) = followed else {
+            let held = self.track.unwrap_or(Track {
+                point: [0.0; 3],
+                wish: [0.0; 3],
+                yaw: 0.0,
+                yaw_wish: 0.0,
+            });
+            self.track = Some(held);
+            return held;
+        };
+        let wish = pose.position;
+        let heading = pose.rotation.heading().turns_f32() * std::f32::consts::TAU;
+        let damping = self.damping.num().float();
+        let track = match self.track.filter(|_| !snap && damping > 0.0) {
+            None => Track {
+                point: wish,
+                wish,
+                yaw: heading,
+                yaw_wish: heading,
+            },
+            Some(last) => {
+                let yaw_wish = last.yaw_wish + shortest(heading - last.yaw_wish);
+                Track {
+                    point: std::array::from_fn(|axis| {
+                        trail(last.point[axis], last.wish[axis], wish[axis], damping, dt)
+                    }),
+                    wish,
+                    yaw: trail(last.yaw, last.yaw_wish, yaw_wish, damping, dt),
+                    yaw_wish,
+                }
+            }
+        };
+        self.track = Some(track);
+        track
+    }
+
+    fn view_from(
+        &self,
+        point: Point,
+        heading: f32,
+        body: Option<crate::Rot3>,
+        ground: Option<f32>,
+    ) -> View {
+        let finite = |value: f32, otherwise: f32| if value.is_finite() { value } else { otherwise };
+        let offset = Point::from_array(self.offset.map(|axis| finite(axis, 0.0)));
+        let pivot = point + Point::Y * finite(self.height, 0.0);
+        let turned = |pitch: f32| {
+            let [yaw, lift] = match self.look {
+                Some(_) => self.turn,
+                None => [heading, 0.0],
+            };
+            let limit = STEEPEST.to_radians();
+            let pitch = (lift + finite(pitch, 0.0).to_radians()).clamp(-limit, limit);
+            Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0)
+        };
+        let (eye, rotation) = match (self.rig, body) {
+            (Rig::Fixed { eye, target }, _) => {
+                let eye = Point::from_array(eye);
+                (eye, facing(Point::from_array(target) - eye))
+            }
+            (Rig::Beside, _) => (point + offset, facing(pivot - (point + offset))),
+            (Rig::Orbit, _) => {
+                let rotation = turned(self.pitch);
+                let arm = rotation * (offset + Point::Z * finite(self.distance, 0.0).max(0.0));
+                let floor = ground.map_or(f32::NEG_INFINITY, |ground| ground + ABOVE_GROUND);
+                let reach = if pivot.y > floor && pivot.y + arm.y < floor {
+                    (floor - pivot.y) / arm.y
+                } else {
+                    1.0
+                };
+                (pivot + arm * reach, rotation)
+            }
+            (Rig::Eyes, Some(body)) if self.look.is_none() => {
+                let lift = finite(self.pitch, 0.0).to_radians();
+                let rotation = quaternion(body) * Quat::from_rotation_x(lift);
+                (pivot + rotation * offset, rotation)
+            }
+            (Rig::Eyes, _) => {
+                let rotation = turned(self.pitch);
+                (pivot + rotation * offset, rotation)
+            }
+        };
+        View {
+            eye: eye.to_array(),
+            rotation: rotation * Quat::from_rotation_z(finite(self.roll, 0.0).to_radians()),
+            fov: finite(self.fov, 50.0).clamp(1.0, 170.0),
+            near: finite(self.near, 0.1).clamp(0.001, 100.0),
+        }
+    }
+
+    /// Lay any playing shake over the settled view.
+    pub(crate) fn apply_shake(&mut self, clock: f32) {
+        let Some(mut shake) = self.shake else { return };
+        let start = *shake.start.get_or_insert(clock);
+        let time = self.shake_time.num().float();
+        let elapsed = clock - start;
+        if time <= 0.0 || elapsed >= time {
+            self.shake = None;
+            return;
+        }
+        let fade = 1.0 - elapsed.max(0.0) / time;
+        let reach = shake.amount * fade * fade;
+        let [across, up, lean] = [0, 1, 2].map(|axis| reach * tremor(clock, axis));
+        let moved = self.shown.rotation * Point::new(across, up, 0.0);
+        self.shown.eye = (Point::from_array(self.shown.eye) + moved).to_array();
+        let turn = [up, -across, lean].map(|by| (by * SHAKE_TURN).to_radians());
+        self.shown.rotation *= Quat::from_euler(EulerRot::XYZ, turn[0], turn[1], turn[2]);
+        self.shake = Some(shake);
+    }
+
+    /// The picture was drawn: a playing ease goes on by its time.
+    pub(crate) fn advance(&mut self, dt: f32) {
+        if let Some(ease) = &mut self.ease {
+            ease.elapsed += dt.max(0.0);
+            if ease.elapsed >= ease.duration {
+                self.ease = None;
+            }
+        }
+    }
+}
+
+impl Ease {
+    fn progress(self) -> f32 {
+        let t = (self.elapsed / self.duration).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    }
+}
+
+/// Follow a value that ran straight from `from` to `to` during `dt`, trailing by `damping`.
+fn trail(at: f32, from: f32, to: f32, damping: f32, dt: f32) -> f32 {
+    let dt = dt.max(0.0);
+    let steps = dt / damping;
+    if steps < 1e-6 {
+        return at;
+    }
+    // The trailing distance for a target at this speed.
+    let lag = (to - from) / steps;
+    to - lag + (at - from + lag) * (-steps).exp()
+}
+
+fn shortest(turn: f32) -> f32 {
+    (turn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
+}
+
+/// Upright, looking along a direction.
+fn facing(direction: Point) -> Quat {
+    let Some(along) = direction.try_normalize() else {
+        return Quat::IDENTITY;
+    };
+    let limit = STEEPEST.to_radians();
+    Quat::from_euler(
+        EulerRot::YXZ,
+        (-along.x).atan2(-along.z),
+        along.y.clamp(-1.0, 1.0).asin().clamp(-limit, limit),
+        0.0,
+    )
+}
+
+fn quaternion(rotation: crate::Rot3) -> Quat {
+    let axis = |x, y, z| Point::from_array(rotation.rotate(vec3(x, y, z)).f32());
+    Quat::from_mat3(&glam::Mat3::from_cols(
+        axis(1, 0, 0),
+        axis(0, 1, 0),
+        axis(0, 0, 1),
+    ))
+    .normalize()
+}
+
+/// A line that starts at a point and runs on in one direction, as `Camera3d::ray` gives.
+///
+/// ```
+/// use thrum::prelude::*;
+/// let ray = Ray3d { origin: vec3(0, 2, 0), direction: vec3(0, -1, 0) };
+/// assert_eq!(ray.at(1), vec3(0, 1, 0));
+/// ```
+#[derive(Data, Copy)]
+pub struct Ray3d {
+    /// Where the line starts.
+    ///
+    /// ```
+    /// fn start(ray: thrum::Ray3d) -> thrum::Vec3 { ray.origin }
+    /// ```
+    pub origin: Vec3,
+    /// The unit direction the line runs in.
+    ///
+    /// ```
+    /// fn way(ray: thrum::Ray3d) -> thrum::Vec3 { ray.direction }
+    /// ```
+    pub direction: Vec3,
+}
+
+impl Ray3d {
+    /// The point this far along the line, in metres.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn in_front(camera: Screen<Camera3d>, pointer: Pointer) -> Vec3 {
+    ///     camera.ray(pointer.position()).at(3)
+    /// }
+    /// ```
+    pub fn at(self, distance: impl Into<Num>) -> Vec3 {
+        self.origin + self.direction * distance.into()
+    }
+
+    /// Where the line meets level ground at this height, or `None` when it runs level or away.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let ray = Ray3d { origin: vec3(0, 2, 0), direction: vec3(0, -1, 0) };
+    /// assert_eq!(ray.at_height(0), Some(Vec3::ZERO));
+    /// assert_eq!(ray.at_height(5), None);
+    /// ```
+    pub fn at_height(self, height: impl Into<Num>) -> Option<Vec3> {
+        let height = height.into();
+        let fall = height - self.origin.y;
+        if self.direction.y == Num::ZERO {
+            return None;
+        }
+        let distance = fall / self.direction.y;
+        (distance >= Num::ZERO).then(|| {
+            let mut point = self.at(distance);
+            point.y = height;
+            point
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

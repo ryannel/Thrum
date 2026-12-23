@@ -828,7 +828,7 @@ fn rect_around(centre: [f32; 2], half: [f32; 2]) -> Rect {
 
 /// A smooth, irregular value in -1 to 1 that depends only on the screen's clock and the axis:
 /// value noise over hashed lattice points, so a replay at the same times shakes alike.
-fn tremor(clock: f32, axis: u32) -> f32 {
+pub(super) fn tremor(clock: f32, axis: u32) -> f32 {
     let at = f64::from(clock) * f64::from(TREMOR_RATE);
     let cell = at.floor();
     #[expect(

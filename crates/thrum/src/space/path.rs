@@ -1,7 +1,7 @@
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     cell::RefCell,
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -10,7 +10,7 @@ use std::{
 
 use smallvec::SmallVec;
 
-use crate::{Entity, Num, Transform2d, Vec2};
+use crate::{Entity, Num, Transform2d, Transform3d, Vec2};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Waypoint {
@@ -129,6 +129,8 @@ pub(super) type Paths = BTreeMap<Entity, Traced>;
 #[derive(Default)]
 pub(crate) struct Writes {
     pending: Mutex<BTreeMap<usize, SmallVec<[Update; 1]>>>,
+    /// Addresses of the 3D transforms that teleported.
+    jumps: Mutex<BTreeSet<usize>>,
     active: AtomicBool,
 }
 
@@ -136,6 +138,7 @@ impl Writes {
     pub(crate) fn clear(&self) {
         if self.active.swap(false, Ordering::Relaxed) {
             self.pending.lock().expect("transform path writes").clear();
+            self.jumps.lock().expect("transform jumps").clear();
         }
     }
 }
@@ -183,7 +186,7 @@ pub(crate) fn scope<R>(scope: Scope, run: impl FnOnce() -> R) -> R {
     run()
 }
 
-fn address(at: &Transform2d) -> usize {
+fn address<T>(at: &T) -> usize {
     std::ptr::from_ref(at).addr()
 }
 
@@ -253,10 +256,43 @@ pub(crate) fn submit<T: Any>(value: &T, entity: Entity, candidate: &mut crate::r
     if !candidate.path_writes.active.load(Ordering::Relaxed) {
         return;
     }
-    let Some(at) = as_transform(value) else {
-        return;
-    };
-    submit_transform(at, entity, candidate);
+    if let Some(at) = as_transform(value) {
+        submit_transform(at, entity, candidate);
+    } else if TypeId::of::<T>() == TypeId::of::<Transform3d>() {
+        submit_jump(address(value), entity, candidate);
+    }
+}
+
+/// Remember that a 3D transform jumps, for the picture that shows it.
+pub(crate) fn cut(at: &Transform3d) {
+    WRITES.with(|slot| {
+        if let Some(scope) = slot.borrow().as_ref() {
+            scope
+                .writes
+                .jumps
+                .lock()
+                .expect("transform jumps")
+                .insert(address(at));
+            scope.writes.active.store(true, Ordering::Relaxed);
+        }
+    });
+}
+
+fn submit_jump(address: usize, entity: Entity, candidate: &mut crate::runtime::Candidate) {
+    let jumped = candidate
+        .path_writes
+        .jumps
+        .lock()
+        .expect("transform jumps")
+        .remove(&address);
+    if jumped {
+        candidate
+            .space
+            .lock()
+            .expect("transform paths")
+            .jumps
+            .push(entity);
+    }
 }
 
 // Keep the path maps and their update machinery in the engine. A game
