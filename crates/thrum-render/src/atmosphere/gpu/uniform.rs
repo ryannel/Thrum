@@ -84,7 +84,7 @@ mod tests {
                 .chain(crate::atmosphere::model::sky_mapping(
                     frame.camera_altitude_m,
                 ))
-                .chain([0.0, 0.0, 0.0, 0.1]),
+                .chain([0.0, 0.0, 0.0, 0.1 / std::f32::consts::PI]),
         ) {
             *chunk = value.to_le_bytes();
         }

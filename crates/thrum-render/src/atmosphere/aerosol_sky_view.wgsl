@@ -29,11 +29,11 @@ fn sky_main(
         let n=normalize(p+vec3(0.0,R,0.0));
         let receiver_h=altitude(p+n*0.1);
         let mu=dot(n,sun);
-        let ground_lo=transport.lo.transmission*ground_radiance(receiver_h,mu,0u);
-        let ground_hi=transport.hi.transmission*ground_radiance(receiver_h,mu,1u);
-        tint=ground_tint(ground_lo,ground_hi);
-        lo+=ground_lo;
-        hi+=ground_hi;
+        lo+=transport.lo.transmission*ground_radiance(receiver_h,mu,0u);
+        hi+=transport.hi.transmission*ground_radiance(receiver_h,mu,1u);
+        if any(atmosphere.ground.rgb!=vec3(0.0)) { tint=ground_tint(transport,receiver_h,mu); }
     }
-    textureStore(output_lut,vec2<i32>(id.xy),vec4((project_spectrum(lo,hi)+tint)*SKY_LUT_GAIN,night_row[lane.y]));
+    var sky=project_spectrum(lo,hi)*SKY_LUT_GAIN;
+    if any(tint!=vec3(0.0)) { sky+=tint; }
+    textureStore(output_lut,vec2<i32>(id.xy),vec4(sky,night_row[lane.y]));
 }

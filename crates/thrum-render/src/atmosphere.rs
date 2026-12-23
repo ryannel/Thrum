@@ -272,8 +272,8 @@ impl AtmosphereFrame {
         self.ground
     }
 
-    /// The observer record's ground lane: zero tint for the planet's own grey, so a scene that
-    /// names no ground keeps its exact sky.
+    /// The observer record's ground lane: the tint over the planet's own grey, zero when a scene
+    /// names no ground, then the radiance the ground returns for each lux, by luminance.
     fn ground_record(self) -> [f32; 4] {
         let [r, g, b] = std::array::from_fn(|i| self.ground[i] / PLANET_GROUND[i] - 1.0);
         let luminance = if self.ground == PLANET_GROUND {
@@ -281,7 +281,7 @@ impl AtmosphereFrame {
         } else {
             Vec3::from_array(self.ground).dot(crate::light::LUMA)
         };
-        [r, g, b, luminance]
+        [r, g, b, luminance / std::f32::consts::PI]
     }
 
     pub(crate) fn variable_aerosol(self) -> bool {

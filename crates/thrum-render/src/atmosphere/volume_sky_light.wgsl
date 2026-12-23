@@ -10,7 +10,7 @@ fn volume_sky_light() -> vec2<f32> {
     // lower hemisphere with the sky transport's Lambert ground, lit by
     // the same diffuse irradiance. Direct sunlight stays on its own path.
     let upper = sky_air.sky_diffuse[5].w;
-    let ground = (atmosphere.ground.w / PI) * dot(sky_air.horizontal_irradiance.rgb, REC709_LUMA);
+    let ground = atmosphere.ground.w * dot(sky_air.horizontal_irradiance.rgb, REC709_LUMA);
     let diffuse = 0.5 * (upper + ground) / sun;
     // Above the horizon use the same low-Sun interval as the cloud
     // provider. Keep the spectral twilight solution at and below it.

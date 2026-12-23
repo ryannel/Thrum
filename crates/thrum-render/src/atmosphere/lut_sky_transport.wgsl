@@ -21,7 +21,12 @@ fn ground_radiance(h: f32, mu: f32, bank: u32) -> vec4<f32> {
     let indirect=spectral_lut(ground_irradiance_uv(mu),bank,ground_irradiance,lut_sampler)/GROUND_IRRADIANCE_GAIN;
     return (direct+indirect)*(0.1/PI);
 }
-// What the scene's own ground adds to the 10% grey planet's reflected light.
-fn ground_tint(lo: vec4<f32>, hi: vec4<f32>) -> vec3<f32> {
-    return project_spectrum(lo,hi)*atmosphere.ground.rgb;
+// What the scene's own ground adds to the 10% grey planet's reflected light, encoded for the sky
+// view. Callers add it in a branch, apart from the planet's own sum: even a zero in that sum changes
+// how it is fused, and so the last bit of an exact sky.
+fn ground_tint(transport: SpectralRay, receiver_h: f32, mu: f32) -> vec3<f32> {
+    return project_spectrum(
+        transport.lo.transmission*(ground_radiance(receiver_h,mu,0u)*SKY_LUT_GAIN),
+        transport.hi.transmission*(ground_radiance(receiver_h,mu,1u)*SKY_LUT_GAIN),
+    )*atmosphere.ground.rgb;
 }
