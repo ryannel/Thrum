@@ -5,7 +5,11 @@ use serde_json::Value;
 use thrum_asset::ContentHash;
 use thrum_core::sim::RuleSetIdentity;
 
-use crate::identity::{BuildIdentity, ContentIdentity, ProjectId, TakeId};
+use crate::{
+    compare::CameraDescriptor,
+    identity::{BuildIdentity, ContentIdentity, ProjectId, TakeId},
+    sequence::{CaptureMode, Sequence},
+};
 
 /// Named parts stored by content hash in a take's manifest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -188,6 +192,12 @@ pub struct FrameRecord {
     pub view: String,
     /// Pixel extent `[width, height]` of the submission.
     pub extent: [u32; 2],
+    /// Camera the view was drawn with, when the capture reported one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub camera: Option<CameraDescriptor>,
+    /// Elapsed time since a realtime capture's first submission, in milliseconds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub elapsed_ms: Option<f64>,
     /// Optional content-addressed picture reference.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub picture: Option<PictureRef>,
@@ -212,6 +222,10 @@ pub struct FrameInput {
     pub view: String,
     /// Pixel extent `[width, height]` of the submission.
     pub extent: [u32; 2],
+    /// Camera the view was drawn with, when the capture reported one.
+    pub camera: Option<CameraDescriptor>,
+    /// Elapsed time since a realtime capture's first submission, in milliseconds.
+    pub elapsed_ms: Option<f64>,
     /// Optional encoded PNG picture bytes to store under `pictures/`.
     pub picture_png: Option<Vec<u8>>,
 }
@@ -266,6 +280,8 @@ pub struct TakeInput {
     pub events: Vec<TakeEvent>,
     /// Requested readings (may be empty).
     pub readings: Vec<TakeReading>,
+    /// How the frames were captured.
+    pub sequence: Sequence,
     /// Indexed capture frames in submission order.
     pub frames: Vec<FrameInput>,
 }
@@ -273,9 +289,9 @@ pub struct TakeInput {
 /// Canonical manifest stored at `manifests/<take_id>.json`.
 ///
 /// The BLAKE3-256 hash of this manifest's serialized bytes is the take's [`TakeId`].
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TakeManifest {
-    /// Manifest format version (currently `2`).
+    /// Manifest format version (currently `3`).
     pub format: u32,
     /// Opaque project identifier that owns this take.
     pub project_id: ProjectId,
@@ -290,6 +306,9 @@ pub struct TakeManifest {
     pub start_digest: String,
     /// Number of indexed frame records in the `captures` part.
     pub frame_count: u32,
+    /// How the frames were captured. A format 2 manifest has none, and holds sampled stills.
+    #[serde(default)]
+    pub sequence: Sequence,
     /// Content hash (BLAKE3-256 hex) of every named part.
     pub parts: BTreeMap<String, String>,
     /// Content hashes (BLAKE3-256 hex) of optional picture blobs indexed by frame index.
@@ -350,4 +369,7 @@ pub struct TakeSummary {
     pub start_tick: u64,
     /// Number of indexed capture frames in the take.
     pub frame_count: u32,
+    /// How the frames were captured.
+    #[serde(default)]
+    pub mode: CaptureMode,
 }

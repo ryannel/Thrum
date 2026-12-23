@@ -6,8 +6,8 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use thrum_asset::ContentHash;
 use thrum_review::{
-    BuildIdentity, CaptureRef, ContentIdentity, FrameInput, StartState, StartStateKind, TakeEvent,
-    TakeInput, TakeReading, TakeStore,
+    BuildIdentity, CameraDescriptor, CaptureRef, ContentIdentity, FrameInput, Sequence, StartState,
+    StartStateKind, TakeEvent, TakeId, TakeInput, TakeReading, TakeStore,
 };
 
 use super::{Plan, Result};
@@ -67,26 +67,7 @@ pub(super) fn persist_take(
     samples: &[Value],
     context: RetainedContext,
 ) -> Result<Value> {
-    let label = input["label"].as_str();
-    let pinned = input["pin"] == true;
-    let start = context.start;
-    let store = TakeStore::open_project(project_dir).map_err(|err| err.to_string())?;
-    let rule_set = store
-        .recorded_rules(&context.recording_bytes)
-        .map_err(|err| err.to_string())?;
-
-    let content = parse_drawn_publication(&start.assets);
-
-    let events: Vec<TakeEvent> = context
-        .events
-        .into_iter()
-        .map(|event| TakeEvent {
-            tick: event["tick"].as_u64(),
-            kind: event["event"].as_str().unwrap_or("event").to_owned(),
-            payload: event,
-        })
-        .collect();
-
+    let start = &context.start;
     let mut readings = Vec::new();
     if let Some(query) = &plan.read {
         for sample in samples {
@@ -100,54 +81,110 @@ pub(super) fn persist_take(
         }
     }
 
-    let mut frames = Vec::with_capacity(samples.len());
-    for sample in samples {
-        let offset = sample["offset"].as_u64().ok_or("missing sample offset")?;
-        let frame = &sample["frame"];
-        let extent_arr = frame["extent"]
-            .as_array()
-            .filter(|a| a.len() == 2)
-            .ok_or("missing frame extent in experiment sample")?;
-        let width = u32::try_from(extent_arr[0].as_u64().ok_or("invalid extent width")?)
-            .map_err(|_| "extent width overflow")?;
-        let height = u32::try_from(extent_arr[1].as_u64().ok_or("invalid extent height")?)
-            .map_err(|_| "extent height overflow")?;
-        let png_b64 = frame["png"]
-            .as_str()
-            .ok_or("missing PNG bytes in experiment sample")?;
-        let png_bytes = STANDARD.decode(png_b64)?;
+    let frames = samples
+        .iter()
+        .map(|sample| {
+            let offset = sample["offset"].as_u64().ok_or("missing sample offset")?;
+            paused_frame(offset, &sample["frame"], None)
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let kept = Kept {
+        label: input["label"].as_str(),
+        pinned: input["pin"] == true,
+        sequence: Sequence::Sampled,
+        readings,
+        frames,
+    };
+    Ok(keep(project_dir, context, kept)?.1)
+}
 
-        frames.push(FrameInput {
-            offset,
-            capture: CaptureRef {
-                session: frame["session"].as_u64().ok_or("missing capture session")?,
-                submission: frame["submission"]
-                    .as_u64()
-                    .ok_or("missing capture submission")?,
-                device_generation: frame["device_generation"]
-                    .as_u64()
-                    .ok_or("missing capture device generation")?,
-                world_epoch: frame["world_epoch"]
+/// The dev link's `picture` reply as the frame a take holds.
+pub(super) fn paused_frame(
+    offset: u64,
+    frame: &Value,
+    camera: Option<CameraDescriptor>,
+) -> Result<FrameInput> {
+    let number = |key: &str| {
+        frame[key]
+            .as_u64()
+            .ok_or_else(|| format!("the picture reports no {key}"))
+    };
+    let axis = |index: usize| {
+        frame["extent"][index]
+            .as_u64()
+            .and_then(|size| u32::try_from(size).ok())
+            .ok_or("the picture reports no extent")
+    };
+    Ok(FrameInput {
+        offset,
+        capture: CaptureRef {
+            session: number("session")?,
+            submission: number("submission")?,
+            device_generation: number("device_generation")?,
+            world_epoch: frame["world_epoch"]
+                .as_str()
+                .ok_or("the picture reports no world_epoch")?
+                .to_owned(),
+            timeline: number("timeline")?,
+        },
+        older_tick: number("older_tick")?,
+        newer_tick: number("newer_tick")?,
+        fraction: frame["fraction"]
+            .as_f64()
+            .ok_or("the picture reports no fraction")?,
+        // The turn's start names the publication, and `keep` adds it to every frame.
+        drawn_publication: None,
+        view: "main".to_owned(),
+        extent: [axis(0)?, axis(1)?],
+        camera,
+        elapsed_ms: None,
+        picture_png: Some(
+            STANDARD.decode(
+                frame["png"]
                     .as_str()
-                    .ok_or("missing capture world epoch")?
-                    .to_owned(),
-                timeline: frame["timeline"]
-                    .as_u64()
-                    .ok_or("missing capture timeline")?,
-            },
-            older_tick: frame["older_tick"].as_u64().ok_or("missing older tick")?,
-            newer_tick: frame["newer_tick"].as_u64().ok_or("missing newer tick")?,
-            fraction: frame["fraction"].as_f64().ok_or("missing fraction")?,
-            drawn_publication: content,
-            view: "main".to_owned(),
-            extent: [width, height],
-            picture_png: Some(png_bytes),
-        });
+                    .ok_or("the picture has no PNG bytes")?,
+            )?,
+        ),
+    })
+}
+
+/// What a finished turn is kept as.
+pub(super) struct Kept<'a> {
+    pub(super) label: Option<&'a str>,
+    pub(super) pinned: bool,
+    pub(super) sequence: Sequence,
+    pub(super) readings: Vec<TakeReading>,
+    pub(super) frames: Vec<FrameInput>,
+}
+
+/// Write a finished turn to the project's store. Returns its identity and the tool's reply.
+pub(super) fn keep(
+    project_dir: &Path,
+    context: RetainedContext,
+    mut kept: Kept<'_>,
+) -> Result<(TakeId, Value)> {
+    let start = context.start;
+    let store = TakeStore::open_project(project_dir).map_err(|err| err.to_string())?;
+    let rule_set = store
+        .recorded_rules(&context.recording_bytes)
+        .map_err(|err| err.to_string())?;
+    let content = parse_drawn_publication(&start.assets);
+    for frame in &mut kept.frames {
+        frame.drawn_publication = content;
     }
+    let events: Vec<TakeEvent> = context
+        .events
+        .into_iter()
+        .map(|event| TakeEvent {
+            tick: event["tick"].as_u64(),
+            kind: event["event"].as_str().unwrap_or("event").to_owned(),
+            payload: event,
+        })
+        .collect();
 
     let input = TakeInput {
-        label: label.map(str::to_owned),
-        pinned,
+        label: kept.label.map(str::to_owned),
+        pinned: kept.pinned,
         build: BuildIdentity {
             build_id: crate::source::REVISION.to_owned(),
             tool_version: crate::source::VERSION.to_owned(),
@@ -164,19 +201,22 @@ pub(super) fn persist_take(
         seed: start.seed,
         recording_bytes: context.recording_bytes,
         events,
-        readings,
-        frames,
+        readings: kept.readings,
+        sequence: kept.sequence,
+        frames: kept.frames,
     };
 
     let id = store.add_take(&input).map_err(|err| err.to_string())?;
     let stored_bytes = store.stored_bytes().map_err(|err| err.to_string())?;
-    Ok(json!({
+    let reply = json!({
         "id": id.to_hex(),
         "project_id": store.project_id().as_str(),
-        "label": label,
-        "pinned": pinned,
+        "label": input.label,
+        "pinned": input.pinned,
+        "mode": input.sequence.mode(),
         "stored_bytes": stored_bytes,
-    }))
+    });
+    Ok((id, reply))
 }
 
 fn parse_drawn_publication(assets: &Value) -> Option<ContentIdentity> {

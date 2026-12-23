@@ -165,6 +165,17 @@ pub(crate) struct GameCommand {
     pub(crate) scene: Option<String>,
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
+    pub(crate) page: Page,
+}
+
+/// Who opens a Web game's page.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Page {
+    /// The launcher, or the player from the printed address. An agent's page starts paused.
+    #[default]
+    Launcher,
+    /// The caller, in a browser it drives. The page runs on the game's clock.
+    Caller,
 }
 
 fn argument(input: &mut impl Iterator<Item = String>, option: &str) -> Result<String, String> {

@@ -91,7 +91,7 @@
     {
       "id": "WP3",
       "name": "A designer plays, pauses, scrubs and compares a recorded turn in the browser, and copies a marker from it",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "PLAYTEST:WP1",
         "T2-CAPTURE:WP0",
@@ -116,8 +116,8 @@
             ".config/architecture.toml",
             "rust-toolchain.toml"
           ],
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP3/wp3-1-cpu-tests.log: the four `sequence::` tests pass.",
           "verdict": "",
           "review": ""
         },
@@ -128,8 +128,8 @@
           "ask": "Read the WP3 changes in crates/thrum-review, tools/thrum-cli/src/review/, tools/thrum-cli/src/tools_page.rs, tools/thrum-cli/support/ and docs/sdk/. Are motion recording (`fixed` and `realtime`), comparison and restore exposed publicly through `src/review/`'s command-table entries and taught in `docs/sdk/agent.md`, with WP3.2 and WP3.3 recording their takes through those public operations rather than private `--capture-*` flags or direct store writes, and without editing crates/thrum, examples/helm-course or shared CLI dispatch? Are fixed one-frame-per-tick playback and elapsed-time realtime capture kept separate without claiming physical display swaps, and are frames with differing or missing camera descriptors kept unpaired?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP3/browser_review.py mac-metal passes; .orchestrate/evidence/PLAY-REVIEW/WP3/mac-metal/summary.json records the commit, take identities, comparisons, marker, refused save, both restores and the rule-set refusal, beside commands.jsonl and the MCP transcripts.",
           "verdict": "",
           "review": ""
         },
@@ -140,8 +140,8 @@
           "inspect": "Open the live loopback Thrum Tools Review tab in Chrome on the retained WP3 review store and inspect the full-resolution screenshots at desktop (1280x800) and narrow (760x720) widths: 1. Seen as a whole beside Entities, Profile and Settings, does the Review tab read as a shipped engine's browser play-review and comparison tool on the bar of Playwright Trace Viewer's timeline scrubber and Playwright HTML Report's side-by-side (2-up Before/After) image comparison view? 2. Do the empty-store state, the missing-picture (unavailable) frame state, a refused-save state and the narrow 760 px layout all render cleanly without overlapping controls, clipped labels, broken image icons or silent substitution of another frame? 3. Are Fixed playback (one frame per tick, simulated time) and Realtime capture (elapsed submission time, span and omitted opportunities) visibly badged and kept apart on both the scrubber and frame details without claiming physical display refresh? 4. While playing, pausing and scrubbing to turn offset 12 (CourseState.tick == 12) of the course, do the playhead, image, turn offset, committed tick and fraction, capture session and submission, camera summary and one-click Copy marker output (whole-frame and optional clicked point) stay in step? 5. At turn offset 12, do baseline and candidate takes with matching cameras appear side by side at equal scale so the ship's overshoot past the x = 1 target is clear, while takes with differing cameras are visibly shown as Unpaired with the camera difference named rather than paired side by side?",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP3/browser_review.py chrome-webgpu passes; .orchestrate/evidence/PLAY-REVIEW/WP3/chrome-webgpu/summary.json records the commit, the journey's measurements and both restores, beside the desktop and narrow screenshots and the kept store. `browser_review.py serve` opens the Review tab on that store.",
           "verdict": "",
           "review": ""
         }

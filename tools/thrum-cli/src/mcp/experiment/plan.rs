@@ -37,7 +37,7 @@ fn frames(value: &Value) -> Result<Vec<u64>> {
     Ok(result)
 }
 
-fn actions(value: &Value, end: u64) -> Result<Vec<Value>> {
+pub(super) fn actions(value: &Value, end: u64) -> Result<Vec<Value>> {
     let list = value.as_array().ok_or("actions must be a list")?;
     if list.len() > 32 {
         return Err("use at most 32 seat actions".into());
@@ -94,7 +94,7 @@ fn actions(value: &Value, end: u64) -> Result<Vec<Value>> {
     Ok(steps)
 }
 
-fn read(value: &Value) -> Result<Value> {
+pub(super) fn read(value: &Value) -> Result<Value> {
     fields(value, &["resource", "entity", "components", "field"])?;
     for key in ["field", "components"] {
         if let Some(list) = value.get(key)

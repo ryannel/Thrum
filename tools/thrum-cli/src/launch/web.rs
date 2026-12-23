@@ -15,7 +15,13 @@ use std::{
 use serde_json::Value;
 
 use super::{Edits, Session};
-use crate::{Result, args::GameCommand, catalog::AssetWatch, rules::Cargo, tools_page};
+use crate::{
+    Result,
+    args::{GameCommand, Page},
+    catalog::AssetWatch,
+    rules::Cargo,
+    tools_page,
+};
 
 mod candidate;
 pub(super) mod dev_entry;
@@ -230,7 +236,7 @@ fn initial(
     let server = Server::start(
         initial,
         tools.as_ref().map(|server| server.bridge.clone()),
-        !paused,
+        !options.mcp,
     )?;
     Ok((tools, server, page))
 }
@@ -242,8 +248,15 @@ pub(super) fn development(
     wasm: &Path,
     watch: &AssetWatch,
 ) -> Result<(tools_page::Server, Server)> {
-    let (tools, mut server, page) =
-        initial(cargo, command, session, wasm, watch, true, command.mcp)?;
+    let (tools, mut server, page) = initial(
+        cargo,
+        command,
+        session,
+        wasm,
+        watch,
+        true,
+        command.mcp && command.page == Page::Launcher,
+    )?;
     server.dev_page = Some(page);
     Ok((tools.expect("MCP uses the dev link"), server))
 }

@@ -4739,5 +4739,10 @@ thrum-review::it	marker::two_frames_of_one_paused_tick_keep_their_own_submission
 thrum-review::it	marker::a_point_keeps_its_pixel_and_one_over_the_sky_has_no_known_object	cpu	workspace	crates/thrum-review/tests/marker.rs
 thrum-review::it	marker::a_take_that_is_gone_is_named_and_no_frame_stands_in	cpu	workspace	crates/thrum-review/tests/marker.rs
 thrum-review::it	marker::a_foreign_marker_is_refused_with_both_projects_and_a_clone_is_not_foreign	cpu	workspace	crates/thrum-review/tests/marker.rs
+thrum-review::it	sequence::a_capture_mode_holds_only_the_frames_it_could_have_captured	cpu	workspace	crates/thrum-review/tests/sequence.rs
+thrum-review::it	sequence::two_takes_pair_only_at_a_moment_both_drew_through_one_camera	cpu	workspace	crates/thrum-review/tests/sequence.rs
+thrum-review::it	sequence::scrubbing_holds_real_gaps_and_every_frame_gives_its_marker_and_restore_plan	cpu	workspace	crates/thrum-review/tests/sequence.rs
+thrum-review::it	sequence::a_download_holds_every_kept_picture_in_order_and_says_which_is_gone	cpu	workspace	crates/thrum-review/tests/sequence.rs
 thrum-cli	review::page::tests::the_page_reads_only_the_review_paths_and_says_why_a_take_is_not_there	cpu	workspace	tools/thrum-cli/src/review/page.rs
+thrum-cli	review::tick_rate::tests::a_rate_comes_from_the_one_literal_and_is_never_guessed_between_two	cpu	workspace	tools/thrum-cli/src/review/tick_rate.rs
 thrum-cli	mcp::experiment::tests::a_repeated_offset_pictures_the_paused_tick_again_without_a_step	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs

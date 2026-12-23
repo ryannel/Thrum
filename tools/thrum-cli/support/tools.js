@@ -684,8 +684,10 @@ function renderNetworkChart() {
         `<polygon fill="rgba(183,229,147,0.12)" points="0,${h} ${pts.join(" ")} ${w},${h}"/>`;
 }
 
-// The Review tab. The tool writes every marker, so the page never spells one itself.
-let takes = "", captures = [], moment, markerTurn = 0;
+// The Review tab. The tool writes every marker and decides every pairing, so the page does neither.
+const modes = { fixed: "Fixed playback", realtime: "Realtime capture", sampled: "Sampled stills" };
+let takes = "", listed = [], turn, other, pairs = [], index = 0, playing = 0, opening = 0;
+let moment, markerTurn = 0;
 async function ask(path) {
     const response = await fetch(`/review/${path}`);
     if (!response.ok) throw new Error("Cannot read the kept turns");
@@ -693,86 +695,341 @@ async function ask(path) {
     if (body.error) throw new Error(body.error);
     return body;
 }
+const nameOf = take => take.label ?? `Unnamed turn ${take.id.slice(0, 8)}`;
+const optionOf = take => new Option(
+    `${nameOf(take)} · ${modes[take.mode]}${take.pinned ? " · pinned" : ""} · ${take.id.slice(0, 8)}`, take.id);
+const inPicture = image => {
+    const frame = image.frame;
+    return frame.picture?.status === "available" && !image.failed;
+};
 async function readTakes() {
     try {
-        const listed = (await ask("takes")).takes;
-        const shape = JSON.stringify(listed);
+        const now = (await ask("takes")).takes;
+        const shape = JSON.stringify(now);
         if (shape === takes) return;
         takes = shape;
-        const select = $("take"), held = select.value;
-        select.replaceChildren(...listed.map(take => new Option(
-            `${take.label ?? "Unnamed turn"} · tick ${take.start_tick}${take.pinned ? " · pinned" : ""} · ${take.id.slice(0, 8)}`, take.id)));
+        listed = now;
+        const wanted = new URLSearchParams(location.hash.slice(1));
+        const held = $("take").value || wanted.get("take"), heldWith = $("take-with").value || wanted.get("with");
+        $("take").replaceChildren(...listed.map(optionOf));
         $("take-empty").hidden = listed.length > 0;
+        $("take-tools").hidden = !listed.length;
         // A new turn must not move the designer off the one they are looking at.
-        if (listed.some(take => take.id === held)) select.value = held;
-        else await openTake();
+        const still = listed.some(take => take.id === held);
+        if (still) $("take").value = held;
+        offerOthers(heldWith);
+        if (!still || turn?.id !== held) await openTake(still ? Number(wanted.get("frame")) : 0);
+        else if ((other?.id ?? "") !== $("take-with").value) await openOther();
     } catch (failure) {
         if (view === "review") error(failure.message);
     }
 }
-async function openTake() {
-    const id = $("take").value;
-    captures = [];
+function offerOthers(held) {
+    const others = listed.filter(take => take.id !== $("take").value);
+    $("take-with").replaceChildren(new Option("Nothing", ""), ...others.map(optionOf));
+    if (others.some(take => take.id === held)) $("take-with").value = held;
+    $("take-with").disabled = !others.length;
+}
+async function load(id) {
+    const take = await ask(`take/${id}`);
+    // Every picture is fetched before it is needed, so that playback never waits for one.
+    take.images = take.captures.map(frame => {
+        const image = new Image();
+        image.frame = frame;
+        image.draggable = false;
+        if (frame.picture?.status !== "available") return image;
+        image.src = `/review/picture/${frame.picture.hash}`;
+        image.ready = image.decode().catch(() => { image.failed = true; });
+        return image;
+    });
+    return take;
+}
+async function openTake(frame = 0) {
+    const id = $("take").value, asked = ++opening;
+    pause();
+    turn = other = undefined;
     $("moment").hidden = true;
-    $("take-frame").replaceChildren();
+    $("download").hidden = !id;
     if (!id) return;
     try {
-        const opened = await ask(`take/${id}`);
-        if (id !== $("take").value) return;
+        const opened = await load(id);
+        if (asked !== opening) return;
         error(null);
-        captures = opened.captures;
-        $("take-frame").replaceChildren(...captures.map(frame => new Option(
-            `${frame.frame_index} · ${tick(frame.newer_tick)} (+${frame.offset})`, frame.frame_index)));
-        showMoment();
+        turn = opened;
+        index = Math.min(Number.isInteger(frame) ? Math.max(0, frame) : 0, turn.captures.length - 1);
+        $("download").href = `/review/sequence/${id}.zip`;
+        $("download").download = `${nameOf(turn).replace(/[^\w.-]+/g, "-")}-${id.slice(0, 8)}.zip`;
+        $("take-frame").replaceChildren(...turn.captures.map((frame, at) => new Option(
+            `${frame.frame_index} · ${tick(frame.newer_tick)} (+${frame.offset})`, at)));
+        layTimeline();
+        await openOther();
     } catch (failure) {
-        if (id === $("take").value) error(failure.message);
+        if (asked === opening) error(failure.message);
     }
 }
-function showMoment() {
-    moment = captures.find(frame => String(frame.frame_index) === $("take-frame").value);
+async function openOther() {
+    const id = $("take-with").value, asked = opening;
+    try {
+        if (id) {
+            const [opened, compared] = await Promise.all([load(id), ask(`compare/${turn.id}/${id}`)]);
+            if (asked !== opening || id !== $("take-with").value) return;
+            other = opened;
+            pairs = compared.frames;
+        } else {
+            other = undefined;
+        }
+    } catch (failure) {
+        other = undefined;
+        if (asked === opening) error(failure.message);
+    }
+    if (turn) show(index);
+}
+function layTimeline() {
+    const { sequence, timeline: { plays, at } } = turn, end = at.at(-1) ?? 0;
+    const count = `${at.length} frame${at.length === 1 ? "" : "s"}`;
+    $("mode").textContent = modes[sequence.mode];
+    $("mode").className = `mode ${sequence.mode}`;
+    $("mode-note").textContent = {
+        fixed: `one frame per tick · simulated time at ${sequence.tick_hz} ticks a second`,
+        realtime: `elapsed time between submissions · ${count} in ${Math.round(sequence.span_ms)} ms · ${sequence.omitted} omitted`,
+        sampled: `${count}, chosen while paused · no motion between them`,
+    }[sequence.mode];
+    $("scrubber").max = end || 1;
+    $("scrubber").disabled = at.length < 2;
+    $("play").disabled = $("speed").disabled = $("loop").disabled = !plays || at.length < 2;
+    $("frame-marks").replaceChildren(...at.map((place, nth) => {
+        const mark = el("i");
+        mark.style.left = `${end ? place / end * 100 : 0}%`;
+        mark.classList.toggle("lost", !inPicture(turn.images[nth]));
+        return mark;
+    }));
+}
+function put(slot, gone, image) {
+    const kept = inPicture(image);
+    if (image.failed) image.frame.picture = { ...image.frame.picture, status: "unavailable" };
+    const old = $(slot);
+    if (old !== image) {
+        old.removeAttribute("id");
+        image.id = slot;
+        old.replaceWith(image);
+    }
+    image.alt = kept ? `The game at ${tick(image.frame.newer_tick)}` : "";
+    image.hidden = !kept;
+    $(gone).hidden = kept;
+}
+const about = frame => `${frame.view} · ${frame.extent[0]} × ${frame.extent[1]}`;
+function show(at, place = turn.timeline.at[at]) {
+    const pair = other && pairs[at];
+    index = at;
+    moment = turn.captures[at];
     $("moment").hidden = !moment;
     if (!moment) return;
-    const [width, height] = moment.extent;
-    $("moment-title").textContent = tick(moment.newer_tick);
-    $("moment-frame").textContent = `frame ${moment.frame_index} · submission ${moment.capture.submission} · ${width} × ${height}`;
-    const kept = moment.picture?.status === "available";
-    $("shot").hidden = !kept;
-    $("shot-gone").hidden = kept;
-    if (kept) $("shot").src = `/review/picture/${moment.picture.hash}`;
-    else $("shot").removeAttribute("src");
+    const paired = Boolean(pair?.paired);
+    const after = pair?.after && other.captures.findIndex(frame => frame.frame_index === pair.after.frame_index);
+    put("shot", "shot-gone", turn.images[at]);
+    $("moment-title").textContent = other ? `Before · ${nameOf(turn)}` : nameOf(turn);
+    $("moment-frame").textContent = about(moment);
+    $("panes").classList.toggle("pair", paired);
+    $("pane-after").hidden = !paired;
+    if (paired) {
+        put("shot-after", "after-gone", other.images[after]);
+        $("after-title").textContent = `After · ${nameOf(other)}`;
+        $("after-frame").textContent = about(other.captures[after]);
+    }
+    $("pairing").hidden = !other;
+    $("moment").classList.toggle("solo", !other);
+    $("open-other").hidden = paired;
+    $("pairing").classList.toggle("unpaired", !paired);
+    if (other) {
+        $("pairing-name").textContent = paired ? "Paired" : "Unpaired";
+        $("pairing-why").textContent = !paired ? `Not shown side by side: ${pair.reason}`
+            : `Same offset, camera and size${pair.pixels_changed === null ? "" : pair.pixels_changed ? " · the pictures differ" : " · the pictures are identical"}`;
+    }
+    $("take-frame").value = at;
+    $("scrubber").value = place;
+    $("place").textContent = placeOf(turn, at);
+    $("frame-marks").querySelector(".on")?.classList.remove("on");
+    $("frame-marks").children[at].classList.add("on");
+    $("back").disabled = at === 0;
+    $("next").disabled = at === turn.captures.length - 1;
+    facts(pair?.after ? other.captures[after] : undefined);
     wholeFrame();
+    if (!playing) remember();
+}
+function placeOf(take, at) {
+    const offset = `+${take.captures[at].offset} tick${take.captures[at].offset === 1 ? "" : "s"}`;
+    if (!take.timeline.plays) return `${offset} · ${at + 1} of ${take.captures.length}`;
+    return `${offset} · ${Math.round(take.timeline.at[at])} of ${Math.round(take.timeline.at.at(-1))} ms`;
+}
+const round = value => typeof value === "number" ? Number(value.toFixed(4)) : value;
+function facts(after) {
+    const sides = [[turn, moment], ...(after ? [[other, after]] : [])];
+    const rows = {
+        "Turn offset": (_, frame) => `+${frame.offset}`,
+        "Committed tick": (_, frame) => frame.older_tick === frame.newer_tick ? `${frame.newer_tick}`
+            : `between ${frame.older_tick} and ${frame.newer_tick}`,
+        Fraction: (_, frame) => `${round(frame.fraction)}`,
+        Time: (take, frame) => ({
+            fixed: () => `${(frame.offset * 1000 / take.sequence.tick_hz).toFixed(1)} ms simulated`,
+            realtime: () => `${frame.elapsed_ms.toFixed(1)} ms elapsed since the first submission`,
+            sampled: () => "paused",
+        })[take.sequence.mode](),
+        Captured: (take, frame) => `${modes[take.sequence.mode]} · session ${frame.capture.session} · submission ${frame.capture.submission}`,
+        Camera: (_, frame) => frame.camera ? `centre (${frame.camera.centre.map(round).join(", ")}) · ${round(frame.camera.pixels_per_unit)} px per unit` : "not recorded",
+    };
+    const readings = (take, frame) => take.readings.filter(reading => reading.tick === frame.newer_tick);
+    const subject = query => [short(query.name ?? query.entity ?? "World"), ...(query.field ?? [])].join(".");
+    for (const [take, frame] of sides) {
+        for (const reading of readings(take, frame)) {
+            rows[subject(reading.query)] ??= (take, frame) => {
+                const found = readings(take, frame).find(other => subject(other.query) === subject(reading.query));
+                if (!found) return "—";
+                const { value } = found;
+                return value && typeof value === "object" && !Array.isArray(value)
+                    ? Object.entries(value).map(([name, field]) => `${name} ${typeof field === "object" ? JSON.stringify(field) : round(field)}`).join(" · ")
+                    : shown(value);
+            };
+        }
+    }
+    $("facts-before").textContent = nameOf(turn);
+    $("facts-after").textContent = after ? nameOf(other) : "";
+    $("facts-after").hidden = !after;
+    $("facts").replaceChildren(...Object.entries(rows).map(([name, read]) => {
+        const row = el("tr");
+        row.append(el("td", name), ...sides.map(([take, frame]) => el("td", read(take, frame))));
+        return row;
+    }));
+}
+// What is on screen survives a refresh.
+function remember() {
+    const held = new URLSearchParams({ tab: "review", take: turn.id, frame: index });
+    if (other) held.set("with", other.id);
+    window.history.replaceState(null, "", `#${held}`);
+}
+// The last frame reached. A gap between two submissions holds the frame before it.
+function reached(place) {
+    const next = turn.timeline.at.findIndex(at => at > place);
+    return next < 0 ? turn.timeline.at.length - 1 : Math.max(0, next - 1);
+}
+function pause() {
+    cancelAnimationFrame(playing);
+    playing = 0;
+    $("play").textContent = "Play";
+}
+async function play() {
+    const take = turn, end = take.timeline.at.at(-1);
+    playing = -1;
+    $("play").textContent = "Pause";
+    await Promise.all([...take.images, ...(other?.images ?? [])].map(image => image.ready));
+    if (playing !== -1 || take !== turn) return;
+    let from = index === take.captures.length - 1 ? 0 : take.timeline.at[index], since;
+    const frame = now => {
+        since ??= now;
+        const place = from + (now - since) * Number($("speed").value);
+        if (place < end) {
+            const at = reached(place);
+            if (at !== index) show(at, place);
+            else $("scrubber").value = place;
+        } else if (index !== take.captures.length - 1) {
+            show(take.captures.length - 1);
+        } else if ($("loop").checked) {
+            // The last frame stays for as long as an average one before the turn begins again.
+            if (place > end + end / (take.captures.length - 1)) {
+                from = 0;
+                since = now;
+                show(0);
+            }
+        } else {
+            pause();
+            remember();
+            return;
+        }
+        playing = requestAnimationFrame(frame);
+    };
+    playing = requestAnimationFrame(frame);
+}
+function toggle() {
+    if (!playing) return play();
+    pause();
+    show(index);
+}
+function step(by) {
+    pause();
+    show(Math.min(turn.captures.length - 1, Math.max(0, index + by)));
 }
 function wholeFrame() {
     markerTurn++;
-    $("spot").hidden = $("clear-spot").hidden = true;
+    for (const node of ["spot", "spot-after", "clear-spot"]) $(node).hidden = true;
+    names(turn, moment);
     showMarker(moment.marker);
+}
+function names(take, frame, spot) {
+    $("marker-names").textContent = `The marker names ${spot ? "the spot you clicked in " : ""}${nameOf(take)}, frame ${frame.frame_index} (+${frame.offset}). ${spot || frame.picture?.status !== "available" ? "" : "Click a picture to mark a spot. "}An agent with this project finds the same frame from it.`;
 }
 function showMarker(text) {
     $("marker").value = text ?? "";
     $("copy-marker").disabled = !text;
     $("marker-status").textContent = "";
 }
-$("take").onchange = openTake;
-$("take-frame").onchange = showMoment;
-$("clear-spot").onclick = wholeFrame;
-$("shot").onclick = async event => {
-    const box = $("shot").getBoundingClientRect(), [width, height] = moment.extent;
+async function markSpot(event, spot, take, frame) {
+    if (event.target.tagName !== "IMG") return;
+    const box = event.target.getBoundingClientRect(), [width, height] = frame.extent;
     // Mean the middle of the pixel under the pointer.
     const along = (at, size, pixels) =>
         (Math.min(pixels - 1, Math.max(0, Math.floor(at / size * pixels))) + .5) / pixels;
     const x = along(event.clientX - box.left, box.width, width);
     const y = along(event.clientY - box.top, box.height, height);
-    const turn = ++markerTurn;
-    showMarker(null);
-    $("spot").style.left = `${x * 100}%`;
-    $("spot").style.top = `${y * 100}%`;
-    $("spot").hidden = $("clear-spot").hidden = false;
-    try {
-        const { marker } = await ask(`mark/${$("take").value}/${moment.frame_index}/${x},${y}`);
-        if (turn === markerTurn) showMarker(marker);
-    } catch (failure) {
-        if (turn === markerTurn) error(failure.message);
+    if (playing) {
+        pause();
+        remember();
     }
+    const asked = ++markerTurn;
+    showMarker(null);
+    names(take, frame, true);
+    $("spot").hidden = $("spot-after").hidden = true;
+    $(spot).style.left = `${x * 100}%`;
+    $(spot).style.top = `${y * 100}%`;
+    $(spot).hidden = $("clear-spot").hidden = false;
+    try {
+        const { marker } = await ask(`mark/${take.id}/${frame.frame_index}/${x},${y}`);
+        if (asked === markerTurn) showMarker(marker);
+    } catch (failure) {
+        if (asked === markerTurn) error(failure.message);
+    }
+}
+$("take").onchange = () => {
+    offerOthers($("take-with").value);
+    openTake();
+};
+$("take-with").onchange = openOther;
+$("open-other").onclick = () => {
+    const [before, after] = [$("take").value, $("take-with").value];
+    $("take").value = after;
+    offerOthers(before);
+    openTake(pairs[index]?.after?.frame_index ?? 0);
+};
+$("take-frame").onchange = () => step(Number($("take-frame").value) - index);
+$("scrubber").oninput = () => {
+    pause();
+    const place = Number($("scrubber").value);
+    show(reached(place), place);
+};
+$("play").onclick = toggle;
+$("back").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+addEventListener("keydown", event => {
+    if (view !== "review" || !turn || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target !== $("scrubber") && event.target.closest("input, select, button, a")) return;
+    const act = { ArrowLeft: () => step(-1), ArrowRight: () => step(1), Home: () => step(-Infinity), End: () => step(Infinity), " ": () => $("play").disabled || toggle() }[event.key];
+    if (!act) return;
+    event.preventDefault();
+    act();
+});
+$("clear-spot").onclick = wholeFrame;
+$("pane-before").onclick = event => markSpot(event, "spot", turn, moment);
+$("pane-after").onclick = event => {
+    const frame = other.captures.find(frame => frame.frame_index === pairs[index].after.frame_index);
+    markSpot(event, "spot-after", other, frame);
 };
 $("copy-marker").onclick = async () => {
     try {
@@ -783,5 +1040,6 @@ $("copy-marker").onclick = async () => {
         $("marker-status").textContent = "Press ⌘C or Ctrl+C to copy";
     }
 };
+if (new URLSearchParams(location.hash.slice(1)).get("tab") === "review") switchView("review");
 setInterval(() => { if (view === "review") readTakes(); }, 1500);
 pump();

@@ -20,6 +20,7 @@ use crate::{
 };
 
 mod experiment;
+pub(crate) use experiment::motion;
 pub(crate) mod schemas;
 pub(super) mod trace;
 
@@ -186,6 +187,9 @@ struct Session<'a> {
     inspect_live: bool,
     auto_reload: bool,
     experiments: experiment::History,
+    /// Where a Mac game this session starts keeps its saves and local settings, when that is not
+    /// the player's own folder.
+    slots: Option<std::path::PathBuf>,
 }
 
 impl<'a> Session<'a> {
@@ -204,6 +208,7 @@ impl<'a> Session<'a> {
             inspect_live: false,
             auto_reload: false,
             experiments: experiment::History::default(),
+            slots: None,
         }
     }
     fn dispatch(&mut self, message: &Value) -> Option<Value> {
@@ -681,6 +686,11 @@ impl<'a> Session<'a> {
             command
                 .game_args
                 .extend(["--thrum-dev-session".into(), target.into()]);
+            if let Some(slots) = &self.slots {
+                command
+                    .game_args
+                    .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+            }
         }
         if let Some(path) = replay {
             let dimension = |axis: &str| {

@@ -1,5 +1,6 @@
 //! Repeat real tool input on the paused game. The only history of worlds
 //! is TestGame's undo window. This client retains a plan and one comparison.
+pub(crate) mod motion;
 mod plan;
 mod recorded;
 mod retain;

@@ -24,7 +24,7 @@ They are not part of an exported game.
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
 | `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
-| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. |
+| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
@@ -181,6 +181,73 @@ thrum takes --mark stock --frame 3 --point 0.25,0.5
 or `takes` `{"operation":"mark","label":"stock","frame":3,"point":[0.25,0.5]}`.
 Commit `.thrum/project-id`, so that every clone of the project is known as
 the same one. The takes themselves stay on the machine that made them.
+
+### Record a turn as motion
+
+An experiment's pictures are **sampled stills**: moments you chose, with no
+motion between them. Record a take when a designer has to see the movement.
+There are two kinds, and neither is a claim about what a display showed:
+
+- **Fixed playback** (`fixed`) steps a paused game one tick at a time and keeps
+  a frame for each, from offset 0 through `ticks`. It plays back in simulated
+  time, and no tick is missing.
+- **Realtime capture** (`realtime`) keeps the frames a running game submitted,
+  each with its elapsed time, its two ticks and the fraction between them. It
+  reports the span, the number of frames and the omitted opportunities. Real
+  gaps stay gaps when it plays.
+
+```sh
+thrum takes --record fixed --ticks 12 --label baseline --pin --action '{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}' --read '{"resource":"CourseState"}'
+thrum takes --record fixed --ticks 12 --label lighter --pin --set helm.steering=0.8 --action '{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}'
+thrum takes --record realtime --frames 60 --label live --action '{"map":"Pilot","field":"steer","edit":{"kind":"steer","x":1},"ticks":6}'
+```
+
+or `takes` `{"operation":"record","mode":"fixed","ticks":12}`, with
+`settings`, `actions`, `read`, `label` and `pin` as in `experiment`. Repeat
+`--set`, `--action` and `--read` for more. A recording starts its own game from
+the saved source, so you don't need `start`, and a game you have started must be
+stopped first. `target` is `offscreen` or
+`chrome-webgpu`. For `fixed` it can also be `attach`, which records a paused
+`thrum run` from where it is and then puts it back. A realtime capture stops at
+`frames` (`--frames`, up to 600) or `duration_ms` (`--duration-ms`, up to
+10000), whichever comes first.
+Its world is read only at the start of the turn. To read another moment,
+restore a frame.
+
+Playback runs at the tick rate it finds written in the game's `src/`, or 60.
+Pass `tick_hz` (`--tick-hz`) if the game works its rate out some other way.
+
+Compare two takes at the same offset of their turns:
+
+```sh
+thrum takes --compare baseline --with lighter --offset 12 --message-format json
+```
+
+or `takes` `{"operation":"compare","take":"baseline","with":"lighter","offset":12}`.
+Add `fraction` (`--fraction`) for a frame between two ticks. Without it the
+fraction is 1. `paired` is true only when both have that offset and fraction, with the same
+camera, view and picture size. Otherwise `reason` says what differs. Don't
+present an unpaired answer as a before and after: record the second turn again
+through the first one's camera.
+
+Restore puts a frame back in a live, paused game:
+
+```sh
+thrum takes --restore "thrum1:..." --read '{"resource":"CourseState"}' --message-format json
+```
+
+or `takes` `{"operation":"restore","marker":"thrum1:..."}`, or a `take` and its
+`frame`. It replays the turn from its own start and pauses on the frame's newer
+tick. The reply has the tick, the game's tick, the digest and whether it matched
+the recording, your readings, and a new picture's path. A paused game always draws
+fraction 1, so a frame caught between two ticks comes back with
+`exact_fraction: false` beside what it recorded. Its own picture is still in
+the take. If the rules have changed since, restore refuses before it steps and
+names both rule sets. Check out the source the take was made from to restore it.
+
+The designer sees all of this on the tools page's **Review** tab. It plays,
+pauses and scrubs a turn, puts two paired turns side by side, copies markers
+and downloads a turn as a `.zip` of its pictures with a `sequence.json`.
 
 ### Watch without a comparison
 

@@ -60,25 +60,64 @@
     <div id="controls"></div>
   </section>
   <section id="review" hidden>
-    <p class="intro">Choose a moment, click the spot you mean if there is one, then copy the marker and paste it beside your words. An agent with this project finds the same frame from it.</p>
-    <div class="toolbar">
+    <div id="take-tools" class="toolbar" hidden>
       <label>Turn <select id="take"></select></label>
-      <label>Frame <select id="take-frame"></select></label>
+      <label>Compare with <select id="take-with"></select></label>
+      <a id="download" class="button" download hidden>Download sequence</a>
     </div>
-    <div id="take-empty" class="empty" hidden>No turn is kept yet. Ask your agent to run an experiment, and it will appear here.</div>
+    <div id="take-empty" class="empty" hidden>
+      <strong>No turn is kept yet</strong>
+      Ask your agent to record one with <code>thrum takes --record fixed --ticks 12</code> or an experiment, and it will appear here.
+    </div>
     <div id="moment" hidden>
-      <div class="caption"><strong id="moment-title"></strong><span id="moment-frame"></span></div>
-      <div class="shot">
-        <img id="shot" alt="The frame the marker names" draggable="false">
-        <i id="spot" hidden></i>
-        <div id="shot-gone" class="empty" hidden>This frame's picture is no longer kept. Its marker still works.</div>
+      <div class="desk">
+      <div id="pairing" class="pairing" role="status" hidden>
+        <strong id="pairing-name"></strong><span id="pairing-why"></span>
+        <button id="open-other" type="button" hidden>Open the other turn</button>
+      </div>
+      <div id="panes" class="panes">
+        <figure id="pane-before">
+          <figcaption class="caption"><strong id="moment-title"></strong><span id="moment-frame"></span></figcaption>
+          <div class="stage"><div class="shot">
+            <img id="shot" alt="" draggable="false">
+            <i id="spot" class="spot" hidden></i>
+          </div>
+          <div id="shot-gone" class="gone" hidden><strong>Picture unavailable</strong>This frame's picture is no longer kept. Its details and marker still work.</div></div>
+        </figure>
+        <figure id="pane-after" hidden>
+          <figcaption class="caption"><strong id="after-title"></strong><span id="after-frame"></span></figcaption>
+          <div class="stage"><div class="shot">
+            <img id="shot-after" alt="" draggable="false">
+            <i id="spot-after" class="spot" hidden></i>
+          </div>
+          <div id="after-gone" class="gone" hidden><strong>Picture unavailable</strong>This frame's picture is no longer kept. Its details still work.</div></div>
+        </figure>
+      </div>
+      <div class="player">
+        <div class="transport">
+          <button id="back" type="button" aria-label="Previous frame" title="Previous frame (←)">←</button>
+          <button id="play" type="button" title="Play or pause (Space)">Play</button>
+          <button id="next" type="button" aria-label="Next frame" title="Next frame (→)">→</button>
+        </div>
+        <div class="scrub">
+          <div class="scrub-head"><span id="mode" class="mode"></span><span id="mode-note"></span><output id="place"></output></div>
+          <div class="track"><div id="frame-marks" aria-hidden="true"></div><input id="scrubber" type="range" min="0" step="any" value="0" aria-label="Place in the turn"></div>
+        </div>
+        <div class="play-options">
+          <label>Speed <select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option><option value="0.125">⅛×</option></select></label>
+          <label class="check"><input id="loop" type="checkbox"> Loop</label>
+        </div>
       </div>
       <div class="copy">
+        <label>Frame <select id="take-frame"></select></label>
         <input id="marker" readonly aria-label="Marker">
         <button id="copy-marker" type="button">Copy marker</button>
         <button id="clear-spot" type="button" hidden>Whole frame</button>
         <span id="marker-status" role="status"></span>
       </div>
+      <p id="marker-names" class="intro"></p>
+      </div>
+      <table class="facts"><thead><tr><th>Frame details</th><th id="facts-before"></th><th id="facts-after"></th></tr></thead><tbody id="facts"></tbody></table>
     </div>
   </section>
   <section id="network" hidden>

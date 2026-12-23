@@ -17,7 +17,7 @@ use std::{
 
 use crate::{
     Result,
-    args::{GameCommand, Mode},
+    args::{GameCommand, Mode, Page},
     catalog, metadata,
     rules::{Cargo, has_kind, package, probe::messages, text},
     source, tools_page,
@@ -185,6 +185,11 @@ impl AgentGame {
             .as_mut()
             .map_or(Ok(None), |child| child.0.try_wait())
     }
+
+    /// Where a Web game's page is served.
+    pub(super) fn page(&self) -> Option<&str> {
+        self.web.as_ref().map(|server| server.address.as_str())
+    }
 }
 
 /// Split one machine's default capacity between independent startup
@@ -284,8 +289,7 @@ fn launch_game(
             live.verify_start()?;
         }
         let (tools, server) = web::development(cargo, command, &session, &executable, &watch)?;
-        let child = command
-            .mcp
+        let child = (command.mcp && command.page == Page::Launcher)
             .then(|| chrome(&session, &server.address))
             .transpose()?;
         (tools, Some(server), child)
@@ -462,6 +466,8 @@ pub(super) struct Session(PathBuf);
 impl Session {
     pub(super) fn new(output: &Path) -> Result<Self> {
         let folder = output.join(format!("play-{}", std::process::id()));
+        // A game with no art has cooked nothing here yet.
+        fs::create_dir_all(output)?;
         fs::create_dir(&folder)?;
         Ok(Self(folder))
     }
@@ -804,6 +810,10 @@ fn compile_game(
             .env("THRUM_DEV_WEB_LIBRARY", "1");
         "cdylib"
     } else {
+        if compact_web && mode == Mode::Offscreen {
+            // A replay encodes pictures, as the editor's own build does.
+            profile::configure(cargo, &mut build, false);
+        }
         build.args(["--bin", name]);
         "bin"
     };

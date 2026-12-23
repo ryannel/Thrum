@@ -378,10 +378,8 @@ fn forward(
             }
             broker.outgoing()
         };
-        for mut request in outgoing {
-            request.push('\n');
-            stream.write_all(request.as_bytes())?;
-        }
+        // One write, so that the game sees a trip's requests together and acts on them in one turn.
+        stream.write_all(as_lines(outgoing).as_bytes())?;
     }
     Ok(())
 }

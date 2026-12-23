@@ -2,7 +2,10 @@ use std::{error::Error, fmt, io};
 
 use thrum_asset::ContentHash;
 
-use crate::identity::{ProjectId, TakeId};
+use crate::{
+    identity::{ProjectId, TakeId},
+    sequence::CaptureMode,
+};
 
 /// Errors produced when storing, opening or verifying takes.
 #[derive(Debug)]
@@ -73,6 +76,15 @@ pub enum ReviewError {
         context: &'static str,
         /// Human-readable explanation.
         message: String,
+    },
+    /// The frames are not ones the take's capture mode could have captured.
+    SequenceRefused {
+        /// Mode the take claims.
+        mode: CaptureMode,
+        /// First frame that breaks the mode's rule, if one frame does.
+        frame_index: Option<u32>,
+        /// What is wrong with it.
+        reason: String,
     },
     /// The text is not a marker, or one of its fields is not written as a marker writes it.
     MalformedMarker {
@@ -168,6 +180,16 @@ impl fmt::Display for ReviewError {
                 write!(f, "invalid SDK recording in take: {message}")
             }
             Self::InvalidData { context, message } => write!(f, "{context}: {message}"),
+            Self::SequenceRefused {
+                mode,
+                frame_index: Some(index),
+                reason,
+            } => write!(f, "frame {index} is not {mode} capture: {reason}"),
+            Self::SequenceRefused {
+                mode,
+                frame_index: None,
+                reason,
+            } => write!(f, "the frames are not a {mode} capture: {reason}"),
             Self::MalformedMarker { reason } => write!(f, "malformed marker: {reason}"),
             Self::UnsupportedMarkerVersion { version } => write!(
                 f,

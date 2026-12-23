@@ -17,7 +17,7 @@ use crate::{
     launch, prepared_game,
 };
 
-use super::commands::resolve_take_id;
+use super::commands::{Selected, resolve_take_id};
 
 const REPLAY_DEADLINE: Duration = Duration::from_secs(30);
 
@@ -28,15 +28,7 @@ pub(super) fn replay_take(
     label: Option<&str>,
     target: &str,
 ) -> Result<Value, String> {
-    let mode = match target {
-        "offscreen" => Mode::Offscreen,
-        "chrome-webgpu" => Mode::Web,
-        other => {
-            return Err(format!(
-                "unsupported replay target `{other}`; choose offscreen or chrome-webgpu"
-            ));
-        }
-    };
+    let mode = target_mode(target)?;
 
     let store = TakeStore::open_project(project_dir).map_err(|e| e.to_string())?;
     let id = resolve_take_id(&store, take_hex, label)?;
@@ -65,82 +57,23 @@ pub(super) fn replay_take(
     let mut all_digests_matched = true;
     let mut all_pictures_matched = true;
 
+    let game = Replayer {
+        project_dir,
+        environment,
+        mode,
+        target,
+        recording: recording_path,
+        slots: None,
+        first,
+        last,
+    };
     for frame in &take.captures {
-        let [width, height] = frame.extent;
-        let mut command = GameCommand {
-            mode,
-            web_debug_names: environment.web_debug_names,
-            mcp: true,
-            json: true,
-            trace_size: Some([width, height]),
-            replay: Some(recording_path.clone()),
-            ..GameCommand::default()
-        };
-        if mode != Mode::Web {
-            command
-                .game_args
-                .extend(["--thrum-dev-session".into(), target.into()]);
-        }
-        command.game_args.extend([
-            "--thrum-replay".into(),
-            recording_path.display().to_string(),
-            "--thrum-shot-size".into(),
-            format!("{width}x{height}"),
-        ]);
-
-        let mut game = prepared_game(
-            project_dir,
-            &command,
-            None,
-            environment,
-            |cargo, path, _| launch::agent_game(cargo, &command, path),
-        )
-        .map_err(|e| e.to_string())?;
-        game.wait_for_link().map_err(|e| e.to_string())?;
-
-        // Wait for first status so the dev link is ready.
-        let mut serial = 0u64;
-        let _status = send_and_wait(&mut game, &mut serial, json!({"request": "status"}))?;
-
-        // A replay stops one commit before the tick it is asked for. The first frame is the start
-        // state itself, which is there before the turn's first commit, or alone in a still.
         let target_tick = frame.newer_tick;
-        let at_start = target_tick == first;
-        let asked = if at_start && last > first {
-            first + 1
-        } else {
-            target_tick
-        };
-        let mut request = |request: Value, step: &str| -> Result<Value, String> {
-            let mut reply = send_and_wait(&mut game, &mut serial, request)?;
-            match reply.get("error") {
-                Some(err) => Err(format!("replay {step} failed at tick {target_tick}: {err}")),
-                None => Ok(reply["result"].take()),
-            }
-        };
-        let prepared = request(
-            json!({
-                "request": "trace_prepare",
-                "tick": asked,
-                "viewport": [width, height],
-                "digests": true,
-            }),
-            "prepare",
-        )?;
-        for row in prepared["digests"].as_array().into_iter().flatten() {
-            note_digest(&mut fresh_digests, &row["tick"], &row["digest"])?;
+        let paused = game.pause_at(target_tick, frame.extent, &[], &[])?;
+        for (tick, digest) in &paused.digests {
+            note_digest(&mut fresh_digests, tick, digest)?;
         }
-        if !at_start {
-            let committed = request(json!({"request": "trace_commit"}), "commit")?;
-            note_digest(&mut fresh_digests, &committed["tick"], &committed["digest"])?;
-        }
-        let pic_result = request(json!({"request": "picture"}), "picture")?;
-        if pic_result["newer_tick"] != target_tick {
-            return Err(format!(
-                "the replay pictured tick {} instead of tick {target_tick}",
-                pic_result["newer_tick"]
-            ));
-        }
+        let pic_result = paused.picture;
         let fresh_digest = fresh_digests
             .get(&target_tick)
             .ok_or_else(|| format!("missing fresh digest at tick {target_tick}"))?;
@@ -218,6 +151,295 @@ pub(super) fn replay_take(
     }))
 }
 
+/// Plays a take's recording in a game of its own, up to one tick at a time.
+struct Replayer<'a> {
+    project_dir: &'a Path,
+    environment: &'a ProcessEnvironment,
+    mode: Mode,
+    target: &'a str,
+    recording: &'a Path,
+    /// A save folder to use in place of the player's own.
+    slots: Option<PathBuf>,
+    first: u64,
+    last: u64,
+}
+
+/// A replay stopped on one committed tick.
+struct Paused {
+    /// Every tick the replay reached and the digest it computed there.
+    digests: Vec<(Value, Value)>,
+    picture: Value,
+    /// The dev link's answers to what was asked of the paused world.
+    readings: Vec<Value>,
+    status: Value,
+}
+
+impl Replayer<'_> {
+    /// Start the game, set `settings`, replay to `tick`, picture it, and read `reads` there.
+    fn pause_at(
+        &self,
+        tick: u64,
+        [width, height]: [u32; 2],
+        settings: &[(String, Value)],
+        reads: &[Value],
+    ) -> Result<Paused, String> {
+        let mut command = GameCommand {
+            mode: self.mode,
+            web_debug_names: self.environment.web_debug_names,
+            mcp: true,
+            json: true,
+            trace_size: Some([width, height]),
+            replay: Some(self.recording.to_owned()),
+            ..GameCommand::default()
+        };
+        if self.mode != Mode::Web {
+            command
+                .game_args
+                .extend(["--thrum-dev-session".into(), self.target.into()]);
+            if let Some(slots) = &self.slots {
+                command
+                    .game_args
+                    .extend(["--thrum-slot-directory".into(), slots.display().to_string()]);
+            }
+        }
+        command.game_args.extend([
+            "--thrum-replay".into(),
+            self.recording.display().to_string(),
+            "--thrum-shot-size".into(),
+            format!("{width}x{height}"),
+        ]);
+
+        let mut game = prepared_game(
+            self.project_dir,
+            &command,
+            None,
+            self.environment,
+            |cargo, path, _| launch::agent_game(cargo, &command, path),
+        )
+        .map_err(|e| e.to_string())?;
+        game.wait_for_link().map_err(|e| e.to_string())?;
+
+        // Wait for first status so the dev link is ready.
+        let mut serial = 0u64;
+        let mut request = |request: Value, step: &str| -> Result<Value, String> {
+            let reply = send_and_wait(&mut game, &mut serial, request)?;
+            match reply.get("error") {
+                Some(err) => Err(format!("replay {step} failed at tick {tick}: {err}")),
+                None => Ok(reply),
+            }
+        };
+        request(json!({"request": "status"}), "status")?;
+        for (key, value) in settings {
+            request(
+                json!({"request": "set_setting", "key": key, "value": value}),
+                "setting",
+            )?;
+        }
+
+        // A replay stops one commit before the tick it is asked for. The first frame is the start
+        // state itself, which is there before the turn's first commit, or alone in a still.
+        let at_start = tick == self.first;
+        let asked = if at_start && self.last > self.first {
+            self.first + 1
+        } else {
+            tick
+        };
+        let mut prepared = request(
+            json!({
+                "request": "trace_prepare",
+                "tick": asked,
+                "viewport": [width, height],
+                "digests": true,
+            }),
+            "prepare",
+        )?;
+        let mut digests: Vec<(Value, Value)> = prepared["result"]["digests"]
+            .as_array_mut()
+            .into_iter()
+            .flatten()
+            .map(|row| (row["tick"].take(), row["digest"].take()))
+            .collect();
+        if !at_start {
+            let mut committed = request(json!({"request": "trace_commit"}), "commit")?;
+            let row = &mut committed["result"];
+            digests.push((row["tick"].take(), row["digest"].take()));
+        }
+        let picture = request(json!({"request": "picture"}), "picture")?["result"].take();
+        if picture["newer_tick"] != tick {
+            return Err(format!(
+                "the replay pictured tick {} instead of tick {tick}",
+                picture["newer_tick"]
+            ));
+        }
+        let readings = reads
+            .iter()
+            .map(|read| {
+                let mut reply = request(read.clone(), "read")?;
+                if reply["tick"] != tick {
+                    return Err(format!("a read missed tick {tick}"));
+                }
+                Ok(reply["result"].take())
+            })
+            .collect::<Result<_, _>>()?;
+        let status = request(json!({"request": "status"}), "status")?["result"].take();
+        Ok(Paused {
+            digests,
+            picture,
+            readings,
+            status,
+        })
+    }
+}
+
+/// Bring a retained frame's world back, live and paused, from its take alone.
+pub(super) fn restore(
+    project_dir: &Path,
+    environment: &ProcessEnvironment,
+    selected: &Selected,
+    target: &str,
+    reads: &[Value],
+) -> Result<Value, String> {
+    let mode = target_mode(target)?;
+    let store = TakeStore::open_project(project_dir).map_err(|e| e.to_string())?;
+    let Selected {
+        take,
+        frame,
+        marker,
+    } = selected;
+    let plan = frame.restore_plan();
+    let folder = super::capture::Folder::new(project_dir).map_err(|e| e.to_string())?;
+    let path = folder.path().join("restore.thrum-rec");
+    let recording = store.write_replay(take, &path).map_err(|e| e.to_string())?;
+    let digests: BTreeMap<u64, u64> = recording.digests().collect();
+    let first = recording.first_tick();
+    let recorded = digests
+        .get(&plan.tick)
+        .map(|digest| format!("{digest:016x}"))
+        .ok_or_else(|| format!("the take's recording does not hold tick {}", plan.tick))?;
+
+    // What the take read there, then what this call asks for.
+    let kept: Vec<_> = take
+        .readings
+        .iter()
+        .filter(|reading| reading.tick == plan.tick)
+        .collect();
+    let mut asked: Vec<Value> = kept.iter().map(|reading| reading.query.clone()).collect();
+    asked.extend(
+        reads
+            .iter()
+            .filter(|read| !asked.contains(read))
+            .cloned()
+            .collect::<Vec<_>>(),
+    );
+    // The start state holds the world's own settings. A screen's come from the take's snapshot.
+    let local: Vec<(String, Value)> = take.settings["controls"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|control| control["owner"] == "local")
+        .filter_map(|control| {
+            Some((
+                control["key"].as_str()?.to_owned(),
+                control["value"].clone(),
+            ))
+        })
+        .collect();
+    let paused = Replayer {
+        project_dir,
+        environment,
+        mode,
+        target,
+        recording: &path,
+        slots: Some(folder.slots()),
+        first,
+        last: digests.keys().next_back().copied().unwrap_or(first),
+    }
+    .pause_at(plan.tick, frame.extent, &local, &asked)?;
+
+    let digest = paused
+        .digests
+        .iter()
+        .rev()
+        .find(|(tick, _)| *tick == plan.tick)
+        .and_then(|(_, digest)| digest.as_str())
+        .ok_or_else(|| format!("the replay gave no digest at tick {}", plan.tick))?;
+    if digest != recorded {
+        return Err(format!(
+            "the replay reached tick {} with digest {digest}, and the take recorded {recorded}",
+            plan.tick
+        ));
+    }
+    let png = paused.picture["png"]
+        .as_str()
+        .and_then(|png| STANDARD.decode(png).ok())
+        .ok_or("the restored picture has no PNG")?;
+    let sha256 = format!("{:x}", Sha256::digest(&png));
+    let restored = store.root().with_file_name("restored");
+    std::fs::create_dir_all(&restored).map_err(|e| e.to_string())?;
+    let file = restored.join(format!(
+        "{}-f{}-{target}.png",
+        &take.id.to_hex()[..12],
+        frame.frame_index
+    ));
+    std::fs::write(&file, &png).map_err(|e| e.to_string())?;
+    let readings: Vec<Value> = asked
+        .into_iter()
+        .zip(paused.readings)
+        .enumerate()
+        .map(|(at, (query, value))| {
+            let matched = kept.get(at).map(|reading| reading.value == value);
+            json!({"query": query, "value": value, "matched": matched})
+        })
+        .collect();
+    let picture = &paused.picture;
+    Ok(json!({
+        "marker": marker,
+        "take_id": take.id.to_hex(),
+        "label": take.label,
+        "frame_index": frame.frame_index,
+        "mode": take.manifest.sequence.mode(),
+        "target": target,
+        "adapter": paused.status["adapter"],
+        "paused": true,
+        "tick": plan.tick,
+        "offset": plan.tick - take.start_state.tick,
+        "game_tick": paused.status["game_tick"],
+        "digest": digest,
+        "digest_matched": true,
+        "exact_fraction": plan.exact_fraction,
+        "marked": {
+            "older_tick": plan.older_tick,
+            "newer_tick": plan.newer_tick,
+            "fraction": plan.fraction,
+        },
+        "readings": readings,
+        "picture": {
+            "path": file.display().to_string(),
+            "sha256": sha256,
+            // Between two ticks the retained picture is of another moment, so no match is claimed.
+            "matched": plan.exact_fraction.then(|| {
+                frame.picture.as_ref().map(|kept| kept.sha256 == sha256)
+            }).flatten(),
+            "session": picture["session"],
+            "submission": picture["submission"],
+            "older_tick": picture["older_tick"],
+            "newer_tick": picture["newer_tick"],
+            "fraction": picture["fraction"],
+            "extent": picture["extent"],
+        },
+    }))
+}
+
+fn target_mode(target: &str) -> Result<Mode, String> {
+    match target {
+        "offscreen" => Ok(Mode::Offscreen),
+        "chrome-webgpu" => Ok(Mode::Web),
+        other => Err(format!(
+            "unsupported replay target `{other}`; choose offscreen or chrome-webgpu"
+        )),
+    }
+}
+
 /// Keep the digest the replaying game computed at a tick. Each frame starts the replay again, so
 /// a tick is reached more than once and must agree with itself.
 fn note_digest(
@@ -255,7 +477,7 @@ impl Drop for Submitted {
     }
 }
 
-fn send_and_wait(
+pub(super) fn send_and_wait(
     game: &mut launch::AgentGame,
     serial: &mut u64,
     mut request: Value,

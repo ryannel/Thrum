@@ -13,7 +13,8 @@ use thrum_asset::{ContentHash, Head};
 use thrum_core::sim::RuleSetIdentity;
 use thrum_review::{
     BuildIdentity, CaptureRef, ContentIdentity, FrameInput, PartKind, PictureStatus, ReviewError,
-    StartState, StartStateKind, Take, TakeEvent, TakeId, TakeInput, TakeReading, TakeStore,
+    Sequence, StartState, StartStateKind, Take, TakeEvent, TakeId, TakeInput, TakeReading,
+    TakeStore,
 };
 
 static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -140,6 +141,7 @@ pub(crate) fn sample_take_input(
         recording_bytes,
         events,
         readings,
+        sequence: Sequence::Sampled,
         frames: vec![FrameInput {
             offset: 0,
             capture: CaptureRef {
@@ -155,6 +157,8 @@ pub(crate) fn sample_take_input(
             drawn_publication: content,
             view: "main".to_owned(),
             extent: [960, 540],
+            camera: None,
+            elapsed_ms: None,
             picture_png: Some(png),
         }],
     }

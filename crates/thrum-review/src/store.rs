@@ -18,6 +18,7 @@ use crate::{
     identity::{
         BuildIdentity, ContentIdentity, ProjectId, TakeId, rule_set_from_hex, rule_set_to_hex,
     },
+    sequence::CaptureMode,
     take::{
         FrameRecord, PartKind, PictureRef, PictureStatus, StartState, StartStateKind, Take,
         TakeEvent, TakeInput, TakeManifest, TakeReading, TakeSummary,
@@ -25,8 +26,9 @@ use crate::{
 };
 
 const STORE_FORMAT: u32 = 1;
-/// Format 2 keeps a frame's timeline as the engine's number.
-const MANIFEST_FORMAT: u32 = 2;
+/// Format 3 says how the frames were captured. Format 2, still read, held only sampled stills.
+const MANIFEST_FORMAT: u32 = 3;
+const SAMPLED_MANIFEST_FORMAT: u32 = 2;
 
 /// Default storage budget for a project's take store (64 MiB).
 ///
@@ -66,6 +68,8 @@ struct IndexEntry {
     created_seq: u64,
     start_tick: u64,
     frame_count: u32,
+    #[serde(default)]
+    mode: CaptureMode,
 }
 
 struct PreparedTake {
@@ -292,6 +296,19 @@ impl TakeStore {
         rooted(self.open_recording(take)?, &take.start_state)
     }
 
+    /// Root recording bytes at a start state that isn't in a take yet, as
+    /// [`Self::replay_recording`] roots a take's, so that a turn can be played before it is kept.
+    ///
+    /// # Errors
+    /// Returns [`ReviewError::InvalidRecording`] if the SDK refuses the bytes or the start state.
+    pub fn root_recording(
+        &self,
+        recording: &[u8],
+        start: &StartState,
+    ) -> Result<Recording, ReviewError> {
+        rooted(validate_recording_bytes(&self.root, recording)?, start)
+    }
+
     /// Write [`Self::replay_recording`] to `path`, for a replay that reads a file, and return it.
     ///
     /// # Errors
@@ -367,6 +384,7 @@ impl TakeStore {
                 created_seq: e.created_seq,
                 start_tick: e.start_tick,
                 frame_count: e.frame_count,
+                mode: e.mode,
             })
             .collect())
     }
@@ -451,6 +469,7 @@ impl TakeStore {
             created_seq: seq,
             start_tick: prepared.manifest.start_tick,
             frame_count: prepared.manifest.frame_count,
+            mode: prepared.manifest.sequence.mode(),
         });
         kept.sort_by_key(|e| e.created_seq);
         index.takes = kept;
@@ -492,7 +511,7 @@ impl TakeStore {
         }
         let manifest: TakeManifest = serde_json::from_slice(&manifest_bytes)
             .map_err(|e| ReviewError::json("manifest", e))?;
-        if manifest.format != MANIFEST_FORMAT {
+        if ![SAMPLED_MANIFEST_FORMAT, MANIFEST_FORMAT].contains(&manifest.format) {
             return Err(ReviewError::invalid(
                 "manifest",
                 format!("unsupported manifest format {}", manifest.format),
@@ -556,6 +575,7 @@ impl TakeStore {
         let captures_bytes = self.read_verified_part(&manifest, PartKind::Captures)?;
         let captures: Vec<FrameRecord> = serde_json::from_slice(&captures_bytes)
             .map_err(|e| ReviewError::json("captures", e))?;
+        manifest.sequence.check(manifest.start_tick, &captures)?;
 
         let mut picture_statuses = Vec::with_capacity(captures.len());
         for frame in &captures {
@@ -617,7 +637,6 @@ impl TakeStore {
         // Validate recording bytes through thrum::Recording::read via a temp file so we never
         // invent a second parser for the SDK recording format.
         let recording = validate_recording_bytes(&self.root, &input.recording_bytes)?;
-        check_start(recording, input)?;
 
         let mut objects: BTreeMap<ContentHash, Vec<u8>> = BTreeMap::new();
         let mut pictures: BTreeMap<ContentHash, Vec<u8>> = BTreeMap::new();
@@ -689,9 +708,15 @@ impl TakeStore {
                 drawn_publication: frame.drawn_publication,
                 view: frame.view.clone(),
                 extent: frame.extent,
+                camera: frame.camera,
+                elapsed_ms: frame.elapsed_ms,
                 picture,
             });
         }
+        input
+            .sequence
+            .check(input.start_state.tick, &frame_records)?;
+        check_start(recording, input)?;
         insert_part(
             PartKind::Captures,
             serde_json::to_vec(&frame_records).map_err(|e| ReviewError::json("captures", e))?,
@@ -707,6 +732,7 @@ impl TakeStore {
             start_tick: input.start_state.tick,
             start_digest: format!("{:016x}", input.start_state.digest),
             frame_count,
+            sequence: input.sequence,
             parts,
             pictures: picture_hashes,
         };

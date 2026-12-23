@@ -1,7 +1,8 @@
 use std::fs;
 
 use thrum_review::{
-    MAX_MARKER_LEN, Marker, MarkerPoint, PictureStatus, ReviewError, Take, TakeId, TakeStore,
+    MAX_MARKER_LEN, Marker, MarkerPoint, PictureStatus, ReviewError, Sequence, Take, TakeId,
+    TakeStore,
 };
 
 use crate::take::{Scratch, sample_take_input};
@@ -39,6 +40,13 @@ fn a_marker_is_one_short_line_that_gives_nothing_private_away() {
     input.frames[0].newer_tick = 3_784_320_000;
     input.frames[0].older_tick = 3_784_319_999;
     input.frames[0].fraction = 0.053_333_333_333_333_34;
+    input.frames[0].offset = 3_784_320_000 - input.start_state.tick;
+    input.frames[0].elapsed_ms = Some(0.0);
+    input.sequence = Sequence::Realtime {
+        span_ms: 0.0,
+        submitted_frames: 1,
+        omitted: 0,
+    };
     let id = store.add_take(&input).expect("add take");
     let take = store.open_take(id).expect("open take");
     let point = MarkerPoint::new(0.123_45, 0.987_65).expect("point");
