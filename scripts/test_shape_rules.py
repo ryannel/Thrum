@@ -56,8 +56,8 @@ pub fn open_device() {}
         good += "engine::it\tsoak\tignored:workspace, long:engine:it:release\n"
         self.write(shapes.device_tests.INVENTORY, good)
         self.assertEqual(self.sites("refused"), [])
-        for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: remove the line"),
-                         ("engine::pool_gpu\tpublication\tworkspace", "engine::pool_gpu is no longer a test target: remove the line"),
+        for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: run"),
+                         ("engine::pool_gpu\tpublication\tworkspace", "engine::pool_gpu is no longer a test target: run"),
                          ("engine::it\tpublication\tworkspace", "is listed twice"),
                          ("engine\tpublication\tignored:workspace", "disagrees with the test, which is not ignored"),
                          ("engine\tsoak\tworkspace", "disagrees with the test, which is ignored"),

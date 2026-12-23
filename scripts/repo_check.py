@@ -18,6 +18,7 @@ from urllib.parse import unquote, urlsplit
 
 import ledger as maturity_ledger
 import shape_rules
+from shape_matchers import mask, text_of
 import sim2d_profile
 from sdk_release_name import CAPSULE, MANIFEST, sdk_package_name as engine_package
 
@@ -266,6 +267,9 @@ def check_packages(root, metadata, policy):
     return errors
 
 
+PATH_HEAD = re.compile(r"\b(\w+)\s*::")
+
+
 def check_unused_direct_dependencies(metadata, policy):
     """Reject a direct dependency whose crate name is never referenced in package Rust source."""
     errors = []
@@ -282,14 +286,12 @@ def check_unused_direct_dependencies(metadata, policy):
         for name, reason in implicit.items():
             if name not in declared or not reason.strip():
                 errors.append(f"invalid implicit dependency record: {package['name']} -> {name}")
-        source = "\n".join(
-            path.read_text(encoding="utf-8")
-            for path in directory.rglob("*.rs")
-            if "target" not in path.parts
-        )
+        named = set()
+        for path in rust_under(directory):
+            named.update(PATH_HEAD.findall(text_of(path)))
         for dependency in package["dependencies"]:
             name = (dependency.get("rename") or dependency["name"]).replace("-", "_")
-            if dependency["name"] not in implicit and not re.search(r"\b" + re.escape(name) + r"\s*::", source):
+            if dependency["name"] not in implicit and name not in named:
                 errors.append(f"unused direct dependency: {package['name']} -> {name}")
     return errors
 
@@ -410,13 +412,14 @@ def code_lines(lines):
     return count
 
 
+def rust_under(folder):
+    for directory, names, files in os.walk(folder):
+        names[:] = [n for n in names if n not in {"target", "tmp"}]
+        yield from (Path(directory) / f for f in files if f.endswith(".rs"))
+
+
 def rust_files(root):
-    result = []
-    for base in RUST_ROOTS:
-        for directory, names, files in os.walk(root / base):
-            names[:] = [n for n in names if n not in {"target", "tmp"}]
-            result.extend(Path(directory) / f for f in files if f.endswith(".rs"))
-    return sorted(result)
+    return sorted(path for base in RUST_ROOTS for path in rust_under(root / base))
 
 
 def check_rust_layout(root, files):
@@ -427,7 +430,7 @@ def check_rust_layout(root, files):
     errors, notes = [], []
     for path in files:
         relative = path.relative_to(root).as_posix()
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = text_of(path).splitlines()
         production = not is_test_file(relative)
         note_at, limit = FILE_LINES["production" if production else "test"]
         size = code_lines(lines)
@@ -506,10 +509,10 @@ def module_files(root_file, module=None):
         if path in seen or not path.is_file():
             continue
         seen.append(path)
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         own = path.parent if path == root_file or path.name == "mod.rs" else path.parent / path.stem
         inline, depth = [], 0  # inline modules open around this point, as (depth outside, name)
-        for match in MOD_TOKEN.finditer(blank_literals(text)):
+        for match in MOD_TOKEN.finditer(mask(text, strings=True)):
             if match.group(0) == "{":
                 depth += 1
             elif match.group(0) == "}":
@@ -592,7 +595,7 @@ def check_long_tests(root, metadata, list_text, modules_of=module_files):
         errors.append(f"{LONG_TESTS}: {package} has no module {module} in its test binary {binary}"
                       if (package, binary) in targets else f"{LONG_TESTS}: {package} has no test binary {binary}")
     for path in rust_files(root):
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         if "#[ignore" not in text:
             continue
         relative = path.relative_to(root).as_posix()
@@ -615,64 +618,6 @@ def check_long_tests(root, metadata, list_text, modules_of=module_files):
                     f"{relative}:{line}: ignored test {name} is in {found}, which {LONG_TESTS} names, so "
                     "`./dev long-tests` would run it; only a test whose reason starts `long:` may sit there")
     return errors
-
-
-CFG_START = re.compile(r"\bcfg(?:_attr)?!?\s*\(")
-CFG_FEATURE = re.compile(r'\bfeature\s*=\s*"([^"]+)"')
-
-
-# Skip ordinary source in one search. The final alternative also catches
-# raw strings whose prefix cannot be identified from the quote alone.
-LITERAL_START = re.compile(r"//|/\*|[\"']|b?r#*\"")
-
-
-def blank_literals(text):
-    """The text with comments and string and character literals turned to spaces, newlines kept, so braces
-    and attributes can be matched by position in it while names are read from the original."""
-    out, i, n = list(text), 0, len(text)
-
-    def blank(start, end):
-        for k in range(start, min(end, n)):
-            if out[k] != "\n":
-                out[k] = " "
-
-    while match := LITERAL_START.search(text, i):
-        i = match.start()
-        c = text[i]
-        if text.startswith("//", i):
-            end = text.find("\n", i)
-            end = n if end < 0 else end
-            blank(i, end)
-            i = end
-        elif text.startswith("/*", i):
-            depth, j = 1, i + 2
-            while j < n and depth:
-                if text.startswith("/*", j):
-                    depth, j = depth + 1, j + 2
-                elif text.startswith("*/", j):
-                    depth, j = depth - 1, j + 2
-                else:
-                    j += 1
-            blank(i, j)
-            i = j
-        elif (raw := re.match(r'b?r(#*)"', text[i:i + 300])) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
-            close = '"' + raw.group(1)
-            end = text.find(close, i + raw.end())
-            end = n if end < 0 else end + len(close)
-            blank(i + raw.end(), end - len(close))
-            i = end
-        elif c == '"':
-            j = i + 1
-            while j < n and text[j] != '"':
-                j += 2 if text[j] == "\\" else 1
-            blank(i + 1, j)
-            i = j + 1
-        elif c == "'" and (char := re.match(r"'(?:\\.[^']*|[^'\\])'", text[i:i + 12])):
-            blank(i + 1, i + char.end() - 1)
-            i += char.end()
-        else:
-            i += 1
-    return "".join(out)
 
 
 CFG_START = re.compile(r"\bcfg(?:_attr)?!?\s*\(")
@@ -731,7 +676,7 @@ def test_code(text):
     Test code is a `#[cfg(...)]`-gated module whose cfg names `test` (its body, or its file), any item whose
     attributes hold `#[test]` or a cfg naming `test` (its attributes), and those attributes' cfgs.
     """
-    plain = blank_literals(text)
+    plain = mask(text, strings=True)
     spans, files = [], []
     position = 0
     while (m := ATTRIBUTE.search(plain, position)):
@@ -875,7 +820,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
         if is_test_file(relative) or "/tests/" in f"/{relative}":
             test_files.add(resolved)
             continue
-        text = path.read_text(encoding="utf-8")
+        text = text_of(path)
         if "test" not in text:
             continue
         spans, modules = test_code(text)
@@ -888,7 +833,7 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
                     test_files.update(modules_of(module_root))
     for resolved, path in sorted(sources.items(), key=lambda item: item[1]):
         if resolved in binaries or resolved in test_files:
-            text, spans = path.read_text(encoding="utf-8"), None
+            text, spans = text_of(path), None
         elif resolved in scanned and scanned[resolved][1]:
             text, spans = scanned[resolved]
         else:
