@@ -402,13 +402,32 @@ enum List {
     Casters,
 }
 
+/// How a copy stood in one frame.
+#[derive(Clone, Copy, PartialEq)]
+enum Stood {
+    Rest,
+    /// Posed, by the row in [`Seen::poses`] where its joints begin.
+    Posed(u32),
+    /// Posed where nothing saw it, so its pose was not sampled.
+    Unseen,
+}
+
+impl Stood {
+    /// The first row of its pose, for the shader that reads one.
+    fn row(self) -> u32 {
+        match self {
+            Self::Posed(row) => row,
+            Self::Rest | Self::Unseen => 0,
+        }
+    }
+}
+
 /// Where a copy was in the last submitted frame.
 struct Was {
     life: u64,
     model: usize,
     transform: [Row; 3],
-    /// First row of its pose in [`Seen::poses`], for a copy whose pose was sampled.
-    pose: Option<Option<u32>>,
+    stood: Stood,
 }
 
 /// One frame's copies and their poses.
@@ -568,7 +587,11 @@ impl State {
                 life: copy.life,
                 model: copy.model,
                 transform: rows(transform),
-                pose: posed.is_none().then_some(None),
+                stood: if posed.is_some() {
+                    Stood::Unseen
+                } else {
+                    Stood::Rest
+                },
             };
             if in_view || casts {
                 self.stats.in_view += usize::from(in_main);
@@ -576,27 +599,31 @@ impl State {
                     self.bounds = Some(self.bounds.map_or(bounds, |all| all.union(bounds)));
                 }
                 if let (Some(pose), Geometry::Moving(resident)) = (posed, &shape.geometry) {
-                    was.pose = Some(Some(self.now.pose(
+                    was.stood = Stood::Posed(self.now.pose(
                         &mut self.posed,
                         [&mut self.global, &mut self.palette],
                         resident,
                         copy.model,
                         pose,
-                    )));
+                    ));
                 }
                 let old = self.before.copies.get(&copy.key).filter(|old| {
                     old.life == copy.life
                         && old.model == copy.model
                         && !frame.history_reset
-                        && old.pose.is_some_and(|old| old.is_some() == posed.is_some())
+                        && match old.stood {
+                            Stood::Rest => posed.is_none(),
+                            Stood::Posed(_) => posed.is_some(),
+                            Stood::Unseen => false,
+                        }
                 });
                 let painted = matches!(copy.look, InstanceLook::Painted { .. });
                 let wear = &mut shape.wears[usize::from(painted)];
                 let options = [
                     wear.look(copy.look),
                     u32::from(old.is_some()),
-                    was.pose.flatten().unwrap_or(0),
-                    old.and_then(|old| old.pose.flatten()).unwrap_or(0),
+                    was.stood.row(),
+                    old.map_or(0, |old| old.stood.row()),
                 ];
                 wear.copies.push(Copied {
                     row: u32::try_from(self.data.len()).unwrap_or(u32::MAX),

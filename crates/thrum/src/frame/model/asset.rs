@@ -6,7 +6,10 @@ use crate::{
 };
 
 /// The identity of a model or clip in the asset catalog.
+///
+/// A [`Model`](crate::Model) holds up to three, and a game may hold thousands of models.
 #[derive(Clone, Copy)]
+#[repr(C, packed(8))]
 pub(crate) struct Name {
     pub(crate) id: u128,
     pub(crate) label: Option<&'static str>,
@@ -78,8 +81,8 @@ impl ModelAsset {
 /// ```
 #[derive(Data, Copy)]
 pub struct ModelClip {
+    /// Its identity holds its model's.
     pub(crate) clip: Name,
-    pub(crate) model: Name,
     pub(crate) seconds: Seconds,
 }
 
@@ -95,10 +98,6 @@ impl ModelClip {
             clip: Name {
                 id: Self::id(schema_id(model, &[]), clip),
                 label: Some(clip),
-            },
-            model: Name {
-                id: schema_id(model, &[]),
-                label: Some(model),
             },
             seconds: Seconds::lit(seconds),
         }
@@ -404,6 +403,12 @@ mod tests {
 
     const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
     const RUN: ModelClip = ModelClip::new("fox", "Run", 0.5);
+
+    #[test]
+    fn a_model_stays_small_enough_to_copy() {
+        let bytes = size_of::<crate::Model>();
+        assert!(bytes <= 256, "a model is {bytes} bytes");
+    }
 
     fn near(a: f32, b: f32) {
         assert!((a - b).abs() < 1e-4, "{a} is not {b}");

@@ -363,7 +363,7 @@ fn a_rule_and_then_a_screen_choose_the_clip_of_a_model() -> Result {
                 },
             );
             scene.rules(|mut foxes: Query<'_, &mut Model>, tick: Tick| {
-                for mut fox in &mut foxes {
+                for fox in &mut foxes {
                     if tick.seconds() >= seconds(0.5) {
                         fox.play(IDLE, tick);
                     }

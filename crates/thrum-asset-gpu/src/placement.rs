@@ -50,6 +50,10 @@ const MAX_DISTANCE: f64 = 1e6;
 /// it. Its scale must lie within 0.0001–10000 and its origin within 1,000 km of the world
 /// origin on each axis. [`crate::CookedAssets::new`] refuses any other transform with a
 /// [`PlacementError`] naming the placement, the cause and the fix.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a choice of its own about one placement"
+)]
 #[derive(Clone, Debug)]
 pub struct MeshPlacement {
     /// Manifest name of the mesh product: its source path under the cooked folder without the

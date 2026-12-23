@@ -94,17 +94,17 @@ pub(crate) fn listed(
 fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
     let bytes = std::fs::read(path)?;
     let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
-    let (low, high, seconds) = crate::mesh::measure(path, &model)?;
+    let size = crate::mesh::measure(path, &model)?;
     let clips: Vec<Value> = model
         .clips
         .iter()
-        .zip(seconds)
+        .zip(size.seconds)
         .map(|(clip, seconds)| json!({"name": clip.name, "seconds": short(seconds)}))
         .collect();
     let record = json!({
         "model": name,
-        "low": low.map(short),
-        "high": high.map(short),
+        "low": size.low.map(short),
+        "high": size.high.map(short),
         "clips": clips,
     });
     Ok((record, model))

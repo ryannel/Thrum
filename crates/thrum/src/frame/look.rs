@@ -20,14 +20,15 @@ macro_rules! named {
                 if let Some(label) = self.label {
                     output.write_str(label)
                 } else {
-                    write!(output, "{:032x}", self.id)
+                    write!(output, "{:032x}", { self.id })
                 }
             }
         }
 
         impl PartialEq for $kind {
             fn eq(&self, other: &Self) -> bool {
-                self.id == other.id
+                let (id, other) = (self.id, other.id);
+                id == other
             }
         }
 
@@ -40,13 +41,13 @@ macro_rules! named {
             }
 
             fn write(&self, writer: &mut DataWriter<'_, '_>) {
-                self.id.write(writer);
+                { self.id }.write(writer);
             }
 
             #[cfg(feature = "dev")]
             fn dev_read(&self) -> crate::dev::FieldValue {
                 // Both authored and decoded handles have the same stable identity.
-                format!("0x{:032x}", self.id).into()
+                format!("0x{:032x}", { self.id }).into()
             }
 
             #[cfg(feature = "dev")]

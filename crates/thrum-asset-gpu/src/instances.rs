@@ -104,6 +104,10 @@ pub struct InstanceStats {
 }
 
 pub(crate) struct Shared {
+    #[expect(
+        clippy::rc_buffer,
+        reason = "ModelInstances::show hands the vector back to be filled again"
+    )]
     list: Mutex<Arc<Vec<ModelInstance>>>,
     stats: Mutex<InstanceStats>,
 }

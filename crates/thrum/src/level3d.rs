@@ -26,6 +26,10 @@ mod terrain;
 
 pub use terrain::Terrain;
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "nearly every piece of a level is a model"
+)]
 #[derive(Clone, Debug, PartialEq)]
 enum Solid {
     Terrain(Terrain, Layer),

@@ -224,6 +224,6 @@ fn clips_keep_their_names_apart_and_what_cannot_play_is_said() {
         crowd.animate("jump", node, &[0.0], Keys::Move(vec![[0.0; 3]]));
     }
     let (_, read) = write(&crowd, &root);
-    assert!(read.clips.is_empty());
+    assert_eq!(read.clips.len(), 0);
     assert!(read.notes[0].contains("256 joints"), "{:?}", read.notes);
 }

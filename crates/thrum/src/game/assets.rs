@@ -424,7 +424,8 @@ impl Assets {
             });
             result?;
         }
-        if !(self.sheets.is_empty() && self.models.is_empty()) && !available(self.store.as_ref()) {
+        let cooked = !self.sheets.is_empty() || !self.models.is_empty();
+        if cooked && !available(self.store.as_ref()) {
             return Err(missing_store());
         }
         self.verify_music()
@@ -535,10 +536,7 @@ pub(super) fn missing_model_clip(owner: &str, asset: ModelAsset, clip: ModelClip
     Error::refused(
         "T0614",
         owner,
-        format!(
-            "model {:?} has no clip {:?}, which is a clip of {:?}",
-            asset.name, clip.clip, clip.model
-        ),
+        format!("model {:?} has no clip {:?}", asset.name, clip.clip),
         "Play a clip from the model's own module of the generated asset catalog.",
     )
 }

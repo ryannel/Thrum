@@ -117,10 +117,13 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
 }
 
 /// The corners of the box a model fills at rest, and the length of each of its clips.
-pub(crate) fn measure(
-    path: &Path,
-    model: &Model,
-) -> Result<([f32; 3], [f32; 3], Vec<f32>), CookError> {
+pub(crate) struct Measure {
+    pub(crate) low: [f32; 3],
+    pub(crate) high: [f32; 3],
+    pub(crate) seconds: Vec<f32>,
+}
+
+pub(crate) fn measure(path: &Path, model: &Model) -> Result<Measure, CookError> {
     let (document, buffers) = open(path)?;
     let mut primitives = Vec::new();
     for node in document
@@ -142,8 +145,11 @@ pub(crate) fn measure(
     if !low.is_finite() || !high.is_finite() {
         return Err(CookError::Source("no triangle primitives".into()));
     }
-    let seconds = crate::rig::seconds(&document, &buffers, &model.clips);
-    Ok((low.to_array(), high.to_array(), seconds))
+    Ok(Measure {
+        low: low.to_array(),
+        high: high.to_array(),
+        seconds: crate::rig::seconds(&document, &buffers, &model.clips),
+    })
 }
 
 /// A glTF file and its buffers.
