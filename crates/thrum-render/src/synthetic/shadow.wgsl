@@ -10,27 +10,43 @@
 @group(1) @binding(3) var<storage, read> mesh_vertices: array<MeshVertex>;
 @group(2) @binding(0) var<storage, read> members: array<u32>;
 
+// A row that blends its basis is placed by its own function, chosen here. The
+// two are kept apart on purpose: with the blend inside `caster_at`, the shader
+// compiler rounds every standing caster's position differently too.
 @vertex fn vertex(@builtin(vertex_index) vertex_index: u32,
                   @builtin(instance_index) instance_index: u32) -> @builtin(position) vec4<f32> {
+    if instances[instance_index].normal[2].w != 0.0 { return turning_caster_at(vertex_index, instance_index); }
     return caster_at(vertex_index, instance_index);
 }
 // Bucket-ordered Direct and compacted casters must rasterize the same
 // positions across independently prepared mesh pipelines.
 @vertex fn member_vertex(@builtin(vertex_index) vertex_index: u32,
                          @builtin(instance_index) instance_index: u32) -> @builtin(position) @invariant vec4<f32> {
-    return caster_at(vertex_index, members[instance_index]);
+    let slot = members[instance_index];
+    if instances[slot].normal[2].w != 0.0 { return turning_caster_at(vertex_index, slot); }
+    return caster_at(vertex_index, slot);
 }
 fn caster_at(vertex_index: u32, slot: u32) -> vec4<f32> {
     let local = mesh_vertices[vertex_index].a.xyz;
     let instance = instances[slot];
     if instance.ids.w == 0u || shadow_rejects_width(shadow_cast_width(instance), shadow_view.minimum_cast_width.x) { return vec4(2.0, 2.0, 2.0, 1.0); }
-    // Named first: folded into the product, the call rounds differently in
-    // Chrome, and registered images move.
-    let model = presented_model(slot);
+    var model = instance.current;
+    model[3] = vec4(presented_translation(slot), instance.current[3].w);
     var clip = shadow_view.light_view_proj * model * vec4(local, 1.0);
     // Air cascades retain upstream blockers. The refracted view is local.
     // Clamping its individual vertices would bend large receivers like the
     // riverbed across the depth boundary, making them shadow themselves.
+    if shadow_view.minimum_cast_width.z == 0.0 {
+        clip.z = clamp(clip.z, 0.0, clip.w);
+    }
+    return clip;
+}
+// `caster_at` for a row that turns or scales between ticks.
+fn turning_caster_at(vertex_index: u32, slot: u32) -> vec4<f32> {
+    let local = mesh_vertices[vertex_index].a.xyz;
+    let instance = instances[slot];
+    if instance.ids.w == 0u || shadow_rejects_width(shadow_cast_width(instance), shadow_view.minimum_cast_width.x) { return vec4(2.0, 2.0, 2.0, 1.0); }
+    var clip = shadow_view.light_view_proj * presented_model(slot) * vec4(local, 1.0);
     if shadow_view.minimum_cast_width.z == 0.0 {
         clip.z = clamp(clip.z, 0.0, clip.w);
     }
