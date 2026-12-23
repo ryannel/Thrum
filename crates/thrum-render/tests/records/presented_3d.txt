@@ -145,21 +145,4 @@ V1 surface present
 
 == apple-tile Bgra8UnormSrgb MetalFx: as portable Bgra8UnormSrgb Taau
 
-== apple-tile Rgba16Float MetalFx: as portable Bgra8UnormSrgb Taau, but
-- passes declared 0-43, 8 transient slots
-+ passes declared 0-41 43, 7 transient slots
-@ synthetic exposure resolve
--   buffer 32 bytes, history undefined on entry, to synthetic tone encode
-+   buffer 32 bytes, history undefined on entry, to V1 surface present
-@ synthetic forward opaque
--   texture 64x48 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
-+   texture 64x48 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to V1 surface present
-@ MetalFX temporal
--   texture 64x48 Rgba16Float, imported (retained/imported/history), to synthetic tone encode
-+   texture 64x48 Rgba16Float, imported (retained/imported/history), to V1 surface present
-@ MetalFX temporal
-- synthetic tone encode
--   texture 64x48 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to V1 surface present
-@ V1 surface present
--   texture 64x48 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
-+   texture 64x48 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+== apple-tile Rgba16Float MetalFx: as portable Rgba16Float Taau

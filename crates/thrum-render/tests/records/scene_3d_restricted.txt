@@ -121,18 +121,13 @@ synthetic tone encode
 
 == stars=false source=SceneLinear capture=false: as stars=false source=Sdr capture=false
 
-== stars=false source=SceneLinear capture=true: as stars=false source=Sdr capture=false, but
-- passes declared 0-39, 8 transient slots
-+ passes declared 0-40, 8 transient slots
-@ synthetic exposure resolve
--   buffer 32 bytes, history undefined on entry, to synthetic tone encode
-+   buffer 32 bytes, history undefined on entry, to output readback
+== stars=false source=SceneLinear capture=true: as stars=false source=Sdr capture=true, but
 @ synthetic forward opaque
 -   texture 16x16 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
 +   texture 16x16 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
 @ synthetic tone encode
-+ output readback
-+   buffer 4128 bytes, imported undefined on entry, here only
+-   texture 16x16 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++   texture 16x16 Rgba8Unorm, transient slot 7 (explicit store), here only
 
 == stars=true source=Sdr capture=false: as stars=false source=Sdr capture=false, but
 - passes declared 0-39, 8 transient slots
@@ -153,75 +148,24 @@ synthetic tone encode
 +   buffer 16 bytes, imported, here only
 +   buffer 176 bytes, imported, here only
 
-== stars=true source=Sdr capture=true: as stars=false source=Sdr capture=false, but
-- passes declared 0-39, 8 transient slots
+== stars=true source=Sdr capture=true: as stars=true source=Sdr capture=false, but
+- passes declared 0-38 40 39, 8 transient slots
 + passes declared 0-38 40 39 41, 8 transient slots
-@ atmosphere transmittance
--   buffer 144 bytes, imported, to synthetic forward opaque
--   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
-+   buffer 144 bytes, imported, to atmosphere stars
-+   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
 @ synthetic exposure resolve
 -   buffer 32 bytes, history undefined on entry, to synthetic tone encode
 +   buffer 32 bytes, history undefined on entry, to output readback
-@ synthetic forward opaque
--   texture 16x16 Depth32Float, transient slot 2 (eligible), here only
-+   texture 16x16 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
-@ synthetic forward opaque
--   texture 16x16 R8Unorm, transient slot 5 (eligible), here only
-+   texture 16x16 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
-@ temporal exposure texture
-+ atmosphere stars
-+   buffer 16 bytes, imported, here only
-+   buffer 176 bytes, imported, here only
 @ synthetic tone encode
 -   texture 16x16 Rgba8Unorm, transient slot 7 (explicit store), here only
 +   texture 16x16 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
 + output readback
 +   buffer 4128 bytes, imported undefined on entry, here only
 
-== stars=true source=SceneLinear capture=false: as stars=false source=Sdr capture=false, but
-- passes declared 0-39, 8 transient slots
-+ passes declared 0-38 40 39, 8 transient slots
-@ atmosphere transmittance
--   buffer 144 bytes, imported, to synthetic forward opaque
--   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
-+   buffer 144 bytes, imported, to atmosphere stars
-+   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
-@ synthetic forward opaque
--   texture 16x16 Depth32Float, transient slot 2 (eligible), here only
-+   texture 16x16 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
-@ synthetic forward opaque
--   texture 16x16 R8Unorm, transient slot 5 (eligible), here only
-+   texture 16x16 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
-@ temporal exposure texture
-+ atmosphere stars
-+   buffer 16 bytes, imported, here only
-+   buffer 176 bytes, imported, here only
+== stars=true source=SceneLinear capture=false: as stars=true source=Sdr capture=false
 
-== stars=true source=SceneLinear capture=true: as stars=false source=Sdr capture=false, but
-- passes declared 0-39, 8 transient slots
-+ passes declared 0-38 40 39 41, 8 transient slots
-@ atmosphere transmittance
--   buffer 144 bytes, imported, to synthetic forward opaque
--   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
-+   buffer 144 bytes, imported, to atmosphere stars
-+   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
-@ synthetic exposure resolve
--   buffer 32 bytes, history undefined on entry, to synthetic tone encode
-+   buffer 32 bytes, history undefined on entry, to output readback
+== stars=true source=SceneLinear capture=true: as stars=true source=Sdr capture=true, but
 @ synthetic forward opaque
--   texture 16x16 Depth32Float, transient slot 2 (eligible), here only
 -   texture 16x16 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
-+   texture 16x16 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
 +   texture 16x16 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
-@ synthetic forward opaque
--   texture 16x16 R8Unorm, transient slot 5 (eligible), here only
-+   texture 16x16 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
-@ temporal exposure texture
-+ atmosphere stars
-+   buffer 16 bytes, imported, here only
-+   buffer 176 bytes, imported, here only
 @ synthetic tone encode
-+ output readback
-+   buffer 4128 bytes, imported undefined on entry, here only
+-   texture 16x16 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++   texture 16x16 Rgba8Unorm, transient slot 7 (explicit store), here only

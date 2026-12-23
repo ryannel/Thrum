@@ -8,11 +8,11 @@ use thrum_render::{
 /// The compiled graphs of several variants of a scene, as text.
 ///
 /// The first variant is written whole: its passes in the order they run, and under each pass the resources first
-/// used there. Every other variant is written as its difference from the first, so a pass that every variant
-/// shares is one line of the record, and the record says what each option adds.
+/// used there. Every other variant is written as its difference from the earlier one it is closest to, so a pass
+/// that variants share is one line of the record, and the record says what each option adds.
 #[derive(Default)]
 pub struct GraphRecord {
-    first: Option<(String, String)>,
+    variants: Vec<(String, String)>,
     text: String,
 }
 
@@ -20,23 +20,19 @@ impl GraphRecord {
     /// Add the variant `label`. `notes` holds lines of the test's own about it, such as its resident storage.
     pub fn add(&mut self, label: &str, graph: &CompiledGraph, notes: &str) {
         let body = describe(graph, notes);
-        let Some((first, base)) = &self.first else {
-            self.text = format!("== {label}\n{body}");
-            self.first = Some((label.to_owned(), body));
-            return;
-        };
-        let changed = difference(base, &body);
-        self.text.push('\n');
-        if changed.is_empty() {
-            self.text.push_str(&format!("== {label}: as {first}\n"));
-            return;
-        }
-        self.text
-            .push_str(&format!("== {label}: as {first}, but\n"));
-        for line in changed {
-            self.text.push_str(&line);
-            self.text.push('\n');
-        }
+        let closest = self
+            .variants
+            .iter()
+            .map(|(other, base)| (other, difference(base, &body)))
+            .min_by_key(|(_, changed)| changed.len());
+        self.text.push_str(&match closest {
+            None => format!("== {label}\n{body}"),
+            Some((other, changed)) if changed.is_empty() => format!("\n== {label}: as {other}\n"),
+            Some((other, changed)) => {
+                format!("\n== {label}: as {other}, but\n{}\n", changed.join("\n"))
+            }
+        });
+        self.variants.push((label.to_owned(), body));
     }
 
     /// Hold these graphs to the record at `path`; see [`super::check`].
@@ -212,11 +208,12 @@ mod tests {
     }
 
     #[test]
-    fn a_record_holds_one_graph_whole_and_the_rest_as_differences() {
+    fn a_record_holds_one_graph_whole_and_the_rest_as_the_smallest_difference() {
         let mut record = GraphRecord::default();
         record.add("plain", &graph(false), "buffers 1\n");
         record.add("again", &graph(false), "buffers 1\n");
         record.add("encoded", &graph(true), "buffers 1\n");
+        record.add("encoded, two buffers", &graph(true), "buffers 2\n");
         assert_eq!(
             record.text,
             "\
@@ -237,6 +234,11 @@ forward
 +   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to encode
 @ forward
 + encode
+
+== encoded, two buffers: as encoded, but
+@ passes declared 0-1, 1 transient slots
+- buffers 1
++ buffers 2
 "
         );
         assert_eq!(ranges(&[0, 1, 2, 5, 4, 7, 8]), "0-2 5 4 7-8");
