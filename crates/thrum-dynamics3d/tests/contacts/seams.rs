@@ -85,6 +85,7 @@ fn grid_heightfield_floor() -> FixedLevel {
 struct Run {
     entry: BodyEntry,
     path: Vec<(Vector3, Vector3)>,
+    turns: Vec<Turn>,
     begins: usize,
     ends: usize,
     primitives: Vec<u32>,
@@ -105,6 +106,7 @@ fn run(level: &FixedLevel, body: Body, friction: N, ticks: u64) -> Run {
     };
     let (mut contacts, mut step, mut events) = (Contacts::new(), BodyStep::new(), Vec::new());
     let mut path = Vec::new();
+    let mut turns = Vec::new();
     let mut primitives = Vec::new();
     for tick in 0..ticks {
         step.step_with_level(
@@ -117,6 +119,7 @@ fn run(level: &FixedLevel, body: Body, friction: N, ticks: u64) -> Run {
         )
         .expect("step");
         path.push((bodies[0].body.position, bodies[0].body.linear));
+        turns.push(bodies[0].body.turn);
         for entry in contacts.entries().iter().filter(|entry| entry.touching()) {
             if let ContactTarget::LevelPrimitive { primitive, .. } = entry.key.target
                 && !primitives.contains(&primitive)
@@ -131,6 +134,7 @@ fn run(level: &FixedLevel, body: Body, friction: N, ticks: u64) -> Run {
         ends: count(ContactEventKind::End),
         entry: bodies.remove(0),
         path,
+        turns,
         primitives,
     }
 }
@@ -453,5 +457,243 @@ fn real_edges_still_stop_bodies() {
                 assert!(hit, "{case}: passed through");
             }
         }
+    }
+}
+
+/// Repeatable numbers for a sweep of poses.
+struct Sweep(u64);
+
+impl Sweep {
+    /// The next number from `low` to `high`.
+    fn next(&mut self, low: f32, high: f32) -> N {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        let step = i32::try_from(self.0 >> 48).expect("sixteen bits");
+        n(low) + (n(high) - n(low)) * (N::from_i32(step) / n(65_536.0))
+    }
+
+    fn yaw(&mut self) -> Turn {
+        loop {
+            let (w, y) = (self.next(-1.0, 1.0), self.next(-1.0, 1.0));
+            let square = w * w + y * y;
+            if square > n(0.01) && square <= N::ONE {
+                let length = square.sqrt();
+                return Turn::new(w / length, N::ZERO, y / length, N::ZERO).expect("yaw");
+            }
+        }
+    }
+}
+
+fn frictionless_crate(half: N, position: Vector3, turn: Turn, linear: Vector3) -> Body {
+    let shape = BodyShape::Cuboid {
+        half_extents: Vector3::new(half, half, half),
+    };
+    let mut body = Body::solid(shape, N::ONE, position, turn).expect("crate");
+    body.linear = linear;
+    body.friction = N::ZERO;
+    body.restitution = N::ZERO;
+    body
+}
+
+fn cells(cell: f32, count: i32) -> FixedLevel {
+    let half = -n(cell) * N::from_i32(count) * n(0.5);
+    let samples = usize::try_from((count + 1) * (count + 1)).expect("samples");
+    let field = Heightfield::new(
+        count + 1,
+        count + 1,
+        n(cell),
+        Vector3::new(half, N::ZERO, half),
+        vec![N::ZERO; samples],
+    )
+    .expect("heightfield");
+    let piece = PieceBuilder::default()
+        .heightfield(0, field)
+        .expect("heightfield piece");
+    FixedLevel::assemble(&[piece])
+}
+
+/// One tick from each of many poses whose leading side is about to pass, or has just reached,
+/// a point 0 to 10 mm from a grid corner. A flat floor may only push such a crate upwards.
+#[test]
+fn a_flat_floor_never_pushes_a_turned_crate_sideways() {
+    let mut sweep = Sweep(20_261_223);
+    for (label, level) in [
+        ("0.5 m cells", cells(0.5, 16)),
+        ("1 m cells", cells(1.0, 12)),
+        ("2 m cells", cells(2.0, 8)),
+        ("1 m mesh", grid_mesh_floor()),
+    ] {
+        for pose in 0..2500 {
+            let turn = sweep.yaw();
+            let ahead = turn.rotate(v(1.0, 0.0, 0.0));
+            let aside = turn.rotate(v(0.0, 0.0, 1.0));
+            let speed = sweep.next(0.5, 20.0);
+            let gap = sweep.next(-0.004, 1.0).max(N::ZERO) * speed / n(60.0);
+            let near = sweep.yaw().rotate(v(1.0, 0.0, 0.0)) * sweep.next(0.0, 0.01);
+            let mut position = near - ahead * (n(0.5) + gap) + aside * sweep.next(-0.5, 0.5);
+            position.y = n(0.5) - sweep.next(0.0, 0.002);
+            let linear = ahead * speed;
+            let ran = run(
+                &level,
+                frictionless_crate(n(0.5), position, turn, linear),
+                N::ZERO,
+                1,
+            );
+            let change = ran.entry.body.linear - linear;
+            let push = change.x.abs().max(change.z.abs());
+            let spin = ran.entry.body.angular.length();
+            assert!(
+                push <= n(0.002) && spin <= n(0.02),
+                "{label}, pose {pose}: pushed {change:?}, spin {spin:?}, from {position:?} {turn:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn turned_crates_slide_straight_over_any_cells() {
+    let mut sweep = Sweep(7);
+    for (label, level) in [
+        ("0.5 m cells", cells(0.5, 96)),
+        ("1 m mesh", grid_mesh_floor()),
+    ] {
+        for trial in 0..60 {
+            let speed = [3.0_f32, 8.0, 20.0][trial % 3];
+            let half = [0.5_f32, 0.2][trial % 2];
+            let along = sweep.yaw().rotate(v(1.0, 0.0, 0.0));
+            let mut from = Vector3::new(sweep.next(0.0, 2.0), N::ZERO, sweep.next(0.0, 2.0))
+                - along * n(speed).min(n(10.0));
+            from.y = n(half);
+            let crated = frictionless_crate(n(half), from, sweep.yaw(), along * n(speed));
+            let ran = run(&level, crated, N::ZERO, 60);
+            for (position, linear) in ran.path {
+                let off = position - from;
+                let aside = off - along * off.dot(along);
+                assert!(
+                    (linear.length() - n(speed)).abs() <= n(0.02) * n(speed)
+                        && aside.length() <= n(0.02),
+                    "{label}, trial {trial}: at {off:?} moving {linear:?}, sent {along:?} at {speed}"
+                );
+            }
+        }
+    }
+}
+
+/// Down a 10% bank and over the fold onto a flat floor: dividing the same ground finely must
+/// not cost the crate its speed or lift it.
+#[test]
+fn a_fold_in_fine_ground_acts_as_in_coarse_ground() {
+    let folded = |lines: &[i32], rows: i32| {
+        let mut corners = Vec::new();
+        for row in 0..=rows {
+            let z = N::from_i32(row * 32 / rows - 16);
+            for &x in lines {
+                let x = N::from_i32(x);
+                let height = (n(-4.0) - x).max(N::ZERO) * n(0.1);
+                corners.push(Vector3::new(x, height, z));
+            }
+        }
+        let across = u32::try_from(lines.len()).expect("lines");
+        let triangles = (0..u32::try_from(rows).expect("rows"))
+            .flat_map(|row| (0..across - 1).map(move |x| row * across + x))
+            .flat_map(|a| [[a, a + across, a + across + 1], [a, a + across + 1, a + 1]])
+            .collect();
+        mesh_level(corners, triangles)
+    };
+    let coarse = folded(&[-20, -4, 20], 1);
+    let fine = folded(&(-20..=20).collect::<Vec<_>>(), 32);
+    // The bank falls by 0.1 in 1 along x: its unit direction, its normal and the matching turn.
+    let down = v(0.995_037_2, -0.099_503_72, 0.0);
+    let up = v(0.099_503_72, 0.995_037_2, 0.0);
+    let turn = Turn::new(n(0.998_758_5), N::ZERO, N::ZERO, n(-0.049_813_7)).expect("bank turn");
+    for speed in [2.0_f32, 6.0] {
+        for start in 0..30_i32 {
+            let z = N::from_i32(start) * n(0.133) - n(2.0);
+            let x = N::from_i32(start) * n(0.03) - n(7.0);
+            let from = Vector3::new(x, (n(-4.0) - x) * n(0.1), z) + up * n(0.4);
+            let send = |level: &FixedLevel| {
+                let body = frictionless_crate(n(0.4), from, turn, down * n(speed));
+                run(level, body, N::ZERO, 150)
+            };
+            let (want, got) = (send(&coarse), send(&fine));
+            let case = format!("{speed} m/s, start {start}");
+            let (kept, whole) = (got.entry.body.linear, want.entry.body.linear);
+            assert!(
+                kept.x >= n(0.95) * whole.x && kept.z.abs() <= n(0.05),
+                "{case}: left at {kept:?}, coarse ground {whole:?}"
+            );
+            let top = got
+                .path
+                .iter()
+                .filter(|at| at.0.x > n(-3.4))
+                .fold(N::ZERO, |high, at| high.max(at.0.y));
+            assert!(top <= n(0.45), "{case}: hopped to {top:?}");
+        }
+    }
+}
+
+/// The corner of a turned crate meets a real edge 0 to 10 mm from one of the edge's many
+/// corners. It has to be stopped there as by an edge that is not divided.
+#[test]
+fn a_finely_divided_edge_still_stops_a_crate_at_its_corners() {
+    let shelf = |rows: i32| {
+        let corners = (0..=rows)
+            .flat_map(|row| {
+                let z = N::from_i32(row * 8 / rows - 4);
+                [
+                    Vector3::new(N::ZERO, N::ZERO, z),
+                    Vector3::new(N::ONE, N::ZERO, z),
+                ]
+            })
+            .collect();
+        let triangles = (0..u32::try_from(rows).expect("rows"))
+            .flat_map(|row| {
+                let a = row * 2;
+                [[a, a + 2, a + 3], [a, a + 3, a + 1]]
+            })
+            .collect();
+        mesh_level(corners, triangles)
+    };
+    let (whole, divided) = (shelf(1), shelf(8));
+    let mut sweep = Sweep(11);
+    for trial in 0..200 {
+        let speed = [1.0_f32, 5.0, 20.0][trial % 3];
+        // Up to 45 degrees either way, so that a corner leads.
+        let y = sweep.next(-0.38, 0.38);
+        let turn = Turn::new((N::ONE - y * y).sqrt(), N::ZERO, y, N::ZERO).expect("turn");
+        let lead = [n(0.5), n(-0.5)]
+            .map(|z| turn.rotate(Vector3::new(n(0.5), N::ZERO, z)))
+            .into_iter()
+            .reduce(|a, b| if a.x > b.x { a } else { b })
+            .expect("two corners");
+        let reaches = Vector3::new(-sweep.next(0.0, 0.3), N::ZERO, sweep.next(-0.01, 0.01));
+        let mut body = frictionless_crate(n(0.5), reaches - lead, turn, v(speed, 0.0, 0.0));
+        body.gravity_scale = N::ZERO;
+        let send = |level: &FixedLevel| run(level, body.clone(), N::ZERO, 20);
+        let (want, got) = (send(&whole), send(&divided));
+        let case = format!("trial {trial} at {speed} m/s, {turn:?}, corner at {reaches:?}");
+        let struck = |run: &Run| {
+            let slowed = run.entry.body.linear.x < n(0.95) * n(speed);
+            slowed || run.entry.body.angular.length() > n(0.05) * n(speed)
+        };
+        assert!(
+            struck(&want) || speed < 2.0,
+            "{case}: missed the whole edge"
+        );
+        // How far any corner of the crate gets past the edge, which stands across x at 0.
+        let past = |run: &Run| {
+            let corners = run.path.iter().zip(&run.turns).flat_map(|(at, turn)| {
+                [(0.5, 0.5), (0.5, -0.5), (-0.5, 0.5), (-0.5, -0.5)]
+                    .map(|(x, z)| (at.0 + turn.rotate(v(x, 0.0, z))).x)
+            });
+            corners.fold(n(-9.0), N::max)
+        };
+        let (allowed, reached) = (past(&want).max(N::ZERO) + n(0.01), past(&got));
+        assert!(
+            reached <= allowed,
+            "{case}: {reached:?} past the divided edge, {allowed:?} allowed"
+        );
     }
 }

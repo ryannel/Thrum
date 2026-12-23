@@ -15,6 +15,11 @@ use thrum_sim3d::{ContactManifold, ManifoldPoint, Shape, Vector3, face_contact_m
 const LEAN: N = N::literal(1.0 / 16_384.0);
 /// Largest component by which a normal may differ from the triangle's own and still be it.
 const SAME_NORMAL: N = N::literal(1.0 / 65_536.0);
+/// How far rounding may move a contact point, near the origin and as a share of the coordinates.
+/// Beside a corner the least error in the point turns the direction to that corner by more than
+/// `LEAN`, and a real edge would be refused.
+const ROUNDING: N = N::literal(1.0 / 1_048_576.0);
+const ROUNDING_SHARE: N = N::literal(1.0 / 8_388_608.0);
 /// Distance within which a primitive passes through a contact point, near the origin.
 const MEETS: N = N::literal(1.0 / 1024.0);
 /// The same distance as a share of the coordinates, for contacts far from the origin.
@@ -24,6 +29,8 @@ const EDGE_PROBE: N = N::literal(0.05);
 /// How much deeper than the best separating axis a face contact may be. Past this the primitive
 /// was touched at its rim, and pushing the body out through the face would throw it.
 const DEEPER: N = N::literal(0.01);
+/// Half the height a triangle's open edge is given, so that it can meet a cuboid as a face.
+const RIM: N = N::literal(0.01);
 
 /// One level primitive near a body part.
 #[derive(Clone, Copy)]
@@ -91,7 +98,46 @@ fn settle_on_triangle(
     if !kept.is_empty() {
         return kept;
     }
-    on_face(part, &corners, open, margin, deepest(&manifold))
+    let found = on_face(part, &corners, open, margin, deepest(&manifold));
+    if found.is_empty() && matches!(part, Shape::Cuboid { .. }) {
+        return on_rim(part, corners, face, index, near, margin);
+    }
+    found
+}
+
+/// A cuboid's contact with the open edges of a triangle, met as the narrow sides of a plate.
+///
+/// Beside a corner along such an edge the best separating axis can be one of the cuboid's own,
+/// which leans into the next triangle and is refused though the edge is there.
+fn on_rim(
+    part: Shape,
+    corners: [Vector3; 3],
+    face: Vector3,
+    index: usize,
+    near: &[LevelPrimitive],
+    margin: N,
+) -> ContactManifold {
+    let rise = face * RIM;
+    let mut best = ContactManifold::default();
+    for edge in 0..3 {
+        let (from, to) = (corners[edge], corners[(edge + 1) % 3]);
+        let side = [from - rise, to - rise, to + rise, from + rise];
+        let Ok(found) = face_contact_manifold(part, &side, 0, margin) else {
+            continue;
+        };
+        let meets_ground = |point: &ManifoldPoint| {
+            let at = nearest_on_segment(from, to, point.point);
+            points_into(near[index].shape, at, -found.normal)
+                || points_into_ground(at, -found.normal, index, near)
+        };
+        if !found.is_empty()
+            && (best.is_empty() || deepest(&found) > deepest(&best))
+            && !found.points().iter().any(meets_ground)
+        {
+            best = found;
+        }
+    }
+    best
 }
 
 fn settle_on_box(
@@ -155,11 +201,30 @@ fn points_into_ground(at: Vector3, out: Vector3, index: usize, near: &[LevelPrim
     neighbours_at(at, index, near).any(|shape| points_into(shape, at, out))
 }
 
+/// Whether `shape`, which passes through `at`, reaches further along `out` than `at` does.
+///
+/// A triangle or box is the hull of its corners, so its corners answer for all of it.
 fn points_into(shape: Shape, at: Vector3, out: Vector3) -> bool {
-    directions(shape, at)
-        .into_iter()
-        .flatten()
-        .any(|along| along.dot(out) > LEAN)
+    let rounding = ROUNDING + largest(at) * ROUNDING_SHARE;
+    let past = |corner: Vector3| {
+        let away = corner - at;
+        away.dot(out) > LEAN * away.length() + rounding
+    };
+    match shape {
+        Shape::Triangle { corners } => corners.into_iter().any(past),
+        Shape::Cuboid { center, half_edges } => {
+            // The corner furthest along `out` leans into it most of all but at a grazing angle.
+            let furthest = half_edges.iter().fold(center, |corner, &edge| {
+                if edge.dot(out) >= N::ZERO {
+                    corner + edge
+                } else {
+                    corner - edge
+                }
+            });
+            past(furthest)
+        }
+        Shape::Sphere { .. } | Shape::Capsule { .. } => false,
+    }
 }
 
 /// The edges of `corners` through `at` where the surface folds up, out of `up`'s plane.
@@ -194,10 +259,7 @@ fn open_edges(
             if (nearest(shape, along) - along).length() > reach {
                 continue;
             }
-            let rises = directions(shape, at)
-                .into_iter()
-                .flatten()
-                .any(|direction| direction.dot(up) > LEAN);
+            let rises = points_into(shape, at, up);
             folds_up |= rises;
             runs_on |= !rises;
         }
@@ -220,40 +282,6 @@ fn neighbours_at(
             other != index && (nearest(primitive.shape, at) - at).length() <= reach
         })
         .map(|(_, primitive)| primitive.shape)
-}
-
-/// Unit directions from `at` to the shape's corners. They span every way into the shape,
-/// because a triangle or box is the hull of its corners.
-fn directions(shape: Shape, at: Vector3) -> [Option<Vector3>; 8] {
-    let near = meets(at) * N::from_i32(4);
-    let mut out = [None; 8];
-    let mut set = |slot: usize, corner: Vector3| {
-        let away = corner - at;
-        let length = away.length();
-        out[slot] = (length > near).then(|| away / length);
-    };
-    match shape {
-        Shape::Triangle { corners } => {
-            for (slot, corner) in corners.into_iter().enumerate() {
-                set(slot, corner);
-            }
-        }
-        Shape::Cuboid { center, half_edges } => {
-            for slot in 0..8 {
-                let mut corner = center;
-                for (axis, &edge) in half_edges.iter().enumerate() {
-                    corner = if slot & (1 << axis) == 0 {
-                        corner - edge
-                    } else {
-                        corner + edge
-                    };
-                }
-                set(slot, corner);
-            }
-        }
-        Shape::Sphere { .. } | Shape::Capsule { .. } => {}
-    }
-    out
 }
 
 /// The point of the primitive's surface that `point` of `manifold` was measured from.
@@ -314,7 +342,11 @@ fn nearest_on_segment(from: Vector3, to: Vector3, at: Vector3) -> Vector3 {
 }
 
 fn meets(at: Vector3) -> N {
-    MEETS + at.x.abs().max(at.y.abs()).max(at.z.abs()) * MEETS_SHARE
+    MEETS + largest(at) * MEETS_SHARE
+}
+
+fn largest(at: Vector3) -> N {
+    at.x.abs().max(at.y.abs()).max(at.z.abs())
 }
 
 fn middle(part: Shape) -> Vector3 {
