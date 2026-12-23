@@ -11,13 +11,15 @@ thrum check
 thrum run
 ```
 
-Without `--template` you get the `2d` template. There are four:
+Without `--template` you get the `2d` template. There are six:
 
 | Template | What it starts with |
 |---|---|
 | `thrum new starboard --template 2d` | A ship you steer left and right with the keys. |
 | `thrum new runner --template platformer` | Two tile levels, jumping, checkpoints and a level file. |
 | `thrum new crowd --template top-down` | A hero, a following crowd and a status display. |
+| `thrum new island --template 3d` | A 3D island to climb, seen from behind, with embers to gather and a beacon to light. |
+| `thrum new cloister --template first-person` | A 3D courtyard seen through the eyes, with sparks to throw at its lanterns. |
 | `thrum new arena --template multiplayer` | A game that plays alone or as a match of several players. |
 
 Each game has the same layout:

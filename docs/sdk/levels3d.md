@@ -40,12 +40,18 @@ A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh o
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
 
+A drawn piece also keeps an [orbiting camera](scenes3d.md#cameras) out of it; a box from `add_box` does not.
+
+Save a changed level while the game runs, and the pieces that changed show where they stand. The world goes
+on: what play took out stays out, and what play added stays.
+
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
 pieces too.
 
 Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
-origin. `load` replaces the level with it, so load it first and add to it after.
+origin. It is drawn in its `material` as well as solid. `load` replaces the level with it, so load it first and
+add to it after.
 
 ```rust
 use thrum::prelude::*;
@@ -55,7 +61,8 @@ const GROUND: Layer = Layer::new("ground");
 fn dunes(mut level: LevelMut3d) {
     let wave = |at: i32| Angle::turns(Num::from(at) / 16).sin();
     let heights = (0..65).map(|z| (0..65).map(move |x| wave(x) * wave(z) * 2));
-    level.load(&Terrain::from_heights(heights, 1), GROUND);
+    let sand = Terrain::from_heights(heights, 1).material(Color::hex(0xd8b47a));
+    level.load(&sand, GROUND);
 }
 ```
 

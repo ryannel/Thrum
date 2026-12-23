@@ -1,0 +1,16 @@
+[package]
+name = "template-3d"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "The 3d template of `thrum new`, built where it lies so that its own tests run"
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", features = ["play", "ui", "sound"] }
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

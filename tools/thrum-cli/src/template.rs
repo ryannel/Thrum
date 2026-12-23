@@ -8,7 +8,14 @@ use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
 type TemplateFile = (&'static str, &'static [u8]);
 
 /// The templates `thrum new --template` makes, the default first.
-pub(crate) const NAMES: [&str; 4] = ["2d", "platformer", "top-down", "multiplayer"];
+pub(crate) const NAMES: [&str; 6] = [
+    "2d",
+    "platformer",
+    "top-down",
+    "3d",
+    "first-person",
+    "multiplayer",
+];
 
 macro_rules! file {
     ($template:literal, $source:literal, $target:literal) => {
@@ -71,6 +78,47 @@ const PLATFORMER: &[TemplateFile] = &[
 const TOP_DOWN: &[TemplateFile] = &[
     file!("top-down", "lib.rs.in", "src/lib.rs"),
     file!("top-down", "rules.rs.in", "src/rules.rs"),
+];
+
+const THREE_D: &[TemplateFile] = &[
+    file!("3d", "src/lib.rs", "src/lib.rs"),
+    file!("3d", "src/rules.rs", "src/rules.rs"),
+    file!("3d", "src/screen.rs", "src/screen.rs"),
+    file!("3d", "assets/sounds/beacon.wav", "assets/sounds/beacon.wav"),
+    file!("3d", "assets/sounds/ember.wav", "assets/sounds/ember.wav"),
+    file!("3d", "assets/sounds/jump.wav", "assets/sounds/jump.wav"),
+    file!("3d", "assets/sounds/splash.wav", "assets/sounds/splash.wav"),
+];
+
+const FIRST_PERSON: &[TemplateFile] = &[
+    file!("first-person", "src/lib.rs", "src/lib.rs"),
+    file!("first-person", "src/rules.rs", "src/rules.rs"),
+    file!("first-person", "src/screen.rs", "src/screen.rs"),
+    file!(
+        "first-person",
+        "assets/sounds/bounce.wav",
+        "assets/sounds/bounce.wav"
+    ),
+    file!(
+        "first-person",
+        "assets/sounds/evening.wav",
+        "assets/sounds/evening.wav"
+    ),
+    file!(
+        "first-person",
+        "assets/sounds/jump.wav",
+        "assets/sounds/jump.wav"
+    ),
+    file!(
+        "first-person",
+        "assets/sounds/light.wav",
+        "assets/sounds/light.wav"
+    ),
+    file!(
+        "first-person",
+        "assets/sounds/throw.wav",
+        "assets/sounds/throw.wav"
+    ),
 ];
 
 const MULTIPLAYER: &[TemplateFile] = &[
@@ -141,6 +189,8 @@ pub(crate) fn create(
         let template_files = match template {
             "platformer" => PLATFORMER,
             "top-down" => TOP_DOWN,
+            "3d" => THREE_D,
+            "first-person" => FIRST_PERSON,
             "multiplayer" => MULTIPLAYER,
             _ => TWO_D,
         };

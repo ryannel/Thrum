@@ -4,6 +4,10 @@ A 3D game is a 2D game with a depth to it. Rules, players, input, interface, sou
 tool are the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at a
 `Transform3d`, and it shows a `Model` in place of a sprite.
 
+To start from something that plays, use `thrum new island --template 3d` or
+`thrum new cloister --template first-person`. [Put a 3D game together](first3d.md) makes a smaller one from
+nothing.
+
 Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
 `-z`. An angle turns to the left.
 
@@ -28,6 +32,9 @@ fn build(mut entities: Entities) {
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
 without it the entities stand over the sky.
+
+What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
+drawn and solid at once.
 
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
 works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
@@ -117,10 +124,15 @@ fn yard(scene: &mut Scene) {
 }
 
 fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
-    let ahead = walk.look.direction_xz();
-    at.position += (ahead * walk.go.y + ahead.right() * walk.go.x) * (tick.dt() * 5);
+    at.position += walk.look.walk(walk.go) * (tick.dt() * 5);
 }
 ```
+
+`look.walk(push)` is the level way that a push of the stick means to a player who looks that way.
+
+An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
+is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
+neither does a box from `level.add_box`, which nobody sees.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
@@ -159,6 +171,7 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 }
 ```
 
-A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
+A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk. The bearing is measured from
+north, which is `-z`, so a Sun at 90 or 270 lights what is ahead from the side.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
