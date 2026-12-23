@@ -23,6 +23,7 @@ mod move_seams;
 mod move_steps;
 mod move_support;
 mod move_surfaces;
+mod move_walk;
 mod narrow;
 mod oracle;
 mod order;

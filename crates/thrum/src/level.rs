@@ -28,7 +28,7 @@ pub use tiles::{Cell, GlyphSpawn, Mark, Placed, TileSpawn, Tilemap, Tileset};
 /// #[derive(Resource)] struct Gate(Option<LevelPiece>);
 /// ```
 #[derive(Data, Copy, Eq, PartialOrd, Ord)]
-pub struct LevelPiece(u64);
+pub struct LevelPiece(pub(crate) u64);
 
 #[derive(Data, Copy)]
 enum SolidPiece {

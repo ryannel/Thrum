@@ -99,6 +99,11 @@ impl ControllerRules {
             .get_mut()
             .expect("prediction paths")
             .cuts(&mut candidate.state.cuts);
+        candidate
+            .space3d
+            .get_mut()
+            .expect("prediction paths")
+            .cuts(&mut candidate.state.cuts);
         snapshot.state = candidate.state;
         if result.is_ok() {
             snapshot.emissions.record(

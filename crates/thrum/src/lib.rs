@@ -13,6 +13,7 @@ mod frame;
 mod game;
 mod input;
 mod level;
+mod level3d;
 mod library;
 mod list;
 mod number;
@@ -41,6 +42,7 @@ pub use library::__library_load_scope;
 #[doc(hidden)]
 pub use sound::output::Heard as __Heard;
 mod space;
+mod space3d;
 mod time;
 mod transform;
 
@@ -57,6 +59,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
+pub use frame::model::{Camera3d, Ground, Material, Model, SceneCamera, Sky};
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
@@ -83,6 +86,7 @@ pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
     Tileset,
 };
+pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched3d};
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
@@ -105,6 +109,9 @@ pub use sound::{
 pub use space::{
     CellSize, Collider2d, Found, Hit, Layer, Layers, Motion, Move2d, Moved2d, Near, Rect, Side,
     Space2d, SpaceLoan, Swept,
+};
+pub use space3d::{
+    Collider3d, Found3d, Hit3d, Motion3d, Move3d, Moved3d, Near3d, Space3d, Surface, Swept3d,
 };
 /// Derive a portable screen command.
 ///
@@ -271,6 +278,8 @@ pub mod prelude {
         Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics, prefabs, rules_module,
         seconds, test_id, vec2, vec3,
     };
+    pub use crate::{Bounds3d, Collider3d, Hit3d, Level3d, LevelMut3d, Space3d, Terrain};
+    pub use crate::{Camera3d, Ground, Material, Model, Sky};
     #[cfg(feature = "multiplayer")]
     pub use crate::{
         Invite, Link, Lobby, Multiplayer, Pausing, Peer, Session, SessionState, StandardLobby,

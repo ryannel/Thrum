@@ -17,6 +17,7 @@ use super::ContentField;
 /// assert_eq!(u32::decode(ContentInput::new("42")).unwrap(), 42);
 /// ```
 #[doc(hidden)]
+#[derive(Clone)]
 pub struct ContentInput<'a> {
     text: &'a str,
     path: String,
@@ -98,7 +99,7 @@ impl<'a> ContentInput<'a> {
         ron::from_str(self.text).map_err(|error| self.error("T0601", error.to_string()))
     }
 
-    pub(super) fn error(&self, code: &'static str, cause: impl Into<String>) -> Error {
+    pub(crate) fn error(&self, code: &'static str, cause: impl Into<String>) -> Error {
         let object = if self.path.is_empty() {
             String::from("record")
         } else {

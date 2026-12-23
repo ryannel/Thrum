@@ -149,7 +149,7 @@ impl ColliderIndex {
         shape.validate()?;
         let point = center(shape);
         out.clear();
-        let counts = self.visit(Bounds::shape(shape), omit, |collider| {
+        let counts = self.visit(Bounds::shape(shape), omit.as_slice(), |collider| {
             if pair(shape, collider.shape).gap == Number::ZERO {
                 out.push(neighbor(collider, point));
             }
@@ -183,23 +183,27 @@ impl ColliderIndex {
         }
         let radius_squared = radius * radius;
         let tiny_radius = radius_squared < Number::literal(f32::MIN_POSITIVE);
-        let counts = self.visit(Bounds::point(point).widen(radius), omit, |collider| {
-            let center = center(collider.shape);
-            let offset = center - point;
-            let distance_squared = offset.dot(offset);
-            // A rounded square can vanish before the distance does.
-            let within = if tiny_radius {
-                squared_gap(center, point, radius) <= Number::ZERO
-            } else {
-                distance_squared <= radius_squared
-            };
-            if within {
-                out.push(Neighbor {
-                    slot: collider.slot,
-                    distance_squared,
-                });
-            }
-        });
+        let counts = self.visit(
+            Bounds::point(point).widen(radius),
+            omit.as_slice(),
+            |collider| {
+                let center = center(collider.shape);
+                let offset = center - point;
+                let distance_squared = offset.dot(offset);
+                // A rounded square can vanish before the distance does.
+                let within = if tiny_radius {
+                    squared_gap(center, point, radius) <= Number::ZERO
+                } else {
+                    distance_squared <= radius_squared
+                };
+                if within {
+                    out.push(Neighbor {
+                        slot: collider.slot,
+                        distance_squared,
+                    });
+                }
+            },
+        );
         if out.len() > k {
             out.select_nth_unstable_by(k, |a, b| neighbor_order(*a, *b));
             out.truncate(k);
@@ -229,7 +233,7 @@ impl ColliderIndex {
         let mut hits = Hits::new(out, selection, |entry: IndexedHit<RayHit>| {
             (entry.hit.fraction, entry.slot)
         });
-        let counts = self.visit(bounds, omit, |collider| {
+        let counts = self.visit(bounds, omit.as_slice(), |collider| {
             if let Some(hit) = ray_validated(start, motion, collider.shape) {
                 hits.push(IndexedHit {
                     slot: collider.slot,
@@ -260,7 +264,7 @@ impl ColliderIndex {
         let mut hits = Hits::new(out, mode, |entry: IndexedHit<SweepHit>| {
             (entry.hit.fraction, entry.slot)
         });
-        let counts = self.visit(bounds, omit, |collider| {
+        let counts = self.visit(bounds, omit.as_slice(), |collider| {
             if let Some(hit) = sweep_validated(shape, motion, collider.shape, Vector3::ZERO, gap) {
                 hits.push(IndexedHit {
                     slot: collider.slot,
@@ -272,16 +276,84 @@ impl ColliderIndex {
         Ok(counts)
     }
 
+    /// Colliders in ascending slot order.
+    #[must_use]
+    pub fn colliders(&self) -> &[Collider] {
+        &self.colliders
+    }
+
+    /// Give every collider within a gap of the query shape, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the query shape is invalid.
+    pub fn each_near(
+        &self,
+        shape: Shape,
+        gap: Number,
+        mut found: impl FnMut(u32),
+    ) -> Result<(), QueryError> {
+        shape.validate()?;
+        self.visit(Bounds::shape(shape).widen(gap), &[], |collider| {
+            if pair(shape, collider.shape).gap <= gap {
+                found(collider.slot);
+            }
+        });
+        Ok(())
+    }
+
+    /// Give every ray hit, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the start or motion is invalid.
+    pub fn each_ray(
+        &self,
+        start: Vector3,
+        motion: Vector3,
+        mut hit: impl FnMut(u32, RayHit),
+    ) -> Result<(), QueryError> {
+        validate_ray(start, motion)?;
+        let bounds = Bounds::point(start).union(Bounds::point(start + motion));
+        self.visit(bounds, &[], |collider| {
+            if let Some(found) = ray_validated(start, motion, collider.shape) {
+                hit(collider.slot, found);
+            }
+        });
+        Ok(())
+    }
+
+    /// Give every hit of a sweep to the contact tolerance, in the index's fixed order.
+    ///
+    /// # Errors
+    /// Returns the input fault if the moving shape or motion is invalid.
+    pub fn each_sweep(
+        &self,
+        shape: Shape,
+        motion: Vector3,
+        mut hit: impl FnMut(u32, SweepHit),
+    ) -> Result<(), QueryError> {
+        let gap = SweepGap::Tolerance;
+        shape.validate()?;
+        validate_motions(shape, motion, None, gap)?;
+        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
+        self.visit(bounds, &[], |collider| {
+            if let Some(found) = sweep_validated(shape, motion, collider.shape, Vector3::ZERO, gap)
+            {
+                hit(collider.slot, found);
+            }
+        });
+        Ok(())
+    }
+
     pub(crate) fn visit(
         &self,
         bounds: Bounds,
-        omit: Option<u32>,
+        omit: &[u32],
         mut test: impl FnMut(Collider),
     ) -> QueryCounts {
         let mut pair_tests = 0;
         let boxes_examined = self.tree.visit(bounds, |position| {
             let collider = self.colliders[position];
-            if Some(collider.slot) != omit {
+            if !omit.contains(&collider.slot) {
                 pair_tests += 1;
                 test(collider);
             }

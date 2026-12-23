@@ -2,6 +2,7 @@ pub(crate) mod camera;
 pub(crate) mod input;
 pub(crate) mod light;
 pub(crate) mod look;
+pub(crate) mod model;
 pub(crate) mod pad;
 pub(crate) mod particle;
 mod pose;

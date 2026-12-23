@@ -27,6 +27,9 @@ pub struct ExtractReport {
     pub history_reused: usize,
 }
 
+/// Object-to-world columns: orientation and scale, without translation.
+pub type Basis = [[f32; 3]; 3];
+
 /// Structure-of-arrays CPU frame. The current/previous positions and visual
 /// revisions have the same index as each stable identity. Borrowing this frame
 /// prevents the extractor from overwriting it during another extraction.
@@ -40,6 +43,7 @@ pub struct RenderColumns {
     previous: Vec<[f32; 3]>,
     visuals: Vec<u64>,
     history_valid: Vec<bool>,
+    basis: Vec<Option<Basis>>,
     index: Vec<Option<(u64, usize)>>,
 }
 
@@ -55,6 +59,7 @@ impl RenderColumns {
             previous: Vec::with_capacity(visual_capacity),
             visuals: Vec::with_capacity(visual_capacity),
             history_valid: Vec::with_capacity(visual_capacity),
+            basis: Vec::with_capacity(visual_capacity),
             index: vec![None; slot_capacity],
         }
     }
@@ -69,6 +74,7 @@ impl RenderColumns {
         self.previous.clear();
         self.visuals.clear();
         self.history_valid.clear();
+        self.basis.clear();
         self.index.fill(None);
     }
 
@@ -82,6 +88,7 @@ impl RenderColumns {
         self.previous.clone_from(&previous.previous);
         self.visuals.clone_from(&previous.visuals);
         self.history_valid.clone_from(&previous.history_valid);
+        self.basis.clone_from(&previous.basis);
         self.index.clone_from(&previous.index);
     }
 
@@ -144,6 +151,11 @@ impl RenderColumns {
     /// Visual source revisions aligned with the positions.
     pub fn visuals(&self) -> &[u64] {
         &self.visuals
+    }
+
+    /// Orientation and scale of each row that set one.
+    pub fn basis(&self) -> &[Option<Basis>] {
+        &self.basis
     }
 
     /// Validity of each previous-position sample.
@@ -300,6 +312,23 @@ pub struct RenderSink<'a> {
 }
 
 impl RenderSink<'_> {
+    /// Push a row that also sets its orientation and scale.
+    pub fn push_placed(
+        &mut self,
+        slot: u32,
+        generation: u64,
+        id: u128,
+        position: [f64; 3],
+        basis: Basis,
+        visual: u64,
+    ) -> bool {
+        let pushed = self.push(slot, generation, id, position, visual);
+        if pushed && let Some(last) = self.staging.basis.last_mut() {
+            *last = Some(basis);
+        }
+        pushed
+    }
+
     /// Append one visible entity. Returns whether it was retained.
     #[expect(
         clippy::cast_possible_truncation,
@@ -369,6 +398,7 @@ impl RenderSink<'_> {
         self.staging.previous.push(previous);
         self.staging.visuals.push(visual);
         self.staging.history_valid.push(prior.is_some());
+        self.staging.basis.push(None);
         self.report.accepted += 1;
         self.report.history_reused += usize::from(prior.is_some());
         true
@@ -447,6 +477,7 @@ impl RenderPatchSink<'_> {
         self.frame.previous.push(current);
         self.frame.visuals.push(visual);
         self.frame.history_valid.push(false);
+        self.frame.basis.push(None);
         true
     }
 
@@ -472,6 +503,7 @@ impl RenderPatchSink<'_> {
         self.frame.previous.swap_remove(row);
         self.frame.visuals.swap_remove(row);
         self.frame.history_valid.swap_remove(row);
+        self.frame.basis.swap_remove(row);
         if let Some(&moved_slot) = self.frame.slots.get(row) {
             let moved_index = usize::try_from(moved_slot).expect("retained slot fits usize");
             if let Some((generation, _)) = self.frame.index[moved_index] {

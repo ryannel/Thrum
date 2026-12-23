@@ -606,6 +606,9 @@ pub(crate) struct State {
     pub(crate) space_cell: Option<crate::CellSize>,
     pub(crate) level: Arc<crate::level::Recipe>,
     pub(crate) level_built: crate::level::Derived,
+    /// The scene's rules read colliders in space or edit a 3D level.
+    pub(crate) space3d: bool,
+    pub(crate) level3d: crate::level3d::Held,
     pub(crate) scene_entered: u64,
     // The scene entry count scopes offer identities and presentation state.
     // Several entries can happen at the same game tick.
@@ -643,6 +646,8 @@ impl Clone for State {
         self.space_cell = source.space_cell;
         self.level.clone_from(&source.level);
         self.level_built.clone_from(&source.level_built);
+        self.space3d = source.space3d;
+        self.level3d.clone_from(&source.level3d);
         self.scene_entered = source.scene_entered;
         self.scene_entry = source.scene_entry;
         self.entry_counts = source.entry_counts;
@@ -837,6 +842,9 @@ impl StateEncode for State {
         if self.level.used() {
             self.level.encode(&mut DataWriter::new(digest));
         }
+        if self.level3d.recipe.used() {
+            self.level3d.recipe.encode(&mut DataWriter::new(digest));
+        }
         self.roster.write(&mut DataWriter::new(digest));
         self.input.encode(digest);
         // Preserve the retained encoding for arrivals in seat order, at most one per seat.
@@ -882,8 +890,10 @@ pub(crate) struct Candidate {
     pub(crate) attempt: u64,
     pub(crate) state: State,
     pub(crate) space: Mutex<crate::space::SpaceRows>,
+    pub(crate) space3d: Mutex<crate::space3d::SpaceRows>,
     pub(crate) path_writes: Arc<crate::space::path::Writes>,
     pub(crate) level_cache: crate::level::Cache,
+    pub(crate) level3d_cache: crate::level3d::Cache,
     pub(crate) content: Arc<crate::content::Catalog>,
     pub(crate) tiles: Arc<crate::Tileset>,
     pub(crate) level_limit: usize,
@@ -934,6 +944,19 @@ pub(crate) struct Candidate {
 impl Candidate {
     pub(crate) fn end_motion(&mut self) {
         self.space.get_mut().expect("motion scratch").end_motion();
+        self.space3d.get_mut().expect("motion scratch").end_motion();
+    }
+
+    /// Whether this tick keeps the paths transforms take: for a space that asks after them, or
+    /// for a picture that must not draw across a cut.
+    pub(crate) const fn tracks_paths(&self) -> bool {
+        self.state.space_cell.is_some() || self.state.space3d || self.state.presentation
+    }
+
+    /// Forget the built levels of ticks the game can no longer go back to.
+    pub(crate) fn discard_levels_before(&mut self, oldest: u64) {
+        self.level_cache.discard_before(oldest);
+        self.level3d_cache.discard_before(oldest);
     }
 
     fn recycle_edits(&mut self) {
@@ -1095,6 +1118,21 @@ impl TickGame for Authority {
                 );
             }
         }
+        if candidate.state.space3d && !candidate.spawned_entities.is_empty() {
+            let mut space = candidate.space3d.lock().expect("space births");
+            for &entity in &candidate.spawned_entities {
+                let handle = world
+                    .handle(entity.stable())
+                    .expect("new life in tentative world");
+                space.newborn(
+                    world,
+                    self.program.spatial_bindings(),
+                    entity,
+                    handle,
+                    &candidate.state.tree,
+                );
+            }
+        }
         candidate.retired_entities.clear();
         candidate.spawned_entities.clear();
         candidate.recycle_edits();
@@ -1131,11 +1169,14 @@ impl TickGame for Authority {
     fn apply(&mut self, _: &WorldRead<'_>, _: u64, candidate: &Candidate) {
         self.state.clone_from(&candidate.state);
         let mut space = candidate.space.lock().expect("motion scratch");
+        let mut space3d = candidate.space3d.lock().expect("motion scratch");
         if self.state.presentation {
             self.state.cuts.clear();
             space.cuts(&mut self.state.cuts);
+            space3d.cuts(&mut self.state.cuts);
         }
         space.end_motion();
+        space3d.end_motion();
     }
 }
 

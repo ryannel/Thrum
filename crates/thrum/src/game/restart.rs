@@ -20,6 +20,9 @@ pub(crate) struct EntryCounts {
     piece: u64,
     scene: u64,
     stays: SeatCounts,
+    /// Pieces of 3D levels. A record made before there were any holds none.
+    #[serde(default)]
+    piece3d: u64,
 }
 
 impl EntryCounts {
@@ -29,18 +32,23 @@ impl EntryCounts {
             piece: state.level.identity_count(),
             scene: state.scene_entry,
             stays: state.roster.identity_counts(),
+            piece3d: state.level3d.recipe.identity_count(),
         }
     }
 
-    pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>) {
+    pub(crate) fn write_image(self, writer: &mut crate::data::DataWriter<'_, '_>, space3d: bool) {
         self.entity.write(writer);
         self.piece.write(writer);
         self.scene.write(writer);
         self.stays.write(writer);
+        if space3d {
+            self.piece3d.write(writer);
+        }
     }
 
     pub(crate) fn read_image(
         reader: &mut StateReader<'_>,
+        space3d: bool,
     ) -> std::result::Result<Self, thrum_core::profile::StateDecodeError> {
         use crate::runtime::image::read_data;
         Ok(Self {
@@ -48,6 +56,7 @@ impl EntryCounts {
             piece: read_data(reader)?,
             scene: read_data(reader)?,
             stays: read_data(reader)?,
+            piece3d: if space3d { read_data(reader)? } else { 0 },
         })
     }
 
@@ -57,6 +66,7 @@ impl EntryCounts {
         state.scene_entry = self.scene.saturating_sub(1);
         state.next_entity = self.entity;
         Arc::make_mut(&mut state.level).restore_identity_count(self.piece);
+        Arc::make_mut(&mut state.level3d.recipe).restore_identity_count(self.piece3d);
         state.roster = crate::player::Roster::restarting(self.stays);
     }
 }

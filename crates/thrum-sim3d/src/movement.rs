@@ -11,7 +11,7 @@ mod slide;
 
 use path::Path;
 use scene::Scene;
-use slide::{clip, slide, try_snap};
+use slide::{Planes, clip, slide, try_snap};
 
 /// Maximum length of a requested kinematic motion, in world units.
 pub const MAX_MOVE_MOTION: i32 = MAX_HALF_GAP_MOTION;
@@ -30,8 +30,8 @@ pub const MAX_MOVE_LEGS: usize = 12;
 pub struct MoveIndex<'a> {
     /// Index of one layer.
     pub index: &'a ColliderIndex,
-    /// Slot excluded from this index only.
-    pub omit: Option<u32>,
+    /// Slots excluded from this index only, such as the mover's own parts.
+    pub omit: &'a [u32],
 }
 
 /// Fixed and indexed collision to meet during a move.
@@ -50,9 +50,11 @@ pub struct MoveSettings {
     pub up: Vector3,
     /// Cosine of the steepest walkable slope, from zero through one.
     pub slope_limit: Number,
-    /// Maximum stair rise. Zero disables climbing.
+    /// Maximum stair rise. Zero disables climbing. Within it a rounded mover also stands on the
+    /// rim of a walkable face, however steep the contact, so it rolls over a stair's edge.
     pub step_height: Number,
-    /// Maximum downward floor search. Zero disables snapping.
+    /// Maximum downward floor search. Zero disables snapping. With it, a mover that begins on a
+    /// floor and does not rise spends no motion pressing into that floor: the snap holds it there.
     pub snap_distance: Number,
 }
 
@@ -159,12 +161,20 @@ pub struct MoveResult {
     /// Narrow-phase calls, including discarded trials.
     pub pair_tests: usize,
     path: Path,
+    planes: Planes,
+    settings: MoveSettings,
 }
 
 impl MoveResult {
     /// Accepted path, including a rest if time remains.
     pub fn legs(&self) -> &[MoveLeg] {
         self.path.legs()
+    }
+
+    /// Remove what the move's contacts stopped from a velocity. A floor stops a fall and never
+    /// lifts, so a walker that reaches the top of a slope does not leave it.
+    pub fn slide(&self, velocity: Vector3) -> Vector3 {
+        self.planes.stop(velocity, self.settings)
     }
 
     /// Contacts in time order, with fixed and index identities breaking initial ties.
@@ -239,6 +249,15 @@ pub fn move_shape(
     let scene = Scene::new(sources, settings, mover);
     let start = mover.reference();
     let grounded = scene.resting(start).floor.is_some();
+    let held = grounded
+        && settings.snap_distance > Number::ZERO
+        && motion.dot(settings.up) <= Number::ZERO
+        && velocity.dot(settings.up) <= Number::ZERO;
+    let motion = if held {
+        settings.horizontal(motion)
+    } else {
+        motion
+    };
     let mut path = Path::new(start);
     scene.initial_contacts(&mut path, motion);
     let mut step = None;
@@ -269,5 +288,7 @@ pub fn move_shape(
         resting,
         pair_tests: scene.pair_tests(),
         path,
+        planes,
+        settings,
     })
 }

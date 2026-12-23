@@ -42,6 +42,9 @@ pub use vector::Vector3;
 
 use thrum_core::profile::Number;
 
+#[doc(hidden)]
+pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");
+
 fn n(value: i32) -> Number {
     Number::from_i32(value)
 }

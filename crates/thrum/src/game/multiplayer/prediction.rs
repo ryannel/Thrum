@@ -137,6 +137,7 @@ impl PredictedController<MatchWorld> for Controller {
             pause: confirmed.pause.clone(),
             level: Arc::clone(&confirmed.level),
             level_built: confirmed.level_built.clone(),
+            level3d: confirmed.level3d.clone(),
             seed: confirmed.seed,
             input: confirmed.input.controller(occupant.player),
             presentation: true,
@@ -214,6 +215,7 @@ impl PredictedController<MatchWorld> for Controller {
                 || first.resources == second.resources)
             && a.input.controller_matches(&b.input, first.player.seat())
             && (Arc::ptr_eq(&a.level, &b.level) || a.level.same_recipe(&b.level))
+            && a.level3d.same(&b.level3d)
     }
 }
 

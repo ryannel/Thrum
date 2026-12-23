@@ -80,6 +80,22 @@ impl SyntheticScene {
                 instance.set_generation(source_generation);
                 changed_slots.push(u32::try_from(index).expect("bounded scene slot fits u32"));
             }
+            if let Some(basis) = frame.basis()[row] {
+                let matrix = glam::Mat3::from_cols_array_2d(&basis);
+                let turned = (0..3).any(|axis| instance.current[axis][..3] != basis[axis]);
+                if turned {
+                    let normal = matrix.inverse().transpose().to_cols_array_2d();
+                    for axis in 0..3 {
+                        instance.current[axis][..3].copy_from_slice(&basis[axis]);
+                        instance.previous[axis][..3].copy_from_slice(&basis[axis]);
+                        instance.normal[axis][..3].copy_from_slice(&normal[axis]);
+                    }
+                    let slot = u32::try_from(index).expect("bounded scene slot fits u32");
+                    if changed_slots.last() != Some(&slot) {
+                        changed_slots.push(slot);
+                    }
+                }
+            }
             report.moving += usize::from((world_current[0] - previous[0]).abs() > 1e-6);
         }
         changed_slots.sort_unstable();

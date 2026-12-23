@@ -123,6 +123,54 @@ impl Shape {
         }
     }
 
+    /// Distance down from the reference point to the lowest point of the shape.
+    pub(crate) fn foot(self, up: Vector3) -> Number {
+        match self {
+            Self::Sphere { radius, .. } => radius,
+            Self::Capsule {
+                ends: [a, b],
+                radius,
+            } => radius + (a - b).dot(up).max(Number::ZERO),
+            Self::Cuboid { half_edges, .. } => half_edges
+                .into_iter()
+                .fold(Number::ZERO, |reach, edge| reach + edge.dot(up).abs()),
+            Self::Triangle { corners } => {
+                corners.into_iter().fold(Number::ZERO, |reach, corner| {
+                    reach.max((corners[0] - corner).dot(up))
+                })
+            }
+        }
+    }
+
+    /// Outward normals of the flat faces that meet at a point on the surface. A triangle has two
+    /// sides, so it gives both. A rounded shape has no flat face.
+    pub(crate) fn rim_faces(self, point: Vector3) -> [Option<Vector3>; 6] {
+        let mut faces = [None; 6];
+        match self {
+            Self::Sphere { .. } | Self::Capsule { .. } => {}
+            Self::Triangle { corners: [a, b, c] } => {
+                let normal = (b - a).cross(c - a).unit();
+                faces[0] = normal;
+                faces[1] = normal.map(|normal| -normal);
+            }
+            Self::Cuboid { center, half_edges } => {
+                let near = Number::ONE / n(256);
+                for (axis, edge) in half_edges.into_iter().enumerate() {
+                    let Some(normal) = edge.unit() else { continue };
+                    let along = (point - center).dot(normal);
+                    if along.abs() >= edge.length() - near {
+                        faces[axis] = Some(if along < Number::ZERO {
+                            -normal
+                        } else {
+                            normal
+                        });
+                    }
+                }
+            }
+        }
+        faces
+    }
+
     pub(crate) fn validate(self) -> Result<(), QueryError> {
         let radius = self.radius();
         if !radius.is_finite() {

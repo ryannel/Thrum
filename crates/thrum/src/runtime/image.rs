@@ -147,7 +147,7 @@ impl super::State {
         self.seed.encode(sink);
         self.entry_counts.is_some().encode(sink);
         if let Some(counts) = self.entry_counts {
-            counts.write_image(&mut DataWriter::new(sink));
+            counts.write_image(&mut DataWriter::new(sink), self.space3d);
         }
         (self.random_runs.len() as u64).encode(sink);
         for &(_, count) in &self.random_runs {
@@ -156,6 +156,9 @@ impl super::State {
         self.resources.write_image(sink);
         self.tree.encode(sink);
         self.level.encode(&mut DataWriter::new(sink));
+        if self.space3d {
+            self.level3d.recipe.write_image(&mut DataWriter::new(sink));
+        }
         self.roster.write(&mut DataWriter::new(sink));
         self.input.write_image(sink);
         write_list(sink, &self.entry_characters);
@@ -211,6 +214,7 @@ impl super::State {
         let (layout, space_cell, away) = program
             .image_scene_layout(scene, &unseeded.resources)
             .ok_or(invalid)?;
+        let (space3d, floor) = program.space3d(scene);
         let names = &program.names().0;
         let scene_label = program.scene_label(scene);
         let scene_value = Some(SceneValue((names[scene].image)(
@@ -235,7 +239,9 @@ impl super::State {
         let next_entity = u128::decode(reader)?;
         let seed = u64::decode(reader)?;
         let entry_counts = if bool::decode(reader)? {
-            Some(crate::game::restart::EntryCounts::read_image(reader)?)
+            Some(crate::game::restart::EntryCounts::read_image(
+                reader, space3d,
+            )?)
         } else {
             None
         };
@@ -256,6 +262,12 @@ impl super::State {
             &program.content,
         )?);
         let level_built = level.rebuild(tiles, &program.content)?;
+        let level3d = if space3d {
+            crate::level3d::Recipe::read_image(reader, limit)?
+        } else {
+            crate::level3d::Recipe::default()
+        };
+        let level3d = level3d.hold(floor)?;
         let roster: crate::player::Roster = read_data(reader)?;
         if !roster.validate_image() {
             return Err(invalid);
@@ -300,6 +312,8 @@ impl super::State {
             space_cell,
             level,
             level_built,
+            space3d,
+            level3d,
             scene_entered,
             scene_entry,
             phase,

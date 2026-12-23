@@ -137,7 +137,7 @@ fn append_walls(output: &mut String) {
             v(4, 3, 2),
             &[MoveIndex {
                 index: &indexed,
-                omit: None,
+                omit: &[],
             }][..],
         ),
     ] {
@@ -158,7 +158,7 @@ fn append_walls(output: &mut String) {
         fixed: None,
         indexes: &[MoveIndex {
             index: &indexed,
-            omit: None,
+            omit: &[],
         }],
     };
     row(

@@ -230,7 +230,7 @@ macro_rules! functions {
                 let name = type_name::<F>();
                 let stream = list.0.random_parameter().map_or(0, |_| stream(name));
                 let loan_types = list.0.loan_types();
-                let writes_paths = list.0.writes_transform2d();
+                let writes_paths = list.0.writes_transforms();
                 let mut loans = Loans::new(&list.0);
                 let mut state: ($($parameter::State,)*) = Default::default();
                 Invocation {
@@ -270,7 +270,7 @@ macro_rules! functions {
                             context.bindings.prepare_loans(world, &loan_types, &mut loans);
                         }
                         let read = ReadContext { loans: Some(&loans), ..read };
-                        let tracks_paths = writes_paths && (read.candidate.state.space_cell.is_some() || read.candidate.state.presentation);
+                        let tracks_paths = writes_paths && read.candidate.tracks_paths();
                         let output = catch_unwind(AssertUnwindSafe(|| {
                             let mut call = || {
                                 $(let $value = $parameter::item(&mut state.$index, &read);)*

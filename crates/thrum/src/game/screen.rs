@@ -10,6 +10,9 @@ use crate::frame::ui::{Interface, TestActivation, TestTarget};
 pub(super) struct SceneView {
     pub(super) shader: Option<crate::ShaderAsset>,
     pub(super) camera: crate::Camera2d,
+    pub(super) camera3d: Option<crate::Camera3d>,
+    pub(super) sky: crate::Sky,
+    pub(super) ground: Option<crate::Ground>,
     pub(super) music: Option<crate::MusicAsset>,
     pub(super) background: crate::Color,
     pub(super) context: crate::InputContext,
@@ -351,6 +354,10 @@ impl TestGame {
             }
             screen.set_value(camera);
             screen.set_value(view.lighting.unwrap_or_default());
+            if let Some(camera) = view.camera3d {
+                screen.set_value(camera);
+                screen.set_value(view.sky);
+            }
             screen.looks.get_mut().particles = None;
             // A shader's values are this screen's, and a scene entered again starts at zero.
             if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {

@@ -24,7 +24,8 @@ pub(super) struct Scene<'a> {
 #[derive(Clone, Copy)]
 pub(super) struct Hit {
     pub(super) target: MoveTarget,
-    pub(super) hit: SweepHit,
+    pub(super) struck: Shape,
+    pub(super) sweep: SweepHit,
 }
 
 impl Scene<'_> {
@@ -93,16 +94,49 @@ impl Scene<'_> {
         }
     }
 
+    /// The class of a surface as support. A contact too steep to walk on is still a floor on the
+    /// rim of a walkable face no higher above the mover's foot than a stair.
+    pub(super) fn support(
+        &self,
+        position: Vector3,
+        struck: Shape,
+        normal: Vector3,
+        point: impl FnOnce() -> Vector3,
+    ) -> Surface {
+        let class = self.settings.classify(normal);
+        let settings = self.settings;
+        if class != Surface::Wall
+            || settings.step_height == Number::ZERO
+            || normal.dot(settings.up) <= Number::ONE / n(1 << 10)
+        {
+            return class;
+        }
+        let point = point();
+        let mover = self.shape(position);
+        let rise = (point - mover.reference()).dot(settings.up) + mover.foot(settings.up);
+        let on_rim = |face: Vector3| self.settings.classify(face) == Surface::Floor;
+        if rise <= settings.step_height && struck.rim_faces(point).into_iter().flatten().any(on_rim)
+        {
+            Surface::Floor
+        } else {
+            Surface::Wall
+        }
+    }
+
     pub(super) fn resting(&self, position: Vector3) -> MoveResting {
         let mut best = [None; 3];
         self.near(position, skin(), |target, shape, pair| {
-            let class = self.settings.classify(pair.normal);
+            let point = || pair.surface(self.shape(position), shape);
+            let class = self.support(position, shape, pair.normal, point);
             let slot = &mut best[class as usize];
             if slot.is_none_or(|(gap, surface): (Number, MoveSurface)| {
                 order((pair.gap, target), (gap, surface.target)).is_lt()
             }) {
-                let point = pair.surface(self.shape(position), shape);
-                *slot = Some((pair.gap, self.surface(target, pair.normal, point)));
+                let surface = MoveSurface {
+                    class,
+                    ..self.surface(target, pair.normal, point())
+                };
+                *slot = Some((pair.gap, surface));
             }
         });
         MoveResting {
@@ -156,7 +190,8 @@ impl Scene<'_> {
             }
             first = Some(Hit {
                 target,
-                hit: SweepHit {
+                struck: shape,
+                sweep: SweepHit {
                     fraction: Number::ZERO,
                     normal: pair.normal,
                     point: pair.surface(mover, shape),
@@ -189,10 +224,14 @@ impl Scene<'_> {
                 && (hit.fraction > Number::ZERO
                     || (hit.depth == Number::ZERO && inward(motion, hit.normal)))
                 && first.is_none_or(|best| {
-                    order((hit.fraction, target), (best.hit.fraction, best.target)).is_lt()
+                    order((hit.fraction, target), (best.sweep.fraction, best.target)).is_lt()
                 })
             {
-                first = Some(Hit { target, hit });
+                first = Some(Hit {
+                    target,
+                    struck: shape,
+                    sweep: hit,
+                });
             }
         });
         first
@@ -266,7 +305,7 @@ impl Scene<'_> {
             let offset = self.domain_motion(position, normal * (ride() - gap));
             let fraction = self
                 .cast(position, offset, Some(target))
-                .map_or(Number::ONE, |hit| hit.hit.fraction);
+                .map_or(Number::ONE, |hit| hit.sweep.fraction);
             position = self.safe_end(position, offset * fraction);
         }
         position

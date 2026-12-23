@@ -26,7 +26,7 @@ fn overflowing_initial_contacts_keep_the_first_identities_and_a_full_rest() {
     let others = index(&[shape; MAX_MOVE_CONTACTS + 4]);
     let indexes = [MoveIndex {
         index: &others,
-        omit: None,
+        omit: &[],
     }];
     let scene = MoveScene {
         fixed: Some((&level, 1)),

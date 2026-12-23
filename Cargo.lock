@@ -3833,6 +3833,7 @@ name = "thrum-engine"
 version = "0.1.0"
 dependencies = [
  "getrandom 0.4.3",
+ "glam",
  "image",
  "js-sys",
  "miniz_oxide 0.9.1",
@@ -3856,6 +3857,7 @@ dependencies = [
  "thrum-network",
  "thrum-render",
  "thrum-sim2d",
+ "thrum-sim3d",
  "thrum-test-support",
  "thrum-transport",
  "thrum-ui",
@@ -4055,6 +4057,7 @@ dependencies = [
 name = "thrum-sim3d"
 version = "0.1.0"
 dependencies = [
+ "thrum-build-id",
  "thrum-core",
 ]
 

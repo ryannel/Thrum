@@ -541,7 +541,7 @@ fn write_component<'a, T: Component>(
     if pending.is_none() {
         *pending = read_optional(column, row).copied();
     }
-    if TypeId::of::<T>() == TypeId::of::<Transform2d>()
+    if crate::space::path::tracks::<T>()
         && let Some(value) = pending.as_ref()
     {
         crate::space::path::lend(value, entity);
@@ -619,9 +619,7 @@ fn journal_component<T: Component, R>(
     project: impl Fn(&mut R) -> &mut Option<T>,
     context: &mut Context<'_, '_>,
 ) -> Result {
-    if TypeId::of::<T>() == TypeId::of::<Transform2d>()
-        && (context.candidate.state.space_cell.is_some() || context.candidate.state.presentation)
-    {
+    if crate::space::path::tracks::<T>() && context.candidate.tracks_paths() {
         for row in rows.iter_mut() {
             if let Some(value) = project(&mut row.data).as_ref() {
                 crate::space::path::submit(value, row.entity, context.candidate);

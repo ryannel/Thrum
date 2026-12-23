@@ -100,6 +100,9 @@ pub(crate) struct Definition {
     pub(crate) deals: Vec<crate::__derive::Deal>,
     pub(crate) shader: Option<ShaderAsset>,
     pub(crate) camera: Option<crate::Camera2d>,
+    pub(crate) camera3d: Option<crate::Camera3d>,
+    pub(crate) sky: Option<crate::Sky>,
+    pub(crate) ground: Option<crate::Ground>,
     pub(crate) music: Option<crate::MusicAsset>,
     pub(crate) background: Option<crate::Color>,
     pub(crate) lighting: Option<crate::Lighting2d>,
@@ -335,14 +338,45 @@ impl<S: SceneType> Scene<S> {
         self.definition.shader = Some(shader);
     }
 
-    /// Choose the 2D camera this scene starts with.
+    /// Choose the camera this scene starts with. A `Camera2d` makes it a 2D scene and a
+    /// `Camera3d` a 3D one.
     ///
     /// ```
     /// let mut scene = thrum::Scene::<()>::default();
     /// scene.camera(thrum::Camera2d::fit_height(14.0));
+    /// let mut valley = thrum::Scene::<()>::default();
+    /// valley.camera(thrum::Camera3d::following_my_character());
     /// ```
-    pub fn camera(&mut self, camera: crate::Camera2d) {
-        self.definition.camera = Some(camera);
+    pub fn camera(&mut self, camera: impl Into<crate::SceneCamera>) {
+        match camera.into().0 {
+            crate::frame::model::SceneCameraKind::Flat(camera) => {
+                self.definition.camera = Some(camera);
+            }
+            crate::frame::model::SceneCameraKind::Deep(camera) => {
+                self.definition.camera3d = Some(camera);
+            }
+        }
+    }
+
+    /// Choose the Sun and air this 3D scene starts with.
+    ///
+    /// ```
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
+    /// ```
+    pub fn sky(&mut self, sky: crate::Sky) {
+        self.definition.sky = Some(sky);
+    }
+
+    /// Lay the ground a 3D scene stands on.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut scene = thrum::Scene::<()>::default();
+    /// scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+    /// ```
+    pub fn ground(&mut self, ground: crate::Ground) {
+        self.definition.ground = Some(ground);
     }
 
     /// Choose the music this scene starts: on entry the screen's `Screen<Music>` says it.

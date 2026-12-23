@@ -62,6 +62,9 @@ pub(crate) struct Program {
 
 struct ScenePlan {
     space_cell: Option<crate::CellSize>,
+    /// A rule reads colliders in space or edits a 3D level.
+    space3d: bool,
+    floor: crate::level3d::Floor,
     tiles: Arc<crate::Tileset>,
     level_limit: usize,
     label: &'static str,
@@ -237,6 +240,7 @@ impl Program {
                     if signature.reads_space() {
                         scenes[scene].space_cell.get_or_insert_default();
                     }
+                    scenes[scene].space3d |= signature.uses_space3d();
                     for (column, _) in signature.columns() {
                         if !columns.iter().any(|known| known.key == column.key) {
                             columns.push(column);
@@ -512,6 +516,8 @@ impl Program {
             )?;
             scenes.push(ScenePlan {
                 space_cell,
+                space3d: false,
+                floor: crate::level3d::Floor(definition.ground.and_then(|ground| ground.layer)),
                 tiles: definition.tiles,
                 level_limit,
                 label: definition.label,
@@ -550,6 +556,7 @@ impl Program {
                 if signature.reads_space() {
                     scene.space_cell.get_or_insert_default();
                 }
+                scene.space3d |= signature.uses_space3d();
                 for (column, _) in signature.columns() {
                     if !columns.iter().any(|known| known.key == column.key) {
                         columns.push(column);
@@ -584,6 +591,9 @@ impl Program {
         }
         if scenes.iter().any(|scene| scene.space_cell.is_some()) {
             add(Column::of::<crate::Collider2d>());
+        }
+        if scenes.iter().any(|scene| scene.space3d) {
+            add(Column::of::<crate::Collider3d>());
         }
         if !prefabs.is_empty() {
             add(Column::of::<Origin>());
@@ -843,6 +853,11 @@ impl Program {
             layout.install(resource.as_ref(), true);
         }
         Some((layout, plan.space_cell, plan.away))
+    }
+
+    /// Whether a scene's rules use 3D space, and the layer its own ground is solid on.
+    pub(crate) fn space3d(&self, scene: usize) -> (bool, crate::level3d::Floor) {
+        (self.scenes[scene].space3d, self.scenes[scene].floor)
     }
 
     pub(crate) fn level(&self, scene: usize) -> (&Arc<crate::Tileset>, usize) {
@@ -1332,6 +1347,11 @@ impl Program {
                     Arc::make_mut(&mut candidate.state.level).leave();
                     candidate.state.level_built = crate::level::Derived::default();
                 }
+                candidate.level3d_cache.enter(
+                    call.tick,
+                    &mut candidate.state,
+                    self.space3d(*index),
+                )?;
                 let (tiles, limit) = self.level(*index);
                 candidate.tiles.clone_from(tiles);
                 candidate.level_limit = limit;
@@ -1780,7 +1800,8 @@ impl Program {
                     .map(|player| crate::PlayerJoined { player }),
             );
         }
-        if has_roster_edits || call.candidate.state.space_cell.is_some() {
+        let space3d = call.candidate.state.space3d;
+        if has_roster_edits || space3d || call.candidate.state.space_cell.is_some() {
             let world = call.world.read();
             collect_entities(
                 &world,
@@ -1798,6 +1819,20 @@ impl Program {
                         &call.candidate.entities,
                         &call.candidate.state.tree,
                         &call.candidate.state.level_built.0,
+                    );
+            }
+            if space3d {
+                let candidate = &mut *call.candidate;
+                candidate
+                    .space3d
+                    .get_mut()
+                    .expect("tick start space")
+                    .begin(
+                        &world,
+                        &call.slot.bindings,
+                        &candidate.entities,
+                        &candidate.state.tree,
+                        candidate.state.level3d.clone(),
                     );
             }
         }
