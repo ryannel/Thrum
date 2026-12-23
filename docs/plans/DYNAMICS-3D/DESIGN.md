@@ -169,30 +169,32 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   primitive identities, with no `usize`). Each entry holds up to four
   points from `thrum-sim3d`'s additive local-frame manifold routine (`Sphere`, `Capsule` and
   `Cuboid` against each other and against `Triangle` and `FixedPrimitive`), matched from tick to
-  tick by deterministic `u32` feature identities, with the cached normal and tangent impulses that
+  tick by deterministic `u32` feature identities, then by the nearest kept point, because two equal
+  faces swap features from tick to tick. With them go the cached normal and tangent impulses that
   warm-start the next solve and the tick's solved normal impulse (read per struck part by WP12).
-  Across coplanar or adjacent mesh and heightfield triangles, internal edge normals are clamped so
-  a sliding or rolling body crosses cell and triangle seams without a spurious kick. The collider
-  index stays derived.
-- **[Sleeping islands](../GLOSSARY.md#sleeping-island).** Dynamic bodies joined by touching
-  non-sensor contacts or intact joints (WP8) form islands partitioned in canonical `StableId`
-  order; static bodies, kinematic bodies, `FixedLevel` pieces and sensors never bridge islands, so
-  two stacks standing apart on the same floor are two islands. Islands are independent, so they are
-  the unit of sleep and the unit a parallel recipe may split by. Each dynamic body carries
-  `sleeping: bool` and `sleep_time: Number` in world state (`StateEncode`/`StateDecode`), advancing
-  `sleep_time` by `tick` while linear speed is at most `linear_sleep_threshold` (default `0.05 m/s`)
-  and angular speed is at most `angular_sleep_threshold` (default `0.05 rad/s`), and resetting
-  `sleep_time` to zero whenever either threshold is exceeded. An island enters sleep whole only once
-  every dynamic body in it has `sleep_time >= sleep_delay` (default `0.5 s`), so a stack must settle
-  awake before sleeping. A sleeping body keeps its placed shapes in the tick-start `ColliderIndex`,
-  retains its `Contacts` and `Joints` warm-start entries in world state without running narrow-phase
-  manifold updates or constraint rows, integrates zero velocity and emits no `Begin`, `Pressed` or
-  `End` while asleep. A sleeping island wakes whole in the same tick (`sleeping = false` and
-  `sleep_time = 0` on every member, preserving retained warm-start impulses) on a touch or sensor
-  overlap from an awake dynamic or moving kinematic body, when a rule mutates a member's pose,
-  velocities, forces, impulses, mass or surface properties or calls `wake` (never on a read or a
-  bare mutable borrow), or when a static body, kinematic body, `FixedLevel` piece or joint that
-  supported or constrained any member moves, changes material or is removed. Any parallel or
+  Where surfaces meet, a surface may push a body only along a direction that points into none of
+  them, so a sliding or rolling body crosses the joins between mesh triangles, heightfield cells,
+  and level, static and kinematic boxes without a spurious kick. Boxes count as one floor across a
+  crack or lip of up to 4 mm. The collider index stays derived.
+- **[Sleeping islands](../GLOSSARY.md#sleeping-island).** Dynamic bodies joined by non-sensor
+  contacts, touching or about to, or by intact joints (WP8) form islands partitioned in canonical
+  `StableId` order; static bodies, kinematic bodies, `FixedLevel` pieces and sensors never bridge
+  islands, so two stacks standing apart on the same floor are two islands. Islands are independent,
+  so they are the unit of sleep and the unit a parallel recipe may split by. An awake dynamic body
+  is still while its furthest point keeps to within `sleep_speed * sleep_delay` (defaults `0.05 m/s`
+  and `0.5 s`) of where it was; world state holds that place and the seconds since. Distance is
+  judged rather than speed, so a crate that rocks by a hair on rough ground still rests. An island
+  sleeps whole once every body in it has been still for `sleep_delay`. A sleeping body keeps its
+  placed shapes in the tick-start `ColliderIndex`, retains its `Contacts` and `Joints` warm-start
+  entries in world state without running narrow-phase manifold updates or constraint rows, has zero
+  velocity and emits no `Begin`, `Pressed` or `End` while asleep. A sleeping island wakes whole in
+  the same tick, with its warm-start impulses, on a touch from an awake dynamic or moving kinematic
+  body; when a rule changes a member's pose, velocities or settings, pushes it with anything but
+  zero, puts another body in its place or calls `wake` (never on a read or a bare mutable borrow);
+  when gravity or the level's friction, bounce or layers change; or when a static body, kinematic
+  body, `FixedLevel` piece or joint that supported or constrained any member moves, changes or is
+  removed. A level piece that changes takes a new identity in `LevelInput::piece_ids`. A sensor
+  overlap wakes nothing. Any parallel or
   accelerated recipe is compared with the serial result and promoted only by a measured win, under
   [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
 - **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) across
@@ -495,7 +497,8 @@ rig. C03's text gains two sentences, in [CONTRACTS](../../design/CONTRACTS.md#c0
 ## Cost
 
 The step is the frequent work: a broad phase over every awake body, a narrow phase for each candidate pair
-and solver rows for each contact point and joint, each sub-step. Sleeping islands cost a tick nothing.
+and solver rows for each contact point and joint, each sub-step. A sleeping body costs a tick
+only its place in the index and a check that nothing touched it.
 The record of N7 is taken at 100, 1,000 and 5,000 awake bodies and for a settled pile, with pair tests,
 constraints and iterations beside each time, on the Mac and in Chrome. `SIM-2D`'s figures for the same
 counts are written beside them.

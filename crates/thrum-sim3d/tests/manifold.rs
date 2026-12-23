@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{
-    DOMAIN_BOUND, QueryError, Shape, UnitTurn, Vector3, contact_manifold, face_contact_manifold,
+    DOMAIN_BOUND, QueryError, Shape, UnitTurn, Vector3, contact_manifold, distance,
+    face_contact_manifold,
 };
 
 const ORIGIN: Vector3 = Vector3::ZERO;
@@ -533,4 +534,73 @@ fn face_contact_keeps_the_face_normal_and_only_the_part_over_the_face() {
             Err(QueryError::MoveDistanceNegative)
         );
     }
+}
+
+/// A capsule beside a triangle is settled by features where that is certain. Its answer has to
+/// be the exact distance's, over faces, edges, corners and through the plane.
+#[test]
+fn capsule_on_triangle_agrees_with_the_exact_distance() {
+    let margin = n(0.05);
+    let mut state = 7_u32;
+    let mut next = |low: f32, high: f32| {
+        state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let share = N::from_i32(i32::try_from(state >> 12).expect("20 bits")) / n(1_048_576.0);
+        n(low) + (n(high) - n(low)) * share
+    };
+    let corners = [v(-1.0, 0.0, -1.0), v(-0.8, 0.3, 1.2), v(1.3, -0.1, 0.1)];
+    let triangle = Shape::Triangle { corners };
+    let face = (corners[1] - corners[0]).cross(corners[2] - corners[0]);
+    let (mut met, mut clear) = (0, 0);
+    for case in 0..4_000 {
+        let middle = Vector3::new(next(-1.8, 1.8), next(-0.5, 0.5), next(-1.8, 1.8));
+        let half = Vector3::new(next(-0.6, 0.6), next(-0.3, 0.3), next(-0.6, 0.6));
+        let radius = next(0.05, 0.4);
+        let ends = [middle - half, middle + half];
+        let capsule = Shape::Capsule { ends, radius };
+        let gap = distance(capsule, triangle).expect("distance");
+        let manifold = contact_manifold(capsule, triangle, margin).expect("manifold");
+        if (gap - margin).abs() > SEP_EPS {
+            assert_eq!(
+                manifold.is_empty(),
+                gap > margin,
+                "case {case}: gap {gap:?}"
+            );
+        }
+        if manifold.is_empty() {
+            clear += 1;
+            continue;
+        }
+        met += 1;
+        assert!((manifold.normal.length() - N::ONE).abs() <= SEP_EPS);
+        if gap > SEP_EPS {
+            // Points of a capsule lying along the face are measured over the face alone.
+            let along_face = manifold.normal.dot(face).abs() > n(0.98) * face.length();
+            let allowed = n(if along_face { 0.02 } else { 0.0001 });
+            let nearest = manifold
+                .points()
+                .iter()
+                .fold(margin, |low, point| low.min(point.separation));
+            assert!(
+                (nearest - gap).abs() <= allowed,
+                "case {case}: nearest {nearest:?}, exact {gap:?}"
+            );
+        }
+    }
+    assert!(met > 400 && clear > 400, "met {met}, clear {clear}");
+}
+
+#[test]
+fn flipped_is_what_the_other_order_of_arguments_gives() {
+    let cube = |y: f32| Shape::Cuboid {
+        center: v(0.1, y, 0.0),
+        half_edges: [v(0.5, 0.0, 0.0), v(0.0, 0.5, 0.0), v(0.0, 0.0, 0.5)],
+    };
+    let ab = contact_manifold(cube(0.5), cube(-0.5), n(0.05)).expect("ab");
+    let ba = ab.flipped();
+    assert_eq!((ba.normal, ba.count), (-ab.normal, ab.count));
+    for (a, b) in ab.points().iter().zip(ba.points()) {
+        assert_eq!((a.point, a.separation), (b.point, b.separation));
+        assert_eq!(b.feature, swap_feature_bits(a.feature));
+    }
+    assert_eq!(ba.flipped(), ab);
 }

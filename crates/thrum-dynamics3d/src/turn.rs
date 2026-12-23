@@ -154,6 +154,18 @@ impl Turn {
         .normalised()
     }
 
+    /// Length of the difference between two unit turns: half the angle between them, for a
+    /// small one.
+    pub(crate) fn distance(self, other: Self) -> N {
+        Self {
+            w: self.w - other.w,
+            x: self.x - other.x,
+            y: self.y - other.y,
+            z: self.z - other.z,
+        }
+        .size()
+    }
+
     fn normalised(self) -> Self {
         let size = self.size();
         if size > N::ZERO {

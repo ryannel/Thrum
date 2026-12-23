@@ -5,12 +5,17 @@ use thrum_core::{
 };
 use thrum_sim3d::Vector3;
 
+use crate::body::{decode_vector, encode_vector, vec_is_finite};
+
 /// One contact point a manifold keeps between ticks: which features touch and the impulses
 /// the solver left on it, which warm-start the next tick's solve.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ContactPoint {
     /// Feature identity matching the point across ticks.
     pub feature: u32,
+    /// The point in the axes of the dynamic body it presses, `a` if both are, from its centre
+    /// of mass. It matches the point when the features swap, as they do on equal faces.
+    pub anchor: Vector3,
     /// Accumulated normal impulse carried into the next tick.
     pub normal_impulse: N,
     /// Accumulated tangent impulses along the pair's two tangent axes.
@@ -204,6 +209,65 @@ pub fn event_id(tick: u64, a: StableId, partner: ContactPartner, kind: ContactEv
 pub struct Contacts {
     pub(crate) entries: Vec<ContactEntry>,
     pub(crate) sensors: Vec<SensorOverlap>,
+    /// What the sleeping bodies settled in. None while nothing sleeps.
+    pub(crate) surroundings: Option<Surroundings>,
+}
+
+/// The gravity and fixed level a step ran under. A sleeping body wakes when they change.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Surroundings {
+    pub(crate) gravity: Vector3,
+    pub(crate) friction: N,
+    pub(crate) restitution: N,
+    pub(crate) layers: u64,
+    /// The level's piece identities in ascending order.
+    pub(crate) pieces: Vec<u64>,
+}
+
+impl StateEncode for Surroundings {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        encode_vector(self.gravity, digest);
+        self.friction.encode(digest);
+        self.restitution.encode(digest);
+        self.layers.encode(digest);
+        u64::try_from(self.pieces.len())
+            .expect("piece count fits")
+            .encode(digest);
+        for piece in &self.pieces {
+            piece.encode(digest);
+        }
+    }
+}
+
+impl StateDecode for Surroundings {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let mut now = Self {
+            gravity: decode_vector(reader)?,
+            friction: N::decode(reader)?,
+            restitution: N::decode(reader)?,
+            layers: u64::decode(reader)?,
+            pieces: Vec::new(),
+        };
+        let count = usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?;
+        reader.charge_allocation(
+            count
+                .checked_mul(size_of::<u64>())
+                .ok_or(StateDecodeError::Limit)?,
+        )?;
+        now.pieces.reserve_exact(count);
+        for _ in 0..count {
+            let piece = u64::decode(reader)?;
+            if now.pieces.last().is_some_and(|&last| last > piece) {
+                return Err(StateDecodeError::Invalid);
+            }
+            now.pieces.push(piece);
+        }
+        if now.is_finite() {
+            Ok(now)
+        } else {
+            Err(StateDecodeError::Invalid)
+        }
+    }
 }
 
 impl Contacts {
@@ -280,6 +344,7 @@ impl StateEncode for Contacts {
             entry.count.encode(digest);
             for point in entry.kept() {
                 point.feature.encode(digest);
+                encode_vector(point.anchor, digest);
                 point.normal_impulse.encode(digest);
                 point.tangent_impulse[0].encode(digest);
                 point.tangent_impulse[1].encode(digest);
@@ -291,6 +356,10 @@ impl StateEncode for Contacts {
         for sensor in &self.sensors {
             sensor.a.0.encode(digest);
             sensor.b.0.encode(digest);
+        }
+        self.surroundings.is_some().encode(digest);
+        if let Some(surroundings) = &self.surroundings {
+            surroundings.encode(digest);
         }
     }
 }
@@ -341,10 +410,12 @@ impl StateDecode for Contacts {
             let mut points = [ContactPoint::default(); 4];
             for point in &mut points[..usize::from(point_count)] {
                 let feature = u32::decode(reader)?;
+                let anchor = decode_vector(reader)?;
                 let normal_impulse = N::decode(reader)?;
                 let t0 = N::decode(reader)?;
                 let t1 = N::decode(reader)?;
-                if !normal_impulse.is_finite()
+                if !vec_is_finite(anchor)
+                    || !normal_impulse.is_finite()
                     || normal_impulse < N::ZERO
                     || !t0.is_finite()
                     || !t1.is_finite()
@@ -353,6 +424,7 @@ impl StateDecode for Contacts {
                 }
                 *point = ContactPoint {
                     feature,
+                    anchor,
                     normal_impulse,
                     tangent_impulse: [t0, t1],
                 };
@@ -383,6 +455,13 @@ impl StateDecode for Contacts {
             prev_sensor = Some(overlap);
             sensors.push(overlap);
         }
-        Ok(Self { entries, sensors })
+        let surroundings = bool::decode(reader)?
+            .then(|| Surroundings::decode(reader))
+            .transpose()?;
+        Ok(Self {
+            entries,
+            sensors,
+            surroundings,
+        })
     }
 }

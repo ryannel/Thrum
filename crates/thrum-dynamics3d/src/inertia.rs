@@ -26,6 +26,16 @@ pub struct Inertia {
 }
 
 impl Inertia {
+    /// No resistance and no response to any turn.
+    pub const ZERO: Self = Self {
+        xx: N::ZERO,
+        yy: N::ZERO,
+        zz: N::ZERO,
+        xy: N::ZERO,
+        xz: N::ZERO,
+        yz: N::ZERO,
+    };
+
     /// A tensor with only principal moments.
     pub fn principal(xx: N, yy: N, zz: N) -> Self {
         Self {
