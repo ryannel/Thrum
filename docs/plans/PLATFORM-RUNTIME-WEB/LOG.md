@@ -164,3 +164,8 @@
     a reload that the visitor asked for with "Try again", the scene starts without a second press.
   - **Seen, not changed.** The SDK's `ExportedStore` (`crates/thrum/src/game/play/web.rs`) now does the same job as `read_exported_store`, and
     could use it. A `SkyGame`'s status readouts now run with each Chrome frame, as on the Mac, and no longer from `report()`.
+  - **The first picture is the GPU's.** The poster and progress stay until the GPU has finished the first frame with content, because Chrome can
+    compile for seconds after that frame is submitted.
+  - **A cost for `WATERS`.** The first time a machine switches the water to a preset, the picture stands still while the preset starts: 8 to 10 s
+    on this busy Mac, then 0.2 to 0.3 s once it has run before. Probably pipeline compilation, not traced. The Mac prepares a preset
+    beside the running one (`prepare_candidate`), and Chrome has no such path. The recordings are in `cold-quality-5493017ed/` in the evidence folder.
