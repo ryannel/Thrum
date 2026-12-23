@@ -82,25 +82,30 @@
         "at": "2026-12-20T19:58:55Z"
       },
       "ready_for_review": {
-        "commit": "1630c4bd2f146637bb01a5e817b1fc5782b90d94",
-        "checked": "1630c4bd2f146637bb01a5e817b1fc5782b90d94",
-        "at": "2026-12-22T16:12:04Z",
-        "host": "antigravity",
-        "model": "gemini-4-neon",
-        "effort": "medium",
-        "observed": {},
-        "cli": null,
+        "commit": "d22bcdb81eccacf4bd0e85cff9fbcd8705d59a90",
+        "checked": "d22bcdb81eccacf4bd0e85cff9fbcd8705d59a90",
+        "at": "2026-12-23T00:01:25Z",
+        "host": "claude",
+        "model": "claude-opus-5-6",
+        "effort": "low",
+        "observed": {
+          "model": "claude-opus-5-6"
+        },
+        "cli": "2.1.354 (Claude Code)",
         "path": "headless",
         "usage": {
-          "cached": 249277745,
-          "output": 980003,
-          "turns": 6
+          "input": 39032,
+          "cached": 5538225,
+          "output": 5769,
+          "cost_usd": 15.666761,
+          "turns": 4
         },
         "session_usage": {
-          "input": 0,
-          "cached": 249277745,
-          "output": 980003,
-          "turns": 6
+          "input": 39032,
+          "cached": 5538225,
+          "output": 5769,
+          "cost_usd": 15.666761,
+          "turns": 4
         }
       }
     },
