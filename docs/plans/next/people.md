@@ -16,7 +16,7 @@ const PEOPLE: Layer = Layer::new("people");
 struct Walk {
     #[bind(Keys::WASD, Pad::LEFT_STICK)] go: Stick,
     #[bind(Mouse::look(), Pad::RIGHT_STICK)] look: Aim,
-    #[bind(Key::Space, Pad::A)] jump: Button,
+    #[bind(Key::Space, Pad::SOUTH)] jump: Button,
 }
 #[derive(Component, Default)]
 struct Walker { velocity: Vec3, on_floor: bool }

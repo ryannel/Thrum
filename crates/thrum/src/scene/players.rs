@@ -135,7 +135,7 @@ impl PlayerLine<'_> {
 #[doc(hidden)]
 #[diagnostic::on_unimplemented(
     message = "T0240: `{Self}` cannot supply a character spawn",
-    note = "A spawn function cannot take a parameter that is not a read-only rule parameter. Move writes to an ordinary rule and return an owned Spawn."
+    note = "A spawn function cannot take a parameter that is not a read-only rule parameter. Move writes to an ordinary rule and return an owned Spawn. A function that borrows a parameter, such as Level3d, returns `impl Spawn + use<>`."
 )]
 ///
 /// ```

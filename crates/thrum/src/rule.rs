@@ -191,6 +191,10 @@ pub trait ReadFunction<M, O>: ScheduledFunction<M, O> {}
 /// require_scheduled(move |_: Tick| assert_eq!(limit, 5));
 /// ```
 #[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be a rule",
+    note = "A rule is a function of at most six parameters, each of a kind a rule can take. Group more in a struct that derives Params."
+)]
 pub trait ScheduledFunction<M, O>: RuleFunction<M, O> {}
 
 impl<F, O: 'static> RuleFunction<(), O> for F

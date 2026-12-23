@@ -77,7 +77,7 @@ const PEOPLE: Layer = Layer::new("people");
 struct Steer {
     #[bind(Keys::WASD, Pad::LEFT_STICK)]
     go: Stick,
-    #[bind(Key::Space, Pad::A)]
+    #[bind(Key::Space, Pad::SOUTH)]
     jump: Button,
 }
 
@@ -128,7 +128,7 @@ them. Its defaults suit a person, and each can be set between `move_shape` and `
 | Setting | Unless said | What it does |
 |---|---|---|
 | `.max_slope(angle)` | 45 degrees | The steepest ground that is a floor. Steeper ground is a wall. |
-| `.step_up(metres)` | 0.3 | The highest step climbed without a jump. Zero climbs none. |
+| `.step_up(metres)` | 0.3 | The highest step climbed without a jump. Anything higher is a wall. Zero climbs none. |
 | `.snap_down(metres)` | 0.3 | The deepest drop walked down instead of fallen off. Zero follows none. |
 | `.up(direction)` | `Vec3::UP` | What counts as a floor and what as a ceiling. |
 
@@ -136,8 +136,60 @@ A move that rises is never held down, so a jump leaves the ground. `Moved3d` say
 `on_floor()`, `on_ceiling()`, `wall()` with the wall's normal, `blocked()`, and `contacts()` in the
 order they were met.
 
+Two sizes to build by:
+
+- A character rides 12 mm above its floor, and its position is given at the floor. Leave a doorway or a
+  low ceiling 2 cm more than its height: a character 1.8 m tall passes under 1.82 m and is stopped by
+  1.81 m.
+- A barrier needs to be higher than `step_up` and nothing more. At the default, 0.3 m is a step and
+  0.35 m is a wall, at any speed and from any side.
+
+A character put down in the ground by no more than `step_up`, or caught by a floor that rises, is lifted
+to stand on it. Nothing else pushes a character out of something solid. One that begins inside a wall
+can walk out and gets no deeper, and one that begins a metre under the ground walks about down there, so
+take a start from a mark or from `level.ground_height`. A spawn function may ask the level. It then
+borrows, so its return type is `-> impl Spawn + use<>`:
+
+```rust
+use thrum::prelude::*;
+
+const PEOPLE: Layer = Layer::new("people");
+const START: Mark = Mark::new("start");
+
+fn hero(joined: Joined, level: Level3d) -> impl Spawn + use<> {
+    let start = level.mark(START) + vec3(joined.player.index(), 0, 0);
+    (
+        Transform3d::from(start),
+        Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
+    )
+}
+```
+
 `Space3d::move_shape` is the same move, stopped by other entities' colliders too. Name the mover with
-`except`. A moving deck carries whoever stands on it when the rule adds the deck's own motion:
+`except`. In a player's own control function, `Entity` is the character it moves. A rule takes six
+parameters at most, so a walk that needs more groups some in a struct that derives
+[`Params`](rules.md#bundle-parameters-a-rule-needs):
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Actions)]
+struct Steer {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
+}
+
+fn walk(me: Entity, at: &mut Transform3d, shape: &Collider3d, steer: &Steer, space: Space3d, tick: Tick) {
+    let step = vec3(steer.go.x * 5, -5, -steer.go.y * 5) * tick.dt();
+    let moved = space.move_shape(at.position, shape, step).except(me).on((GROUND, PEOPLE));
+    at.follow(&moved);
+}
+```
+
+A moving deck carries whoever stands on it when the rule adds the deck's own motion:
 
 ```rust
 use thrum::prelude::*;
@@ -155,6 +207,7 @@ fn ride(
     mut riders: Query<(Entity, &mut Transform3d, &mut Rider, &Collider3d)>,
     tick: Tick,
 ) {
+    // Runs after the rule that moves the decks.
     for (me, at, rider, shape) in &mut riders {
         rider.fall -= tick.dt() * 20;
         let carried = rider.deck.map_or(Vec3::ZERO, |deck| space.motion_of(deck).delta());
@@ -166,6 +219,10 @@ fn ride(
     }
 }
 ```
+
+Move the decks first, as in `scene.rules((sail, ride))`: `motion_of` tells how far a deck has gone this
+tick, and that is nothing until its own rule has run. A rider that runs first is still lifted by a rising
+deck, a tick behind it, and is left behind by one that slides.
 
 `Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
 answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
@@ -232,6 +289,9 @@ These are the types to name when a helper function takes an answer:
 | `Moved3d` | `move_shape` |
 | `FoundPieces3d`, `Touched3d` | `level.touching(at, &shape)`; each piece and its layer |
 | `Bounds3d` | `level.bounds()`, the box around everything solid, with `min` and `max` |
+
+`turn_y`, `follow` and `teleport` change a `Transform3d` where it is. `moved` and `scaled` give a new one,
+to use while building a pose.
 
 Rays and moves meet exact shapes and are priced for characters, not for thousands of particles. A
 hundred walking characters are a few milliseconds of a tick on a Mac.
