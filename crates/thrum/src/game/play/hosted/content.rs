@@ -1,7 +1,7 @@
 //! Apply data-only edits at a frame boundary. Preparing a fresh game reruns
 //! every typed content validator. It uses the running module's registrations,
 //! compiled Rust and cooked assets, then installs the same WP30 handoff.
-use super::{FrameHost, Retained, RunningGame, Source, TestGame, World, solids::Solids};
+use super::{FrameHost, Retained, RunningGame, Source, TestGame, World};
 use crate::game::reload::ReloadOutcome;
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -146,7 +146,7 @@ pub(super) fn install(
     };
     replace(&mut source.game.borrow_mut(), next);
     if let Some(solids) = &mut source.solids {
-        *solids = Solids::new(&source.game.borrow_mut(), capacity, solids.picture());
+        *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }
     source.retained = RefCell::new(Retained::new(capacity, sprites, tiles));
     source.picture = None;

@@ -649,7 +649,7 @@ impl Game for Hosted {
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
-        if self.game.as_ref().is_some_and(TestGame::is_3d) {
+        if self.game.as_ref().is_some_and(|game| game.is_3d()) {
             thrum_render::runtime::SceneKind::ThreeD
         } else {
             thrum_render::runtime::SceneKind::TwoD
@@ -2630,8 +2630,8 @@ fn install_program(
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);
-    let solids = host.source().solids.as_ref().map(solids::Solids::picture);
-    let solids = solids.map(|picture| solids::Solids::new(&new_test_game, new_capacity, picture));
+    let solids = host.source().solids.as_ref();
+    let solids = solids.map(|solids| solids.reloaded(&new_test_game, new_capacity));
     if let Some(solids) = &solids {
         let scene = solids.scene().map_err(FrameError::Render)?;
         pollster::block_on(host.replace_scene(scene, new_interface_config))

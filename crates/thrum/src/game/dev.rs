@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use thrum_core::{Handle, sim::WorldRead};
 
 use super::TestGame;
+use crate::__derive::BoundField as _;
 use crate::{
     Entity, Error, Result,
     dev::{
