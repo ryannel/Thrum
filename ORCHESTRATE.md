@@ -134,7 +134,7 @@ for command mechanics, selection rules, pass/failure records, and build caches.
 - **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 4h; timeout 15m
 - **Main-branch check gpu-tests:** `grep -q '"gpu-tests"' tools/xtask/src/main.rs || { echo "gpu-tests command absent at $(git rev-parse --short HEAD); unjudged" >&2; exit 75; }; if grep -q THRUM_GPU_SLOT tools/xtask/src/gpu_slot.rs 2>/dev/null; then THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=900 ./dev gpu-tests --workspace; else python3 "$ORCHESTRATE_SCRIPT" lock gpu -- ./dev gpu-tests --workspace; fi`; every 1h; timeout 45m
 - **Main-branch check workspace-tests:** `./dev check-all`; every 4h; timeout 60m
-- **Human decides:** changing the vision or release scope; swaps into the 40-place first-release list; spending;
+- **Human decides:** changing the vision; spending; publishing, licensing, or deploying; irreversible actions. The lead decides priorities, release scope and order within the vision.
   publishing, licensing, or deploying; irreversible actions.
 - **Licences and paths not to touch:** no GPL or share-alike code or data (restrictive-licence code may inform ideas
   only); never modify Broadsides (ported module by module under [the port decision](docs/design/decisions/SEA-AND-CLOUD-PORT.md));
