@@ -172,13 +172,10 @@ fn assert_visible_change(a: &[u8], b: &[u8]) {
 }
 
 #[test]
-fn requests_before_the_first_frame_draw_the_newest_hook_direct() {
-    early_request(CookedDrawPath::Direct);
-}
-
-#[test]
-fn requests_before_the_first_frame_draw_the_newest_hook_indirect() {
-    early_request(CookedDrawPath::Indirect);
+fn requests_before_the_first_frame_draw_the_newest_hook_on_each_path() {
+    for path in [CookedDrawPath::Direct, CookedDrawPath::Indirect] {
+        early_request(path);
+    }
 }
 
 fn early_request(path: CookedDrawPath) {

@@ -1,5 +1,5 @@
-// The alpha test of a masked model material in a Sun depth pass. MODEL_GROUP is replaced by the
-// index of the group that holds the material.
+// The alpha test of a masked model material in a Sun depth pass. The caster declares
+// MODEL_GROUP, the index of the group that holds the material, ahead of this text.
 struct CasterMaterial {
     base: vec4<f32>,
     emissive_cutoff: vec4<f32>,

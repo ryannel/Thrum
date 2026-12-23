@@ -315,8 +315,8 @@ impl ModelPipelines {
         let main = module(surfaces.main.text, FORWARD);
         let entry = fragment_entry(surfaces.main.fragment);
         let caster_source = format!(
-            "{}\n{}",
-            CASTER.replace("MODEL_GROUP", &material_group(casters).to_string()),
+            "const MODEL_GROUP: u32 = {}u;\n{CASTER}\n{}",
+            material_group(casters),
             casters.source
         );
         let caster = Module::new(device, caster_source);
