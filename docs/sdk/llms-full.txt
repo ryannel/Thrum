@@ -1,6 +1,6 @@
 # Thrum
 
-> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood at the commit the tool was built from.
+> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`. `thrum docs <name>` answers shortly about a chapter (its file name without `.md`), an SDK item, an error code, a command or a tool, `thrum docs <chapter> --full` prints a whole chapter, `thrum docs --search <words>` searches, and `thrum docs --full` prints every chapter and then the SDK reference, all as they stood at the commit the tool was built from. `thrum describe` lists what this Thrum can do and what it cannot.
 
 # Install Thrum
 
@@ -31,17 +31,26 @@ what you read matches the SDK your game pins. It needs no network.
 ```sh
 thrum docs
 thrum docs rules
+thrum docs Query
+thrum docs T0305
+thrum docs --search save slots
 thrum docs --full
 ```
 
 `thrum docs` prints the contents in the llms.txt form: a summary, then one line
-for each chapter. `thrum docs <chapter>` prints one chapter by its file name
-without `.md`, and refuses a name it does not know with the list of chapters.
-`thrum docs --full` prints every chapter in order and then the reference: each
+for each chapter. `thrum docs <name>` prints a short answer about a chapter, an
+item of the SDK, an error code, a command or a tool. A long chapter answers with
+its opening and the names of its sections: `thrum docs rules#draw-random-numbers`
+prints one, and `thrum docs rules --full` the whole chapter. A name it does not
+know is refused with the nearest ones, and `--search` ranks everything the book
+names against a few words. `thrum docs --full` prints every chapter in order and then the reference: each
 public item of the SDK with its signature, documentation and example. An agent
 can read the contents first and fetch only the chapters a task needs.
 
-`thrum help`, or `thrum --help`, prints every command and its flags.
+`thrum help`, or `thrum --help`, prints every command, and `thrum check --help`
+describes one with its flags. `thrum describe` lists what this Thrum offers:
+its capabilities and whether a game can use each, and every command, tool,
+error code and setting.
 
 [Make a game from a template](new.md)
 
@@ -1183,12 +1192,12 @@ The sources a binding can name:
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
 | `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
+| `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
-A source that isn't in this table is the compile error T0242, which names the nearest one that is. The
-compiler doesn't check that a source fills its field's type, so check that against the table: `Keys::WASD`
-on a `Button` compiles and never presses it.
+A source that isn't in this table is the compile error T0244, which names the nearest one that is. So is
+one that fills another kind of action, such as `Keys::WASD` on a `Button`.
 
 ## Read every player's actions in a rule
 
@@ -1239,7 +1248,7 @@ other action, so every copy of the world turns the same way.
 use thrum::prelude::*;
 
 #[derive(Actions)]
-struct Aim {
+struct Turn {
     #[bind(Mouse::look_x(), Touch::look_x(), Pad::RIGHT_STICK_X)]
     look: Heading,
     #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
@@ -1249,7 +1258,7 @@ struct Aim {
 #[derive(Component)]
 struct Turret { facing: Angle }
 
-fn aim(turret: &mut Turret, input: &Aim) {
+fn aim(turret: &mut Turret, input: &Turn) {
     turret.facing = input.look.angle();
 }
 
@@ -1267,6 +1276,84 @@ Notice:
   [Read the pointer](#read-the-pointer).
 - A stick turns the heading while it is held over, faster the further it is pushed. The player can change the
   sensitivity and invert it; see [Let the player remap controls](#let-the-player-remap-controls).
+
+## Look up, down and around
+
+A first-person or third-person view also looks up and down. An `Aim` is a yaw and a pitch that the
+player's machine keeps, and it travels, records and replays as a `Heading` does. Rules read it as one
+value.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK, Touch::stick())]
+    pub go: Stick,
+    #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
+    #[aim(pitch = -80.0..=80.0)]
+    pub look: Aim,
+    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER, Touch::button("Fire"))]
+    pub fire: Button,
+}
+
+#[derive(Component)]
+struct Shot { velocity: Vec3 }
+
+fn walk(at: &mut Transform3d, input: &Walk, tick: Tick) {
+    let forward = input.look.direction_xz();
+    at.position += (forward * input.go.y + forward.right() * input.go.x) * (tick.dt() * 4);
+    at.rotation = Rot3::about_y(input.look.yaw);
+}
+
+fn shoot(people: Query<'_, (&Player, &Transform3d)>, input: Inputs<'_, Walk>, mut entities: Entities<'_>) {
+    for (player, at) in &people {
+        let walk = input.of(*player);
+        if walk.fire.pressed {
+            let eye = Transform3d { position: at.position + Vec3::UP * num(1.6), ..*at };
+            entities.spawn((eye, Shot { velocity: walk.look.direction() * 40 }));
+        }
+    }
+}
+
+fn valley(scene: &mut Scene) {
+    scene.players().spawn(|| (Transform3d::at(0, 0, 0),)).control(walk);
+    scene.rules(shoot);
+}
+
+#[test]
+fn a_shot_follows_the_look() -> Result {
+    let mut game = Game::new("Valley").scene(valley).test()?;
+    game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(30)));
+    game.press(Walk::FIRE);
+    game.step()?;
+    let shot = game.single::<With<Shot>>()?;
+    assert!(game.get::<Shot>(shot)?.velocity.y > 19);
+    Ok(())
+}
+```
+
+Notice:
+
+- `look.direction()` points where the player looks, for a shot. `look.direction_xz()` is level, for
+  walking. `look.rotation()` faces along the look. `look.yaw` and `look.pitch` are the two angles: a
+  positive yaw turns left and a positive pitch looks up.
+- `#[aim(pitch = -80.0..=80.0)]` stops the pitch, in degrees. A hand that pushes past the limit and
+  turns round moves the view back at once. Without the attribute the pitch stops at 89 degrees either
+  way. The yaw goes round for ever.
+- The mouse turns by the same amount for the same movement, with no pointer acceleration where the
+  platform allows it. A stick has a dead zone and turns faster the further it is pushed, gently at
+  first, so a small push makes a small correction. Neither depends on the picture rate.
+- The look holds still while its context is not active, such as while a menu is open.
+- A map that binds `Mouse::look()` captures the mouse while its context is active. Escape gives the
+  pointer back, and a click takes it again; that click presses no button. An open modal, another input
+  context and losing focus give it back too.
+- `game.steer(Walk::LOOK, (yaw, pitch))` sets it in a test and `Aim::of(yaw, pitch)` in a bot's map.
+  Both stop at the limits.
+- A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
+  tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
+- One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
+  and a wrong `#[aim]` or source is T0242.
 
 ## Keep menu keys on the screen
 
@@ -1391,9 +1478,9 @@ fn cursor(mut ui: Ui<'_>, pointer: Pointer) {
 Notice:
 
 - `pointer.position()` is the last pointer position, in the picture's physical pixels.
-- `pointer.captured()` is true while the platform holds the mouse for a heading. A captured pointer
+- `pointer.captured()` is true while the platform holds the mouse for a heading or an aim. A captured pointer
   is hidden and its position does not move.
-- The screen asks for capture itself when the active context has a `Mouse::look_x()` binding, and
+- The screen asks for capture itself when the active context has a `Mouse::look_x()` or `Mouse::look()` binding, and
   releases it when no active map wants one. A platform that needs a gesture, such as Chrome,
   captures on the player's next click. A test reads the pending request as a `PointerCapture`,
   `PointerCapture::Acquire` or `PointerCapture::Release`, from `game.screen().pointer_capture()`.
@@ -1432,7 +1519,8 @@ Notice:
 - `Touch::stick()` is a thumb stick that appears where the player touches the left half of the
   screen. `Touch::stick_x()` reads only its sideways axis, for an `Axis`.
 - `Touch::drag_x()` is a sideways drag anywhere, for an `Axis`. `Touch::look_x()` is a sideways
-  drag on the half of the screen without the stick, for a `Heading`.
+  drag on the half of the screen without the stick, for a `Heading`, and `Touch::look()` is a drag any
+  way there, for an `Aim`.
 - `Touch::button("Jump")` draws a button with that label. `Touch::tap()` is a tap that no button or
   stick took.
 - `MyInput::device()` returns `Device::Touch` once the player has touched the screen.
@@ -1550,7 +1638,11 @@ Notice:
   `Pad::NORTH` to jump leaves Space in place. It takes a `Key`, a `Pad` or a `Binding`.
 - `bindings.prompt(action)` is the action's key or button as text, for the device the player last
   used: `Space` on the keyboard, `A` on a pad.
-- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read a `Heading`'s look.
+- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read the look of a `Heading` or
+  an `Aim`. `invert_y` and `inverted_y` do the same for an `Aim`'s pitch. A look starts at a
+  sensitivity of 1 and is not inverted.
+- An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
+  button for it, so a player cannot leave the look with nothing to turn it.
 - The bindings and look settings belong to this machine. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
@@ -4413,13 +4505,21 @@ Play an effect two ways from a frame function:
 - `draw.emit(effect, at)` plays a continuous stream at its `rate` per second while the frame function
   keeps asking for it each picture, returning an `EmitDraw` with `color`, `scale`, `direction`,
   `rate` and `key` (to keep separate streams from the same call site). When it is no longer asked,
-  births stop and live particles finish their lives.
+  births stop and live particles finish their lives. The first particle is born one interval of the
+  `rate` after the first ask, and a stream left unasked for longer than its particles live starts
+  afresh. Asking one stream twice in a picture plays the first ask only, and the screen's diagnostics
+  name the line: give each stream its own `key` when one line plays several.
 
 ```rust
 use thrum::prelude::*;
 
 const DUST: EffectAsset = EffectAsset::new("effects/dust");
 const RAIN: EffectAsset = EffectAsset::new("effects/rain");
+
+fn level(scene: &mut Scene) {
+    scene.each_frame(landing_dust);
+    scene.each_frame(weather);
+}
 
 #[derive(Event)]
 pub struct Landed {
@@ -4428,7 +4528,9 @@ pub struct Landed {
 
 fn landing_dust(landed: Events<'_, Landed>, mut draw: Draw2d<'_>) {
     for event in landed.read() {
-        let _ = draw.burst(DUST, event.at).scale(1.0).rate(1.0);
+        // The event gives the middle of a character 1.4 units tall. Dust rises from the feet.
+        let feet = event.at - vec2(0, 0.7);
+        let _ = draw.burst(DUST, feet).scale(1.0).rate(1.0);
     }
 }
 
@@ -4442,13 +4544,17 @@ fn weather(camera: Screen<'_, Camera2d>, mut draw: Draw2d<'_>) {
 }
 ```
 
+A game made with `thrum new runner --template platformer` already sends `Landed` when its hero meets
+the floor. Save the `count: 16` effect above as `assets/effects/dust.effect.ron`, then copy `DUST` and
+`landing_dust` into its `src/screen.rs` and add `scene.each_frame(landing_dust)` to its `level`.
+
 Particles are for show: they belong to this screen alone, no rule reads them, and they never change
 the world's digest or a save. Each particle is born once and evaluated from its birth by a closed form
 so its path is the same at any frame rate, even across dropped pictures. A scene holds up to 4,096
 live particles by default unless `Scene::max_particles` sets another limit; births past that limit are
-skipped and counted without removing live particles. A player can lower the local **Particle amount**
-setting (from `0.25` to `1.0`) to scale every burst count and stream rate on their screen; the game
-does not read it.
+skipped and counted without removing live particles, and one whose life is over takes no place. A
+player can lower the local **Particle amount** setting (from `0.25` to `1.0`) to scale every burst
+count and stream rate on their screen; the game does not read it.
 
 In a headless test, `TestScreen::particles` returns a `DrawnParticle` for each live particle (with
 `effect`, `at`, `turn`, `size`, `color`, `layer`, `glow`, `unlit`, `age` and `life`), and
@@ -5725,16 +5831,65 @@ The tools connect to a development game that this server starts, or attach to
 a running game's loopback tools server with `target: "attach"`.
 They are not part of an exported game.
 
+## Find your way around
+
+Three tools answer without a game running, and so do the commands of the same
+name. Nothing here needs the engine's source.
+
+- `describe` with `{}` returns one index of what this Thrum offers. Give it a
+  `section` of `capabilities`, `commands`, `tools`, `errors` or `settings`, and
+  then a `name` from it, to read more. Each capability says how a game reaches
+  it: in the SDK, only through an engine crate, or not at all, so you can tell
+  what does not exist before you look for it. The document has a
+  `schema_version`. `thrum describe` prints the same.
+- `docs` looks up one thing by name: a chapter, an SDK item, an error code, a
+  command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
+  `{"name":"rules#draw-random-numbers"}`. An answer stays
+  under 4 KB. A long chapter answers with its opening and its sections, and
+  `"full":true` returns all of it.
+- `docs` also searches. Call `docs` with `{"search":"save slots"}` to rank the
+  book's headings, items, codes, commands and tools.
+
+With a game running, start with `catalog`. It returns the game's own names:
+
+| Section | What it holds |
+|---|---|
+| `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
+| `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
+| `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
+
+Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
+A field's shape is a type name such as `Num`, an object of named fields, or a
+list. An enum's shape has `$variant`, which is how an `edit` names its value.
+Every other tool takes these names, in full or by their last part when that is
+unique. A name the game does not have is answered with the nearest ones it does.
+
+## When a call is refused
+
+Every call is checked before it runs, so a mistake is answered at once. A
+refusal sets `isError`, and its `structuredContent` always has `success` of
+false, `error` for you to read and `error_code` to branch on. The rest depends
+on the code: `invalid-arguments` names the `field`, as in `group.by`, with
+`allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
+rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
+code up with `docs`. The [error chapter](errors.md) lists them all.
+
+## The tools
+
 | Tool | What to ask it for |
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
-| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
+| `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
+| `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
+| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
-| `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
@@ -6106,7 +6261,18 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read. In `screen.changes` a sprite, shape, tile or temporary effect has
+fields the rule could read.
+
+A rule that ran has a row in `queries` for each query it takes: what the query
+`needs`, and how many live entities it `matched` of how many there are. When it
+matched none, `excluded_by` lists the needs that kept entities out. `excluded`
+counts the entities that fail that need, and `alone` those that fail nothing
+else, so a need with entities `alone` is the one to look at. `events` says how
+many events were waiting for the rule. A rule that ran and changed nothing also
+has `why`, which says this in a sentence, such as "matched none of 3 entities:
+1 entity has everything it needs but `With<Frozen>`".
+
+In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
@@ -6201,7 +6367,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -6212,10 +6378,10 @@ list of nested field names.
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
-| `catalog` | — | `prefabs`, `components`, `resources` |
+| `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
 | `census` | — | `prefabs` (counts), `unassigned` |
-| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity` and `components` |
-| `entity` | `entity`, `components?`, `field?` | Entity row, or a requested field |
+| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
+| `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
@@ -6246,8 +6412,8 @@ has no duration. A paused edit does not consume any of those ticks.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
-`error_code`. Invalid envelopes can instead return an unaddressed
-`error`. Subscription messages reuse the watch ID and add `event`:
+`error_code`. A request the game cannot read is refused under its own `id` with
+the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`. Subscription messages reuse the watch ID and add `event`:
 
 | Event (v1) | Fields beyond the reply envelope |
 |---|---|
@@ -7769,7 +7935,11 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules`, `thrum docs --full` | [Install Thrum](install.md) |
+| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules --full`, `thrum docs --full` | [Install Thrum](install.md) |
+| Look up a type, an error code or a command | `thrum docs Query`, `thrum docs T0305`, `thrum docs trace` | [Install Thrum](install.md) |
+| Find where the book explains something | `thrum docs --search save slots` | [Install Thrum](install.md) |
+| See whether Thrum can do something at all | `thrum describe capabilities` | [Look into a running game with an agent](agent.md) |
+| Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
@@ -7817,6 +7987,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
 
 ## Play together and ship
@@ -7851,9 +8023,14 @@ fn report(result: thrum::Result) {
 }
 ```
 
-`thrum check --message-format json` prints the same refusals as JSON, one
-object per finding, with a `code`, a source `file`, `line` and `column`, and a
-`suggested_fix` when there is one.
+Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy.
+
+`thrum check --message-format json` prints one JSON document. When the rules are
+refused, `findings` has a row for each fault, with a `code`, a `message`, a
+`suggestion` when there is one, and a `span` naming the file and line. When a
+file under `assets/` is refused, the document has its `file`, `line`, `column`
+and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
+has the same first fields.
 
 ## When `thrum check` refuses the rules
 
@@ -7908,7 +8085,9 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
-| T0242 | A `#[bind(..)]` names an input source that doesn't exist. | Use the name the error suggests, or one from [the table](input.md). |
+| T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
+| T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
+| T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
 | T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 
@@ -7988,10 +8167,57 @@ command that built the game.
 
 ## When the tool refuses a command
 
-A command line the tool cannot read prints `thrum: ` and the reason, such as
-`thrum: unexpected argument --planted`. `thrum help` lists every command and
-flag. `thrum docs <chapter>` refuses an unknown chapter with the list of
-chapters. Export refuses a game whose manifest turns on the SDK's `dev`
+A refusal prints `thrum: ` and the reason, such as
+`thrum: unexpected argument --planted`, to standard error. `thrum help` lists
+every command, and `thrum check --help` or `thrum help check` describes one with
+its flags.
+
+Every command that finishes also takes `--message-format json`: `new`, `check`,
+`shot`, `export`, `trace`, `takes`, `tools`, `docs`, `describe`, `help` and
+`inspect`. It then prints one JSON document to standard output. When the command
+is refused, whatever the reason, that document has `success` of false, `error`
+with the reason and `error_code`. The tools of `thrum mcp` refuse in
+[the same shape](agent.md#when-a-call-is-refused).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The command did what it was asked. |
+| 1 | The game, one of its files or its build was refused. |
+| 2 | The command line was not understood, so nothing ran. |
+| 3 | This folder holds no game that this tool can use, or no game is running here. |
+| 4 | A program, SDK target or device that the command needs is not installed. |
+
+An `error_code` is a T code from this chapter, a compiler or lint code such as
+`E0425`, or one of the tool's own:
+
+| Code | Meaning |
+|---|---|
+| `refused` | The message says what was refused. It fits no other code. |
+| `invalid-command` | The command line names an unknown command, flag or value. |
+| `invalid-arguments` | An MCP tool's arguments do not fit its schema. `field` names the argument. |
+| `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
+| `invalid-request` | The game could not read a dev link request. |
+| `unknown-request` | The tools server passes on no request by that name. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
+| `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
+| `already-running` | Stop the current game before starting another. |
+| `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
+| `no-answer` | The game did not answer in time, exited or closed its link. |
+| `missing-tool` | Install the program, target or device that the message names. |
+| `reload-unavailable` | Only a solo game that this server started can reload. |
+| `reload-refused` | The saved edit was refused, and the game keeps what it had. |
+| `experiment-refused` | The experiment stopped, and the game went back to where it began. |
+| `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
+| `no-subscription` | No subscription of yours has that ID. |
+| `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
+| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
+| `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
+| `invalid-source` | The file is damaged or incomplete. `reason` says how. |
+| `io-error` | A file could not be read or written. |
+| `internal-error` | The tool could not write its own reply. |
+
+Export refuses a game whose manifest turns on the SDK's `dev`
 feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
 patches ([manifest](manifest.md)).
 
@@ -8052,6 +8278,14 @@ const ACTION_BYTES: usize
 ```rust
 fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
 ```
+
+### `Actions::dev_kinds`
+
+```rust
+fn dev_kinds() -> &'static [(&'static str, &'static str)]
+```
+
+Each bound field and what it is: `button`, `axis`, `stick` or `heading`.
 
 ### `Actions::dev_control`
 
@@ -8162,6 +8396,89 @@ Declare a map of actions shared with rules.
 use thrum::{Actions, Axis};
 #[derive(Actions)] struct Driving { #[bind(Keys::A_D)] turn: Axis }
 assert_eq!(Driving::default().turn, thrum::Num::ZERO);
+```
+
+## `thrum::Aim`
+
+```rust
+pub struct Aim {
+    pub yaw: Angle,
+    pub pitch: Angle,
+}
+```
+
+Where a player looks: a turn to either side and a lift up or down, sampled by the player's machine.
+
+It sits beside `Heading` for a view that also looks up and down. `yaw` goes round without a
+seam, zero facing along −z and a positive angle turning left. `pitch` is positive looking up and
+stops at the limits of the field's `#[aim(pitch = ..)]`, or 89 degrees either way without one.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+pub struct Walk {
+    #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
+    #[aim(pitch = -80.0..=80.0)]
+    pub look: Aim,
+}
+fn walk(at: &mut Transform3d, input: &Walk) { at.rotation = input.look.rotation(); }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Aim::of`
+
+```rust
+pub const fn of(yaw: Angle, pitch: Angle) -> Self
+```
+
+Look along the given turn and lift.
+
+```rust
+use thrum::prelude::*;
+let aim = Aim::of(Angle::degrees(90), Angle::degrees(30));
+assert!(aim.direction().y > 0.49);
+```
+
+### `Aim::direction`
+
+```rust
+pub fn direction(self) -> Vec3
+```
+
+The unit vector the player looks along, which a shot follows.
+
+```rust
+use thrum::prelude::*;
+assert_eq!(Aim::default().direction(), vec3(0, 0, -1));
+```
+
+### `Aim::direction_xz`
+
+```rust
+pub fn direction_xz(self) -> Vec3
+```
+
+The level unit vector the player faces, which walking follows whatever the pitch.
+
+```rust
+use thrum::prelude::*;
+let aim = Aim::of(Angle::ZERO, Angle::degrees(60));
+assert_eq!(aim.direction_xz(), vec3(0, 0, -1));
+```
+
+### `Aim::rotation`
+
+```rust
+pub fn rotation(self) -> Rot3
+```
+
+The rotation that faces along this aim, with no roll.
+
+```rust
+use thrum::prelude::*;
+let aim = Aim::of(Angle::degrees(90), Angle::ZERO);
+assert_eq!(aim.rotation(), Rot3::about_y(Angle::degrees(90)));
 ```
 
 ## `thrum::Align`
@@ -8541,6 +8858,8 @@ pub fn rebind<A: ScreenActions, T>(&mut self, action: Action<A, T>, input: impl 
 
 Bind an action to a key or a pad button in place of its bindings from the same device.
 
+An `Aim` takes `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`, and keeps its bindings for any other input.
+
 ```rust
 use thrum::prelude::*;
 #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
@@ -8576,7 +8895,7 @@ fn hint(bindings: Bindings) -> String { bindings.prompt(Walk::JUMP) }
 ### `Bindings::sensitivity`
 
 ```rust
-pub fn sensitivity<A: ScreenActions>(&mut self, action: Action<A, Heading>, scale: f32)
+pub fn sensitivity<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, scale: f32)
 ```
 
 Scale how far a look action turns for the same movement of the mouse, a stick or a drag.
@@ -8590,7 +8909,7 @@ fn faster(mut bindings: Bindings) { bindings.sensitivity(Walk::LOOK, 1.4); }
 ### `Bindings::invert_x`
 
 ```rust
-pub fn invert_x<A: ScreenActions>(&mut self, action: Action<A, Heading>, inverted: bool)
+pub fn invert_x<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, inverted: bool)
 ```
 
 Turn a look action the other way for the same movement.
@@ -8601,10 +8920,24 @@ use thrum::prelude::*;
 fn inverted(mut bindings: Bindings) { bindings.invert_x(Walk::LOOK, true); }
 ```
 
+### `Bindings::invert_y`
+
+```rust
+pub fn invert_y<A: ScreenActions>(&mut self, action: Action<A, Aim>, inverted: bool)
+```
+
+Look down for a push up, and up for a push down.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
+fn inverted(mut bindings: Bindings) { bindings.invert_y(Walk::LOOK, true); }
+```
+
 ### `Bindings::sensitivity_of`
 
 ```rust
-pub fn sensitivity_of<A: ScreenActions>(&self, action: Action<A, Heading>) -> f32
+pub fn sensitivity_of<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> f32
 ```
 
 The look action's sensitivity, 1 unless the player changed it.
@@ -8618,7 +8951,7 @@ fn scale(bindings: Bindings) -> f32 { bindings.sensitivity_of(Walk::LOOK) }
 ### `Bindings::inverted_x`
 
 ```rust
-pub fn inverted_x<A: ScreenActions>(&self, action: Action<A, Heading>) -> bool
+pub fn inverted_x<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> bool
 ```
 
 Whether the look action turns the other way.
@@ -8627,6 +8960,20 @@ Whether the look action turns the other way.
 use thrum::prelude::*;
 #[derive(Actions)] pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
 fn inverted(bindings: Bindings) -> bool { bindings.inverted_x(Walk::LOOK) }
+```
+
+### `Bindings::inverted_y`
+
+```rust
+pub fn inverted_y<A: ScreenActions>(&self, action: Action<A, Aim>) -> bool
+```
+
+Whether the look action's pitch is turned the other way.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
+fn inverted(bindings: Bindings) -> bool { bindings.inverted_y(Walk::LOOK) }
 ```
 
 ## `thrum::Body2d`
@@ -8993,6 +9340,72 @@ use thrum::{Actions, Button, Inputs, Player};
 fn jump(mut input: thrum::BotInputs<'_, Controls>, p: Player) {
     input.set(p, Controls { jump: Button::held(true) });
 }
+```
+
+## `thrum::Bounds3d`
+
+```rust
+pub struct Bounds3d {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+```
+
+A closed, axis-aligned box in space.
+```rust
+use thrum::prelude::*;
+let room = Bounds3d::new(vec3(-2, 0, -2), vec3(2, 3, 2));
+assert!(room.contains(Vec3::UP));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Bounds3d::new`
+
+```rust
+pub const fn new(min: Vec3, max: Vec3) -> Self
+```
+
+Make a box from its two corners.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).center(), vec3(1, 1, 1));
+```
+
+### `Bounds3d::centered`
+
+```rust
+pub fn centered(centre: Vec3, size: Vec3) -> Self
+```
+
+Make a box of a full size about the given point.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::centered(vec3(1, 2, 3), vec3(4, 4, 4)).center(), vec3(1, 2, 3));
+```
+
+### `Bounds3d::center`
+
+```rust
+pub fn center(self) -> Vec3
+```
+
+The centre of the box.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::new(vec3(0, 2, 0), vec3(4, 4, 2)).center(), vec3(2, 3, 1));
+```
+
+### `Bounds3d::contains`
+
+```rust
+pub fn contains(self, point: Vec3) -> bool
+```
+
+Whether this point lies within the closed box.
+```rust
+use thrum::prelude::*;
+assert!(!Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).contains(vec3(1, 3, 1)));
 ```
 
 ## `thrum::Bundle`
@@ -9628,17 +10041,17 @@ let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK).height(1.7);
 ### `Camera3d::look`
 
 ```rust
-pub fn look<A: Actions, L: CameraLook>(self, action: Action<A, L>) -> Self
+pub fn look<A: ScreenActions, T: Look>(self, action: Action<A, T>) -> Self
 ```
 
 Turn the view with this action, which the rules read too. The view turns in the same
-picture as the player's hand, before the next tick. A `Heading` grows to the right, so the
-rule that walks where the view faces turns by `Rot3::about_y(walk.look.angle() * -1)`.
+picture as the player's hand, before the next tick. An [`Aim`](crate::Aim) looks up and
+down as well; a `Heading` only turns.
 
 ```rust
 use thrum::prelude::*;
 #[derive(Actions)]
-pub struct Walk { #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)] pub look: Heading }
+pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
 let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK);
 ```
 
@@ -10020,6 +10433,140 @@ Put the shape on a named collision layer.
 ```rust
 use thrum::prelude::*;
 let _coin = Collider2d::circle(0.25).on(Layer::new("coins"));
+```
+
+## `thrum::Collider3d`
+
+```rust
+pub struct Collider3d {
+    /* private fields */
+}
+```
+
+A shape that detects contact in space.
+
+It is centred on its entity until a call places it otherwise. The calls that place it act in
+the order they are written, each on the shape as it then stands.
+```rust
+use thrum::prelude::*;
+let hero = Collider3d::capsule(0.35, 1.8).standing().on(Layer::new("heroes"));
+assert_eq!(hero, Collider3d::capsule(0.35, 1.8).offset(0, 0.9, 0).on(Layer::new("heroes")));
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Collider3d::sphere`
+
+```rust
+pub fn sphere(radius: impl Into<Num>) -> Self
+```
+
+A ball by its radius.
+```rust
+use thrum::prelude::*;
+let _ball = Collider3d::sphere(0.5);
+```
+
+### `Collider3d::capsule`
+
+```rust
+pub fn capsule(radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+An upright capsule by its radius and full height, including caps.
+```rust
+use thrum::prelude::*;
+let _walker = Collider3d::capsule(0.35, 1.8).standing();
+```
+
+### `Collider3d::cuboid`
+
+```rust
+pub fn cuboid(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+```
+
+A box by its full width, height and depth.
+```rust
+use thrum::prelude::*;
+let _crate = Collider3d::cuboid(1, 1, 1);
+```
+
+### `Collider3d::compound`
+
+```rust
+pub fn compound(parts: &[Self]) -> Self
+```
+
+One shape made of up to eight others, each placed about the entity. The whole is on one
+layer, named on the compound, whatever its parts say.
+```rust
+use thrum::prelude::*;
+let _table = Collider3d::compound(&[
+    Collider3d::cuboid(2, 0.1, 1).offset(0, 0.9, 0),
+    Collider3d::cuboid(0.2, 0.9, 0.2).standing(),
+]);
+```
+
+### `Collider3d::standing`
+
+```rust
+pub fn standing(self) -> Self
+```
+
+Raise the shape until its lowest point is at the entity's origin, so that the entity's
+position is where it stands.
+```rust
+use thrum::prelude::*;
+let feet = Collider3d::cuboid(1, 2, 1).standing();
+assert_eq!(feet, Collider3d::cuboid(1, 2, 1).offset(0, 1, 0));
+```
+
+### `Collider3d::offset`
+
+```rust
+pub fn offset(self, x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+```
+
+Shift the shape from where it now stands about its entity's origin.
+```rust
+use thrum::prelude::*;
+let _reach = Collider3d::sphere(0.25).offset(0, 1, -0.5);
+```
+
+### `Collider3d::turned`
+
+```rust
+pub fn turned(self, rotation: Rot3) -> Self
+```
+
+Turn the shape about its entity's origin.
+```rust
+use thrum::prelude::*;
+let _gate = Collider3d::cuboid(4, 3, 0.2).turned(Rot3::about_y(Angle::degrees(45)));
+```
+
+### `Collider3d::on`
+
+```rust
+pub const fn on(self, layer: Layer) -> Self
+```
+
+Put the shape on a named collision layer.
+```rust
+use thrum::prelude::*;
+let _coin = Collider3d::sphere(0.25).on(Layer::new("coins"));
+```
+
+### `Collider3d::sensor`
+
+```rust
+pub const fn sensor(self) -> Self
+```
+
+Let moves pass through the shape. Every query still finds it.
+```rust
+use thrum::prelude::*;
+let _doorway = Collider3d::cuboid(2, 3, 1).on(Layer::new("doors")).sensor();
 ```
 
 ## `thrum::Color`
@@ -10700,6 +11247,14 @@ fn dev_edit(&mut self, field: &[String], value: &FieldValue) -> Result
 fn dev_decode(_: &FieldValue) -> Result<Self>
 ```
 
+### `Data::dev_shape`
+
+```rust
+fn dev_shape() -> FieldValue
+```
+
+The shape of what `dev_read` returns: a type name, or an object of field shapes.
+
 ### `Data::update_players`
 
 ```rust
@@ -10947,7 +11502,8 @@ pub fn emit(&mut self, effect: EffectAsset, at: Vec2) -> EmitDraw<'_>
 
 Play a continuous particle stream at the supplied world position for as long as this
 frame function asks for it each picture. When it is no longer asked, no more particles
-are born and those alive live out their lives.
+are born and those alive live out their lives. The first particle is born one interval of
+the effect's `rate` after the first ask, at any picture rate.
 
 ```rust
 fn rain(mut draw: thrum::Draw2d) {
@@ -11800,6 +12356,177 @@ use thrum::prelude::*;
 fn collect(space: Space2d) -> Vec<Entity> { space.within(Vec2::ZERO, 2).iter().map(|near| near.entity).collect() }
 ```
 
+## `thrum::Found3d`
+
+```rust
+pub struct Found3d<'t> {
+    /* private fields */
+}
+```
+
+A query for entities, with filters that can be added before it runs.
+```rust
+use thrum::prelude::*;
+fn query(space: Space3d) -> thrum::Found3d { space.nearest(Vec3::ZERO) }
+```
+
+Implements `IntoIterator`.
+
+### `Found3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search only the selected layers.
+```rust
+use thrum::prelude::*;
+const COINS: Layer = Layer::new("coins");
+fn any_coin(space: Space3d) -> bool { space.nearest(Vec3::ZERO).on(COINS).any() }
+```
+
+### `Found3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Exclude an entity from the results.
+```rust
+use thrum::prelude::*;
+fn another(space: Space3d, me: Entity) -> bool { space.nearest(Vec3::ZERO).except(me).any() }
+```
+
+### `Found3d::within`
+
+```rust
+pub fn within(self, radius: impl Into<Num>) -> Self
+```
+
+Limit the distance to result centres.
+```rust
+use thrum::prelude::*;
+fn near_enough(space: Space3d) -> bool { space.nearest(Vec3::ZERO).within(5).any() }
+```
+
+### `Found3d::first`
+
+```rust
+pub fn first(&self) -> Option<Near3d>
+```
+
+The closest result, with ties by spawn order.
+```rust
+use thrum::prelude::*;
+fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
+```
+
+### `Found3d::any`
+
+```rust
+pub fn any(&self) -> bool
+```
+
+Whether there is any result.
+```rust
+use thrum::prelude::*;
+fn occupied(space: Space3d) -> bool { space.within(Vec3::ZERO, 1).any() }
+```
+
+### `Found3d::count`
+
+```rust
+pub fn count(&self) -> usize
+```
+
+How many entities match the query.
+```rust
+use thrum::prelude::*;
+fn nearby(space: Space3d) -> usize { space.within(Vec3::ZERO, 3).count() }
+```
+
+### `Found3d::iter`
+
+```rust
+pub fn iter(&self) -> impl Iterator<Item = Near3d> + use<>
+```
+
+Visit the results in order of distance, with ties by spawn order.
+```rust
+use thrum::prelude::*;
+fn collect(space: Space3d) -> Vec<Entity> { space.within(Vec3::ZERO, 2).iter().map(|near| near.entity).collect() }
+```
+
+## `thrum::FoundPieces3d`
+
+```rust
+pub struct FoundPieces3d<'t> {
+    /* private fields */
+}
+```
+
+Pieces of the level covered by an overlap, optionally filtered by layer.
+
+```rust
+use thrum::prelude::*;
+fn count(found: thrum::FoundPieces3d) -> usize { found.iter().count() }
+```
+
+Implements `IntoIterator`.
+
+### `FoundPieces3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search the selected layers.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn danger(found: thrum::FoundPieces3d) -> bool { found.on(LAVA).any() }
+```
+
+### `FoundPieces3d::any`
+
+```rust
+pub fn any(&self) -> bool
+```
+
+Whether the shape touches any matching piece.
+
+```rust
+use thrum::prelude::*;
+fn blocked(found: thrum::FoundPieces3d) -> bool { found.any() }
+```
+
+### `FoundPieces3d::first`
+
+```rust
+pub fn first(&self) -> Option<Touched3d>
+```
+
+First matching piece in recipe order.
+
+```rust
+use thrum::prelude::*;
+fn first(found: thrum::FoundPieces3d) -> Option<thrum::Touched3d> { found.first() }
+```
+
+### `FoundPieces3d::iter`
+
+```rust
+pub fn iter(&self) -> impl Iterator<Item = Touched3d> + use<>
+```
+
+Visit matching pieces in recipe order, each once.
+
+```rust
+use thrum::prelude::*;
+fn count(found: thrum::FoundPieces3d) -> usize { found.iter().count() }
+```
+
 ## `thrum::FoundTiles`
 
 ```rust
@@ -12490,6 +13217,31 @@ fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).s
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
 
+## `thrum::Hit3d`
+
+```rust
+pub struct Hit3d {
+    pub entity: Option<Entity>,
+    pub layer: Layer,
+    pub surface: Surface,
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub fraction: Num,
+    pub mover_position: Vec3,
+    pub remaining_motion: Vec3,
+    pub depth: Num,
+    pub approach_speed: Num,
+}
+```
+
+A contact in space, from a sweep, a ray or a move.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
 ## `thrum::Id`
 
 ```rust
@@ -13074,6 +13826,188 @@ use thrum::prelude::*;
 fn empty(tiles: Level2d) -> bool { tiles.piece_count() == 0 }
 ```
 
+## `thrum::Level3d`
+
+```rust
+pub struct Level3d<'t> {
+    /* private fields */
+}
+```
+
+Read-only queries of a scene's fixed 3D collision.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(level: Level3d, mover: Single<(&mut Transform3d, &Collider3d)>, tick: Tick) {
+    let (at, shape) = mover.into_inner();
+    let moved = level.move_shape(at.position, shape, vec3(0, -1, -4) * tick.dt()).on(GROUND);
+    at.follow(&moved);
+}
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `Level3d::move_shape`
+
+```rust
+pub fn move_shape(&self, from: Vec3, shape: &Collider3d, step: Vec3) -> Move3d<'t>
+```
+
+Advance a character's own collider against the level.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(level: Level3d, from: Vec3, shape: &Collider3d, step: Vec3) -> Vec3 {
+    level.move_shape(from, shape, step).on(GROUND).position
+}
+```
+
+### `Level3d::standing`
+
+```rust
+pub fn standing(&self, at: Vec3, shape: &Collider3d) -> bool
+```
+
+Whether a character stands on the level here: with a floor underfoot that its default
+move would walk on, on any layer.
+
+```rust
+use thrum::prelude::*;
+fn can_jump(level: Level3d, at: &Transform3d, shape: &Collider3d) -> bool {
+    level.standing(at.position, shape)
+}
+```
+
+### `Level3d::ray`
+
+```rust
+pub fn ray(&self, from: Vec3, to: Vec3) -> Swept3d<'t>
+```
+
+Cast a ray against the level.
+
+```rust
+use thrum::prelude::*;
+fn clear(level: Level3d, to: Vec3) -> bool { level.ray(Vec3::ZERO, to).first_hit().is_none() }
+```
+
+### `Level3d::sweep_sphere`
+
+```rust
+pub fn sweep_sphere(&self, from: Vec3, to: Vec3, radius: impl Into<Num>) -> Swept3d<'t>
+```
+
+Sweep a ball against the level.
+
+```rust
+use thrum::prelude::*;
+fn blocked(level: Level3d, to: Vec3) -> bool { level.sweep_sphere(Vec3::ZERO, to, 0.25).first_hit().is_some() }
+```
+
+### `Level3d::touching`
+
+```rust
+pub fn touching(&self, at: Vec3, shape: &Collider3d) -> FoundPieces3d<'t>
+```
+
+Find the pieces of the level touching the given shape.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn burns(level: Level3d, at: Vec3, shape: &Collider3d) -> bool {
+    level.touching(at, shape).on(LAVA).any()
+}
+```
+
+### `Level3d::solid_at`
+
+```rust
+pub fn solid_at(&self, point: Vec3) -> Option<Layer>
+```
+
+Find the first solid layer at a point in recipe order. Under a terrain is solid.
+
+```rust
+use thrum::prelude::*;
+fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
+```
+
+### `Level3d::ground_height`
+
+```rust
+pub fn ground_height(&self, x: impl Into<Num>, z: impl Into<Num>) -> Option<Num>
+```
+
+Height of the highest solid at these coordinates, on any layer. Nothing where there is no
+ground.
+
+```rust
+use thrum::prelude::*;
+fn drop_to_ground(level: Level3d, at: &mut Transform3d) {
+    if let Some(y) = level.ground_height(at.position.x, at.position.z) { at.position.y = y; }
+}
+```
+
+### `Level3d::mark`
+
+```rust
+pub fn mark(&self, mark: Mark) -> Vec3
+```
+
+Locate the only occurrence of a mark. If it is missing or repeated, the tick is refused.
+
+#### Panics
+A mark is missing or repeated when called outside a rule.
+
+```rust
+use thrum::prelude::*;
+const START: Mark = Mark::new("start");
+fn start(level: Level3d) -> Vec3 { level.mark(START) }
+```
+
+### `Level3d::marks`
+
+```rust
+pub fn marks(&self, mark: Mark) -> impl Iterator<Item = Vec3> + 't
+```
+
+Visit occurrences of a mark in the order they were set.
+
+```rust
+use thrum::prelude::*;
+const FLAG: Mark = Mark::new("flag");
+fn flags(level: Level3d) -> usize { level.marks(FLAG).count() }
+```
+
+### `Level3d::bounds`
+
+```rust
+pub const fn bounds(&self) -> Bounds3d
+```
+
+Bounds of the solid pieces a rule has added. The scene's own ground has none.
+
+```rust
+use thrum::prelude::*;
+fn far_edge(level: Level3d) -> Num { level.bounds().max.x }
+```
+
+### `Level3d::piece_count`
+
+```rust
+pub const fn piece_count(&self) -> usize
+```
+
+Number of pieces in the level, drawn or solid.
+
+```rust
+use thrum::prelude::*;
+fn empty(level: Level3d) -> bool { level.piece_count() == 0 }
+```
+
 ## `thrum::LevelMut2d`
 
 ```rust
@@ -13173,6 +14107,130 @@ Clear the maps, marks and fixed collision from the recipe.
 ```rust
 use thrum::prelude::*;
 fn empty(mut level: LevelMut2d) { level.clear(); }
+```
+
+## `thrum::LevelMut3d`
+
+```rust
+pub struct LevelMut3d<'t> {
+    /* private fields */
+}
+```
+
+Edit a scene's 3D level at the rule barrier.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn build(mut level: LevelMut3d) {
+    level.add(Model::cuboid(4, 1, 4), vec3(0, 0.5, -6), SOLID);
+    level.place(Model::sphere(0.5), vec3(3, 0.5, 0));
+    level.add_box(vec3(0, 2, 10), vec3(20, 4, 1), SOLID);
+}
+```
+
+### `LevelMut3d::add`
+
+```rust
+pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: Layer) -> LevelPiece
+```
+
+Add a model that is drawn and solid, by its real shape.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn ramp(mut level: LevelMut3d) -> LevelPiece {
+    let slope = Transform3d::at(0, 1, -6).facing(vec3(0, 1, -3));
+    level.add(Model::cuboid(3, 0.2, 8).material(Color::GREY), slope, SOLID)
+}
+```
+
+### `LevelMut3d::place`
+
+```rust
+pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece
+```
+
+Add a model that is drawn and not solid.
+
+```rust
+use thrum::prelude::*;
+fn bush(mut level: LevelMut3d) -> LevelPiece {
+    level.place(Model::sphere(0.6).material(Color::GREEN), vec3(4, 0.4, 2))
+}
+```
+
+### `LevelMut3d::add_box`
+
+```rust
+pub fn add_box(&mut self, center: Vec3, size: Vec3, layer: Layer) -> LevelPiece
+```
+
+Add a box that is solid and not drawn, by its centre and full size.
+
+```rust
+use thrum::prelude::*;
+const EDGE: Layer = Layer::new("edge");
+fn fence(mut level: LevelMut3d) -> LevelPiece {
+    level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), EDGE)
+}
+```
+
+### `LevelMut3d::load`
+
+```rust
+pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece
+```
+
+Replace the level with a terrain, drawn and solid.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn hill(mut level: LevelMut3d) {
+    level.load(&Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 8), GROUND);
+}
+```
+
+### `LevelMut3d::set_mark`
+
+```rust
+pub fn set_mark(&mut self, mark: Mark, point: Vec3)
+```
+
+Name a place. A mark can name several, and setting one where it already is does nothing.
+
+```rust
+use thrum::prelude::*;
+const SHRINE: Mark = Mark::new("shrine");
+fn site(mut level: LevelMut3d) { level.set_mark(SHRINE, vec3(12, 0, -4)); }
+```
+
+### `LevelMut3d::remove`
+
+```rust
+pub fn remove(&mut self, piece: LevelPiece) -> bool
+```
+
+Remove a live piece once. The recipe slot is immediately reusable.
+
+```rust
+use thrum::prelude::*;
+fn open(mut level: LevelMut3d, gate: LevelPiece) -> bool { level.remove(gate) }
+```
+
+### `LevelMut3d::clear`
+
+```rust
+pub fn clear(&mut self)
+```
+
+Clear the terrain, pieces and marks from the level. The scene's own ground stays.
+
+```rust
+use thrum::prelude::*;
+fn empty(mut level: LevelMut3d) { level.clear(); }
 ```
 
 ## `thrum::LevelPiece`
@@ -14268,6 +15326,45 @@ use thrum::prelude::*;
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
 ```
 
+## `thrum::Motion3d`
+
+```rust
+pub struct Motion3d<'t> {
+    /* private fields */
+}
+```
+
+An entity's path between its tick start and its place at rule entry.
+```rust
+use thrum::prelude::*;
+fn travel(space: Space3d, shot: Entity) -> thrum::Motion3d { space.motion_of(shot) }
+```
+
+### `Motion3d::delta`
+
+```rust
+pub fn delta(&self) -> Vec3
+```
+
+The entity's displacement over its path this tick.
+```rust
+use thrum::prelude::*;
+fn displacement(space: Space3d, hero: Entity) -> Vec3 { space.motion_of(hero).delta() }
+```
+
+### `Motion3d::sweep`
+
+```rust
+pub fn sweep(&self) -> Swept3d<'t>
+```
+
+Sweep the entity's collider, turned as it now is, against the level and the motion of
+other colliders.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
+```
+
 ## `thrum::Move2d`
 
 ```rust
@@ -14320,6 +15417,110 @@ Advance against these layers, sliding along contacts.
 ```rust
 use thrum::prelude::*;
 fn walk(moving: thrum::Move2d) -> thrum::Moved2d { moving.on(Layer::new("floor")) }
+```
+
+## `thrum::Move3d`
+
+```rust
+pub struct Move3d<'t> {
+    /* private fields */
+}
+```
+
+A character move awaiting its layer selection.
+
+It slides along what it meets, walks slopes up to 45 degrees, climbs steps of 0.3 m and
+stays on the ground over drops of 0.3 m. Each is a call to change where a character differs.
+The shape keeps its own turn and never takes the entity's.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn climb(moving: thrum::Move3d) -> thrum::Moved3d {
+    moving.max_slope(Angle::degrees(60)).step_up(0.5).on(GROUND)
+}
+```
+
+### `Move3d::up`
+
+```rust
+pub fn up(self, direction: Vec3) -> Self
+```
+
+The direction used to distinguish floors from ceilings.
+
+```rust
+use thrum::prelude::*;
+fn on_the_ceiling(moving: thrum::Move3d) -> thrum::Move3d { moving.up(vec3(0, -1, 0)) }
+```
+
+### `Move3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Skip the collider of the moving character.
+
+```rust
+use thrum::prelude::*;
+fn ignore_self(moving: thrum::Move3d, me: Entity) -> thrum::Move3d { moving.except(me) }
+```
+
+### `Move3d::max_slope`
+
+```rust
+pub const fn max_slope(self, slope: Angle) -> Self
+```
+
+The steepest ground that can be walked on, from 0 to 90 degrees. It is 45 degrees unless
+said. Steeper ground is a wall.
+
+```rust
+use thrum::prelude::*;
+fn goat(moving: thrum::Move3d) -> thrum::Move3d { moving.max_slope(Angle::degrees(65)) }
+```
+
+### `Move3d::step_up`
+
+```rust
+pub fn step_up(self, height: impl Into<Num>) -> Self
+```
+
+The highest step a character on the ground climbs without a jump. It is 0.3 m unless said,
+and zero climbs none.
+
+```rust
+use thrum::prelude::*;
+fn wheels(moving: thrum::Move3d) -> thrum::Move3d { moving.step_up(0) }
+```
+
+### `Move3d::snap_down`
+
+```rust
+pub fn snap_down(self, height: impl Into<Num>) -> Self
+```
+
+The deepest drop a character on the ground follows instead of leaving it. It is 0.3 m
+unless said, and zero follows none. A move that rises is never held down.
+
+```rust
+use thrum::prelude::*;
+fn ski(moving: thrum::Move3d) -> thrum::Move3d { moving.snap_down(0) }
+```
+
+### `Move3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Moved3d
+```
+
+Advance against these layers, sliding along contacts.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(moving: thrum::Move3d) -> thrum::Moved3d { moving.on(GROUND) }
 ```
 
 ## `thrum::Moved2d`
@@ -14427,6 +15628,116 @@ Remove the components of velocity stopped during the move.
 ```rust
 use thrum::prelude::*;
 fn deflect(moved: &thrum::Moved2d, velocity: Vec2) -> Vec2 { moved.slide(velocity) }
+```
+
+## `thrum::Moved3d`
+
+```rust
+pub struct Moved3d {
+    pub position: Vec3,
+    /* private fields */
+}
+```
+
+The endpoint and contacts of a character move.
+
+```rust
+use thrum::prelude::*;
+fn end(moved: &thrum::Moved3d) -> Vec3 { moved.position }
+```
+
+### `Moved3d::contacts`
+
+```rust
+pub fn contacts(&self) -> &[Hit3d]
+```
+
+Contacts in time order.
+
+```rust
+use thrum::prelude::*;
+fn impact(moved: &thrum::Moved3d) -> Option<Hit3d> { moved.contacts().first().copied() }
+```
+
+### `Moved3d::floor`
+
+```rust
+pub const fn floor(&self) -> Option<Hit3d>
+```
+
+The surface supporting the mover at its endpoint, if present.
+
+```rust
+use thrum::prelude::*;
+fn ridden(moved: &thrum::Moved3d) -> Option<Entity> { moved.floor()?.entity }
+```
+
+### `Moved3d::on_floor`
+
+```rust
+pub const fn on_floor(&self) -> bool
+```
+
+Whether the mover ends on a floor.
+
+```rust
+use thrum::prelude::*;
+fn grounded(moved: &thrum::Moved3d) -> bool { moved.on_floor() }
+```
+
+### `Moved3d::on_ceiling`
+
+```rust
+pub const fn on_ceiling(&self) -> bool
+```
+
+Whether the mover ends against a ceiling.
+
+```rust
+use thrum::prelude::*;
+fn hit_head(moved: &thrum::Moved3d) -> bool { moved.on_ceiling() }
+```
+
+### `Moved3d::wall`
+
+```rust
+pub const fn wall(&self) -> Option<Hit3d>
+```
+
+The wall the mover ends against, if present. Its normal points at the mover.
+
+```rust
+use thrum::prelude::*;
+fn wall_jump(moved: &thrum::Moved3d) -> Option<Vec3> {
+    Some((moved.wall()?.normal + Vec3::UP) * 5)
+}
+```
+
+### `Moved3d::blocked`
+
+```rust
+pub fn blocked(&self) -> bool
+```
+
+Whether the mover ends in contact with a surface.
+
+```rust
+use thrum::prelude::*;
+fn resting_against_something(moved: &thrum::Moved3d) -> bool { moved.blocked() }
+```
+
+### `Moved3d::slide`
+
+```rust
+pub fn slide(&self, velocity: Vec3) -> Vec3
+```
+
+Remove the components of velocity stopped during the move. A floor ends a fall and never
+gives a rise, so a walker does not leave the ground at the top of a slope.
+
+```rust
+use thrum::prelude::*;
+fn deflect(moved: &thrum::Moved3d, velocity: Vec3) -> Vec3 { moved.slide(velocity) }
 ```
 
 ## `thrum::Multiplayer`
@@ -14765,6 +16076,25 @@ An entity found by a spatial query.
 ```rust
 use thrum::prelude::*;
 fn first_coin(space: Space2d) -> Option<thrum::Near> { space.nearest(Vec2::ZERO).on(Layer::new("coins")).first() }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Near3d`
+
+```rust
+pub struct Near3d {
+    pub entity: Entity,
+    pub position: Vec3,
+    pub distance: Num,
+}
+```
+
+An entity found by a query in space.
+```rust
+use thrum::prelude::*;
+const COINS: Layer = Layer::new("coins");
+fn first_coin(space: Space3d, at: Vec3) -> Option<thrum::Near3d> { space.nearest(at).on(COINS).first() }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
@@ -20825,6 +22155,128 @@ use thrum::prelude::*;
 fn near_before_move(space: Space2d) -> bool { space.at_tick_start().within(Vec2::ZERO, 2).any() }
 ```
 
+## `thrum::Space3d`
+
+```rust
+pub struct Space3d<'t> {
+    /* private fields */
+}
+```
+
+Read-only queries of the colliders in space and the 3D level, at a rule's entry.
+```rust
+use thrum::prelude::*;
+const ENEMIES: Layer = Layer::new("enemies");
+fn surrounded(space: Space3d, at: Vec3) -> bool { space.within(at, 4).on(ENEMIES).count() > 3 }
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `Space3d::move_shape`
+
+```rust
+pub fn move_shape(&self, from: Vec3, shape: &Collider3d, step: Vec3) -> Move3d<'t>
+```
+
+Move a character against the level and current colliders, passing through sensors.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn walk(space: Space3d, mover: Single<(Entity, &mut Transform3d, &Collider3d)>, tick: Tick) {
+    let (me, at, shape) = mover.into_inner();
+    let moved = space.move_shape(at.position, shape, vec3(0, -1, -4) * tick.dt()).except(me).on(SOLID);
+    at.follow(&moved);
+}
+```
+
+### `Space3d::touching`
+
+```rust
+pub fn touching(&self, entity: Entity) -> Found3d<'t>
+```
+
+Find colliders touching the given entity's collider.
+```rust
+use thrum::prelude::*;
+fn taken(space: Space3d, coin: Entity) -> bool { space.touching(coin).any() }
+```
+
+### `Space3d::within`
+
+```rust
+pub fn within(&self, point: Vec3, radius: impl Into<Num>) -> Found3d<'t>
+```
+
+Find colliders touching or lying within the ball.
+```rust
+use thrum::prelude::*;
+fn near_spawn(space: Space3d) -> bool { space.within(Vec3::ZERO, 2).any() }
+```
+
+### `Space3d::nearest`
+
+```rust
+pub fn nearest(&self, point: Vec3) -> Found3d<'t>
+```
+
+Find collider centres by distance from this point.
+```rust
+use thrum::prelude::*;
+fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
+```
+
+### `Space3d::ray`
+
+```rust
+pub fn ray(&self, from: Vec3, to: Vec3) -> Swept3d<'t>
+```
+
+Cast a ray from start to end against the level and current colliders.
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn visible(space: Space3d, eye: Vec3, target: Vec3) -> bool {
+    space.ray(eye, target).on(SOLID).first_hit().is_none()
+}
+```
+
+### `Space3d::sweep_sphere`
+
+```rust
+pub fn sweep_sphere(&self, from: Vec3, to: Vec3, radius: impl Into<Num>) -> Swept3d<'t>
+```
+
+Sweep a ball from start to end against the level and current colliders.
+```rust
+use thrum::prelude::*;
+fn clear(space: Space3d, to: Vec3) -> bool { space.sweep_sphere(Vec3::ZERO, to, 0.25).first_hit().is_none() }
+```
+
+### `Space3d::motion_of`
+
+```rust
+pub const fn motion_of(&self, entity: Entity) -> Motion3d<'t>
+```
+
+Read an entity's path over the current tick.
+```rust
+use thrum::prelude::*;
+fn displacement(space: Space3d, hero: Entity) -> Vec3 { space.motion_of(hero).delta() }
+```
+
+### `Space3d::at_tick_start`
+
+```rust
+pub const fn at_tick_start(self) -> Self
+```
+
+Query colliders as they stood when the tick began.
+```rust
+use thrum::prelude::*;
+fn near_before_move(space: Space3d) -> bool { space.at_tick_start().within(Vec3::ZERO, 2).any() }
+```
+
 ## `thrum::Spawn`
 
 ```rust
@@ -21459,6 +22911,25 @@ Draw this behind the text in place of the default dark panel.
 let bare = thrum::Style::new().panel(thrum::Panel::None);
 ```
 
+## `thrum::Surface`
+
+```rust
+pub enum Surface {
+    Floor,
+    Wall,
+    Ceiling,
+}
+```
+
+What a surface is to something standing upright on it.
+```rust
+use thrum::prelude::*;
+use thrum::Surface;
+fn landed_on(hit: Hit3d) -> bool { hit.surface == Surface::Floor }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Surface>`, `PartialEq`.
+
 ## `thrum::Swept`
 
 ```rust
@@ -21519,6 +22990,71 @@ Contacts ordered by time, with ties by spawn order.
 ```rust
 use thrum::prelude::*;
 fn impacts(space: Space2d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
+```
+
+## `thrum::Swept3d`
+
+```rust
+pub struct Swept3d<'t> {
+    /* private fields */
+}
+```
+
+Contacts along a path, with optional layer and entity filters.
+
+A sweep gives one contact for each entity and each piece of the level it meets: the first.
+```rust
+use thrum::prelude::*;
+fn trajectory(space: Space3d, to: Vec3) -> thrum::Swept3d { space.sweep_sphere(Vec3::ZERO, to, 0.5) }
+```
+
+### `Swept3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search only the selected layers.
+```rust
+use thrum::prelude::*;
+const WALLS: Layer = Layer::new("walls");
+fn blocked(space: Space3d, to: Vec3) -> bool { space.ray(Vec3::ZERO, to).on(WALLS).first_hit().is_some() }
+```
+
+### `Swept3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Exclude an entity from the results.
+```rust
+use thrum::prelude::*;
+fn blocked(space: Space3d, to: Vec3, me: Entity) -> bool { space.ray(Vec3::ZERO, to).except(me).first_hit().is_some() }
+```
+
+### `Swept3d::first_hit`
+
+```rust
+pub fn first_hit(&self) -> Option<Hit3d>
+```
+
+The earliest contact, with ties to the level and then by spawn order.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
+```
+
+### `Swept3d::hits`
+
+```rust
+pub fn hits(&self) -> impl Iterator<Item = Hit3d> + use<>
+```
+
+Contacts ordered by time, with ties to the level and then by spawn order.
+```rust
+use thrum::prelude::*;
+fn impacts(space: Space3d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
 ```
 
 ## `thrum::Tally`
@@ -21595,6 +23131,47 @@ Whether all addressed players have answered.
 fn done(tally: &thrum::Tally<u32>) -> bool { tally.everyone_answered() }
 ```
 
+## `thrum::Terrain`
+
+```rust
+pub struct Terrain(_);
+```
+
+The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
+from it.
+
+A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+#[derive(Content)]
+struct Valley { terrain: Terrain }
+fn enter(valleys: Content<Valley>, mut level: LevelMut3d) {
+    for (_, valley) in valleys.iter() { level.load(&valley.terrain, GROUND); }
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`.
+
+### `Terrain::from_heights`
+
+```rust
+pub fn from_heights<R>(rows: impl IntoIterator<Item = R>, cell: impl Into<Num>) -> Self where R: IntoIterator<Item: Into<Num>>
+```
+
+Make a terrain from rows of heights in metres, `cell` metres apart, centred on the origin.
+
+Heights in a row run east, along +X, and the rows run south, along +Z, so the rows read
+as a map with north at the top. A grid no level can stand on, such as one with rows of
+different lengths, is refused when it is loaded.
+
+```rust
+use thrum::prelude::*;
+// A hill 2 m high in the middle of a square 4 m across.
+let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
+```
+
 ## `thrum::TestGame`
 
 ```rust
@@ -21665,10 +23242,11 @@ game.press(Controls::JUMP);
 pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V)
 ```
 
-Supply the first player's direction, axis or heading.
+Supply the first player's direction, axis, heading or aim.
 
 An axis takes a number. A stick takes a `Stick` such as `Stick::RIGHT`, a `Vec2` or an
-`(x, y)` pair. A heading takes a `Heading` or an `Angle`.
+`(x, y)` pair. A heading takes a `Heading` or an `Angle`. An aim takes an `Aim` or a
+`(yaw, pitch)` pair of angles, and stops at its pitch limits.
 
 ```rust
 game.steer(Controls::MOVE_X, 1);
@@ -21677,6 +23255,10 @@ game.steer(Controls::MOVE_X, 1);
 ```rust
 game.steer(Pilot::WALK, Stick::RIGHT);
 game.steer(Pilot::WALK, vec2(0, 1));
+```
+
+```rust
+game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(-20)));
 ```
 
 ### `TestGame::stall_input`
@@ -21981,6 +23563,23 @@ Read the fixed collision and marks of the committed scene.
 use thrum::prelude::*;
 let game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert_eq!(game.level2d().piece_count(), 0);
+```
+
+### `TestGame::level3d`
+
+```rust
+pub fn level3d(&self) -> Level3d<'_>
+```
+
+Read the fixed 3D collision and marks of the committed scene.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+let game = Game::new("Field")
+    .scene(|scene: &mut Scene| { scene.ground(Ground::flat().on(GROUND)); })
+    .test().unwrap();
+assert_eq!(game.level3d().ground_height(3, 4), Some(Num::ZERO));
 ```
 
 ### `TestGame::level_builds`
@@ -23146,7 +24745,7 @@ peer.press(Controls::JUMP);
 pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V)
 ```
 
-Supply a direction, axis or heading.
+Supply a direction, axis, heading or aim.
 
 ```rust
 let mut peer = game.player(Player::FIRST);
@@ -23488,6 +25087,24 @@ Sample relative pointer motion.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 game.screen().move_pointer(5.0, 0.0);
+```
+
+### `TestScreen::look`
+
+```rust
+pub fn look<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> Aim
+```
+
+Read where a heading or aim looks on this screen now, ahead of the tick that will admit it.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)] struct Walk { #[bind(Mouse::look())] look: Aim }
+fn read(_: Inputs<'_, Walk>) {}
+let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+game.screen().pointer_captured(true);
+game.screen().move_pointer(0.0, -100.0);
+assert!(game.screen().look(Walk::LOOK).direction().y > 0);
 ```
 
 ### `TestScreen::pointer_capture`
@@ -24900,6 +26517,25 @@ use thrum::{Num, Tick, Timer};
 fn elapsed(tick: Tick) -> Num { Timer::IDLE.fraction(tick) }
 ```
 
+## `thrum::Touched3d`
+
+```rust
+pub struct Touched3d {
+    pub piece: Option<LevelPiece>,
+    pub layer: Layer,
+}
+```
+
+A piece of the level found by an overlap.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn is_lava(found: thrum::Touched3d) -> bool { found.layer == LAVA }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Transform2d`
 
 ```rust
@@ -25012,7 +26648,7 @@ let at = Transform3d::at(1, 2, 3).scaled(2);
 assert_eq!(at.position, vec3(1, 2, 3));
 ```
 
-Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `From<Transform3d>`, `PartialEq`.
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `From<Transform3d>`, `From<Vec3>`, `PartialEq`.
 
 ### `Transform3d::ORIGIN`
 
@@ -25105,6 +26741,46 @@ use thrum::prelude::*;
 let mut at = Transform3d::ORIGIN;
 at.teleport(vec3(3, 4, 5));
 assert_eq!(at.position, vec3(3, 4, 5));
+```
+
+### `Transform3d::follow`
+
+```rust
+pub fn follow(&mut self, moved: &Moved3d)
+```
+
+Stand at a move's endpoint and retain its timed path through this tick.
+
+```rust
+use thrum::prelude::*;
+fn step(at: &mut Transform3d, moved: &thrum::Moved3d) { at.follow(moved); }
+```
+
+### `Transform3d::turn_y`
+
+```rust
+pub fn turn_y(&mut self, angle: Angle)
+```
+
+Turn further about the upward axis, keeping any tilt. A positive angle turns left.
+```rust
+use thrum::prelude::*;
+let mut at = Transform3d::ORIGIN;
+at.turn_y(Angle::degrees(90));
+assert_eq!(at.rotation.forward(), vec3(-1, 0, 0));
+```
+
+### `Transform3d::moved`
+
+```rust
+pub fn moved(self, offset: Vec3) -> Self
+```
+
+Shift the position while building a transform, whatever way it is turned.
+```rust
+use thrum::prelude::*;
+let above = Transform3d::at(2, 0, 0).moved(Vec3::UP * 3);
+assert_eq!(above.position, vec3(2, 3, 0));
 ```
 
 ## `thrum::Ui`
@@ -25536,6 +27212,18 @@ use thrum::prelude::*;
 assert_eq!(Vec3::ZERO, vec3(0, 0, 0));
 ```
 
+### `Vec3::UP`
+
+```rust
+pub const UP: Self
+```
+
+The unit vector straight up.
+```rust
+use thrum::prelude::*;
+assert_eq!(Vec3::UP * 3, vec3(0, 3, 0));
+```
+
 ### `Vec3::lit`
 
 ```rust
@@ -25559,6 +27247,19 @@ Sum the component-wise products.
 ```rust
 use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4).dot(vec3(0, 1, 0)), num(3.0));
+```
+
+### `Vec3::cross`
+
+```rust
+pub fn cross(self, other: Self) -> Self
+```
+
+The vector at right angles to both, by the right-hand rule. It is zero for parallel vectors.
+```rust
+use thrum::prelude::*;
+let forward = vec3(0, 0, -1);
+assert_eq!(forward.cross(Vec3::UP), forward.right());
 ```
 
 ### `Vec3::length_squared`
