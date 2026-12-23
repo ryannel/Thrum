@@ -16,8 +16,9 @@ fn add_births(stocks: vec4<f32>, rates: vec4<f32>, dt: f32) -> vec4<f32> {
 // Slower than this, m/s, water and a hull pass each other without whitening.
 const QUIET_SPEED: f32 = 0.22;
 // Water that waves move past a hull laps at it up to the first of these speeds, m/s, and whitens
-// against it from the second. The ripple of a boat that settles into still water reaches 0.75.
-const LAPPING_SPEEDS = vec2<f32>(0.8, 1.2);
+// against it from the second, near which a wave of five metres breaks. The ripple of a boat that
+// settles into still water stays below both.
+const LAPPING_SPEEDS = vec2<f32>(1.0, 1.4);
 
 fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing: f32,
                drift: ptr<function, vec2<f32>>) -> vec4<f32> {
