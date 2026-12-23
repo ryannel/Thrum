@@ -383,20 +383,6 @@ impl fmt::Display for BodyError {
 
 impl std::error::Error for BodyError {}
 
-/// What a rule may set on a body beside its velocities. The rest of a body, its kind, shape and
-/// mass, only changes by putting another body in its place.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Placed {
-    position: Vector3,
-    turn: Turn,
-    linear_damping: N,
-    angular_damping: N,
-    friction: N,
-    restitution: N,
-    gravity_scale: N,
-    sensor: bool,
-}
-
 /// How long an awake body has kept near one place.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Stillness {
@@ -410,8 +396,9 @@ pub(crate) struct Stillness {
 ///
 /// A dynamic body that rests long enough falls asleep with everything it touches: it stays in
 /// the world and in every query, and the step skips it. Striking it, giving it a force, impulse
-/// or velocity, changing its place or material, or moving, changing or removing something it
-/// rests on wakes it. Reading it, or borrowing it mutably, does not.
+/// or velocity, changing its place or material, or moving, changing, replacing or removing
+/// something it rests on wakes it. So does putting it into a world whose last step did not leave
+/// it asleep there. Reading it, or borrowing it mutably, does not.
 #[derive(Clone, Debug, PartialEq)]
 #[must_use]
 pub struct Body {
@@ -444,9 +431,8 @@ pub struct Body {
     pub sensor: bool,
     force: Vector3,
     torque: Vector3,
-    /// How the step left a sleeping, static or kinematic body. A difference from it means that a
-    /// rule touched the body since. None in a body that is awake or that no step has seen.
-    settled: Option<Placed>,
+    /// Only a dynamic body sleeps.
+    asleep: bool,
     /// None in a body that has just moved, sleeps or is not dynamic.
     stillness: Option<Stillness>,
 }
@@ -471,7 +457,7 @@ impl Body {
             sensor: false,
             force: Vector3::ZERO,
             torque: Vector3::ZERO,
-            settled: None,
+            asleep: false,
             stillness: None,
         }
     }
@@ -638,41 +624,23 @@ impl Body {
 
     /// Whether the body sleeps. A sleeping body has no velocity and the step skips it.
     pub fn is_asleep(&self) -> bool {
-        self.kind == BodyKind::Dynamic && self.settled.is_some()
+        self.asleep
     }
 
-    /// Wake a dynamic body, and in the next step every body asleep in contact with it. Changing
+    /// Wake a sleeping body, and in the next step every body asleep in contact with it. Changing
     /// the body or anything it rests on wakes it without this call.
     pub fn wake(&mut self) {
-        if self.kind == BodyKind::Dynamic {
-            self.settled = None;
-            self.stillness = None;
+        self.asleep = false;
+        self.stillness = None;
+    }
+
+    /// Whether the body stays where it is for as long as nothing touches it.
+    pub(crate) fn rests(&self) -> bool {
+        match self.kind {
+            BodyKind::Static => true,
+            BodyKind::Kinematic => [self.linear, self.angular] == [Vector3::ZERO; 2],
+            BodyKind::Dynamic => self.asleep,
         }
-    }
-
-    fn placed(&self) -> Placed {
-        Placed {
-            position: self.position,
-            turn: self.turn,
-            linear_damping: self.linear_damping,
-            angular_damping: self.angular_damping,
-            friction: self.friction,
-            restitution: self.restitution,
-            gravity_scale: self.gravity_scale,
-            sensor: self.sensor,
-        }
-    }
-
-    /// Record how the step leaves the body, so that the next can tell whether a rule changed it.
-    pub(crate) fn settle(&mut self) {
-        self.settled = Some(self.placed());
-    }
-
-    /// Whether the body stands exactly as a step left it, with nothing to move it.
-    pub(crate) fn is_undisturbed(&self) -> bool {
-        self.settled.is_some_and(|settled| settled == self.placed())
-            && (self.kind == BodyKind::Static
-                || [self.linear, self.angular, self.force, self.torque] == [Vector3::ZERO; 4])
     }
 
     /// Leave the body asleep where it is.
@@ -680,7 +648,7 @@ impl Body {
         self.linear = Vector3::ZERO;
         self.angular = Vector3::ZERO;
         self.stillness = None;
-        self.settle();
+        self.asleep = true;
     }
 
     pub(crate) fn stillness(&self) -> Option<Stillness> {
@@ -798,53 +766,12 @@ impl StateEncode for Body {
         self.sensor.encode(digest);
         encode_vector(self.force, digest);
         encode_vector(self.torque, digest);
-        // A settled body nearly always stands as it was left, and then one byte says so.
-        match self.settled {
-            None => 0_u8.encode(digest),
-            Some(settled) if settled == self.placed() => 1_u8.encode(digest),
-            Some(settled) => {
-                2_u8.encode(digest);
-                settled.encode(digest);
-            }
-        }
+        self.asleep.encode(digest);
         self.stillness.is_some().encode(digest);
         if let Some(stillness) = self.stillness {
             stillness.seconds.encode(digest);
             encode_vector(stillness.centre, digest);
             stillness.turn.encode(digest);
-        }
-    }
-}
-
-impl StateEncode for Placed {
-    fn encode(&self, digest: &mut Digest<'_>) {
-        encode_vector(self.position, digest);
-        self.turn.encode(digest);
-        self.linear_damping.encode(digest);
-        self.angular_damping.encode(digest);
-        self.friction.encode(digest);
-        self.restitution.encode(digest);
-        self.gravity_scale.encode(digest);
-        self.sensor.encode(digest);
-    }
-}
-
-impl StateDecode for Placed {
-    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        let placed = Self {
-            position: decode_vector(reader)?,
-            turn: Turn::decode(reader)?,
-            linear_damping: N::decode(reader)?,
-            angular_damping: N::decode(reader)?,
-            friction: N::decode(reader)?,
-            restitution: N::decode(reader)?,
-            gravity_scale: N::decode(reader)?,
-            sensor: bool::decode(reader)?,
-        };
-        if placed.is_finite() {
-            Ok(placed)
-        } else {
-            Err(StateDecodeError::Invalid)
         }
     }
 }
@@ -875,22 +802,19 @@ impl StateDecode for Body {
             sensor: bool::decode(reader)?,
             force: decode_vector(reader)?,
             torque: decode_vector(reader)?,
-            settled: None,
+            asleep: bool::decode(reader)?,
             stillness: None,
         };
-        body.settled = match u8::decode(reader)? {
-            0 => None,
-            1 => Some(body.placed()),
-            2 => Some(Placed::decode(reader)?),
-            _ => return Err(StateDecodeError::Invalid),
-        };
+        if body.asleep && kind != BodyKind::Dynamic {
+            return Err(StateDecodeError::Invalid);
+        }
         if bool::decode(reader)? {
             let stillness = Stillness {
                 seconds: N::decode(reader)?,
                 centre: decode_vector(reader)?,
                 turn: Turn::decode(reader)?,
             };
-            if stillness.seconds < N::ZERO || kind != BodyKind::Dynamic || body.settled.is_some() {
+            if stillness.seconds < N::ZERO || kind != BodyKind::Dynamic || body.asleep {
                 return Err(StateDecodeError::Invalid);
             }
             body.stillness = Some(stillness);

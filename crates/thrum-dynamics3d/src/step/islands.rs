@@ -5,7 +5,7 @@
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{Vector3, contact_manifold};
 
-use super::{BodyEntry, BodyStep, LevelInput, SPECULATIVE, Settings};
+use super::{BodyEntry, BodyStep, LevelInput, Pieces, SPECULATIVE, Settings, StepError};
 use crate::{
     BodyKind,
     body::Stillness,
@@ -44,7 +44,6 @@ impl BodyStep {
     /// rested on something changed or gone. Returns whether the tick has anything to do.
     pub(super) fn wake(
         &mut self,
-        settings: &Settings,
         bodies: &[BodyEntry],
         level: Option<LevelInput<'_>>,
         contacts: &Contacts,
@@ -56,7 +55,7 @@ impl BodyStep {
         stirred.clear();
         for (rank, &index) in self.order.iter().enumerate() {
             let body = &bodies[index].body;
-            let undisturbed = body.is_undisturbed();
+            let undisturbed = self.undisturbed[rank];
             let asleep = body.is_asleep();
             if asleep && !undisturbed {
                 stirred.push(rank);
@@ -65,14 +64,13 @@ impl BodyStep {
             self.waves.push(u8::from(!asleep && !undisturbed));
             self.still.push(body.stillness());
         }
-        self.note_surroundings(settings, level);
         if self.asleep.contains(&true) {
             self.wake_over_changed_ground(level, contacts, &mut stirred);
         }
 
         self.separate();
         self.find_ends(contacts);
-        let mut parted = false;
+        let mut parted = self.disturbed > 0;
         for &(a, b) in &self.ends {
             match (a, b) {
                 (Some(a), Some(End::Body(b))) => {
@@ -102,24 +100,42 @@ impl BodyStep {
         parted || self.waves.iter().any(|&wave| wave != 0)
     }
 
-    /// Record the gravity and level this step runs under, which sleeping bodies settled in.
-    fn note_surroundings(&mut self, settings: &Settings, level: Option<LevelInput<'_>>) {
+    /// Note the gravity and level this step runs under, and refuse a level that gives two pieces
+    /// one identity.
+    pub(super) fn note_surroundings(
+        &mut self,
+        settings: &Settings,
+        level: Option<LevelInput<'_>>,
+    ) -> Result<(), StepError> {
         let now = &mut self.surroundings;
         now.gravity = settings.gravity;
         now.friction = level.map_or(N::ZERO, |level| level.friction);
         now.restitution = level.map_or(N::ZERO, |level| level.restitution);
         now.layers = level.map_or(0, |level| level.layers);
-        now.pieces.clear();
-        if let Some(level) = level {
-            let count = level.level.pieces().len();
-            now.pieces
-                .extend((0..count).map(|piece| level.piece_id(piece)));
-            now.pieces.sort_unstable();
+        let Some(named) = level.and_then(|level| level.piece_ids) else {
+            let count = level.map_or(0, |level| level.level.pieces().len());
+            now.pieces = Pieces::Counted(count as u64);
+            return Ok(());
+        };
+        let mut ids = match std::mem::take(&mut now.pieces) {
+            Pieces::Named(ids) => ids,
+            Pieces::Counted(_) => Vec::new(),
+        };
+        ids.clear();
+        ids.extend_from_slice(named);
+        ids.sort_unstable();
+        let repeats = ids.windows(2).any(|pair| pair[0] == pair[1]);
+        now.pieces = Pieces::Named(ids);
+        if repeats {
+            Err(StepError::Settings)
+        } else {
+            Ok(())
         }
     }
 
-    /// Wake what the change in gravity or level since the last step reaches. A piece that is
-    /// gone wakes what rested on it, and a new one wakes what it touches.
+    /// Wake what the change in gravity or level since the last step reaches. A named piece that
+    /// is gone wakes what rested on it, and a new one wakes what it touches. When the number of
+    /// unnamed pieces changes any of them may be another, so everything wakes.
     fn wake_over_changed_ground(
         &self,
         level: Option<LevelInput<'_>>,
@@ -133,6 +149,10 @@ impl BodyStep {
         let was = contacts.surroundings.as_ref().filter(|was| {
             (was.gravity, was.friction, was.restitution, was.layers)
                 == (now.gravity, now.friction, now.restitution, now.layers)
+                && matches!(
+                    (&was.pieces, &now.pieces),
+                    (Pieces::Named(_), Pieces::Named(_))
+                )
         });
         let sleepers = (0..self.order.len()).filter(|&rank| self.asleep[rank]);
         let Some(was) = was else {
@@ -142,7 +162,7 @@ impl BodyStep {
         let Some(level) = level else {
             return;
         };
-        let is_new = |piece: usize| was.pieces.binary_search(&level.piece_id(piece)).is_err();
+        let is_new = |piece: usize| !was.pieces.has(level.piece_id(piece));
         if !(0..level.level.pieces().len()).any(is_new) {
             return;
         }
@@ -175,7 +195,7 @@ impl BodyStep {
             let b = match entry.key.target {
                 ContactTarget::BodyPart { b, .. } => ids.binary_search(&b).ok().map(End::Body),
                 ContactTarget::LevelPrimitive { piece, .. } => {
-                    pieces.binary_search(&piece).ok().map(|_| End::Piece)
+                    pieces.has(piece).then_some(End::Piece)
                 }
             };
             (a, b)
