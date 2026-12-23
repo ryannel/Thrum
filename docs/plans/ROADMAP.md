@@ -10,13 +10,21 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 ## Where it stands
 
 - **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
-  replay and live reload, and four outside games use it.
-- **3D is strong in the renderer and new in the SDK.** Sky, clouds, water, forests, lit rooms, animation, 3D collision and
-  rigid bodies all exist as engine crates. Until 23 December 2026 the public crate could not draw a 3D model.
+  replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
+  that fails gives the host's own world back.
+- **A 3D game can be written with the public crate.** It has a camera, built-in shapes and materials, a sky and ground, a look
+  that turns with the mouse, a stick or a finger, levels and terrain, and characters that walk, climb steps and ride lifts
+  ([the first 3D chapter](../sdk/scenes3d.md)). It has no models from files, rigid bodies, lamps or template yet, and it
+  still draws with the bare picture.
+- **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
+  glTF model is drawn with its own materials.
+- **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
+- **An agent can ask what Thrum has.** `thrum describe` lists every capability, command, tool and error, `thrum docs` answers a
+  name or a question, and a wrong request is refused with the field at fault and what it may be.
+- **Checks follow the change.** `./dev quick` checks an edit while you work, `./dev check` runs once before a push, and
+  `./dev slow` runs the rest.
 - **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
   8 to 17 ms to prepare instead of 102 to 124 ms.
-- **Agents can start, read, step, edit and photograph a 2D game** through `thrum mcp`. They could not discover what the
-  engine offers without reading its source.
 - [The maturity ledger](../design/maturity.json) says what each capability has proved.
 
 ## Now
@@ -27,12 +35,12 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Picture | `Camera3d`, `Model`, `Material`, `Sky`, `Ground`, look input, live reload | `thrum new --template 3d` runs, reloads and exports on the Mac and in Chrome |
-| Collision | `Collider3d`, `Level3d`, `Space3d` and a character that walks, climbs steps and jumps | A course is walked headlessly with one digest on every target |
-| Assets | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
-| Bodies | `Body3d`: stacks that rest, get hit and wake | The 3D template's crates fall over the same way in a replay |
+| A game to start from | Third-person and first-person templates, with a level that is described once and is both solid and drawn | `thrum new --template 3d` runs, reloads and exports on the Mac and in Chrome |
+| The look | The standard look, lamps, and a sky that can be hazy, dusk or night | A yard, a street and a room built from SDK calls pass a look review on both targets |
+| Models | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
+| Bodies | `Body3d`: stacks that rest, get hit and wake | The template's crates fall over the same way in a replay |
 | Characters | Skinned models, gaits and held things | A walking person in the template, driven by the same move |
-| World | Lamps, terrain, clouds, water and weather as SDK calls | `examples/starter` and one engine scene are ported and lose their engine code |
+| World | Clouds, water, weather and streamed ground as SDK calls | `examples/starter` and one engine scene are ported and lose their engine code |
 
 A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
 today, then builds without its patches.
@@ -49,23 +57,22 @@ first picture, and 5 minutes or more to check an engine change.*
 - **An engine shader:** 34,000 lines of WGSL are compiled into the binary, so a change to the engine's own look needs a
   rebuild and a restart. Edit one with a scene running and see it in under 1 s; an error names its line and keeps the last
   picture.
-- **An engine change:** `./dev quick` formats, lints and tests what an edit can reach in under a minute. The full check runs
-  once, before the push.
-- **Fewer moving parts:** the machinery built for an overnight fleet of builders goes, with the scripts nothing calls.
+- **An engine change:** `./dev quick` formats, lints and tests what an edit can reach. Bring it under a minute after a
+  renderer edit on a busy Mac.
 
 Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the time `./dev quick` takes after a renderer edit.
 
 ### 3. Let an agent find and drive everything
 
-*Ambition 1.* `thrum describe` gives one generated document of capabilities, commands, tools and errors. `thrum docs`
-answers a name or a question. Every request that is wrong is refused at once with the field and the allowed values.
+*Ambition 1.* The answers exist: `thrum describe`, `thrum docs` and refusals that name the field and what it may be. What is
+left is to prove them on somebody new and to mend what stops them.
 
 Known by: a fresh agent finishes a set task without opening the engine's source.
 
 ### 4. Make a new scene look good with nothing set
 
-*Ambition 7.* One standard look: reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
-curve. Models keep their own normal, roughness, occlusion and emissive maps.
+*Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
+curve. What is left is its cost, and faults a player would notice in motion.
 
 Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
 
@@ -116,8 +123,6 @@ In rough order, each when the item before it needs it or a builder is free.
   in sound. River Gun wrote all of these by hand.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
-- **Robust saves and matches:** a slot that cannot be read is never overwritten, saves leave the render thread, and bad
-  bytes from a peer are refused.
 - **Rules off the frame thread**, so a heavy tick never drops a picture.
 - **Layered terrain and streamed worlds** for places larger than one valley.
 - **Motion matching and a free motion library** for people.
