@@ -75,8 +75,13 @@ impl Recipe {
 impl Solid {
     fn read(input: &mut DataReader<'_, '_>) -> Result<Self, StateDecodeError> {
         Ok(match value::<u8>(input)? {
-            0 => {
+            kind @ (0 | 3) => {
                 let id: u128 = value(input)?;
+                let material = if kind == 0 {
+                    Terrain::plain()
+                } else {
+                    value(input)?
+                };
                 let layer = value(input)?;
                 let cell = value(input)?;
                 let width = usize::try_from(word(input)?).map_err(|_| StateDecodeError::Limit)?;
@@ -87,7 +92,7 @@ impl Solid {
                 let terrain = Terrain::read(cell, width, heights)
                     .filter(|terrain| terrain.id() == id)
                     .ok_or(StateDecodeError::Invalid)?;
-                Self::Terrain(terrain, layer)
+                Self::Terrain(terrain.material(material), layer)
             }
             1 => Self::Model(value(input)?, value(input)?, value(input)?),
             2 => Self::Box(value(input)?, value(input)?, value(input)?),
@@ -130,7 +135,7 @@ mod tests {
 
     fn level() -> Recipe {
         let solid = Layer::new("solid");
-        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4);
+        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(crate::Color::GREEN);
         let pieces = [
             Solid::Terrain(hill, solid),
             Solid::Model(Model::cylinder(1, 2), Transform3d::at(1, 2, 3), Some(solid)),
@@ -162,6 +167,16 @@ mod tests {
         assert_eq!(read(&bytes, 4).unwrap(), level);
         assert!(matches!(read(&bytes, 3), Err(StateDecodeError::Limit)));
         assert!(read(&bytes[..bytes.len() - 1], 4).is_err());
+
+        let mut plain = level.clone();
+        plain.pieces.truncate(1);
+        let Solid::Terrain(hill, _) = &mut plain.pieces[0].solid else {
+            panic!("the first piece is the hill");
+        };
+        *hill = hill.clone().material(Terrain::plain());
+        let mut old = StateBytes::new(4_096);
+        old.record(|digest| plain.write_image(&mut DataWriter::new(digest)));
+        assert_eq!(read(&old.into_bytes().unwrap(), 1).unwrap(), plain);
 
         let floor = Floor(Some(Layer::new("floor")));
         let (here, there) = (level.clone().hold(floor), read(&bytes, 4).unwrap());

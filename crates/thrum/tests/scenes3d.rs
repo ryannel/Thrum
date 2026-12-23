@@ -1,6 +1,6 @@
 //! A 3D scene's looks, camera and light behave as a 2D scene's do, picture by picture.
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicU32, Ordering},
 };
 
@@ -35,6 +35,21 @@ mod rules {
     }
 
     pub(super) fn steer(_: &Walk) {}
+
+    pub(super) fn room(mut level: LevelMut3d<'_>) {
+        for (at, size) in [
+            (vec3(0, 2, -4), vec3(8, 4, 0.5)),
+            (vec3(4, 2, 0), vec3(0.5, 4, 8)),
+            // A doorway beside a post, and a roof low over one corner.
+            (vec3(-4, 2, 1.5), vec3(0.5, 4, 5)),
+            (vec3(2, 2.2, -2), vec3(4, 0.4, 4)),
+        ] {
+            level.add(Model::cuboid(size.x, size.y, size.z), at, WALL);
+        }
+        level.add(Model::cylinder(0.3, 4), vec3(0, 2, 2), WALL);
+        // Solid and not drawn: a camera goes through it.
+        level.add_box(vec3(0, 2, 6), vec3(8, 4, 0.5), WALL);
+    }
 
     pub(super) fn run(
         mut plan: ResMut<'_, Plan>,
@@ -333,6 +348,202 @@ fn a_trace_tells_where_the_camera_and_each_model_were_seen() -> Result {
     Ok(())
 }
 
+const WALL: Layer = Layer::new("wall");
+
+/// A character that stands in the room, seen from behind at 5 m.
+fn in_the_room(at: Vec3, pitch: f32) -> Result<TestGame> {
+    let camera = Camera3d::orbiting_my_character()
+        .look(Walk::LOOK)
+        .pitch(pitch)
+        .damping(seconds(0.1));
+    let mut game = Game::new("Room")
+        .add(declared())
+        .component::<Runner>()
+        .resource(Plan::default())
+        .scene(move |scene: &mut Scene| {
+            scene.camera(camera);
+            scene.ground(Ground::flat().on(WALL));
+            scene.on_enter(rules::room);
+            scene.players().spawn(rules::hero).control(rules::steer);
+        })
+        .test()?;
+    game.step()?;
+    let hero = game.character(Player::FIRST)?;
+    let mut placed = Transform3d::ORIGIN;
+    placed.teleport(at);
+    game.set(hero, placed)?;
+    Ok(game)
+}
+
+/// How far the camera stands from the head of a character at `at`, one picture later.
+fn away(game: &mut TestGame, at: Vec3) -> Result<f32> {
+    game.screen().advance(seconds(1.0 / 60.0))?;
+    let [x, y, z] = game.screen().camera3d().eye();
+    let eye = vec3(x, y, z);
+    // No less than the near plane's corners need.
+    let touched = game
+        .level3d()
+        .touching(eye, &Collider3d::sphere(0.13))
+        .any();
+    assert!(!touched && y > 0.13, "seen from {eye:?}");
+    Ok((eye - at - Vec3::UP * num(1.6)).length().f32())
+}
+
+#[test]
+fn an_orbiting_camera_stays_out_of_the_walls_and_the_ground() -> Result {
+    for (at, pitch) in [
+        (vec3(0, 0, 0), -15.0),
+        (vec3(3, 0, -3), 0.0),
+        (vec3(-3, 0, -3), 40.0),
+        (vec3(0.8, 0, 2), 60.0),
+    ] {
+        let mut game = in_the_room(at, pitch)?;
+        let (mut nearest, mut furthest) = (f32::MAX, 0.0_f32);
+        for step in 0..120 {
+            game.steer(Walk::LOOK, Angle::degrees(step * 3));
+            game.step()?;
+            let away = away(&mut game, at)?;
+            (nearest, furthest) = (nearest.min(away), furthest.max(away));
+        }
+        assert!(nearest < 3.5, "{at:?}: something was behind it, {nearest}");
+        assert!(
+            furthest > nearest + 1.0,
+            "{at:?}: and then was not, {furthest}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn an_orbiting_camera_goes_gently_back_when_its_way_is_clear() -> Result {
+    let at = vec3(0, 0, 0);
+    let mut game = in_the_room(at, 0.0)?;
+    let mut last = away(&mut game, at)?;
+    assert!(last < 2.0, "the post is behind it: {last}");
+    game.run(|mut level: LevelMut3d<'_>| level.clear())?;
+    for _ in 0..90 {
+        game.step()?;
+        let next = away(&mut game, at)?;
+        assert!(next >= last && next - last < 0.25, "{last} then {next}");
+        last = next;
+    }
+    assert!(last > 4.9, "{last}");
+    Ok(())
+}
+
+#[test]
+fn a_part_is_shown_where_its_parent_is_shown() -> Result {
+    #[derive(Component)]
+    struct Figure;
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a frame function takes its parameters by value"
+    )]
+    fn bow(figures: Query<'_, Entity, With<Figure>>, mut shown: Shown<'_, Model>) {
+        for figure in &figures {
+            shown.of(figure).offset([0.0, 1.0, 0.0]);
+            shown.of(figure).scale_xyz(1.0, 0.5, 1.0);
+        }
+    }
+
+    let mut game = Game::new("Figure")
+        .component::<Figure>()
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default());
+            scene.each_frame(bow);
+        })
+        .test()?;
+    let body = Model::capsule(0.3, 1.8).standing();
+    // It faces -x, so what is ahead of it is there too.
+    let facing = Transform3d::at(4, 0, 2).turned_y(Angle::degrees(90));
+    let figure = game.spawn((facing, body, Figure))?;
+    let hat = game.run(move |mut entities: Entities<'_>| {
+        let hat = entities.spawn((Transform3d::ORIGIN, Model::cone(0.4, 0.5)));
+        let place = Transform3d::at(0, 2, -1);
+        entities.attach(hat).to(figure).keep_local(place);
+        hat
+    })?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    let screen = game.screen();
+    let hat = screen.model_pose(hat).expect("a hat");
+    assert!(close(hat.position, [3.0, 2.0, 2.0]), "{hat:?}");
+    Ok(())
+}
+
+/// Between ticks a part goes round with its parent, and a camera that follows it, a frame
+/// function's `Pose3d` and the picture agree on where it is.
+#[test]
+fn a_part_a_camera_and_a_frame_function_agree_between_ticks() -> Result {
+    #[derive(Component)]
+    struct Wheel;
+
+    #[derive(Component)]
+    struct Valve;
+
+    fn turn(mut wheels: Query<'_, &mut Transform3d, With<Wheel>>) {
+        for at in &mut wheels {
+            at.position.x += num(1.0);
+            at.rotation = at.rotation * Rot3::about_y(Angle::degrees(90));
+        }
+    }
+
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a frame function takes its parameters by value"
+    )]
+    fn follow(valves: Query<'_, Entity, With<Valve>>, mut camera: Screen<'_, Camera3d>) {
+        for valve in &valves {
+            camera.follow(valve);
+        }
+    }
+
+    let seen = Arc::new(Mutex::new([0.0; 3]));
+    let kept = Arc::clone(&seen);
+    let see = move |valves: Query<'_, &Pose3d, With<Valve>>| {
+        for valve in &valves {
+            *kept.lock().expect("a pose") = valve.position;
+        }
+    };
+
+    let mut game = Game::new("Wheel")
+        .component::<Wheel>()
+        .component::<Valve>()
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::following_my_character().offset(0.0, 0.0, 6.0));
+            scene.rules(turn);
+            scene.each_frame((follow, see));
+        })
+        .test()?;
+    let wheel = game.spawn((Transform3d::ORIGIN, Model::sphere(1), Wheel))?;
+    let valve = game.run(move |mut entities: Entities<'_>| {
+        let valve = entities.spawn((Transform3d::ORIGIN, Model::sphere(0.1), Valve));
+        let out = Transform3d::at(2, 0, 0);
+        entities.attach(valve).to(wheel).keep_local(out);
+        valve
+    })?;
+    game.step_ticks(2)?;
+    for _ in 0..4 {
+        game.screen().advance(seconds(0.025))?;
+        let screen = game.screen();
+        let shown = screen.model_pose(valve).expect("a valve").position;
+        let [x, _, z] = screen.model_pose(wheel).expect("a wheel").position;
+        let eye = screen.camera3d().eye();
+        assert!(
+            close(eye, [shown[0], shown[1], shown[2] + 6.0]),
+            "{eye:?} from {shown:?}"
+        );
+        let seen = *seen.lock().expect("a pose");
+        assert!(close(seen, shown), "{seen:?}, not {shown:?}");
+        // It stays two metres from the hub all the way round, wherever the hub is drawn.
+        let out = (shown[0] - x).hypot(shown[2] - z);
+        assert!((out - 2.0).abs() < 1e-3, "{out} m from the hub");
+    }
+    Ok(())
+}
+
 const FOX: ModelAsset = ModelAsset::new("fox", [-1.0, 1.0, 0.0], [1.0, 2.0, 4.0]);
 const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
 const RUN: ModelClip = ModelClip::new("fox", "Run", 0.5);
@@ -386,6 +597,43 @@ fn a_rule_and_then_a_screen_choose_the_clip_of_a_model() -> Result {
     waves.store(0, Ordering::Relaxed);
     let after = plays(&mut game, fox, 0.0)?.expect("the world's clip");
     assert_eq!(after.0, IDLE);
+    Ok(())
+}
+
+#[test]
+fn a_view_from_the_eyes_hides_the_body_it_belongs_to() -> Result {
+    fn body() -> impl Spawn {
+        (Transform3d::ORIGIN, Model::capsule(0.3, 1.8))
+    }
+
+    fn no_own_body(mut shown: Shown<'_, Model>, frame: Frame) {
+        if let Some(me) = frame.my_character() {
+            shown.of(me).hide();
+        }
+    }
+
+    /// Runs after `no_own_body`, in the written order.
+    fn wave(mut shown: Shown<'_, Model>, frame: Frame) {
+        if let Some(me) = frame.my_character() {
+            shown.of(me).scale(2.0);
+        }
+    }
+
+    let mut game = Game::new("Eyes")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::eyes_of_my_character().height(1.7));
+            scene.players().spawn(body);
+            scene.each_frame((no_own_body, (wave, || {})));
+        })
+        .test()?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    let me = game.character(Player::FIRST)?;
+    let look = game.screen().model_look(me).expect("a body");
+    assert!(
+        look.hidden && look.scale.map(f32::to_bits) == [2.0_f32.to_bits(); 3],
+        "{look:?}"
+    );
     Ok(())
 }
 

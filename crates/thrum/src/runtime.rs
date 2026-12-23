@@ -996,6 +996,10 @@ pub(crate) enum Operation {
     Start(usize, ValueRef),
     Transition(Transition),
     Manual(crate::rule::Invocation<()>),
+    /// Build the level that entering the running scene makes, and refuse the rest: the world stays
+    /// as it was.
+    #[cfg(feature = "dev")]
+    Level(Arc<Mutex<Option<crate::level3d::Recipe>>>),
 }
 
 pub(crate) struct Authority {

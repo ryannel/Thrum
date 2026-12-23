@@ -2,7 +2,11 @@
 //! no entity, with one call each (RENDER-2D WP9). The test screen reports each for the picture
 //! that made it, and the world never sees any of it.
 
-use std::{cell::Cell, f32::consts::FRAC_PI_2};
+use std::{
+    cell::Cell,
+    f32::consts::FRAC_PI_2,
+    sync::{Arc, Mutex},
+};
 
 use thrum::prelude::*;
 use thrum::{DrawnSprite, SpriteLook, TestGame};
@@ -377,5 +381,65 @@ fn the_world_after_120_ticks_is_the_same_without_the_frame_functions() -> Result
     }
     assert_eq!(dressed.screen().drawn_sprites().len(), 3);
     assert_eq!(dressed.digest(), bare.digest());
+    Ok(())
+}
+
+/// Between ticks a badge goes round with the body it is attached to, moves as a frame function
+/// moves the body and is where its `Pose2d` says.
+#[test]
+fn an_attached_sprite_goes_with_its_parent() -> Result {
+    fn spin(mut bodies: Query<'_, &mut Transform2d, With<Dressed>>) {
+        for at in &mut bodies {
+            at.position.x += num(1.0);
+            at.turn = at.turn + Angle::degrees(90);
+        }
+    }
+
+    let undressed = Arc::new(Mutex::new([0.0; 2]));
+    let kept = Arc::clone(&undressed);
+    let see = move |badges: Query<'_, &Pose2d, With<Ghost>>| {
+        for badge in &badges {
+            *kept.lock().expect("a pose") = badge.position;
+        }
+    };
+    let lift = |bodies: Query<'_, Entity, With<Dressed>>, mut shown: Shown<'_, Sprite>| {
+        for body in &bodies {
+            shown.of(body).offset([0.0, 3.0]);
+        }
+    };
+    let mut game = Game::new("badge")
+        .component::<Dressed>()
+        .component::<Ghost>()
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            scene.rules(spin);
+            scene.each_frame((see, lift));
+        })
+        .test()?;
+    let body = game.spawn((Transform2d::ORIGIN, Sprite::new(BODY), Dressed))?;
+    let badge = game.run(move |mut entities: Entities<'_>| {
+        let badge = entities.spawn((Transform2d::ORIGIN, Sprite::new(MARK), Ghost));
+        let out = Transform2d::at(2, 0);
+        entities.attach(badge).to(body).keep_local(out);
+        badge
+    })?;
+    game.step_ticks(2)?;
+    for _ in 0..4 {
+        game.screen().advance(seconds(0.025))?;
+        let screen = game.screen();
+        let [x, y] = screen.sprite_pose(body).expect("a body").position;
+        let badge = screen.sprite_pose(badge).expect("a badge").position;
+        let out = (badge[0] - x).hypot(badge[1] - y);
+        assert!((out - 2.0).abs() < 1e-3, "{out} from the body");
+        let undressed = *undressed.lock().expect("a pose");
+        assert!(
+            (undressed[0] - badge[0]).abs() < 1e-3,
+            "{undressed:?} {badge:?}"
+        );
+        assert!(
+            (undressed[1] + 3.0 - badge[1]).abs() < 1e-3,
+            "{undressed:?} {badge:?}"
+        );
+    }
     Ok(())
 }

@@ -18,13 +18,6 @@ pub(super) struct ShownAs {
     pub(super) played: Option<PlayedPose>,
 }
 
-/// Where one entity stands in one picture, its parents' places and dressings included.
-struct Stood {
-    pose: Pose3d,
-    scale: [f32; 3],
-    hidden: bool,
-}
-
 impl TestGame {
     /// The model an entity shows in a picture of `page`, or `None` when it shows none.
     pub(super) fn shown_model(
@@ -40,7 +33,7 @@ impl TestGame {
         let handle = self.runtime.handle(entity.stable())?;
         let model = page.component::<Stored<Model>>(handle)?.0;
         page.component::<Stored<Transform3d>>(handle)?;
-        let stood = self.stood(page, dressings, entity, alpha);
+        let stood = self.stage(page, alpha).stood3d(entity, Some(dressings));
         Some(ShownAs {
             handle,
             played: self.played_pose(page.id().tick, dressings, entity, &model, alpha),
@@ -48,69 +41,6 @@ impl TestGame {
             pose: stood.pose,
             scale: stood.scale,
             hidden: stood.hidden,
-        })
-    }
-
-    /// An entity with a parent goes where its parent is shown, and is hidden with it.
-    fn stood(
-        &self,
-        page: &PublicationPage,
-        dressings: &ModelDressings,
-        entity: Entity,
-        alpha: f32,
-    ) -> Stood {
-        let state = &self.authority.state;
-        let parent = state.tree.parent(entity);
-        let handle = self.runtime.handle(entity.stable());
-        let at = handle.and_then(|handle| page.component::<Stored<Transform3d>>(handle));
-        // The last place of a thing just attached or let go is on another parent.
-        let previous = handle
-            .filter(|_| state.tree_before().parent(entity) == parent)
-            .and_then(|handle| page.previous_component::<Stored<Transform3d>>(handle));
-        let cut = state.cuts.contains(&entity);
-        let at = at.map_or(Transform3d::ORIGIN, |at| at.0);
-        let mut pose = Pose3d::sample(at, previous.map(|at| at.0), alpha, cut, false);
-        #[cfg(feature = "multiplayer")]
-        if let Some(predicted) = self.screen.prediction.pose3d(entity) {
-            pose = predicted;
-        }
-        let mut hidden = false;
-        if let Some(parent) = parent {
-            let parent = self.stood(page, dressings, parent, alpha);
-            let [x, y, z] = std::array::from_fn(|axis| pose.position[axis] * parent.scale[axis]);
-            let away = parent.pose.rotation.rotate(crate::vec3(x, y, z)).f32();
-            pose.position = std::array::from_fn(|axis| parent.pose.position[axis] + away[axis]);
-            pose.rotation = parent.pose.rotation * pose.rotation;
-            pose.scale *= parent.pose.scale;
-            hidden = parent.hidden;
-        }
-        let dressing = dressings.get(entity).copied().unwrap_or_default();
-        let (pose, scale) = dressing.place(pose);
-        Stood {
-            pose,
-            scale,
-            hidden: hidden || dressing.hides(),
-        }
-    }
-
-    /// Where the world has an entity, its parents' places included.
-    #[cfg(all(
-        feature = "play",
-        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
-    ))]
-    pub(super) fn world_place(
-        &self,
-        page: &PublicationPage,
-        entity: Entity,
-        own: Transform3d,
-    ) -> Transform3d {
-        let tree = &self.authority.state.tree;
-        if tree.parent(entity).is_none() {
-            return own;
-        }
-        tree.world(entity, |entity| {
-            let handle = self.runtime.handle(entity.stable())?;
-            Some(page.component::<Stored<Transform3d>>(handle)?.0)
         })
     }
 

@@ -332,14 +332,18 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   value. `register_picture_columns` names them for both worlds a game can run: its own, and the one a match hands a
   guest. `game/play/hosted/solids.rs` is the only code that turns them into renderer rows, and the renderer never reads
   the world.
-- **A row has a stable slot.** Row 0 is the ground. Each world slot owns one row in the pool of each mesh and one row of
-  the material table, so an entity can change shape or colour at any tick with nothing prepared again. The renderer
-  takes a row's last position and turn from its own previous extraction and blends from there. A teleport gives the row
-  a new life, so nothing blends or smears across it.
-- **A row stands where the rules have it.** `world_place` in `game/models.rs` composes an attached entity's transform
-  through its parents, as `Family::world3d` does. What one screen shows differently, because it predicts a character or
-  a frame function dressed a model, is placed over the rows in each picture, and what is attached to that goes with it
-  (`stood`).
+- **A row has a stable slot.** Row 0 is the ground, a slab under the camera that reaches past the horizon of the sky's
+  round Earth and is laid anew when the camera goes far or high. Each world slot owns one row in the pool of each mesh
+  and one row of the material table, so an entity can change shape or colour at any tick with nothing prepared again.
+  Each row brings its pose at the page's previous tick as well as at its last one, as a sprite's does, so it blends
+  over that one tick however many a picture covers. A teleport gives the row a new life, so nothing blends or smears
+  across it.
+- **One answer to where a thing stands.** `Stage` in `game/stage.rs` composes an attached entity's place through its
+  parents, 2D or 3D, at both ends of the tick or part of the way between them, with or without what a frame function
+  dressed. The rows, what a picture shows differently, a frame query's `Pose2d` and `Pose3d`, the cameras, the lights and
+  a test's readings all ask it. What one screen shows differently is placed over the rows in each picture: a predicted
+  character, a dressed model, all that is attached to them, and what swings on a turning parent, because a row blends in
+  a straight line.
 - **A row is a position and a basis.** `RenderRow` in `thrum-render/src/extract.rs` takes the position in 64-bit floats
   and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
 - **The camera belongs to the screen.** `Solids::frame` gives the view and the sky's Sun that the last picture's frame
@@ -348,8 +352,12 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   its walking move behind `Space3d`, `Level3d` and `Move3d`. A level is a recipe in `State`, and its collision is built
   from the recipe.
 
-Limits: a level's models and terrain are solid and are not drawn, and every entity is visited for every page.
-[The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk) says what 3D games need next.
+- **A level is drawn from its recipe.** `hosted/level_models.rs` gives each piece rows that stand still beside the
+  entities', and a terrain a mesh of its own, so an edit writes the pieces that changed and nothing else.
+
+Limits: a sound on an attached entity is heard from that entity's own transform, not from its place on its parent; and
+every entity is visited for every page. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
+says what 3D games need next.
 
 ## The tool
 

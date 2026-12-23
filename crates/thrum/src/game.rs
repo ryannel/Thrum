@@ -58,6 +58,7 @@ pub(crate) mod save;
 mod screen;
 mod screen_events;
 mod settings;
+pub(crate) mod stage;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
@@ -482,16 +483,15 @@ impl Game {
         }
         let global = state.resources.types();
         let deep = scenes.iter().any(Definition::is_3d);
+        let sky_alone = || crate::Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 8.0, -10.0]);
         let views: Vec<_> = scenes
             .iter()
             .map(|scene| screen::SceneView {
                 shader: scene.shader,
                 camera: scene.camera.unwrap_or_default(),
                 // Every scene of a 3D game has a view, so one with only an interface shows it
-                // over the sky.
-                camera3d: scene
-                    .camera3d
-                    .or_else(|| deep.then(crate::Camera3d::default)),
+                // over the sky, with no edge of the planet across it.
+                camera3d: scene.camera3d.or_else(|| deep.then(sky_alone)),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
                 acoustics: scene.acoustics.clone().unwrap_or_default(),
@@ -903,6 +903,11 @@ fn check_acoustics<Names>(scenes: &[(Names, Definition)]) -> Result {
 
 /// A window is prepared for sprites or for models, so every scene of a game shows one of them.
 fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
+    // A scene that no type names is the only one of its game.
+    let named = |scene: &Definition| match scene.label {
+        "()" => "the game's one scene",
+        label => label,
+    };
     let mut all = scenes.iter().map(|(_, scene)| scene);
     let flat = all.clone().find(|scene| scene.camera.is_some());
     let deep = all.find(|scene| scene.is_3d());
@@ -919,12 +924,12 @@ fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
     } else {
         format!(
             "the scene has a Camera2d and scene {} has a {what}; one game is 2D or 3D throughout",
-            deep.label
+            named(deep)
         )
     };
     Err(Error::refused(
         "T0215",
-        flat.label,
+        named(flat),
         problem,
         "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
     ))

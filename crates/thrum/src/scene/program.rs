@@ -277,7 +277,7 @@ impl Program {
                             "control lines {earlier} and {} can run in the same phase",
                             rule.invoke.name
                         ),
-                        "Set the control lines to different phases with during(..).",
+                        "Make one function of them, or move one to scene.rules and read its Inputs there. Control lines for different phases take during(..).",
                     ));
                 }
                 controls.push((phase, rule.invoke.name, rule.invoke.signature.clone()));
@@ -1926,6 +1926,48 @@ impl Program {
         Ok(())
     }
 
+    fn run_step(
+        &self,
+        authority: &Authority,
+        step: &mut Step,
+        call: &mut Call<'_, '_, '_>,
+    ) -> Result {
+        #[cfg(feature = "dev")]
+        {
+            let level = match &*authority.operation.lock().expect("operation") {
+                Operation::Level(built) => Some(Arc::clone(built)),
+                _ => None,
+            };
+            if let Some(built) = level {
+                return self.build_level(&built, step, call);
+            }
+        }
+        self.execute(authority, step, call)
+    }
+
+    /// Build the scene's level alone, as entering the scene in the world that stands would, and
+    /// then end the operation so that nothing is kept.
+    #[cfg(feature = "dev")]
+    fn build_level(
+        &self,
+        built: &Mutex<Option<crate::level3d::Recipe>>,
+        step: &mut Step,
+        call: &mut Call<'_, '_, '_>,
+    ) -> Result {
+        match step {
+            Step::Manual => call.candidate.state.level3d.clear(),
+            Step::EnterScene(when, rule) if *when == call.candidate.state.scene => {
+                self.rule(rule, Landing::EnteringScene, 0, call)
+            }
+            Step::SelectPhase => {
+                let level = (*call.candidate.state.level3d.recipe).clone();
+                *built.lock().expect("built level") = Some(level);
+                Err(Error::invalid("level", "it was built to be compared"))
+            }
+            _ => Ok(()),
+        }
+    }
+
     fn execute(
         &self,
         authority: &Authority,
@@ -2067,6 +2109,8 @@ impl Program {
                     Operation::Transition(transition) => Some(transition.clone()),
                     Operation::Tick if paused && !paused_admits => None,
                     Operation::Tick | Operation::Manual(_) => requests.next.take(),
+                    #[cfg(feature = "dev")]
+                    Operation::Level(_) => None,
                 };
                 if matches!(*operation, Operation::Tick)
                     && !paused
@@ -2362,7 +2406,7 @@ fn dispatch(
     // step ends with the same check before the next rule can run.
     let outcome = authority
         .program
-        .execute(authority, &mut step, &mut call)
+        .run_step(authority, &mut step, &mut call)
         .and_then(|()| authority.program.check_family_changes(&mut call));
     #[cfg(feature = "dev")]
     if let Some(mut trace) = candidate.trace.take() {

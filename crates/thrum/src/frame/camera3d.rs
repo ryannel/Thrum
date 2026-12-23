@@ -5,7 +5,7 @@
 //! `game/camera3d.rs` decides when.
 use glam::{EulerRot, Quat, Vec3 as Point};
 
-use crate::{Data, Entity, Num, Seconds, Vec3, vec3};
+use crate::{Data, Entity, Level3d, Num, Seconds, Vec3, num, vec3};
 
 use super::{
     aim::LiveLook,
@@ -112,6 +112,15 @@ pub struct Camera3d {
     /// fn look_down(mut view: Screen<Camera3d>) { view.pitch = -40.0; }
     /// ```
     pub pitch: f32,
+    /// How far an orbiting camera or a view from the eyes turns to the left, in degrees, on top of
+    /// the player's look or the character's own heading: a starting direction, or a gun's kick.
+    /// Rules that read the player's look add the same angle to it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn glance_behind(mut view: Screen<Camera3d>) { view.yaw = 180.0; }
+    /// ```
+    pub yaw: f32,
     /// Where the camera stands from the point it follows, in metres: along the world's axes for a
     /// camera made by `following_my_character` or `following`, and to the right, up and back of
     /// the view for the others, as for a camera over the shoulder.
@@ -148,6 +157,8 @@ struct Track {
     /// The heading of a camera with no look, in unwrapped radians.
     yaw: f32,
     yaw_wish: f32,
+    /// How many metres nearer than its rig says an orbiting camera stands, for what is behind it.
+    drawn_in: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -227,11 +238,42 @@ pub(crate) struct Followed {
     pub(crate) snap: bool,
 }
 
+/// What stands about a camera in the scene.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Room<'t> {
+    /// The height of the scene's level ground.
+    pub(crate) ground: Option<f32>,
+    pub(crate) level: Option<Level3d<'t>>,
+}
+
+impl Room<'_> {
+    /// How much of the way between two points a ball that starts clear can go, from none to one.
+    fn clear_way(&self, from: Point, to: Point, radius: f32) -> f32 {
+        let floor = self
+            .ground
+            .map_or(f32::NEG_INFINITY, |ground| ground + radius);
+        let over = if from.y > floor && to.y < floor {
+            (floor - from.y) / (to.y - from.y)
+        } else {
+            1.0
+        };
+        let in_level = |level: Level3d<'_>| {
+            let [from, to] = [from, to].map(|at| vec3(at.x, at.y, at.z));
+            level.clear_way(from, to, num(radius)).float()
+        };
+        self.level.map_or(1.0, in_level).min(over)
+    }
+}
+
 /// A camera moved further than this in one picture has jumped.
 const JUMP_METRES: f32 = 2.0;
 const JUMP_RADIANS: f32 = 0.5;
-/// An orbiting camera stays this far above level ground, in metres.
-const ABOVE_GROUND: f32 = 0.2;
+/// An orbiting camera keeps at least this far from the ground and walls, in metres.
+const CLEARANCE: f32 = 0.2;
+/// The time an orbiting camera takes to go most of the way back once nothing is behind it.
+const BACK_OUT: f32 = 0.3;
+/// The renderer places nothing further than this from the world's origin, in metres.
+const FURTHEST: f32 = 1e6;
 /// The degrees a shake of one metre turns the view, so that far things shake too.
 const SHAKE_TURN: f32 = 4.0;
 /// Short of straight up, where a view has no upright.
@@ -258,6 +300,7 @@ impl Camera3d {
             distance: 5.0,
             height: 0.0,
             pitch: 0.0,
+            yaw: 0.0,
             offset: [0.0; 3],
             shake_time: Seconds::lit(0.4),
             track: None,
@@ -289,7 +332,7 @@ impl Camera3d {
     /// ```
     pub fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self {
         let mut camera = Self::new(Rig::Fixed { eye, target }, Target::Point);
-        camera.shown = camera.view_from(Point::ZERO, 0.0, None, None);
+        camera.shown = camera.view_from(Point::ZERO, 0.0, None, 0.0);
         camera
     }
 
@@ -324,8 +367,11 @@ impl Camera3d {
     /// Stay behind this screen's character and turn about it: a third-person view.
     ///
     /// The player's look turns it, once [`look`](Self::look) names the action. Without one it
-    /// stays behind the way the character faces, which suits a car or a plane. It stays above a
-    /// scene's level ground.
+    /// stays behind the way the character faces, which suits a car or a plane.
+    ///
+    /// It never goes under the ground or into what the level shows: it stands nearer the character
+    /// while something is behind it, and goes gently back. A box from
+    /// [`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn and does not stop it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -407,6 +453,18 @@ impl Camera3d {
     #[must_use]
     pub const fn pitch(mut self, degrees: f32) -> Self {
         self.pitch = degrees;
+        self
+    }
+
+    /// Turn this far to the left on top of the player's look, in degrees, or to the right for a
+    /// negative angle.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::eyes_of_my_character().yaw(90.0);
+    /// ```
+    #[must_use]
+    pub const fn yaw(mut self, degrees: f32) -> Self {
+        self.yaw = degrees;
         self
     }
 
@@ -573,11 +631,8 @@ impl Camera3d {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// #[derive(Command)] struct GoTo(Vec3);
-    /// fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
-    ///     if let Some(place) = camera.ray(pointer.position()).at_height(0) {
-    ///         outbox.send(GoTo(place));
-    ///     }
+    /// fn under(camera: Screen<Camera3d>, pointer: Pointer, mut aimed: Screen<Option<Vec3>>) {
+    ///     *aimed = camera.ray(pointer.position()).at_height(0);
     /// }
     /// ```
     pub fn ray(&self, point: [f32; 2]) -> Ray3d {
@@ -620,6 +675,7 @@ impl Camera3d {
                 view.distance,
                 view.height,
                 view.pitch,
+                view.yaw,
                 x,
                 y,
                 z,
@@ -659,7 +715,7 @@ impl Camera3d {
     pub(crate) fn settle(
         &mut self,
         followed: Option<Followed>,
-        ground: Option<f32>,
+        room: Room<'_>,
         snap: bool,
         dt: f32,
     ) -> bool {
@@ -670,17 +726,58 @@ impl Camera3d {
         }
         let fresh = self.track.is_none();
         let jumped = asked || followed.is_some_and(|followed| followed.snap);
-        let track = self.follow_on(followed, snap || jumped, dt);
-        let view = self.view_from(
-            Point::from_array(track.point),
-            track.yaw,
-            followed.map(|followed| followed.pose.rotation),
-            ground,
-        );
+        let mut track = self.follow_on(followed, snap || jumped, dt);
+        let body = followed.map(|followed| followed.pose.rotation);
+        let point = Point::from_array(track.point);
+        let mut view = self.view_from(point, track.yaw, body, 0.0);
+        if self.rig == Rig::Orbit {
+            let short = self.shortfall(&mut track, view, room);
+            track.drawn_in = if fresh || snap || jumped {
+                short
+            } else {
+                short.max(track.drawn_in * (-dt.max(0.0) / BACK_OUT).exp())
+            };
+            view = self.view_from(
+                Point::from_array(track.point),
+                track.yaw,
+                body,
+                track.drawn_in,
+            );
+            self.track = Some(track);
+        }
         self.shown = self
             .ease
             .map_or(view, |ease| ease.from.between(view, ease.progress()));
         self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
+    }
+
+    /// How many metres nearer than `view` an orbiting camera has to stand to have a clear way back
+    /// to its character. A followed point that trails through a wall is brought to this side of it.
+    fn shortfall(&self, track: &mut Track, view: View, room: Room<'_>) -> f32 {
+        let lift = Point::Y * finite(self.height, 0.0);
+        let [wide, high] = self.viewport.unwrap_or(DEFAULT_EXTENT);
+        let half = (view.fov.to_radians() * 0.5).tan();
+        // No corner of the near plane is further from the eye than this.
+        let corner = view.near * (1.0 + half * half * (1.0 + (wide / high).powi(2))).sqrt();
+        let radius = CLEARANCE.max(corner);
+        let way = |from: Point, to: Point| {
+            let clear = room.clear_way(from, to, radius);
+            // Under a low ceiling the full clearance is not to be had at the character itself.
+            if clear > 0.0 {
+                clear
+            } else {
+                room.clear_way(from, to, corner)
+            }
+        };
+        let own = Point::from_array(track.wish) + lift;
+        let mut pivot = Point::from_array(track.point) + lift;
+        let eye = Point::from_array(view.eye);
+        let arm = eye - pivot;
+        if pivot != own {
+            pivot = own.lerp(pivot, way(own, pivot));
+            track.point = (pivot - lift).to_array();
+        }
+        arm.length() * (1.0 - way(pivot, pivot + arm))
     }
 
     /// Move the tracked point and heading toward what the camera follows.
@@ -694,6 +791,7 @@ impl Camera3d {
                 wish: [0.0; 3],
                 yaw: 0.0,
                 yaw_wish: 0.0,
+                drawn_in: 0.0,
             });
             self.track = Some(held);
             return held;
@@ -707,6 +805,7 @@ impl Camera3d {
                 wish,
                 yaw: heading,
                 yaw_wish: heading,
+                drawn_in: 0.0,
             },
             Some(last) => {
                 let yaw_wish = last.yaw_wish + shortest(heading - last.yaw_wish);
@@ -717,6 +816,7 @@ impl Camera3d {
                     wish,
                     yaw: trail(last.yaw, last.yaw_wish, yaw_wish, damping, dt),
                     yaw_wish,
+                    drawn_in: last.drawn_in,
                 }
             }
         };
@@ -724,16 +824,17 @@ impl Camera3d {
         track
     }
 
+    /// The view of a rig about a point. `drawn_in` stands an orbiting camera that much nearer.
     fn view_from(
         &self,
         point: Point,
         heading: f32,
         body: Option<crate::Rot3>,
-        ground: Option<f32>,
+        drawn_in: f32,
     ) -> View {
-        let finite = |value: f32, otherwise: f32| if value.is_finite() { value } else { otherwise };
         let offset = Point::from_array(self.offset.map(|axis| finite(axis, 0.0)));
         let pivot = point + Point::Y * finite(self.height, 0.0);
+        let aside = finite(self.yaw, 0.0).to_radians();
         let turned = |pitch: f32| {
             let [yaw, lift] = match self.look {
                 Some(_) => self.turn,
@@ -741,7 +842,7 @@ impl Camera3d {
             };
             let limit = STEEPEST.to_radians();
             let pitch = (lift + finite(pitch, 0.0).to_radians()).clamp(-limit, limit);
-            Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0)
+            Quat::from_euler(EulerRot::YXZ, yaw + aside, pitch, 0.0)
         };
         let (eye, rotation) = match (self.rig, body) {
             (Rig::Fixed { eye, target }, _) => {
@@ -752,17 +853,13 @@ impl Camera3d {
             (Rig::Orbit, _) => {
                 let rotation = turned(self.pitch);
                 let arm = rotation * (offset + Point::Z * finite(self.distance, 0.0).max(0.0));
-                let floor = ground.map_or(f32::NEG_INFINITY, |ground| ground + ABOVE_GROUND);
-                let reach = if pivot.y > floor && pivot.y + arm.y < floor {
-                    (floor - pivot.y) / arm.y
-                } else {
-                    1.0
-                };
-                (pivot + arm * reach, rotation)
+                let reach = (arm.length() - drawn_in).max(0.0);
+                (pivot + arm.normalize_or_zero() * reach, rotation)
             }
             (Rig::Eyes, Some(body)) if self.look.is_none() => {
                 let lift = finite(self.pitch, 0.0).to_radians();
-                let rotation = quaternion(body) * Quat::from_rotation_x(lift);
+                let turn = Quat::from_euler(EulerRot::YXZ, aside, lift, 0.0);
+                let rotation = quaternion(body) * turn;
                 (pivot + rotation * offset, rotation)
             }
             (Rig::Eyes, _) => {
@@ -770,9 +867,18 @@ impl Camera3d {
                 (pivot + rotation * offset, rotation)
             }
         };
+        // A division by zero in a fly-by keeps the last place the camera had.
+        let (eye, rotation) = if eye.is_finite() && rotation.is_finite() {
+            let lean = Quat::from_rotation_z(finite(self.roll, 0.0).to_radians());
+            (eye, rotation * lean)
+        } else {
+            (Point::from_array(self.shown.eye), self.shown.rotation)
+        };
         View {
-            eye: eye.to_array(),
-            rotation: rotation * Quat::from_rotation_z(finite(self.roll, 0.0).to_radians()),
+            eye: eye
+                .clamp(Point::splat(-FURTHEST), Point::splat(FURTHEST))
+                .to_array(),
+            rotation,
             fov: finite(self.fov, 50.0).clamp(1.0, 170.0),
             near: finite(self.near, 0.1).clamp(0.001, 100.0),
         }
@@ -807,6 +913,10 @@ impl Camera3d {
             }
         }
     }
+}
+
+fn finite(value: f32, otherwise: f32) -> f32 {
+    if value.is_finite() { value } else { otherwise }
 }
 
 impl Ease {
@@ -847,13 +957,8 @@ fn facing(direction: Point) -> Quat {
 }
 
 fn quaternion(rotation: crate::Rot3) -> Quat {
-    let axis = |x, y, z| Point::from_array(rotation.rotate(vec3(x, y, z)).f32());
-    Quat::from_mat3(&glam::Mat3::from_cols(
-        axis(1, 0, 0),
-        axis(0, 1, 0),
-        axis(0, 0, 1),
-    ))
-    .normalize()
+    let [right, up, back] = rotation.axes().map(|axis| Point::from_array(axis.f32()));
+    Quat::from_mat3(&glam::Mat3::from_cols(right, up, back)).normalize()
 }
 
 /// A line that starts at a point and runs on in one direction, as `Camera3d::ray` gives.

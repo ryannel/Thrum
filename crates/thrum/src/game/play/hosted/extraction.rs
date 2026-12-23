@@ -13,6 +13,7 @@ use crate::{
     ClipAsset, Vec2,
     entity::family::Tree,
     frame::look::Looks,
+    game::stage::Stage,
     level::{DrawnLayer, LevelPiece, Recipe},
 };
 
@@ -23,6 +24,9 @@ pub(super) struct Retained {
     changed: Vec<u32>,
     sprites: Vec<Option<PictureSprite>>,
     clips: BTreeSet<u32>,
+    /// Slots of attached entities whose parent turned or grew in the tick, so that they swing
+    /// between its ends. The renderer blends a row in a straight line, so each picture places them.
+    swinging: BTreeSet<u32>,
     sprite_slot_start: u32,
     tiles: TileRows,
     #[cfg(all(test, target_os = "macos"))]
@@ -50,6 +54,7 @@ impl Retained {
             changed: Vec::new(),
             sprites: vec![None; sprites as usize],
             clips: BTreeSet::new(),
+            swinging: BTreeSet::new(),
             sprite_slot_start: shapes,
             tiles: TileRows::new(shapes + sprites, tiles),
             #[cfg(all(test, target_os = "macos"))]
@@ -109,12 +114,35 @@ impl Retained {
                                 .map(|handle| handle.slot)
                         }),
                 );
+                changed.extend(
+                    self.tree
+                        .attached_entities()
+                        .chain(state.tree.attached_entities())
+                        .filter(|&entity| self.tree.parent(entity) != state.tree.parent(entity))
+                        .filter_map(|entity| {
+                            let handle = game.runtime.handle(entity.stable())?;
+                            Some(handle.slot)
+                        }),
+                );
             }
             changed.extend(self.cuts.iter().chain(&state.cuts).filter_map(|entity| {
                 game.runtime
                     .handle(entity.stable())
                     .map(|handle| handle.slot)
             }));
+            // What is attached to a thing goes with it.
+            if state.tree.attached_entities().next().is_some() {
+                let carried = game.stage(page, 1.0).carried_by(
+                    changed
+                        .iter()
+                        .filter_map(|&slot| Some(Entity(page.stable_id(slot)?.0))),
+                );
+                changed.extend(
+                    carried
+                        .into_iter()
+                        .filter_map(|entity| Some(game.runtime.handle(entity.stable())?.slot)),
+                );
+            }
             changed.sort_unstable();
             changed.dedup();
             for &slot in &changed {
@@ -123,6 +151,7 @@ impl Retained {
         } else {
             self.sprites.fill(None);
             self.clips.clear();
+            self.swinging.clear();
             page.visit(|handle, _| self.update_slot(sink, page, game, assets, handle.slot));
         }
         self.changed = changed;
@@ -154,20 +183,21 @@ impl Retained {
         slot: u32,
     ) {
         let state = &game.authority.state;
+        let stage = game.stage(page, 1.0);
         let sample = page.handle(slot).and_then(|handle| {
             let entity = Entity(page.stable_id(slot)?.0);
-            let at = page.component::<Stored<Transform2d>>(handle)?.0;
+            page.component::<Stored<Transform2d>>(handle)?;
             if state.tree.is_disabled(entity) {
                 return None;
             }
-            let previous = if state.cuts.contains(&entity) {
-                None
-            } else {
-                page.previous_component::<Stored<Transform2d>>(handle)
-                    .map(|at| at.0)
-            };
+            let (at, previous) = stage.world_at::<Transform2d>(handle, entity);
             Some((handle, entity, at, previous))
         });
+        if sample.is_some_and(|(_, entity, ..)| stage.swings::<Transform2d>(entity)) {
+            self.swinging.insert(slot);
+        } else {
+            self.swinging.remove(&slot);
+        }
         let shape = sample.and_then(|(handle, entity, at, previous)| {
             let shape = page.component::<Stored<Shape2d>>(handle)?.0;
             sink.push_pair(
@@ -175,10 +205,13 @@ impl Retained {
                 handle.generation,
                 entity.0,
                 shape_row(shape, at),
-                previous.map(|at| SpritePose::from(shape_row(shape, at))),
+                Some(SpritePose::from(shape_row(shape, previous))),
             );
             #[cfg(feature = "multiplayer")]
-            if game.my_character().ok() == Some(entity) && game.match_screen.is_some() {
+            let predicted = game.my_character().ok() == Some(entity) && game.match_screen.is_some();
+            #[cfg(not(feature = "multiplayer"))]
+            let predicted = false;
+            if predicted || state.tree.parent(entity).is_some() {
                 sink.allow_picture_transform(slot);
             }
             Some(())
@@ -198,7 +231,7 @@ impl Retained {
                 handle.generation,
                 entity.0,
                 row,
-                previous.map(sprite_pose),
+                Some(sprite_pose(previous)),
             );
             sink.allow_picture_transform(draw_slot);
             Some(PictureSprite {
@@ -219,17 +252,43 @@ impl Retained {
         }
     }
 
+    /// The entities this picture shows elsewhere than the tick has them, in order, before a frame
+    /// function dresses them alone: the player's predicted character, what is attached to it or to
+    /// a dressed sprite, and what swings on a turning parent.
+    pub(super) fn picture_places(
+        &self,
+        game: &TestGame,
+        looks: &Looks,
+        stage: &Stage<'_>,
+    ) -> Vec<Entity> {
+        let predicted = stage.predicted();
+        let tree = &game.authority.state.tree;
+        let mut places = Vec::new();
+        if tree.attached_entities().next().is_some() {
+            places = stage.carried_by(looks.dressing.keys().copied().chain(predicted));
+            places.extend(self.swinging.iter().filter_map(|&slot| {
+                let entity = stage.page.stable_id(slot)?;
+                Some(Entity(entity.0))
+            }));
+        }
+        places.extend(predicted);
+        places.retain(|&entity| !tree.is_disabled(entity));
+        places.sort_unstable();
+        places.dedup();
+        places
+    }
+
+    /// The sprites this picture shows unlike the tick: animated, dressed, or among `places`.
     pub(super) fn picture_sprites<'a>(
         &'a self,
         game: &'a TestGame,
         looks: &'a Looks,
+        places: &'a [Entity],
     ) -> impl Iterator<Item = PictureSprite> + 'a {
-        #[cfg(feature = "multiplayer")]
-        let local = game.my_character().ok().filter(|entity| {
-            game.screen.prediction.pose2d(*entity).is_some() && !looks.dressing.contains_key(entity)
-        });
-        #[cfg(not(feature = "multiplayer"))]
-        let local = None;
+        let placed = places
+            .iter()
+            .copied()
+            .filter(|entity| looks.dressing.get(entity).is_none());
         self.clips
             .iter()
             .filter_map(|&slot| self.sprites[slot as usize])
@@ -238,7 +297,7 @@ impl Retained {
                     .dressing
                     .keys()
                     .copied()
-                    .chain(local)
+                    .chain(placed)
                     .filter_map(|entity| {
                         let handle = game.runtime.handle(entity.stable())?;
                         self.sprites

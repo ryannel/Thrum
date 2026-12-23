@@ -34,6 +34,8 @@ struct Screenplay {
     act: Arc<AtomicU32>,
 }
 
+const SOLID: Layer = Layer::new("solid");
+
 const PLAIN: u32 = 0;
 const HIDDEN: u32 = 1;
 const GLOWING: u32 = 2;
@@ -157,19 +159,58 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
     assert_eq!(hue(at_post(&again)), "blue", "{:?}", at_post(&again));
     assert_eq!(pictures(), 5);
 
+    let run = |host: &mut Host, change: fn(LevelMut3d<'_>)| {
+        host.host().source().game.borrow_mut().run(change)
+    };
+    // A piece of the level is drawn from the tick it is put in to the tick it is taken out.
+    run(&mut host, |mut level| {
+        level.add(
+            Model::cuboid(1, 2, 1).material(Color::RED),
+            vec3(0, 1, 3),
+            SOLID,
+        );
+    })?;
+    let piece = picture(&mut host, 300, output, "level_piece")?;
+    assert_eq!(hue(at_post(&piece)), "red", "{:?}", at_post(&piece));
+    run(&mut host, |mut level| level.clear())?;
+    let cleared = picture(&mut host, 400, output, "level_cleared")?;
+    assert_eq!(hue(at_post(&cleared)), "blue", "{:?}", at_post(&cleared));
+    // A slope that no picture has shown covers the post at once.
+    run(&mut host, |mut level| {
+        let slope = Terrain::from_heights([[3.0, 3.0], [0.2, 0.2]], 4);
+        level.load(&slope.material(Color::RED), SOLID);
+    })?;
+    let slope = picture(&mut host, 500, output, "terrain")?;
+    assert_eq!(hue(at_post(&slope)), "red", "{:?}", at_post(&slope));
+    run(&mut host, |mut level| level.clear())?;
+
+    // A part is drawn at its place on its parent.
+    let part = |mut entities: Entities<'_>| {
+        let part = entities.spawn((Model::cuboid(1, 2, 1).material(Color::RED),));
+        let parent = entities.spawn((Transform3d::at(3, 0, 3),));
+        let place = Transform3d::at(-3, 1, 0);
+        entities.attach(part).to(parent).keep_local(place);
+        parent
+    };
+    let parent = host.host().source().game.borrow_mut().run(part)?;
+    let part = picture(&mut host, 600, output, "part")?;
+    assert_eq!(hue(at_post(&part)), "red", "{:?}", at_post(&part));
+    host.host().source().game.borrow_mut().despawn(parent)?;
+    assert_eq!(pictures(), 9);
+
     #[cfg(feature = "dev")]
     {
         let reloaded = game(&play, 128).test()?;
         install_program(host.host_mut(), reloaded, Assets::default(), false)?;
-        assert_eq!(pictures(), 5, "a reload draws no picture of its own");
+        assert_eq!(pictures(), 9, "a reload draws no picture of its own");
         spawn(&mut host, (Transform3d::ORIGIN, Post, post))?;
-        let after = picture(&mut host, 400, output, "reloaded")?;
+        let after = picture(&mut host, 700, output, "reloaded")?;
         assert_eq!(hue(at_post(&after)), "blue", "{:?}", at_post(&after));
-        assert_eq!(pictures(), 6);
+        assert_eq!(pictures(), 10);
     }
     writeln!(
         log,
-        "3D solids: late look, screen looks, one frame pass a picture OK"
+        "3D solids: late look, screen looks, one frame pass a picture, a level and a part OK"
     )?;
     Ok(())
 }

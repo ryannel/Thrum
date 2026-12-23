@@ -112,6 +112,11 @@ impl Presentation {
         };
     }
 
+    /// The entity drawn ahead of the match.
+    pub(crate) fn entity(&self) -> Option<Entity> {
+        self.endpoint.map(|(entity, _)| entity)
+    }
+
     pub(crate) fn pose2d(&self, entity: Entity) -> Option<Pose2d> {
         (self.endpoint?.0 == entity)
             .then_some(self.shown.two)

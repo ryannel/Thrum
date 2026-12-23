@@ -20,11 +20,11 @@ const GROUND: Layer = Layer::new("ground");
 const START: Mark = Mark::new("start");
 
 fn build(mut level: LevelMut3d) {
-    // Solid by its own shape.
+    // Drawn, and solid by its own shape.
     let crate_model = Model::cuboid(1, 1, 1).material(Color::GREY);
     level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
     level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
-    // For looks only, and solid only.
+    // Drawn only, and solid only.
     level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(5, 0.4, 2));
     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
     level.set_mark(START, vec3(0, 0, 6));
@@ -40,15 +40,18 @@ A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh o
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
 
-**A level is not drawn yet.** Its pieces and its terrain stop characters and rays and do not show in the
-picture. To see a piece, spawn an entity with the same `Model` and `Transform3d`.
+A drawn piece also keeps an [orbiting camera](scenes3d.md#cameras) out of it; a box from `add_box` does not.
+
+Save a changed level while the game runs, and the pieces that changed show where they stand. The world goes
+on: what play took out stays out, and what play added stays.
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
 pieces too.
 
 Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
-origin. `load` replaces the level with it, so load it first and add to it after.
+origin. It is drawn in its `material` as well as solid. `load` replaces the level with it, so load it first and
+add to it after.
 
 ```rust
 use thrum::prelude::*;
@@ -58,7 +61,8 @@ const GROUND: Layer = Layer::new("ground");
 fn dunes(mut level: LevelMut3d) {
     let wave = |at: i32| Angle::turns(Num::from(at) / 16).sin();
     let heights = (0..65).map(|z| (0..65).map(move |x| wave(x) * wave(z) * 2));
-    level.load(&Terrain::from_heights(heights, 1), GROUND);
+    let sand = Terrain::from_heights(heights, 1).material(Color::hex(0xd8b47a));
+    level.load(&sand, GROUND);
 }
 ```
 

@@ -2,7 +2,8 @@
 //!
 //! The scene is prepared once for a world's capacity. World slot `s` owns the same slot in each
 //! mesh's pool of rows and one row of the material table, so an entity can appear, change shape
-//! or change colour at any tick without a limit to reach and without preparing again.
+//! or change colour at any tick without a limit to reach and without preparing again. The rows and
+//! materials of the level's pieces, which stand still, follow the entities'.
 use std::{cell::RefCell, sync::Arc};
 
 use glam::Vec3;
@@ -27,15 +28,14 @@ use crate::{
     frame::model::{Material, Solid},
 };
 
-use super::meshes::Mesh;
+use super::{level_models::LevelModels, meshes::Mesh};
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
 const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
-const GROUND_WIDTH: f32 = 8_000.0;
 /// The most rows one model draws.
-const PARTS: usize = 3;
+pub(super) const PARTS: u32 = 3;
 /// How much brighter than sunlit white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
 
@@ -48,25 +48,124 @@ pub(super) struct Solids {
 
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
-    /// Each world slot's own material as the last extraction read it.
+    level: LevelModels,
+    /// Each world slot's own material as the last extraction read it, then each level place's.
     materials: Vec<Material>,
-    /// World slots whose row of the table must be written in the next picture.
+    /// World slots and level places whose row of the table must be written in the next picture.
     changed: Vec<u32>,
     /// World slots whose row holds this screen's colours instead of the world's.
     dressed: Vec<u32>,
     /// Counts each world slot's cuts, so that a cut row starts a new life in the renderer.
     cuts: Vec<u32>,
+    /// Attached entities whose parent turned or grew in the tick, so that they swing between its
+    /// ends. The renderer blends a row in a straight line, so each picture places them.
+    swinging: Vec<Entity>,
+    /// The ground as the last extraction laid it, and as this picture needs it.
+    ground: [Slab; 2],
     source: Option<SourceTick>,
     /// The daylight the glowing rows were written for.
     light: f32,
 }
 
+/// The drawn part of level ground, which goes on for ever.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Slab {
+    centre: [f32; 2],
+    half_width: f32,
+    /// Counts the times it was laid anew, so that no motion is seen in it.
+    laid: u64,
+}
+
+impl Slab {
+    /// Enough for a camera within 8 km of the world's origin and up to 5 m high.
+    const FIRST: Self = Self {
+        centre: [0.0; 2],
+        half_width: 32_000.0,
+        laid: 1,
+    };
+    /// The renderer takes no row a thousand kilometres wide. This reaches past the horizon of a
+    /// camera 70 km up.
+    const WIDEST: f32 = 480_000.0;
+
+    /// The slab for a camera at `eye`. It reaches past the horizon of the sky's round Earth, so
+    /// that none of the planet shows under the sky, and it stays where it is until the camera has
+    /// gone a good part of the way to its edge or needs another size.
+    fn under(self, eye: [f32; 3]) -> Self {
+        let [x, height, z] = eye;
+        let height = height.abs();
+        let curve = height.min(HIGHEST_AIR) / EARTH_RADIUS;
+        // The way along a flat ground to where it meets the line of sight to the round horizon.
+        let horizon = if curve > 0.0 {
+            height / (curve * (2.0 + curve)).sqrt()
+        } else {
+            0.0
+        };
+        // A pixel on the horizon takes the ground at a point that moves inside it and the sky at
+        // its middle. So the edge has to be a small part of a pixel below the level, or the middle
+        // is past the round horizon while the ground misses the point, and the planet shows. From
+        // higher up the two are pixels apart.
+        let needed = (8.0 * horizon).min(100_000.0).max(2.0 * horizon);
+        let needed = needed.min(Self::WIDEST);
+        let mut half_width = self.half_width;
+        if half_width < needed || half_width > needed * 4.0 {
+            half_width = Self::FIRST.half_width;
+            while half_width < needed {
+                half_width = (half_width * 2.0).min(Self::WIDEST);
+            }
+        }
+        let strays = [x, z]
+            .iter()
+            .zip(self.centre)
+            .any(|(at, centre)| (at - centre).abs() > half_width / 4.0);
+        if !strays && half_width.to_bits() == self.half_width.to_bits() {
+            return self;
+        }
+        Self {
+            centre: if strays { [x, z] } else { self.centre },
+            half_width,
+            laid: self.laid + 1,
+        }
+    }
+
+    fn row(self) -> RenderRow {
+        let [x, z] = self.centre.map(f64::from);
+        let width = 2.0 * self.half_width;
+        let wide = [[width, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, width]];
+        RenderRow::new(0, self.laid, 1, [x, -0.5, z], 0).with_basis(wide)
+    }
+
+    /// How far a view of it has to reach.
+    fn far(self, eye: [f32; 3]) -> f32 {
+        // The far corner of a square whose centre is up to an eighth of its width away.
+        2.0 * self.half_width + eye[1].abs()
+    }
+}
+
+const EARTH_RADIUS: f32 = 6_371_000.0;
+/// The top of the sky's air, in metres. A camera above it sees the air as from there.
+const HIGHEST_AIR: f32 = 100_000.0;
+
 /// One drawn piece of a model.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Part {
-    pool: u32,
-    position: [f32; 3],
-    basis: Basis,
+pub(super) struct Part {
+    pub(super) pool: u32,
+    pub(super) position: [f32; 3],
+    pub(super) basis: Basis,
+}
+
+impl Part {
+    /// The mesh the piece is drawn with, among `Mesh::ALL`.
+    pub(super) const fn mesh(self) -> u32 {
+        mesh_of(self.pool)
+    }
+}
+
+const fn mesh_of(pool: u32) -> u32 {
+    if pool == FAR_DOME {
+        Mesh::Dome as u32
+    } else {
+        pool
+    }
 }
 
 fn record(material: Material, light: f32) -> MaterialRecord {
@@ -94,9 +193,11 @@ fn white_in(sky: Sky) -> f32 {
 
 /// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
 /// volume is left out.
-fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
-    let axis = |x, y, z| Vec3::from_array(pose.rotation.rotate(crate::vec3(x, y, z)).f32());
-    let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
+pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
+    let axes = pose
+        .rotation
+        .axes()
+        .map(|axis| Vec3::from_array(axis.f32()));
     let size = model.size.f32();
     let foot = if model.standing { size[1] / 2.0 } else { 0.0 };
     let piece = |pool: u32, lift: f32, size: [f32; 3]| {
@@ -110,7 +211,7 @@ fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Pa
             basis: columns.map(|column| column.to_array()),
         })
     };
-    let pieces: [Option<Part>; PARTS] = match model.solid {
+    let pieces: [Option<Part>; PARTS as usize] = match model.solid {
         Solid::Capsule => {
             let across = size[0];
             let straight = (size[1] - across).max(0.0);
@@ -150,18 +251,36 @@ impl Solids {
             sampling: Sampling::Governed,
             ..Look::reference()
         };
-        Self::of(game, capacity, look, look.sampling.reconstruction(device))
+        let reconstruction = look.sampling.reconstruction(device);
+        let binding = device.limits().max_storage_buffer_binding_size;
+        Self::of(game, capacity, look, reconstruction, binding)
     }
 
     /// The same look on the same device, for the game that a reload brings.
     #[cfg(feature = "dev")]
     pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
-        Self::of(game, capacity, self.look, self.reconstruction)
+        let binding = self.retained.borrow().level.binding();
+        Self::of(game, capacity, self.look, self.reconstruction, binding)
     }
 
-    fn of(game: &TestGame, capacity: u32, look: Look, reconstruction: Reconstruction) -> Self {
+    /// Whether these rows hold everything another build of the game can put in a level.
+    #[cfg(feature = "dev")]
+    pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
+        self.retained.borrow().level.places() == LevelModels::places_in(game)
+    }
+
+    fn of(
+        game: &TestGame,
+        capacity: u32,
+        look: Look,
+        reconstruction: Reconstruction,
+        binding: u64,
+    ) -> Self {
         let slots = capacity as usize;
-        let mut materials = vec![Material::matte(crate::Color::WHITE); slots];
+        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
+        let places = level.places() as usize;
+        let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
+        level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
@@ -176,10 +295,13 @@ impl Solids {
             look,
             reconstruction,
             retained: RefCell::new(Retained {
+                level,
                 materials,
                 changed: Vec::new(),
                 dressed: Vec::new(),
                 cuts: vec![0; slots],
+                swinging: Vec::new(),
+                ground: [Slab::FIRST; 2],
                 source: None,
                 // No daylight matches it, so the first picture writes the whole table.
                 light: f32::NAN,
@@ -195,6 +317,11 @@ impl Solids {
     /// How the scene is drawn, and the reconstruction its device has for it.
     pub(super) const fn look(&self) -> (Look, Reconstruction) {
         (self.look, self.reconstruction)
+    }
+
+    /// What the player should be told of a level that cannot be drawn whole.
+    pub(super) fn take_notice(&self) -> Option<String> {
+        self.retained.borrow_mut().level.take_notice()
     }
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
@@ -219,13 +346,14 @@ impl Solids {
         )
     )]
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
-        let rows = self.capacity * POOLS + 1;
+        let retained = self.retained.borrow();
+        let entities = self.capacity * POOLS + 1;
+        let rows = entities + retained.level.rows();
         let mut scene = SyntheticScene::grid(1)?;
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
-        let materials = &self.retained.borrow().materials;
         scene.materials = std::iter::once(Ground::flat().material)
-            .chain(materials.iter().copied())
+            .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))
             .collect();
         scene.instances = (0..rows)
@@ -236,19 +364,15 @@ impl Solids {
             })
             .collect();
         scene.meshes = Some(Arc::new(SyntheticMeshes {
-            meshes: Mesh::ALL.map(Mesh::build).into(),
+            meshes: retained.level.prepared(),
             slots: (0..rows)
                 .map(|slot| {
                     let pool = slot.saturating_sub(1) / self.capacity.max(1);
-                    let mesh = if pool == FAR_DOME {
-                        Mesh::Dome as u32
-                    } else {
-                        pool
-                    };
-                    SyntheticMeshChoice::Mesh(mesh)
+                    // A level's row names its mesh when it is placed.
+                    SyntheticMeshChoice::Mesh(if slot < entities { mesh_of(pool) } else { 0 })
                 })
                 .collect(),
-            updates: None,
+            updates: Some(retained.level.meshes()),
         }));
         Ok(scene)
     }
@@ -269,53 +393,77 @@ impl Solids {
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         let new_tick = retained.source.replace(source) != Some(source);
+        let stage = game.stage(page, 1.0);
+        let jumped = &game.screen.pending_pose_cuts;
+        retained.ground[0] = retained.ground[1];
+        retained.swinging.clear();
+        let changed = &mut retained.changed;
+        retained
+            .level
+            .follow(&state.level3d.recipe, &mut retained.materials, |material| {
+                changed.push(material);
+            });
         into.extract(source, [0.0; 3], |sink| {
             if game.views[state.scene].ground.is_some() {
-                let wide = [
-                    [GROUND_WIDTH, 0.0, 0.0],
-                    [0.0, 1.0, 0.0],
-                    [0.0, 0.0, GROUND_WIDTH],
-                ];
-                sink.push_row(RenderRow::new(0, 1, 1, [0.0, -0.5, 0.0], 0).with_basis(wide));
+                sink.push_row(retained.ground[0].row());
+            }
+            for row in retained.level.standing() {
+                sink.push_row(*row);
             }
             page.visit(|handle, _| {
-                let (Some(id), Some(model), Some(at)) = (
+                let (Some(id), Some(model), Some(_)) = (
                     page.stable_id(handle.slot),
                     page.component::<Stored<Model>>(handle),
                     page.component::<Stored<Transform3d>>(handle),
                 ) else {
                     return;
                 };
-                let (model, at) = (model.0, game.world_place(page, Entity(id.0), at.0));
-                if state.tree.is_disabled(Entity(id.0)) {
+                let (entity, model) = (Entity(id.0), model.0);
+                if state.tree.is_disabled(entity) {
                     return;
+                }
+                let (at, from) = stage.world_at::<Transform3d>(handle, entity);
+                if stage.swings::<Transform3d>(entity) {
+                    retained.swinging.push(entity);
                 }
                 let slot = handle.slot as usize;
                 if retained.materials[slot] != model.material {
                     retained.materials[slot] = model.material;
                     retained.changed.push(handle.slot);
                 }
-                // A thing goes with what it is attached to, over a jump too.
-                let mut family =
-                    std::iter::successors(Some(Entity(id.0)), |&entity| state.tree.parent(entity));
-                let cut = family.any(|entity| state.cuts.contains(&entity));
+                // A thing goes with what it is attached to, over a jump too. A picture can cover
+                // several ticks, and the jump may be in an earlier one.
+                let cut = !jumped.is_empty()
+                    && stage.family(entity).any(|entity| jumped.contains(&entity));
                 if cut && new_tick {
                     retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
                 }
                 let life = life(handle.generation, retained.cuts[slot]);
-                let pose = Pose3d::sample(at, None, 1.0, cut, false);
-                for part in parts(model, pose, [at.scale.float(); 3]) {
-                    sink.push_row(
-                        RenderRow::new(
-                            self.slot(part.pool, handle.slot),
-                            life,
-                            id.0,
-                            part.position.map(f64::from),
-                            u64::from(handle.slot) + 1,
-                        )
-                        .with_basis(part.basis)
-                        .with_cut(cut),
-                    );
+                let stood = |at: Transform3d| {
+                    let pose = Pose3d::sample(at, None, 1.0, false, false);
+                    parts(model, pose, [pose.scale; 3])
+                };
+                let mut before = [None; PARTS as usize];
+                // Most of a world stands still, and there each piece comes from where it is.
+                if from != at {
+                    for (slot, part) in before.iter_mut().zip(stood(from)) {
+                        *slot = Some(part);
+                    }
+                }
+                for part in stood(at) {
+                    let row = RenderRow::new(
+                        self.slot(part.pool, handle.slot),
+                        life,
+                        id.0,
+                        part.position.map(f64::from),
+                        u64::from(handle.slot) + 1,
+                    )
+                    .with_basis(part.basis);
+                    // A piece that had no size a tick ago comes from nowhere.
+                    let from = before.iter().flatten().find(|from| from.pool == part.pool);
+                    let from = from.unwrap_or(&part);
+                    let position = from.position.map(f64::from);
+                    sink.push_row(row.with_previous(position, Some(from.basis)));
                 }
             });
         })
@@ -328,6 +476,7 @@ impl Solids {
         let light = white_in(sky);
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
+        retained.level.settle();
         if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
             *row = record(ground.material, light);
         }
@@ -364,8 +513,9 @@ impl Solids {
         }
     }
 
-    /// Place the models this picture shows elsewhere than the tick has them: those a frame
-    /// function dressed, and the player's predicted character.
+    /// Place what this picture shows elsewhere than the tick has it: the models a frame function
+    /// dressed, the player's predicted character, all that is attached to them, whatever swings on
+    /// a turning parent, and the ground under a camera that has gone far.
     pub(super) fn rows(
         &self,
         game: &TestGame,
@@ -380,7 +530,12 @@ impl Solids {
         else {
             return;
         };
-        let cuts = &self.retained.borrow().cuts;
+        let retained = &*self.retained.borrow();
+        let [laid, ground] = retained.ground;
+        if ground != laid && game.views[game.authority.state.scene].ground.is_some() {
+            rows.place(ground.row());
+        }
+        let cuts = &retained.cuts;
         let looks = game.screen.looks.borrow();
         let place = |rows: &mut PictureRows<'_>, entity: Entity| {
             let Some(shown) = game.shown_model(&page, &looks.models, entity, alpha) else {
@@ -416,23 +571,20 @@ impl Solids {
                 }
             }
         };
+        let stage = game.stage(&page, alpha);
         let mut moved: Vec<Entity> = looks
             .models
             .iter()
             .filter(|(_, dressing)| dressing.moves() || dressing.hides())
             .map(|(entity, _)| entity)
+            .chain(stage.predicted())
             .collect();
-        #[cfg(feature = "multiplayer")]
-        if let Ok(entity) = game.my_character()
-            && game.screen.prediction.pose3d(entity).is_some()
-            && !moved.contains(&entity)
-        {
-            moved.push(entity);
-        }
-        // What is attached to a thing goes with it.
-        while let Some(entity) = moved.pop() {
+        moved.extend(stage.carried_by(moved.iter().copied()));
+        moved.extend(&retained.swinging);
+        moved.sort_unstable();
+        moved.dedup();
+        for entity in moved {
             place(rows, entity);
-            moved.extend(game.authority.state.tree.children(entity));
         }
     }
 
@@ -457,23 +609,31 @@ impl Solids {
             .filter(|_| shown)
             .unwrap_or(start.sky);
         let eye = Vec3::from_array(view.eye);
+        let mut far = device_picture::FAR_M;
+        if start.ground.is_some() {
+            let mut retained = self.retained.borrow_mut();
+            let slab = retained.ground[1].under(view.eye);
+            retained.ground[1] = slab;
+            far = far.max(slab.far(view.eye));
+        }
         #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
         let aspect = extent[0] as f32 / extent[1].max(1) as f32;
         let seen = SyntheticView::perspective(
             view.eye,
-            (eye + Vec3::from_array(view.forward())).to_array(),
+            // As far off as the eye is from the origin, so that rounding does not turn the view.
+            (eye + Vec3::from_array(view.forward()) * (1.0 + eye.length())).to_array(),
             view.up(),
             view.fov.to_radians(),
             aspect,
             view.near,
-            device_picture::FAR_M,
+            far,
         )?
         .with_history_epoch(game.screen.view3d_cuts);
         let air = AtmosphereFrame::new(
             sky.toward_sun(),
             device_picture::SOLAR_LUX,
             [1.0; 3],
-            eye.y.max(0.0),
+            eye.y.clamp(0.0, HIGHEST_AIR),
             1,
         )?;
         let seen = device_picture::meter_daylight(&seen, 0.0, 0.0)?;
@@ -578,23 +738,141 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Look::reference(), Reconstruction::Off);
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Look::reference(),
+            Reconstruction::Off,
+            1 << 27,
+        );
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {
             solids.extract(&mut rows, &game.runtime.latest().unwrap(), game);
             let frame = rows.frame();
             let row = frame.ids().iter().position(|id| *id == turret.0).unwrap();
-            (frame.current()[row], frame.history_valid()[row])
+            let life = frame.generation_at_slot(frame.slots()[row] as usize);
+            (frame.current()[row], frame.previous()[row], life)
         };
         game.step()?;
-        assert_eq!(row(&game).0, [10.0, 1.0, 0.0]);
+        let (at, _, life) = row(&game);
+        assert_eq!(at, [10.0, 1.0, 0.0]);
         game.step()?;
-        assert_eq!(row(&game), ([10.0, 1.0, 0.0], true));
+        assert_eq!(row(&game), ([10.0, 1.0, 0.0], [10.0, 1.0, 0.0], life));
         game.run(|mut go: ResMut<'_, Go>| go.0 = true)?;
-        game.step()?;
-        assert_eq!(row(&game), ([90.0, 1.0, 0.0], false));
+        // It jumps in a tick that no picture shows alone.
+        game.step_ticks(2)?;
+        let (at, from, new) = row(&game);
+        assert_eq!((at, from), ([90.0, 1.0, 0.0], [90.0, 1.0, 0.0]));
+        assert_ne!(new, life, "the renderer sees no motion over a jump");
         Ok(())
+    }
+
+    /// Rows blend from the tick before to the last one, however many ticks a picture skipped.
+    #[test]
+    fn a_row_comes_from_the_tick_before_the_last_one() -> crate::Result {
+        use crate::prelude::*;
+
+        #[derive(Component)]
+        struct Runner;
+
+        fn run(mut runners: Query<'_, &mut Transform3d, With<Runner>>) {
+            for at in &mut runners {
+                at.position.x += num(1.0);
+                at.rotation = at.rotation * Rot3::about_y(Angle::degrees(90));
+            }
+        }
+
+        let mut game = Game::new("Track")
+            .component::<Runner>()
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.rules(run);
+            })
+            .test()?;
+        let cube = || Model::cuboid(1, 1, 1);
+        let runner = game.spawn((Transform3d::ORIGIN, cube(), Runner))?;
+        let flag = game.run(move |mut entities: Entities<'_>| {
+            let flag = entities.spawn((Transform3d::ORIGIN, cube()));
+            let ahead = Transform3d::at(0, 0, -2);
+            entities.attach(flag).to(runner).keep_local(ahead);
+            flag
+        })?;
+        let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
+        let solids = Solids::of(
+            &game,
+            capacity,
+            Look::reference(),
+            Reconstruction::Off,
+            1 << 27,
+        );
+        let rows = (capacity * POOLS + 1) as usize;
+        let mut rows = RenderExtractor::new(rows, rows);
+        for ticks in [1, 1, 2, 3, 1] {
+            game.step_ticks(ticks)?;
+            let page = game.runtime.latest().unwrap();
+            solids.extract(&mut rows, &page, &game);
+            let frame = rows.frame();
+            for entity in [runner, flag] {
+                let row = frame.ids().iter().position(|id| *id == entity.0).unwrap();
+                let drawn = [frame.previous()[row], frame.current()[row]];
+                let stood = [0.0, 1.0].map(|alpha| {
+                    let stage = game.stage(&page, alpha);
+                    stage.stood3d(entity, None).pose.position
+                });
+                for (drawn, stood) in drawn.iter().zip(stood) {
+                    let near = drawn.iter().zip(stood).all(|(a, b)| (a - b).abs() < 1e-3);
+                    assert!(near, "after {ticks} ticks: {drawn:?}, not {stood:?}");
+                }
+            }
+            let [from, to] = [0.0, 1.0]
+                .map(|alpha| game.stage(&page, alpha).stood3d(runner, None).pose.position[0]);
+            assert!(
+                (to - from - 1.0).abs() < 1e-3,
+                "one tick apart: {from} {to}"
+            );
+            assert_eq!(solids.retained.borrow().swinging, [flag]);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn the_ground_reaches_the_horizon_and_goes_with_a_far_camera() {
+        let mut slab = Slab::FIRST;
+        // A walk, a hill, a mountain, an airliner and the edge of space.
+        for (height, clear) in [
+            (0.0, 1.0),
+            (1.7, 8.0),
+            (30.0, 7.9),
+            (300.0, 3.0),
+            (2_000.0, 2.0),
+            (11_000.0, 2.0),
+            (70_000.0, 1.0),
+        ] {
+            slab = slab.under([0.0, height, 0.0]);
+            let up = f64::from(height.min(HIGHEST_AIR));
+            let radius = f64::from(EARTH_RADIUS);
+            let dip = (radius / (radius + up)).acos();
+            let edge = f64::from(height).atan2(f64::from(slab.half_width));
+            assert!(edge * clear <= dip, "{height} m up: {edge} under {dip}");
+            assert!(slab.far([0.0, height, 0.0]) >= slab.half_width * 1.42);
+        }
+        // Higher yet it is as wide as a row can be.
+        slab = slab.under([0.0, 1e6, 0.0]);
+        assert_eq!(slab.half_width.to_bits(), Slab::WIDEST.to_bits());
+        // Back down it is a small slab again, laid anew once and then left alone.
+        let low = slab.under([0.0, 2.0, 0.0]);
+        assert!(low.half_width <= 2.0 * Slab::FIRST.half_width, "{low:?}");
+        assert_eq!(low.laid, slab.laid + 1);
+        assert_eq!(low.under([7_900.0, 2.0, 0.0]), low);
+        // A run in a straight line never comes near an edge.
+        let mut slab = low;
+        for x in 0..2_000 {
+            let eye = [x as f32 * 500.0, 2.0, 0.0];
+            slab = slab.under(eye);
+            assert!((eye[0] - slab.centre[0]).abs() <= slab.half_width / 4.0);
+        }
+        assert!(slab.laid < 600, "{slab:?}");
     }
 
     #[test]

@@ -6,6 +6,7 @@ fenced code. Remote URLs are not fetched. This is not a general Markdown parser.
     python3 scripts/repo_check.py                 every check, over the repository
     python3 scripts/repo_check.py --only PATH...  what can be judged from those files alone, in seconds
 """
+import ast
 from functools import cache
 import json
 import os
@@ -853,6 +854,29 @@ def check_feature_tests(root, metadata, list_text, modules_of=module_files):
     return errors
 
 
+# What a script may import from outside the repository.
+SCRIPT_PACKAGES = {"numpy"}
+
+
+def check_script_imports(root, files):
+    """A script that imports a deleted neighbour fails only when somebody runs it, so name it here."""
+    errors = []
+    for path in files:
+        beside = {other.stem for other in path.parent.glob("*.py")}
+        known = beside | {other.stem for other in (root / "scripts").glob("*.py")} | SCRIPT_PACKAGES
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.level == 0:
+                names = [node.module]
+            else:
+                continue
+            errors += [f"{path.relative_to(root)}:{node.lineno}: imports {name}, which does not exist"
+                       for name in names
+                       if name.split(".")[0] not in known | sys.stdlib_module_names]
+    return errors
+
+
 def markdown_files(root):
     result = []
     for directory, names, files in os.walk(root):
@@ -863,6 +887,11 @@ def markdown_files(root):
                     and not (Path(directory) / n / ".git").exists()]
         result.extend(Path(directory) / f for f in files if f.endswith(".md"))
     return sorted(result)
+
+
+def tracked_scripts():
+    return [ROOT / path for path in shape_rules.files_in(ROOT)
+            if path.startswith("scripts/") and path.endswith(".py") and (ROOT / path).is_file()]
 
 
 def workspace_metadata(root):
@@ -897,6 +926,7 @@ def only(paths):
     errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
     errors += shape_rules.check_files(ROOT, paths)
     errors += check_skills(ROOT)
+    errors += check_script_imports(ROOT, tracked_scripts())
     rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
     errors += check_rust_layout(ROOT, rust)[0]
     if maturity_ledger.LEDGER in files:
@@ -929,6 +959,7 @@ def main():
     errors, links = check_links(ROOT, files)
     errors += shape_rules.check(ROOT)
     errors += check_skills(ROOT)
+    errors += check_script_imports(ROOT, tracked_scripts())
     layout_errors, notes = check_rust_layout(ROOT, rust_files(ROOT))
     errors += layout_errors
     for note in notes:

@@ -747,7 +747,7 @@ impl TestGame {
     }
 
     fn dev_take_reload_handoff(&mut self) -> Result<Reply> {
-        let handoff = self.take_reload_handoff()?;
+        let handoff = self.take_code_handoff()?;
         let raw = serde_json::to_string(&handoff)
             .map_err(|error| Error::invalid("code reload", error.to_string()))?;
         Ok(Reply::Now(

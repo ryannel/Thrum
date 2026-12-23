@@ -655,7 +655,7 @@ pub(crate) enum Struck {
 /// One contact as the engine half gives it.
 #[derive(Clone, Copy)]
 pub(crate) struct Contact {
-    fraction: Num,
+    pub(crate) fraction: Num,
     point: Vec3,
     normal: Vec3,
     depth: Num,
