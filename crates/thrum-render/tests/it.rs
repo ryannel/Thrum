@@ -17,6 +17,7 @@ mod world_light_fixture;
 #[cfg(feature = "creation-counters")]
 mod air_state_gpu;
 mod atmosphere_stage_table;
+mod compile_together;
 mod contracts;
 mod culling_selection;
 mod culling_temporal;

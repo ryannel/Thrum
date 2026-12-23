@@ -322,6 +322,8 @@ thrum-render	visibility::tests::unready_depth_hides_nothing	feature:thrum-render
 thrum-render::it	air_state_gpu::metal_aerosol_defaults_and_live_charts	feature:thrum-render:creation-counters, workspace
 thrum-render::it	atmosphere_stage_table::a_secondary_view_aerial_volume_reads_the_aerial_stage_table	feature:thrum-render:creation-counters, workspace
 thrum-render::it	atmosphere_stage_table::stage_registry_prepared_graph_reads_its_keys_and_has_timestamp_slots	feature:thrum-render:creation-counters, workspace
+thrum-render::it	compile_together::a_pipeline_metal_cannot_build_fails_its_scope_by_name	workspace
+thrum-render::it	compile_together::pipelines_made_together_run_and_need_no_wait_inside_the_scope	workspace
 thrum-render::it	culling_selection::capability_record_selects_the_prepared_path	feature:thrum-render:creation-counters, workspace
 thrum-render::it	culling_temporal::culled_modes_equal_direct_over_full_temporal_cycle	feature:thrum-render:creation-counters, workspace
 thrum-render::it	device_fault::metal_watch_records_validation_and_loss_and_a_fresh_generation_submits	feature:thrum-render:creation-counters, workspace

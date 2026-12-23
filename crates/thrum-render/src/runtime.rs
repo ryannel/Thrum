@@ -73,6 +73,7 @@ mod sprites;
 mod submitted_capture;
 mod surface_switch;
 mod tick;
+mod together;
 mod tokens;
 #[cfg(not(target_arch = "wasm32"))]
 mod visual;
@@ -97,6 +98,7 @@ pub use submitted_capture::{CaptureLimits, SubmittedImage};
 pub use surface_switch::SurfaceLease;
 pub use surface_switch::{SurfaceSwitch, SurfaceSwitchOutcome, SurfaceSwitchRecord};
 pub use tick::{TickSubmissionPermission, TickSubmissionStats};
+pub use together::{CompileTogether, compile_together};
 pub use tokens::{AdvancedFrame, EncodedFrame};
 #[cfg(not(target_arch = "wasm32"))]
 pub use visual::{PreparedVisual, VisualPrepareInputs};

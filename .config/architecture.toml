@@ -10,7 +10,7 @@ changelog = "crates/thrum/CHANGELOG.md"
 [published_manifests.exact_exceptions]
 wgpu = "The engine and optional patched backend are built against this wgpu release."
 wgpu-core = "The retained Metal cache patch applies to this exact wgpu release."
-wgpu-hal = "The retained Metal library and archive patches apply to this exact wgpu release."
+wgpu-hal = "The retained Metal patches apply to this exact wgpu release."
 
 [packages.thrum-test-support]
 manifest = "crates/thrum-test-support/Cargo.toml"
@@ -753,7 +753,7 @@ target_cost = "No additional crate instance: the normal wgpu Metal backend uses 
 [external_dependencies.wgpu-hal]
 requirement = "=30.0.1"
 license = "MIT OR Apache-2.0"
-purpose = "Use the pinned Metal stage record and library preparation"
+purpose = "Use the pinned Metal stage record, library preparation and side-by-side compiles"
 target_cost = "No additional crate instance: the normal wgpu Metal backend uses this HAL"
 
 [external_dependencies.pollster]
@@ -888,7 +888,7 @@ patches = "vendor/wgpu-hal-patches"
 release = "vendor/releases/wgpu-hal-30.0.1.crate"
 sha256 = "b6b7fb58561a792bc237628ba0792e332de418fefe145f13b5ed8201e6d52f58"
 license = "MIT OR Apache-2.0"
-purpose = "Carry Metal stage records and back the pipeline cache with Metal binary archives"
+purpose = "Carry Metal stage records, back the pipeline cache with Metal binary archives and compile pipelines side by side"
 
 [registry_patches.wgpu-core]
 version = "=30.0.1"

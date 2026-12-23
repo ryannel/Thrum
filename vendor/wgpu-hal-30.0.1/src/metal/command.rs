@@ -1292,7 +1292,7 @@ impl crate::CommandEncoder for super::CommandEncoder {
         }
 
         let encoder = self.state.render.as_ref().unwrap();
-        encoder.setRenderPipelineState(&pipeline.raw);
+        encoder.setRenderPipelineState(pipeline.raw.get());
         encoder.setFrontFacingWinding(pipeline.raw_front_winding);
         encoder.setCullMode(pipeline.raw_cull_mode);
         encoder.setTriangleFillMode(pipeline.raw_triangle_fill_mode);
@@ -1765,7 +1765,7 @@ impl crate::CommandEncoder for super::CommandEncoder {
         self.state.stage_infos.cs.assign_from(&pipeline.cs_info);
 
         let encoder = self.state.compute.as_ref().unwrap();
-        encoder.setComputePipelineState(&pipeline.raw);
+        encoder.setComputePipelineState(pipeline.raw.get());
 
         if let Some((index, sizes)) = self
             .state
