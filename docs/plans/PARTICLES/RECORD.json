@@ -25,12 +25,12 @@
   },
   "work_packages": {
     "WP1": {
-      "definitions": "e3021b1edf72a22b134a8a434ae15f343d25387a17c3441d3d4e1b046c5496b6",
+      "definitions": "914628b82e2d3d90c2746e80e13bcbead59cd45916e06a84481bd49efcb0d5fb",
       "reviews": [],
       "authorised": {
         "by": "plan",
-        "task": "Finish the GTA VI-quality water plan across modules. The WATERS design review (.orchestrate/evidence/WATERS/design-revie",
-        "at": "2026-12-12T08:45:05Z"
+        "task": "Settle one seam question that PARTICLES WP1 meets before its GPU work. The owner's visual battery Codex session is build",
+        "at": "2026-12-23T01:24:18Z"
       }
     },
     "WP2": {
@@ -90,11 +90,16 @@
       "task": "The design review of PARTICLES at .orchestrate/evidence/PARTICLES/design-review.md asked for changes, with its 1 Must Fix findings.",
       "at": "2026-12-22T20:19:14Z",
       "label": "visual-battery"
+    },
+    {
+      "task": "Settle one seam question that PARTICLES WP1 meets before its GPU work. The owner's visual battery Codex session is building WP1 and asked.\n\nThe design gives each live particle one placement and one lighting evaluation a frame, then one blended draw. The renderer lends the Sun's visibility at a point (`point_sun_visibility`, crates/thrum-render/src/contribution.rs and synthetic/forward/point_sun.wgsl) to fragments in every shadowed scene, but a compute pass can reach it only when a Sun-path provider is installed (synthetic/preparation.rs). WP1's fountain and loading ledge need no such provider. Lighting every blended pixel instead would break the design's cost decision.\n\nWhat the session proposes: one placement and lighting dispatch before the single particle draw, both after the opaque pass, with the existing Sun samples made available to that dispatch on the contribution seam, and scenes that don't ask for it unchanged. I think that is the right direction; check it against the code and the alternatives, including lighting in the vertex stage.\n\nSettle in ARCHITECTURE.md's seam rulings and the PARTICLES design:\n- What the seam offers a contribution's compute pass, who owns it, how a contribution asks for it, and what a scene that doesn't ask pays, which should be nothing: no binding, pipeline, resource or changed image.\n- That it fits the portable WebGPU binding limits in the scenes that already sit close to them, such as the rain and cloud layouts PUDDLES WP10 landed.\n- That it reads the same Sun visibility as every other receiver, including the repaired shadow filter the session is about to land (APPLE-TILE WP21), so there is one authority for it.\n- Whether it is part of WP1 or a small package before it. Prefer WP1 if one builder can hold both.\n\nThe water lens mask stays with WATERS, whose builder supplies it when a water scene first adopts particles. Change no other package, and nothing in the first release's 40 places.",
+      "at": "2026-12-23T01:24:18Z",
+      "label": "visual-battery"
     }
   ],
   "planner": {
     "host": "codex",
-    "at": "2026-12-22T20:19:14Z"
+    "at": "2026-12-23T01:24:18Z"
   },
   "design_history": [
     {
