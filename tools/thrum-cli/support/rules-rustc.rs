@@ -68,22 +68,15 @@ fn binary(arguments: &[OsString]) -> Option<OsString> {
         let mut arguments = arguments.iter();
         while let Some(argument) = arguments.next() {
             let argument = argument.to_string_lossy();
-            let joined = argument
-                .strip_prefix(name)
-                .and_then(|rest| rest.strip_prefix('='));
+            let joined = argument.strip_prefix(name).and_then(|rest| rest.strip_prefix('='));
             if let Some(value) = joined {
                 found = Some(value.to_owned());
             } else if argument == name {
-                found = arguments
-                    .next()
-                    .map(|value| value.to_string_lossy().into_owned());
+                found = arguments.next().map(|value| value.to_string_lossy().into_owned());
             } else if name.starts_with("-C") && argument == "-C" {
                 if let Some(next) = arguments.next() {
                     let next = next.to_string_lossy();
-                    if let Some(value) = next
-                        .strip_prefix(&name[2..])
-                        .and_then(|rest| rest.strip_prefix('='))
-                    {
+                    if let Some(value) = next.strip_prefix(&name[2..]).and_then(|rest| rest.strip_prefix('=')) {
                         found = Some(value.to_owned());
                     }
                 }
