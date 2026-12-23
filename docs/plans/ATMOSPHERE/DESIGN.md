@@ -84,22 +84,26 @@ call it, and it multiplies direct sunlight only.
 The sky-view chart has two halves that meet at the horizon, and filtering never crosses the join. The Sun's disc is
 drawn with the sky and is never stored in the chart, the diffuse light or the cube.
 
-**The default air is very clear.** It is 4.4e-6 per metre at 550 nm, a visual range of about 244 km, with an Ångström
-exponent of 0 (grey haze). A new `SkyGame` scene has this air. A game gives an amount and an exponent from 0 to 2 with
-`Aerosol::new` and `SkyGame::with_endpoint_aerosol`; a higher exponent reddens a low Sun through haze. A scene prepared
-without an aerosol refuses one later (`AtmospherePrepared::accepts`).
+**The profile's own air is very clear.** `Aerosol::default()` is 4.4e-6 per metre at 550 nm, a visual range of 218 km
+with the profile's molecules, and an Ångström exponent of 0 (grey haze). A ridge 5 km off keeps 91% of its light in it,
+against 57 to 72% in ordinary air. `Aerosol::CLEAR`, `ORDINARY` and `HAZY` are 100, 60 and 30 km at an exponent of 1.3.
+A game can also give an amount and an exponent from 0 to 2 with `Aerosol::new` and `SkyGame::with_endpoint_aerosol`; a
+higher exponent reddens a low Sun through haze. A scene prepared without an aerosol refuses one later
+(`AtmospherePrepared::accepts`).
 
-**To give new scenes hazier air, set it in `SkyGame`, not in `Aerosol::default()`.** That value means the built-in
-profile, `EARTH` in `atmosphere/spectrum.rs`, whose numbers are written into the shaders used for a frame with no
-aerosol or the default one. The night table comes from the same numbers (`scripts/generate_earth_night.c`).
+**`Aerosol::default()` keeps its numbers.** It means the built-in profile, `EARTH` in `atmosphere/spectrum.rs`, whose
+numbers are written into the shaders used for a frame with no aerosol or the default one. The night table comes from the
+same numbers (`scripts/generate_earth_night.c`).
 
 ### The ground below the horizon
 
-Every sky ray that ends on the planet sees a fixed grey ground that reflects 10% of its light. It is written in four
-places: `ground_radiance` in `lut_sky_transport.wgsl`, both multiple-scattering shaders (`lut_multiple.wgsl` and
-`aerosol_multiple.wgsl`) and `volume_sky_light.wgsl`. The night table has the same 10% baked in. A scene cannot set this
-colour, so shade over grass or sand takes blue-grey light from below. Rejected: taking it from the terrain under the
-camera, because the light would change as the player walks.
+`AtmosphereFrame::with_ground_colour` names the land the sky sees below the horizon. It scales the light the planet
+reflects into the sky's lower half (`lut_sky_transport.wgsl`), and through it the ambient light, the sky reflection and
+the air beneath cloud. Without it, shade over grass or sand takes blue-grey light from below. A change of colour redraws
+the sky view, the diffuse light and the reflection cube, and none of the profile's charts. A frame that names no ground
+keeps a grey that reflects 10%, which both multiple-scattering shaders (`lut_multiple.wgsl` and `aerosol_multiple.wgsl`)
+and the night table still hold as a constant. Rejected: taking the colour from the terrain under the camera, because the
+light would change as the player walks.
 
 ### Night
 
@@ -263,8 +267,6 @@ with a thickness of at most 0.2 m, so a thin post does not darken everything beh
 - Night has one scattering order, no city glow and no Moon. Far terrain shadows can show the height map's 32 m steps.
 - Sky light is the same across the land, so a deep valley is lit as if it saw the whole sky. Estimating the visible sky
   from the caster height map was tried, and moved shaded valley ground by only 1 to 4 display codes.
-- A probe ray that misses gets the *averaged* diffuse sky (`synthetic/raytrace/batch.wgsl`), which the probes average
-  again. That darkens surfaces facing up and brightens undersides.
 - The view volume knows nothing of rooms, so mist indoors is lit by the outdoor sky. Lamps do not light the air.
 - A mirror or second camera gets the clear 32³ volume, without fog. Water adds the fog's reflected sunlight to its own
   mirror through `SceneSurface::reflected_medium_sun`.

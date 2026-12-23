@@ -477,10 +477,10 @@ impl SceneContext<'_> {
         {
             return Ok(());
         }
-        let colour = if pre_tone {
-            &self.graph_ids.pre_tone.colour
+        let (colour, colour_view) = if pre_tone {
+            super::camera_bloom::before_chain(self.graph_ids, self.target)
         } else {
-            &self.graph_ids.scene
+            (&self.graph_ids.scene, &self.target.scene_view)
         };
         let attachment = |resource, view| {
             Some(GraphColorAttachment {
@@ -493,7 +493,7 @@ impl SceneContext<'_> {
         let mut pass = if pre_tone {
             compiled.begin_render(
                 self.encoder,
-                [attachment(colour, &self.target.display.colour)],
+                [attachment(colour, colour_view)],
                 None,
                 self.generation,
                 self.timings.as_deref_mut(),
@@ -502,7 +502,7 @@ impl SceneContext<'_> {
             compiled.begin_render(
                 self.encoder,
                 [
-                    attachment(colour, &self.target.scene_view),
+                    attachment(colour, colour_view),
                     attachment(&self.graph_ids.motion, &self.target.motion_view),
                     attachment(&self.graph_ids.reactive, &self.target.reactive_view),
                 ],

@@ -17,6 +17,7 @@ pub(super) struct Inputs {
     profile: u64,
     aerosol: crate::atmosphere::Aerosol,
     night: bool,
+    ground: [f32; 3],
 }
 
 impl From<AtmosphereFrame> for Inputs {
@@ -29,6 +30,7 @@ impl From<AtmosphereFrame> for Inputs {
             profile: frame.profile_epoch,
             aerosol: frame.aerosol.unwrap_or_default(),
             night: frame.nightglow_active(),
+            ground: frame.ground,
         }
     }
 }
@@ -45,7 +47,10 @@ impl Inputs {
     }
 
     fn same_air(self, other: Self) -> bool {
-        self.profile == other.profile && self.aerosol == other.aerosol && self.night == other.night
+        self.profile == other.profile
+            && self.aerosol == other.aerosol
+            && self.night == other.night
+            && self.ground.map(f32::to_bits) == other.ground.map(f32::to_bits)
     }
 
     fn jumped(self, other: Self) -> bool {

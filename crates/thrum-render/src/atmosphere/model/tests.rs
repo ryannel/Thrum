@@ -133,7 +133,7 @@ fn shipping_atmosphere_shader_layouts_keep_mapping_and_view_aux_separate() {
                 let wgpu::naga::TypeInner::Struct { members, span } = &ty.inner else {
                     panic!("uniform struct");
                 };
-                assert_eq!(*span, 128);
+                assert_eq!(*span, 144);
                 assert_eq!(members[4].name.as_deref(), Some("sky_mapping"));
                 assert_eq!(members[4].offset, 112);
             }

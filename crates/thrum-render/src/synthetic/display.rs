@@ -11,7 +11,7 @@ use crate::graph::{
 use crate::pass_key::PassKey;
 use crate::shader_constants::{
     DISPLAY_OVERLAY_SHIFT, OVERLAY_EXPOSURE_ZONES, OVERLAY_MOTION, OVERLAY_TEMPORAL_INPUTS,
-    OVERLAY_UNDITHERED, TONE_MAP_FILMIC, TONE_MAP_NEUTRAL_HIGHLIGHTS,
+    OVERLAY_UNDITHERED, TONE_MAP_FILMIC, TONE_MAP_NEUTRAL_HIGHLIGHTS, TONE_MAP_STANDARD,
 };
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
@@ -37,6 +37,10 @@ pub enum SdrToneMap {
     /// Luminance contrast around metered grey, a long shoulder and
     /// constant-luminance gamut compression for high dynamic range scenes.
     Filmic = TONE_MAP_FILMIC,
+    /// The response of a new scene: middle grey near sRGB 118 and a sunlit white near 235, with
+    /// contrast between them and a shoulder that takes the display's headroom. An SDR capture
+    /// and an extended-range panel show one picture up to a stop and a half above grey.
+    Standard = TONE_MAP_STANDARD,
 }
 
 /// Per-view diagnostic drawn by the display pass in place of the tone-mapped scene.
@@ -77,6 +81,8 @@ pub(crate) const SHADER: &str = concat!(
     wgsl!("synthetic/display/neutral_highlights.wgsl"),
     "\n",
     wgsl!("synthetic/display/filmic.wgsl"),
+    "\n",
+    wgsl!("synthetic/display/standard.wgsl"),
     "\n",
     wgsl!("synthetic_display.wgsl"),
 );

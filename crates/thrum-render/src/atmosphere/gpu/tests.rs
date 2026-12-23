@@ -56,7 +56,7 @@ fn encoded_constant_sky_integrates_in_physical_illuminance_units() {
             mapped_at_creation: false,
         });
         let solar_illuminance = 127_000.0;
-        let mut frame = [0.0_f32; 32];
+        let mut frame = [0.0_f32; 36];
         frame[20] = 1.0; // Unit receiver-to-Sun direction, +X.
         frame[23] = solar_illuminance;
         frame[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 1.0 / 1024.0]);

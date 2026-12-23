@@ -77,6 +77,9 @@ pub struct Aerosol {
     angstrom_exponent: f32,
 }
 
+/// Extinction by the profile's own molecules at 550 nm and sea level, in inverse metres.
+const CLEAN_AIR_550_PER_M: f32 = spectrum::EARTH.rayleigh[4];
+
 impl Default for Aerosol {
     fn default() -> Self {
         Self {
@@ -87,6 +90,21 @@ impl Default for Aerosol {
 }
 
 impl Aerosol {
+    /// Clear air after rain or over high ground: about 100 km of visual range.
+    pub const CLEAR: Self = Self::with_visual_range(100_000.0);
+    /// Ordinary fair-weather air: about 60 km of visual range. The air of a new scene.
+    pub const ORDINARY: Self = Self::with_visual_range(60_000.0);
+    /// Summer haze: about 30 km of visual range.
+    pub const HAZY: Self = Self::with_visual_range(30_000.0);
+
+    /// Continental aerosol that, with clean air, leaves 2% contrast at `metres`.
+    const fn with_visual_range(metres: f32) -> Self {
+        Self {
+            extinction_550_per_m: 3.912 / metres - CLEAN_AIR_550_PER_M,
+            angstrom_exponent: 1.3,
+        }
+    }
+
     /// Construct aerosol from extinction at 550 nm in inverse metres and an
     /// Ångström exponent in 0–2.
     ///
@@ -125,6 +143,9 @@ struct VolumeMedium {
     grid: gpu::view_volume::DepthGrid,
 }
 
+/// Linear reflectance of the planet surface where a scene names no ground of its own.
+pub const PLANET_GROUND: [f32; 3] = [0.1; 3];
+
 /// Checked presentation sample for the Earth atmosphere profile.
 /// Directions use world +Y up; illuminance is perpendicular, above atmosphere.
 #[derive(Clone, Copy, Debug)]
@@ -138,6 +159,7 @@ pub struct AtmosphereFrame {
     night_aerial_gain: f32,
     simulation_time_seconds: f64,
     aerosol: Option<Aerosol>,
+    ground: [f32; 3],
     view_volume: bool,
     medium: Option<VolumeMedium>,
     overlay_exposure_adaptation: bool,
@@ -186,6 +208,7 @@ impl AtmosphereFrame {
             night_aerial_gain: 1.0,
             simulation_time_seconds: 0.0,
             aerosol: None,
+            ground: PLANET_GROUND,
             view_volume: false,
             medium: None,
             overlay_exposure_adaptation: false,
@@ -210,6 +233,38 @@ impl AtmosphereFrame {
         });
         self.aerosol = Some(aerosol);
         self
+    }
+
+    /// Set the linear colour of the land the sky sees below the horizon. It lights the scene
+    /// from below and shows in reflections, and distant ground past the scene's own takes it.
+    /// Light scattered many times keeps the planet's 10% average. [`PLANET_GROUND`] unless set.
+    ///
+    /// # Errors
+    /// Returns invalid lighting unless each channel is within 0–1.
+    pub fn with_ground_colour(mut self, colour: [f32; 3]) -> Result<Self, RenderError> {
+        if !colour.iter().all(|channel| (0.0..=1.0).contains(channel)) {
+            return Err(RenderError::InvalidLighting);
+        }
+        self.ground = colour;
+        Ok(self)
+    }
+
+    /// The land's colour below the horizon.
+    #[must_use]
+    pub fn ground_colour(self) -> [f32; 3] {
+        self.ground
+    }
+
+    /// The observer record's ground lane: zero tint for the planet's own grey, so a scene that
+    /// names no ground keeps its exact sky.
+    fn ground_record(self) -> [f32; 4] {
+        let [r, g, b] = std::array::from_fn(|i| self.ground[i] / PLANET_GROUND[i] - 1.0);
+        let luminance = if self.ground == PLANET_GROUND {
+            PLANET_GROUND[0]
+        } else {
+            Vec3::from_array(self.ground).dot(crate::light::LUMA)
+        };
+        [r, g, b, luminance]
     }
 
     pub(crate) fn variable_aerosol(self) -> bool {

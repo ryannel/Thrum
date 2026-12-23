@@ -218,6 +218,7 @@ records! {
         sun_lux: [f32; 4],
         colour_pre_exposure: [f32; 4],
         sky_mapping: [f32; 4],
+        ground: [f32; 4],
     }
     AerosolUniform {
         extinction: [[f32; 4]; 2],

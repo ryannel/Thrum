@@ -45,7 +45,7 @@ display curve's text is this module's from [WP7](#one-curve-for-every-display-wp
 4. The scene-luminance meter (WP4).
 5. The grade, vignette and chromatic aberration (WP5).
 6. Quality settings, presets, the cost record and the public documentation (WP6).
-7. One display curve for every display, if its trial picks one, and the first release's picture changes judged together (WP7).
+7. One display curve for every display (WP7).
 8. An effect drawn before tone in the same frame as bloom (WP8), then a game's own stage, a bent lens and grain (WP9).
 
 **Not built**, with the reason:
@@ -56,7 +56,7 @@ display curve's text is this module's from [WP7](#one-curve-for-every-display-wp
 - **Exposure from aperture and shutter.** The lens values shape blur and never brightness.
 - **Lens dirt, flares, sharpening and bokeh shapes.** Nobody asked. River Gun asked for a lens that bends, grain and a
   stage of its own on 22 December 2026, and [WP9](#what-a-game-draws-in-the-chain-wp8-and-wp9) takes them.
-- **Local tone mapping.** Not asked, and [WP7](#one-curve-for-every-display-wp7) says why it stays out of the first release.
+- **Local tone mapping.** Not asked, and [WP7](#one-curve-for-every-display-wp7) says why it stays out.
 - **Camera effects on a 2D scene.** A 2D view publishes no depth or motion (C07), so it could take bloom, the
   grade and the lens stage only. `RENDER-2D`'s design already waits for a game to ask, and plans it on this
   chain when one does.
@@ -144,7 +144,7 @@ picture.
 ### Bloom (WP1)
 
 The image is filtered down through a chain of halving levels and back up, each upsample adding the level
-below it, with the wider levels weighted more so the glow is broad and soft. Each pixel then trades the light the chain took from it for
+below it with an equal share, so the glow is strongest beside a highlight and falls off with distance. Each pixel then trades the light the chain took from it for
 the light the chain brings back, scaled by the intensity: an intensity of zero is the picture, and at every intensity the frame's summed
 light is the input's, so a uniform image comes through unchanged. What one texel can give the chain is rolled off toward a limit far above
 white before anything is averaged, so the Sun's disc does not become a solid plate and a highlight a few texels wide does not pulse. No
@@ -282,61 +282,30 @@ discarded frame commits no adaptation. While a game is paused the meter holds.
 
 ## One curve for every display (WP7)
 
-Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), item 6. Today there are two responses. The filmic one shows a sunlit white wall at sRGB
-164 and is dropped when the display has a stop or more of headroom. The neutral one has no contrast and squeezes everything from 3 to
-10 stops above grey into 236 to 243. A review of SDR captures therefore never sees what the built-in panel shows.
+`SdrToneMap::Standard` (`synthetic/display/standard.wgsl`) is the response of every new 3D scene. The measures it was built to were set
+directly on 23 December 2026, in place of a ranked trial of candidates.
 
-- **The family.** One curve with the headroom as an input. At a headroom of 1 its toe and middle follow today's filmic curve
-  and its shoulder reaches further, so sunlit white lands near sRGB 225 to 240, judged by eye. With more headroom only the
-  shoulder moves up. The shoulder starts no lower than one stop above middle grey, so up to there every display shows the same picture.
-- **One rule decides.** The trial puts today's two curves and three candidates over the four retained frames, offline. Each frame's five pictures are
-  ranked whole and unlabelled, and a curve's place is the sum of its four ranks. A candidate is picked if its place is better than both of
-  today's, it holds the bright cloud and the Sun's edge in the crossing at least as well as the better of those two, and it
-  puts the white patch near sRGB 225 to 240. If several qualify, the best place wins, and between two that share it, the one ranked
-  higher on the lake crossing. A candidate that only equals the better of today's two does not qualify. If none qualifies, the curve is dropped.
+| Exposed light | Standard, SDR | Neutral | Filmic |
+|---|---|---|---|
+| Four stops under middle grey | 21 | 21 | 21 |
+| One stop under | 76 | 69 | 68 |
+| Middle grey | 118 | 97 | 97 |
+| One stop over | 176 | 134 | 134 |
+| A sunlit white of 0.8 | 233 | 193 | 164 |
+| Four, eight and seventeen stops over | 245, 250, 254 | 242, 243, 243 | 198, 235, 249 |
 
-  | Outcome | What `main` holds | What is judged together |
-  |---|---|---|
-  | Picked | The new curve, today's two by name, and the guard | Every one of the four changes that landed, on the Mac and in Chrome |
-  | Dropped | Today's two curves, each scene's default as it was, and the guard | The other changes, if at least two landed. One alone was judged by its own work package |
-
-  Both finish the work package, by [ruling 6](../ARCHITECTURE.md#rulings-for-the-first-release).
-- **What the trial's frames are.** The image the display pass reads, kept with the exposure it was drawn with. A capture of the brighter output already has
-  today's curve in it and can't be used. The four scenes have no white wall, so each frame carries a flat patch at the brightness
-  of a surface of 0.8 that faces the metered light, which today's two curves show at 164 and 193. Those figures would tell a ranker which
-  curve is which, so the patch is cropped out of the pictures that are ranked, and read afterwards.
-- **The guard.** The `display_curve` cases hold today's filmic and neutral responses, and the new curve if it lands, to the same few
-  properties, on the processor and through the display pass: a grey ramp that never turns, middle grey in one place, and nothing above the display's limit. Today's two
-  have all three by their formulas. They are worth having after a drop too, because no test draws the filmic response on the
-  brighter output, where it blends into the neutral one. The guard isn't thrown away, so it may land before or after the trial.
-- **Who gets it.** If it is picked, every new 3D scene. Today's two stay selectable by name, and the registered exact scenes name theirs.
-- **Ownership.** `APPLE-TILE` keeps the display pass and `APPLE-PRESENTATION` the headroom it reports. This module owns the curve's
-  text from WP7 on, by [the ruling](../ARCHITECTURE.md#rulings-for-the-first-release).
-- **The joint judgement.** Four changes move the balance of light and contrast: this one, `LIGHTING` WP19, and `ATMOSPHERE` WP33's two.
-  Each can look right alone and wrong together, so WP7.4 shows those that landed together at 1440p and each one alone off, and WP7.5 looks in Chrome. A change that
-  spoils the set returns to its owner before this work package closes. If that is the curve, it is taken out, which is a drop.
-- **What fails it, on a pick and on a drop.** A fault the landed changes cause or make plainer than it is with all of them off. Each scene is
-  still looked at whole first, beside Red Dead Redemption 2, so older faults are seen. One that is as plain with all off is named with
-  the module that owns it and fails nothing here. The forest walk has two known ones: bare earth between its tufts, which is content,
-  and near-black shade under an open sky, which is WP4's to fix.
-- **What the changes are meant to do**, and so is no loss: ground and leaves toward the Sun are darker where their sheen is gone and
-  show more of their own colour (`LIGHTING` WP19), shade is tinted by the ground, and far land is paler in the air the trial chose (`ATMOSPHERE` WP33).
-  A loss is a scene gone flat, a milky veil over near things, or shade that no longer shows detail it had.
-- **The scenes, and the hours each can show.**
-
-  | Scene | What draws it | Hours |
-  |---|---|---|
-  | The forest walk | The walk of `VEGETATION` WP20 | Noon, low Sun and dusk |
-  | The river bend | The river walk of `BENCHMARKS` WP9 | Noon, low Sun and dusk |
-  | The lake at first light | The `crossing` passage with its weather off, the one view here that shows a new scene's air over kilometres | Its own: early morning, the Sun 16° up |
-  | The launches in mist, "the crossing" | `crossing.pair` | The same |
-  | The launches in rain | `tower.pair` | Its own: mid-afternoon, the Sun 31° up |
-
-- **Compared.** Unreal's ACES-derived output transforms and Unity's neutral and ACES modes switch curve by display. Gran Turismo's published
-  curve takes the peak as a parameter, which is the shape wanted here. Local tone mapping was rejected for this release: it can hide
-  the lighting errors the other three changes fix.
-- **What the release needs of the older packages.** WP1 (bloom, in review) and WP4 (the meter). The meter matters because the
-  incident meter reads the open sky and leaves a forest nearly black. WP2, WP3, WP5 and WP6 are later.
+- **Shadows.** Three stops under grey and below, the response is the exposed scene's own value, as in the two older curves, so night
+  stays as dark as the meter made it. Contrast rises to 1.35 at grey.
+- **Headroom.** The display's headroom reaches the shoulder only, which starts a stop and a half above grey. Up to there an SDR capture
+  and an extended-range panel show the same picture. The shoulder rolls off towards the display's limit and keeps its last
+  twentieth for the stops between a bright cloud and the Sun.
+- **Colour.** It takes the filmic response's gamut fit: chroma is compressed along a line of constant luminance.
+- **The guard.** The `edr_transform` tests draw both production entry points: a grey ramp never turns, grey and white land on
+  their codes, headroom moves nothing under the shoulder, and saturated light stays inside the display's limit.
+- **Who gets it.** Every scene with the standard look. Reinhard, neutral highlights and filmic stay
+  selectable by name, and exact scenes name theirs.
+- **Rejected.** Local tone mapping: it can hide faults in the lighting. Switching curve by display, as Unreal's output transforms and
+  Unity's modes do: a review of SDR captures then never sees what the panel shows.
 
 ## Shared files and exact baselines
 

@@ -453,8 +453,12 @@ impl SyntheticView {
         // the additional half-stop residual allowed during a transition.
         let margin = if overcast { 0.25 } else { 1.0 };
         let direct_lux = direct_lux * medium_factor.into_iter().fold(1.0, f32::min) * margin;
-        if self.sdr_tone_map != SdrToneMap::NeutralHighlights
-            || self.display_overlay != DisplayOverlay::Off
+        // The standard response is this one's near black, and its contrast above that never
+        // turns a change of scene light into more display codes than black does.
+        if !matches!(
+            self.sdr_tone_map,
+            SdrToneMap::NeutralHighlights | SdrToneMap::Standard
+        ) || self.display_overlay != DisplayOverlay::Off
             || direct_lux < ADAPTED_LUX
         {
             return None;

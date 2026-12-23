@@ -21,3 +21,7 @@ fn ground_radiance(h: f32, mu: f32, bank: u32) -> vec4<f32> {
     let indirect=spectral_lut(ground_irradiance_uv(mu),bank,ground_irradiance,lut_sampler)/GROUND_IRRADIANCE_GAIN;
     return (direct+indirect)*(0.1/PI);
 }
+// What the scene's own ground adds to the 10% grey planet's reflected light.
+fn ground_tint(lo: vec4<f32>, hi: vec4<f32>) -> vec3<f32> {
+    return project_spectrum(lo,hi)*atmosphere.ground.rgb;
+}

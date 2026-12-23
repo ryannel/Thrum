@@ -18,6 +18,7 @@ impl AtmosphereUniform {
             sky_mapping: crate::atmosphere::model::sky_mapping(
                 altitude.clamp(0.0, crate::shader_constants::ATMOSPHERE_TOP),
             ),
+            ground: frame.ground_record(),
         }
     }
 }
@@ -47,6 +48,7 @@ mod tests {
             std::mem::offset_of!(AtmosphereUniform, sun_lux),
             std::mem::offset_of!(AtmosphereUniform, colour_pre_exposure),
             std::mem::offset_of!(AtmosphereUniform, sky_mapping),
+            std::mem::offset_of!(AtmosphereUniform, ground),
         ];
         for (member, offset) in members.iter().zip(offsets) {
             assert_eq!(member.offset as usize, offset);
@@ -69,7 +71,7 @@ mod tests {
             1,
         )
         .expect("frame");
-        let mut previous = [0_u8; 128];
+        let mut previous = [0_u8; 144];
         previous[..64].copy_from_slice(&view.pack_aux(96, 64)[..64]);
         previous[64..76].copy_from_slice(&view.pack_view(&view, 1.0)[128..140]);
         for (chunk, value) in previous[76..].as_chunks_mut::<4>().0.iter_mut().zip(
@@ -81,7 +83,8 @@ mod tests {
                 .chain([crate::render_config::PRE_EXPOSURE])
                 .chain(crate::atmosphere::model::sky_mapping(
                     frame.camera_altitude_m,
-                )),
+                ))
+                .chain([0.0, 0.0, 0.0, 0.1]),
         ) {
             *chunk = value.to_le_bytes();
         }

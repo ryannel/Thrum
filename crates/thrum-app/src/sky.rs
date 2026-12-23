@@ -1046,6 +1046,21 @@ impl SkyGame {
         headless_device_for(self).await
     }
 
+    /// Whether this scene's picture builds up over submitted frames, so that one frame alone
+    /// would not show it: reconstruction, occlusion, bounced light, reflections or the view
+    /// volume's air.
+    #[cfg(target_os = "macos")]
+    fn builds_up_over_frames(&self) -> bool {
+        !matches!(self.sampling, SkySampling::Spatial)
+            || self.ambient_occlusion != AmbientOcclusionRequest::Off
+            || self.global_illumination != GlobalIlluminationRequest::Off
+            || self.reflections != ReflectionsRequest::Off
+            || matches!(
+                self.sky_overlay,
+                Some(OverlayAir::Spatial | OverlayAir::Medium(_))
+            )
+    }
+
     /// Drain the host's completed frames into the observation, for a capture that draws
     /// without a shell.
     /// # Errors
@@ -2333,10 +2348,13 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
         })
     };
     match std::env::var_os(CAPTURE_VARIABLE) {
-        Some(path) if std::env::var_os(live_capture::LIVE_VARIABLE).is_some() => {
-            live_capture::run(&config, named, std::path::Path::new(&path));
+        Some(path) => {
+            let path = std::path::Path::new(&path);
+            match std::env::var_os(live_capture::LIVE_VARIABLE) {
+                Some(seconds) => live_capture::run(&config, named, path, &seconds),
+                None => capture::run(&config, named, path),
+            }
         }
-        Some(path) => capture::run(&config, named, std::path::Path::new(&path)),
         None => crate::run_until_closed(config, named),
     }
 }

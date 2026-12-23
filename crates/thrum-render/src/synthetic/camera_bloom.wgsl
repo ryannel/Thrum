@@ -10,7 +10,7 @@ struct BloomCompositeParams {
 
 /// Luminance, in pre-exposed scene-linear units where white is about 1, that a texel's light
 /// into the glow approaches however bright the texel is.
-const GLOW_SOURCE_LIMIT: f32 = 3000.0;
+const GLOW_SOURCE_LIMIT: f32 = 800.0;
 
 @group(0) @binding(0) var src_tex: texture_2d<f32>;
 @group(0) @binding(1) var linear_sampler: sampler;

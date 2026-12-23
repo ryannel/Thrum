@@ -16,6 +16,8 @@ struct RayBatchConfig {
     _pad2: u32,
 }
 
+const RAY_MISS_ROUGHNESS: f32 = 0.5;
+
 @group(2) @binding(0) var<uniform> ray_batch_config: RayBatchConfig;
 @group(2) @binding(1) var<storage, read> ray_batch_requests: array<RayBatchRequest>;
 @group(2) @binding(2) var<storage, read_write> ray_batch_results: array<RayBatchResult>;
@@ -30,9 +32,10 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dir = normalize(req.direction);
     let sample = ray_hit_radiance_raw(req.origin, dir, req.reach);
     if !sample.hit {
-        // Miss: environment diffuse source for the ray's direction (converted to radiance by 1/pi
-        // so hemisphere cosine integration * pi recovers environment_diffuse).
-        let sky_rad = environment_diffuse(dir) * RAY_HIT_INV_PI;
+        // Miss: the sky, or the land below its horizon, in the ray's own direction. The caller's
+        // cosine integration then recovers environment_diffuse. A slightly blurred sky keeps a
+        // few rays quiet.
+        let sky_rad = environment_reflection(dir, RAY_MISS_ROUGHNESS, 1.0).radiance;
         ray_batch_results[idx] = RayBatchResult(sky_rad, req.reach, 0u, 0u, 0u, 0u);
         return;
     }

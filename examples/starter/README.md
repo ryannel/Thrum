@@ -211,7 +211,7 @@ distant planet surface below the horizon, which takes no shadows.
 
 ## Review a frame without a window
 
-`THRUM_CAPTURE_PNG=<file>` renders one frame offscreen at the window size and writes it as a PNG,
+`THRUM_CAPTURE_PNG=<file>` renders offscreen at the window size and writes a PNG,
 after applying `THRUM_PARAMS`, waiting for the cooked meshes to draw and drawing `THRUM_MATERIAL` if it is set
 (a hook that does not compile refuses the capture):
 
@@ -219,6 +219,11 @@ after applying `THRUM_PARAMS`, waiting for the cooked meshes to draw and drawing
 THRUM_ASSET_STORE=target/scenes/thrum-starter/store THRUM_PARAMS=examples/starter/starter.params.json \
   THRUM_CAPTURE_PNG=tmp/starter.png target/release/thrum-starter
 ```
+
+Anti-aliasing, occlusion, bounced light and reflections build up over frames, so a scene that uses any of them is
+drawn on a held clock until it settles, and the capture says so: `wrote tmp/starter.png (1600x900, settled for 80
+frames)`. `THRUM_CAPTURE_SETTLE=<n>` chooses the number, and `THRUM_CAPTURE_SETTLE=0` writes one exact frame with no
+history, for a byte comparison.
 
 Run `./dev starter` (or `./dev scene` for your scene) once first, so the binary and the store exist. The PNG is
 written uncompressed, so every capture at one size has the same file size; compare contents, not sizes. Judge sky

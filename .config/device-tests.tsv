@@ -142,6 +142,7 @@ thrum-app	profile::window::tests::coarse_active_ticks_are_not_reported_as_an_idl
 thrum-app	profile::window::tests::late_completions_roll_the_bounded_window_and_every_unavailable_reason_replaces_numbers	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::median_uses_both_centre_values_and_ignores_nonfinite_values	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
 thrum-app	profile::window::tests::transitions_clear_samples_and_refresh_immediately_then_at_four_hz	cpu	workspace	crates/thrum-app/src/profile/window/tests.rs
+thrum-app	sky::capture::tests::a_capture_settles_only_a_scene_that_builds_up_unless_told_otherwise	cpu	workspace	crates/thrum-app/src/sky/capture.rs
 thrum-app	sky::capture::tests::a_capture_refuses_a_parameter_file_with_a_refused_entry	cpu	workspace	crates/thrum-app/src/sky/capture.rs
 thrum-app	sky::tests::a_game_owns_its_clock_and_the_default_kit_stays_still	cpu	workspace	crates/thrum-app/src/sky/tests.rs
 thrum-app	sky::tests::a_hidden_ticking_kit_world_discards_the_partial_tick_and_holds_until_commit	cpu	workspace	crates/thrum-app/src/sky/tests.rs
@@ -1974,6 +1975,7 @@ thrum-render	atmosphere::tests::cache::chart_cadence_gpu::mixed_overlay::light_e
 thrum-render	atmosphere::tests::cache::metal_reflection_cache_tracks_sky_but_not_amplitude_view_or_unsubmitted_work	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests/cache.rs
 thrum-render	atmosphere::tests::orthographic_sky_keeps_a_finite_solar_disk	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests.rs
 thrum-render	atmosphere::tests::portable_lut_graph_renders_live_sun_and_rejects_mode_changes	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests.rs
+thrum-render	atmosphere::tests::named_airs_hold_their_visual_range	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests.rs
 thrum-render	atmosphere::tests::sample_admission_and_direct_transport_have_physical_limits	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/atmosphere/tests.rs
 thrum-render	binding::tests::a_device_accepts_a_layout_of_every_portable_kind	device	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs
 thrum-render	binding::tests::each_constructor_gives_the_literal_it_replaces	cpu	feature:thrum-render:creation-counters, workspace	crates/thrum-render/src/binding/tests.rs

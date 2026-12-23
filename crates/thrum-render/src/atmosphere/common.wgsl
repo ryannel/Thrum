@@ -9,7 +9,7 @@ const SKY_UPPER_EDGE: f32 = f32(SKY_HALF_ROWS) + 0.5;
 // LUT RGB is encoded only at storage boundaries; transport stays per unit Sun.
 // For this unchanged M<0.05 closure, upward L<=3.582+0.05, so GroundE<=pi*3.632
 // and rho=0.1 gives terminal L<=0.1/pi+0.1*3.632. Thus encoded GroundE<11685
-// and full Sky<4125 fit fp16. These fixed-profile envelopes do not certify the
+// and full Sky<4125 fit fp16. A white scene ground reflects ten times that share: Sky<7770. These fixed-profile envelopes do not certify the
 // isotropic multiple-scattering/ground-feedback approximation; recheck on change.
 // Aerial RGB uses the same Sky gain: L<3.632 encodes below 3720. T stays unscaled.
 const GROUND_MU_SAMPLES: u32 = 16u;

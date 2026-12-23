@@ -180,7 +180,7 @@ impl Gpu {
         self.collect(encoder, &output, count * 16)
     }
 
-    fn project(&self, sky: &wgpu::Texture, frame: [f32; 32]) -> Vec<[f64; 4]> {
+    fn project(&self, sky: &wgpu::Texture, frame: [f32; 36]) -> Vec<[f64; 4]> {
         let uniform = self
             .device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -575,7 +575,7 @@ fn analytic_fields_preserve_direction_colour_and_physical_units() {
             (5, 1.0, [1.0; 3]),
         ] {
             let (sky, pixels) = image(&gpu, kind);
-            let mut frame = [0.0_f32; 32];
+            let mut frame = [0.0_f32; 36];
             frame[19] = 2.0;
             frame[20] = 1.0;
             frame[23] = lux;
