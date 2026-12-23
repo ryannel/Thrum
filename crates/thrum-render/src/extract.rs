@@ -64,7 +64,12 @@ pub struct RenderRow {
     /// The entity jumped here: present this pose at once, without blending from
     /// the tick before.
     pub cut: bool,
+    /// Where the row stood one tick before, when the caller has it.
+    pub previous: Option<RowPose>,
 }
+
+/// Where a row stands: its world position, and its orientation and scale if it has its own.
+pub type RowPose = ([f64; 3], Option<Basis>);
 
 impl RenderRow {
     /// A row at `position` that keeps its slot's prepared basis and mesh.
@@ -79,6 +84,7 @@ impl RenderRow {
             basis: None,
             mesh: None,
             cut: false,
+            previous: None,
         }
     }
 
@@ -103,20 +109,53 @@ impl RenderRow {
         self
     }
 
+    /// The same row, coming from this pose of the tick before.
+    ///
+    /// Without it the row blends from its last extraction, and stands still when that was not the
+    /// tick before: a game whose pictures can cover two ticks gives the pose. Give it in the
+    /// extraction's own origin, which must not have moved since.
+    ///
+    /// ```
+    /// use thrum_render::extract::{RenderExtractor, RenderRow, SourceTick};
+    ///
+    /// let mut rows = RenderExtractor::new(8, 8);
+    /// let source = SourceTick { epoch: 1, tick: 40, timeline: 0 };
+    /// rows.extract(source, [0.0; 3], |sink| {
+    ///     let row = RenderRow::new(0, 1, 7, [2.0, 0.0, 0.0], 0);
+    ///     sink.push_row(row.with_previous([1.0, 0.0, 0.0], None));
+    /// });
+    /// assert_eq!(rows.frame().previous()[0], [1.0, 0.0, 0.0]);
+    /// ```
+    #[must_use]
+    pub fn with_previous(mut self, position: [f64; 3], basis: Option<Basis>) -> Self {
+        self.previous = Some((position, basis));
+        self
+    }
+
     /// The position relative to `origin`, or `None` outside the range the GPU
     /// can place. Each axis uses its matching origin, before one deliberate
     /// rounding from `f64` to `f32`.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
-    )]
     pub(crate) fn relative_to(&self, origin: [f64; 3]) -> Option<[f32; 3]> {
-        let relative: [f64; 3] = std::array::from_fn(|axis| self.position[axis] - origin[axis]);
-        relative
-            .iter()
-            .all(|value| value.is_finite() && value.abs() <= 1e6)
-            .then(|| relative.map(|value| value as f32))
+        relative(self.position, origin)
     }
+
+    /// The pose a tick before that the row brings with it, unless it jumped.
+    fn brought(&self, origin: [f64; 3]) -> Option<PriorPose> {
+        let (position, basis) = self.previous.filter(|_| !self.cut)?;
+        Some((relative(position, origin)?, basis))
+    }
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
+)]
+fn relative(position: [f64; 3], origin: [f64; 3]) -> Option<[f32; 3]> {
+    let relative: [f64; 3] = std::array::from_fn(|axis| position[axis] - origin[axis]);
+    relative
+        .iter()
+        .all(|value| value.is_finite() && value.abs() <= 1e6)
+        .then(|| relative.map(|value| value as f32))
 }
 
 /// How one frame of columns was derived, so a consumer that applied the frame
@@ -614,6 +653,7 @@ impl RenderSink<'_> {
                     (previous.current[old], previous.basis[old])
                 }
             });
+        let prior = row.brought(self.staging.previous_origin).or(prior);
         self.report.accepted += 1;
         self.report.history_reused += usize::from(prior.is_some());
         self.staging.append(&row, current, prior);
@@ -704,7 +744,7 @@ impl RenderPatchSink<'_> {
                 return false;
             }
             self.touch(row.slot);
-            self.frame.append(&row, current, None);
+            self.frame.append(&row, current, row.brought(self.origin));
             return true;
         };
         self.touch(row.slot);
@@ -720,6 +760,11 @@ impl RenderPatchSink<'_> {
             frame.previous[at] = current;
             frame.previous_basis[at] = row.basis;
             frame.history_valid[at] = false;
+        }
+        if let Some((position, basis)) = row.brought(self.origin) {
+            frame.previous[at] = position;
+            frame.previous_basis[at] = basis;
+            frame.history_valid[at] = true;
         }
         true
     }

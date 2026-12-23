@@ -229,3 +229,47 @@ fn a_picture_row_covers_its_slot_and_gives_it_back() {
     assert_eq!(scene.instances[3], ticked);
     assert!(!scene.instances[9].is_active());
 }
+
+#[test]
+fn a_row_blends_from_the_pose_it_brings_whole_or_patched() {
+    let row = |at: f64| {
+        let [from, to] = [at - 1.0, at].map(|at| turned(at as f32 * 0.3, [1.0; 3]));
+        RenderRow::new(7, 1, 7, [at, 0.0, 0.0], 0)
+            .with_basis(to)
+            .with_previous([at - 1.0, 0.0, 0.0], Some(from))
+    };
+    let mut scene = scene();
+    let mut changed = Vec::new();
+    // Each extraction covers one, two or three ticks, of which only the last is drawn.
+    for patches in [false, true] {
+        let mut extractor = RenderExtractor::new(40, 40);
+        let mut last = 0;
+        for at in [1_u32, 2, 4, 7] {
+            extractor.extract_adaptive(
+                tick(at.into()),
+                (patches && last > 0).then(|| tick(last.into())),
+                [0.0; 3],
+                |sink| {
+                    sink.push_row(row(at.into()));
+                },
+                |sink| assert!(sink.set_row(row(at.into()))),
+            );
+            last = at;
+            scene.apply_render_columns(extractor.frame(), &mut changed);
+            let drawn = &scene.instances[7];
+            assert_eq!(drawn.current[3][0], at as f32, "patches {patches}");
+            assert_eq!(drawn.previous[3][0], at as f32 - 1.0, "patches {patches}");
+            assert!(drawn.basis_blends());
+        }
+    }
+    // A cut takes no pose from before it.
+    let mut extractor = RenderExtractor::new(40, 40);
+    extractor.extract(tick(1), [0.0; 3], |sink| {
+        sink.push_row(row(9.0).with_cut(true));
+    });
+    scene.apply_render_columns(extractor.frame(), &mut changed);
+    assert_eq!(
+        scene.instances[7].previous[3][0].to_bits(),
+        9.0_f32.to_bits()
+    );
+}
