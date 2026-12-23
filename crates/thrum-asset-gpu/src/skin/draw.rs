@@ -100,7 +100,7 @@ pub(crate) struct Pipelines {
     shadow: Option<wgpu::RenderPipeline>,
     secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
     /// Built only when the configuration places a skin that wears its own materials.
-    models: Option<ModelPipelines>,
+    models: Option<Box<ModelPipelines>>,
 }
 
 /// What draws the skins of one pass: a pipeline for the textures a caller named, and one for
@@ -372,7 +372,7 @@ impl Pipelines {
             secondary,
             shadow,
             secondary_shadow,
-            models,
+            models: models.map(Box::new),
         }
     }
 
@@ -396,7 +396,7 @@ impl Pipelines {
     fn ambient_receiver(&self) -> Option<SkinPass<'_>> {
         Some(SkinPass {
             named: self.receiver.as_ref()?,
-            model: self.models.as_ref().and_then(ModelPipelines::receiver),
+            model: self.models.as_deref().and_then(ModelPipelines::receiver),
         })
     }
 
