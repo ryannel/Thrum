@@ -1,10 +1,10 @@
 {
   "module": "LIGHTING",
   "design": {
-    "verdict": "ok",
+    "verdict": "changes",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "847c1cef4e6ec49637dfbb00d44cf3b6b486037a",
-    "hash": "a12ef21206373204f59fbba68aed9eb49fc0d79c93013028fa5a80acbf27755a",
+    "commit": "d23995a55a45c9b6dfff827d1d79dbcaffebca32",
+    "hash": "60658eea3449efd098fbd3117d220055336daf59f94e77b7725e376e5345c71e",
     "by": "review",
     "host": "codex",
     "model": "gpt-6.3-astra",
@@ -13,18 +13,16 @@
       "model": "gpt-6.3-astra",
       "effort": "high"
     },
-    "cli": "codex-cli 0.179.0",
+    "cli": "codex-cli 0.180.0-alpha.5",
     "path": "headless",
     "usage": {
-      "input": 155484,
-      "cached": 3687030,
-      "output": 9615,
+      "input": 127832,
+      "cached": 2133284,
+      "output": 8559,
       "turns": 1
     },
-    "at": "2026-12-23T03:22:22Z",
-    "items_owed": [
-      "WP20"
-    ]
+    "at": "2026-12-23T07:24:56Z",
+    "brief": "Judge what changed since the last approval at 847c1cef4: WP20, smooth objects reflect the room, and the design text it needs. LIGHTING WP4 has passed its review and is waiting on this approval to be accepted."
   },
   "work_packages": {
     "WP1": {
@@ -723,6 +721,32 @@
         "turns": 1
       },
       "at": "2026-12-23T00:09:16Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-7.md",
+      "commit": "847c1cef4e6ec49637dfbb00d44cf3b6b486037a",
+      "hash": "a12ef21206373204f59fbba68aed9eb49fc0d79c93013028fa5a80acbf27755a",
+      "by": "review",
+      "host": "codex",
+      "model": "gpt-6.3-astra",
+      "effort": "high",
+      "observed": {
+        "model": "gpt-6.3-astra",
+        "effort": "high"
+      },
+      "cli": "codex-cli 0.179.0",
+      "path": "headless",
+      "usage": {
+        "input": 155484,
+        "cached": 3687030,
+        "output": 9615,
+        "turns": 1
+      },
+      "at": "2026-12-23T03:22:22Z",
+      "items_owed": [
+        "WP20"
+      ]
     }
   ]
 }
