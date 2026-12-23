@@ -778,7 +778,30 @@ fn boxes_side_by_side_carry_a_crate_as_one_floor() {
         )
         .expect("piece");
     let beside = FixedLevel::assemble(&[beside]);
-    let floors: [(&str, Vec<Body>, Option<&FixedLevel>); 6] = [
+    // Ground that ends at the join, 4 m wide, on one side of the crate's path or on both.
+    let bank = |id, z: f32| ShapePart {
+        id,
+        shape: PartShape::Cuboid {
+            half_extents: v(5.0, 0.5, 2.0),
+        },
+        offset: v(0.0, 0.0, z),
+        turn: UnitTurn::IDENTITY,
+    };
+    let banks = |parts: &[ShapePart]| {
+        let shape = BodyShape::Compound(CompoundShape::new(parts).expect("banks"));
+        Body::fixed(shape, v(-5.0, -0.5, 0.0), Turn::IDENTITY).expect("banks")
+    };
+    let floors: [(&str, Vec<Body>, Option<&FixedLevel>); 8] = [
+        (
+            "a hole on one side",
+            vec![banks(&[bank(1, 2.0)]), fixed(5.0, 0.0)],
+            None,
+        ),
+        (
+            "a trench between",
+            vec![banks(&[bank(1, 2.25), bank(2, -2.25)]), fixed(5.0, 0.0)],
+            None,
+        ),
         ("two bodies", vec![fixed(-5.0, 0.0), fixed(5.0, 0.0)], None),
         ("two parts", vec![whole.expect("whole")], None),
         ("body and lift", vec![fixed(-5.0, 0.0), lift.clone()], None),
@@ -806,6 +829,270 @@ fn boxes_side_by_side_carry_a_crate_as_one_floor() {
                 kept <= n(0.7),
                 "kerb at {speed} m/s, yaw {yaw:?}: kept {kept:?}"
             );
+        }
+    }
+}
+
+/// Down a box ramp onto a box floor whose top meets it at the origin. The floor's rim lies in
+/// the ramp's surface there, and is no step.
+#[test]
+fn a_fold_between_two_boxes_does_not_trip_a_body() {
+    for (sine, cosine) in [
+        (0.034_899_5_f32, 0.999_390_8_f32),
+        (0.104_528_46, 0.994_521_9),
+    ] {
+        let (down, up) = (v(cosine, -sine, 0.0), v(sine, cosine, 0.0));
+        let half = N::ONE / n(2.0);
+        let bank = Turn::new(
+            ((N::ONE + n(cosine)) * half).sqrt(),
+            N::ZERO,
+            N::ZERO,
+            -((N::ONE - n(cosine)) * half).sqrt(),
+        )
+        .expect("bank turn");
+        let mut builder = PieceBuilder::default();
+        let long = v(0.0, 0.0, 5.0);
+        let ramp = builder.solid_box(
+            0,
+            down * n(-5.0) - up * half,
+            [down * n(5.0), up * half, long],
+        );
+        let floor = builder.solid_box(
+            0,
+            v(5.0, -0.5, 0.0),
+            [v(5.0, 0.0, 0.0), v(0.0, 0.5, 0.0), long],
+        );
+        let level = FixedLevel::assemble(&[ramp.expect("ramp"), floor.expect("floor")]);
+        let shapes = [
+            BodyShape::Sphere { radius: n(0.4) },
+            BodyShape::Cuboid {
+                half_extents: v(0.4, 0.4, 0.4),
+            },
+        ];
+        for (shape, hop) in shapes.into_iter().zip([0.001_f32, 0.02]) {
+            for speed in [2.0_f32, 6.0] {
+                let from = down * n(-1.5) + up * n(0.4) + v(0.0, 0.0, 0.13);
+                let mut body = Body::solid(shape.clone(), N::ONE, from, bank).expect("body");
+                body.linear = down * n(speed);
+                body.friction = N::ZERO;
+                body.restitution = N::ZERO;
+                let ticks = if speed > 3.0 { 28 } else { 84 };
+                let ran = run(&level, body, N::ZERO, ticks);
+                let case = format!("{shape:?} at {speed} m/s down a slope of {sine}");
+                for (at, linear) in ran.path {
+                    assert!(linear.length() >= n(0.99) * n(speed), "{case}: {linear:?}");
+                    let clear = at.y.min(at.dot(up)) - n(0.4);
+                    assert!(clear <= n(hop), "{case}: hopped {clear:?} at {at:?}");
+                }
+            }
+        }
+    }
+}
+
+/// Box of centre and half extents.
+type Slab = ([f32; 3], [f32; 3]);
+
+fn vector([x, y, z]: [f32; 3]) -> Vector3 {
+    v(x, y, z)
+}
+
+/// The slabs as level pieces, static or kinematic bodies, or each in turn. The first body is
+/// given the identity 1.
+fn built(build: &str, slabs: &[Slab]) -> (Vec<BodyEntry>, FixedLevel) {
+    let mut bodies = Vec::new();
+    let mut pieces = Vec::new();
+    for (&(centre, half), at) in slabs.iter().zip(0_u8..) {
+        let (centre, half) = (vector(centre), vector(half));
+        let kind = match build {
+            "mixed" => ["level", "static", "kinematic"][usize::from(at % 3)],
+            _ => build,
+        };
+        if kind == "level" {
+            let edges = [
+                Vector3::new(half.x, N::ZERO, N::ZERO),
+                Vector3::new(N::ZERO, half.y, N::ZERO),
+                Vector3::new(N::ZERO, N::ZERO, half.z),
+            ];
+            let piece = PieceBuilder::default().solid_box(0, centre, edges);
+            pieces.push(piece.expect("piece"));
+            continue;
+        }
+        let make = if kind == "static" {
+            Body::fixed
+        } else {
+            Body::kinematic
+        };
+        let shape = BodyShape::Cuboid { half_extents: half };
+        bodies.push(BodyEntry {
+            id: StableId(1 + u128::from(at)),
+            body: make(shape, centre, Turn::IDENTITY).expect("slab"),
+        });
+    }
+    (bodies, FixedLevel::assemble(&pieces))
+}
+
+fn step_among(
+    step: &mut BodyStep,
+    level: &FixedLevel,
+    bodies: &mut [BodyEntry],
+    contacts: &mut Contacts,
+) {
+    let input = LevelInput {
+        level,
+        layers: 1,
+        friction: n(0.6),
+        restitution: N::ZERO,
+        piece_ids: None,
+    };
+    let settings = Settings::default();
+    step.step_with_level(0, &settings, bodies, Some(input), contacts, &mut Vec::new())
+        .expect("step");
+}
+
+/// The lowest corner of a cuboid body.
+fn lowest(body: &Body) -> N {
+    let BodyShape::Cuboid { half_extents } = body.shape() else {
+        panic!("a cuboid");
+    };
+    let half = *half_extents;
+    let axis = |edge: Vector3| body.turn.rotate(edge).y.abs();
+    let drop = axis(Vector3::new(half.x, N::ZERO, N::ZERO))
+        + axis(Vector3::new(N::ZERO, half.y, N::ZERO))
+        + axis(Vector3::new(N::ZERO, N::ZERO, half.z));
+    body.position.y - drop
+}
+
+/// Ground that the body beside it nearly fills. The floor's top is at 0 and `gap` is left on
+/// each side of a body of `half`.
+fn snug_places(half: [f32; 3], gap: f32) -> [(&'static str, Vec<Slab>); 6] {
+    let [x, _, z] = half;
+    let floor = ([0.0, -0.5, 0.0], [5.0, 0.5, 5.0]);
+    let side = |sign: f32, rise: f32, long: f32| {
+        let middle = sign * (x + gap + 0.5);
+        ([middle, rise - 1.0, 0.0], [0.5, 1.0, long])
+    };
+    let end = |sign: f32| ([0.0, 1.0, sign * (z + gap + 0.5)], [2.0, 2.0, 0.5]);
+    // The body stands over the join, with most of it on the second.
+    let tiles = [
+        ([-4.7 * x - 0.7, -0.5, 0.0], [4.0 * x + 0.7, 0.5, 5.0]),
+        ([3.3 * x + 0.7, -0.5, 0.0], [4.0 * x + 0.7, 0.5, 5.0]),
+    ];
+    let ledge = |sign: f32| ([sign * (x + 0.45), -0.5, 0.0], [0.5, 0.5, 5.0]);
+    let slot = [side(1.0, 2.0, 3.0), side(-1.0, 2.0, 3.0)];
+    let place = |ground: &[Slab], walls: &[Slab]| [ground, walls].concat();
+    [
+        ("slot", place(&[floor], &slot)),
+        (
+            "shaft",
+            place(&[floor], &[slot[0], slot[1], end(1.0), end(-1.0)]),
+        ),
+        (
+            "gap in a row of blocks",
+            place(&[floor], &[side(1.0, 1.0, z), side(-1.0, 1.0, z)]),
+        ),
+        (
+            "kerbs",
+            place(&[floor], &[side(1.0, 0.1, 5.0), side(-1.0, 0.1, 5.0)]),
+        ),
+        ("slot over a join", place(&tiles, &slot)),
+        (
+            "shaft with ledges",
+            place(
+                &[ledge(1.0), ledge(-1.0)],
+                &[slot[0], slot[1], end(1.0), end(-1.0)],
+            ),
+        ),
+    ]
+}
+
+/// A wall beside a floor rises past it just as the next tile of a floor runs on past a tile's
+/// side. Only the second may take the push away.
+#[test]
+fn a_box_floor_holds_a_body_whatever_stands_beside_it() {
+    let bodies: [(&str, [f32; 3]); 4] = [
+        ("crate", [0.5, 0.5, 0.5]),
+        ("small crate", [0.2, 0.2, 0.2]),
+        ("book", [0.02, 0.12, 0.085]),
+        ("card", [0.003, 0.1, 0.1]),
+    ];
+    for build in ["level", "static", "kinematic", "mixed"] {
+        for (name, half) in bodies {
+            for gap in [0.0_f32, 0.001, 0.003, 0.004] {
+                for (place, slabs) in snug_places(half, gap) {
+                    // The ledges reach 5 cm under a body's sides. How the slabs are built
+                    // matters the same to every body, so only the crates try each way.
+                    let small = half[0] < 0.2;
+                    if small && (build != "static" || place == "shaft with ledges") {
+                        continue;
+                    }
+                    let (mut entries, level) = built(build, &slabs);
+                    let mut stand = |id: u128, y: f32| {
+                        let shape = BodyShape::Cuboid {
+                            half_extents: vector(half),
+                        };
+                        let body = Body::solid(shape, N::ONE, v(0.0, y, 0.0), Turn::IDENTITY);
+                        entries.push(BodyEntry {
+                            id: StableId(id),
+                            body: body.expect("body"),
+                        });
+                    };
+                    stand(100, half[1] + 0.06);
+                    stand(101, half[1] * 3.0 + 0.12);
+                    let (mut step, mut contacts) = (BodyStep::new(), Contacts::new());
+                    let case = format!("{name} in a {place}, {build}, {gap} m to each side");
+                    for tick in 0..30 {
+                        step_among(&mut step, &level, &mut entries, &mut contacts);
+                        let low = entries
+                            .iter()
+                            .find(|entry| entry.id.0 == 100)
+                            .map(|entry| lowest(&entry.body))
+                            .expect("the lower body");
+                        let landed = tick < 20 || low <= n(0.002);
+                        assert!(low >= n(-0.003) && landed, "{case}: {low:?} at {tick}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lift_carries_a_crate_up_a_shaft_that_fits_it() {
+    for build in ["level", "static", "kinematic", "mixed"] {
+        for gap in [0.0_f32, 0.001, 0.002, 0.003, 0.004] {
+            let wall = 1.0 + gap;
+            let walls = [
+                ([wall, 0.0, 0.0], [0.5, 5.0, 2.0]),
+                ([-wall, 0.0, 0.0], [0.5, 5.0, 2.0]),
+                ([0.0, 0.0, wall], [2.0, 5.0, 0.5]),
+                ([0.0, 0.0, -wall], [2.0, 5.0, 0.5]),
+            ];
+            let (mut entries, level) = built(build, &walls);
+            let deck = BodyShape::Cuboid {
+                half_extents: v(0.5, 0.1, 0.5),
+            };
+            let mut deck = Body::kinematic(deck, v(0.0, -0.1, 0.0), Turn::IDENTITY).expect("deck");
+            deck.linear = v(0.0, 0.5, 0.0);
+            let half = v(0.5, 0.5, 0.5);
+            let shape = BodyShape::Cuboid { half_extents: half };
+            let load = Body::solid(shape, N::ONE, v(0.0, 0.5, 0.0), Turn::IDENTITY);
+            for (id, body) in [(100, deck), (101, load.expect("load"))] {
+                entries.push(BodyEntry {
+                    id: StableId(id),
+                    body,
+                });
+            }
+            let (mut step, mut contacts) = (BodyStep::new(), Contacts::new());
+            for tick in 0..90 {
+                step_among(&mut step, &level, &mut entries, &mut contacts);
+                let at = |id: u128| entries.iter().find(|entry| entry.id.0 == id);
+                let deck = at(100).expect("deck").body.position.y + n(0.1);
+                let above = lowest(&at(101).expect("load").body) - deck;
+                assert!(
+                    above.abs() <= n(0.003),
+                    "{build}, {gap} m to each side, tick {tick}: {above:?} above the deck"
+                );
+            }
         }
     }
 }
