@@ -114,7 +114,8 @@ async function visit({ found = adapter(), address = ROOT, remembered, quality = 
     },
     async picture() {
       scene.picture = true;
-      release.afterFrame();
+      scene.finished = scene.submitted;
+      for (let each = 0; each < 10; each += 1) release.afterFrame();
       await settle();
     },
   };
@@ -240,6 +241,8 @@ test('4: a missing start file, a scene that throws and a lost device each fail w
     page.release.afterFrame();
     assert.deepEqual([page.view().state, page.view().restoring, page.scene.recoveries], ['loading', true, 1]);
     Object.assign(page.scene, { fault: undefined, busy: false });
+    for (let each = 0; each < 9; each += 1) page.release.afterFrame();
+    assert.deepEqual([page.view().state, page.view().restoring], ['loading', true], 'the new device settles behind the poster');
     page.release.afterFrame();
     assert.deepEqual([page.view().state, page.view().received, page.seen.reloads], ['running', START, 0]);
     // A recovery that is refused leaves loading the page again.
@@ -417,4 +420,25 @@ test('a refused change goes back, and a scene that stops meanwhile keeps the cho
   stopped.release.threw(Error('no'));
   await stopped.paint();
   assert.deepEqual([stopped.quality(), stopped.seen.remembered], [['low', false, 'medium'], 'low']);
+});
+
+test('the poster stays until the GPU has finished pictures made after the first', async () => {
+  const page = await visit({ serve: path => (path === PLANTS ? new Response('', { status: 404 }) : undefined) });
+  await page.start();
+  page.scene.picture = true;
+  const callbacks = count => {
+    for (let each = 0; each < count; each += 1) {
+      page.scene.submitted += 1n;
+      page.release.afterFrame();
+    }
+  };
+  page.scene.finished = 1n;
+  callbacks(40);
+  assert.deepEqual([page.view().state, page.view().received, page.view().arrived], ['loading', START, true]);
+  await page.fetch(PLANTS);
+  await settle();
+  assert.equal(page.view().state, 'loading', 'the first picture is there, so no file can end the run');
+  page.scene.finished = page.scene.submitted;
+  callbacks(1);
+  assert.equal(page.view().state, 'running');
 });

@@ -43,8 +43,8 @@ export async function deviceProblem(gpu) {
 }
 
 const total = files => Object.values(files).reduce((sum, size) => sum + size, 0);
-// Animation callbacks after a change of quality whose pictures may still bring new GPU work. The
-// water makes its pipelines in the first three.
+// Animation callbacks after the first picture, or after a change of quality, whose pictures may still
+// bring new GPU work. The water's last pipelines are first drawn with in the seventh.
 const SETTLING = 10;
 const scriptMissing = error => error?.name === 'TypeError' && /import(ed|ing)/i.test(error.message);
 
@@ -70,6 +70,9 @@ export function createRelease({ description, host, show }) {
   let visitor;
   // The change of quality under way: the name still to ask for, then what shows that it has ended.
   let change;
+  // The first pictures, still behind the poster while the GPU gets through their new work.
+  let opening;
+  let running = false;
   const arrived = new Map();
   const waiting = [];
   const update = change => show(Object.assign(view, change));
@@ -79,6 +82,7 @@ export function createRelease({ description, host, show }) {
     if (error) host.log(error);
     const [state, sentence] = REASONS[reason];
     returnAddress();
+    opening = undefined;
     // A lost device's scene keeps its place and is driven on, so that it can be restored.
     const restore = reason === 'lost' && !view.restoring;
     if (!restore) host.stop();
@@ -190,12 +194,15 @@ export function createRelease({ description, host, show }) {
     }
   }
 
-  /** The change has ended when the GPU has finished a picture made well after it. */
+  /** Whether the GPU has finished a picture made well after `since` began. Asked once a callback. */
+  function settled(since) {
+    since.callbacks += 1;
+    if (since.callbacks === SETTLING) since.order = scene.last_submission();
+    return since.callbacks >= SETTLING && (since.order === undefined || scene.completed_submission() >= since.order);
+  }
+
   function followChange() {
-    if (!change || change.asked !== undefined) return;
-    change.callbacks += 1;
-    if (change.callbacks === SETTLING) change.order = scene.last_submission();
-    if (change.callbacks < SETTLING || (change.order !== undefined && !(scene.completed_submission() >= change.order))) return;
+    if (!change || change.asked !== undefined || !settled(change)) return;
     change = undefined;
     update({ quality: { ...view.quality, changing: false } });
   }
@@ -296,15 +303,24 @@ export function createRelease({ description, host, show }) {
       if (view.restoring) {
         if (refused || (lost && !scene.recovering())) return fail('lost', refused);
         if (lost || scene.recovering()) return;
+        opening ??= { callbacks: 0 };
+        if (!settled(opening)) return;
         update({ restoring: false });
       } else if (lost) return fail('lost', scene.graphics_fault());
       readChanges();
       if (view.state === 'running') followChange();
       if (view.state !== 'loading' || !scene.first_picture()) return;
-      const first = !pictured;
-      pictured = true;
+      if (!pictured) {
+        pictured = true;
+        opening = { callbacks: 0 };
+        update({ received: view.start, arrived: true });
+      }
+      if (!settled(opening)) return;
+      const first = !running;
+      running = true;
+      opening = undefined;
       returnAddress();
-      update({ state: 'running', received: view.start });
+      update({ state: 'running' });
       if (first) host.firstPicture(pageObject());
     },
 
