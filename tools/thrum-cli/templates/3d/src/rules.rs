@@ -289,9 +289,7 @@ fn light_the_beacon(
 
 /// Once it burns, a jump starts the climb again.
 fn again(input: Inputs<Walk>, climb: Res<Climb>, tick: Tick, mut scenes: Scenes) {
-    let rested = climb
-        .lit
-        .is_some_and(|lit| tick.in_scene() > lit + REST);
+    let rested = climb.lit.is_some_and(|lit| tick.in_scene() > lit + REST);
     if rested && input.any(|walk| walk.jump.pressed) {
         scenes.go_to(());
     }
