@@ -3354,8 +3354,8 @@ fn confirmed(scene: &mut Scene) {
 
 A 3D game is a 2D game with a depth to it. Rules, players, input, interface, saves and the tool are
 the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at a `Transform3d`, and it
-shows a `Model` in place of a sprite. Sound plays too, but a [`Sound`](sound.md) on an entity has no
-place in a 3D scene yet: it is heard at its full volume from anywhere.
+shows a `Model` in place of a sprite. A `Sound` on an entity is heard where the entity stands, from where the
+camera is: see [Hear a 3D scene](sound.md#hear-a-3d-scene).
 
 Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
 `-z`. An angle turns to the left.
@@ -6558,7 +6558,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
+| `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
@@ -7062,7 +7062,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -7962,10 +7962,14 @@ fn menu_click(mut audio: Audio<'_>) {
 `audio.play` returns a `PlaySound`, and each of its methods refines the play already said: `at` places
 it, `radius` says how far it carries, `volume` and `pitch` set it, and `pitch_between` picks a pitch
 between two values on this screen so repeated hits differ. A placed sound with no `radius` carries
-`HEARD_WITHIN`, 32 world units.
+`HEARD_WITHIN`, 32 world units. `radius(f32::INFINITY)` carries everywhere at full volume and still comes from
+its side.
+
+A footstep or a shot sounds false when the same recording repeats. `audio.play_any(&TAKES)` picks one of several
+recordings, and never the same one twice running.
 
 A sound played many times at once can be held to a number of voices. A play asked for while that many
-are sounding is dropped, and one asked for after a voice ends plays.
+are sounding is dropped, and one asked for after a voice ends plays. `limit(0)` turns a sound off.
 
 ```rust
 use thrum::prelude::*;
@@ -7985,9 +7989,6 @@ A `Sound` on an entity loops while the entity exists and is enabled, and follows
 while the game is paused. `Shown<Sound>` turns one entity's sound up, down or off on this screen. Say it
 each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
 `pitch` and `off` take the place of the sound's own for this picture.
-
-**This places a sound in 2D scenes only**, by the entity's `Transform2d`. On an entity with a `Transform3d`
-a `Sound` is heard at its full volume from anywhere, and `radius` does nothing.
 
 ```rust
 use thrum::prelude::*;
@@ -8010,6 +8011,67 @@ fn engines(cars: Query<'_, (Entity, &Car)>, mut shown: Shown<'_, Sound>) {
     }
 }
 ```
+
+## Hear a 3D scene
+
+```rust
+use thrum::prelude::*;
+
+const CLIFF: SoundAsset = SoundAsset::new("sounds/shot_far");
+const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+const ROCK: Layer = Layer::new("rock");
+
+#[derive(Event)]
+struct Step {
+    at: Vec3,
+}
+
+#[derive(Event)]
+struct Bang;
+
+#[derive(Component)]
+struct Door {
+    open: bool,
+}
+
+fn quarry(scene: &mut Scene) {
+    scene.acoustics(Acoustics::open().walls(ROCK));
+    scene.each_frame(noises);
+}
+
+fn noises(
+    steps: Events<'_, Step>,
+    bangs: Events<'_, Bang>,
+    doors: Query<'_, (Entity, &Door)>,
+    mut shown: Shown<'_, Sound>,
+    mut audio: Audio<'_>,
+) {
+    for step in steps.read() {
+        audio.play_any(&STEPS).at(step.at).radius(15.0).pitch_between(0.95, 1.05);
+    }
+    // A cliff 120 metres off answers as if from twice as far, 0.7 seconds later.
+    for _ in bangs.read() {
+        audio.play(CLIFF).at([90.0, 10.0, -222.0]).radius(900.0).muffled(0.0).travels();
+    }
+    // Each door has the `Sound` of the machine behind it.
+    for (entity, door) in &doors {
+        shown.of(entity).muffled(if door.open { 0.0 } else { 0.7 });
+    }
+}
+```
+
+In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
+follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
+a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+
+- Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
+- `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
+  door, a crate or anything else that is an entity, which the level does not know.
+- `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
+  they go with the scene.
+- A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
+  scene that says it runs.
 
 ## Make the music follow the fight
 
@@ -8063,15 +8125,32 @@ fn options(mut ui: Ui<'_>, mut mix: Screen<'_, Mix>) {
 
 A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs to one screen.
 
+## Find out why a sound was not heard
+
+The first time a sound does not play for one of these reasons, the game says so in its output, once for each sound and
+reason:
+
+| Reason | What to do |
+|---|---|
+| `NotLoaded` | The game had only just started, or the store has no such recording. A loop and the music start as soon as theirs is there, and say so when they have waited two seconds. |
+| `TooMany` | The play is past its `limit`, or 48 louder sounds are playing. Play fewer, or give the sound a smaller radius. |
+| `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
+| `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
+
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
+reach and sounding. A test reads them with `screen.unheard()`.
+
 ## Hear sound in a test
 
 A test needs no device. After a picture, the test screen reports what it said:
 
 - `screen.sounds()` lists each `PlayedSound` the pictures started since the last read, in order, with
-  its `sound`, its place `at` (`None` for a sound heard as it is), `radius`, `volume`, `pitch` and
-  `limit`.
-- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at`,
-  the `volume` and `pitch` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
+  its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
+  `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
+- `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
+  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+- `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
+  the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.
 
 ```rust
@@ -8788,6 +8867,7 @@ command that built the game.
 | T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
 | T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
 | T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
+| T0218 | A frame function takes `Screen<Acoustics>` in a scene that does not say its acoustics. | Add `scene.acoustics(Acoustics::open())` to the scene ([sound](sound.md)). |
 | T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
 | T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
 | T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
@@ -8947,6 +9027,52 @@ patches ([manifest](manifest.md)).
 # Reference
 
 Every public item of the `thrum` SDK with the features play, ui, sound, multiplayer, dev, by name, with its signature and documentation.
+
+## `thrum::Acoustics`
+
+```rust
+pub struct Acoustics {
+    /* private fields */
+}
+```
+
+How the place of a 3D scene changes what is heard in it: `scene.acoustics` says it, and a
+frame function changes it with `Screen<Acoustics>`.
+
+```rust
+use thrum::prelude::*;
+const ROCK: Layer = Layer::new("rock");
+fn quarry(scene: &mut Scene) { scene.acoustics(Acoustics::open().walls(ROCK)); }
+```
+
+Implements `Clone`, `Debug`, `Default`.
+
+### `Acoustics::open`
+
+```rust
+pub const fn open() -> Self
+```
+
+Open air: no echo, and every layer of the level muffles what is behind it. A scene that
+does not say its acoustics is open.
+
+```rust
+use thrum::prelude::*;
+fn outside(mut acoustics: Screen<Acoustics>) { *acoustics = Acoustics::open(); }
+```
+
+### `Acoustics::walls`
+
+```rust
+pub fn walls(self, layers: impl Into<Layers>) -> Self
+```
+
+Only these layers of the level muffle, so glass or a hedge on another lets sound through.
+
+```rust
+use thrum::prelude::*;
+let _town = Acoustics::open().walls((Layer::new("brick"), Layer::new("roof")));
+```
 
 ## `thrum::Action`
 
@@ -9454,6 +9580,24 @@ Start one voice of a sound now, unless its `.limit(n)` voices are already soundi
 fn hit(mut audio: thrum::Audio, at: thrum::Vec2) {
     audio.play(thrum::SoundAsset::new("sounds/hit")).at(at).pitch_between(0.9, 1.1).limit(4);
 }
+```
+
+### `Audio::play_any`
+
+```rust
+pub fn play_any(&mut self, takes: &[SoundAsset]) -> PlaySound<'_>
+```
+
+Start one of several recordings of the same thing, never the same one twice running from
+this line of code.
+
+#### Panics
+The list is empty.
+
+```rust
+use thrum::prelude::*;
+const STEPS: [SoundAsset; 2] = [SoundAsset::new("sounds/step_1"), SoundAsset::new("sounds/step_2")];
+fn step(mut audio: Audio) { audio.play_any(&STEPS).volume(0.4); }
 ```
 
 ## `thrum::Away`
@@ -19381,13 +19525,51 @@ fn shot(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/sho
 ### `PlaySound::at`
 
 ```rust
-pub fn at(self, place: Vec2) -> Self
+pub fn at(self, place: impl Into<SoundSpot>) -> Self
 ```
 
 Play the sound at a place in the world, so it falls off with distance and pans by side.
+In a 3D scene it also loses treble as it gets farther away, and is muffled while the
+level stands between it and the camera.
 
 ```rust
-fn near(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).at(thrum::vec2(3, 0)); }
+use thrum::prelude::*;
+const HIT: SoundAsset = SoundAsset::new("sounds/hit");
+fn flat(mut audio: Audio) { audio.play(HIT).at(vec2(3, 0)); }
+fn deep(mut audio: Audio) { audio.play(HIT).at(vec3(3, 1, -8)); audio.play(HIT).at([3.0, 1.0, -8.0]); }
+```
+
+### `PlaySound::muffled`
+
+```rust
+pub fn muffled(self, muffle: f32) -> Self
+```
+
+How much of the sound something solid takes, from 0 for none to 1 for a wall, in place of
+what the level of a 3D scene says. Use it for a door, a crate or anything else the level
+does not know, and `0.0` for a sound that nothing should muffle.
+
+```rust
+use thrum::prelude::*;
+fn behind_the_door(mut audio: Audio, at: Vec3) {
+    audio.play(SoundAsset::new("sounds/argue")).at(at).muffled(0.7);
+}
+```
+
+### `PlaySound::travels`
+
+```rust
+pub fn travels(self) -> Self
+```
+
+Let the sound take its time to arrive, as thunder does: 343 metres take a second. At most
+128 are on their way at once, and they end with their scene.
+
+```rust
+use thrum::prelude::*;
+fn thunder(mut audio: Audio, strike: Vec3) {
+    audio.play(SoundAsset::new("sounds/thunder")).at(strike).radius(4000.0).travels();
+}
 ```
 
 ### `PlaySound::radius`
@@ -19396,7 +19578,8 @@ fn near(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit
 pub fn radius(self, radius: f32) -> Self
 ```
 
-How far the sound carries from its place, in world units.
+How far the sound carries from its place, in world units. `f32::INFINITY` keeps its level
+at any distance.
 
 ```rust
 fn far(mut audio: thrum::Audio) {
@@ -19447,7 +19630,7 @@ pub fn limit(self, voices: u16)
 ```
 
 At most `voices` of this sound sound at once: a play asked for while they do is dropped,
-and one asked for once a voice has ended plays.
+and one asked for once a voice has ended plays. A limit of 0 drops every play.
 
 ```rust
 fn hit(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit")).limit(4); }
@@ -19459,10 +19642,12 @@ fn hit(mut audio: thrum::Audio) { audio.play(thrum::SoundAsset::new("sounds/hit"
 pub struct PlayedSound {
     pub sound: SoundAsset,
     pub at: Option<Vec2>,
+    pub at3d: Option<Vec3>,
     pub radius: f32,
     pub volume: f32,
     pub pitch: f32,
     pub limit: Option<u16>,
+    pub muffle: f32,
 }
 ```
 
@@ -21845,6 +22030,22 @@ let mut scene = thrum::Scene::<()>::default();
 scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
 ```
 
+### `Scene::acoustics`
+
+```rust
+pub fn acoustics(&mut self, acoustics: Acoustics)
+```
+
+Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`
+changes it while the scene runs.
+
+```rust
+use thrum::prelude::*;
+const ROCK: Layer = Layer::new("rock");
+let mut scene = Scene::<()>::default();
+scene.acoustics(Acoustics::open().walls(ROCK));
+```
+
 ### `Scene::music`
 
 ```rust
@@ -23154,6 +23355,19 @@ The pitch this screen hears, from 0.5 to 2, in place of the sound's own.
 fn fast(sound: &mut thrum::ShownSound) { sound.pitch(1.5); }
 ```
 
+### `ShownSound::muffled`
+
+```rust
+pub fn muffled(&mut self, muffle: f32) -> &mut Self
+```
+
+How much of the sound something solid takes on this screen, from 0 for none to 1 for a
+wall, in place of what the level of a 3D scene says.
+
+```rust
+fn door(sound: &mut thrum::ShownSound, open: bool) { sound.muffled(if open { 0.0 } else { 0.7 }); }
+```
+
 ### `ShownSound::off`
 
 ```rust
@@ -23531,7 +23745,8 @@ let _hum = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum"));
 pub const fn radius(self, radius: f32) -> Self
 ```
 
-The distance at which the sound falls silent, in world units.
+The distance at which the sound falls silent, in world units. `f32::INFINITY` keeps its
+level at any distance.
 
 ```rust
 let _near = thrum::Sound::looping(thrum::SoundAsset::new("sounds/hum")).radius(14.0);
@@ -23612,6 +23827,24 @@ Name a product of this kind in the asset catalog.
 const ITEM: thrum::SoundAsset = thrum::SoundAsset::new("hero/idle");
 ```
 
+## `thrum::SoundSpot`
+
+```rust
+pub struct SoundSpot(_);
+```
+
+A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`] or `[f32; 3]` in a 3D one.
+
+```rust
+use thrum::prelude::*;
+fn bang(audio: &mut Audio, place: impl Into<thrum::SoundSpot>) {
+    audio.play(SoundAsset::new("sounds/bang")).at(place);
+}
+fn both(mut audio: Audio) { bang(&mut audio, vec2(3, 0)); bang(&mut audio, vec3(0, 1, -4)); }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::SoundingEntity`
 
 ```rust
@@ -23619,6 +23852,8 @@ pub struct SoundingEntity {
     pub entity: Entity,
     pub sound: SoundAsset,
     pub at: Option<Vec2>,
+    pub at3d: Option<Vec3>,
+    pub muffle: f32,
     pub volume: f32,
     pub pitch: f32,
     pub held: bool,
@@ -26780,6 +27015,28 @@ let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert!(game.screen().sounds().is_empty());
 ```
 
+### `TestScreen::unheard`
+
+```rust
+pub fn unheard(&mut self) -> Vec<UnheardSound>
+```
+
+Read the sounds this screen's pictures played that were not heard since the last read, and
+why. A test without a mix knows which were out of range or past a limit of zero.
+
+```rust
+use thrum::prelude::*;
+const HORN: SoundAsset = SoundAsset::new("sounds/horn");
+let mut game = Game::new("Sea")
+    .scene(|scene: &mut Scene| {
+        scene.each_frame(|mut audio: Audio| { audio.play(HORN).at(vec2(900, 0)); });
+    })
+    .test().unwrap();
+game.screen().advance(seconds(0.1)).unwrap();
+assert!(game.screen().sounds().is_empty());
+assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+```
+
 ### `TestScreen::sounding`
 
 ```rust
@@ -28645,6 +28902,54 @@ Describe a card and check whether it was chosen.
 ```rust
 fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
 ```
+
+## `thrum::Unheard`
+
+```rust
+pub enum Unheard {
+    NotLoaded,
+    TooMany,
+    OutOfRange,
+    NoDevice,
+}
+```
+
+Why a sound that was played was not heard.
+
+```rust
+assert_eq!(thrum::Unheard::OutOfRange.to_string(), "it was out of range");
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Display`, `Eq`, `Ord`, `PartialEq`, `PartialOrd`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Unheard::name`
+
+```rust
+pub const fn name(self) -> &'static str
+```
+
+The reason as `thrum mcp` names it.
+
+```rust
+assert_eq!(thrum::Unheard::NoDevice.name(), "no device");
+```
+
+## `thrum::UnheardSound`
+
+```rust
+pub struct UnheardSound {
+    pub sound: SoundAsset,
+    pub why: Unheard,
+}
+```
+
+A sound a test screen's pictures played that was not heard.
+
+```rust
+fn far(sound: &thrum::UnheardSound) -> bool { sound.why == thrum::Unheard::OutOfRange }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::Vec2`
 

@@ -348,9 +348,8 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   its walking move behind `Space3d`, `Level3d` and `Move3d`. A level is a recipe in `State`, and its collision is built
   from the recipe.
 
-Limits: a level's models and terrain are solid and are not drawn; a sound in a 3D scene has no place; every entity is
-visited for every page; and models from files are not drawn. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
-says what 3D games need next.
+Limits: a level's models and terrain are solid and are not drawn, and every entity is visited for every page.
+[The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk) says what 3D games need next.
 
 ## The tool
 
