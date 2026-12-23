@@ -920,6 +920,14 @@ def markdown_files(root):
     return sorted(result)
 
 
+def workspace_metadata(root):
+    """Cargo's description of the workspace's packages, and the toolchain channel that gave it."""
+    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
+    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
+    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root, encoding="utf-8")
+    return json.loads(output), channel
+
+
 def check_crate_policy(root):
     """The faults of the workspace's crates: their edges, versions, releases and what the games ship."""
     policy = tomllib.loads((root / ".config/architecture.toml").read_text(encoding="utf-8"))
@@ -928,10 +936,7 @@ def check_crate_policy(root):
     allowed = {"thrum-core", *profile_packages}
     for name, entry in profile_packages.items():
         errors += [f"{name}: {error}" for error in sim2d_profile.package_configuration_errors(entry, allowed)]
-    # Explicit rustup avoids silently using an unrelated standalone Cargo installation.
-    channel = tomllib.loads((root / "rust-toolchain.toml").read_text(encoding="utf-8"))["toolchain"]["channel"]
-    output = subprocess.check_output(["rustup", "run", channel, "cargo", "metadata", "--no-deps", "--format-version", "1", "--locked", "--offline"], cwd=root, encoding="utf-8")
-    metadata = json.loads(output)
+    metadata, channel = workspace_metadata(root)
     errors += check_packages(root, metadata, policy)
     errors += check_published_manifests(root, metadata, policy)
     errors += check_unused_direct_dependencies(metadata, policy)
@@ -940,11 +945,12 @@ def check_crate_policy(root):
 
 
 def only(paths):
-    """The checks that need nothing but the named files, and the crate policy when one of them decides it."""
+    """The checks that need nothing but the named files, and the crate policy when one of them decides it.
+    A path may be of a file the change deleted."""
     files = [path for path in paths if (ROOT / path).is_file()]
     markdown = [ROOT / path for path in files if path.endswith(".md")]
     errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
-    errors += shape_rules.check_files(ROOT, files)
+    errors += shape_rules.check_files(ROOT, paths)
     errors += check_skills(ROOT)
     rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
     errors += check_rust_layout(ROOT, rust)[0]
@@ -952,6 +958,12 @@ def only(paths):
         errors += maturity_ledger.check(ROOT)
     if any(path.endswith(("Cargo.toml", "Cargo.lock", "architecture.toml")) for path in files):
         errors += check_crate_policy(ROOT)[0]
+    folders = {ROOT / path[:path.index("/tests/")] for path in paths if "/tests/" in path and path.endswith(".rs")}
+    if folders:
+        metadata, _ = workspace_metadata(ROOT)
+        metadata["packages"] = [package for package in metadata["packages"]
+                                if Path(package["manifest_path"]).parent in folders]
+        errors += check_test_files_compiled(ROOT, metadata)
     return errors
 
 

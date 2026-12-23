@@ -986,7 +986,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<Judged, Box<dyn Error>
     for line in retry_lines {
         writeln!(out, "{line}")?;
     }
-    let failed: BTreeSet<String> = totals
+    let not_passed: BTreeSet<String> = totals
         .verdicts
         .iter()
         .filter(|verdict| verdict.outcome != CaseOutcome::Pass)
@@ -994,7 +994,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<Judged, Box<dyn Error>
         .collect();
     Ok(Judged {
         code: verdict.exit_code(),
-        failed: failed.into_iter().collect(),
+        not_passed: not_passed.into_iter().collect(),
     })
 }
 

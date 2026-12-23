@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Resumable attended Mac M2 collection. Run under the orchestrate GPU lock.
+"""Resumable attended Mac M2 collection. Run under `scripts/device_lock.py gpu --`.
 
 Never marks an item passed. An agent inspects window evidence before creating
 window-acceptance.json; then the SAME command resumes the two trace arms.

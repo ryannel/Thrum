@@ -1,5 +1,5 @@
 //! Capture-OFF/ON cost rows through the real 10k game facade, on Metal only.
-//! Run under the orchestrate GPU lock; no presentation or speed qualification.
+//! Run under `scripts/device_lock.py gpu --`; no presentation or speed qualification.
 use std::{
     io::Write,
     time::{Duration, Instant},

@@ -25,7 +25,7 @@ RULES = {
     "test-readback": (1, "tests", "read back with thrum_test_support::readback::{buffer, texture}, or append a Readback to the encoder under test and wait on its submission"),
     "test-deadline": (1, "tests", "wait with thrum_test_support::wait::until, which fails the test at its deadline"),
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
-    "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the line ./dev check prints, and remove the line with the test; a CPU test is listed nowhere"),
+    "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the command ./dev quick prints when it runs, and remove its line when the test moves or goes; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
     "test-binary": (4, "an-existing-test-binary", "declare the test file as a module of the package's one test program, `mod <file>;` in tests/it.rs, with `#[cfg(feature = \"<feature>\")]` above it if it needs a Cargo feature; each further target links the whole package again after every edit. A target that cannot share a program says why on the line above its [[test]], as `# Apart: <what a module of `it` could not have>`"),
 }

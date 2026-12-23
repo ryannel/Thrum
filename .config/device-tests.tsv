@@ -1,6 +1,6 @@
 # The tests that need a GPU, one to a line: Nextest binary ID, case, and the builds it runs in.
 # A CPU test is listed nowhere. A test that opens a device without a line here fails in ./dev check
-# with the exact line to add; ./dev check-docs refuses a line whose test is gone.
+# with the command that adds its line; ./dev check-docs refuses a line whose test is gone.
 # A build is workspace, draw-probe, or a line of long-tests.txt: feature:<package>:<features> or
 # long:<package>:<binary>[::<module>]:<profile>. ignored: before one marks a case that build holds and skips.
 mirror-scene::it	view_knobs_gpu::quality_controls_change_only_the_reflection_on_both_recipes	workspace

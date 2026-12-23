@@ -2,7 +2,7 @@
 //! `.config/long-tests.txt`. Everything is built first; each binary or line that uses a device then
 //! takes the GPU for its own run and gives it back.
 
-use std::{error::Error, io::Write, path::Path, process::Command};
+use std::{collections::BTreeSet, error::Error, io::Write, path::Path, process::Command};
 
 use crate::{
     NEXTEST_STORE,
@@ -179,12 +179,59 @@ impl MainTierList {
         Ok(list)
     }
 
-    /// Keeps the entries `only` names, as an earlier run's failures name them.
+    /// Keeps the entries `only` names, as an earlier run names those it did not pass. A name the
+    /// list no longer has keeps every entry, for nothing says where its tests went.
     fn narrow(&mut self, only: &[String]) {
-        if !only.is_empty() {
+        let named = |name: &String| {
+            self.long.iter().any(|entry| entry.label() == *name)
+                || self.features.iter().any(|entry| entry.variant() == *name)
+        };
+        if !only.is_empty() && only.iter().all(named) {
             self.long.retain(|entry| only.contains(&entry.label()));
             self.features
                 .retain(|entry| only.contains(&entry.variant()));
+        }
+    }
+}
+
+/// The entries of a run that did not pass.
+#[derive(Default)]
+struct Outcome {
+    failed: BTreeSet<String>,
+    /// Never ran because the GPU stayed in use, or stopped twice on a busy Mac.
+    unjudged: BTreeSet<String>,
+    gpu_busy: bool,
+}
+
+impl Outcome {
+    /// The GPU for `entry`, or `None` with the entry unjudged. Once a wait has run out, no later
+    /// entry waits again.
+    fn gpu<Slot>(
+        &mut self,
+        entry: &str,
+        take: impl FnOnce(&str) -> Result<Result<Slot, u8>, Box<dyn Error>>,
+    ) -> Result<Option<Slot>, Box<dyn Error>> {
+        if !self.gpu_busy
+            && let Ok(slot) = take(entry)?
+        {
+            return Ok(Some(slot));
+        }
+        self.gpu_busy = true;
+        self.unjudged.insert(entry.to_owned());
+        Ok(None)
+    }
+
+    fn judged(self) -> Judged {
+        let code = if !self.failed.is_empty() {
+            1
+        } else if !self.unjudged.is_empty() {
+            EXIT_UNJUDGED
+        } else {
+            0
+        };
+        Judged {
+            code,
+            not_passed: self.failed.union(&self.unjudged).cloned().collect(),
         }
     }
 }
@@ -207,39 +254,36 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
         .map(|line| (line, inventory.device_cases(&line.variant(), None)))
         .filter(|(_, cases)| !cases.is_empty())
         .collect();
-    let mut failed = build(&list, &lines)?;
-    let mut unjudged = false;
+    let mut outcome = Outcome {
+        failed: build(&list, &lines)?,
+        ..Outcome::default()
+    };
     for entry in &list.long {
-        if failed.contains(&entry.label()) {
+        if outcome.failed.contains(&entry.label()) {
             continue;
         }
         let slot = if inventory.device_cases(&entry.variant(), None).is_empty() {
             None
         } else {
-            let Ok(slot) = gpu_slot::take(&entry.label())? else {
-                unjudged = true;
-                break;
+            let Some(slot) = outcome.gpu(&entry.label(), gpu_slot::take)? else {
+                continue;
             };
             Some(slot)
         };
         let status = entry.command().arg("--").args(entry.case_args()).status()?;
         drop(slot);
         if !status.success() {
-            failed.push(entry.label());
+            outcome.failed.insert(entry.label());
         }
     }
     let mut stopped = Vec::new();
     let store = root.join(NEXTEST_STORE);
     for (index, (line, cases)) in lines.iter().enumerate() {
-        if unjudged {
-            break;
-        }
-        if failed.contains(&line.variant()) {
+        if outcome.failed.contains(&line.variant()) {
             continue;
         }
-        let Ok(_slot) = gpu_slot::take(&line.variant())? else {
-            unjudged = true;
-            break;
+        let Some(_slot) = outcome.gpu(&line.variant(), gpu_slot::take)? else {
+            continue;
         };
         let args = line.device_args(cases);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -248,12 +292,12 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
                 Ok(cases) => stopped.extend(cases),
                 Err(why) => {
                     writeln!(std::io::stderr().lock(), "{}: {why}", line.variant())?;
-                    failed.push(line.variant());
+                    outcome.failed.insert(line.variant());
                 }
             },
             Err(error) => {
                 writeln!(std::io::stderr().lock(), "{}: {error}", line.variant())?;
-                failed.push(line.variant());
+                outcome.failed.insert(line.variant());
             }
         }
     }
@@ -265,45 +309,50 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
     for case in &retried {
         match case.verdict() {
             load_verdict::Verdict::Pass => {}
-            load_verdict::Verdict::Unjudged => unjudged = true,
-            load_verdict::Verdict::Fail => failed.push(lines[case.stopped.run].0.variant()),
+            verdict => {
+                let line = lines[case.stopped.run].0.variant();
+                if verdict == load_verdict::Verdict::Fail {
+                    outcome.failed.insert(line);
+                } else {
+                    outcome.unjudged.insert(line);
+                }
+            }
         }
     }
-    failed.sort();
-    failed.dedup();
-    let code = if !failed.is_empty() {
-        writeln!(out, "long-tests failed: {}", failed.join(", "))?;
-        1
-    } else if unjudged {
-        EXIT_UNJUDGED
-    } else {
+    let judged = outcome.judged();
+    if judged.code == 0 {
         writeln!(
             out,
             "long-tests: {} binaries and {} feature lines passed",
             list.long.len(),
             lines.len()
         )?;
-        0
-    };
-    Ok(Judged { code, failed })
+    } else {
+        writeln!(
+            out,
+            "long-tests did not pass: {}",
+            judged.not_passed.join(", ")
+        )?;
+    }
+    Ok(judged)
 }
 
 /// Builds every binary the run needs before it asks for the GPU. Returns the entries that did not.
 fn build(
     list: &MainTierList,
     lines: &[(&FeatureTests, Vec<TestCase>)],
-) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut failed = Vec::new();
+) -> Result<BTreeSet<String>, Box<dyn Error>> {
+    let mut failed = BTreeSet::new();
     for entry in &list.long {
         if !entry.command().arg("--no-run").status()?.success() {
-            failed.push(entry.label());
+            failed.insert(entry.label());
         }
     }
     for (line, cases) in lines {
         let args = line.device_args(cases);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         if nextest::build(&args).is_err() {
-            failed.push(line.variant());
+            failed.insert(line.variant());
         }
     }
     Ok(failed)
@@ -424,7 +473,32 @@ mod tests {
             "feature:game:draw,render/x".into(),
         ]);
         assert_eq!((list.long.len(), list.features.len()), (1, 1));
+        // A repeat of an entry that left the list repeats everything, never nothing.
+        list.narrow(&["model blend".into(), "sea gone".into()]);
+        assert_eq!((list.long.len(), list.features.len()), (1, 1));
         assert!(MainTierList::parse("sea it\n").is_err());
+    }
+
+    #[test]
+    fn entries_the_gpu_never_reached_are_run_again_with_those_that_failed() {
+        let mut outcome = Outcome::default();
+        outcome.failed.insert("sea it".into());
+        let free = |_: &str| Ok(Ok(()));
+        assert_eq!(outcome.gpu("model blend", free).unwrap(), Some(()));
+        assert_eq!(outcome.gpu::<()>("field", |_| Ok(Err(75))).unwrap(), None);
+        // The wait is not repeated for each entry after it.
+        let again = |_: &str| -> Result<Result<(), u8>, Box<dyn Error>> { panic!("waited again") };
+        assert_eq!(outcome.gpu("feature:game:draw", again).unwrap(), None);
+        let judged = outcome.judged();
+        assert_eq!(judged.code, 1);
+        assert_eq!(judged.not_passed, ["feature:game:draw", "field", "sea it"]);
+
+        let unjudged = Outcome {
+            unjudged: BTreeSet::from(["field".to_owned()]),
+            ..Outcome::default()
+        };
+        assert_eq!(unjudged.judged().code, EXIT_UNJUDGED);
+        assert_eq!(Outcome::default().judged(), Judged::passed());
     }
 
     #[test]

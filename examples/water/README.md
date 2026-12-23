@@ -11,7 +11,7 @@ The page pauses its world while hidden. If the graphics device is lost, **Recove
 rebuilds its GPU resources while retaining the scene, controls and clock.
 `node scripts/check_water_browser.mjs --case first-frame` compares the submitted sea fields
 with the f64 model; `--case frames` also covers interpolation, repeats, visibility, a hitch
-and device replacement. Run either under the orchestrate script's Chrome lock.
+and device replacement. Run either under `python3 scripts/device_lock.py chrome --`.
 The `fixed` and `realtime` cases save submitted 2560×1440 images and source/time records;
 their page callback intervals describe the page clock, not physical display cadence.
 `THRUM_WATER_OUTPUT` selects a new scratch folder under `tmp/waters-M3/`.
