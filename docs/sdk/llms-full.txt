@@ -28542,6 +28542,8 @@ fn fall(scene: &mut Scene) {
 let mut game = Game::new("Fall").scene(fall).test().unwrap();
 game.step().unwrap();
 ```
+#### Errors
+A body is outside the world or is not a finite number.
 
 ## `thrum::prefabs`
 
