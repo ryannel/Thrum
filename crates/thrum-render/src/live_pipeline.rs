@@ -18,6 +18,10 @@ pub(crate) fn next_frame() {
     FRAME.fetch_add(1, Ordering::Relaxed);
 }
 
+pub(crate) fn this_frame() -> u64 {
+    FRAME.load(Ordering::Relaxed)
+}
+
 /// When a pipeline was last used, kept after the pipeline itself has gone.
 #[derive(Debug, Default)]
 pub(crate) struct Usage {
@@ -46,6 +50,11 @@ impl Usage {
         let before = self.before.load(Ordering::Relaxed);
         let every = if before == 0 { 0 } else { last - before };
         self.ever() && FRAME.load(Ordering::Relaxed) - last > IDLE_FRAMES.max(2 * every)
+    }
+
+    /// Whether it had [finished](Self::finished) by the end of `frame`.
+    pub(crate) fn finished_by(&self, frame: u64) -> bool {
+        self.last.load(Ordering::Relaxed) <= frame && self.finished()
     }
 }
 

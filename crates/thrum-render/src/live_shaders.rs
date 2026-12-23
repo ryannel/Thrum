@@ -38,8 +38,8 @@ use recipe::{Made, Recipe, Shader};
 
 pub use crate::live_pipeline::Live;
 use crate::{
-    joined_text::{self as text, Carried, Edit},
-    live_pipeline::{IDLE_FRAMES, Usage, Versions, next_frame},
+    joined_text::{self as text, Carried, Edit, Files},
+    live_pipeline::{IDLE_FRAMES, Usage, Versions, next_frame, this_frame},
     runtime::{DeviceSite, PipelineInput},
 };
 
@@ -52,6 +52,8 @@ const MOST_WORKERS: usize = 6;
 
 /// Pipelines wait for the next frame.
 static WAITING: AtomicBool = AtomicBool::new(false);
+/// Installed pipelines have not yet shown that they still run.
+static INSTALLED: AtomicBool = AtomicBool::new(false);
 /// A pass that ran only while the scene was prepared has a new shader.
 static REMAKE: AtomicBool = AtomicBool::new(false);
 
@@ -60,26 +62,37 @@ static HOOK: OnceLock<fn()> = OnceLock::new();
 
 static REGISTRY: LazyLock<Mutex<Registry>> = LazyLock::new(Mutex::default);
 
-/// One saved file and the text the running shaders hold.
+/// One saved file and the text the running shaders hold. [`Registry::built`] has the file as it was
+/// when the program started, which is what it was built from.
 struct Source {
     path: PathBuf,
     /// The path from the checkout, as messages give it.
     name: String,
     stamp: Option<(SystemTime, u64)>,
-    /// The file when the program started, which is what it was built from.
-    built: String,
     /// The file as last read.
     saved: String,
+    /// The last look found no file, or not one of text.
+    unreadable: bool,
+    /// The program reads and reloads it by itself.
+    own: bool,
+    /// Saved after the program was built and before it first read the file, so the text that the
+    /// program was built from is not known.
+    late: bool,
     /// The last save that compiled.
     good: String,
 }
+
+/// A shader and the text it was made from.
+type Version = (Arc<str>, PipelineInput<wgpu::ShaderModule>);
 
 /// One shader the program made, in its newest version.
 struct Module {
     site: DeviceSite,
     label: String,
     built: Arc<str>,
-    made: Mutex<(Arc<str>, PipelineInput<wgpu::ShaderModule>)>,
+    /// The files it was joined from, by their places in [`Registry::sources`].
+    files: Vec<usize>,
+    made: Mutex<Version>,
     /// A pipeline was made with it, so it is idle once none is left.
     used: AtomicBool,
 }
@@ -132,18 +145,25 @@ struct Pipeline {
     usage: Arc<Usage>,
 }
 
+/// New versions of pipelines, for the next frame to install.
+type Waiting = Vec<(Arc<Pipeline>, Made)>;
+
 #[derive(Default)]
 struct Registry {
     /// Whether shaders and pipelines are kept for later saves.
     watching: bool,
     sources: Vec<Source>,
+    /// The sources as the program was built from them.
+    built: Files,
     /// [`try_edits`] was asked, even with none.
     trial: bool,
     /// The edits, and how many shaders each changed.
     edits: Vec<(Edit, usize)>,
     modules: HashMap<wgpu::ShaderModule, Arc<Module>>,
     pipelines: Vec<Arc<Pipeline>>,
-    waiting: Vec<(Arc<Pipeline>, Made)>,
+    waiting: Waiting,
+    /// Pipelines that were just installed, and the frame before the first that could use them.
+    installed: Vec<(Arc<Pipeline>, u64)>,
     /// The newest save was refused and is still what the files hold.
     refused: Option<ReloadError>,
     /// The newest save that compiled, until [`report`] takes it.
@@ -214,6 +234,13 @@ pub enum ReloadError {
         /// The compiler's message.
         message: String,
     },
+    /// A saved file is gone, or is not text.
+    Unreadable {
+        /// The file, by its path from the checkout.
+        file: String,
+        /// The system's message.
+        message: String,
+    },
     /// The program changes these lines while joining them, so only a new build can use the edit.
     Rewritten {
         /// The file, by its path from the checkout.
@@ -242,6 +269,7 @@ impl ReloadError {
             Self::Shader { place, .. } => place
                 .as_ref()
                 .map(|(file, line, column)| (file.as_str(), *line, *column)),
+            Self::Unreadable { file, .. } => Some((file, 1, 1)),
             Self::Rewritten { file, line, .. } => Some((file, *line, 1)),
             Self::Pipeline { files, .. } => files.first().map(|file| (file.as_str(), 1, 1)),
         }
@@ -261,6 +289,9 @@ impl fmt::Display for ReloadError {
                 shader,
                 message,
             } => write!(f, "`{shader}`: {message}"),
+            Self::Unreadable { file, message } => {
+                write!(f, "{file}:1:1: cannot read the file: {message}")
+            }
             Self::Rewritten { file, line, shader } => write!(
                 f,
                 "{file}:{line}:1: the program changes this line while it joins `{shader}`, or was built from another \
@@ -289,10 +320,11 @@ fn registry() -> MutexGuard<'static, Registry> {
     lock(&REGISTRY)
 }
 
-/// Follow the engine's shader files from here on: call this before the first shader is made. Returns
-/// the files, or none when the program runs away from its checkout or [tries edits](try_edits),
-/// which are timed as they were at launch. `own` names files that the program reads and reloads by
-/// itself, such as its material hook.
+/// Follow the engine's shader files from here on. The first call reads them, and takes what it reads
+/// for the text that the program was built from: make it as the program starts, and in any case
+/// before the first shader is made. Returns the files, or none when the program runs away from its
+/// checkout or [tries edits](try_edits), which are timed as they were at launch. `own` names files
+/// that the program reads and reloads by itself, such as its material hook.
 pub fn watch(own: &[PathBuf]) -> Vec<PathBuf> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent();
     crates
@@ -304,23 +336,34 @@ pub fn watch(own: &[PathBuf]) -> Vec<PathBuf> {
 pub fn watch_checkout(checkout: &Path, own: &[PathBuf]) -> Vec<PathBuf> {
     let mut registry = registry();
     if !registry.watching && !registry.trial {
-        let own: Vec<_> = own.iter().flat_map(std::fs::canonicalize).collect();
         registry.sources = sources(checkout);
-        registry.sources.retain(|source| {
-            own.is_empty()
-                || std::fs::canonicalize(&source.path).map_or(true, |at| !own.contains(&at))
-        });
+        let built = registry.sources.iter().map(|source| source.saved.clone());
+        registry.built = Files::new(built.collect());
         registry.watching = !registry.sources.is_empty();
     }
-    registry
-        .sources
-        .iter()
-        .map(|source| source.path.clone())
-        .collect()
+    let own: Vec<_> = own.iter().flat_map(std::fs::canonicalize).collect();
+    if !own.is_empty() {
+        for source in &mut registry.sources {
+            source.own |= std::fs::canonicalize(&source.path).is_ok_and(|at| own.contains(&at));
+        }
+    }
+    let followed = registry.sources.iter().filter(|source| !source.own);
+    followed.map(|source| source.path.clone()).collect()
+}
+
+/// What the program last read from one of the files that [`watch`] returned. A file that holds
+/// anything else was saved since.
+#[must_use]
+pub fn last_read(path: &Path) -> Option<String> {
+    let registry = registry();
+    let source = registry.sources.iter().find(|source| source.path == path);
+    source.map(|source| source.saved.clone())
 }
 
 /// Every shader file of the checkout's crates and examples, as it is now.
 fn sources(checkout: &Path) -> Vec<Source> {
+    let program = std::env::current_exe().and_then(std::fs::metadata);
+    let built = program.and_then(|program| program.modified()).ok();
     let mut found = Vec::new();
     let mut folders = vec![checkout.join("crates"), checkout.join("examples")];
     while let Some(folder) = folders.pop() {
@@ -333,7 +376,11 @@ fn sources(checkout: &Path) -> Vec<Source> {
                 {
                     folders.push(path);
                 }
-            } else if path.extension().is_some_and(|kind| kind == "wgsl")
+                continue;
+            }
+            // Before the text, so that a save between the two is seen as one.
+            let stamp = stamp(&path);
+            if path.extension().is_some_and(|kind| kind == "wgsl")
                 && let Ok(text) = std::fs::read_to_string(&path)
             {
                 found.push(Source {
@@ -342,9 +389,11 @@ fn sources(checkout: &Path) -> Vec<Source> {
                         .unwrap_or(&path)
                         .display()
                         .to_string(),
-                    stamp: stamp(&path),
-                    built: text.clone(),
+                    stamp,
                     saved: text.clone(),
+                    unreadable: false,
+                    own: false,
+                    late: stamp.is_some_and(|(saved, _)| built.is_some_and(|built| saved > built)),
                     good: text,
                     path,
                 });
@@ -361,44 +410,97 @@ fn stamp(path: &Path) -> Option<(SystemTime, u64)> {
 }
 
 impl Registry {
-    /// The text a shader is made from now: the trial edits, then the last saves that compiled.
-    fn current<'a>(&mut self, built: &'a str) -> Cow<'a, str> {
-        let mut text = Cow::Borrowed(built);
+    /// The text of a shader with a trial's edits.
+    fn edit(&mut self, built: &str) -> String {
+        let mut text = built.to_owned();
         for (edit, shaders) in &mut self.edits {
             if let Some(next) = text::exchange(&text, edit) {
-                text = next.into();
+                text = next;
                 *shaders += 1;
             }
         }
-        for source in &self.sources {
-            if let Carried::Placed(next) = text::carry(&text, &source.built, &source.good) {
+        text
+    }
+
+    /// The text of a shader made from `files`, with the last saves that compiled.
+    fn current<'a>(&self, built: &'a str, files: &[usize]) -> Cow<'a, str> {
+        let mut text = Cow::Borrowed(built);
+        for &file in files {
+            let good = &self.sources[file].good;
+            if let Carried::Placed(next) = self.built.carry(file, files, &text, good) {
                 text = next.into();
             }
         }
         text
     }
 
-    /// Read the files that changed, and name those that hold other text than they did.
-    fn read(&mut self) -> Vec<String> {
-        let mut changed = Vec::new();
-        for source in &mut self.sources {
-            let stamp = stamp(&source.path);
-            if stamp.is_none() || stamp == source.stamp {
-                continue;
-            }
-            if let Ok(text) = std::fs::read_to_string(&source.path) {
-                source.stamp = stamp;
-                if text != source.saved {
-                    changed.push(source.name.clone());
-                }
-                source.saved = text;
+    /// Say which of the files hold a save that the picture cannot show, once each.
+    #[expect(
+        clippy::print_stderr,
+        reason = "the person who saved the file has no other sign that the save is not shown"
+    )]
+    fn tell_late(&mut self, files: &[usize]) {
+        for &file in files {
+            let source = &mut self.sources[file];
+            if std::mem::take(&mut source.late) && !source.own {
+                eprintln!(
+                    "{}: saved after this program was built and before it started; build and start it again to see \
+                     that save",
+                    source.name
+                );
             }
         }
-        changed
+    }
+
+    /// Read the files that changed, and name those that hold other text than they did. An error for
+    /// one that can no longer be read is given once.
+    fn read(&mut self) -> (Vec<String>, Option<ReloadError>) {
+        let mut changed = Vec::new();
+        let mut unreadable = None;
+        for source in self.sources.iter_mut().filter(|source| !source.own) {
+            let stamp = stamp(&source.path);
+            if stamp == source.stamp {
+                continue;
+            }
+            source.stamp = stamp;
+            match std::fs::read_to_string(&source.path) {
+                Ok(text) => {
+                    // A file that is back clears the error, whatever it holds.
+                    if std::mem::take(&mut source.unreadable) || text != source.saved {
+                        changed.push(source.name.clone());
+                    }
+                    source.saved = text;
+                }
+                Err(error) => {
+                    source.unreadable = true;
+                    unreadable.get_or_insert(ReloadError::Unreadable {
+                        file: source.name.clone(),
+                        message: error.to_string(),
+                    });
+                }
+            }
+        }
+        (changed, unreadable)
     }
 }
 
 impl Registry {
+    /// Take the saves as good, and leave their pipelines for the next frame or a new device.
+    fn accept(&mut self, waiting: Waiting, reloaded: &Reloaded) {
+        self.refused = None;
+        // Only `reload` writes `saved`, and it runs once at a time.
+        for source in &mut self.sources {
+            source.good.clone_from(&source.saved);
+        }
+        if reloaded.remake.is_empty() {
+            self.waiting.extend(waiting);
+            WAITING.store(true, Ordering::Release);
+        } else {
+            REMAKE.store(true, Ordering::Release);
+        }
+        self.unreported = Some(reloaded.clone());
+    }
+
     /// Drop the pipelines whose owners are gone, and the shaders that only they used.
     fn forget_idle(&mut self) {
         // One that went and has a namesake was replaced, as on a resize. One that went without was
@@ -475,33 +577,43 @@ pub(crate) fn module(
         drop(registry);
         return site.create_module(desc);
     };
-    let text = registry.current(built).into_owned();
-    let watching = registry.watching;
-    let trial = !registry.edits.is_empty();
-    drop(registry);
-    if trial {
+    if !registry.edits.is_empty() {
+        let text = registry.edit(built);
+        drop(registry);
         return trial_module(site, desc.label, text);
     }
-    if !watching {
-        return site.create_module(wgpu::ShaderModuleDescriptor {
-            label: desc.label,
-            source: wgpu::ShaderSource::Wgsl(text.into()),
-        });
+    if !registry.watching {
+        drop(registry);
+        return site.create_module(desc);
     }
-    let made = site.create_module(wgpu::ShaderModuleDescriptor {
-        label: desc.label,
-        source: wgpu::ShaderSource::Wgsl(text.as_str().into()),
-    });
-    let handle = wgpu::ShaderModule::clone(&made);
-    let module = Module {
-        site: site.clone(),
-        label: desc.label.unwrap_or("unnamed shader").to_owned(),
-        built: built.as_ref().into(),
-        made: Mutex::new((text.into(), made.clone())),
-        used: AtomicBool::new(false),
-    };
-    self::registry().modules.insert(handle, Arc::new(module));
-    made
+    let files = registry.built.joined_into(built);
+    registry.tell_late(&files);
+    let mut text = registry.current(built, &files).into_owned();
+    loop {
+        drop(registry);
+        let made = site.create_module(wgpu::ShaderModuleDescriptor {
+            label: desc.label,
+            source: wgpu::ShaderSource::Wgsl(text.as_str().into()),
+        });
+        registry = self::registry();
+        // A save that was accepted meanwhile did not see this shader.
+        let now = registry.current(built, &files);
+        if *now != *text {
+            text = now.into_owned();
+            continue;
+        }
+        let module = Module {
+            site: site.clone(),
+            label: desc.label.unwrap_or("unnamed shader").to_owned(),
+            built: built.as_ref().into(),
+            files,
+            made: Mutex::new((text.into(), made.clone())),
+            used: AtomicBool::new(false),
+        };
+        let handle = wgpu::ShaderModule::clone(&made);
+        registry.modules.insert(handle, Arc::new(module));
+        return made;
+    }
 }
 
 /// Make an edited shader, and keep the first refusal for [`edited`].
@@ -611,6 +723,28 @@ pub(crate) fn compute(
 /// Count a frame that a host is about to record. [`FrameHost`](crate::frame::FrameHost) does.
 pub fn recording() {
     next_frame();
+    if INSTALLED.load(Ordering::Acquire) {
+        find_finished();
+    }
+}
+
+/// Ask for a new device when a pass had made its table before its new shader was installed. A save
+/// can come so soon after the start that nothing told such a pass from one that runs every frame.
+fn find_finished() {
+    let mut registry = registry();
+    let (due, waiting) = std::mem::take(&mut registry.installed)
+        .into_iter()
+        .partition(|(_, frame)| this_frame() - frame > IDLE_FRAMES + 1);
+    registry.installed = waiting;
+    INSTALLED.store(!registry.installed.is_empty(), Ordering::Release);
+    drop(registry);
+    let due: Vec<(Arc<Pipeline>, u64)> = due;
+    if due
+        .iter()
+        .any(|(pipeline, frame)| pipeline.usage.finished_by(*frame))
+    {
+        REMAKE.store(true, Ordering::Release);
+    }
 }
 
 /// Between two frames, install what a reload prepared. True when the picture's shaders changed.
@@ -619,11 +753,14 @@ pub fn install() -> bool {
     if !WAITING.swap(false, Ordering::AcqRel) {
         return false;
     }
-    let waiting = std::mem::take(&mut registry().waiting);
+    let mut registry = registry();
+    let waiting = std::mem::take(&mut registry.waiting);
     let changed = !waiting.is_empty();
     for (pipeline, made) in waiting {
         pipeline.owner.install(made);
+        registry.installed.push((pipeline, this_frame()));
     }
+    INSTALLED.store(!registry.installed.is_empty(), Ordering::Release);
     changed
 }
 
@@ -636,6 +773,9 @@ pub fn retire(device: &wgpu::Device) {
         .retain(|pipeline| *pipeline.site != *device);
     registry
         .waiting
+        .retain(|(pipeline, _)| *pipeline.site != *device);
+    registry
+        .installed
         .retain(|(pipeline, _)| *pipeline.site != *device);
 }
 
@@ -673,39 +813,48 @@ pub fn reload() -> Option<Result<Reloaded, ReloadError>> {
     if !registry.watching {
         return None;
     }
-    let files = registry.read();
+    let (files, unreadable) = registry.read();
     if files.is_empty() {
+        if unreadable.is_some() {
+            registry.refused = unreadable;
+        }
         return registry.refused.clone().map(Err);
     }
     let unchanged = registry.sources.iter().all(|s| s.saved == s.good);
     registry.forget_idle();
-    let stale = stale(&registry);
     drop(registry);
-    let join = started.elapsed();
-    let outcome = stale.and_then(|stale| apply(&stale, &files));
-    let mut registry = self::registry();
-    Some(match outcome {
-        Ok(applied) => {
-            registry.refused = None;
-            // Only this function writes `saved`, and it runs once at a time.
-            for source in &mut registry.sources {
-                source.good.clone_from(&source.saved);
-            }
-            let reloaded = Reloaded {
-                files,
-                unchanged,
-                join,
-                ..applied
-            };
-            registry.unreported = Some(reloaded.clone());
-            REMAKE.fetch_or(!reloaded.remake.is_empty(), Ordering::AcqRel);
-            Ok(reloaded)
+    let mut reloaded = Reloaded {
+        files,
+        unchanged,
+        join: started.elapsed(),
+        ..Reloaded::default()
+    };
+    let mut applied = Applied::default();
+    let outcome = loop {
+        let started = Instant::now();
+        let mut registry = self::registry();
+        let stale = match stale(&registry) {
+            Ok(stale) => stale,
+            Err(error) => break Err(error),
+        };
+        // The program may have made shaders since the last turn. The save is accepted while none
+        // can be made, and only when it is in all of them.
+        if stale.is_empty() {
+            registry.accept(applied.waiting, &reloaded);
+            return Some(Ok(reloaded));
         }
-        Err(error) => {
-            registry.refused = Some(error.clone());
-            Err(error)
+        drop(registry);
+        reloaded.join += started.elapsed();
+        if let Err(error) = applied.add(&stale, &mut reloaded) {
+            break Err(error);
         }
-    })
+    };
+    Some(outcome.inspect_err(|error| {
+        for (module, made) in applied.previous.into_iter().rev() {
+            *lock(&module.made) = made;
+        }
+        self::registry().refused = Some(error.clone());
+    }))
 }
 
 /// As [`reload`], but a save that a watching thread already took is still told, once.
@@ -728,11 +877,6 @@ pub fn take_remake() -> bool {
 
 /// The shaders whose text the saved files change.
 fn stale(registry: &Registry) -> Result<Vec<Stale>, ReloadError> {
-    let changed: Vec<&Source> = registry
-        .sources
-        .iter()
-        .filter(|source| source.saved != source.built)
-        .collect();
     let mut stale = Vec::new();
     let mut seen = HashSet::new();
     for module in registry.modules.values() {
@@ -741,8 +885,12 @@ fn stale(registry: &Registry) -> Result<Vec<Stale>, ReloadError> {
             continue;
         }
         let mut text = Cow::Borrowed(module.built.as_ref());
-        for source in &changed {
-            match text::carry(&text, &source.built, &source.saved) {
+        for &file in &module.files {
+            let source = &registry.sources[file];
+            match registry
+                .built
+                .carry(file, &module.files, &text, &source.saved)
+            {
                 Carried::Absent => {}
                 Carried::Placed(next) => text = next.into(),
                 Carried::Rewritten(line) => {
@@ -764,61 +912,49 @@ fn stale(registry: &Registry) -> Result<Vec<Stale>, ReloadError> {
     Ok(stale)
 }
 
-/// Compile the stale shaders and the pipelines that use them, and leave them for the next frame.
-fn apply(stale: &[Stale], files: &[String]) -> Result<Reloaded, ReloadError> {
-    let started = Instant::now();
-    let compiled = compile(stale)?;
-    let compile = started.elapsed();
-    // From here the newest shaders are the new ones. A refused pipeline puts the old ones back.
-    let previous: Vec<_> = stale
-        .iter()
-        .zip(compiled)
-        .map(|(stale, made)| {
+/// The new shaders and pipelines of a save that is not accepted yet.
+#[derive(Default)]
+struct Applied {
+    waiting: Waiting,
+    /// What the shaders were, to put back if the save is refused.
+    previous: Vec<(Arc<Module>, Version)>,
+}
+
+impl Applied {
+    /// Compile the stale shaders and the pipelines that use them.
+    fn add(&mut self, stale: &[Stale], reloaded: &mut Reloaded) -> Result<(), ReloadError> {
+        let started = Instant::now();
+        let compiled = compile(stale)?;
+        reloaded.compile += started.elapsed();
+        reloaded.shaders += stale.len();
+        let started = Instant::now();
+        // From here the newest shaders are the new ones.
+        for (stale, made) in stale.iter().zip(compiled) {
             let handle = wgpu::ShaderModule::clone(&made);
             registry().modules.insert(handle, Arc::clone(&stale.module));
-            std::mem::replace(
-                &mut *lock(&stale.module.made),
-                (Arc::clone(&stale.text), made),
-            )
-        })
-        .collect();
-    let started = Instant::now();
-    let mut remake = Vec::new();
-    let affected = affected(stale, &mut remake);
-    let made = work(&affected, |pipeline| {
-        let _region = pipeline.site.transition("reloaded shaders");
-        checked(&pipeline.site, || pipeline.recipe.make(&pipeline.site)).map_err(|message| {
-            ReloadError::Pipeline {
-                files: files.to_vec(),
-                pipeline: pipeline.recipe.label.clone(),
-                message,
-            }
-        })
-    });
-    let made: Vec<Made> = match made.into_iter().collect() {
-        Ok(made) => made,
-        Err(error) => {
-            for (stale, previous) in stale.iter().zip(previous) {
-                *lock(&stale.module.made) = previous;
-            }
-            return Err(error);
+            let version = (Arc::clone(&stale.text), made);
+            let previous = std::mem::replace(&mut *lock(&stale.module.made), version);
+            self.previous.push((Arc::clone(&stale.module), previous));
         }
-    };
-    let pipelines = made.len();
-    if remake.is_empty() {
-        registry().waiting.extend(affected.into_iter().zip(made));
-        WAITING.store(true, Ordering::Release);
+        let affected = affected(stale, &mut reloaded.remake);
+        reloaded.remake.sort_unstable();
+        reloaded.remake.dedup();
+        let made = work(&affected, |pipeline| {
+            let _region = pipeline.site.transition("reloaded shaders");
+            checked(&pipeline.site, || pipeline.recipe.make(&pipeline.site)).map_err(|message| {
+                ReloadError::Pipeline {
+                    files: reloaded.files.clone(),
+                    pipeline: pipeline.recipe.label.clone(),
+                    message,
+                }
+            })
+        });
+        let made: Vec<Made> = made.into_iter().collect::<Result<_, _>>()?;
+        reloaded.pipelines += made.len();
+        self.waiting.extend(affected.into_iter().zip(made));
+        reloaded.create += started.elapsed();
+        Ok(())
     }
-    remake.sort_unstable();
-    remake.dedup();
-    Ok(Reloaded {
-        shaders: stale.len(),
-        pipelines,
-        remake,
-        compile,
-        create: started.elapsed(),
-        ..Reloaded::default()
-    })
 }
 
 /// The living pipelines that use a stale shader. `remake` takes the names of those that a new
@@ -898,10 +1034,10 @@ fn refusal(stale: &Stale, module: &wgpu::ShaderModule, message: String) -> Reloa
     if let Some(first) = first {
         if let Some(at) = first.location {
             let registry = registry();
-            let files = registry
-                .sources
-                .iter()
-                .map(|source| (source.name.as_str(), source.saved.as_str()));
+            let files = stale.module.files.iter().map(|&file| {
+                let source = &registry.sources[file];
+                (source.name.as_str(), source.saved.as_str())
+            });
             place = text::origin(&stale.text, at.line_number as usize, files)
                 .map(|(file, line)| (file.to_owned(), line, at.line_position as usize));
         }
