@@ -24,14 +24,26 @@ mod rules {
     use super::{GROUND, Hero, Walk, Works};
     use thrum::prelude::*;
 
-    /// A hill, and a wall across the way that goes up a second in.
+    /// A hill. Half a second in every hero gets a hat, and a second in a wall goes up across the way.
     pub(super) fn build(mut level: LevelMut3d<'_>) {
         let hill = [[0, 0, 0, 0], [0, 1, 1, 0], [0, 1, 1, 0], [0, 0, 0, 0]];
         level.load(&Terrain::from_heights(hill, 4), GROUND);
     }
 
-    pub(super) fn raise(mut level: LevelMut3d<'_>, mut works: ResMut<'_, Works>) {
+    pub(super) fn raise(
+        mut level: LevelMut3d<'_>,
+        mut works: ResMut<'_, Works>,
+        heroes: Query<'_, Entity, With<Hero>>,
+        mut entities: Entities<'_>,
+    ) {
         works.0 += 1;
+        if works.0 == 30 {
+            for hero in &heroes {
+                let hat = entities.spawn((Transform3d::ORIGIN, Model::sphere(0.2)));
+                let on_top = Transform3d::at(0, 1, 0);
+                entities.attach(hat).to(hero).keep_local(on_top);
+            }
+        }
         if works.0 == 60 {
             level.add_box(vec3(4, 1, 0), vec3(0.5, 4, 12), GROUND);
         }
@@ -42,6 +54,7 @@ mod rules {
             Transform3d::at(-5, 1, joined.player.index()),
             Collider3d::capsule(0.35, 1.8).standing(),
             Hero { fall: Num::ZERO },
+            Model::capsule(0.35, 1.8).standing(),
         )
     }
 
@@ -75,6 +88,7 @@ fn game() -> Game {
         .resource(Works::default())
         .multiplayer(Multiplayer::players(1..=4))
         .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::default());
             scene.on_enter(rules::build);
             scene.rules(rules::raise);
             scene.players().spawn(rules::hero).control(rules::walk);
@@ -88,13 +102,26 @@ fn a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall()
     let guest = table.join(Link::delayed(seconds(0.06)))?;
     table.step_for(seconds(0.5))?;
     let hero = table.peer(guest).my_character()?;
+    let worn = move |family: Family<'_>| family.children(hero).next().expect("a hat");
+    let hat = table.peer(guest).run(worn)?;
     table.peer(guest).steer(Walk::X, 1);
     let mut top = Num::ZERO;
+    let mut ahead = 0.0_f32;
     for _ in 0..150 {
         table.step_for(seconds(TICK))?;
         assert!(table.digests_agree());
         top = top.max(table.host().get::<Transform3d>(hero)?.position.y);
+        // The guest sees its own hero ahead of the match, and the hat on it.
+        let peer = table.peer(guest);
+        let confirmed = peer.get::<Transform3d>(hero)?.position.x.f32();
+        peer.screen().picture(true)?;
+        let [x, y, z] = peer.screen().model_pose(hero).expect("a hero").position;
+        let seen = peer.screen().model_pose(hat).expect("a hat").position;
+        let off = [seen[0] - x, seen[1] - y - 1.0, seen[2] - z];
+        assert!(off.iter().all(|axis| axis.abs() < 1e-3), "{off:?}");
+        ahead = ahead.max(x - confirmed);
     }
+    assert!(ahead > 0.3, "the hero never ran ahead: {ahead}");
     // Over the hill, and stopped by the wall that went up on the way.
     let at = table.host().get::<Transform3d>(hero)?.position;
     assert!(top > num(0.99), "{top:?}");

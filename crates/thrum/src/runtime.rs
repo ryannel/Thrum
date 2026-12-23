@@ -634,6 +634,9 @@ pub(crate) struct State {
     pub(crate) held: Option<Transition>,
     pub(crate) next_entity: u128,
     pub(crate) tree: Arc<crate::entity::family::Tree>,
+    /// The tree before the last commit, when that commit changed it. A page's previous transforms
+    /// are relative to its parents.
+    pub(crate) tree_before: Option<Arc<crate::entity::family::Tree>>,
     pub(crate) seed: u64,
     pub(crate) random_runs: Vec<(&'static str, u64)>,
     pub(crate) roster: crate::player::Roster,
@@ -672,6 +675,7 @@ impl Clone for State {
         self.held.clone_from(&source.held);
         self.next_entity = source.next_entity;
         self.tree.clone_from(&source.tree);
+        self.tree_before.clone_from(&source.tree_before);
         self.seed = source.seed;
         self.random_runs.clone_from(&source.random_runs);
         self.roster.clone_from(&source.roster);
@@ -694,6 +698,11 @@ impl Candidate {
 }
 
 impl State {
+    /// What was attached to what before the last commit.
+    pub(crate) fn tree_before(&self) -> &Arc<crate::entity::family::Tree> {
+        self.tree_before.as_ref().unwrap_or(&self.tree)
+    }
+
     pub(crate) fn paused(&self) -> bool {
         self.pause.as_ref().is_some_and(PauseState::on)
     }
@@ -1179,7 +1188,9 @@ impl TickGame for Authority {
     }
 
     fn apply(&mut self, _: &WorldRead<'_>, _: u64, candidate: &Candidate) {
+        let before = Arc::clone(&self.state.tree);
         self.state.clone_from(&candidate.state);
+        self.state.tree_before = (!Arc::ptr_eq(&before, &self.state.tree)).then_some(before);
         let mut space = candidate.space.lock().expect("motion scratch");
         let mut space3d = candidate.space3d.lock().expect("motion scratch");
         if self.state.presentation {
