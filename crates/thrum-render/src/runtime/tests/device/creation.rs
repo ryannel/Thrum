@@ -79,7 +79,7 @@ fn play(host: &mut Host, texture: &wgpu::Texture, frames: usize) {
 
 /// A pipeline built through the production seam: the lazy hitch the guard
 /// exists for when no region is declared.
-fn lazy_pipeline(site: &DeviceSite) -> wgpu::ComputePipeline {
+fn lazy_pipeline(site: &DeviceSite) -> crate::runtime::ComputePipeline {
     let module = site.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("intentional shader"),
         source: wgpu::ShaderSource::Wgsl("@compute @workgroup_size(1) fn main() {}".into()),
@@ -562,14 +562,14 @@ fn measure_the_per_frame_ledger_cost() {
 }
 
 type Compiles =
-    std::sync::Arc<std::sync::Mutex<Vec<std::thread::JoinHandle<wgpu::ComputePipeline>>>>;
+    std::sync::Arc<std::sync::Mutex<Vec<std::thread::JoinHandle<crate::runtime::ComputePipeline>>>>;
 
 /// A contribution shaped like the cooked one: it builds a pipeline through
 /// `SceneSurface::device` in every rebuild, and after a device or surface
 /// replacement restores on a compile thread under `"material-restore"`.
 struct Compiling {
     rebuilds: usize,
-    built: Vec<wgpu::ComputePipeline>,
+    built: Vec<crate::runtime::ComputePipeline>,
     compiles: Compiles,
 }
 
@@ -578,7 +578,7 @@ struct Compiling {
 fn compile_thread(
     site: DeviceSite,
     label: Option<&'static str>,
-) -> std::thread::JoinHandle<wgpu::ComputePipeline> {
+) -> std::thread::JoinHandle<crate::runtime::ComputePipeline> {
     std::thread::Builder::new()
         .name("thrum-cooked-material".to_owned())
         .spawn(move || {
@@ -614,7 +614,7 @@ impl crate::contribution::SceneContribution for Compiling {
     }
 }
 
-fn join(compiles: &Compiles) -> Vec<wgpu::ComputePipeline> {
+fn join(compiles: &Compiles) -> Vec<crate::runtime::ComputePipeline> {
     let handles = std::mem::take(&mut *compiles.lock().expect("compiles"));
     handles
         .into_iter()

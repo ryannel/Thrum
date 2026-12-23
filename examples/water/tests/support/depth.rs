@@ -48,7 +48,7 @@ impl DepthTap {
 struct DepthProbe {
     extent: [u32; 2],
     output: DepthTap,
-    prepared: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    prepared: Option<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
 }
 
 impl DepthProbe {

@@ -179,6 +179,12 @@ impl Recipe {
         }
     }
 
+    /// Whether the pipeline's layout comes from its shaders. Bind groups made for it fit no other
+    /// pipeline, not even one with the same bindings.
+    pub(super) fn has_its_own_layout(&self) -> bool {
+        self.layout.is_none()
+    }
+
     /// The shaders of this pipeline that follow saves.
     pub(super) fn shaders(&self) -> impl Iterator<Item = &Arc<Module>> {
         let (stages, raster) = match &self.kind {

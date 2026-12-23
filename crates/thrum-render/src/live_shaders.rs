@@ -12,8 +12,9 @@
 //! the world, the camera, the controls and every texture stay as they are. A shader or pipeline
 //! that is refused installs nothing, and the picture stays as it was.
 //!
-//! Some shaders make a table once, when the scene is prepared. New pipelines would never run for
-//! those, so [`Reloaded::remake`] says when the platform has to replace the graphics device, which
+//! Some shaders make a table once, when the scene is prepared, so new pipelines would never run.
+//! Some pipelines take their layout from their shaders, so their bind groups fit no other pipeline.
+//! For both, [`Reloaded::remake`] says when the platform has to replace the graphics device, which
 //! makes everything again from the saved text while the world carries on.
 //!
 //! `THRUM_SHADER_EDITS` uses the same place for trials: it names a file of find-and-replace pairs
@@ -168,10 +169,11 @@ pub struct Reloaded {
     pub shaders: usize,
     /// The files hold what the picture already shows, as when a refused edit is taken back.
     pub unchanged: bool,
-    /// Pipelines created again, which the next frame uses.
+    /// Pipelines created again. The next frame uses them, unless `remake` names any.
     pub pipelines: usize,
-    /// Passes that ran only when the scene was prepared. Their result keeps the old shader until
-    /// the platform replaces the graphics device.
+    /// Pipelines that only a new graphics device can bring up to the save: passes that ran when the
+    /// scene was prepared, and pipelines that made their own bind group layouts. The picture keeps
+    /// the old shaders until the platform replaces the device, as [`take_remake`] asks.
     pub remake: Vec<String>,
     /// Reading the files and joining their text into the shaders.
     pub join: Duration,
@@ -202,7 +204,7 @@ impl fmt::Display for Reloaded {
         if !self.remake.is_empty() {
             write!(
                 f,
-                "; replacing the graphics device to run {} again",
+                "; replacing the graphics device to make {} again",
                 self.remake.join(", ")
             )?;
         }
@@ -823,8 +825,10 @@ fn apply(stale: &[Stale], files: &[String]) -> Result<Reloaded, ReloadError> {
         }
     };
     let pipelines = made.len();
-    registry().waiting.extend(affected.into_iter().zip(made));
-    WAITING.store(true, Ordering::Release);
+    if remake.is_empty() {
+        registry().waiting.extend(affected.into_iter().zip(made));
+        WAITING.store(true, Ordering::Release);
+    }
     remake.sort_unstable();
     remake.dedup();
     Ok(Reloaded {
@@ -837,7 +841,8 @@ fn apply(stale: &[Stale], files: &[String]) -> Result<Reloaded, ReloadError> {
     })
 }
 
-/// The living pipelines that use a stale shader. Those whose work is over are named in `remake`.
+/// The living pipelines that use a stale shader. `remake` takes the names of those that a new
+/// version can't help: their work is over, or their bind groups fit only the old one.
 fn affected(stale: &[Stale], remake: &mut Vec<String>) -> Vec<Arc<Pipeline>> {
     let stale: HashSet<_> = stale.iter().map(|s| Arc::as_ptr(&s.module)).collect();
     let affected: Vec<_> = registry()
@@ -852,7 +857,11 @@ fn affected(stale: &[Stale], remake: &mut Vec<String>) -> Vec<Arc<Pipeline>> {
     remake.extend(
         affected
             .iter()
-            .filter(|pipeline| !pipeline.owner.lives() || pipeline.usage.finished())
+            .filter(|pipeline| {
+                !pipeline.owner.lives()
+                    || pipeline.usage.finished()
+                    || pipeline.recipe.has_its_own_layout()
+            })
             .map(|pipeline| pipeline.recipe.label.clone()),
     );
     affected

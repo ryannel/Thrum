@@ -18,6 +18,10 @@ struct Program {
 
 impl Program {
     fn pipeline(&self, label: &str) -> ComputePipeline {
+        self.pipeline_with(label, true)
+    }
+
+    fn pipeline_with(&self, label: &str, explicit: bool) -> ComputePipeline {
         let layout = self
             .site
             .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -33,7 +37,7 @@ impl Program {
             });
         self.site.compute(&wgpu::ComputePipelineDescriptor {
             label: Some(label),
-            layout: Some(&layout),
+            layout: explicit.then_some(&layout),
             module: &module,
             entry_point: Some("main"),
             compilation_options: wgpu::PipelineCompilationOptions::default(),
@@ -111,7 +115,10 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_picture() {
     let own = checkout.join("examples/scene/material.wgsl");
     std::fs::create_dir_all(own.parent().expect("folder")).expect("folder");
     std::fs::write(&own, "").expect("hook");
-    assert_eq!(watch_checkout(checkout.as_ref(), &[own]), [file.clone()]);
+    assert_eq!(
+        watch_checkout(checkout.as_ref(), &[own]),
+        std::slice::from_ref(&file)
+    );
     let site = opened.capabilities.site().clone();
     let layout = site
         .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -190,10 +197,14 @@ fn a_save_is_installed_at_a_frame_and_a_refused_one_keeps_the_picture() {
         recording();
         program.run(&every_frame);
     }
+    // The other takes its layout from its shader, so its bind groups fit no new version.
+    let own_layout = program.pipeline_with("own layout", false);
     save(&file, VALUE);
     let reloaded = reload().expect("a save").expect("a good save");
-    assert_eq!(reloaded.remake, ["later"]);
+    assert_eq!(reloaded.remake, ["later", "own layout"]);
     assert!(take_remake() && !take_remake());
+    assert!(!install(), "the replacement device takes the save");
+    drop(own_layout);
     // The replacement device leaves nothing to reload on the old one.
     super::retire(&program.site);
     assert!(!install());

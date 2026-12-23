@@ -415,7 +415,7 @@ fn fixture() -> GroundConfig {
 }
 
 struct Probe {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
     output: wgpu::Buffer,
     count: u32,

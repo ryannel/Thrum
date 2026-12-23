@@ -516,7 +516,7 @@ fn attaches_and_runs_only_upload_and_simulate_before_sprites() {
 struct Contribution {
     stage: Option<SceneDrawStage>,
     late: bool,
-    prepared: Option<(wgpu::Buffer, wgpu::ComputePipeline)>,
+    prepared: Option<(wgpu::Buffer, thrum_render::runtime::ComputePipeline)>,
     actions: std::sync::Arc<std::sync::Mutex<Vec<&'static str>>>,
 }
 

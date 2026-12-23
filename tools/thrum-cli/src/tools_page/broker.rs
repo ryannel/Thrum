@@ -187,11 +187,13 @@ impl Broker {
             {
                 false
             }
-            Some("code_reload" | "reload_shader" | "reload_effects" | "reload_content")
-                if client == "reload" =>
-            {
-                false
-            }
+            Some(
+                "code_reload"
+                | "reload_shader"
+                | "reload_engine_shaders"
+                | "reload_effects"
+                | "reload_content",
+            ) if client == "reload" => false,
             Some("stop") => {
                 let key = self.routes.iter().find_map(|(&key, route)| {
                     (route.client == client

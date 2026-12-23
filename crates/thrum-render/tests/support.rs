@@ -32,7 +32,7 @@ use thrum_render::{
 pub(crate) struct MainObserver {
     extent: [u32; 2],
     control: Arc<Mutex<Control>>,
-    prepared: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    prepared: Option<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
 }
 impl MainObserver {
     pub(crate) fn new(extent: [u32; 2]) -> (Self, Arc<Mutex<Control>>) {
@@ -477,7 +477,11 @@ pub(crate) struct Control {
 pub(crate) struct Observer {
     pub(crate) control: Arc<Mutex<Control>>,
     pub(crate) slots: usize,
-    pipeline: Option<(wgpu::Device, wgpu::BindGroupLayout, wgpu::ComputePipeline)>,
+    pipeline: Option<(
+        wgpu::Device,
+        wgpu::BindGroupLayout,
+        thrum_render::runtime::ComputePipeline,
+    )>,
     prepared: Vec<wgpu::BindGroup>,
 }
 impl Observer {
@@ -786,8 +790,8 @@ pub(crate) struct AirCapture {
 pub(crate) struct AirProbe {
     control: Arc<Mutex<AirCapture>>,
     declared: bool,
-    render: Vec<wgpu::RenderPipeline>,
-    copy: Vec<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    render: Vec<thrum_render::runtime::RenderPipeline>,
+    copy: Vec<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
     slot: Option<SecondaryView>,
 }
 fn air_late(index: usize) -> AfterOpaquePass {

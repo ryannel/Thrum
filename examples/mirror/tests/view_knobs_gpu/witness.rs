@@ -49,7 +49,7 @@ pub(super) struct PoolWitness {
     slot: Option<SecondaryView>,
     observation: Arc<Mutex<Observation>>,
     viewport_report: wgpu::Buffer,
-    viewport_probe: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    viewport_probe: Option<(thrum_render::runtime::ComputePipeline, wgpu::BindGroup)>,
 }
 
 impl PoolWitness {
