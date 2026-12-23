@@ -10,11 +10,12 @@ use thrum_core::{
 };
 
 use crate::{
-    Entity, Pose2d, Pose3d, Transform2d, Transform3d,
+    Entity, Pose2d, Pose3d, Rot3, Transform2d, Transform3d,
     data::Stored,
     frame::{look::Dressings, model::ModelDressings},
     runtime::{Authority, State},
     transform::Transform,
+    vec3,
 };
 
 /// The world one picture shows, `alpha` of the way from the tick before to the last one.
@@ -42,6 +43,22 @@ pub(crate) struct Stood3d {
     /// The scale on each of the entity's own axes.
     pub(crate) scale: [f32; 3],
     pub(crate) hidden: bool,
+}
+
+impl Stood3d {
+    /// How much larger a part that is turned so within this entity is, on each of its own axes. A
+    /// part under an uneven scale stretches as far as its parent does that way, and is never skewed.
+    fn stretch(&self, turn: Rot3) -> [f32; 3] {
+        let [x, y, z] = self.scale;
+        if (x, x) == (y, z) {
+            return self.scale;
+        }
+        [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)].map(|axis| {
+            let along = turn.rotate(axis).f32();
+            let scaled = std::array::from_fn(|axis| along[axis] * self.scale[axis]);
+            glam::Vec3::from_array(scaled).length()
+        })
+    }
 }
 
 impl super::TestGame {
@@ -205,40 +222,61 @@ impl Stage<'_> {
         }
     }
 
+    /// An entity where its parent is shown, its turn and its scale still its own, and the parent.
+    fn on_parent3d(
+        &self,
+        entity: Entity,
+        dressings: Option<&ModelDressings>,
+    ) -> (Pose3d, Option<Stood3d>) {
+        let mut pose = self.predicted3d(entity).unwrap_or_else(|| {
+            let (at, from) = self.local::<Transform3d>(entity);
+            Pose3d::sample(at, Some(from), self.alpha, false, false)
+        });
+        let Some(parent) = self.state.tree.parent(entity) else {
+            return (pose, None);
+        };
+        let parent = self.stood3d(parent, dressings);
+        let [x, y, z] = std::array::from_fn(|axis| pose.position[axis] * parent.scale[axis]);
+        let away = parent.pose.rotation.rotate(vec3(x, y, z)).f32();
+        pose.position = std::array::from_fn(|axis| parent.pose.position[axis] + away[axis]);
+        (pose, Some(parent))
+    }
+
     /// An entity's place before a frame function dresses it, and whether a parent hides it.
     pub(crate) fn undressed3d(
         &self,
         entity: Entity,
         dressings: Option<&ModelDressings>,
     ) -> (Pose3d, bool) {
-        let mut pose = self.predicted3d(entity).unwrap_or_else(|| {
-            let (at, from) = self.local::<Transform3d>(entity);
-            Pose3d::sample(at, Some(from), self.alpha, false, false)
-        });
-        let Some(parent) = self.state.tree.parent(entity) else {
+        let (mut pose, parent) = self.on_parent3d(entity, dressings);
+        let Some(parent) = parent else {
             return (pose, false);
         };
-        let parent = self.stood3d(parent, dressings);
-        let [x, y, z] = std::array::from_fn(|axis| pose.position[axis] * parent.scale[axis]);
-        let away = parent.pose.rotation.rotate(crate::vec3(x, y, z)).f32();
-        pose.position = std::array::from_fn(|axis| parent.pose.position[axis] + away[axis]);
         pose.rotation = parent.pose.rotation * pose.rotation;
         pose.scale *= parent.pose.scale;
         (pose, parent.hidden)
     }
 
-    /// An entity goes where its parent is shown, and is hidden with it.
+    /// An entity goes where its parent is shown, grows with it and is hidden with it.
     pub(crate) fn stood3d(&self, entity: Entity, dressings: Option<&ModelDressings>) -> Stood3d {
-        let (pose, hidden) = self.undressed3d(entity, dressings);
+        let (pose, parent) = self.on_parent3d(entity, dressings);
         let dressing = dressings
             .and_then(|dressings| dressings.get(entity))
             .copied()
             .unwrap_or_default();
-        let (pose, scale) = dressing.place(pose);
+        let (mut pose, mut scale) = dressing.place(pose);
+        let mut hidden = dressing.hides();
+        if let Some(parent) = parent {
+            let stretch = parent.stretch(pose.rotation);
+            scale = std::array::from_fn(|axis| scale[axis] * stretch[axis]);
+            pose.rotation = parent.pose.rotation * pose.rotation;
+            pose.scale *= parent.pose.scale;
+            hidden |= parent.hidden;
+        }
         Stood3d {
             pose,
             scale,
-            hidden: hidden || dressing.hides(),
+            hidden,
         }
     }
 

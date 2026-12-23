@@ -175,9 +175,10 @@ impl Recipe {
 
     /// This level with the change that new code makes: `before` and `after` are what the old and
     /// the new code make on entering the scene. A piece that play took out stays out, one that play
-    /// put in stays in, and a piece that changed keeps its name. None when nothing changes.
+    /// put in stays in, and a piece that changed keeps its name. None when nothing changes, or when
+    /// a rule has since put another level in its place.
     #[cfg(feature = "dev")]
-    pub(crate) fn brought_up(&self, before: &Self, after: &Self, limit: usize) -> Option<Self> {
+    pub(crate) fn brought_up(&self, before: &Self, after: &Self) -> Option<Self> {
         let same = |a: &Piece, b: &Piece| a.solid == b.solid;
         let (old, new) = (&before.pieces, &after.pieces);
         let shorter = old.len().min(new.len());
@@ -202,17 +203,25 @@ impl Recipe {
             }
         };
         let mut pieces: Vec<Option<Piece>> = self.pieces.iter().cloned().map(Some).collect();
+        // An earlier save may have put new pieces after ones that the code makes later, so the search
+        // goes on from the last find and then round from the start.
+        let mut matched = vec![false; pieces.len()];
         let mut next = 0;
         for (index, piece) in old.iter().enumerate() {
-            let standing = |at: &usize| same(&self.pieces[*at], piece);
-            let Some(at) = (next..pieces.len()).find(standing) else {
+            let standing = |at: &usize| !matched[*at] && same(&self.pieces[*at], piece);
+            let Some(at) = (next..pieces.len()).chain(0..next).find(standing) else {
                 continue;
             };
+            matched[at] = true;
             next = at + 1;
             pieces[at] = became(index).map(|became| Piece {
                 id: self.pieces[at].id,
                 solid: became.solid.clone(),
             });
+        }
+        let another = !old.is_empty() && !matched.is_empty() && !matched.contains(&true);
+        if another {
+            return None;
         }
         let mut level = Self {
             next: self.next,
@@ -232,7 +241,12 @@ impl Recipe {
         if self.marks == before.marks {
             level.marks.clone_from(&after.marks);
         }
-        (level.pieces.len() <= limit).then_some(level)
+        Some(level)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) const fn piece_count(&self) -> usize {
+        self.pieces.len()
     }
 
     #[cfg(feature = "multiplayer")]
@@ -414,6 +428,15 @@ impl Built {
             .filter(|&(_, &layer)| filter.includes_layer(layer))
             .fold(0, |mask, (bit, _)| mask | 1 << bit)
     }
+}
+
+pub(crate) fn full(limit: usize, what: &str) -> Error {
+    Error::refused(
+        "T0607",
+        "level recipe",
+        format!("all {limit} {what} are in use"),
+        "Remove a piece or raise the scene's level_shapes limit.",
+    )
 }
 
 /// How deep the scene's own ground reaches, in metres, as half its thickness.
@@ -927,10 +950,8 @@ impl<'t> Level3d<'t> {
         })
     }
 
-    /// Give each piece on these layers that a shape is near or whose inside holds its centre.
-    /// A piece can be given more than once.
-    /// How much of the way between two points a ball can go before it meets something the level
-    /// shows, from none to one. A box that is solid and not drawn stops nothing here.
+    /// How much of the way between two points a ball can go before it meets something that is both
+    /// solid and drawn, from none to one.
     pub(crate) fn clear_way(&self, from: Vec3, to: Vec3, radius: Num) -> Num {
         let shows = |piece: usize| {
             let source = &self.built.sources[piece];
@@ -951,6 +972,8 @@ impl<'t> Level3d<'t> {
         way
     }
 
+    /// Give each piece on these layers that a shape is near or whose inside holds its centre.
+    /// A piece can be given more than once.
     fn near(&self, shape: Shape, centre: Vec3, mask: u64, gap: Num, mut found: impl FnMut(usize)) {
         let index = &self.built.index;
         if let Err(error) = index.each_near(shape, gap.0, mask, |id| found(id.piece)) {
@@ -1262,12 +1285,7 @@ impl LevelMut3d<'_> {
     }
 
     fn full(&self, what: &str) {
-        self.refuse(Error::refused(
-            "T0607",
-            "level recipe",
-            format!("all {} {what} are in use", self.limit),
-            "Remove a piece or raise the scene's level_shapes limit.",
-        ));
+        self.refuse(full(self.limit, what));
     }
 
     fn push(&mut self, solid: Solid) -> LevelPiece {

@@ -24,7 +24,7 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
     ));
     fs::create_dir(&path).expect("template scratch");
     let scratch = Scratch(path);
-    for name in ["2d", "platformer", "top-down"] {
+    for name in ["2d", "platformer", "top-down", "3d", "first-person"] {
         let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
             .current_dir(&scratch.0)
             .args(["new", "game", "--template", name])
@@ -52,6 +52,12 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
             assert!(text("src/lib.rs").contains("ui.bar"));
             assert!(text("src/rules.rs").contains("Follower"));
         }
+        if name == "3d" || name == "first-person" {
+            // The repository builds the template with a catalog of its own; a game gets this one.
+            let kept = format!("{}/templates/{name}/src/art.rs", env!("CARGO_MANIFEST_DIR"));
+            let kept = fs::read_to_string(kept).expect("the template's catalog");
+            assert_eq!(text("src/art.rs"), kept, "copy it into the template");
+        }
         let agents = fs::read_to_string(game.join("AGENTS.md")).expect("template guidance");
         assert!(agents.contains("`thrum mcp`"), "{name}");
         fs::remove_dir_all(game).expect("remove one generated game");
@@ -67,7 +73,14 @@ fn every_template_agents_opens_with_the_book_then_check_then_mcp() {
     ));
     fs::create_dir(&path).expect("template scratch");
     let scratch = Scratch(path);
-    for name in ["2d", "platformer", "top-down", "multiplayer"] {
+    for name in [
+        "2d",
+        "platformer",
+        "top-down",
+        "3d",
+        "first-person",
+        "multiplayer",
+    ] {
         let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
             .current_dir(&scratch.0)
             .args(["new", &format!("game-{name}"), "--template", name])

@@ -463,6 +463,15 @@ impl ModelDressing {
         self.turn.iter().any(|angle| *angle != 0.0)
     }
 
+    /// How the picture turns a model whose entity is turned so.
+    pub(crate) fn rotated(&self, own: crate::Rot3) -> crate::Rot3 {
+        if self.turned() {
+            own * crate::Rot3::turned(self.turn)
+        } else {
+            own
+        }
+    }
+
     pub(crate) const fn hides(&self) -> bool {
         self.hidden
     }
@@ -488,9 +497,7 @@ impl ModelDressing {
         for (axis, offset) in pose.position.iter_mut().zip(self.offset) {
             *axis += offset;
         }
-        if self.turned() {
-            pose.rotation = pose.rotation * crate::Rot3::turned(self.turn);
-        }
+        pose.rotation = self.rotated(pose.rotation);
         (pose, self.scale.map(|axis| axis * pose.scale))
     }
 }
@@ -639,7 +646,7 @@ impl ShownModel<'_> {
         self.set(|dressing| dressing.offset = displacement.map(|axis| finite(axis, 0.0)));
     }
 
-    /// Multiply the model's size about its transform.
+    /// Multiply the model's size about its transform. What is attached to the entity grows with it.
     ///
     /// ```
     /// fn grow(apple: &mut thrum::ShownModel) { apple.scale(1.5); }
@@ -649,7 +656,9 @@ impl ShownModel<'_> {
     }
 
     /// Multiply the model's width, height and depth separately about its transform, to squash or
-    /// stretch it. `scale(s)` is `scale_xyz(s, s, s)`.
+    /// stretch it. `scale(s)` is `scale_xyz(s, s, s)`. A part attached to the entity stretches the
+    /// same way: one that stands at a slant gets longer or shorter along its own sides and is not
+    /// skewed.
     ///
     /// ```
     /// fn land(hero: &mut thrum::ShownModel) { hero.scale_xyz(1.2, 0.7, 1.2); }
@@ -759,7 +768,7 @@ pub struct ModelLook {
     /// fn material(look: thrum::ModelLook) -> thrum::Material { look.material }
     /// ```
     pub material: Material,
-    /// The scale on the model's own axes, the entity's own scale included.
+    /// The scale on the model's own axes, the entity's own scale and its parents' included.
     ///
     /// ```
     /// fn squashed(look: thrum::ModelLook) -> bool { look.scale[1] < 1.0 }

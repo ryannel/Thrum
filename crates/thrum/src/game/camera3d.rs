@@ -5,7 +5,7 @@
 //! rig. Nothing here touches the world.
 use super::stage::Stage;
 use crate::{
-    Camera3d, Transform3d,
+    Camera3d, Collider3d, Transform3d,
     data::Stored,
     frame::{
         ScreenState,
@@ -63,10 +63,18 @@ impl Picture<'_> {
             #[cfg(feature = "multiplayer")]
             prediction: &screen.prediction,
         };
+        // The middle of the body, which stands clear of everything solid.
+        let (at, _) = stage.world_at::<Transform3d>(handle, entity);
+        let middle = self
+            .page
+            .component::<Stored<Collider3d>>(handle)
+            .and_then(|body| body.0.parts().first())
+            .map(|part| (part.centre(at) - at.position).f32());
         let replaced = mine && screen.submitted_camera_character != Some(entity);
         let mut family = stage.family(entity);
         Some(Followed {
             pose: stage.stood3d(entity, None).pose,
+            middle,
             snap: replaced || family.any(|entity| screen.pending_camera_cuts.contains(&entity)),
         })
     }

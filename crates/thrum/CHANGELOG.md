@@ -9,13 +9,15 @@
 
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
-- An orbiting `Camera3d` stays out of the ground and of what the level shows, and goes gently back.
-- A saved change to the code that builds a 3D level shows in the running world.
+- An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,
+  low roofs included, and goes gently back.
+- A saved change to the code that builds a 3D level shows in the running world, and one that is refused says so.
 - `Aim::walk` turns the push of a stick into the way it means to a player who looks along it.
 - A rule and a frame function take up to eight parameters.
 - An entity attached to another is drawn at its place on its parent, in 2D and 3D. It turns with it between
   ticks, goes where a frame function shows it and is hidden with it. Its `Pose2d` or `Pose3d` in a frame query,
-  a camera that follows it, its light and a test's readings agree.
+  a camera that follows it, its light and a test's readings agree. In 3D it also grows with what a frame function
+  does to its parent's size.
 - A 3D model is drawn between the last two ticks, as a sprite is, when a picture covers more than one.
 - Drawn level ground reaches the horizon wherever the camera is, and a camera with no place, or one above the
   air, no longer ends the game.

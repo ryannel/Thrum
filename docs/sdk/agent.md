@@ -143,7 +143,7 @@ but macOS scans a library before `dlopen` returns, which takes seconds beside ot
 
 | World | What to expect |
 |---|---|
-| `kept` | Read the same entities at the same commit. A rule change takes effect on the next step. A draw, shader or art edit can be visible immediately. |
+| `kept` | Read the same entities at the same commit. A `reason` says what of the save was refused, such as a 3D level with too many pieces. A rule change takes effect on the next step. A draw, shader or art edit can be visible immediately. |
 | `reentered_scene` | Read `reason`, then list the new entities. A changed component layout or loaded solid map can require a fresh scene entry. |
 | `restarted_host` | The native engine build changed. Read the new status before continuing. |
 

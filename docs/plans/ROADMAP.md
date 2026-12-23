@@ -12,11 +12,12 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
-- **A 3D game can be written with the public crate.** It has a camera, built-in shapes and materials, a sky and ground, a look
-  that turns with the mouse, a stick or a finger, levels and terrain, characters that walk, climb steps and ride lifts
-  ([the first 3D chapter](../sdk/scenes3d.md)), [glTF models](../sdk/models.md) with their materials and clips, and rigid
-  bodies that stack, rest and are knocked over as in 2D. It is drawn with the standard look, with lamps and a sky that can
-  be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). It has no template yet.
+- **A 3D game can be written with the public crate.** `thrum new --template 3d` and `--template first-person` each start a
+  small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
+  materials, [glTF models](../sdk/models.md) with their materials and clips, a look that turns with the mouse, a stick or a
+  finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
+  knocked over as in 2D. It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
+  ([light a 3D scene](../sdk/light3d.md)).
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.
@@ -36,7 +37,6 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| A game to start from | Third-person and first-person templates, with a level that is described once and is both solid and drawn | `thrum new --template 3d` runs, reloads and exports on the Mac and in Chrome |
 | The look | The standard look, lamps, and a sky that can be hazy, dusk or night | A yard, a street and a room built from SDK calls pass a look review on both targets |
 | Models | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
 | Bodies | `Body3d`: stacks that rest, get hit and wake | The template's crates fall over the same way in a replay |

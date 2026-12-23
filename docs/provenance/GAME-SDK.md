@@ -115,3 +115,9 @@ tool from the checkout's HEAD and builds the game with `prepare offscreen|chrome
 reply, picture and report in `.orchestrate/evidence/GAME-SDK/WP85/`, where `check.py` judges them
 offline. The Chrome run also opens its own headless Chrome over the DevTools pipe, whose page hides
 `timestamp-query`, for the report without GPU timestamps.
+
+## Sounds of the 3D templates
+
+The nine sounds in `tools/thrum-cli/templates/3d/assets/sounds/` and
+`tools/thrum-cli/templates/first-person/assets/sounds/` are our own. A short Python script wrote them as sums of sines and
+filtered noise with `wave`, from no recording and no other work.

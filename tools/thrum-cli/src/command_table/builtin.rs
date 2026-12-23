@@ -34,7 +34,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                     &[
                         Flag::taking(
                             "--template",
-                            "2d|platformer|top-down|multiplayer",
+                            "2d|platformer|top-down|3d|first-person|multiplayer",
                             "What to start from (default 2d)",
                         ),
                         FORMAT,
@@ -43,7 +43,7 @@ fn play_commands() -> Vec<(&'static str, CliEntry)> {
                 &[],
                 &[(
                     0,
-                    "thrum new <folder> [--template 2d|platformer|top-down|multiplayer]",
+                    "thrum new <folder> [--template 2d|platformer|top-down|3d|first-person|multiplayer]",
                 )],
             ),
         ),

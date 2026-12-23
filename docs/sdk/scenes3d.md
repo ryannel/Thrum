@@ -5,6 +5,10 @@ the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at
 shows a `Model` in place of a sprite. A `Sound` on an entity is heard where the entity stands, from where the
 camera is: see [Hear a 3D scene](sound.md#hear-a-3d-scene).
 
+To start from something that plays, use `thrum new island --template 3d` or
+`thrum new cloister --template first-person`. [Put a 3D game together](first3d.md) makes a smaller one from
+nothing.
+
 Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
 `-z`. An angle turns to the left.
 
@@ -28,7 +32,8 @@ fn build(mut entities: Entities) {
 
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
-without it the entities stand over the sky. [Light a 3D scene](light3d.md) has the rest of the light.
+without it the entities stand over the sky. [Light a 3D scene](light3d.md) has the rest of the light. A 3D
+scene with no `scene.camera` is seen from `Camera3d::default()`, which stands still 8 m from the origin.
 
 What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
 drawn and solid at once.
@@ -145,14 +150,17 @@ fn yard(scene: &mut Scene) {
 }
 
 fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
-    let ahead = walk.look.direction_xz();
-    at.position += (ahead * walk.go.y + ahead.right() * walk.go.x) * (tick.dt() * 5);
+    at.position += walk.look.walk(walk.go) * (tick.dt() * 5);
 }
 ```
 
-An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
-is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
-neither does a box from `level.add_box`, which nobody sees.
+`look.walk(push)` is the level way that a push of the stick means to a player who looks that way.
+
+An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
+and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
+`level.add_box`, which is only solid.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top

@@ -329,9 +329,12 @@ pub(crate) struct ReloadImage {
 pub(crate) struct ReloadHandoff {
     pub(crate) image: ReloadImage,
     pub(crate) restart: Option<restart::Restart>,
-    /// The 3D level the old code makes when the running scene is entered, as an image.
+    /// The 3D level that the standing one was last brought up to, as an image.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     level: Option<Vec<u8>>,
+    /// Why there is none, when the old code's own level is refused in the world as it stands.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    level_refused: Option<String>,
 }
 
 /// One setting clamped to the nearest end of its newly declared slider range.
@@ -494,6 +497,7 @@ impl TestGame {
             image,
             restart,
             level: None,
+            level_refused: None,
         })
     }
 
@@ -501,44 +505,74 @@ impl TestGame {
     #[cfg(feature = "dev")]
     pub(crate) fn take_code_handoff(&mut self) -> Result<ReloadHandoff> {
         let mut handoff = self.take_reload_handoff()?;
-        handoff.level = self.entry_level().and_then(|level| {
-            let mut bytes = StateBytes::new(IMAGE_LIMIT);
-            bytes.record(|sink| level.write_image(&mut crate::data::DataWriter::new(sink)));
-            bytes.into_bytes()
-        });
+        let entry = self.authority.state.scene_entry;
+        let behind = self.level_behind.clone().filter(|(at, _)| *at == entry);
+        if let Some((_, level)) = behind {
+            handoff.level = Some(level);
+            return Ok(handoff);
+        }
+        match self.entry_level() {
+            Ok(level) => {
+                handoff.level = level.and_then(|level| {
+                    let mut bytes = StateBytes::new(IMAGE_LIMIT);
+                    bytes.record(|sink| level.write_image(&mut crate::data::DataWriter::new(sink)));
+                    bytes.into_bytes()
+                });
+            }
+            Err(error) if self.authority.state.level3d.recipe.used() => {
+                handoff.level_refused = Some(error.to_string());
+            }
+            Err(_) => {}
+        }
         Ok(handoff)
     }
 
     /// The 3D level this code makes when the running scene is entered in the world as it stands.
-    /// None when the scene has none, or its entry rules refuse this world.
+    /// None when the scene has none.
     #[cfg(feature = "dev")]
-    fn entry_level(&mut self) -> Option<crate::level3d::Recipe> {
+    fn entry_level(&mut self) -> Result<Option<crate::level3d::Recipe>> {
         if !self.authority.state.space3d {
-            return None;
+            return Ok(None);
         }
         let built = std::sync::Arc::default();
         let refused = self.edit(crate::runtime::Operation::Level(std::sync::Arc::clone(
             &built,
         )));
         debug_assert!(refused.is_err(), "building a level changes nothing");
-        let mut built = built.lock().expect("built level");
-        built.take()
+        let built = built.lock().expect("built level").take();
+        if built.is_none() {
+            refused?;
+        }
+        Ok(built)
     }
 
     /// Change the level that stands as far as the new code makes another one. What play has put in
-    /// or taken out stays so.
+    /// or taken out stays so. When the new level is refused, the next save is compared with
+    /// `before` again, as the one that stands is still that.
     #[cfg(feature = "dev")]
-    fn follow_level(&mut self, before: &[u8]) -> Result {
-        let limit = self.authority.program.level(self.authority.state.scene).1;
+    fn follow_level(&mut self, before: Vec<u8>) -> Result {
+        let followed = self.bring_level_up(&before);
+        if followed.is_err() {
+            self.level_behind = Some((self.authority.state.scene_entry, before));
+        }
+        followed
+    }
+
+    #[cfg(feature = "dev")]
+    fn bring_level_up(&mut self, before: &[u8]) -> Result {
         let before = thrum_core::profile::StateReader::new(before, IMAGE_LIMIT)
             .and_then(|mut reader| crate::level3d::Recipe::read_image(&mut reader, usize::MAX));
-        let (Ok(before), Some(after)) = (before, self.entry_level()) else {
+        let (Ok(before), Some(after)) = (before, self.entry_level()?) else {
             return Ok(());
         };
         let standing = &self.authority.state.level3d.recipe;
-        let Some(level) = standing.brought_up(&before, &after, limit) else {
+        let Some(level) = standing.brought_up(&before, &after) else {
             return Ok(());
         };
+        let limit = self.authority.program.level(self.authority.state.scene).1;
+        if level.piece_count() > limit {
+            return Err(crate::level3d::full(limit, "piece slots"));
+        }
         self.run(move |mut standing: crate::LevelMut3d<'_>| standing.become_level(level.clone()))?;
         self.initial_image = Some(self.world_image("code reload")?);
         if self.initial_digest.is_some() {
@@ -692,7 +726,7 @@ impl Game {
         #[cfg(feature = "dev")]
         let mut handoff = handoff;
         #[cfg(feature = "dev")]
-        let level = handoff.level.take();
+        let (level, refused) = (handoff.level.take(), handoff.level_refused.take());
         let mut game = self.start_with_entry(
             first,
             0,
@@ -708,11 +742,15 @@ impl Game {
             .take()
             .expect("reload entry records outcome");
         #[cfg(feature = "dev")]
-        if outcome.kept_world
-            && let Some(level) = level
-            && let Err(error) = game.follow_level(&level)
-        {
-            outcome.restart_warning = Some(format!("the level stands as it was: {error}"));
+        if outcome.kept_world {
+            let refused = level.map_or(refused, |level| {
+                game.follow_level(level)
+                    .err()
+                    .map(|error| error.to_string())
+            });
+            if let Some(refused) = refused {
+                outcome.restart_warning = Some(format!("the level stands as it was: {refused}"));
+            }
         }
         Ok((game, outcome))
     }
@@ -854,11 +892,79 @@ mod level_tests {
         );
         next.step()?;
 
+        // A save whose level is refused changes nothing and says so. The one that puts it right is
+        // compared with the level that stands.
+        let digest = next.digest();
+        let mut standing = next;
+        for (heights, code) in [(&[4, 2, 0, 6][..], "T0609"), (&[1; 300][..], "T0607")] {
+            let handoff = standing.take_code_handoff()?;
+            let (bad, outcome) = yard(Color::BLUE, heights).start_for_reload(handoff)?;
+            let said = outcome.restart_warning.unwrap_or_default();
+            assert!(outcome.kept_world && said.contains(code), "{said:?}");
+            assert_eq!(bad.digest(), digest);
+            standing = bad;
+        }
+        let handoff = standing.take_code_handoff()?;
+        let (mut next, outcome) = yard(Color::RED, &[5, 2, 3, 6]).start_for_reload(handoff)?;
+        assert!(outcome.restart_warning.is_none());
+        assert_eq!(height(&next, 0, 0), Some(num(5.0)));
+        assert_eq!(height(&next, 4, 0), Some(Num::ZERO));
+
         // The next save starts from the level that stands now.
         let handoff = next.take_code_handoff()?;
         let (last, _) = yard(Color::RED, &[4, 2]).start_for_reload(handoff)?;
         assert_eq!(height(&last, 8, 0), Some(Num::ZERO));
         assert_eq!(height(&last, 0, 8), Some(num(9.0)));
+        Ok(())
+    }
+
+    #[test]
+    fn a_piece_changes_after_others_were_put_in_before_it() -> Result {
+        /// Balls up in the air, and then two posts.
+        fn posts(color: Color, balls: i32) -> Game {
+            Game::new("Yard").scene(move |scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.on_enter(move |mut level: LevelMut3d<'_>| {
+                    for x in 0..balls {
+                        level.place(Model::sphere(1), vec3(x, 9, 0));
+                    }
+                    for x in 0..2 {
+                        level.add(
+                            Model::cuboid(1, 2, 1).material(color),
+                            vec3(x * 4, 0, 0),
+                            SOLID,
+                        );
+                    }
+                });
+            })
+        }
+        let mut game = posts(Color::WHITE, 0).test()?;
+        for (color, balls) in [(Color::WHITE, 5), (Color::RED, 0), (Color::RED, 1)] {
+            let handoff = game.take_code_handoff()?;
+            game = posts(color, balls).start_for_reload(handoff)?.0;
+            let solids = |game: &crate::TestGame| {
+                let recipe = &game.authority.state.level3d.recipe;
+                let drawn = recipe.drawn().map(|(_, drawn)| format!("{drawn:?}"));
+                let mut drawn: Vec<_> = drawn.collect();
+                drawn.sort();
+                drawn
+            };
+            assert_eq!(solids(&game), solids(&posts(color, balls).test()?));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_saved_level_leaves_one_that_a_rule_has_loaded_alone() -> Result {
+        let mut game = yard(Color::WHITE, &[1, 2]).test()?;
+        game.run(|mut level: LevelMut3d<'_>| {
+            level.clear();
+            level.add(Model::cuboid(1, 9, 1).standing(), vec3(0, 0, 8), SOLID);
+        })?;
+        let digest = game.digest();
+        let handoff = game.take_code_handoff()?;
+        let (next, _) = yard(Color::WHITE, &[1, 2, 3]).start_for_reload(handoff)?;
+        assert_eq!(next.digest(), digest);
         Ok(())
     }
 }

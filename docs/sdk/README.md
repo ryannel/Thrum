@@ -8,7 +8,7 @@ SDK item, an error code or a command, and `thrum docs --full` prints every
 chapter with the SDK reference.
 
 1. [Install Thrum](install.md): Install the `thrum` command with Cargo and read this book from it.
-2. [Make a game from a template](new.md): Make a game folder from one of four templates and learn its layout.
+2. [Make a game from a template](new.md): Make a game folder from one of six templates and learn its layout.
 3. [Pin the SDK in your game](manifest.md): The game's Cargo manifest, the SDK's features and how a game names one revision of the SDK.
 4. [Add your first sprite](sprites.md): Cook a sprite sheet and draw sprites in a scene.
 5. [Write your first rule](rules.md): Components, resources, scenes, phases and the rules that change the world each tick.
@@ -19,19 +19,20 @@ chapter with the SDK reference.
 10. [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 11. [Show models from files](models.md): glTF models with their materials and clips, by checked names.
 12. [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
-13. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
-14. [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
-15. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
-16. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
-17. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
-18. [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
-19. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
-20. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
-21. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
-22. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
-23. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-24. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
-25. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
-26. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
-27. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
-28. [When something goes wrong](errors.md): What each refusal and error code means and what to do.
+13. [Put a 3D game together](first3d.md): A small whole 3D game: a level, a walk, a camera, light and a test.
+14. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
+15. [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
+16. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
+17. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
+18. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
+19. [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
+20. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
+21. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
+22. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
+23. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
+24. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
+25. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+26. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
+27. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
+28. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+29. [When something goes wrong](errors.md): What each refusal and error code means and what to do.

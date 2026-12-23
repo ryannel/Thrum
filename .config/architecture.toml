@@ -201,6 +201,10 @@ rule_package = true
 rules_module = true
 allowed_workspace_dependencies = ["thrum-engine"]
 
+[packages.thrum-templates]
+manifest = "tools/thrum-cli/templates/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
 [packages.crowd-sdk]
 manifest = "examples/crowd-sdk/Cargo.toml"
 rule_package = true

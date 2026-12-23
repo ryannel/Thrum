@@ -90,12 +90,16 @@ impl super::TestScreen<'_> {
         let model = self.0.get::<Model>(entity).ok()?;
         let at = self.0.get::<Transform3d>(entity).ok()?;
         let looks = self.0.screen.looks.borrow();
-        let tick = self.0.runtime.latest()?.id().tick;
+        let page = self.0.runtime.latest()?;
         let alpha = self.0.screen.drawn_alpha.unwrap_or(1.0);
         let played = self
             .0
-            .played_pose(tick, &looks.models, entity, &model, alpha);
-        Some(looks.models.look(entity, model, at, played))
+            .played_pose(page.id().tick, &looks.models, entity, &model, alpha);
+        let mut look = looks.models.look(entity, model, at, played);
+        if let Some(shown) = self.0.shown_model(&page, &looks.models, entity, alpha) {
+            look.scale = shown.scale;
+        }
+        Some(look)
     }
 
     /// Read where an entity's model was drawn in the last picture, after prediction and anything
