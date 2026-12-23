@@ -121,10 +121,9 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         std::env::home_dir()
             .map(|home| home.join("Library/Application Support/Thrum").join(package))
     });
-    let bindings = folder.as_ref().map(|folder| folder.join("bindings.json"));
-    let settings = folder.as_ref().map(|folder| folder.join("settings.json"));
+    let choices = folder.clone();
     game.description.save_setup.backend =
-        folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
+        folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     #[cfg(feature = "multiplayer")]
     if options.table.is_some() {
         game.require_multiplayer()?;
@@ -185,11 +184,8 @@ fn launch_with_options(mut game: Game, mut options: LaunchOptions) -> Result {
         }
     }
     assets.verify(&game)?;
-    if let Some(path) = bindings {
-        game.use_bindings_file(path);
-    }
-    if let Some(path) = settings {
-        game.use_settings_file(path)?;
+    if let Some(folder) = choices {
+        game.use_choices_in(&folder)?;
     }
     if let Some(path) = options.record.take() {
         game.record_to_file(&path)?;

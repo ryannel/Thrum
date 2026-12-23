@@ -1340,7 +1340,7 @@ fn whole_resource_replacement_preserves_scene_substeps() {
 
 #[derive(Actions)]
 struct EditCtrl {
-    #[bind(Keys::SPACE)]
+    #[bind(Key::Space)]
     trigger: Button,
 }
 

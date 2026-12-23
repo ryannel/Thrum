@@ -55,7 +55,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
         },
     );
     let validate = validate.map_or_else(|| quote!(Ok(())), |f| quote!(#f(self)));
-    let (data, layout, write, read, check, columns, kept) = codec(input)?;
+    let (data, [layout, former], write, read, check, columns, kept) = codec(input)?;
     Ok(quote! {
         #data
         const _: () = { #previous };
@@ -63,6 +63,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
             const VERSION: u32 = #version;
             const MAX_BYTES: usize = #max;
             const LAYOUT: u128 = #layout;
+            const FORMER_LAYOUT: u128 = #former;
             fn __validate(&self) -> ::thrum::Result { #validate }
 
             fn __decode(
@@ -89,7 +90,7 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<TokenStream> {
 
 type Codec = (
     TokenStream,
-    TokenStream,
+    [TokenStream; 2],
     TokenStream,
     TokenStream,
     TokenStream,
@@ -99,12 +100,16 @@ type Codec = (
 
 fn codec(input: &DeriveInput) -> syn::Result<Codec> {
     let name = &input.ident;
+    // The slot names what is saved, not the type that saves it, so that type can be renamed and moved.
+    let shape = super::saved_shape(input)?;
+    let types = super::saved_types(input);
     if let syn::Data::Struct(value) = &input.data
         && value.fields.iter().any(|field| is_kept(&field.ty))
     {
         let fields = &value.fields;
         let members = super::members(fields);
         let mut schemas = Vec::new();
+        let mut former = Vec::new();
         let mut write = TokenStream::new();
         let mut read = Vec::new();
         let mut check = TokenStream::new();
@@ -114,13 +119,15 @@ fn codec(input: &DeriveInput) -> syn::Result<Codec> {
             let ty = &field.ty;
             if is_kept(ty) {
                 schemas.push(quote!(<#ty>::__LAYOUT));
+                former.push(quote!(<#ty>::__FORMER_LAYOUT));
                 write.extend(quote!(self.#member.__write(stringify!(#member), writer)?;));
                 read.push(quote!(<#ty>::__read(stringify!(#member), reader)?));
                 check.extend(quote!(self.#member.__check(stringify!(#member), check)?;));
                 columns.extend(quote!(<#ty>::__columns(columns);));
                 kept.extend(quote!(self.#member.__prepare(stringify!(#member), out)?;));
             } else {
-                schemas.push(quote!(<#ty as ::thrum::Data>::SCHEMA_ID));
+                schemas.push(quote!(<#ty as ::thrum::Data>::SAVED_ID));
+                former.push(quote!(<#ty as ::thrum::Data>::SCHEMA_ID));
                 write.extend(quote!(::thrum::Data::write(&self.#member, writer);));
                 read.push(
                     quote!(::thrum::__derive::read_save_data::<#ty>(reader, stringify!(#member))?),
@@ -132,7 +139,10 @@ fn codec(input: &DeriveInput) -> syn::Result<Codec> {
         let (traits, _) = super::value_traits(name, &input.generics, &[(quote!(Self), fields)]);
         Ok((
             traits,
-            quote!(::thrum::__derive::schema_id(concat!(module_path!(), "::", stringify!(#name), stringify!(#fields)), &[#(#schemas),*])),
+            [
+                quote!(::thrum::__derive::schema_id(#shape, &[#(#schemas),*])),
+                quote!(::thrum::__derive::schema_id(concat!(module_path!(), "::", stringify!(#name), stringify!(#fields)), &[#(#former),*])),
+            ],
             quote!({ #write Ok(()) }),
             quote!(Ok(#decoded)),
             quote!({ #check Ok(()) }),
@@ -142,7 +152,10 @@ fn codec(input: &DeriveInput) -> syn::Result<Codec> {
     } else {
         Ok((
             super::expand_data(input, Some("Resource"))?,
-            quote!(<Self as ::thrum::Data>::SCHEMA_ID),
+            [
+                quote!(::thrum::__derive::schema_id(#shape, &[#(<#types as ::thrum::Data>::SAVED_ID),*])),
+                quote!(<Self as ::thrum::Data>::SCHEMA_ID),
+            ],
             quote!({
                 ::thrum::Data::write(self, writer);
                 Ok(())

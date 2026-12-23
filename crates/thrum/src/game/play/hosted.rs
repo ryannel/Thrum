@@ -2026,7 +2026,7 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     }
 
     fn extract_sprites(&self, sink: &mut SpriteSink<'_>, page: &Arc<PublicationPage>) {
-        let game = self.game.borrow_mut();
+        let mut game = self.game.borrow_mut();
         if let Some(shader) = game.views[game.authority.state.scene].shader {
             sink.shader(
                 self.assets
@@ -2035,9 +2035,9 @@ impl SceneSource<Arc<PublicationPage>> for Source {
                     .ok(),
             );
         }
-        self.retained
-            .borrow_mut()
-            .extract(sink, page, &game, &self.assets);
+        let mut retained = self.retained.borrow_mut();
+        retained.extract(sink, page, &game, &self.assets);
+        game.storage.notices.extend(retained.take_tile_notice());
     }
 
     fn sprite_view(

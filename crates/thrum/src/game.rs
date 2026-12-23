@@ -819,7 +819,7 @@ impl Game {
             local_settings,
             shared_settings,
             settings_storage: crate::settings::Storage::default(),
-            bindings_store: bindings::Store::default(),
+            bindings_store: crate::save::file::KeptFile::default(),
             #[cfg(feature = "multiplayer")]
             multiplayer,
             #[cfg(feature = "multiplayer")]
@@ -1142,6 +1142,10 @@ impl TestSetup {
     /// The description or its initial scene is invalid.
     pub fn start(self) -> Result<TestGame> {
         let first = (self.game.first)();
+        #[cfg_attr(
+            target_arch = "wasm32",
+            expect(unused_mut, reason = "only a native test has a settings file")
+        )]
         let mut game = self.game.start(first, self.seed, self.history_ticks)?;
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dir) = self.effects_dir {
@@ -1150,8 +1154,15 @@ impl TestSetup {
         }
         if let Some(path) = self.settings_path {
             // A player's bindings and look settings are kept beside the machine's settings.
-            game.use_bindings_file(path.with_extension("bindings.json"));
-            game.use_settings_file(path)?;
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                use crate::save::file::KeptFile;
+                let bindings = path.with_extension("bindings.json");
+                game.use_bindings(KeptFile::at(bindings).in_a_test());
+                game.use_settings(KeptFile::at(path).in_a_test())?;
+            }
+            #[cfg(target_arch = "wasm32")]
+            drop(path);
         }
         Ok(game)
     }
@@ -1211,7 +1222,7 @@ pub struct TestGame {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     settings_storage: crate::settings::Storage,
-    bindings_store: bindings::Store,
+    bindings_store: crate::save::file::KeptFile,
     #[cfg(feature = "multiplayer")]
     multiplayer: Option<Multiplayer>,
     #[cfg(feature = "multiplayer")]
@@ -1526,8 +1537,9 @@ impl TestGame {
             self.runtime.tick(),
             self.history.oldest_tick(),
         );
+        self.report_notices();
         if let Some(input) = recorded {
-            self.record_commit(input)?;
+            self.record_commit(input);
         }
         Ok(())
     }
@@ -1584,6 +1596,12 @@ impl TestGame {
     /// ```
     pub fn add_bot(&mut self) -> Result<crate::Player> {
         self.reserve_player(true)
+    }
+
+    /// The compiled rules, for a test of what an image of their world may hold.
+    #[cfg(test)]
+    pub(crate) const fn program(&self) -> &Program {
+        &self.authority.program
     }
 
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {

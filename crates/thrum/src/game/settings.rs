@@ -4,8 +4,12 @@ use super::{TestGame, TestScreen};
 use crate::{
     Result,
     runtime::ValueRef,
+    save::file::KeptFile,
     settings::{self, Owner, Panel, SettingValue},
 };
+
+#[cfg(test)]
+mod tests;
 
 impl TestGame {
     #[cfg(all(
@@ -81,29 +85,39 @@ impl TestGame {
         self.persist_settings()
     }
 
-    pub(crate) fn use_settings_file(&mut self, path: std::path::PathBuf) -> Result {
-        self.settings_storage.path = Some(path);
+    /// Keep this screen's local settings in a file, and take up what it holds.
+    pub(crate) fn use_settings(&mut self, file: KeptFile) -> Result {
+        self.settings_storage.file = file;
         self.restore_settings()
     }
 
-    /// Keep this screen's local settings with the browser's saves, and read what they hold.
-    #[cfg(all(feature = "play", target_arch = "wasm32"))]
-    pub(crate) fn use_settings_browser(
-        &mut self,
-        browser: crate::save::browser::Browser,
-    ) -> Result {
-        self.settings_storage.browser = Some(browser);
-        self.restore_settings()
-    }
-
+    /// What cannot be read leaves its setting at the game's default, and never stops the game.
     fn restore_settings(&mut self) -> Result {
         let panel = self.settings_panel(false)?;
-        for (key, value) in self.settings_storage.read()? {
-            let Some(Owner::Local(setting)) = panel.owner(&key) else {
-                continue;
-            };
-            let (_, field) = settings::split(&key)?;
-            setting.restore(&mut self.screen, field, &panel, &key, value)?;
+        let mut unread = Vec::new();
+        match self.settings_storage.read() {
+            Ok(stored) => {
+                for (key, value) in stored {
+                    let Some(Owner::Local(setting)) = panel.owner(&key) else {
+                        self.settings_storage.carried.insert(key, value);
+                        continue;
+                    };
+                    let (_, field) = settings::split(&key)?;
+                    if let Err(error) =
+                        setting.restore(&mut self.screen, field, &panel, &key, value)
+                    {
+                        unread.push(error.to_string());
+                    }
+                }
+            }
+            Err(error) => unread.push(error.to_string()),
+        }
+        if !unread.is_empty() {
+            let kept = self.settings_storage.file.keep_aside();
+            self.storage.notices.push(format!(
+                "T0315: settings: this game cannot read what is kept, so it uses its defaults there: {}. What was kept is now in {kept}.",
+                unread.join("; ")
+            ));
         }
         self.persist_settings()
     }
@@ -117,6 +131,11 @@ impl TestGame {
             self.settings_storage.sync(&panel)?;
             self.settings_storage
                 .checkpoint(&self.local_settings, &self.screen);
+        }
+        if let Some(why) = self.settings_storage.file.failure() {
+            self.storage
+                .notices
+                .push(format!("T0316: settings could not be kept: {why}."));
         }
         Ok(())
     }

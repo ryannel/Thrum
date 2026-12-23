@@ -1,4 +1,5 @@
-//! The looks an action map declares: the limits of an `Aim`, and the devices that turn each look.
+//! The looks an action map declares: the limits of an `Aim`, the devices that turn each look, and whether each source
+//! fills the kind of action it is bound to.
 //! A mistake is refused where the map is compiled, by a check that knows each field's real type.
 
 use proc_macro2::{Ident, TokenStream as Tokens};
@@ -101,7 +102,7 @@ impl<'a> Looks<'a> {
         }
     }
 
-    pub(super) fn field(&mut self, field: &'a Field, bindings: &[&syn::Expr]) {
+    pub(super) fn field(&mut self, field: &'a Field, bindings: &[&syn::Expr], sources: &[String]) {
         let map = self.map;
         let name = field.ident.as_ref().expect("named field");
         let ty = &field.ty;
@@ -123,9 +124,18 @@ impl<'a> Looks<'a> {
                 ),
             );
         }
-        for binding in bindings {
-            let source = binding.to_token_stream().to_string().replace(' ', "");
-            let device = device(&source);
+        for (binding, source) in bindings.iter().zip(sources) {
+            let (kinds, filled) = crate::bindings::fills(source);
+            if kinds != 0 {
+                self.check(
+                    binding.span(),
+                    &quote!(#this_aims || <#ty as ::thrum::__derive::BoundField>::KIND & #kinds != 0),
+                    &format!(
+                        "T0244: {source} fills {filled}, and {map}::{name} is another kind of action, so it would never move. Make the field {filled}, or bind a source of its own kind."
+                    ),
+                );
+            }
+            let device = device(source);
             let whole = device.is_some_and(|(_, whole)| whole);
             if !whole {
                 self.check(

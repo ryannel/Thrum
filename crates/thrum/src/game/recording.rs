@@ -20,6 +20,9 @@ pub(super) mod live;
 ))]
 pub(super) mod trace;
 
+#[cfg(all(test, feature = "play", target_os = "macos"))]
+mod tests;
+
 const FORMAT: u32 = 1;
 const STREAM: &[u8] = b"THRUM RUN 1\n";
 
@@ -102,6 +105,9 @@ struct RecordedRun {
     ended_at_reload: bool,
     initial_digest: u64,
     ticks: Vec<Committed>,
+    /// Whether the file ended part way through a tick, which is left out.
+    #[serde(skip)]
+    cut_off: bool,
 }
 
 impl RecordedRun {
@@ -139,14 +145,15 @@ impl Portable {
     fn new(value: &dyn Value) -> Result<Self> {
         Ok(Self {
             name: value.name().into(),
-            schema: value.schema(),
+            schema: value.saved(),
             bytes: restart::encode(value)
                 .ok_or_else(|| Error::invalid(value.name(), "value exceeds recording limit"))?,
         })
     }
 
     fn check(&self, value: ValueRef) -> Result<ValueRef> {
-        if self.schema != value.schema() {
+        // Recordings once named the whole declaration, comments and all.
+        if ![value.saved(), value.schema()].contains(&self.schema) {
             return Err(Error::invalid(&self.name, "recorded input layout changed"));
         }
         Ok(value)
@@ -479,18 +486,23 @@ impl Recording {
         }
         let decode_error = |why: serde_json::Error| Error::invalid("recording", why.to_string());
         let run = if let Some(stream) = bytes.strip_prefix(STREAM) {
-            let lines = stream.strip_suffix(b"\n").ok_or_else(|| {
-                Error::invalid("recording", "recording ends in an incomplete commit")
-            })?;
-            let mut lines = lines.split(|&byte| byte == b'\n');
+            let mut lines = stream
+                .strip_suffix(b"\n")
+                .unwrap_or(stream)
+                .split(|&byte| byte == b'\n')
+                .peekable();
             let mut run: RecordedRun =
                 serde_json::from_slice(lines.next().unwrap_or_default()).map_err(decode_error)?;
             if !run.ticks.is_empty() {
                 return Err(Error::invalid("recording", "stream header contains ticks"));
             }
-            for line in lines {
-                run.ticks
-                    .push(serde_json::from_slice(line).map_err(decode_error)?);
+            while let Some(line) = lines.next() {
+                match serde_json::from_slice(line) {
+                    Ok(tick) => run.ticks.push(tick),
+                    // A game that stopped while it wrote leaves its last line short. Every tick before it stands.
+                    Err(_) if lines.peek().is_none() => run.cut_off = true,
+                    Err(why) => return Err(decode_error(why)),
+                }
             }
             run
         } else {
@@ -531,6 +543,16 @@ impl Recording {
     pub fn digests(&self) -> impl Iterator<Item = (u64, u64)> + '_ {
         std::iter::once((self.0.initial_tick(), self.0.initial_digest))
             .chain(self.0.ticks.iter().map(|entry| (entry.tick, entry.digest)))
+    }
+
+    /// Whether the file ended part way through a tick, as when the game that made it was stopped. The
+    /// recording holds every tick before that one.
+    ///
+    /// ```
+    /// fn whole(run: &thrum::Recording) -> bool { !run.cut_off() }
+    /// ```
+    pub const fn cut_off(&self) -> bool {
+        self.0.cut_off
     }
 
     /// Whether this recording ended because of a live code reload.
@@ -666,6 +688,7 @@ impl TestGame {
             ended_at_reload: false,
             initial_digest: digest,
             ticks: Vec::new(),
+            cut_off: false,
         }));
         Ok(())
     }
@@ -691,6 +714,7 @@ impl TestGame {
             ended_at_reload: false,
             initial_digest: digest,
             ticks: Vec::new(),
+            cut_off: false,
         };
         self.screen_events.clear();
         self.recording = Some(Recording(restarted));
@@ -742,14 +766,8 @@ impl TestGame {
         Ok(())
     }
 
-    #[cfg_attr(
-        not(all(feature = "play", target_os = "macos")),
-        expect(
-            clippy::unnecessary_wraps,
-            reason = "a native recorded file can fail to write"
-        )
-    )]
-    pub(super) fn record_commit(&mut self, input: Input) -> Result {
+    /// Add a committed tick. A file that cannot take it ends there, and play goes on.
+    pub(super) fn record_commit(&mut self, input: Input) {
         let entry = Committed {
             screen_events: std::mem::take(&mut self.screen_events),
             tick: self.runtime.tick(),
@@ -758,13 +776,23 @@ impl TestGame {
         };
         #[cfg(all(feature = "play", target_os = "macos"))]
         if let Some(stream) = &mut self.recorded_file {
-            stream.append(&entry)?;
             #[cfg(feature = "dev")]
-            if self.trace_live.is_none() {
-                return Ok(());
-            }
+            let retained = self.trace_live.is_some();
             #[cfg(not(feature = "dev"))]
-            return Ok(());
+            let retained = false;
+            if let Err(error) = stream.append(&entry) {
+                self.recorded_file = None;
+                if !retained {
+                    self.recording = None;
+                }
+                self.storage.notices.push(format!(
+                    "T0905: the recording ends before tick {}, and play goes on: {error}",
+                    entry.tick
+                ));
+            }
+            if !retained {
+                return;
+            }
         }
         #[cfg(feature = "dev")]
         let observations = entry.screen_events.len();
@@ -773,7 +801,6 @@ impl TestGame {
         }
         #[cfg(feature = "dev")]
         self.rotate_history(observations);
-        Ok(())
     }
 }
 
@@ -824,6 +851,11 @@ impl Game {
             last,
             remaining: run.ticks.into_iter().peekable(),
         });
+        if run.cut_off {
+            game.storage.notices.push(format!(
+                "T0904: the recording was cut off part way through a tick, so it plays up to tick {last}"
+            ));
+        }
         Ok(game)
     }
 

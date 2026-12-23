@@ -102,7 +102,8 @@ impl Settings {
         u64::from(self.repeats) * 2 + u64::from(self.behind)
     }
 
-    fn valid(self) -> bool {
+    /// Whether a host accepts these settings.
+    pub fn valid(self) -> bool {
         (1_000..=100_000).contains(&self.tick_us)
             && (1..=600).contains(&self.digest_interval)
             && (5..=600).contains(&self.staging)

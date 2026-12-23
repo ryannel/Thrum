@@ -198,6 +198,11 @@ Notice that the title scene `accepts` the play scene: a screen may only start th
 scene accepts. If an entry rule refuses the save, the game stays where it was and the slot's status
 reads `Failed`.
 
+A save is written while play goes on, on the Mac, on iPhone and in Chrome, so its status reads
+`Writing` for a moment. If the same slot is saved again meanwhile, the last save wins. A game that stops
+part way through leaves the old save or the new one, never half of either, and quitting waits for the
+write.
+
 ## Keep the things in a level
 
 A save can keep every spawned copy of some prefabs, such as the coins left in a level. Give the save a
@@ -333,7 +338,26 @@ impl Best {
 ```
 
 Keep save types and their conversions in the rules module, so every later build carries the whole
-chain. A slot written by a newer build reads as `Loaded::Newer` and is left alone.
+chain.
+
+A save is known by the names and types of its fields, in order. Raise the version when you add, remove,
+rename, reorder or retype one, in the save or in a `Data` type inside it. You can edit a comment, an
+attribute or a field's visibility, and rename or move the save type itself, and old slots still open. A
+`Data` type inside it can move, but keeps its name.
+
+Slots written by a Thrum older than this rule carry an identity that covered comments too. They still
+open while the save type reads as it did when they were written, and the game writes a progress slot again
+the new way when it opens it. So open an old game's saves once with the new Thrum before you edit its save
+types.
+
+## A slot the game can't read
+
+A slot can be damaged, written by a newer build, or laid out in a way this build doesn't know. The game
+starts without it, as it would from an empty slot, and never writes over it. When it next saves that slot,
+the old contents move to a name beside it: `best.save` becomes `best.unreadable.save`, or
+`best.unreadable-2.save` if that is taken. The game prints one `T0314` line for the slot with the reason
+and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
+give the file its first name back.
 
 ## Test a save
 
@@ -394,8 +418,13 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. Chrome keeps the slots in the page's storage for that address. A test
-keeps them in memory and writes nothing.
+an empty one for a fresh start. An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
+the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
+
+The player's settings and changed controls are kept beside the slots, in `settings.json` and
+`bindings.json`, and written the same way. If one can't be read, the game opens on its defaults, prints
+`T0315`, and keeps the old file as `settings.unreadable.json` or `bindings.unreadable.json`. A stored
+setting outside today's range moves to the nearest value in it.
 
 ## Record a run and replay it
 
@@ -415,6 +444,10 @@ Chrome can't record, and a replay can't be combined with `--scene` or `--record`
 recording started. A replay reads the recording's starting slots and never writes to the live ones.
 To start watching later in a long replay on the Mac, add `--replay-start <tick>` after the replay:
 `thrum run --replay roof.run --replay-start 1800` jumps to committed tick 1800.
+
+A recording is written tick by tick, so one from a game that was stopped still opens: it plays up to the last
+whole tick, prints `T0904`, and `Recording::cut_off` says so. If the disk fills while a game records, the
+recording ends there with `T0905` and play goes on. A recording made by an older Thrum opens as before.
 
 In a test, `Game::play_recording` replays a file and returns the `TestGame` at its last tick. Under
 the rules that recorded it, it checks the digest at every tick and refuses at the first difference.

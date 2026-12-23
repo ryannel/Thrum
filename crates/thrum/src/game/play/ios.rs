@@ -329,8 +329,8 @@ pub(super) fn launch(mut game: Game) -> Result {
     }
     let package = module.package();
     let folder = std::env::home_dir().map(|home| home.join("Documents/Thrum").join(package));
-    let settings = folder.as_ref().map(|folder| folder.join("settings.json"));
-    let backend = folder.map_or(crate::save::Backend::Memory, crate::save::Backend::Native);
+    let choices = folder.clone();
+    let backend = folder.map_or(crate::save::Backend::Memory, crate::save::Backend::native);
     game.description.save_setup.backend = backend;
 
     let mut reload_warning: Option<String> = None;
@@ -367,8 +367,8 @@ pub(super) fn launch(mut game: Game) -> Result {
         game.test()?
     };
     assets.verify(&game)?;
-    if let Some(path) = settings {
-        game.use_settings_file(path)?;
+    if let Some(folder) = choices {
+        game.use_choices_in(&folder)?;
     }
     game.screen.input.touch.visible = true;
     // The lobby joins by what the app was opened with, as it does a pasted invite.

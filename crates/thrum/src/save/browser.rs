@@ -4,11 +4,11 @@ use std::{
 };
 
 use js_sys::{Array, Promise, Uint8Array};
-use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
+use wasm_bindgen::{JsCast as _, JsValue, prelude::wasm_bindgen};
 use wasm_bindgen_futures::{JsFuture, spawn_local};
 
 use super::{Slot, SlotBytes};
-use crate::{Error, Result};
+use crate::Error;
 
 // The database is scoped to the page's origin and the game's package name.
 // A write completes only when its transaction commits, not when put succeeds.
@@ -32,11 +32,9 @@ export async function readSlots(name) {
             cursor.onsuccess = () => {
                 const row = cursor.result;
                 if (row) {
-                    if (typeof row.key !== 'string' || !(row.value instanceof Uint8Array)) {
-                        tx.abort();
-                        return;
-                    }
-                    rows.push([row.key, row.value]);
+                    // A value that holds no bytes is a slot the game cannot read, like any other.
+                    if (typeof row.key === 'string')
+                        rows.push([row.key, row.value instanceof Uint8Array ? row.value : null]);
                     row.continue();
                 }
             };
@@ -45,13 +43,22 @@ export async function readSlots(name) {
         });
     } finally { db.close(); }
 }
-export async function writeSlot(name, slot, bytes) {
+export async function writeSlot(name, slot, bytes, aside) {
     const db = await open(name);
     try {
         await new Promise((ok, fail) => {
             const tx = db.transaction('slots', 'readwrite');
-            if (bytes === null) tx.objectStore('slots').delete(slot);
-            else tx.objectStore('slots').put(bytes, slot);
+            const slots = tx.objectStore('slots');
+            const write = () => bytes === null ? slots.delete(slot) : slots.put(bytes, slot);
+            if (aside === undefined) write();
+            else {
+                // The old value takes its other name in the transaction that replaces it.
+                const old = slots.get(slot);
+                old.onsuccess = () => {
+                    if (old.result !== undefined) slots.put(old.result, aside);
+                    write();
+                };
+            }
             tx.oncomplete = ok;
             tx.onabort = tx.onerror = () => fail(tx.error || new Error('slot write aborted'));
         });
@@ -62,7 +69,14 @@ extern "C" {
     #[wasm_bindgen(js_name = readSlots)]
     fn read_slots(game: &str) -> Promise;
     #[wasm_bindgen(js_name = writeSlot)]
-    fn write_slot(game: &str, slot: &str, bytes: JsValue) -> Promise;
+    fn write_slot(game: &str, slot: &str, bytes: JsValue, aside: Option<String>) -> Promise;
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// Write a warning to the page's console.
+    #[wasm_bindgen(js_namespace = console)]
+    pub(crate) fn warn(message: &str);
 }
 
 #[derive(Clone)]
@@ -73,14 +87,17 @@ pub(crate) struct Browser {
 
 #[derive(Default)]
 struct State {
-    slots: BTreeMap<String, SlotBytes>,
+    /// Every value of the store, `None` for one that no game could have written.
+    slots: BTreeMap<String, Option<SlotBytes>>,
+    /// Slots whose value takes another name when they are next written, and which.
+    aside: BTreeMap<String, String>,
     waiting: BTreeMap<String, Option<SlotBytes>>,
-    completed: Vec<(String, Result)>,
+    completed: Vec<(String, Result<(), String>)>,
     writing: bool,
 }
 
 impl Browser {
-    pub(crate) async fn open(game: String) -> Result<Self> {
+    pub(crate) async fn open(game: String) -> crate::Result<Self> {
         let values = JsFuture::from(read_slots(&game))
             .await
             .map_err(|value| error(&value))?;
@@ -91,10 +108,13 @@ impl Browser {
                 .get(0)
                 .as_string()
                 .ok_or_else(|| Error::invalid("save storage", "invalid slot name"))?;
-            let bytes = Uint8Array::new(&pair.get(1));
-            if bytes.length() as usize <= super::MAX_PAYLOAD + super::HEADER_BYTES {
-                state.slots.insert(name, SlotBytes(bytes.to_vec()));
-            }
+            let bytes = pair
+                .get(1)
+                .dyn_into::<Uint8Array>()
+                .ok()
+                .filter(|bytes| bytes.length() as usize <= super::MAX_PAYLOAD + super::HEADER_BYTES)
+                .map(|bytes| SlotBytes(bytes.to_vec()));
+            state.slots.insert(name, bytes);
         }
         Ok(Self {
             game,
@@ -102,17 +122,44 @@ impl Browser {
         })
     }
 
-    pub(crate) fn read(&self, slot: Slot) -> Option<SlotBytes> {
-        self.state
+    pub(crate) fn read(&self, slot: Slot) -> crate::Result<Option<SlotBytes>> {
+        match self
+            .state
             .lock()
             .expect("browser slots")
             .slots
             .get(slot.name())
-            .cloned()
+        {
+            None => Ok(None),
+            Some(Some(bytes)) => Ok(Some(bytes.clone())),
+            Some(None) => Err(Error::invalid(
+                slot.name(),
+                "the stored value is no save, or is larger than the save limit",
+            )),
+        }
+    }
+
+    /// Keep the slot's value under another name when it is next written, and say which.
+    pub(crate) fn keep_aside(&self, slot: Slot) -> String {
+        let mut state = self.state.lock().expect("browser slots");
+        if let Some(kept) = state.aside.get(slot.name()) {
+            return kept.clone();
+        }
+        let base = format!("{}.unreadable", slot.name());
+        let kept = std::iter::once(base.clone())
+            .chain((2..=u32::MAX).map(|count| format!("{base}-{count}")))
+            .find(|name| !state.slots.contains_key(name))
+            .expect("an unused slot name");
+        state.aside.insert(slot.name().to_owned(), kept.clone());
+        kept
     }
 
     pub(crate) fn enqueue(&self, slot: Slot, bytes: Option<SlotBytes>) {
         let mut state = self.state.lock().expect("browser slots");
+        // What became of the bytes before these no longer matters.
+        state
+            .completed
+            .retain(|(written, _)| written != slot.name());
         state.waiting.insert(slot.name().into(), bytes);
         if state.writing {
             return;
@@ -123,7 +170,7 @@ impl Browser {
         spawn_local(async move { browser.drain().await });
     }
 
-    pub(crate) fn completed(&self) -> Vec<(String, Result)> {
+    pub(crate) fn completed(&self) -> Vec<(String, Result<(), String>)> {
         std::mem::take(&mut self.state.lock().expect("browser slots").completed)
     }
 
@@ -135,26 +182,33 @@ impl Browser {
                     state.writing = false;
                     return;
                 };
-                next
+                let aside = state.aside.get(&next.0).cloned();
+                (next, aside)
             };
-            let (slot, bytes) = next;
+            let ((slot, bytes), aside) = next;
             let data = bytes.as_ref().map_or(JsValue::NULL, |bytes| {
                 Uint8Array::from(bytes.0.as_slice()).into()
             });
-            let result = JsFuture::from(write_slot(&self.game, &slot, data))
+            let result = JsFuture::from(write_slot(&self.game, &slot, data, aside.clone()))
                 .await
                 .map_err(|value| error(&value));
             let mut state = self.state.lock().expect("browser slots");
             let later = state.waiting.contains_key(&slot);
             if result.is_ok() {
+                if let Some(aside) = aside {
+                    state.aside.remove(&slot);
+                    let old = state.slots.remove(&slot);
+                    state.slots.insert(aside, old.flatten());
+                }
                 if let Some(bytes) = bytes {
-                    state.slots.insert(slot.clone(), bytes);
+                    state.slots.insert(slot.clone(), Some(bytes));
                 } else {
                     state.slots.remove(&slot);
                 }
             }
             if !later {
-                state.completed.push((slot, result.map(drop)));
+                let result = result.map(drop).map_err(|error| error.to_string());
+                state.completed.push((slot, result));
             }
         }
     }

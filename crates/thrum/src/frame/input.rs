@@ -59,7 +59,7 @@ macro_rules! keys {
         }
 
         impl Key {
-            const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
+            pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
             pub(crate) fn from_index(index: usize) -> Option<Self> {
@@ -962,6 +962,15 @@ pub trait ScreenActions: Default + Send + 'static {
 /// ```
 #[doc(hidden)]
 pub trait BoundField {
+    /// Which kind of action this is, as one bit: 1 a `Button`, 2 an `Axis`, 4 a `Stick`, 8 a `Heading`
+    /// and 16 an `Aim`. The compiler checks it against what each source of a map fills.
+    ///
+    /// ```
+    /// use thrum::__derive::BoundField;
+    /// assert_ne!(<thrum::Button as BoundField>::KIND, <thrum::Stick as BoundField>::KIND);
+    /// ```
+    const KIND: u8;
+
     /// Whether the action is a look that a device turns: a `Heading` or an `Aim`.
     ///
     /// ```
@@ -1015,6 +1024,8 @@ pub(crate) fn button_key(binding: &str) -> &str {
 }
 
 impl BoundField for Button {
+    const KIND: u8 = 1;
+
     #[cfg(feature = "dev")]
     fn restore_device(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
         // Device edges were counted during polling. Keep those and any linked
@@ -1071,6 +1082,8 @@ pub(crate) fn axis_keys(binding: &str) -> Option<[&'static str; 2]> {
 }
 
 impl BoundField for Axis {
+    const KIND: u8 = 2;
+
     fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
         let mut value = Num::ZERO;
         for binding in field.bindings {
@@ -1106,6 +1119,8 @@ pub(crate) fn stick_keys(binding: &str) -> Option<[&'static str; 4]> {
 }
 
 impl BoundField for Stick {
+    const KIND: u8 = 4;
+
     fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
         let mut value = crate::Vec2::ZERO;
         for binding in field.bindings {
@@ -1143,6 +1158,7 @@ impl Look for Heading {}
 impl Look for Aim {}
 
 impl BoundField for Aim {
+    const KIND: u8 = 16;
     const TURNS: bool = true;
     const AIMS: bool = true;
 
@@ -1158,6 +1174,7 @@ impl BoundField for Aim {
 }
 
 impl BoundField for Heading {
+    const KIND: u8 = 8;
     const TURNS: bool = true;
 
     fn as_aim(&self) -> Option<Aim> {

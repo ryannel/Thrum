@@ -7,6 +7,7 @@ use proc_macro2::{Ident, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
 
+mod bindings;
 mod looks;
 mod rules_dependency;
 mod rules_sources;
@@ -20,6 +21,16 @@ pub fn rules_dependency(input: TokenStream) -> TokenStream {
     rules_dependency::resolve(&alias)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// The input sources a binding can name, as `[(family, [name, ..]), ..]`, for the SDK's own check of them.
+#[doc(hidden)]
+#[proc_macro]
+pub fn input_sources(_: TokenStream) -> TokenStream {
+    let families = bindings::SOURCES
+        .iter()
+        .map(|(family, names)| quote!((#family, &[#(#names),*])));
+    quote!([#(#families),*]).into()
 }
 
 /// Fingerprint the local rules module in the compiled game.
@@ -191,11 +202,14 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
             )?;
             let arguments: Vec<_> = arguments.iter().collect();
-            mouse_look |= arguments.iter().any(|argument| {
-                let source = quote!(#argument).to_string().replace(' ', "");
-                source.starts_with("Mouse::look") || source == "Pointer::LOOK"
-            });
-            looks.field(field, &arguments);
+            let sources = arguments
+                .iter()
+                .map(|argument| bindings::spelled(argument))
+                .collect::<syn::Result<Vec<_>>>()?;
+            mouse_look |= sources
+                .iter()
+                .any(|source| source.starts_with("Mouse::look") || source == "Pointer::LOOK");
+            looks.field(field, &arguments, &sources);
             look_fields.push(field_name);
             for argument in &arguments {
                 if let Some(binding) = touch_binding_tokens(argument) {
@@ -212,7 +226,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                         input.restore_field::<Self, _>(
                             &mut self.#field_name,
                             stringify!(#field_name),
-                            &[#(stringify!(#arguments)),*],
+                            &[#(#sources),*],
                         );
                     }
                     Ok(edit)
@@ -222,14 +236,14 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 input.sample_field::<Self, _>(
                     &mut self.#field_name,
                     stringify!(#field_name),
-                    &[#(stringify!(#arguments)),*],
+                    &[#(#sources),*],
                 );
             });
             field_table.push(quote! {
                 ::thrum::__derive::FieldBinding {
                     name: stringify!(#field_name),
                     offset: ::core::mem::offset_of!(Self, #field_name),
-                    bindings: &[#(stringify!(#arguments)),*],
+                    bindings: &[#(#sources),*],
                     aim: if <#ty as ::thrum::__derive::BoundField>::AIMS { Some(#aim) } else { None },
                 }
             });
@@ -365,10 +379,13 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
         .iter()
         .map(|s| s.ident.to_string())
         .collect();
-    if segments.len() != 2 || segments[0] != "Touch" {
+    let [.., family, name] = segments.as_slice() else {
+        return None;
+    };
+    if family != "Touch" {
         return None;
     }
-    match segments[1].as_str() {
+    match name.as_str() {
         "stick" => Some(quote!(::thrum::__derive::TouchBinding::Stick)),
         "stick_x" => Some(quote!(::thrum::__derive::TouchBinding::StickX)),
         "drag_x" => Some(quote!(::thrum::__derive::TouchBinding::DragX)),
@@ -719,20 +736,7 @@ fn expand_data_with(
         quote!(#pattern => { #(::thrum::Data::update_players(#values, players, new_tick);)* })
     });
     let dev_fields = expand_dev_fields(&variants, matches!(input.data, Data::Enum(_)));
-    let mut codec = None;
-    for attr in input
-        .attrs
-        .iter()
-        .filter(|attr| attr.path().is_ident("data"))
-    {
-        attr.parse_nested_meta(|meta| {
-            if !meta.path.is_ident("codec") || codec.is_some() {
-                return Err(meta.error("expected a single data codec"));
-            }
-            codec = Some(meta.value()?.parse::<syn::Path>()?);
-            Ok(())
-        })?;
-    }
+    let codec = data_codec(input)?;
     let (write, decoded) = if let Some(codec) = codec {
         (
             quote!(#codec::write_fields(self, writer);),
@@ -741,6 +745,8 @@ fn expand_data_with(
     } else {
         (write, quote!(Ok(#read)))
     };
+    let shape = format!("{name}{}", saved_shape(input)?);
+    let saved_types = saved_types(input);
     Ok(quote! {
         #implementation
         #copy
@@ -748,6 +754,9 @@ fn expand_data_with(
             const SCHEMA: &'static str = concat!(module_path!(), "::", stringify!(#name), stringify!(#declaration));
             const SCHEMA_ID: u128 = ::thrum::__derive::schema_id(
                 Self::SCHEMA, &[#(<#field_types as ::thrum::Data>::SCHEMA_ID),*],
+            );
+            const SAVED_ID: u128 = ::thrum::__derive::schema_id(
+                #shape, &[#(<#saved_types as ::thrum::Data>::SAVED_ID),*],
             );
             const MAX_ENCODED_BYTES: usize = {
                 let mut largest = 0_usize;
@@ -771,6 +780,71 @@ fn expand_data_with(
         }
         #marker
     })
+}
+
+/// The type that writes and reads this data in place of its derived fields.
+fn data_codec(input: &DeriveInput) -> syn::Result<Option<syn::Path>> {
+    let mut codec = None;
+    for attr in input
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("data"))
+    {
+        attr.parse_nested_meta(|meta| {
+            if !meta.path.is_ident("codec") || codec.is_some() {
+                return Err(meta.error("expected a single data codec"));
+            }
+            codec = Some(meta.value()?.parse::<syn::Path>()?);
+            Ok(())
+        })?;
+    }
+    Ok(codec)
+}
+
+/// What a player's saves know of a declaration beside its fields' types: the names of its variants and fields.
+fn saved_shape(input: &DeriveInput) -> syn::Result<String> {
+    use std::fmt::Write as _;
+    use syn::ext::IdentExt as _;
+
+    let names = |fields: &Fields| -> String {
+        let names: Vec<_> = members(fields)
+            .into_iter()
+            .map(|member| match member {
+                Member::Named(name) => name.unraw().to_string(),
+                Member::Unnamed(index) => index.index.to_string(),
+            })
+            .collect();
+        format!("{{{}}}", names.join(","))
+    };
+    let mut shape = match &input.data {
+        Data::Struct(value) => names(&value.fields),
+        Data::Enum(value) => {
+            let mut shape = String::from(" enum ");
+            for variant in &value.variants {
+                write!(shape, "{}{}", variant.ident.unraw(), names(&variant.fields))
+                    .expect("write to a string");
+            }
+            shape
+        }
+        Data::Union(_) => String::new(),
+    };
+    if let Some(codec) = data_codec(input)? {
+        write!(shape, " through {}", quote!(#codec)).expect("write to a string");
+    }
+    Ok(shape)
+}
+
+/// The types of every field, in the order `saved_shape` names them.
+fn saved_types(input: &DeriveInput) -> Vec<&syn::Type> {
+    match &input.data {
+        Data::Struct(value) => types(&value.fields),
+        Data::Enum(value) => value
+            .variants
+            .iter()
+            .flat_map(|variant| types(&variant.fields))
+            .collect(),
+        Data::Union(_) => Vec::new(),
+    }
 }
 
 fn members(fields: &Fields) -> Vec<Member> {

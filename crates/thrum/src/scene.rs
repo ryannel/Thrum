@@ -48,6 +48,7 @@ pub(crate) struct SceneNames {
     pub(crate) schema: u128,
     #[cfg(feature = "dev")]
     pub(crate) shape: fn() -> crate::dev::FieldValue,
+    pub(crate) saved: u128,
     pub(crate) portable: PortableScene,
     pub(crate) image: crate::runtime::image::ReadValue,
 }
@@ -608,6 +609,7 @@ impl<S: SceneType> Scene<S> {
             schema: S::SCHEMA_ID,
             #[cfg(feature = "dev")]
             shape: S::dev_shape,
+            saved: S::SAVED_ID,
             portable: crate::game::restart::decode::<S>,
             image: crate::runtime::image::read_value::<S>,
             phase_values: std::mem::take(&mut self.definition.phase_values),

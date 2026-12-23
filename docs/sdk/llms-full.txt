@@ -1186,8 +1186,9 @@ The sources a binding can name:
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
-The tool reads a binding as written, so check its spelling against this table: a misspelt source
-compiles and never moves its action.
+A source that isn't in this table is the compile error T0242, which names the nearest one that is. The
+compiler doesn't check that a source fills its field's type, so check that against the table: `Keys::WASD`
+on a `Button` compiles and never presses it.
 
 ## Read every player's actions in a rule
 
@@ -5245,6 +5246,11 @@ Notice that the title scene `accepts` the play scene: a screen may only start th
 scene accepts. If an entry rule refuses the save, the game stays where it was and the slot's status
 reads `Failed`.
 
+A save is written while play goes on, on the Mac, on iPhone and in Chrome, so its status reads
+`Writing` for a moment. If the same slot is saved again meanwhile, the last save wins. A game that stops
+part way through leaves the old save or the new one, never half of either, and quitting waits for the
+write.
+
 ## Keep the things in a level
 
 A save can keep every spawned copy of some prefabs, such as the coins left in a level. Give the save a
@@ -5380,7 +5386,26 @@ impl Best {
 ```
 
 Keep save types and their conversions in the rules module, so every later build carries the whole
-chain. A slot written by a newer build reads as `Loaded::Newer` and is left alone.
+chain.
+
+A save is known by the names and types of its fields, in order. Raise the version when you add, remove,
+rename, reorder or retype one, in the save or in a `Data` type inside it. You can edit a comment, an
+attribute or a field's visibility, and rename or move the save type itself, and old slots still open. A
+`Data` type inside it can move, but keeps its name.
+
+Slots written by a Thrum older than this rule carry an identity that covered comments too. They still
+open while the save type reads as it did when they were written, and the game writes a progress slot again
+the new way when it opens it. So open an old game's saves once with the new Thrum before you edit its save
+types.
+
+## A slot the game can't read
+
+A slot can be damaged, written by a newer build, or laid out in a way this build doesn't know. The game
+starts without it, as it would from an empty slot, and never writes over it. When it next saves that slot,
+the old contents move to a name beside it: `best.save` becomes `best.unreadable.save`, or
+`best.unreadable-2.save` if that is taken. The game prints one `T0314` line for the slot with the reason
+and the name, and in a test the line is in `diagnostics`. To try the old save again, quit the game and
+give the file its first name back.
 
 ## Test a save
 
@@ -5441,8 +5466,13 @@ slot as a fixture and check that the conversion still reads it.
 
 On the Mac a game keeps its slots as files in `~/Library/Application Support/Thrum/<package>`, named
 after the slot with `.save` added. `thrum run --slot-directory fresh-saves` uses another folder, such as
-an empty one for a fresh start. Chrome keeps the slots in the page's storage for that address. A test
-keeps them in memory and writes nothing.
+an empty one for a fresh start. An iPhone keeps them in the app's `Documents/Thrum/<package>`. Chrome keeps
+the slots in the page's storage for that address. A test keeps them in memory and writes nothing.
+
+The player's settings and changed controls are kept beside the slots, in `settings.json` and
+`bindings.json`, and written the same way. If one can't be read, the game opens on its defaults, prints
+`T0315`, and keeps the old file as `settings.unreadable.json` or `bindings.unreadable.json`. A stored
+setting outside today's range moves to the nearest value in it.
 
 ## Record a run and replay it
 
@@ -5462,6 +5492,10 @@ Chrome can't record, and a replay can't be combined with `--scene` or `--record`
 recording started. A replay reads the recording's starting slots and never writes to the live ones.
 To start watching later in a long replay on the Mac, add `--replay-start <tick>` after the replay:
 `thrum run --replay roof.run --replay-start 1800` jumps to committed tick 1800.
+
+A recording is written tick by tick, so one from a game that was stopped still opens: it plays up to the last
+whole tick, prints `T0904`, and `Recording::cut_off` says so. If the disk fills while a game records, the
+recording ends there with `T0905` and play goes on. A recording made by an older Thrum opens as before.
 
 In a test, `Game::play_recording` replays a file and returns the `TestGame` at its last tick. Under
 the rules that recorded it, it checks the digest at every tick and refuses at the first difference.
@@ -6512,7 +6546,8 @@ fn shield_newcomers(spawned: Events<'_, CharacterSpawned>, mut shields: Query<'_
 
 A dropped player is away, not gone. Their seat is held for the match's grace, 30 seconds unless the game
 sets `Multiplayer::grace`, and a return inside it is a `PlayerBack` with the same player and character.
-After the grace the stay ends with `PlayerLeft`.
+After the grace the stay ends with `PlayerLeft`. The longest grace is 65,535 ticks, about 18 minutes at 60
+ticks a second, and `thrum check` refuses a longer one.
 
 ## Keep a value for each player
 
@@ -7873,6 +7908,7 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0242 | A `#[bind(..)]` names an input source that doesn't exist. | Use the name the error suggests, or one from [the table](input.md). |
 | T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 
@@ -7892,6 +7928,10 @@ command that built the game.
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
+| T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
+| T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |
+| T0316 | Settings or controls can't be written, or the browser keeps nothing for the page. | Free some disk space, or allow the page to store data. |
+| T0317 | A level shows more tiles than the scene can draw. | Show fewer tiles at once or raise `Game::max_entities`. |
 | T0401 | A rule returned `Error::invalid` for one of its values. | Correct the value the message names. |
 
 ### In a test: T05
@@ -7943,6 +7983,8 @@ command that built the game.
 | T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
+| T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
+| T0905 | A recording's file can't take another tick, so it ends there and play goes on. | Free some disk space and record again. |
 
 ## When the tool refuses a command
 
@@ -10560,6 +10602,22 @@ Fingerprint of the declaration and the resolved field schemas.
 ```rust
 use thrum::Data;
 assert_ne!(<[u32; 2]>::SCHEMA_ID, <[u32; 3]>::SCHEMA_ID);
+```
+
+### `Data::SAVED_ID`
+
+```rust
+const SAVED_ID: u128
+```
+
+Identity of the value in a player's save or a recording: its fields' names and types, whatever else
+their declaration says.
+```rust
+use thrum::prelude::*;
+#[derive(Data)] struct Best { score: u32 }
+mod later { use thrum::prelude::*; #[derive(Data)] pub struct Best { /** Points. */ pub score: u32 } }
+assert_ne!(Best::SCHEMA_ID, later::Best::SCHEMA_ID);
+assert_eq!(Best::SAVED_ID, later::Best::SAVED_ID);
 ```
 
 ### `Data::MAX_ENCODED_BYTES`
@@ -17827,6 +17885,19 @@ Iterate over the recorded digests, including the initial tick.
 fn ticks(run: &thrum::Recording) -> usize { run.digests().count() }
 ```
 
+### `Recording::cut_off`
+
+```rust
+pub const fn cut_off(&self) -> bool
+```
+
+Whether the file ended part way through a tick, as when the game that made it was stopped. The
+recording holds every tick before that one.
+
+```rust
+fn whole(run: &thrum::Recording) -> bool { !run.cut_off() }
+```
+
 ### `Recording::ended_at_reload`
 
 ```rust
@@ -18523,6 +18594,18 @@ const LAYOUT: u128
 The layout identity written in a slot header.
 ```rust
 fn layout<T: thrum::SaveType>() -> u128 { T::LAYOUT }
+```
+
+### `SaveType::FORMER_LAYOUT`
+
+```rust
+const FORMER_LAYOUT: u128
+```
+
+The layout this type's slots carried when it still covered how the fields are declared: comments,
+attributes and visibility. A slot that has it is read.
+```rust
+fn former<T: thrum::SaveType>() -> u128 { T::FORMER_LAYOUT }
 ```
 
 ### `SaveType::__write`

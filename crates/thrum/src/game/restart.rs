@@ -197,7 +197,7 @@ impl Restart {
         let bytes = encode(value.0.as_ref())?;
         Some(Self {
             scene: value.0.name().to_owned(),
-            schema: format!("{:032x}", value.0.schema()),
+            schema: format!("{:032x}", value.0.saved()),
             bytes,
             counts,
         })
@@ -212,7 +212,8 @@ impl Restart {
             .iter()
             .find(|(_, def)| def.label == self.scene)
             .ok_or("its name is gone")?;
-        if format!("{:032x}", names.schema) != self.schema {
+        let known = [names.saved, names.schema].map(|schema| format!("{schema:032x}"));
+        if !known.contains(&self.schema) {
             return Err("its fields changed".into());
         }
         (names.portable)(&self.bytes, content)

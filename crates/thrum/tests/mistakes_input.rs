@@ -83,7 +83,21 @@ fn compile_time_input_mistakes_name_the_cause_and_repair() {
             ],
         ),
     ];
-    for (code, diagnostics) in cases {
+    let bound: &[(&str, &[&str])] = &[
+        (
+            "#[derive(Actions)] struct Pilot { #[bind(Key::Spcae)] fire: Button }",
+            &["T0244", "Key::Spcae", "Did you mean Key::Space?"],
+        ),
+        (
+            "#[derive(Actions)] struct Pilot { #[bind(Key::Space, Keys::WASD)] fire: Button }",
+            &[
+                "T0244",
+                "Keys::WASD fills a Stick",
+                "Pilot::fire is another kind",
+            ],
+        ),
+    ];
+    for (code, diagnostics) in cases.iter().chain(bound) {
         let output = check_game(&format!("use thrum::prelude::*; {code} fn main() {{}}"));
         assert!(!output.status.success(), "{code}");
         let stderr = String::from_utf8_lossy(&output.stderr);

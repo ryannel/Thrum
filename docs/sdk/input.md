@@ -74,8 +74,8 @@ The sources a binding can name:
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
-The tool reads a binding as written, so check its spelling against this table: a misspelt source
-compiles and never moves its action. An `Aim` is stricter, and refuses any source not in its row.
+A source that isn't in this table is the compile error T0244, which names the nearest one that is. So is
+one that fills another kind of action, such as `Keys::WASD` on a `Button`.
 
 ## Read every player's actions in a rule
 

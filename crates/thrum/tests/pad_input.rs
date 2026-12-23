@@ -34,7 +34,7 @@ struct Drive {
 struct Menu {
     #[bind(Key::Escape, Pad::START)]
     pause: Button,
-    #[bind(Key::Backspace, Pad::EAST)]
+    #[bind(Key::Q, Pad::EAST)]
     close: Button,
     #[bind(Key::F1)]
     sensitive: Button,

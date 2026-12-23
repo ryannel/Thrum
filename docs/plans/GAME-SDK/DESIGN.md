@@ -190,7 +190,8 @@ with no claim that the result is equal. Screen events are kept beside the input 
 Replay enters by `step_admitted`, which never reads a device, a save slot or the screen. Keep that: a replay that
 sampled anything would pass on the machine that made the recording and fail elsewhere.
 
-- A file is limited to 128 MiB. On the Mac it is written tick by tick, as one line each.
+- A file is limited to 128 MiB. On the Mac it is written tick by tick, as one line each. A last line cut short is left
+  out when the file is read, and a file that cannot take another line ends there while play goes on.
 - A development game keeps two segments in memory, of up to 4,096 ticks or 65,536 screen observations each
   (`recording/live.rs`). Mark and rewind reach back at most 120 ticks, alone and paused.
 - `recording/trace.rs` answers "what did this press do?" by replaying to the tick before and watching one tick, in a
@@ -200,7 +201,8 @@ sampled anything would pass on the machine that made the recording and fail else
 
 A saved type becomes bytes behind a header with a version, a layout and a checksum (`save.rs`), at most 64 KiB unless
 the type asks for more. An older version is read by its own old type and converted (`#[save(from = ..)]`). The layout
-is checked exactly, so a changed layout without a new version is refused.
+is the names and types of the fields (`Data::SAVED_ID`), not how they are declared, and is checked exactly, so a changed
+layout without a new version is refused. Slots from before that rule carry `SaveType::FORMER_LAYOUT` and are still read.
 
 - **Restoring is input.** A saved game enters in pieces of at most 512 bytes, or smaller to fit a match's datagram, and
   the scene changes on the tick that has it all. A recording and a late joiner therefore see the same restore.
@@ -208,8 +210,12 @@ is checked exactly, so a changed layout without a new version is refused.
   machine and travels to the host in 240-byte pieces when they join.
 - **Two ways to be written.** A saved resource is written after a commit that changed it (`storage.confirmed`). A
   checkpoint is written when a rule or a frame function asks: its capture function reads the world as just committed.
-- **Backends** are memory, a folder on the Mac, iPhone and Linux (temporary file, sync, rename), IndexedDB in Chrome,
-  and one for replay that writes nothing. Chrome's write finishes later, so a game sees it as still writing.
+- **Backends** are memory, a folder on the Mac, iPhone and Linux, IndexedDB in Chrome, and one for replay that writes
+  nothing. Folder and browser writes finish later, so a game sees them as still writing. `save/disk.rs` writes a folder's
+  files on a thread of its own (temporary file, sync, rename), with the last bytes given for a file winning, and the end
+  of the process waits for it. Settings and bindings go the same way (`save/file.rs`).
+- **What cannot be read is never overwritten.** The first write to such a slot or file moves the old contents to a name
+  beside it, and the game says so once.
 - Live saves refuse rewind, because a slot on disk cannot be rewound with the world.
 
 ## Matches and prediction
@@ -396,30 +402,15 @@ the iPhone an app, and the server a Linux host built without default features. P
 
 ## Known limits
 
-- **A damaged or newer save is lost quietly.** A slot that cannot be read starts at its default, and the next change
-  overwrites it (`initial` in `game/save.rs`). The player is not asked, and no copy is kept.
-- **A comment can change a layout.** The `Data` and `Save` derives write a field's doc comments, attributes and
-  visibility into its schema, so editing one makes a reload enter the scene again and an old save unreadable. `Settings`
-  already strips them.
-- **A misspelt key does nothing, silently.** `#[bind(..)]` is kept as text and looked up as the game runs
-  (`Key::named`).
-- **Files are written on the thread that steps the world.** A native save also waits for the disk, so a slow one can
-  drop a picture. The settings file is replaced but not synced, and a damaged one stops the game from opening.
+- **A comment can change a world's layout.** The `Data` derive writes a field's doc comments, attributes and visibility
+  into `SCHEMA_ID`, which names a world's columns, so editing one makes a reload enter the scene again and refuses a
+  recording that starts from a world image. Saves and a recording's inputs use `SAVED_ID`, which leaves them out.
+- **A binding's kind is not checked.** `#[bind(..)]` refuses a name that does not exist, but `Keys::WASD` on a `Button`
+  compiles and never fires.
 - **The world steps on the frame thread** (`World::is_threaded` is false), so a heavy tick also costs a picture.
-- **A failed attempt to host ends the game.** The solo world is handed over before the socket is bound
-  (`live/screen.rs`), so an error there leaves nothing to return to.
-- **A link lost while a player's saved progress uploads can leave them without a seat.** The guest counts what it
-  queued, not what the host holds, and the host drops a piece at any other offset (`profile_piece` in
-  `multiplayer/world.rs`).
-- **An image's waiting answers are not checked against its offers** (`input/offer/image.rs`), so a bad image can panic a
-  rule later instead of being refused.
-- **A level with too many tiles shows holes, with no error.** Drawn tiles share a pool of the entity capacity plus 2,048
-  and the particle capacity (`TileRows` in `extraction.rs`).
+- **A level with too many tiles shows holes.** Drawn tiles share a pool of the entity capacity plus 2,048 and the
+  particle capacity (`TileRows` in `extraction.rs`). The game counts the ones it leaves out and says so once.
 - **A ray, sweep or `move_shape` tests every body on its layers.** Only area questions and
   `nearest` with a radius use the grid.
 - **Prediction covers one character.** Its shots, its contact with other players and its rigid body wait for the host.
-- **A long match grace is refused at hosting**, above 65,535 ticks, and not when the game is described.
-- **An iPhone** cannot host a match, writes no recording to a file, and forgets remapped controls, because its shell
-  never attaches the bindings file.
-- **A recording cut off in the middle of a line does not load at all** (`from_bytes` in `game/recording.rs`), so a crash
-  during a write can cost the whole run.
+- **An iPhone** cannot host a match and writes no recording to a file.
