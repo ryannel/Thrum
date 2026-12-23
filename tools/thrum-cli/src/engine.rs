@@ -667,7 +667,9 @@ pub(crate) fn compiler_identity(cargo: &Cargo<'_>) -> Vec<u8> {
             .unwrap_or_else(|| named.to_owned())
     };
     let file = file.canonicalize().unwrap_or(file);
-    let mut identity = file.as_os_str().as_encoded_bytes().to_owned();
+    // Cargo builds the engine again for another name of the same compiler.
+    let mut identity = cargo.compiler.as_encoded_bytes().to_owned();
+    identity.extend(file.as_os_str().as_encoded_bytes());
     if let Ok(data) = fs::metadata(&file) {
         identity.extend(data.len().to_le_bytes());
         identity.extend(format!("{:?}", data.modified().ok()).into_bytes());
