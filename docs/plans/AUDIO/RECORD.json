@@ -3,22 +3,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/AUDIO/design-review.md",
-    "commit": "3f8fccb858ec5664a7d3b780769aa728fb11411b",
-    "hash": "7c2867dab5d96d3adccaf1bef59cfc162233f6583efba110813223268341baca",
+    "commit": "11a7369f292e6da3b60bd5320450fc07cd3b256c",
+    "hash": "1c4e539377a0a862faa5dc89dd06cf543c25adf8d825528c322243dfc6eaf0a4",
     "by": "review",
-    "host": "antigravity",
-    "model": "gemini-4-carbon",
-    "effort": "medium",
-    "observed": {},
-    "cli": null,
+    "host": "claude",
+    "model": "claude-opus-5-6",
+    "effort": "high",
+    "observed": {
+      "model": "claude-opus-5-6"
+    },
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 0,
-      "cached": 4892216,
-      "output": 93443,
+      "input": 132077,
+      "cached": 1464084,
+      "output": 13832,
+      "cost_usd": 1.632146,
       "turns": 1
     },
-    "at": "2026-12-21T13:27:21Z"
+    "at": "2026-12-23T01:16:02Z"
   },
   "work_packages": {
     "WP1": {
@@ -1784,6 +1787,26 @@
       "items_owed": [
         "WP10"
       ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/AUDIO/design-review.md",
+      "commit": "3f8fccb858ec5664a7d3b780769aa728fb11411b",
+      "hash": "7c2867dab5d96d3adccaf1bef59cfc162233f6583efba110813223268341baca",
+      "by": "review",
+      "host": "antigravity",
+      "model": "gemini-4-carbon",
+      "effort": "medium",
+      "observed": {},
+      "cli": null,
+      "path": "headless",
+      "usage": {
+        "input": 0,
+        "cached": 4892216,
+        "output": 93443,
+        "turns": 1
+      },
+      "at": "2026-12-21T13:27:21Z"
     }
   ]
 }
