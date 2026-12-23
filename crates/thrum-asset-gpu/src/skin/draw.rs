@@ -868,7 +868,7 @@ impl Instance {
                 entries: &[
                     wgpu::BindGroupEntry {
                         binding: 0,
-                        resource: resident.vertices.as_entire_binding(),
+                        resource: resident.vertices(&look).as_entire_binding(),
                     },
                     wgpu::BindGroupEntry {
                         binding: 1,
@@ -931,7 +931,10 @@ impl Instance {
 
     fn bind_draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
         pass.set_bind_group(palette_group, &self.group, &[]);
-        let vertices = self.deformed.as_ref().unwrap_or(&self.resident.vertices);
+        let vertices = match &self.deformed {
+            Some(deformed) => deformed,
+            None => self.resident.vertices(&self.look),
+        };
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(self.resident.indices.slice(..), wgpu::IndexFormat::Uint32);
     }

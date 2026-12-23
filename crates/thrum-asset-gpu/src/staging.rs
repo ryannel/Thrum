@@ -44,6 +44,15 @@ pub(crate) trait Bytes: Send + Sync {
     fn bytes(&self) -> &[u8];
 }
 
+/// Vertex records composed at load rather than mapped from a product.
+pub(crate) struct Records<T>(pub(crate) Vec<T>);
+
+impl<T: bytemuck::NoUninit + Send + Sync> Bytes for Records<T> {
+    fn bytes(&self) -> &[u8] {
+        bytemuck::cast_slice(&self.0)
+    }
+}
+
 /// Where one staged range goes.
 pub(crate) enum Destination {
     Buffer {

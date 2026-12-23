@@ -7,7 +7,8 @@
 //! the front, and keeps normals on the same side. Vertices are welded, then each submesh is vertex-cache and overdraw optimized,
 //! vertex fetch is reordered, and meshoptimizer splits it into meshlets with culling bounds. The
 //! portable index buffer is emitted in meshlet order. The model's own materials travel in the same
-//! product, one for each submesh ([`crate::material`]).
+//! product, one for each submesh ([`crate::material`]), with their texture coordinates when they use
+//! another set than `TEXCOORD_0`, which textures a caller names always keep.
 
 use std::path::Path;
 
@@ -32,7 +33,10 @@ const OVERDRAW_THRESHOLD: f32 = 1.05;
 struct Vertex {
     position: [f32; 3],
     normal: [f32; 3],
+    /// The first set, for the textures a caller names.
     uv: [f32; 2],
+    /// The set the primitive's own material asks for.
+    material_uv: [f32; 2],
 }
 
 /// One triangle primitive in the scene's frame, and the table index of the material it wears.
@@ -343,10 +347,15 @@ fn gather(
                 None => smooth_normals(&positions, &indices),
             };
             let (material, uv_set) = model.slot(&primitive.material());
-            let uvs: Vec<[f32; 2]> = reader.read_tex_coords(uv_set).map_or_else(
-                || vec![[0.0; 2]; positions.len()],
-                |uv| uv.into_f32().collect(),
-            );
+            let read_uvs = |set| -> Vec<[f32; 2]> {
+                reader.read_tex_coords(set).map_or_else(
+                    || vec![[0.0; 2]; positions.len()],
+                    |uv| uv.into_f32().collect(),
+                )
+            };
+            let uvs = read_uvs(0);
+            let material_uvs = (uv_set != 0).then(|| read_uvs(uv_set));
+            let material_uvs = material_uvs.as_ref().unwrap_or(&uvs);
             let vertices = positions
                 .iter()
                 .enumerate()
@@ -354,6 +363,7 @@ fn gather(
                     position,
                     normal: normals.get(index).copied().unwrap_or([0.0, 1.0, 0.0]),
                     uv: uvs.get(index).copied().unwrap_or_default(),
+                    material_uv: material_uvs.get(index).copied().unwrap_or_default(),
                 })
                 .collect();
             out.push(Primitive {
@@ -409,6 +419,8 @@ pub(crate) fn octahedral(n: [f32; 3]) -> [i16; 2] {
 struct Built {
     positions: Vec<[f32; 3]>,
     attributes: Vec<VertexAttributes>,
+    /// Empty when every material uses the coordinates in `attributes`.
+    material_uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
     meshlets: Vec<Meshlet>,
     meshlet_vertices: Vec<u32>,
@@ -451,6 +463,10 @@ fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError
                 uv: v.uv,
             })
             .collect(),
+        material_uvs: crate::material::stored_uvs(
+            vertices.iter().map(|v| v.uv),
+            vertices.iter().map(|v| v.material_uv).collect(),
+        ),
         indices: Vec::with_capacity(indices.len()),
         meshlets: Vec::new(),
         meshlet_vertices: Vec::new(),
@@ -541,7 +557,7 @@ fn encode(built: &Built, materials: Option<&ModelMaterials>) -> Vec<u8> {
         .section(mesh_tag::MESHLET_TRIANGLES, &built.meshlet_triangles)
         .section(mesh_tag::MESHLET_BOUNDS, &built.bounds)
         .section(mesh_tag::SUBMESHES, &built.submeshes)
-        .materials(materials)
+        .materials(materials, &built.material_uvs)
         .finish()
 }
 

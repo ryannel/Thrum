@@ -13,6 +13,8 @@ use serde_json::{Value, json};
 #[derive(Default)]
 pub struct ModelWriter {
     images: Vec<Vec<u8>>,
+    /// The sampler of each texture, null for glTF's default one.
+    samplers: Vec<Value>,
     materials: Vec<Value>,
     parts: Vec<(Part, Option<usize>)>,
     extensions: Vec<&'static str>,
@@ -24,6 +26,8 @@ pub struct Part {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     uvs: Vec<[f32; 2]>,
+    /// `TEXCOORD_1`, or empty.
+    second_uvs: Vec<[f32; 2]>,
     indices: Vec<u32>,
 }
 
@@ -75,6 +79,13 @@ impl Part {
         self
     }
 
+    /// Give the part `TEXCOORD_1`, each coordinate made from the first set's.
+    #[must_use]
+    pub fn second_texture(mut self, place: impl Fn([f32; 2]) -> [f32; 2]) -> Self {
+        self.second_uvs = self.uvs.iter().copied().map(place).collect();
+        self
+    }
+
     fn add_panel(&mut self, centre: glam::Vec3, right: glam::Vec3, up: glam::Vec3) {
         let base = u32::try_from(self.positions.len()).unwrap_or(u32::MAX);
         let normal = right.cross(up).normalize_or(glam::Vec3::Z).to_array();
@@ -106,8 +117,23 @@ impl ModelWriter {
         image
             .write_to(&mut png, image::ImageFormat::Png)
             .map_err(std::io::Error::other)?;
-        self.images.push(png.into_inner());
-        Ok(self.images.len() - 1)
+        Ok(self.encoded_texture(png.into_inner()))
+    }
+
+    /// Add an image file's bytes just as they are, readable or not, and return its texture index.
+    pub fn encoded_texture(&mut self, image: Vec<u8>) -> usize {
+        self.images.push(image);
+        self.samplers.push(Value::Null);
+        self.images.len() - 1
+    }
+
+    /// Sample `texture` through a glTF sampler written as JSON.
+    ///
+    /// # Errors
+    /// `json` is not JSON.
+    pub fn sampler(&mut self, texture: usize, json: &str) -> std::io::Result<()> {
+        self.samplers[texture] = serde_json::from_str(json)?;
+        Ok(())
     }
 
     /// Add a glTF material written as JSON, and return its index.
@@ -202,8 +228,19 @@ impl ModelWriter {
                 None => json!({"bufferView": store.view(image), "mimeType": "image/png"}),
             })
             .collect();
-        let textures: Vec<Value> = (0..images.len())
-            .map(|index| json!({"source": index}))
+        let mut samplers = Vec::new();
+        let textures: Vec<Value> = self
+            .samplers
+            .iter()
+            .enumerate()
+            .map(|(index, sampler)| {
+                let mut texture = json!({"source": index});
+                if !sampler.is_null() {
+                    texture["sampler"] = json!(samplers.len());
+                    samplers.push(sampler.clone());
+                }
+                texture
+            })
             .collect();
         let primitives: Vec<Value> = self
             .parts
@@ -227,6 +264,10 @@ impl ModelWriter {
                     },
                     "indices": store.accessor(&part.indices, 5125, "SCALAR"),
                 });
+                if !part.second_uvs.is_empty() {
+                    primitive["attributes"]["TEXCOORD_1"] =
+                        json!(store.accessor(&part.second_uvs, 5126, "VEC2"));
+                }
                 if let Some(material) = material {
                     primitive["material"] = json!(material);
                 }
@@ -264,6 +305,7 @@ impl ModelWriter {
             ("materials", &self.materials),
             ("images", &images),
             ("textures", &textures),
+            ("samplers", &samplers),
         ] {
             if !list.is_empty() {
                 document[key] = json!(list);

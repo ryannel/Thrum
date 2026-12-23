@@ -90,6 +90,7 @@ fn ridge(turned: bool) -> ModelWriter {
 /// Far enough apart that a camera looking at one panel sees none of the others.
 const SPACING: f32 = 16.0;
 const STAND: f32 = 10.0 * SPACING;
+const FLAGS: f32 = 13.0 * SPACING;
 
 /// A green card whose right half is cut away, in front of a wall, and a sign that shines orange.
 fn stand() -> ModelWriter {
@@ -117,6 +118,38 @@ fn stand() -> ModelWriter {
     model
 }
 
+/// A flag, red on the left and blue on the right, green above and black below, whose own
+/// material shows its image once in the middle third: clamped across U and mirrored across V,
+/// through the second set of texture coordinates. The first set lays the image on whole.
+fn flag() -> ModelWriter {
+    let mut model = ModelWriter::default();
+    let halves = model
+        .texture(8, 8, |x, y| {
+            let green = if y < 4 { 160 } else { 0 };
+            if x < 4 {
+                [230, green, 0, 255]
+            } else {
+                [0, green, 230, 255]
+            }
+        })
+        .expect("flag");
+    model
+        .sampler(halves, r#"{"wrapS":33071,"wrapT":33648,"magFilter":9728}"#)
+        .expect("sampler");
+    let cloth = model
+        .material(&format!(
+            r#"{{"pbrMetallicRoughness":{{"metallicFactor":0,"baseColorTexture":{{"index":{halves},"texCoord":1}}}}}}"#
+        ))
+        .expect("material");
+    let third = |axis: f32| axis * 3.0 - 1.0;
+    model.part(
+        Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+            .second_texture(|[u, v]| [third(u), third(v)]),
+        Some(cloth),
+    );
+    model
+}
+
 fn cook(scratch: &Scratch) -> std::path::PathBuf {
     let source = scratch.join("source");
     fs::create_dir_all(&source).expect("source folder");
@@ -130,6 +163,10 @@ fn cook(scratch: &Scratch) -> std::path::PathBuf {
             .expect("skin");
     }
     stand().write_glb(&source.join("stand.glb")).expect("stand");
+    flag().write_glb(&source.join("flag.glb")).expect("flag");
+    flag()
+        .write_skinned(&source, "flag-skin")
+        .expect("flag as a skin");
     // A head cooks no clip of its own, so this one-joint rig stands still for its skeleton.
     fs::write(
         source.join("still.thanim"),
@@ -306,14 +343,19 @@ fn a_model_draws_the_materials_in_its_own_file() {
                     .rotate_degrees([0.0, 0.0, 1.0], 90.0)
                     .at([4.0 * SPACING, 0.0, 0.0]),
                 model("stand", STAND),
+                model("flag", FLAGS),
+                // The same mesh dressed by name lays the image on by the first set, repeating.
+                MeshPlacement::new("flag", "flag#0.colour").at([FLAGS + SPACING, 0.0, 0.0]),
             ],
             vec![
                 skin("ridge-skin", 5.0 * SPACING),
                 skin("turned-skin", 7.0 * SPACING),
+                skin("flag-skin", FLAGS + 2.0 * SPACING),
             ],
         );
         check_ridges(&mut models);
         check_stand(&mut models, STAND);
+        check_flags(&mut models);
     });
 }
 
@@ -372,6 +414,35 @@ fn a_second_view_draws_the_same_model(fixture: &Fixture<'_>) {
         .expect("shadows");
     let actual = draw(&away, 64, Witness::View(Box::new(request)));
     super::compare(&expected.pixels, &actual.pixels);
+}
+
+/// A model reads its image by its own coordinates and sampler, and a texture named for the same
+/// mesh by the first coordinates.
+fn check_flags(models: &mut Models) {
+    let mut flag = |slot: f32| {
+        let x = FLAGS + slot * SPACING;
+        let picture = models.picture([x, 0.0, 0.0], 3.0);
+        move |dx: f32, y: f32| {
+            let [red, green, blue] = picture.at([x + dx, y, 0.0]);
+            (red > blue, green > red.max(blue) * 0.4)
+        }
+    };
+    for (name, slot) in [("model", 0.0), ("skin", 2.0)] {
+        let shown = flag(slot);
+        // Across, the edge colours stretch from the middle third to both sides.
+        for dx in [-0.9, -0.5, -0.1, 0.1, 0.5, 0.9] {
+            assert_eq!(shown(dx, 0.1).0, dx < 0.0, "{name}: across at {dx}");
+        }
+        // Up, the image turns over at each edge of the middle third.
+        let up = [-0.9, -0.5, -0.1, 0.1, 0.5, 0.9];
+        for (y, green) in up.into_iter().zip([true, false, false, true, true, false]) {
+            assert_eq!(shown(-0.1, y).1, green, "{name}: up at {y}");
+        }
+    }
+    let shown = flag(1.0);
+    for (dx, y) in [(-0.9, 0.9), (-0.1, 0.1), (0.1, -0.1), (0.9, -0.9)] {
+        assert_eq!(shown(dx, y), (dx < 0.0, y > 0.0), "named at {dx} {y}");
+    }
 }
 
 /// The stand placed at `x`: its sign shines, and its card is green where it is not cut away.

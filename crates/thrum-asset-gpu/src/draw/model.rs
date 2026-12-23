@@ -7,7 +7,7 @@
 use std::ops::Range;
 use std::sync::{Arc, OnceLock};
 
-use thrum_asset::ModelMaterial;
+use thrum_asset::{ModelMaterial, Sampling, Wrap};
 use thrum_render::contribution::{SceneShadowSurface, SceneSurface};
 use thrum_render::runtime::{DeviceSite, PipelineInput};
 
@@ -457,6 +457,35 @@ impl ModelPass<'_> {
     }
 }
 
+/// The sampler of a material that asks for another than the shared one, which repeats and
+/// smooths.
+fn own_sampler(device: &wgpu::Device, sampling: Sampling) -> Option<wgpu::Sampler> {
+    if sampling == Sampling::default() {
+        return None;
+    }
+    let [across, down] = sampling.wrap.map(|wrap| match wrap {
+        Wrap::Repeat => wgpu::AddressMode::Repeat,
+        Wrap::Mirror => wgpu::AddressMode::MirrorRepeat,
+        Wrap::Clamp => wgpu::AddressMode::ClampToEdge,
+    });
+    // Anisotropy needs every filter linear.
+    let (mag_filter, anisotropy_clamp) = if sampling.hard_texels {
+        (wgpu::FilterMode::Nearest, 1)
+    } else {
+        (wgpu::FilterMode::Linear, 8)
+    };
+    Some(device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("cooked model material"),
+        address_mode_u: across,
+        address_mode_v: down,
+        mag_filter,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        anisotropy_clamp,
+        ..Default::default()
+    }))
+}
+
 /// The scene record of one of a model's materials under a placement's factors.
 fn record(placement: &MeshPlacement, material: &ModelMaterial) -> crate::records::Material {
     let factors = &placement.material;
@@ -518,13 +547,14 @@ impl super::Pipelines {
                         views[slot].map_or(neutral, |map| &map.array_view),
                     )
                 };
+                let sampler = own_sampler(&self.device, resident.material.sampling);
                 let resources = [
                     buffer.as_entire_binding(),
                     view(0, white),
                     view(1, normal),
                     view(2, white),
                     view(3, glow),
-                    wgpu::BindingResource::Sampler(&self.sampler),
+                    wgpu::BindingResource::Sampler(sampler.as_ref().unwrap_or(&self.sampler)),
                 ];
                 let entries: Vec<_> = (0..)
                     .zip(resources)

@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Component, Path, PathBuf};
 
-use thrum_asset::{AlphaMode, ContentHash, ModelMaterial, ModelMaterials};
+use thrum_asset::{AlphaMode, ContentHash, ModelMaterial, ModelMaterials, Sampling, Wrap};
 
 use crate::CookError;
 use crate::texture::{self, TextureMips};
@@ -453,26 +453,25 @@ impl Reader<'_> {
         let occlusion = source
             .occlusion_texture()
             .filter(|map| map.strength() > 0.0);
-        let uv_set = colour
-            .as_ref()
-            .map(gltf::texture::Info::tex_coord)
-            .or_else(|| {
-                normal
-                    .as_ref()
-                    .map(gltf::material::NormalTexture::tex_coord)
-            })
-            .or_else(|| surface.as_ref().map(gltf::texture::Info::tex_coord))
-            .or_else(|| glow.as_ref().map(gltf::texture::Info::tex_coord))
-            .or_else(|| {
-                occlusion
-                    .as_ref()
-                    .map(gltf::material::OcclusionTexture::tex_coord)
-            })
-            .unwrap_or(0);
+        // One set of coordinates and one sampler serve every map: those of the first.
+        let info = |map: &gltf::texture::Info<'_>| (map.tex_coord(), sampling(&map.texture()));
+        let first = [
+            colour.as_ref().map(info),
+            normal
+                .as_ref()
+                .map(|map| (map.tex_coord(), sampling(&map.texture()))),
+            surface.as_ref().map(info),
+            glow.as_ref().map(info),
+            occlusion
+                .as_ref()
+                .map(|map| (map.tex_coord(), sampling(&map.texture()))),
+        ];
+        let (uv_set, sampling) = first.into_iter().flatten().next().unwrap_or_default();
 
         let place = Place {
             label: &label,
             uv_set,
+            sampling,
         };
         let transformed =
             |info: &gltf::texture::Info<'_>| info.extension_value(TRANSFORM).is_some();
@@ -530,6 +529,7 @@ impl Reader<'_> {
             emissive,
             alpha,
             double_sided: source.double_sided(),
+            sampling,
             colour_map: self.map(number, Role::Colour { cutoff }, [colour_image, None]),
             normal_map: self.map(number, Role::Normal, [normal_image, None]),
             surface_map: self.map(
@@ -582,6 +582,7 @@ impl Reader<'_> {
         let Place {
             label,
             uv_set: chosen,
+            sampling: shared,
         } = *place;
         if uv_set != chosen {
             self.note(format!(
@@ -595,11 +596,10 @@ impl Reader<'_> {
                 "material {label}: the {what} map ignores {TRANSFORM}; it is drawn untransformed"
             ));
         }
-        let mirrored = gltf::texture::WrappingMode::MirroredRepeat;
-        let sampler = texture.sampler();
-        if sampler.wrap_s() == mirrored || sampler.wrap_t() == mirrored {
+        if sampling(texture) != shared {
             self.note(format!(
-                "material {label}: the {what} map repeats without mirroring"
+                "material {label}: the {what} map wraps and filters as the material's other maps \
+                 do, not as its own sampler asks"
             ));
         }
         let source = texture.source();
@@ -648,13 +648,41 @@ impl Reader<'_> {
     }
 }
 
+/// What a product stores of its materials' texture coordinates: nothing when they are the
+/// vertices' `own`.
+pub(crate) fn stored_uvs(
+    own: impl Iterator<Item = [f32; 2]>,
+    material: Vec<[f32; 2]>,
+) -> Vec<[f32; 2]> {
+    if own.eq(material.iter().copied()) {
+        Vec::new()
+    } else {
+        material
+    }
+}
+
 /// The glTF extension that moves, turns or scales one map's texture coordinates.
 const TRANSFORM: &str = "KHR_texture_transform";
 
-/// The material a texture reference belongs to and the coordinates its maps share.
+/// The material a texture reference belongs to, and the coordinates and sampler its maps share.
 struct Place<'a> {
     label: &'a str,
     uv_set: u32,
+    sampling: Sampling,
+}
+
+/// How a glTF texture asks to be sampled.
+fn sampling(texture: &gltf::Texture<'_>) -> Sampling {
+    use gltf::texture::{MagFilter, WrappingMode};
+    let sampler = texture.sampler();
+    Sampling {
+        wrap: [sampler.wrap_s(), sampler.wrap_t()].map(|wrap| match wrap {
+            WrappingMode::Repeat => Wrap::Repeat,
+            WrappingMode::MirroredRepeat => Wrap::Mirror,
+            WrappingMode::ClampToEdge => Wrap::Clamp,
+        }),
+        hard_texels: sampler.mag_filter() == Some(MagFilter::Nearest),
+    }
 }
 
 /// The file a glTF URI names from `directory`, relative to the source root, or `None` when it

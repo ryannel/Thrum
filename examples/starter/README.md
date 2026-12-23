@@ -191,11 +191,13 @@ cooker reads:
 - triangle primitives, from every node, with each node's transform applied (other primitive modes are skipped);
 - `POSITION`, which is required, in metres with +Y up;
 - `NORMAL`, which is optional: without it, smooth normals are computed;
-- `TEXCOORD_0`, or the other set a material's textures use, which is optional;
+- `TEXCOORD_0`, which is optional and lays on every texture you name with `MeshPlacement::new`;
+- the one other set, if any, that a material's own textures use;
 - indices, which are optional, in any glTF index type;
 - each primitive's metallic-roughness material: base colour, metalness, roughness, normal map and scale, occlusion and
-  strength, emission, opaque or cut-out alpha and double-sidedness, with PNG or JPEG images. An emission of 1 shows as
-  white at any exposure.
+  strength, emission, opaque or cut-out alpha and double-sidedness, with PNG or JPEG images that repeat, mirror or clamp
+  and keep hard texels up close when their sampler asks. An emission of 1 shows as white at any exposure. A texture
+  drawn smaller than its size is always smoothed, whatever its sampler says.
 
 The cook prints a note for each thing a material asks for that Thrum does not draw, such as blended alpha, and for an
 image it cannot find. Triangles wind counter-clockwise seen from outside, as glTF specifies; back faces are drawn only
