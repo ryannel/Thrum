@@ -2837,8 +2837,8 @@
           "review": ".orchestrate/evidence/WATERS/WP36-review.md"
         }
       ],
-      "failed_reviews": 4,
-      "failed_reviews_with_repeat": 3,
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0,
       "findings": [
         {
           "name": "Bow spray vanishes for one frame in the Mac Gale chase",
@@ -2852,7 +2852,8 @@
           "different": "The lost lake reflection and the dead page control are resolved. This is the bow spray sheet missing on world tick 77 at a held High or Ultra.",
           "repeat": false
         }
-      ]
+      ],
+      "diagnoses": 1
     },
     {
       "id": "WP53",

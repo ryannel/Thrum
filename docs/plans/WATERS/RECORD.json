@@ -5297,7 +5297,17 @@
           "incomplete_turns": 1,
           "turns": 1
         }
-      }
+      },
+      "diagnoses": [
+        {
+          "who": "builder",
+          "why": "the bow sheet blanks whenever the propeller hub is dry for a tick, because `examples/water/src/floating.rs` and `section/wetted.rs` then drop the measured waterline and send hub depth 0, which `contact_spray.wgsl` and `crest_spray.wgsl` read as no driven hull. Keep the waterline while the driven hull is wet, admit the bow sheet and fan from it and the drag power, leave hub depth to the jet alone, add a dry-hub, wet-bow tick to `bow_cadence`, check that the sheet's return after a crest (ticks 56 to 58) doesn't pop, and retake the Gale chase on both targets. The items ask nothing beyond a shipped game's water.",
+          "host": "claude",
+          "at": "2026-12-23T04:44:25Z"
+        }
+      ],
+      "counted_from": "2026-12-23T04:44:25Z",
+      "counted_after": 4
     },
     "WP37": {
       "definitions": "d97ebc757822c1f0e41ec029cf75478ab6371e83c9bda24982727bae811edd5a",
