@@ -4795,3 +4795,8 @@ thrum-engine	game::play::mac::host_dylib::memory::tests::what_the_loader_cannot_
 thrum-cli	direct::tests::a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources	cpu	workspace	tools/thrum-cli/src/direct/tests.rs
 thrum-cli	metadata::tests::metadata_alone_names_the_backend_of_one_plain_dependency_only	cpu	workspace	tools/thrum-cli/src/metadata.rs
 thrum-cli	engine::tests::a_game_in_the_engines_own_workspace_keeps_the_workspaces_target_folder	cpu	workspace	tools/thrum-cli/src/engine/tests.rs
+thrum-cli	engine::tests::a_game_says_at_once_that_it_waits_for_another_games_build	cpu	workspace	tools/thrum-cli/src/engine/tests.rs
+thrum-cli	engine::tests::only_an_engine_checkouts_own_packages_are_shared_by_path	cpu	workspace	tools/thrum-cli/src/engine/tests.rs
+thrum-cli	direct::tests::a_new_toolchain_behind_the_same_name_is_noticed	cpu	workspace	tools/thrum-cli/src/direct/tests.rs
+thrum-cli	direct::tests::a_game_opened_again_finds_the_commands_kept_for_the_same_inputs	cpu	workspace	tools/thrum-cli/src/direct/tests.rs
+thrum-cli	rules::tests::an_error_inside_anothers_macro_names_the_games_own_line	cpu	workspace	tools/thrum-cli/src/rules.rs

@@ -6,7 +6,7 @@ use super::{AgentGame, GameCommand, Mode, Result, Running, changes, mac_reload, 
 use crate::{
     catalog::{self, Assets},
     metadata,
-    rules::{Cargo, warm},
+    rules::{Cargo, CheckedBy, warm},
     tools_page::Bridge,
 };
 use serde_json::{Value, json};
@@ -323,7 +323,7 @@ fn promote_data(
         check_ms,
         handoff,
         compile_ms: 0.,
-        clippy: 0,
+        checked_by: None,
         units: Vec::new(),
         direct: None,
     })
@@ -336,7 +336,7 @@ struct Promotion {
     direct: Option<[f64; 2]>,
     check_ms: f64,
     compile_ms: f64,
-    clippy: u32,
+    checked_by: Option<CheckedBy>,
     handoff: Instant,
 }
 
@@ -352,7 +352,7 @@ impl Promotion {
             units,
             check_ms: build.check_ms,
             compile_ms: build.compile_ms,
-            clippy: build.clippy_runs,
+            checked_by: build.checked_by,
             handoff,
             direct: None,
         }
@@ -371,7 +371,7 @@ impl Promotion {
         };
         let mut reply = json!({"reloaded":reloaded,"world":world,"tick":status["tick"],"digest":status["result"]["digest"],
             "adapter":status["result"]["adapter"],"assets":status["result"]["assets"],"recording":status["result"]["recording"],
-            "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":self.clippy,
+            "compiled_units":self.units.len(),"units":self.units,"rules_clippy_runs":u32::from(self.checked_by.is_some()),
             "step_ms":{"cook_ms":cook_ms,"check_ms":self.check_ms,"compile_ms":self.compile_ms,
             "handoff_ms":elapsed(self.handoff),"total_ms":elapsed(started)}});
         if !self.units.is_empty() {
@@ -381,6 +381,9 @@ impl Promotion {
                 "cargo"
             }
             .into();
+        }
+        if let Some(checked_by) = self.checked_by {
+            reply["rules_checked_by"] = checked_by.name().into();
         }
         if let Some([rustc, link]) = self.direct {
             reply["step_ms"]["rustc_ms"] = rustc.into();
