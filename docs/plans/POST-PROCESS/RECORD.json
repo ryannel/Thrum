@@ -23,7 +23,8 @@
     },
     "at": "2026-12-20T11:41:41Z",
     "items_owed": [
-      "WP7"
+      "WP7",
+      "WP8"
     ]
   },
   "work_packages": {
@@ -179,6 +180,15 @@
         "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 f",
         "at": "2026-12-22T22:16:46Z"
       }
+    },
+    "WP8": {
+      "definitions": "221bb72be59cb7c09985df030a7377221612de8d1b2f7a9304f0b80e879e03a7",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Triage what River Gun needed from Thrum. The owner asked on 22 December for these gaps to go to the planner \"for it to f",
+        "at": "2026-12-23T00:45:35Z"
+      }
     }
   },
   "tasks": [
@@ -197,11 +207,15 @@
     {
       "task": "Fix one flaw in three release packages that nobody has started: LIGHTING WP18 and WP19, and POST-PROCESS WP7. Ruling 6 for the first release says an honest \"no gain\" finishes a trial package. In these three it can't. Their items say later items \"pass on that finding\", or that `main` keeps its parent, but the `check` of WP18.1, WP19.2, WP7.2 and WP7.3 selects tests that wouldn't exist then, with --no-tests=fail. The script runs every check on main's tip after a merge, so the package would stay open. The design reviews of CULLING, COOKED-DRAW and V1-FRAME-COST on 22 December found the same flaw in theirs (.orchestrate/evidence/CULLING/design-review.md, finding 1, and the V1-FRAME-COST one). Other planners are revising those, so leave them alone.\n\nWhat must be true: each package can finish on either outcome, each item's check passes on either, the cheap trial comes before work it could discard, and one decision rule is used throughout. A guard that is worth having on main whichever way the trial goes is one way. Also check that each fragment or cost measurement they name doesn't change what it measures, as CULLING's finding 2 describes, and that a package which changes Chrome's drawing looks at Chrome.\n\nChange nothing else in those packages, and plan no other work.\n\nIn this session do only POST-PROCESS's part; another session does the other module's.",
       "at": "2026-12-22T22:16:46Z"
+    },
+    {
+      "task": "Triage what River Gun needed from Thrum. The owner asked on 22 December for these gaps to go to the planner \"for it to figure out\". River Gun is a first-person shotgun demo built on Thrum. Its list, with how it got by, is /Users/ryannel/Workspace/thrum-projects/thrum-demos/river-gun/ENGINE-FEEDBACK.md. Where it says \"none found\" in the plans, that was a text search, so check it.\n\nFor each gap decide, as for the other demo games and judged against what leading engines give a game: does it belong in Thrum, in the kits, or in the game; which module owns it; is it already planned; and when should it run. Join what one package can serve, and drop what only this game needs. Record each decision with its reason where the other demo games' triage is recorded.\n\nLimits:\n- The first release has a fixed list of 40 places in docs/plans/NORTH-STAR.md, and only the owner can swap one. Do not change it. Name any gap that River Bend itself needs before 22 January and what it could replace.\n- Everything else runs after the release. For those, record the owner module and order; write full designs and work packages only where a decision would be lost otherwise.\n- The render thread's priority is being planned separately, in PLATFORM-RUNTIME-MAC. Leave it out.\n- Bloom together with a PreTone contribution fails its first frame with GraphPassMismatch. POST-PROCESS WP1 is being built now, so check whether it covers this, and say so if it does not.\n- Creating or buying asset packs needs the owner's yes. Name the choice; don't plan the spending.",
+      "at": "2026-12-23T00:45:35Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T22:16:46Z"
+    "at": "2026-12-23T00:45:35Z"
   },
   "design_history": [
     {
