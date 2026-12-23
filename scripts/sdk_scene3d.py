@@ -102,6 +102,15 @@ def drive(mcp, output, target):
     assert hero[0] < -4, hero
     picture("walked", [(tuple(hero), "red"), ((-0.0, -1.0, 0.0), "green")])
 
+    # The status says what each part of the look became on this device, and why when it differs.
+    look = mcp.tool("status")["result"]["look"]
+    record["look"] = look
+    parts = {part["part"]: part for part in look["parts"]}
+    assert parts.pop("edges")["chosen"] in ("MetalFX", "TAAU"), look
+    assert parts["reflections"]["chosen"] != "off", look
+    assert all(part["why"] or part["asked"] == part["chosen"] for part in parts.values()), look
+    assert look["lamps"] == {"shown": 0, "left_out": 0, "most": 64}, look
+
     # An agent moves, turns and recolours what it sees.
     for name, field, value in (("Transform3d", ["position", "x"], -2.0),
                                ("Transform3d", ["rotation"], {"turn": 45.0}),
