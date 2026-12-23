@@ -11,12 +11,12 @@ use crate::{
     load, long_tests, python_executable, selection,
 };
 
-/// What a run of tests came to: its exit code and, where it can say, what did not pass, in the
-/// words that run it again.
+/// What a run of tests came to: its exit code and, where it can say, everything that did not pass,
+/// entries it never reached included, in the words that run them again.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub(crate) struct Judged {
     pub(crate) code: u8,
-    pub(crate) failed: Vec<String>,
+    pub(crate) not_passed: Vec<String>,
 }
 
 impl Judged {
@@ -27,7 +27,7 @@ impl Judged {
     pub(crate) fn unjudged(code: u8) -> Self {
         Self {
             code,
-            failed: Vec::new(),
+            not_passed: Vec::new(),
         }
     }
 
@@ -57,8 +57,11 @@ const TIERS: &[(&str, &str)] = &[
     ),
 ];
 
-/// The last run's results, beside the build output they judged.
+/// The last result of each tier that was asked for, beside the build output it judged.
 const STATE: &str = "target/slow-tests.json";
+/// The result of a tier from the moment it is asked for until it ends, so a run cut short at any
+/// point leaves it to `--continue`.
+const UNFINISHED: &str = "unfinished";
 
 fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn Error>> {
     let command = |program: &str, args: &[&str]| -> Result<Judged, Box<dyn Error>> {
@@ -76,7 +79,10 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
     match tier {
         "check-all" => check::run(root, true, None).map(Judged::unjudged),
         "gpu-tests" => {
-            let args: Vec<String> = if only.is_empty() {
+            // A case that has left the list may have moved, and nothing says where: all run.
+            let listed = device_tests::Inventory::read(root)?.every_case(None);
+            let gone = |name: &String| !listed.iter().any(|case| case.full_name() == *name);
+            let args: Vec<String> = if only.is_empty() || only.iter().any(gone) {
                 vec!["--workspace".to_owned()]
             } else {
                 only.iter()
@@ -95,8 +101,8 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
     }
 }
 
-/// Which tiers a run takes and what it repeats of each, from the last run's results. A continued run
-/// that names no tier takes those the last run was asked for.
+/// Which tiers a run takes and what it repeats of each, from the last results. A continued run takes
+/// what the table shows as not passed, or every tier when none was ever asked for.
 fn plan(names: &[String], again: bool, last: &Value) -> Result<Vec<(String, Vec<String>)>, String> {
     for name in names {
         if !TIERS.iter().any(|(tier, _)| tier == name) {
@@ -107,15 +113,17 @@ fn plan(names: &[String], again: bool, last: &Value) -> Result<Vec<(String, Vec<
             ));
         }
     }
+    let asked = |tier: &str| last["tiers"][tier]["result"].is_string();
+    let any = TIERS.iter().any(|(tier, _)| asked(tier));
     Ok(TIERS
         .iter()
         .map(|(tier, _)| (*tier).to_owned())
         .filter(|tier| {
-            if !names.is_empty() {
-                return names.contains(tier);
+            if names.is_empty() {
+                !again || !any || asked(tier)
+            } else {
+                names.contains(tier)
             }
-            let asked = last["asked"].as_array().filter(|_| again);
-            asked.is_none_or(|asked| asked.iter().any(|name| name == tier))
         })
         .filter_map(|tier| {
             let row = &last["tiers"][&tier];
@@ -125,15 +133,17 @@ fn plan(names: &[String], again: bool, last: &Value) -> Result<Vec<(String, Vec<
             if row["result"] == "passed" {
                 return None;
             }
-            let failed = row["failed"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|item| item.as_str().map(str::to_owned))
-                .collect();
-            Some((tier, failed))
+            let not_passed = strings(&row["not_passed"]).map(str::to_owned).collect();
+            Some((tier, not_passed))
         })
         .collect())
+}
+
+fn strings(list: &Value) -> impl Iterator<Item = &str> {
+    list.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 /// `./dev slow [--continue] [<tier>...]`.
@@ -153,131 +163,204 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
         .trim()
         .to_owned();
     let tiers = plan(&names, again, &state)?;
-    if !again {
-        // A tier this run never reaches has no result, whatever an earlier run said of it.
-        for (tier, _) in &tiers {
-            state["tiers"][tier] = Value::Null;
+    let code = run_tiers(&path, &mut state, &commit, &tiers, |tier, only| {
+        run_tier(root, tier, only)
+    })?;
+    writeln!(std::io::stdout().lock(), "\n{}", table(&state, &commit))?;
+    Ok(code)
+}
+
+/// Runs `tiers` in order, keeping the state on disk true at every moment, and gives the exit code
+/// they come to. An earlier result of another tier decides nothing here.
+fn run_tiers(
+    path: &Path,
+    state: &mut Value,
+    commit: &str,
+    tiers: &[(String, Vec<String>)],
+    mut run: impl FnMut(&str, &[String]) -> Result<Judged, Box<dyn Error>>,
+) -> Result<u8, Box<dyn Error>> {
+    let save = |state: &Value| -> Result<(), Box<dyn Error>> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
         }
-        state["asked"] = tiers.iter().map(|(tier, _)| tier.as_str()).collect();
+        Ok(std::fs::write(path, serde_json::to_vec_pretty(state)?)?)
+    };
+    for (tier, only) in tiers {
+        // Whatever an earlier run said of it, except what a continued run has left to repeat.
+        state["tiers"][tier] = json!({"result": UNFINISHED, "not_passed": only, "commit": commit});
     }
+    save(state)?;
+    let mut code = 0;
     for (tier, only) in tiers {
         writeln!(std::io::stdout().lock(), "\n==> slow tier: {tier}")?;
         let started = Instant::now();
-        let judged = run_tier(root, &tier, &only).unwrap_or_else(|error| {
+        let judged = run(tier, only).unwrap_or_else(|error| {
             drop(writeln!(std::io::stderr().lock(), "{tier}: {error}"));
-            Judged::unjudged(1)
+            // It judged nothing, so what was left to repeat still is.
+            Judged {
+                code: 1,
+                not_passed: only.clone(),
+            }
         });
-        state["tiers"][&tier] = json!({
+        code = match (judged.code, code) {
+            (0, code) => code,
+            (EXIT_UNJUDGED, 0 | EXIT_UNJUDGED) => EXIT_UNJUDGED,
+            _ => 1,
+        };
+        state["tiers"][tier] = json!({
             "result": judged.result(),
-            "failed": judged.failed,
+            "not_passed": judged.not_passed,
             "seconds": started.elapsed().as_secs_f64().round(),
             "load": load::average().map(f64::round),
             "commit": commit,
         });
-        // Written after each tier, so a run cut short continues from there.
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(&path, serde_json::to_vec_pretty(&state)?)?;
+        save(state)?;
     }
-    let (table, code) = table(&state, &commit);
-    writeln!(std::io::stdout().lock(), "\n{table}")?;
     Ok(code)
 }
 
-/// The table of every tier's last result, and the exit code they come to.
-fn table(state: &Value, commit: &str) -> (String, u8) {
+/// The table of every tier's last result.
+fn table(state: &Value, commit: &str) -> String {
     let mut lines = vec![format!(
-        "{:<14} {:<9} {:>8} {:>5}  at",
+        "{:<14} {:<10} {:>8} {:>5}  at",
         "slow tier", "result", "seconds", "load"
     )];
-    let mut code = 0;
+    let mut outstanding = false;
     let mut stale = false;
     for (tier, what) in TIERS {
         let row = &state["tiers"][tier];
         let Some(result) = row["result"].as_str() else {
-            lines.push(format!("{tier:<14} not run    ({what})"));
+            lines.push(format!("{tier:<14} not asked for ({what})"));
             continue;
         };
         let at = row["commit"].as_str().unwrap_or("?");
+        outstanding |= result != "passed";
         stale |= at != commit;
         lines.push(format!(
-            "{tier:<14} {result:<9} {:>8} {:>5}  {at}",
+            "{tier:<14} {result:<10} {:>8} {:>5}  {at}",
             row["seconds"].as_f64().unwrap_or_default(),
             row["load"].as_f64().unwrap_or_default(),
         ));
-        for item in row["failed"].as_array().into_iter().flatten() {
-            lines.push(format!("  {}", item.as_str().unwrap_or("?")));
-        }
-        code = match (result, code) {
-            ("FAILED", _) | (_, 1) => 1,
-            ("unjudged", _) => EXIT_UNJUDGED,
-            (_, code) => code,
-        };
+        lines.extend(strings(&row["not_passed"]).map(|item| format!("  {item}")));
     }
-    if code != 0 {
+    if outstanding {
         lines.push("./dev slow --continue runs what did not pass".to_owned());
     } else if stale {
         lines.push("some passes are of an earlier commit; ./dev slow judges this one".to_owned());
     }
-    (lines.join("\n"), code)
+    lines.join("\n")
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_continued_run_takes_what_did_not_pass() {
-        let mut last = json!({"tiers": {
-            "check-all": {"result": "passed"},
-            "gpu-tests": {"result": "FAILED", "failed": ["p::it draws"]},
-            "exact-images": {"result": "unjudged", "failed": []},
-        }});
-        let tiers = |last: &Value, again, names: &[&str]| {
-            let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-            plan(&names, again, last).map(|plan| {
-                plan.into_iter()
-                    .map(|(tier, only)| format!("{tier} {}", only.join(",")).trim().to_owned())
-                    .collect::<Vec<_>>()
-            })
-        };
-        assert_eq!(
-            tiers(&last, true, &[]).unwrap(),
-            [
-                "gpu-tests p::it draws",
-                "long-tests",
-                "exact-images",
-                "cross-target"
-            ]
-        );
-        assert_eq!(tiers(&last, false, &["gpu-tests"]).unwrap(), ["gpu-tests"]);
-        assert_eq!(tiers(&last, false, &[]).unwrap().len(), TIERS.len());
-        assert!(tiers(&last, false, &["gpu"]).is_err());
-        last["asked"] = json!(["check-all", "exact-images"]);
-        assert_eq!(tiers(&last, true, &[]).unwrap(), ["exact-images"]);
-        assert_eq!(tiers(&last, true, &["long-tests"]).unwrap(), ["long-tests"]);
+    fn planned(last: &Value, again: bool, names: &[&str]) -> Result<Vec<String>, String> {
+        let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+        Ok(plan(&names, again, last)?
+            .into_iter()
+            .map(|(tier, only)| format!("{tier} {}", only.join(",")).trim().to_owned())
+            .collect())
     }
 
     #[test]
-    fn the_table_gives_every_result_and_the_worst_decides() {
+    fn a_continued_run_takes_exactly_what_the_table_shows_as_not_passed() {
+        let last = json!({"tiers": {
+            "check-all": {"result": "passed"},
+            "gpu-tests": {"result": "FAILED", "not_passed": ["p::it draws"]},
+            "exact-images": {"result": UNFINISHED, "not_passed": []},
+        }});
+        assert_eq!(
+            planned(&last, true, &[]).unwrap(),
+            ["gpu-tests p::it draws", "exact-images"]
+        );
+        assert_eq!(
+            planned(&last, true, &["long-tests"]).unwrap(),
+            ["long-tests"]
+        );
+        assert_eq!(
+            planned(&last, true, &["check-all"]).unwrap(),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            planned(&last, false, &["gpu-tests"]).unwrap(),
+            ["gpu-tests"]
+        );
+        assert_eq!(planned(&last, false, &[]).unwrap().len(), TIERS.len());
+        let none = json!({"tiers": {}});
+        assert_eq!(planned(&none, true, &[]).unwrap().len(), TIERS.len());
+        assert!(planned(&last, false, &["gpu"]).is_err());
+    }
+
+    #[test]
+    fn a_run_cut_short_at_any_point_leaves_the_rest_to_continue() {
+        let folder = std::env::temp_dir().join(format!("thrum-slow-{}", std::process::id()));
+        let path = folder.join("state.json");
+        let saved = || -> Value { serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap() };
+        let mut state = json!({"tiers": {
+            "gpu-tests": {"result": "FAILED", "not_passed": ["p::it draws"]},
+            "cross-target": {"result": "passed"},
+        }});
+        let tiers = plan(&["long-tests".into(), "cross-target".into()], false, &state).unwrap();
+        let mut left = Vec::new();
+        let code = run_tiers(&path, &mut state, "abc", &tiers, |tier, _| {
+            // What a kill during this tier would leave on disk.
+            left.push(planned(&saved(), true, &[]).unwrap());
+            Ok(if tier == "long-tests" {
+                Judged {
+                    code: EXIT_UNJUDGED,
+                    not_passed: vec!["sea it".into()],
+                }
+            } else {
+                Judged::passed()
+            })
+        })
+        .unwrap();
+        assert_eq!(
+            left,
+            [
+                vec!["gpu-tests p::it draws", "long-tests", "cross-target"],
+                vec!["gpu-tests p::it draws", "long-tests sea it", "cross-target"],
+            ]
+        );
+        assert_eq!(code, EXIT_UNJUDGED);
+        // Another tier's earlier failure stays to be continued and does not fail this run.
+        let code = run_tiers(
+            &path,
+            &mut state,
+            "abc",
+            &[("cross-target".into(), Vec::new())],
+            |_, _| Ok(Judged::passed()),
+        );
+        assert_eq!(code.unwrap(), 0);
+        assert!(table(&saved(), "abc").contains("--continue"));
+        // A repeat that breaks before it judges anything still has the same to repeat.
+        let tiers = plan(&[], true, &saved()).unwrap();
+        let code = run_tiers(&path, &mut state, "abc", &tiers, |_, _| {
+            Err("no build".into())
+        });
+        assert_eq!(code.unwrap(), 1);
+        assert_eq!(
+            planned(&saved(), true, &[]).unwrap(),
+            ["gpu-tests p::it draws", "long-tests sea it"]
+        );
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn the_table_gives_every_result() {
         let mut state = json!({"tiers": {
             "check-all": {"result": "passed", "seconds": 900.0, "load": 12.0, "commit": "abc"},
-            "gpu-tests": {"result": "unjudged", "seconds": 4.0, "load": 40.0, "commit": "abc"},
+            "gpu-tests": {"result": "FAILED", "not_passed": ["sea it"], "commit": "abc"},
         }});
-        let (text, code) = table(&state, "abc");
-        assert_eq!(code, EXIT_UNJUDGED);
-        assert!(text.contains("long-tests     not run"), "{text}");
-        state["tiers"]["long-tests"] =
-            json!({"result": "FAILED", "failed": ["sea it"], "commit": "abc"});
-        let (text, code) = table(&state, "abc");
-        assert_eq!(code, 1);
+        let text = table(&state, "abc");
+        assert!(text.contains("long-tests     not asked for"), "{text}");
         assert!(
             text.contains("\n  sea it\n") && text.contains("--continue"),
             "{text}"
         );
         state["tiers"] = json!({"check-all": {"result": "passed", "commit": "abc"}});
-        assert_eq!(table(&state, "abc").1, 0);
-        assert!(table(&state, "def").0.contains("an earlier commit"));
+        assert!(!table(&state, "abc").contains("--continue"));
+        assert!(table(&state, "def").contains("an earlier commit"));
     }
 }
