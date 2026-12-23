@@ -15,8 +15,8 @@ const PARAM_BYTES: u64 = size_of::<crate::records::ReconstructionParams>() as u6
 
 #[derive(Clone)]
 pub(super) struct Taau {
-    pipeline: wgpu::ComputePipeline,
-    full_scale: Option<wgpu::ComputePipeline>,
+    pipeline: crate::runtime::ComputePipeline,
+    full_scale: Option<crate::runtime::ComputePipeline>,
     reference: bool,
 }
 
@@ -128,7 +128,7 @@ impl Taau {
         }
     }
 
-    fn pipeline_for(&self, drawn: [u32; 2], output: [u32; 2]) -> &wgpu::ComputePipeline {
+    fn pipeline_for(&self, drawn: [u32; 2], output: [u32; 2]) -> &crate::runtime::ComputePipeline {
         if drawn == output
             && let Some(specialized) = &self.full_scale
         {

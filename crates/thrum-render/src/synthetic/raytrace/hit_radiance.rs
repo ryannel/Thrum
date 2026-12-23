@@ -339,7 +339,7 @@ fn create_normal_buffer(device: &wgpu::Device, capacity: usize) -> wgpu::Buffer 
 /// Primary-ray diagnostic view shaded by `ray_hit_radiance` into the pre-tone scene target.
 pub(in crate::synthetic) struct TracedReflectionView {
     environment: EnvironmentProducts,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
 }
 
 impl TracedReflectionView {

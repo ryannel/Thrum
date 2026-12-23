@@ -13,8 +13,8 @@ pub struct RayBuildProbe(Arc<Probe>);
 
 struct Probe {
     device: wgpu::Device,
-    marker: wgpu::ComputePipeline,
-    consumer: wgpu::ComputePipeline,
+    marker: crate::runtime::ComputePipeline,
+    consumer: crate::runtime::ComputePipeline,
     binding: wgpu::BindGroup,
     samples: Mutex<Vec<RayBuildSample>>,
 }

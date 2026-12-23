@@ -102,7 +102,7 @@ pub struct SunPath {
     ground: wgpu::Texture,
     mapping: wgpu::Buffer,
     params: Vec<wgpu::Buffer>,
-    pipelines: [wgpu::ComputePipeline; 3],
+    pipelines: [thrum_render::runtime::ComputePipeline; 3],
     groups: Vec<wgpu::BindGroup>,
     pub(crate) shape_noise: Noise,
     noise_preparation: Option<wgpu::CommandBuffer>,
@@ -798,7 +798,7 @@ fn product_view(texture: &wgpu::Texture) -> wgpu::TextureView {
 
 fn ground_groups(
     device: &DeviceSite,
-    pipelines: &[wgpu::ComputePipeline; 3],
+    pipelines: &[thrum_render::runtime::ComputePipeline; 3],
     params: &wgpu::Buffer,
     product_views: &[wgpu::TextureView; 3],
     ground: &wgpu::Texture,

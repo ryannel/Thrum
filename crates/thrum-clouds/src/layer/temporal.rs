@@ -21,7 +21,7 @@ pub(super) const SHADER: &str = concat!(
 pub(super) struct Temporal {
     pub(super) clock: EffectState,
     pub(super) targets: Targets,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) exposure: [wgpu::Buffer; 2],
     #[cfg(not(target_arch = "wasm32"))]

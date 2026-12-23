@@ -13,7 +13,7 @@ pub const TEMPORAL_WITNESS_JSON: &str = include_str!("temporal/witness.json");
 
 #[derive(Clone)]
 pub(super) struct TemporalInputs {
-    pipelines: [wgpu::RenderPipeline; 2],
+    pipelines: [crate::runtime::RenderPipeline; 2],
 }
 pub(super) struct TemporalTarget {
     exposure: wgpu::TextureView,

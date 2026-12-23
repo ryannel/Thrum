@@ -157,7 +157,7 @@ pub(super) struct ExposureResolve {
     policy: wgpu::Buffer,
     pub(super) samples: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     sun_path: Option<wgpu::BindGroup>,
 }
 

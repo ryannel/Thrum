@@ -17,9 +17,9 @@ pub(super) struct ReflectionChain {
     texture: wgpu::Texture,
     /// The encoding of the sky the chain holds, when the sky has an overlay.
     encoding: Option<wgpu::Buffer>,
-    build_pipeline: wgpu::ComputePipeline,
+    build_pipeline: crate::runtime::ComputePipeline,
     build_groups: [wgpu::BindGroup; MIP_COUNT as usize],
-    filter_pipeline: wgpu::ComputePipeline,
+    filter_pipeline: crate::runtime::ComputePipeline,
     filter_groups: [wgpu::BindGroup; MIP_COUNT as usize - 1],
 }
 
@@ -215,7 +215,7 @@ fn pipeline(
     source: Shader,
     entries: &[wgpu::BindGroupLayoutEntry],
 ) -> (
-    wgpu::ComputePipeline,
+    crate::runtime::ComputePipeline,
     crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
 ) {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

@@ -13,6 +13,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         slot_index: usize,
         mut prepared: PreparedSample,
     ) -> Result<RecordedScene, FrameError> {
+        #[cfg(live_shaders)]
+        crate::live_shaders::recording();
         let observed = command_recording::observed();
         let preparation = Clock::start(observed);
         self.refresh_capture_capacity();

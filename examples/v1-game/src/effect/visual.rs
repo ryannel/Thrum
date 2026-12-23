@@ -2,7 +2,7 @@
 use thrum_render::contribution::SceneSurface;
 
 pub(super) struct Visual {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     groups: [wgpu::BindGroup; 4],
 }
 impl Visual {

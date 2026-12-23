@@ -47,18 +47,21 @@ pub(crate) struct Pipelines {
     stage_layout: Option<crate::mesh_stages::Layout>,
     stage_cull: bool,
     pub(crate) indexed_path: CookedDrawPath,
-    shadow: Option<wgpu::RenderPipeline>,
-    stage_shadow: Option<wgpu::RenderPipeline>,
-    secondary_shadows: Vec<Option<wgpu::RenderPipeline>>,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    stage_shadow: Option<thrum_render::runtime::RenderPipeline>,
+    secondary_shadows: Vec<Option<thrum_render::runtime::RenderPipeline>>,
     secondary_cull: Option<SecondaryCull>,
     /// Compiled only when the configuration places a volume.
-    volume: Option<wgpu::RenderPipeline>,
+    volume: Option<thrum_render::runtime::RenderPipeline>,
     volume_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
     rigid_material_layout: wgpu::BindGroupLayout,
     clock: Clock,
     scene_groups: scene_group::SceneGroups,
-    cull: Option<(wgpu::ComputePipeline, wgpu::BindGroupLayout)>,
+    cull: Option<(
+        thrum_render::runtime::ComputePipeline,
+        wgpu::BindGroupLayout,
+    )>,
     defaults: [wgpu::TextureView; 3],
     sampler: wgpu::Sampler,
     volume_sampler: wgpu::Sampler,
@@ -1708,8 +1711,8 @@ impl Pipelines {
     fn draw_casters(
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: Option<&wgpu::RenderPipeline>,
-        stage_pipeline: Option<&wgpu::RenderPipeline>,
+        pipeline: Option<&thrum_render::runtime::RenderPipeline>,
+        stage_pipeline: Option<&thrum_render::runtime::RenderPipeline>,
         cascade: Option<SecondaryShadowCascade>,
     ) -> usize {
         let Some(pipeline) = pipeline else { return 0 };
@@ -1807,8 +1810,8 @@ impl Pipelines {
     fn draw_meshes(
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
-        stage_pipeline: Option<&wgpu::RenderPipeline>,
+        pipeline: &thrum_render::runtime::RenderPipeline,
+        stage_pipeline: Option<&thrum_render::runtime::RenderPipeline>,
         view_offset: u32,
     ) {
         let mut stages = None;
@@ -1888,7 +1891,7 @@ fn world_box(
 fn shadow_pipeline(
     device: &thrum_render::runtime::DeviceSite,
     surface: &SceneShadowSurface<'_>,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some("cooked Sun casters"),
         bind_group_layouts: &[Some(surface.view_layout)],

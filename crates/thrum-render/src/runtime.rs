@@ -62,6 +62,7 @@ pub use governor::GovernorFrame;
 use interface::prepare_interface;
 pub use preparation_inputs::PipelineInput;
 mod native_provider;
+mod pipeline;
 mod preparation;
 mod presentation;
 mod recording;
@@ -88,6 +89,7 @@ pub use extent::FrameExtent;
 pub use extent::{ExtentPrepareInputs, PreparedExtent};
 #[cfg(not(target_arch = "wasm32"))]
 pub use extent_transition::{ExtentRequest, ExtentTransition};
+pub use pipeline::{ComputePipeline, RenderPipeline};
 pub use submitted_capture::{CaptureLimits, SubmittedImage};
 #[cfg(target_os = "macos")]
 pub use surface_switch::SurfaceLease;
@@ -2163,6 +2165,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.require_ready()?;
         self.observation = now;
         let wall_start = Instant::now();
+        #[cfg(live_shaders)]
+        self.request_history_reset(crate::live_shaders::install());
         self.governor_boundary(now);
         let traced = self.trace_started();
         self.poll_gpu()?;

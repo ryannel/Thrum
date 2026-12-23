@@ -49,7 +49,7 @@ pub(crate) struct Sheet {
     mesh: wgpu::Buffer,
     clock: wgpu::Buffer,
     group: wgpu::BindGroup,
-    pipelines: [wgpu::RenderPipeline; 2],
+    pipelines: [thrum_render::runtime::RenderPipeline; 2],
     vertices: Vec<Vertex>,
     reflectors: Vec<BodyBounds>,
     key: Option<([u64; 2], u32)>,

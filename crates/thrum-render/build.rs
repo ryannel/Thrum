@@ -75,6 +75,16 @@ fn main() {
     {
         println!("cargo:rustc-cfg=native_pinned_metal");
     }
+    // The files of the checkout are out of reach in a browser and on a phone.
+    println!("cargo:rustc-check-cfg=cfg(live_shaders)");
+    if std::env::var_os("CARGO_FEATURE_LIVE_SHADERS").is_some()
+        && matches!(
+            std::env::var("CARGO_CFG_TARGET_OS").as_deref(),
+            Ok("macos" | "linux" | "windows")
+        )
+    {
+        println!("cargo:rustc-cfg=live_shaders");
+    }
     println!("cargo:rerun-if-changed=src/shader_constants.rs");
     println!("cargo:rerun-if-changed=build.rs");
     let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("Cargo output directory"));

@@ -8,8 +8,8 @@ const BEACON_Y: f32 = super::bank_height(BEACON_Z) + 0.74;
 
 #[derive(Default)]
 pub(super) struct Mover {
-    main: Option<wgpu::RenderPipeline>,
-    views: Vec<wgpu::RenderPipeline>,
+    main: Option<thrum_render::runtime::RenderPipeline>,
+    views: Vec<thrum_render::runtime::RenderPipeline>,
     group: Option<(wgpu::BindGroup, wgpu::Buffer)>,
     queue: Option<wgpu::Queue>,
 }
@@ -84,7 +84,11 @@ impl SceneContribution for Mover {
 }
 
 impl Mover {
-    fn record(&self, pass: &mut wgpu::RenderPass<'_>, pipeline: Option<&wgpu::RenderPipeline>) {
+    fn record(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: Option<&thrum_render::runtime::RenderPipeline>,
+    ) {
         if let (Some(pipeline), Some((group, _))) = (pipeline, &self.group) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(2, group, &[]);
@@ -97,7 +101,7 @@ fn pipeline(
     surface: &SceneSurface<'_>,
     view: Option<&SecondarySceneSurface<'_>>,
     layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let source = view.map_or(surface.shader_source, |view| view.shader_source);
     let source = format!(

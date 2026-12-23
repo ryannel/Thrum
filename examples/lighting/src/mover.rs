@@ -13,8 +13,8 @@ use thrum_render::contribution::{
 };
 
 struct Prepared {
-    main: wgpu::RenderPipeline,
-    sun: Option<wgpu::RenderPipeline>,
+    main: thrum_render::runtime::RenderPipeline,
+    sun: Option<thrum_render::runtime::RenderPipeline>,
     group: wgpu::BindGroup,
     placement: wgpu::Buffer,
     queue: wgpu::Queue,
@@ -166,7 +166,7 @@ impl SceneContribution for Mover {
 fn sun_pipeline(
     surface: &SceneSurface<'_>,
     placement: &wgpu::BindGroupLayout,
-) -> Option<wgpu::RenderPipeline> {
+) -> Option<thrum_render::runtime::RenderPipeline> {
     let shadow = surface.shadow?;
     let device = surface.device;
     let label = Some("cargo sun caster");
@@ -213,7 +213,10 @@ fn sun_pipeline(
     }))
 }
 
-fn pipeline(surface: &SceneSurface<'_>, layout: &wgpu::BindGroupLayout) -> wgpu::RenderPipeline {
+fn pipeline(
+    surface: &SceneSurface<'_>,
+    layout: &wgpu::BindGroupLayout,
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let source = format!(
         "{}\n{}\n{}",

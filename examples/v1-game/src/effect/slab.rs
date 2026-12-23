@@ -12,7 +12,7 @@ pub(super) struct Slab {
 struct Gpu {
     queue: wgpu::Queue,
     params: wgpu::Buffer,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     group: wgpu::BindGroup,
 }
 impl Slab {

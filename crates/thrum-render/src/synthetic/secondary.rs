@@ -120,7 +120,7 @@ pub(super) struct SecondaryPrepared {
     view: wgpu::Buffer,
     aux: wgpu::Buffer,
     layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
-    pipelines: [wgpu::RenderPipeline; 3],
+    pipelines: [crate::runtime::RenderPipeline; 3],
     source: Arc<str>,
     key: PipelineKey,
     lighting: lighting::Lighting,

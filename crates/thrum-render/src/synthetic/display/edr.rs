@@ -14,7 +14,7 @@ pub(crate) type Input<'a> = (u64, &'a wgpu::BindGroup, Option<&'a wgpu::RenderBu
 /// Prepared with the SDR stage so a display mode change needs no compilation.
 #[derive(Clone)]
 pub(crate) struct EdrTone {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     settings: wgpu::Buffer,
     group: wgpu::BindGroup,
 }

@@ -51,10 +51,10 @@ struct RayMeshes {
 }
 
 struct Prepared {
-    panes: Option<wgpu::RenderPipeline>,
+    panes: Option<thrum_render::runtime::RenderPipeline>,
     glass: Range<u32>,
-    pipeline: wgpu::RenderPipeline,
-    shadow: Option<wgpu::RenderPipeline>,
+    pipeline: thrum_render::runtime::RenderPipeline,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<secondary::View>,
     vertices: wgpu::Buffer,
     instances: wgpu::Buffer,
@@ -123,7 +123,7 @@ impl Draw {
     fn draw_panes(
         &self,
         prepared: &Prepared,
-        panes: Option<&wgpu::RenderPipeline>,
+        panes: Option<&thrum_render::runtime::RenderPipeline>,
         pass: &mut wgpu::RenderPass<'_>,
     ) {
         if let Some(pipeline) = panes {
@@ -639,7 +639,7 @@ fn prepare_shadow(
     device: &thrum_render::runtime::DeviceSite,
     shadow: thrum_render::contribution::SceneShadowSurface<'_>,
     geometry: Geometry,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     const PASS: &str = "floating craft Sun casters";
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(PASS),
@@ -827,7 +827,7 @@ fn opaque_pipeline(
     surface: &SceneSurface<'_>,
     material: &str,
     geometry: Geometry,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     colour_pipelines(surface, material, geometry).0
 }
 
@@ -835,7 +835,10 @@ fn colour_pipelines(
     surface: &SceneSurface<'_>,
     material: &str,
     geometry: Geometry,
-) -> (wgpu::RenderPipeline, Option<wgpu::RenderPipeline>) {
+) -> (
+    thrum_render::runtime::RenderPipeline,
+    Option<thrum_render::runtime::RenderPipeline>,
+) {
     let device = surface.device;
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("floating craft and buoys"),

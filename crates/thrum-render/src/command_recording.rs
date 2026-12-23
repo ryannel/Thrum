@@ -181,7 +181,7 @@ pub(crate) fn fullscreen_bundle(
     label: &'static str,
     formats: &[Option<wgpu::TextureFormat>],
     depth: Option<wgpu::TextureFormat>,
-    pipeline: &wgpu::RenderPipeline,
+    pipeline: &crate::runtime::RenderPipeline,
     groups: &[&wgpu::BindGroup],
 ) -> wgpu::RenderBundle {
     let mut encoder = device.create_render_bundle_encoder(&wgpu::RenderBundleEncoderDescriptor {
@@ -234,7 +234,7 @@ pub(crate) fn take_draw_counts() -> (u32, u32) {
 
 pub(crate) fn draw_fullscreen(
     pass: &mut wgpu::RenderPass<'_>,
-    pipeline: &wgpu::RenderPipeline,
+    pipeline: &crate::runtime::RenderPipeline,
     groups: &[&wgpu::BindGroup],
     bundle: Option<&wgpu::RenderBundle>,
 ) {

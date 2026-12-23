@@ -183,9 +183,9 @@ pub(super) struct Sparse {
     partitions: Vec<[Option<PartitionKey>; KEY_COUNT]>,
     headers: Vec<LevelFill>,
     jobs: Vec<[u32; 4]>,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     /// Writes each filled brick's occupancy mask after the fill.
-    occupy: wgpu::ComputePipeline,
+    occupy: thrum_render::runtime::ComputePipeline,
     occupy_bind: wgpu::BindGroup,
     /// The masks' first word in the view buffer.
     mask_word: u32,

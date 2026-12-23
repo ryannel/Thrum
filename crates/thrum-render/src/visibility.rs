@@ -101,9 +101,9 @@ pub(crate) enum Phase {
 #[derive(Clone)]
 pub(crate) struct VisibilityPrepared {
     layout: wgpu::BindGroupLayout,
-    count: wgpu::ComputePipeline,
-    offsets: wgpu::ComputePipeline,
-    scatter: wgpu::ComputePipeline,
+    count: crate::runtime::ComputePipeline,
+    offsets: crate::runtime::ComputePipeline,
+    scatter: crate::runtime::ComputePipeline,
     meshes: wgpu::Buffer,
     params: wgpu::Buffer,
     /// The camera's last-visible history, two sides of one bit per slot,

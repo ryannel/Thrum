@@ -12,8 +12,8 @@ use crate::shader_constants::PYRAMID_WORKGROUP_EDGE;
 /// Compute pipelines and layouts; independent of target size.
 #[derive(Clone)]
 pub(crate) struct PyramidPrepared {
-    first: wgpu::ComputePipeline,
-    down: wgpu::ComputePipeline,
+    first: crate::runtime::ComputePipeline,
+    down: crate::runtime::ComputePipeline,
     first_layout: wgpu::BindGroupLayout,
     down_layout: wgpu::BindGroupLayout,
 }

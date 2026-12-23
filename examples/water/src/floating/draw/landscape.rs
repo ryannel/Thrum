@@ -45,8 +45,8 @@ pub(super) struct ShorePose {
 }
 
 struct Prepared {
-    pipeline: wgpu::RenderPipeline,
-    shadow: Option<wgpu::RenderPipeline>,
+    pipeline: thrum_render::runtime::RenderPipeline,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
     secondary: Vec<super::secondary::View>,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,

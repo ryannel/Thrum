@@ -214,7 +214,7 @@ impl LightPacker {
 /// The light pass's prepared pipeline and light storage.
 pub(crate) struct LightPass {
     pub(crate) key: PipelineKey,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     buffer: wgpu::Buffer,
     packer: LightPacker,
     sharp: bool,

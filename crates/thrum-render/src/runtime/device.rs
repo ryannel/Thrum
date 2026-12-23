@@ -382,6 +382,8 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             .dropped_reports
             .saturating_add(u64::try_from(discarded).unwrap_or(u64::MAX));
         self.completed.clear();
+        #[cfg(live_shaders)]
+        crate::live_shaders::retire(&self.device);
         self.device = wgpu::Device::clone(candidate.capabilities.device());
         self.queue = candidate.queue.clone();
         self.interface = candidate.interface.take();

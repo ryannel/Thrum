@@ -34,7 +34,7 @@ pub(super) fn create_pipeline(
     environment: &EnvironmentProducts,
     shader: &wgpu::ShaderModule,
     draw: SurfaceDraw<'_>,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let (pass, vertex, fragment) = match draw {
         SurfaceDraw::Sheet { gather, .. } => {

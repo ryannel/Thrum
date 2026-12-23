@@ -5,7 +5,7 @@ use thrum_render::runtime::DeviceSite;
 
 #[derive(Clone)]
 pub(crate) struct GroundReference {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     groups: Vec<wgpu::BindGroup>,
     rows: Vec<wgpu::Buffer>,
     output: wgpu::Texture,

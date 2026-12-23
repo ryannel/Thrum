@@ -397,7 +397,7 @@ pub(super) struct Gather {
     pub(super) buffer: wgpu::Buffer,
     pub(super) witness: Option<wgpu::Buffer>,
     group: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     fields: regions::Shallows,
     dispatch: [u32; 2],
     pub(super) surface: bool,

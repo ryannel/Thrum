@@ -64,7 +64,7 @@ impl Stage {
 
 #[derive(Clone)]
 pub(in crate::synthetic) struct Pipelines {
-    stages: [wgpu::ComputePipeline; 2],
+    stages: [crate::runtime::ComputePipeline; 2],
     inputs: [crate::runtime::PipelineInput<wgpu::BindGroupLayout>; 2],
     structure: wgpu::BindGroupLayout,
     depth: wgpu::BindGroupLayout,

@@ -28,7 +28,7 @@ pub(super) fn pipeline(
     layout: &wgpu::PipelineLayout,
     depth_format: wgpu::TextureFormat,
     formats: &[wgpu::TextureFormat],
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let targets: Vec<_> = formats
         .iter()
         .enumerate()

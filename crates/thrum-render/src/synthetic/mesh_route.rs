@@ -192,10 +192,10 @@ pub(super) struct BucketRoute {
     /// Bytes bound at each bucket's dynamic offset: the largest segment.
     segment_bytes: u64,
     /// Forward pipelines by class, then unflipped and flipped.
-    forward: [[wgpu::RenderPipeline; 2]; 3],
-    dry_forward: Option<[[wgpu::RenderPipeline; 2]; 3]>,
-    depth: Option<[[wgpu::RenderPipeline; 2]; 3]>,
-    ambient_receiver: Option<[[wgpu::RenderPipeline; 2]; 3]>,
+    forward: [[crate::runtime::RenderPipeline; 2]; 3],
+    dry_forward: Option<[[crate::runtime::RenderPipeline; 2]; 3]>,
+    depth: Option<[[crate::runtime::RenderPipeline; 2]; 3]>,
+    ambient_receiver: Option<[[crate::runtime::RenderPipeline; 2]; 3]>,
     /// Each segment's checked index range and base vertex, from the arena's
     /// fixed rows: checked once at preparation.
     ranges: Vec<(std::ops::Range<u32>, i32)>,
@@ -253,7 +253,7 @@ impl BucketRoute {
         arena: &MeshArena,
         upload: &InstanceUpload,
         instances: &[InstanceRecord],
-        pipeline: impl Fn(wgpu::PrimitiveState, CameraDraw) -> wgpu::RenderPipeline,
+        pipeline: impl Fn(wgpu::PrimitiveState, CameraDraw) -> crate::runtime::RenderPipeline,
         (occlusion, ambient): (bool, bool),
     ) -> Result<Self, RenderError> {
         if selection.slots.len() != instances.len()
@@ -340,7 +340,7 @@ impl BucketRoute {
 
     pub(super) fn prepare_dry(
         &mut self,
-        pipeline: impl Fn(wgpu::PrimitiveState) -> wgpu::RenderPipeline,
+        pipeline: impl Fn(wgpu::PrimitiveState) -> crate::runtime::RenderPipeline,
     ) {
         self.dry_forward = Some(
             CLASSES.map(|class| [false, true].map(|flipped| pipeline(class.primitive(flipped)))),
@@ -557,7 +557,7 @@ impl BucketRoute {
         pass: &mut wgpu::RenderPass<'_>,
         view: &wgpu::BindGroup,
         arena: &MeshArena,
-        pipelines: &[wgpu::RenderPipeline; 3],
+        pipelines: &[crate::runtime::RenderPipeline; 3],
         indirect: Option<&wgpu::Buffer>,
         materials: Option<(&super::mesh_rows::material::RowMaterials, &wgpu::BindGroup)>,
     ) -> Result<(), RenderError> {

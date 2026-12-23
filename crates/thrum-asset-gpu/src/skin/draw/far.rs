@@ -91,7 +91,7 @@ impl Selection {
 pub(super) struct Far {
     pub render: Box<Pipelines>,
     layout: wgpu::BindGroupLayout,
-    select: wgpu::ComputePipeline,
+    select: thrum_render::runtime::ComputePipeline,
     path: CookedDrawPath,
 }
 
@@ -423,7 +423,7 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         view: View,
-        pipeline: impl FnOnce(&Pipelines) -> Option<&wgpu::RenderPipeline>,
+        pipeline: impl FnOnce(&Pipelines) -> Option<&thrum_render::runtime::RenderPipeline>,
     ) -> usize {
         let Some(pipeline) = self.far.as_ref().and_then(|far| pipeline(&far.render)) else {
             return 0;

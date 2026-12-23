@@ -45,7 +45,7 @@ struct Prepared {
     second: Option<SecondaryView>,
     environment: EnvironmentProducts,
     group: wgpu::BindGroup,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     #[cfg(not(target_arch = "wasm32"))]
     bindings: PoolBindings,
 }
@@ -421,7 +421,7 @@ fn pipeline(
     surface: &SceneSurface<'_>,
     environment: &EnvironmentProducts,
     layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let inputs = declaration().input_layout(device);
     let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

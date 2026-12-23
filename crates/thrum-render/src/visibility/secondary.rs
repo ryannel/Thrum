@@ -11,7 +11,7 @@ use crate::pass_key::{PassKey, SecondaryStage};
 pub(crate) const PASS: &str = "secondary view visibility";
 #[derive(Clone)]
 pub(crate) struct SecondaryVisibility {
-    pipelines: [wgpu::ComputePipeline; 3],
+    pipelines: [crate::runtime::ComputePipeline; 3],
     record: wgpu::BindGroup,
 }
 

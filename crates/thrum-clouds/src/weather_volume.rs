@@ -193,7 +193,7 @@ pub struct WeatherVolume {
     types: Vec<Type>,
     bottom: f64,
     schedule: Schedule,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     sparse: Option<sparse::Sparse>,
     reader: HeapedReader,
     binding_limit: u64,

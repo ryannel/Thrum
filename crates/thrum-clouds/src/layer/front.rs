@@ -62,7 +62,7 @@ pub(crate) struct Sky {
 }
 
 struct Kernel {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     group: wgpu::BindGroup,
 }
 
@@ -139,8 +139,8 @@ struct Gpu {
     trace: Kernel,
     faces: wgpu::BindGroup,
     reflect: Kernel,
-    compose: wgpu::RenderPipeline,
-    streaks: wgpu::RenderPipeline,
+    compose: thrum_render::runtime::RenderPipeline,
+    streaks: thrum_render::runtime::RenderPipeline,
     shower_light: wgpu::Buffer,
     blend: wgpu::BindGroup,
     grid: Grid,

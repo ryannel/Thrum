@@ -6,7 +6,7 @@ use thrum_render::binding;
 use thrum_render::runtime::DeviceSite;
 
 pub(super) struct PreparedPass {
-    pub pipeline: wgpu::ComputePipeline,
+    pub pipeline: thrum_render::runtime::ComputePipeline,
     pub groups: BTreeMap<spec::GroupKey, wgpu::BindGroup>,
 }
 
@@ -135,7 +135,8 @@ pub(super) fn new(
     });
     let specs = spec::passes(live_forcing);
     let mut passes = BTreeMap::new();
-    let mut pipelines = BTreeMap::<spec::PipelineKey, wgpu::ComputePipeline>::new();
+    let mut pipelines =
+        BTreeMap::<spec::PipelineKey, thrum_render::runtime::ComputePipeline>::new();
     for pass in &specs {
         let mut layouts = Vec::new();
         let mut groups = BTreeMap::new();

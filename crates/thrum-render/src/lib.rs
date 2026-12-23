@@ -25,6 +25,8 @@ mod graph_record;
 pub mod history;
 mod light;
 mod light_group;
+#[cfg(live_shaders)]
+pub mod live_shaders;
 mod pass_key;
 pub mod present;
 mod records;

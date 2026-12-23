@@ -47,7 +47,7 @@ struct PaletteJoint {
 
 struct ComputeSkin {
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
 }
 
 impl ComputeSkin {
@@ -89,12 +89,12 @@ pub(crate) struct Pipelines {
     compute: Option<ComputeSkin>,
     far: Option<far::Far>,
     layout: wgpu::BindGroupLayout,
-    main: wgpu::RenderPipeline,
-    dry: Option<wgpu::RenderPipeline>,
-    receiver: Option<wgpu::RenderPipeline>,
-    secondary: Vec<wgpu::RenderPipeline>,
-    shadow: Option<wgpu::RenderPipeline>,
-    secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
+    main: thrum_render::runtime::RenderPipeline,
+    dry: Option<thrum_render::runtime::RenderPipeline>,
+    receiver: Option<thrum_render::runtime::RenderPipeline>,
+    secondary: Vec<thrum_render::runtime::RenderPipeline>,
+    shadow: Option<thrum_render::runtime::RenderPipeline>,
+    secondary_shadow: Vec<Option<thrum_render::runtime::RenderPipeline>>,
 }
 
 fn maybe_translucent(source: &str, translucent: bool) -> std::borrow::Cow<'_, str> {
@@ -333,7 +333,7 @@ impl Pipelines {
     }
 
     fn draw_colour(
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &thrum_render::runtime::RenderPipeline,
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         index: Option<usize>,
@@ -436,7 +436,7 @@ fn forward(
     target: &crate::material::MeshSurface,
     source: &str,
     fragment_entry: &str,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let forward = if textured {
         far::shader(false)
     } else if preskinned {
@@ -486,7 +486,7 @@ fn caster(
     surface: &SceneShadowSurface<'_>,
     textured: bool,
     preskinned: bool,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(LABEL),
         bind_group_layouts: &[Some(surface.view_layout), Some(palette)],

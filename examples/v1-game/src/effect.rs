@@ -92,7 +92,7 @@ pub struct DiagnosticEffect {
 struct Prepared {
     queue: wgpu::Queue,
     params: wgpu::Buffer,
-    pipelines: Vec<wgpu::ComputePipeline>,
+    pipelines: Vec<thrum_render::runtime::ComputePipeline>,
     groups: Vec<Vec<wgpu::BindGroup>>,
     visual: visual::Visual,
     query: tick::Query,

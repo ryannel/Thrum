@@ -33,7 +33,7 @@ pub(super) struct StarPrepared {
     catalogue: wgpu::Buffer,
     sampler: wgpu::Sampler,
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     count: u32,
     daylight: daylight::DaylightBound,
 }
