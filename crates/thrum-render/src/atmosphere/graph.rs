@@ -491,6 +491,37 @@ impl AtmospherePrepared {
                 initialized: false,
             },
         )?;
+        let chain = self
+            .reflection
+            .chain_texture()
+            .map(|texture| {
+                graph.resource(
+                    ResourceDescriptor::of_texture(texture),
+                    ResourceScope::Persistent {
+                        owner: REFLECTION_OWNER_BASE + 3,
+                        epoch: self.epoch,
+                        initialized: false,
+                    },
+                )
+            })
+            .transpose()?;
+        let sky_tag = self
+            .reflection
+            .chain_encoding()
+            .map(|buffer| {
+                graph.resource(
+                    ResourceDescriptor::Buffer {
+                        bytes: buffer.size(),
+                        usage: wgpu::BufferUsages::STORAGE,
+                    },
+                    ResourceScope::Persistent {
+                        owner: REFLECTION_OWNER_BASE + 4,
+                        epoch: self.epoch,
+                        initialized: false,
+                    },
+                )
+            })
+            .transpose()?;
         let dfg = AtmosphereStage::Dfg;
         let accesses = chart_reads(dfg, charts)
             .chain([
@@ -536,6 +567,27 @@ impl AtmospherePrepared {
                 u64::from(mip * 6)..u64::from((mip + 1) * 6),
                 AccessKind::StorageWrite,
             )])
+            // Level 0's pass also builds the chain the other levels read.
+            .chain(chain.iter().map(|chain| {
+                let kind = if mip == 0 {
+                    AccessKind::StorageWrite
+                } else {
+                    AccessKind::SampledRead
+                };
+                Access::new(chain.clone(), 0..u64::from(MIP_COUNT * 6), kind)
+            }))
+            .chain(sky_tag.iter().map(|tag| {
+                let kind = if mip == 0 {
+                    AccessKind::StorageWrite
+                } else {
+                    AccessKind::StorageRead
+                };
+                Access::new(
+                    tag.clone(),
+                    0..super::reflection::chain::ENCODING_BYTES,
+                    kind,
+                )
+            }))
             .collect();
             self.declare_stage(graph, keys, stage, accesses);
         }

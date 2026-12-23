@@ -556,3 +556,120 @@ fn tighter_sun_tolerance_shortens_a_new_refresh_or_cuts_a_running_one() {
         assert_source_bound(&schedule);
     }
 }
+
+fn assert_one_sky(schedule: &ChartSchedule) {
+    let sky = schedule.sources[REFLECTION];
+    assert!(schedule.sources[REFLECTION..].iter().all(|s| *s == sky));
+}
+
+#[test]
+fn reflection_filter_round_trip_rebuilds_every_level() {
+    let mut knobs =
+        crate::contribution::QualitySettings::new(vec![ReflectionFilter::knob()]).unwrap();
+    let shipped = knobs.knobs()[0].value;
+    assert_eq!(
+        ReflectionFilter::from_knob(shipped),
+        ReflectionFilter::default()
+    );
+    assert!(knobs.set(ReflectionFilter::KNOB, 2).is_err());
+    for cadence in [1, 4, 8] {
+        let mut schedule = ChartSchedule::default();
+        submit(&mut schedule, sun(30.0), cadence, false, false);
+        for (value, filter) in [
+            (1, ReflectionFilter::Full),
+            (0, ReflectionFilter::Chain),
+            (1, ReflectionFilter::Full),
+        ] {
+            let changed = schedule.filter != filter;
+            knobs.set(ReflectionFilter::KNOB, value).unwrap();
+            knobs.commit();
+            schedule.filter = ReflectionFilter::from_knob(knobs.knobs()[0].value);
+            assert_eq!(schedule.filter, filter);
+            // A submission that never lands leaves the change to the next one.
+            let abandoned = schedule.plan(sun(30.0), cadence, false, false, false);
+            let frame = submit(&mut schedule, sun(30.0), cadence, false, false);
+            assert_eq!(abandoned.writes, frame.writes);
+            assert_eq!(frame.filter(), filter);
+            if changed {
+                assert_eq!(frame.whole_update, Some(WholeUpdate::FilterChange));
+                assert_eq!(frame.writes, ALL);
+            }
+            assert!(schedule.sources.iter().all(|s| s.unwrap().filter == filter));
+            assert_one_sky(&schedule);
+            assert_eq!(
+                submit(&mut schedule, sun(30.0), cadence, false, false).writes,
+                0
+            );
+        }
+    }
+}
+
+#[test]
+fn reflection_filter_change_during_a_spread_refresh_keeps_each_level_consistent() {
+    for (from, to) in [
+        (ReflectionFilter::Full, ReflectionFilter::Chain),
+        (ReflectionFilter::Chain, ReflectionFilter::Full),
+    ] {
+        for position in 1..8 {
+            let mut schedule = ChartSchedule {
+                filter: from,
+                ..ChartSchedule::default()
+            };
+            submit(&mut schedule, daylight(0.0), 8, false, true);
+            for step in 1..=position {
+                let frame = submit(&mut schedule, daylight(step as f32), 8, false, step == 2);
+                assert_eq!(frame.filter(), from);
+                assert_eq!(frame.position, Some((8, step - 1)));
+            }
+            assert!(schedule.refresh.is_some());
+            schedule.filter = to;
+            let light = daylight(position as f32 + 1.0);
+            let frame = schedule.plan(light, 8, false, true, false);
+            // Nothing claims the new filter before its submission lands.
+            assert!(schedule.sources.iter().all(|s| s.unwrap().filter == from));
+            schedule.submitted(&frame);
+            assert_eq!(frame.whole_update, Some(WholeUpdate::FilterChange));
+            assert!(frame.is_live_snapshot());
+            assert!(schedule.refresh.is_none());
+            for source in schedule.sources {
+                let source = source.unwrap();
+                assert_eq!((source.filter, source.inputs), (to, light));
+            }
+            assert_one_sky(&schedule);
+        }
+    }
+}
+
+#[test]
+fn chained_levels_record_the_sky_of_their_own_refresh() {
+    let mut schedule = ChartSchedule {
+        filter: ReflectionFilter::Chain,
+        ..ChartSchedule::default()
+    };
+    submit(&mut schedule, daylight(0.0), 4, false, true);
+    let mut sky = schedule.sources[REFLECTION];
+    for step in 1..=24 {
+        // Weather draws the overlay on every submission.
+        let frame = submit(&mut schedule, daylight(step as f32), 4, false, true);
+        if frame.writes & (1 << REFLECTION) != 0 {
+            sky = Some(frame.written);
+        }
+        for (level, source) in schedule.sources.iter().enumerate().skip(REFLECTION) {
+            if frame.writes & (1 << level) != 0 {
+                assert_eq!(*source, sky, "step {step}, stage {level}");
+            }
+        }
+        if frame.position == Some((4, 3)) {
+            assert_one_sky(&schedule);
+        }
+    }
+    // Once the sky holds still, the levels catch up with it and stop.
+    for _ in 0..8 {
+        submit(&mut schedule, daylight(24.0), 4, false, false);
+    }
+    assert_eq!(
+        submit(&mut schedule, daylight(24.0), 4, false, false).writes,
+        0
+    );
+    assert_one_sky(&schedule);
+}

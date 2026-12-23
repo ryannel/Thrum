@@ -5,6 +5,8 @@ use crate::error::RenderError;
 use crate::pass_key::AtmosphereStage;
 use crate::shaders::wgsl;
 
+pub(crate) mod chain;
+
 pub(super) const CUBE_SIZE: u32 = 64;
 pub(super) const MIP_COUNT: u32 = 7;
 pub(super) const DFG_SIZE: u32 = 65;
@@ -13,22 +15,57 @@ pub(super) const DFG_SIZE: u32 = 65;
 // against the high-contrast twilight horizon.
 const PREFILTER_COUNTS: [u32; MIP_COUNT as usize] = [8, 512, 1024, 512, 512, 512, 512];
 const PREFILTER_CAPACITY: u32 = 1024;
+// Taps of the filtered chain. Level zero is the chain's source and keeps its own.
+// The rough levels have few texels, so their taps cost little and hide the horizon best.
+const CHAIN_COUNTS: [u32; MIP_COUNT as usize] = [0, 96, 192, 256, 256, 512, 1024];
+// Bilinear reads already spread past their texel, so read a little finer than the share.
+const CHAIN_LEVEL_BIAS: f32 = -0.5;
 const CUBE_TEXELS_PER_GROUP: u32 = 16;
 const DFG_WORKGROUP_EDGE: u32 = 8;
 const PREFILTER_WORKGROUP: u32 = 64;
 pub(super) const DFG_SAMPLES: u32 = 1024;
-pub(super) const SAMPLE_BYTES: u64 = prefilter_sample_count() as u64 * 16;
+pub(super) const SAMPLE_BYTES: u64 =
+    (sample_count(PREFILTER_COUNTS) + sample_count(CHAIN_COUNTS)) as u64 * 16;
 
-const fn prefilter_sample_count() -> u32 {
+const fn sample_count(counts: [u32; MIP_COUNT as usize]) -> u32 {
     let mut total = 0;
     let mut mip = 0;
-    while mip < PREFILTER_COUNTS.len() {
-        let count = PREFILTER_COUNTS[mip];
-        assert!(count > 0 && count <= PREFILTER_CAPACITY);
-        total += count;
+    while mip < counts.len() {
+        assert!(counts[mip] <= PREFILTER_CAPACITY);
+        total += counts[mip];
         mip += 1;
     }
     total
+}
+
+/// How levels 1 to 6 are filtered from the refresh's sky.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) enum ReflectionFilter {
+    /// A few taps, each read from the mip chain of level 0 at its own footprint.
+    Chain,
+    /// Every original tap, read from the sky at full resolution.
+    #[default]
+    Full,
+}
+
+impl ReflectionFilter {
+    pub(super) const KNOB: &str = "atmosphere.reflection filter";
+
+    pub(super) fn from_knob(value: u32) -> Self {
+        if value == 0 { Self::Chain } else { Self::Full }
+    }
+
+    /// The quality control that chooses the filter, holding the shipped choice.
+    pub(super) fn knob() -> crate::contribution::QualityKnob {
+        crate::contribution::QualityKnob {
+            name: Self::KNOB.into(),
+            effect: "Sky reflection filter: 0 reads a prepared mip chain, 1 sums the original full-resolution taps",
+            value: u32::from(Self::default() == Self::Full),
+            range: 0..=1,
+            invalidation: crate::contribution::QualityInvalidation::None,
+            governor_steps: None,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -46,6 +83,8 @@ pub(super) struct ReflectionPrepared {
     dfg_group: wgpu::BindGroup,
     samples_pipeline: wgpu::ComputePipeline,
     samples_group: wgpu::BindGroup,
+    samples: wgpu::Buffer,
+    chain: Option<Box<chain::ReflectionChain>>,
 }
 
 impl ReflectionPrepared {
@@ -231,7 +270,27 @@ impl ReflectionPrepared {
             dfg_group,
             samples_pipeline,
             samples_group,
+            samples,
+            chain: None,
         }
+    }
+
+    /// Prepare the filtered chain beside the original filter, so either can be chosen
+    /// between frames. `tags` holds each level's encoding when the sky has an overlay.
+    pub(super) fn attach_chain(
+        &mut self,
+        device: &crate::runtime::DeviceSite,
+        tags: Option<&wgpu::Buffer>,
+    ) {
+        self.chain = Some(Box::new(chain::ReflectionChain::new(device, self, tags)));
+    }
+
+    pub(super) fn chain_texture(&self) -> Option<&wgpu::Texture> {
+        self.chain.as_deref().map(chain::ReflectionChain::texture)
+    }
+
+    pub(super) fn chain_encoding(&self) -> Option<&wgpu::Buffer> {
+        self.chain.as_deref()?.encoding()
     }
 
     pub(super) fn sampled(&self) -> (&wgpu::TextureView, &wgpu::TextureView, &wgpu::Sampler) {
@@ -242,6 +301,7 @@ impl ReflectionPrepared {
         &self,
         stage: AtmosphereStage,
         governed: bool,
+        filter: ReflectionFilter,
         pass: &mut wgpu::ComputePass<'_>,
     ) -> Result<(), RenderError> {
         if stage == AtmosphereStage::Dfg {
@@ -253,13 +313,22 @@ impl ReflectionPrepared {
             pass.set_bind_group(0, &self.samples_group, &[]);
             pass.dispatch_workgroups(
                 PREFILTER_CAPACITY.div_ceil(PREFILTER_WORKGROUP),
-                MIP_COUNT,
+                2 * MIP_COUNT,
                 1,
             );
         } else {
             let AtmosphereStage::Reflection(mip) = stage else {
                 return Err(RenderError::GraphPassMismatch);
             };
+            let chain = match filter {
+                ReflectionFilter::Full => None,
+                ReflectionFilter::Chain => {
+                    Some(self.chain.as_ref().ok_or(RenderError::GraphPassMismatch)?)
+                }
+            };
+            if let Some(chain) = chain.filter(|_| mip > 0) {
+                return chain.filter(mip, pass);
+            }
             let group = self
                 .cube_groups
                 .get(mip as usize)
@@ -279,6 +348,9 @@ impl ReflectionPrepared {
             pass.set_bind_group(0, group, &[]);
             let width = CUBE_SIZE >> mip;
             pass.dispatch_workgroups(width.div_ceil(CUBE_TEXELS_PER_GROUP), width, 6);
+            if let Some(chain) = chain {
+                chain.build(pass);
+            }
         }
         Ok(())
     }
@@ -308,17 +380,32 @@ fn pipeline_with_group(
 }
 
 fn shader_constants() -> String {
-    use std::fmt::Write as _;
     let mut source = format!(
         "const REFLECTION_SIZE:u32={CUBE_SIZE}u;\nconst REFLECTION_MIPS:u32={MIP_COUNT}u;\nconst DFG_SAMPLES:u32={DFG_SAMPLES}u;\nconst CUBE_TEXELS_PER_GROUP:u32={CUBE_TEXELS_PER_GROUP}u;\nconst PREFILTER_SPANS=array<vec2<u32>,{MIP_COUNT}>(\n"
     );
-    let mut offset = 0;
-    for count in PREFILTER_COUNTS {
+    push_spans(&mut source, 0, PREFILTER_COUNTS);
+    source.push_str(");\n");
+    source
+}
+
+fn chain_constants() -> String {
+    let mut source = format!(
+        "const REFLECTION_CHAIN_EDGE:u32={}u;\nconst REFLECTION_CHAIN_GROUP:u32={}u;\nconst CHAIN_LANES=array<u32,{MIP_COUNT}>({});\nconst CHAIN_LEVEL_BIAS:f32={CHAIN_LEVEL_BIAS:?};\nconst CHAIN_SPANS=array<vec2<u32>,{MIP_COUNT}>(\n",
+        chain::WORKGROUP_EDGE,
+        chain::FILTER_GROUP,
+        chain::LANES.map(|lanes| format!("{lanes}u")).join(","),
+    );
+    push_spans(&mut source, sample_count(PREFILTER_COUNTS), CHAIN_COUNTS);
+    source.push_str(");\n");
+    source
+}
+
+fn push_spans(source: &mut String, mut offset: u32, counts: [u32; MIP_COUNT as usize]) {
+    use std::fmt::Write as _;
+    for count in counts {
         writeln!(source, "vec2<u32>({offset}u,{count}u),").expect("write WGSL constants");
         offset += count;
     }
-    source.push_str(");\n");
-    source
 }
 
 fn texture(device: &wgpu::Device, label: &str, size: u32, layers: u32, mips: u32) -> wgpu::Texture {
@@ -442,7 +529,11 @@ pub(super) fn cube_source_with(
         "\n",
     );
     let brdf = wgsl!("atmosphere/brdf.wgsl");
-    let reflection = wgsl!(@bytes "atmosphere/reflection.wgsl");
+    let reflection = concat!(
+        wgsl!(@bytes "atmosphere/reflection.wgsl"),
+        wgsl!(@bytes "atmosphere/cube_direction.wgsl"),
+        wgsl!(@bytes "atmosphere/reflection_lanes.wgsl"),
+    );
     let taps = wgsl!(@bytes "atmosphere/reflection_taps.wgsl");
     let reduce = wgsl!(@bytes "atmosphere/reflection_reduce.wgsl");
     format!(
@@ -456,8 +547,10 @@ pub(crate) fn dfg_source() -> String {
 const PREFILTER_WORKGROUP: u32 = {PREFILTER_WORKGROUP}u;
 {}
 {}
+{}
 {}",
         shader_constants(),
+        chain_constants(),
         wgsl!("atmosphere/brdf.wgsl"),
         wgsl!("atmosphere/dfg.wgsl")
     )

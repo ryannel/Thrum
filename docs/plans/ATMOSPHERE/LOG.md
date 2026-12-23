@@ -44,3 +44,10 @@ Recent entries only; full history lives in Git (`git log -p -- docs/plans/ATMOSP
   | `apple-tile-native` | `155db8484561eb6cef31f869e17fddba4f82f127688fa46cc65201d8ddd5e1ae` | `c1c82b235399ff4497b032fe7493e57a0b84351be73f56e9d80ee36dedd5c8b1` |
   | `chrome-day-sdr` | `9b34062551242f6d628eb2f3eeb0e63d6525adad418ed14834d964e345b577a8` | `5059e392d329dda8f9d79c6ad56078db2fd84a2a909095adc38954c9e0b42be1` |
   | `chrome-day-scene-linear` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` | `017e7a12861091e4fcfd6d1bf50b01e863da641e7c43ff183f57795df9335d63` |
+- 2026-12-23 Builder, WP24. The quality control `atmosphere.reflection filter` chooses the original taps (1, still the default) or a mip chain of level 0 (0).
+  Verified ([evidence](../../../.orchestrate/evidence/ATMOSPHERE/WP24/README.md)): on the M3 Max the seven levels take about 0.16 ms instead of 0.69 ms, clear and under cloud.
+  The look matches on both Mac recipes and in Chrome, without the faint rings the original draws near a low Sun. Levels 3 to 6 share a texel's taps across 16 to 64 invocations; summed in one, they cost more than the original.
+  Not measured again: the governed Metal variant, which stays because it serves the original filter.
+  **Proposal for the planner: make 0 the default.** It moves the reflected sky in `apple-tile-native` and probably the four Chrome sets (not run), which are `APPLE-TILE`'s,
+  so rule 1 of [the exact baselines](../ARCHITECTURE.md#exact-baselines) needs a ruling and a refreshing work package first; `APPLE-TILE` WP21 holds them now.
+  Seen, not caused here: direct sunlight goes out in one frame as the Sun's centre reaches the horizon, with both filters.

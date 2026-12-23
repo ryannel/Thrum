@@ -197,6 +197,12 @@ pub(super) fn record(
         },
         thermal: thrum_app::thermal_state(),
     };
+    if let Some(filter) = request.reflection_filter {
+        driver
+            .host_mut()
+            .set_quality_knob("atmosphere.reflection filter", filter)
+            .map_err(|error| error.to_string())?;
+    }
     let hold_chart = request.chart_cadence == Some(4);
     if (request.governor_identity == Some(true) || thermal_proof.is_some() || hold_chart)
         && !driver.host_mut().enable_governor(display)

@@ -2,7 +2,10 @@
 use super::{filtered, observer};
 use crate::pass_key::AtmosphereStage;
 use crate::{
-    atmosphere::{AtmosphereFrame, reflection::tests as reference},
+    atmosphere::{
+        AtmosphereFrame,
+        reflection::{ReflectionFilter, tests as reference},
+    },
     capabilities::{DeviceCapabilities, DeviceProfile, DeviceRestriction},
     synthetic::{FrameLighting, OffscreenTarget, PreparedSynthetic, SyntheticScene},
     test_device::{Opened, open},
@@ -10,6 +13,8 @@ use crate::{
 use std::fmt::Write as _;
 
 mod stored;
+
+const FULL: ReflectionFilter = ReflectionFilter::Full;
 
 #[cfg(feature = "creation-counters")]
 #[test]
@@ -90,7 +95,7 @@ fn metal_facet_reflection_follows_overlay_directions_with_other_light_held() {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
                 atmosphere
                     .reflection
-                    .encode(AtmosphereStage::Reflection(0), false, &mut pass)
+                    .encode(AtmosphereStage::Reflection(0), false, FULL, &mut pass)
                     .unwrap();
             }
             queue.submit([encoder.finish()]);
@@ -212,13 +217,13 @@ fn metal_h5_lent_reflection_direction_roughness_source_night_and_exposure() {
                 std::iter::once(AtmosphereStage::Dfg).chain((0..6).map(AtmosphereStage::Reflection))
             {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
-                reflection.encode(stage, false, &mut pass).unwrap();
+                reflection.encode(stage, false, FULL, &mut pass).unwrap();
             }
             // Stage zero is DFG, followed by all seven filtered cube levels.
             {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
                 reflection
-                    .encode(AtmosphereStage::Reflection(6), false, &mut pass)
+                    .encode(AtmosphereStage::Reflection(6), false, FULL, &mut pass)
                     .unwrap();
             }
             queue.submit([encoder.finish()]);
@@ -354,7 +359,7 @@ fn furnace(
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
         atmosphere
             .reflection
-            .encode(stage, false, &mut pass)
+            .encode(stage, false, FULL, &mut pass)
             .expect("valid furnace fixture");
     }
     queue.submit([encoder.finish()]);

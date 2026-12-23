@@ -712,6 +712,10 @@ shader_catalog! {
     AtmosphereReflection => crate::atmosphere::reflection::cube_source();
     AtmosphereOverlayReflection => crate::atmosphere::overlay::reflection_source();
     AtmosphereGovernedReflection => crate::atmosphere::reflection::governed_cube_source();
+    AtmosphereReflectionChain => crate::atmosphere::reflection::chain::build_source(false);
+    AtmosphereOverlayReflectionChain => crate::atmosphere::reflection::chain::build_source(true);
+    AtmosphereReflectionFilter => crate::atmosphere::reflection::chain::filter_source(false);
+    AtmosphereOverlayReflectionFilter => crate::atmosphere::reflection::chain::filter_source(true);
     AtmosphereDfg => crate::atmosphere::reflection::dfg_source();
     ProbeVolumeGenerate => concat!(
         wgsl!("synthetic/probe_volume/records.wgsl"),

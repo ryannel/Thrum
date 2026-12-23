@@ -12,6 +12,8 @@ workspace = true
 
 [dependencies]
 thrum-app = { path = "../../crates/thrum-app" }
+thrum-cloud-model = { path = "../../crates/thrum-cloud-model" }
+thrum-clouds = { path = "../../crates/thrum-clouds" }
 thrum-core = { path = "../../crates/thrum-core" }
 thrum-dynamics3d = { path = "../../crates/thrum-dynamics3d" }
 thrum-render = { path = "../../crates/thrum-render" }

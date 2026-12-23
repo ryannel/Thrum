@@ -1688,6 +1688,8 @@ dependencies = [
  "bytemuck",
  "pollster",
  "thrum-app",
+ "thrum-cloud-model",
+ "thrum-clouds",
  "thrum-core",
  "thrum-dynamics3d",
  "thrum-render",

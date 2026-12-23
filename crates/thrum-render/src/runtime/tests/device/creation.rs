@@ -774,6 +774,13 @@ fn chart_cadence_gpu_host_tiers_reuse_the_atmosphere_resources() {
         };
         assert_eq!(quality(&host, "atmosphere.chart cadence"), 1);
         assert_eq!(quality(&host, "atmosphere.aerial cadence"), 1);
+        // The filter is a maker's choice with or without the governor.
+        assert!(
+            host.set_quality_knob("atmosphere.chart cadence", 4)
+                .is_err()
+        );
+        host.set_quality_knob("atmosphere.reflection filter", 0)
+            .unwrap();
         host.set_render_scale(RenderScale::Half).unwrap();
         let display = DisplayRecord {
             interval: Duration::from_secs(1),
@@ -810,6 +817,7 @@ fn chart_cadence_gpu_host_tiers_reuse_the_atmosphere_resources() {
             host.governor_present_called();
             assert_eq!(quality(&host, "atmosphere.chart cadence"), chart);
             assert_eq!(quality(&host, "atmosphere.aerial cadence"), aerial);
+            assert_eq!(quality(&host, "atmosphere.reflection filter"), 0);
             flush(&host);
             let after = host.creation_report();
             let counts = after.phase(CreationPhase::Play);

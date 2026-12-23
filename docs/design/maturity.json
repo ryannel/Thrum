@@ -142,7 +142,7 @@
 
 {"id": "ambient_occlusion", "name": "Things in shade look grounded by screen-space ambient occlusion", "responsibility": "V3", "modules": ["ATMOSPHERE", "CREATOR"], "implementation": "feature_complete", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP14", "CREATOR:WP7"]},
 
-{"id": "sky_reflections", "name": "Glossy and rough surfaces reflect the sky and the Sun", "responsibility": "V3", "modules": ["ATMOSPHERE"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP12", "ATMOSPHERE:WP16"], "waits_on": ["ATMOSPHERE:WP24 makes rough reflections cost a fraction"]},
+{"id": "sky_reflections", "name": "Glossy and rough surfaces reflect the sky and the Sun", "responsibility": "V3", "modules": ["ATMOSPHERE"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "function_only"}, "rests_on": ["ATMOSPHERE:WP12", "ATMOSPHERE:WP16", "ATMOSPHERE:WP24"]},
 
 {"id": "cooked_materials", "name": "Cooked materials shade rock relief and detail normals and run time-driven hooks", "responsibility": "V3", "modules": ["COOKED-DRAW", "CONTENT-LOOP", "CREATOR"], "implementation": "partial", "correctness": "passed", "visuals": "inspected", "device": {"mac-metal": "under_load", "chrome-webgpu": "under_load"}, "rests_on": ["COOKED-DRAW:WP2", "COOKED-DRAW:WP3", "COOKED-DRAW:WP5", "CONTENT-LOOP:WP11", "CREATOR:WP4", "CREATOR:WP5"], "waits_on": ["COOKED-DRAW:WP6 gives plants the rigid material clock"]},
 

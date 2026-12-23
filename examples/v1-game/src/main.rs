@@ -707,6 +707,9 @@ fn scene_capture_request(
         windows: text("THRUM_CAPTURE_WINDOWS")?,
         scale_trace: render_scale_trace()?,
         governor_thermal: std::env::var("THRUM_GOVERNOR_RECORD").as_deref() == Ok("thermal"),
+        reflection_filter: text("THRUM_CAPTURE_REFLECTION_FILTER")?
+            .map(|value| value.parse().map_err(|_| "the reflection filter is 0 or 1"))
+            .transpose()?,
         chart_cadence: match text("THRUM_CAPTURE_CHART_CADENCE")?.as_deref() {
             None => None,
             Some("1") => Some(1),

@@ -243,6 +243,11 @@ CASES = {
         "prepare::support::chart::tests::every_owned_hit_keeps_both_triangles_at_all_gauges",
         "prepare::support::chart::tests::uncertain_reach_and_joins_keep_the_rectangle",
     )),
+    "reflection-quality": ("thrum-render", (
+        "atmosphere::gpu::chart_schedule::tests::reflection_filter_round_trip_rebuilds_every_level",
+        "atmosphere::gpu::chart_schedule::tests::reflection_filter_change_during_a_spread_refresh_keeps_each_level_consistent",
+        "atmosphere::gpu::chart_schedule::tests::chained_levels_record_the_sky_of_their_own_refresh",
+    )),
 }
 
 

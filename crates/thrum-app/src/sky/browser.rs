@@ -211,6 +211,13 @@ impl BrowserScene {
         format!("{:?}", self.page.game.observe_reflections().selection())
     }
 
+    /// Stage a scene quality control, such as `atmosphere.reflection filter`, for the next frame.
+    /// # Errors
+    /// Refuses an unknown control or a value outside its declared range.
+    pub fn set_quality(&mut self, name: &str, value: u32) -> Result<(), JsValue> {
+        self.page.shell.set_quality_knob(name, value).map_err(js)
+    }
+
     /// Current content generation and every fresh refusal, for the page's live status.
     pub fn report(&mut self) -> String {
         if let Some(fault) = self.page.shell.graphics_fault() {
