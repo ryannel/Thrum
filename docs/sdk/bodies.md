@@ -278,10 +278,10 @@ fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
 
 ## When a step is refused
 
-A step that cannot be taken stops the game with T0252, the entity and the reason, and the world stays as the
-last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the world:
-a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what falls
-below the level, as this rule does, or catch it with a floor.
+A step that cannot be taken stops the game with T0252, the entity, the reason and what to do, and the world stays
+as the last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the
+world: a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what
+falls below the level, as this rule does, or catch it with a floor.
 
 ```rust
 use thrum::prelude::*;
@@ -453,12 +453,18 @@ fn yard(scene: &mut Scene) {
 ### Fast bodies in 3D
 
 A fast small body does not pass through a thin wall. The step sweeps each body along its way through the tick, so
-a ball thrown at 200 metres a second stops at a wall of four centimetres, whether the wall is the level's, fixed or
-dynamic, and a ball that only flies past the corner of a crate is not touched by it. Two limits remain. The sweep
-follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a thin wall
-for a tick, though never its middle. And a tick reports the places where bodies end, so a sensor thinner than a
-body's way in one tick can be missed: make a gate as deep as the fastest thing goes in a tick, which is one metre at
-60 metres a second.
+a ball at 200 metres a second stops at a wall of four centimetres. It does not matter whether the ball was thrown,
+pushed or struck, whether the wall is the level's, fixed, kinematic or dynamic, or which of the two moves. A ball
+that only flies past the corner of a crate is not touched by it. Four limits remain:
+
+- The sweep follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a
+  thin wall for a tick, though never its middle.
+- A thing that turns more than about two times a second, as the blade of a fan, is swept as if it did not turn, so it
+  can pass over something small.
+- A body pressed between a moving wall and one that stands has nowhere to go. It stays in front of the one that
+  stands, and the moving one passes over it.
+- A tick reports the places where bodies end, so a sensor thinner than a body's way in one tick can be missed. Make a
+  gate as deep as the fastest thing goes in a tick, which is one metre at 60 metres a second.
 
 ## A character among bodies, in a match
 

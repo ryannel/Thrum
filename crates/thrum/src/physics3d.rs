@@ -30,7 +30,7 @@ use crate::{
     Angle, Collider3d, ContactKind, Data, Emit, Entity, Level3d, Num, Query, Res, ResMut, Rot3,
     Tick, Transform3d, Vec3,
     data::{DataReader, DataWriter, InvalidData},
-    physics::{Hooks, Rigid, STEP3D_NAME, refused},
+    physics::{Hooks, MOVED, Rigid, SETTINGS, STEP3D_NAME, refused},
     space3d::{Solid, from_point, point},
     vec3,
 };
@@ -450,9 +450,9 @@ fn rotation_of(turn: Turn) -> Rot3 {
 impl Rigid for Body3d {
     type Collider = Collider3d;
     type Transform = Transform3d;
-    const REMEDY: &'static str = "Give a Body3d a Collider3d of one to eight parts, each with a size, and a density or mass above zero.";
+    const REMEDY: &'static str = "Give a Body3d a Collider3d of one to eight parts, each with a size, a Transform3d whose scale is not zero, and a density or mass above zero.";
 
-    fn fault(body: Option<Self>, collider: Option<Collider3d>) -> Option<String> {
+    fn fault(body: Option<Self>, collider: Option<Collider3d>, at: Transform3d) -> Option<String> {
         let body = body?;
         let Some(collider) = collider else {
             return Some(String::from("a Body3d with no Collider3d"));
@@ -460,10 +460,16 @@ impl Rigid for Body3d {
         if let Some(why) = collider.fault() {
             return Some(format!("a Body3d whose Collider3d is refused: {why}"));
         }
-        let shaped = body.with_shape(&collider, Num::ONE);
+        let shaped = body.with_shape(&collider, at.scale);
         let why = shaped.and_then(|body| body.state.check().map_err(|error| error.to_string()));
-        why.err()
-            .map(|why| format!("a Body3d that is refused: {why}"))
+        why.err().map(|why| {
+            if at.scale == Num::ONE {
+                format!("a Body3d that is refused: {why}")
+            } else {
+                let scale = at.scale.f32();
+                format!("a Body3d that is refused at a scale of {scale}: {why}")
+            }
+        })
     }
 
     fn shaped_by(self, collider: Collider3d, at: Transform3d) -> Self {
@@ -732,7 +738,7 @@ impl Data for PhysicsContacts3d {
         let sensors = self.contacts.sensors().iter();
         let sensors: Vec<_> = sensors
             .map(|overlap| {
-                [Entity(overlap.a.0), Entity(overlap.b.0)].map(|entity| entity.dev_read())
+                [overlap.a, overlap.b].map(|id| crate::physics::Resting::id(Entity(id.0)))
             })
             .collect();
         serde_json::json!({
@@ -930,7 +936,7 @@ impl Scratch {
             let id = known.unwrap_or_else(|| shape_id(collider, at.scale));
             let refuse = |why: String| {
                 let why = format!("its collider at a scale of {}: {why}", at.scale.f32());
-                refused(STEP3D_NAME, Some(entity), &why)
+                refused(STEP3D_NAME, Some(entity), &why, RESIZED)
             };
             let mut state = body.state;
             if body.shape != id {
@@ -1113,9 +1119,12 @@ fn report(event: &ContactEvent) -> Contact3d {
     }
 }
 
+/// What to do about a body whose collider has no size where the step finds it.
+const RESIZED: &str = "Correct the rule that wrote the scale of the entity's Transform3d last: a body needs one that is finite and not zero.";
+
 /// Say which body the solver refused, and why.
 fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
-    let (id, why) = match error {
+    let (id, why, remedy) = match error {
         StepError::Body(id) => {
             let body = entries.iter().find(|entry| entry.id == id);
             let state = body.expect("a body the step was given").body.state();
@@ -1127,15 +1136,16 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
                     from_point(state.position)
                 ),
             };
-            (Some(Entity(id.0)), why)
+            (Some(Entity(id.0)), why, MOVED)
         }
         StepError::Settings => (
             None,
             String::from(
                 "the scene's Physics3d has a gravity that is not a finite number, or a report threshold below zero",
             ),
+            SETTINGS,
         ),
-        _ => (None, error.to_string()),
+        _ => (None, error.to_string(), MOVED),
     };
-    refused(STEP3D_NAME, id, &why)
+    refused(STEP3D_NAME, id, &why, remedy)
 }

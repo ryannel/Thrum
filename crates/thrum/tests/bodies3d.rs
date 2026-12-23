@@ -172,7 +172,8 @@ fn a_ten_high_stack_and_a_pyramid_sleep_fall_and_replay() -> Result {
     let replayed = pile_game().play_run(run)?;
     assert_eq!(replayed.digest(), digests[59]);
 
-    game.step_ticks(420)?;
+    // The ball rolls along a crate for a while before the two come to rest.
+    game.step_ticks(720)?;
     let (asleep, all) = sleepers(&mut game);
     assert_eq!((asleep, all), (41, 41));
     let top = tower.iter().map(|&entity| at(&game, entity).position.y);
@@ -524,6 +525,14 @@ fn a_body_that_cannot_be_made_is_refused_by_name() {
             "density must be finite and above zero",
         ),
         (
+            refusal(game.spawn((here(), Body3d::dynamic().mass(0), ball()))),
+            "density must be finite and above zero",
+        ),
+        (
+            refusal(game.spawn((here().scaled(0), Body3d::dynamic(), ball()))),
+            "at a scale of 0",
+        ),
+        (
             refusal(game.spawn((here(), Body3d::dynamic().bounce(2), ball()))),
             "restitution must be",
         ),
@@ -566,10 +575,29 @@ fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
     ] {
         assert!(error.contains(word), "{word}: {error}");
     }
+    assert!(error.contains("despawn a body that leaves"), "{error}");
     // The tick that is refused leaves the world as it was.
     let before = game.digest();
     assert!(game.step().is_err());
     assert_eq!(game.digest(), before);
+
+    // What to do about it depends on what the step could not take.
+    let mut game = yard();
+    let shrunk = game.spawn(crate_at(0, 0.5, 0))?;
+    game.set(shrunk, Transform3d::at(0, 0.5, 0).scaled(0))?;
+    let error = game.step().expect_err("refused").to_string();
+    for word in ["T0252", &format!("{shrunk:?}"), "scale of the entity"] {
+        assert!(error.contains(word), "{word}: {error}");
+    }
+    let mut game = started(|scene| {
+        scene.physics3d(Physics3d::default().report_above(-1));
+        scene.rules(physics3d::step);
+    });
+    game.spawn(crate_at(0, 0.5, 0))?;
+    let error = game.step().expect_err("refused").to_string();
+    for word in ["T0252", "Physics3d", "Give the scene's physics"] {
+        assert!(error.contains(word), "{word}: {error}");
+    }
 
     let mut game = started(|scene| scene.rules(physics::step));
     let lost = game.spawn((
@@ -589,40 +617,63 @@ fn a_step_that_is_refused_stops_the_game_in_3d_and_in_2d() -> Result {
     Ok(())
 }
 
-/// What `thrum mcp`'s resource and entity tools show of a pile.
+/// What `thrum mcp`'s resource and entity tools show of a pile, asked for as they ask.
 #[cfg(feature = "dev")]
 #[test]
 fn a_pile_is_read_through_the_dev_link() -> Result {
+    use serde_json::{Value, json};
+    use std::io::{BufRead, BufReader, Write};
     use thrum::Data;
+
     let mut game = yard();
-    let below = game.spawn(crate_at(0, 0.5, 0))?;
-    let above = game.spawn((
+    game.spawn(crate_at(0, 0.5, 0))?;
+    game.spawn((
         Transform3d::at(0, 1.5, 0),
         Body3d::dynamic().density(3),
         Collider3d::cuboid(1, 1, 1),
     ))?;
-    game.step_ticks(20)?;
-    let read = |game: &TestGame| -> Result<_> {
-        Ok(game.resource::<physics3d::PhysicsContacts3d>()?.dev_read())
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a loopback port");
+    game.__dev_connect(listener.local_addr().expect("its address"))?;
+    let (tool, _) = listener.accept().expect("the game connects");
+    tool.set_read_timeout(Some(std::time::Duration::from_millis(5)))
+        .expect("a read timeout");
+    let mut tool = BufReader::new(tool);
+    let mut ask = |game: &mut TestGame, request: Value| -> Value {
+        writeln!(tool.get_mut(), "{request}").expect("the request is sent");
+        let mut line = String::new();
+        for _ in 0..400 {
+            assert!(game.__dev_pump());
+            if tool.read_line(&mut line).is_ok_and(|read| read > 0) {
+                let mut reply: Value = serde_json::from_str(&line).expect("a reply");
+                assert_eq!(reply["id"], request["id"], "{reply}");
+                assert!(reply["error"].is_null(), "{reply}");
+                return reply["result"].take();
+            }
+        }
+        panic!("no reply to {request}");
     };
-    let awake = read(&game)?;
+    let pile = json!({"id": 1, "request": "resource", "name": "PhysicsContacts3d"});
+
+    game.step_ticks(20)?;
+    let awake = ask(&mut game, pile.clone());
     assert_eq!(awake["last_step"]["awake"], 2);
     assert_eq!(awake["last_step"]["contact_points"], 8);
     let resting = &awake["resting"];
     assert_eq!(resting["pairs"], 2);
     // The ground bears both and is the hardest pressed.
     assert_eq!(resting["hardest"][0]["b"], "level");
-    assert_eq!(resting["hardest"][0]["a"], below.dev_read());
-    assert_eq!(resting["hardest"][1]["b"], above.dev_read());
+    let above = &resting["hardest"][1]["b"];
+    assert_eq!(resting["hardest"][0]["a"], resting["hardest"][1]["a"]);
     game.step_ticks(80)?;
-    let asleep = read(&game)?;
+    let asleep = ask(&mut game, pile);
     assert_eq!(asleep["last_step"]["asleep"], 2);
     assert_eq!(asleep["resting"]["pairs"], 2);
-    let seen = body(&game, above).dev_read();
+    // A pair names its bodies as the entity tool takes them.
+    let entity = json!({"id": 2, "request": "entity", "entity": above, "components": ["Body3d"]});
+    let seen = ask(&mut game, entity)["components"]["Body3d"].take();
     assert_eq!(
-        (&seen["kind"], &seen["asleep"]),
-        (&"dynamic".into(), &true.into())
+        (&seen["kind"], &seen["asleep"], &seen["mass"]),
+        (&"dynamic".into(), &true.into(), &num(3.0).dev_read())
     );
-    assert_eq!(seen["mass"], num(3.0).dev_read());
     Ok(())
 }

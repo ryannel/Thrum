@@ -3099,10 +3099,10 @@ fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
 
 ## When a step is refused
 
-A step that cannot be taken stops the game with T0252, the entity and the reason, and the world stays as the
-last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the world:
-a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what falls
-below the level, as this rule does, or catch it with a floor.
+A step that cannot be taken stops the game with T0252, the entity, the reason and what to do, and the world stays
+as the last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the
+world: a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what
+falls below the level, as this rule does, or catch it with a floor.
 
 ```rust
 use thrum::prelude::*;
@@ -3274,12 +3274,18 @@ fn yard(scene: &mut Scene) {
 ### Fast bodies in 3D
 
 A fast small body does not pass through a thin wall. The step sweeps each body along its way through the tick, so
-a ball thrown at 200 metres a second stops at a wall of four centimetres, whether the wall is the level's, fixed or
-dynamic, and a ball that only flies past the corner of a crate is not touched by it. Two limits remain. The sweep
-follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a thin wall
-for a tick, though never its middle. And a tick reports the places where bodies end, so a sensor thinner than a
-body's way in one tick can be missed: make a gate as deep as the fastest thing goes in a tick, which is one metre at
-60 metres a second.
+a ball at 200 metres a second stops at a wall of four centimetres. It does not matter whether the ball was thrown,
+pushed or struck, whether the wall is the level's, fixed, kinematic or dynamic, or which of the two moves. A ball
+that only flies past the corner of a crate is not touched by it. Four limits remain:
+
+- The sweep follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a
+  thin wall for a tick, though never its middle.
+- A thing that turns more than about two times a second, as the blade of a fan, is swept as if it did not turn, so it
+  can pass over something small.
+- A body pressed between a moving wall and one that stands has nowhere to go. It stays in front of the one that
+  stands, and the moving one passes over it.
+- A tick reports the places where bodies end, so a sensor thinner than a body's way in one tick can be missed. Make a
+  gate as deep as the fastest thing goes in a tick, which is one metre at 60 metres a second.
 
 ## A character among bodies, in a match
 
@@ -9165,8 +9171,8 @@ command that built the game.
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
 | T0250 | A scene's rules name `physics::step` or `physics3d::step` twice. | Name the step once ([bodies](bodies.md)). |
-| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
-| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number. The message names the entity. | Correct the rule that moved it last, and despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size, or its `Transform3d` has a scale of 0. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number, or a rule set its scale to 0. The message names the entity. Or the scene's gravity is not a finite number, or its report threshold is below zero. | Correct what the message names: the rule that moved the body last, or the scene's physics. Despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
 
 ### While rules run: T03 and T04
 

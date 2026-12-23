@@ -40,7 +40,7 @@ mod rigid;
 
 #[doc(hidden)]
 pub use rigid::Hooks;
-pub(crate) use rigid::{Rigid, bodies, check_edited, refused, settle_written};
+pub(crate) use rigid::{MOVED, Rigid, SETTINGS, bodies, check_edited, refused, settle_written};
 
 /// Stable identities at and above this are the level's pieces, so a body always comes
 /// first in a pair it makes with the level.
@@ -97,8 +97,8 @@ pub struct Body2d {
     /// Whether the body has met its collider: its mass, shape, place and turn are set.
     shaped: bool,
     density: Num,
-    /// The mass the game gave, or zero for one from the density.
-    given_mass: Num,
+    /// The mass the game gave, instead of one from the density.
+    given_mass: Option<Num>,
     upright: bool,
     /// An acceleration a rule asked for, used and cleared by the next step.
     acceleration: Vec2,
@@ -116,7 +116,7 @@ impl Body2d {
             kind,
             shaped: false,
             density: Num::ONE,
-            given_mass: Num::ZERO,
+            given_mass: None,
             upright: false,
             acceleration: Vec2::ZERO,
             placed: Vec2::ZERO,
@@ -157,7 +157,7 @@ impl Body2d {
     #[must_use]
     pub fn density(mut self, density: impl Into<Num>) -> Self {
         self.density = density.into();
-        self.given_mass = Num::ZERO;
+        self.given_mass = None;
         self.shaped = false;
         self
     }
@@ -168,7 +168,7 @@ impl Body2d {
     /// ```
     #[must_use]
     pub fn mass(mut self, mass: impl Into<Num>) -> Self {
-        self.given_mass = mass.into();
+        self.given_mass = Some(mass.into());
         self.shaped = false;
         self
     }
@@ -271,12 +271,10 @@ impl Body2d {
     /// fn heavy(body: &thrum::Body2d) -> bool { body.mass_now() > 10 }
     /// ```
     pub fn mass_now(&self) -> Num {
-        if self.kind != Kind::Dynamic {
-            Num::ZERO
-        } else if self.given_mass > Num::ZERO {
-            self.given_mass
+        if self.is_dynamic() {
+            self.given_mass.unwrap_or(Num(self.body.mass()))
         } else {
-            Num(self.body.mass())
+            Num::ZERO
         }
     }
 
@@ -403,6 +401,18 @@ impl Body2d {
 }
 
 impl Body2d {
+    /// The density that gives the body its mass in a shape.
+    fn density_as(&self, shape: BodyShape) -> N {
+        match self.given_mass {
+            Some(mass) if self.is_dynamic() => {
+                let unit = Body::try_new(BodyKind::Dynamic, shape, N::ONE)
+                    .map_or(N::ONE, |body| body.mass());
+                mass.0 / unit
+            }
+            _ => self.density.0,
+        }
+    }
+
     /// Whether a fixed body's collider changed since the last step.
     pub(crate) fn support_changed(&self) -> bool {
         self.kind == Kind::Fixed && self.acceleration != Vec2::ZERO
@@ -415,15 +425,8 @@ impl Rigid for Body2d {
     const REMEDY: &'static str =
         "Give a Body2d a Collider2d centred on its entity, and a polygon a Body2d.";
 
-    fn fault(body: Option<Self>, collider: Option<Collider2d>) -> Option<String> {
-        let mass = |body: Self| {
-            let mass = if body.given_mass == Num::ZERO {
-                body.density
-            } else {
-                body.given_mass
-            };
-            body.is_dynamic() && mass <= 0
-        };
+    fn fault(body: Option<Self>, collider: Option<Collider2d>, _: Transform2d) -> Option<String> {
+        let mass = |body: Self| body.is_dynamic() && body.given_mass.unwrap_or(body.density) <= 0;
         fault(body.is_some(), collider).or_else(|| {
             let light = body.is_some_and(mass);
             light.then(|| String::from("a Body2d whose density or mass is not above zero"))
@@ -434,13 +437,7 @@ impl Rigid for Body2d {
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
         };
-        let density = if self.kind == Kind::Dynamic && self.given_mass > Num::ZERO {
-            let unit =
-                Body::try_new(BodyKind::Dynamic, shape, N::ONE).map_or(N::ONE, |body| body.mass());
-            self.given_mass.0 / unit
-        } else {
-            self.density.0
-        };
+        let density = self.density_as(shape);
         let Ok(made) = Body::try_new(self.kind.engine(), shape, density) else {
             return self;
         };
@@ -478,13 +475,7 @@ impl Rigid for Body2d {
         let Ok(shape) = body_shape(collider.geometry()) else {
             return self;
         };
-        let density = if self.kind == Kind::Dynamic && self.given_mass > Num::ZERO {
-            let unit =
-                Body::try_new(BodyKind::Dynamic, shape, N::ONE).map_or(N::ONE, |body| body.mass());
-            self.given_mass.0 / unit
-        } else {
-            self.density.0
-        };
+        let density = self.density_as(shape);
         let Ok(made) = Body::try_new(self.kind.engine(), shape, density) else {
             return self;
         };
@@ -630,7 +621,8 @@ impl Data for Body2d {
         self.kind.code().write(writer);
         self.shaped.write(writer);
         self.density.write(writer);
-        self.given_mass.write(writer);
+        // No dynamic body has a mass of zero, so zero says that none was given.
+        self.given_mass.unwrap_or(Num::ZERO).write(writer);
         self.upright.write(writer);
         self.acceleration.write(writer);
         self.placed.write(writer);
@@ -653,7 +645,7 @@ impl Data for Body2d {
             kind,
             shaped: reader.field("shaped")?,
             density: reader.field("density")?,
-            given_mass: reader.field("given_mass")?,
+            given_mass: Some(reader.field("given_mass")?).filter(|&mass| mass != Num::ZERO),
             upright: reader.field("upright")?,
             acceleration: reader.field("acceleration")?,
             placed: reader.field("placed")?,
@@ -905,13 +897,18 @@ impl Resting {
         }
     }
 
+    /// An entity by the name that the tools take.
+    pub(crate) fn id(entity: Entity) -> crate::dev::FieldValue {
+        format!("{:032x}", entity.0).into()
+    }
+
     pub(crate) fn read(mut pairs: Vec<Self>) -> crate::dev::FieldValue {
         pairs.sort_by(|a, b| b.impulse.total_cmp(&a.impulse));
         let hardest = pairs.iter().take(Self::LISTED).map(|resting| {
             let (a, b) = resting.pair;
-            let b = b.map_or_else(|| "level".into(), |b| b.dev_read());
+            let b = b.map_or_else(|| "level".into(), Self::id);
             serde_json::json!({
-                "a": a.dev_read(), "b": b, "points": resting.points, "impulse": resting.impulse,
+                "a": Self::id(a), "b": b, "points": resting.points, "impulse": resting.impulse,
             })
         });
         serde_json::json!({"pairs": pairs.len(), "hardest": hardest.collect::<Vec<_>>()})
@@ -1298,14 +1295,15 @@ fn refusal(error: StepError, entries: &[BodyEntry]) -> crate::Error {
                     "a place, turn, velocity or push of its body is not a finite number",
                 ),
             };
-            refused(STEP_NAME, entity_of(id), &why)
+            refused(STEP_NAME, entity_of(id), &why, MOVED)
         }
         StepError::Settings => refused(
             STEP_NAME,
             None,
             "the scene's Physics2d has a gravity or a report threshold that is not a finite number",
+            SETTINGS,
         ),
-        StepError::Duplicate(_) => refused(STEP_NAME, None, &error.to_string()),
+        StepError::Duplicate(_) => refused(STEP_NAME, None, &error.to_string(), MOVED),
     }
 }
 

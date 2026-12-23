@@ -35,8 +35,12 @@ pub(crate) trait Rigid: Component {
     /// What to do about a body that cannot be made.
     const REMEDY: &'static str;
 
-    /// What is wrong with an entity's body and collider, if anything.
-    fn fault(body: Option<Self>, collider: Option<Self::Collider>) -> Option<String>;
+    /// What is wrong with an entity's body and collider where they are, if anything.
+    fn fault(
+        body: Option<Self>,
+        collider: Option<Self::Collider>,
+        at: Self::Transform,
+    ) -> Option<String>;
     /// The body with its shape, mass, place and turn from what it is spawned or replaced on.
     fn shaped_by(self, collider: Self::Collider, at: Self::Transform) -> Self;
     /// The body with the shape and mass of its entity's new collider, where it stood.
@@ -94,7 +98,10 @@ impl Hooks {
             collider: Column::of::<B::Collider>,
             transform: Column::of::<B::Transform>,
             remedy: B::REMEDY,
-            fault: |prefab| B::fault(prefab.get(), prefab.get()),
+            fault: |prefab| {
+                let at = prefab.get().unwrap_or(B::Transform::ORIGIN);
+                B::fault(prefab.get(), prefab.get(), at)
+            },
             spawn_fault: Birth::body_fault::<B>,
             spawn: Birth::fill_body::<B>,
             check_edits: Changes::check_body_edits::<B>,
@@ -122,16 +129,22 @@ impl Hooks {
     }
 }
 
-/// Refuse a tick whose bodies no step can move.
-pub(crate) fn refused(step: &str, entity: Option<Entity>, why: &str) -> Error {
+/// What to do about a body that a step cannot move.
+pub(crate) const MOVED: &str =
+    "Correct the rule that moved the body last, and despawn a body that leaves the level.";
+/// What to do about a scene's settings that a step cannot take.
+pub(crate) const SETTINGS: &str = "Give the scene's physics, or the rule that changes it, a finite gravity and a report threshold of zero or more.";
+
+/// Refuse a tick that no step can take.
+pub(crate) fn refused(
+    step: &str,
+    entity: Option<Entity>,
+    why: &str,
+    remedy: &'static str,
+) -> Error {
     let step = step.trim_start_matches("thrum::");
     let object = entity.map_or_else(|| step.to_owned(), |entity| format!("{step}, {entity:?}"));
-    Error::refused(
-        "T0252",
-        object,
-        why,
-        "Correct the rule that moved the body last, and despawn a body that leaves the level.",
-    )
+    Error::refused("T0252", object, why, remedy)
 }
 
 static TWO: Hooks = Hooks::of::<Body2d>();
@@ -155,8 +168,9 @@ pub(crate) fn check_edited<B: Rigid>(
     rule: &str,
     body: Option<B>,
     collider: Option<B::Collider>,
+    at: B::Transform,
 ) -> Result {
-    B::fault(body, collider).map_or(Ok(()), |fault| {
+    B::fault(body, collider, at).map_or(Ok(()), |fault| {
         let fault = format!("edited {fault}");
         Err(Error::refused("T0251", rule, fault, B::REMEDY))
     })
@@ -192,13 +206,13 @@ fn colliders_written<B: Rigid>(
             .downcast_ref::<B::Collider>()
             .expect("a collider row");
         let body = component::<B>(&world, context.bindings, handle);
-        check_edited(context.name, body, Some(collider))?;
-        if let Some(body) = body {
-            let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
-            if !body.matches_collider(collider, at) {
-                let old = component::<B::Collider>(&world, context.bindings, handle);
-                bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
-            }
+        let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+        check_edited(context.name, body, Some(collider), at)?;
+        if let Some(body) = body
+            && !body.matches_collider(collider, at)
+        {
+            let old = component::<B::Collider>(&world, context.bindings, handle);
+            bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
         }
     }
     Ok((!bodies.is_empty())
@@ -233,11 +247,11 @@ fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut 
     let world = context.world.as_ref().expect("rule world").read();
     let body = body.downcast_mut::<B>().expect("a body row");
     let collider = component::<B::Collider>(&world, context.bindings, handle);
-    check_edited(context.name, Some(*body), collider)?;
+    let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
+    check_edited(context.name, Some(*body), collider, at)?;
     let Some(collider) = collider else {
         return Ok(());
     };
-    let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
     let old = component::<B>(&world, context.bindings, handle);
     let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
     if replaced || !body.matches_collider(collider, at) {

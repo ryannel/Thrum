@@ -242,8 +242,14 @@ pub struct BodyStep {
     surroundings: Surroundings,
     /// What each contact kept from the last tick joins, by its place in `Contacts`.
     ends: Vec<(Option<usize>, Option<End>)>,
-    /// How far each body, by rank, can travel this tick.
+    /// How far each body, by rank, can travel this tick, and once it is solved how far it went.
     margins: Vec<N>,
+    /// Whether each body, by rank, went further than it was thought to.
+    further: Vec<bool>,
+    /// The middle of each part, by slot, and the radius of the largest ball about it in the part.
+    hearts: Vec<(Vector3, N)>,
+    /// Whether each body, by rank, starts the tick deep in something.
+    sunk: Vec<bool>,
     /// Slots of two dynamic parts that may touch, the lesser first.
     pairs: Vec<(usize, usize)>,
     /// Slots of a dynamic part and a static or kinematic one that may touch, in that order.

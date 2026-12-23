@@ -123,10 +123,14 @@ finds the pair. When every search was widened for the fastest body, one bullet s
 
 Such a contact is a plane through the nearest corner, and a ball thrown past a crate struck a plane that was not there.
 So a pair whose gap the tick would close is swept along both bodies' ways (`step/fast.rs`). It gets the contact of the
-place where the two meet, or none if they pass. The sweep knows nothing of spin, which can carry a corner through a thin
-wall. After the solve a body is therefore held where the middle of one of its parts would go through something. So no wall
-is too thin for a body's middle, though a corner of a fast spinning body can be through one for a tick. A sensor is tested
-only where the tick ends.
+place where the two meet, or none if they pass.
+
+The sweep knows nothing of spin, nor of a blow that comes in the middle of the tick. So after the solve the step looks
+at the way each body really went. A body that went further than its speed and forces foretold has its pairs looked for
+again. Then a body whose middle, or the middle of one of its parts, would go through something is put back at the
+surface. Between two bodies the lighter gives way, and against a wall that moved it is carried along in front of the
+wall. So no wall is too thin for a body's middle, though a corner of a fast spinning body can be through one for a
+tick. A sensor is tested only where the tick ends.
 
 ### Spin is kept simple
 
@@ -160,18 +164,15 @@ long makes fast, uneven bodies gain energy.
 ## Known limits
 
 - **No joints, vehicles or breaking**, and nothing hands a skeleton to physics.
-- **No body can be kept upright.** The 2D kernel has `Body::upright`. Here `Mass` must be able to turn about every axis.
-- **`Body` is not `Copy`**, because a compound shape owns its parts, and every SDK component must be.
-- **Matches do not check this crate's version.** `crates/thrum/src/game/multiplayer/identity.rs` compares the
-  `SIMULATION_BUILD` of the collision crates, and this crate has none. Add one before any match steps 3D bodies, or two
-  builds that disagree can join each other. As a plain rule package it may not have a build script: `thrum-sim3d`'s
-  entry in `.config/architecture.toml` shows the exemption it needs.
+- **No body can be locked about one axis alone.** It is upright, which nothing turns, or it turns freely.
 - **Characters and bodies do not know each other.** A kinematic move does not push a crate, and a crate is not a floor
-  that carries a character, unless a rule does the work.
+  that carries a character, unless a rule does the work. A character that is a body itself pushes and stands on others.
 - **One body out of the domain stops them all.** The step refuses while any part of any body is beyond ±32,768 m. A body
   that falls off the level gets there in about 80 seconds. Remove what has fallen before then.
-- **A fast spinning body can miss.** Travel is allowed for, but contact points come from the start of the tick, so a
-  turning blade or two bullets crossing can pass through.
+- **A fast fan can miss.** What turns more than a quarter of a radian in a tick is swept as if it did not turn, because
+  from it a straight way looks bent. Its blade can pass over something small.
+- **A body pressed between two walls has nowhere to go.** It stays in front of the one that stands, and the one that
+  moves passes over it.
 - **A second touch on the same partner is not a new event.** A ball that rolls along a mesh floor into a wall of the
   same mesh gives no `Begin` for the wall. Make the wall its own piece, or use the threshold. Rolling from one piece to
   the next does give an end and a beginning, so do not play a landing sound on every `Begin`.
