@@ -91,6 +91,11 @@ impl Terrain {
         Self::new(cell, width, depth, heights, fault)
     }
 
+    /// What a terrain is made of until it is given a material: the same as flat ground.
+    pub(crate) fn plain() -> Material {
+        Ground::flat().material
+    }
+
     fn new(
         cell: Num,
         width: usize,
@@ -115,7 +120,7 @@ impl Terrain {
                 heights,
                 fault,
             }),
-            material: Ground::flat().material,
+            material: Self::plain(),
         }
     }
 

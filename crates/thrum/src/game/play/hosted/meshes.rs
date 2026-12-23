@@ -157,33 +157,32 @@ fn lathe(profile: &[Ring]) -> SyntheticMesh {
     SyntheticMesh { vertices, indices }
 }
 
-/// How many edges of a mesh are not shared by two faces that run opposite ways.
 #[cfg(test)]
-pub(super) fn open_edges(mesh: &SyntheticMesh) -> usize {
-    // An exact key, with one zero.
-    let key = |index: u32| {
-        mesh.vertices[index as usize]
-            .position
-            .map(|axis| (axis + 0.0).to_bits())
-    };
-    let mut edges = std::collections::HashMap::<_, i32>::new();
-    for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
-        for (from, to) in [(a, b), (b, c), (c, a)] {
-            let (from, to) = (key(from), key(to));
-            let (edge, way) = if from < to {
-                ((from, to), 1)
-            } else {
-                ((to, from), -1)
-            };
-            *edges.entry(edge).or_default() += way;
-        }
-    }
-    edges.values().filter(|ways| **ways != 0).count()
-}
-
-#[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+
+    /// How many edges of a mesh are not shared by two faces that run opposite ways.
+    pub(in crate::game::play::hosted) fn open_edges(mesh: &SyntheticMesh) -> usize {
+        // An exact key, with one zero.
+        let key = |index: u32| {
+            mesh.vertices[index as usize]
+                .position
+                .map(|axis| (axis + 0.0).to_bits())
+        };
+        let mut edges = std::collections::HashMap::<_, i32>::new();
+        for &[a, b, c] in mesh.indices.as_chunks::<3>().0 {
+            for (from, to) in [(a, b), (b, c), (c, a)] {
+                let (from, to) = (key(from), key(to));
+                let (edge, way) = if from < to {
+                    ((from, to), 1)
+                } else {
+                    ((to, from), -1)
+                };
+                *edges.entry(edge).or_default() += way;
+            }
+        }
+        edges.values().filter(|ways| **ways != 0).count()
+    }
 
     #[test]
     fn every_mesh_is_closed_faces_outward_and_fits_its_unit() {

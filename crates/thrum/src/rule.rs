@@ -493,7 +493,7 @@ impl Rule {
 /// ```
 #[diagnostic::on_unimplemented(
     message = "this function takes a parameter unavailable to a rule",
-    note = "Take Ui or Outbox in a frame function registered with Scene::each_frame.",
+    note = "Take Ui, Outbox, Screen or Shown in a frame function registered with Scene::each_frame.",
     note = "A rule takes up to eight parameters. Its signature must name each one's type exactly, as `thrum docs rules` shows."
 )]
 pub trait Rules<M> {

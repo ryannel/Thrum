@@ -436,6 +436,10 @@ fn a_part_is_shown_where_its_parent_is_shown() -> Result {
     #[derive(Component)]
     struct Figure;
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a frame function takes its parameters by value"
+    )]
     fn bow(figures: Query<'_, Entity, With<Figure>>, mut shown: Shown<'_, Model>) {
         for figure in &figures {
             shown.of(figure).offset([0.0, 1.0, 0.0]);
@@ -485,6 +489,10 @@ fn a_part_a_camera_and_a_frame_function_agree_between_ticks() -> Result {
         }
     }
 
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "a frame function takes its parameters by value"
+    )]
     fn follow(valves: Query<'_, Entity, With<Valve>>, mut camera: Screen<'_, Camera3d>) {
         for valve in &valves {
             camera.follow(valve);

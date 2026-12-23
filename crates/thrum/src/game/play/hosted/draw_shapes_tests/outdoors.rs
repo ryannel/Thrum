@@ -18,7 +18,8 @@ const REACH: u32 = 40;
 type Host = Offscreen<Hosted>;
 
 /// A green plain seen from one place, and from another once the scene has run for `then`.
-fn open(first: Camera3d, then: Option<Camera3d>, device: &OpenedDevice) -> Outcome<Host> {
+fn open(first: &Camera3d, then: Option<&Camera3d>, device: &OpenedDevice) -> Outcome<Host> {
+    let (first, then) = (*first, then.copied());
     let game = Game::new("Plain").scene(move |scene: &mut Scene| {
         scene.sky(Sky::clear().sun(30.0, 160.0));
         scene.ground(Ground::flat().material(Color::GREEN));
@@ -73,7 +74,7 @@ fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
         ("far_away", [250_000.0, 5.0, 0.0], [250_100.0, 3.0, 0.0]),
     ];
     for (name, eye, target) in views {
-        let mut host = open(Camera3d::looking_at(eye, target), None, device)?;
+        let mut host = open(&Camera3d::looking_at(eye, target), None, device)?;
         for millis in (20..=160).step_by(20) {
             let image = picture(&mut host, millis, output, name)?;
             for x in (0..EXTENT[0]).step_by(9) {
@@ -86,7 +87,7 @@ fn check_horizon(device: &OpenedDevice, output: &Path) -> Outcome {
                 };
                 let mut starts = (1..EXTENT[1]).filter(|&y| green(y) - green(y - 1) > 12);
                 let first = starts.next();
-                let last = starts.last().or(first);
+                let last = starts.next_back().or(first);
                 assert!(
                     last.unwrap_or(0) - first.unwrap_or(0) < 4,
                     "{name}: an edge in the ground at column {x}, rows {first:?} and {last:?}"
@@ -142,7 +143,7 @@ fn check_anywhere(device: &OpenedDevice, output: &Path) -> Outcome {
         [0.0, -1e6, 8.0],
     ] {
         let then = Camera3d::looking_at(eye, [0.0; 3]);
-        let mut host = open(Camera3d::default(), Some(then), device)?;
+        let mut host = open(&Camera3d::default(), Some(&then), device)?;
         let before = picture(&mut host, 20, output, "before")?;
         for millis in [200, 300] {
             let after = picture(&mut host, millis, output, "anywhere")?;

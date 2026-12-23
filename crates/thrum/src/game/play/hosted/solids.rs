@@ -35,7 +35,7 @@ const POOLS: u32 = FAR_DOME + 1;
 const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
 /// The most rows one model draws.
-pub(super) const PARTS: usize = 3;
+pub(super) const PARTS: u32 = 3;
 /// How much brighter than sunlit white a surface with a glow of one is.
 const GLOW: f32 = 2.5;
 
@@ -211,7 +211,7 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
             basis: columns.map(|column| column.to_array()),
         })
     };
-    let pieces: [Option<Part>; PARTS] = match model.solid {
+    let pieces: [Option<Part>; PARTS as usize] = match model.solid {
         Solid::Capsule => {
             let across = size[0];
             let straight = (size[1] - across).max(0.0);
@@ -401,7 +401,7 @@ impl Solids {
         retained
             .level
             .follow(&state.level3d.recipe, &mut retained.materials, |material| {
-                changed.push(material)
+                changed.push(material);
             });
         into.extract(source, [0.0; 3], |sink| {
             if game.views[state.scene].ground.is_some() {
@@ -443,7 +443,7 @@ impl Solids {
                     let pose = Pose3d::sample(at, None, 1.0, false, false);
                     parts(model, pose, [pose.scale; 3])
                 };
-                let mut before = [None; PARTS];
+                let mut before = [None; PARTS as usize];
                 // Most of a world stands still, and there each piece comes from where it is.
                 if from != at {
                     for (slot, part) in before.iter_mut().zip(stood(from)) {
@@ -601,9 +601,7 @@ impl Solids {
         let view = game.screen.view3d.filter(|_| shown).unwrap_or_else(|| {
             // A menu stands before the sky alone, with no edge of the planet across it.
             let sky = || crate::Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 8.0, -10.0]);
-            let plain = start.camera3d.is_none() && start.ground.is_none();
-            let camera = plain.then(sky).or(start.camera3d);
-            camera.unwrap_or_default().view()
+            start.camera3d.unwrap_or_else(sky).view()
         });
         let sky = game
             .screen

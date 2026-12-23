@@ -74,7 +74,7 @@ impl LevelModels {
     }
 
     pub(super) fn rows(&self) -> u32 {
-        self.places().saturating_mul(PARTS_EACH)
+        self.places().saturating_mul(PARTS)
     }
 
     /// The largest buffer the device binds.
@@ -155,7 +155,7 @@ impl LevelModels {
             }
             let row = |part: usize, position: [f32; 3]| {
                 RenderRow::new(
-                    self.first[0] + place * PARTS_EACH + u32::try_from(part).unwrap_or(0),
+                    self.first[0] + place * PARTS + u32::try_from(part).unwrap_or(0),
                     piece.0,
                     PIECES | u128::from(piece.0),
                     position.map(f64::from),
@@ -185,8 +185,6 @@ impl LevelModels {
         }
     }
 }
-
-const PARTS_EACH: u32 = PARTS as u32;
 
 /// The meshes a scene's terrains are drawn with.
 struct Ground {
@@ -422,7 +420,7 @@ mod tests {
     fn a_terrain_is_drawn_as_the_closed_ground_it_is_stood_on() {
         let terrain = hill(3);
         let built = surface(&terrain);
-        assert_eq!(super::super::meshes::open_edges(&built), 0);
+        assert_eq!(super::super::meshes::tests::open_edges(&built), 0);
         let (min, max) = built.vertices.iter().fold(
             [Vec3::MAX, Vec3::MIN].into(),
             |(min, max): (Vec3, Vec3), at| {
