@@ -109,7 +109,9 @@ impl Launch {
                 // Look across the lead boat toward the Sun. Holding that
                 // bearing shows both the wet seams and the lee moving as
                 // the boat turns. The onboard view looks the other way.
-                return (position + DVec3::new(-3.4, 3.4, -2.656)).as_vec3().to_array();
+                return (position + DVec3::new(-3.4, 3.4, -2.656))
+                    .as_vec3()
+                    .to_array();
             }
             let attitude = last.rotation.slerp(now.rotation, t);
             // The bracket is fixed 59 cm above the deck datum.
