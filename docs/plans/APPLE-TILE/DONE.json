@@ -725,7 +725,7 @@
     {
       "id": "WP21",
       "name": "The exact images match the repaired Sun shadow on Mac and in Chrome",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The retained valley is exact on Mac Metal and hardware Chrome WebGPU except where closing the doorway leak removes direct Sun from a fully occluded receiver. The tick 196 sphere bound illustrates how to identify the cause. It grants no pixel or rounding tolerance.",
       "items": [
         {
@@ -735,8 +735,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP21-review.md"
         },
         {
           "id": "WP21.2",
@@ -745,8 +745,8 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP21-review.md"
         },
         {
           "id": "WP21.3",
@@ -756,8 +756,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP21-review.md"
         }
       ],
       "failed_reviews": 0,

@@ -1346,7 +1346,35 @@
     },
     "WP21": {
       "definitions": "420b3ac293df460bfa1ac6c04a63e27a1b7d088f0f848451edc3a444de331079",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "34aa2e1af330c1c65da4f8eef29e44697526d7a6",
+          "review": ".orchestrate/evidence/APPLE-TILE/WP21-review.md",
+          "items": {
+            "WP21.1": "pass",
+            "WP21.2": "pass",
+            "WP21.3": "pass"
+          },
+          "summary": "WP21 passes. The isolated control recovers all 1,966 old samples, and every changed pixel is on terrain where the sphere or box 5061 covers the whole Sun. The clean candidate verifies exactly with two new native images and two new Chrome day manifests, leaving the sunlit face, night references and comparison rules intact.",
+          "host": "codex",
+          "model": "gpt-6.3-astra",
+          "effort": "high",
+          "observed": {
+            "model": "gpt-6.3-astra",
+            "effort": "high"
+          },
+          "cli": "codex-cli 0.180.0-alpha.5",
+          "path": "headless",
+          "usage": {
+            "input": 173033,
+            "cached": 10249347,
+            "output": 21869,
+            "turns": 1
+          },
+          "at": "2026-12-23T07:50:42Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Main regression. The exact-images main check fails twice on bbd50d17b (passed on 5a6af602f): baseline apple-tile-native,",
@@ -1363,6 +1391,13 @@
         "effort": "low",
         "observed": {},
         "cli": "codex-cli 0.180.0-alpha.5"
+      },
+      "done": {
+        "by": "review",
+        "commit": "34aa2e1af330c1c65da4f8eef29e44697526d7a6",
+        "review": ".orchestrate/evidence/APPLE-TILE/WP21-review.md",
+        "checked": "d23995a55a45c9b6dfff827d1d79dbcaffebca32",
+        "at": "2026-12-23T07:50:42Z"
       }
     }
   },
