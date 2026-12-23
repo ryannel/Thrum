@@ -15,7 +15,7 @@ chapter with the SDK reference.
 6. [Read the player's controls](input.md): Actions bound to keys, the pointer, game pads and touch, and how rules read them.
 7. [Make things from prefabs](prefabs.md): Prefabs, variants, families of parts, spawning, attaching and despawning.
 8. [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
-9. [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
+9. [Rigid bodies](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 10. [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
 11. [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 12. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.

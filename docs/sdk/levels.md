@@ -546,4 +546,4 @@ fn inside(game: &mut TestGame) -> Result<bool> {
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
 
-[Rigid bodies in 2D](bodies.md)
+[Rigid bodies](bodies.md)

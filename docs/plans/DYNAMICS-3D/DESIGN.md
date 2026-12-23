@@ -275,6 +275,14 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
 
 ### 4. Fast bodies (WP7)
 
+What is built needs no mark. A pair whose gap the tick would close is swept along the bodies' ways with
+`SIM-3D`'s sweeps: it gets the contact of the place where the two meet, measured from where the tick
+starts, or none if they pass. After the solve a body is held where the middle of a part would go through
+something, which a spin the sweep does not know of can bring about. So no wall is too thin for a body's
+middle, and a corner of a fast spinning body can be through one for a tick. A sensor is still tested where
+the tick ends. The rest of this section is the design for turning parts, sensor crossings and repeated
+impacts, not built.
+
 For a body marked fast, find candidates over the full remaining motion. Enclose its centre of mass path
 in a box expanded by the farthest reach of any part from that centre plus the contact tolerance. This
 covers a blade even when its centre stands still. Visit fixed primitives in that box with
@@ -376,36 +384,20 @@ The names a game writes are `GAME-SDK`'s, and these work packages add them in `c
 WP2 tried the calls in two small programs against an external signature sketch (the log), and
 WP6 and WP8 build the settled names below:
 
-- **`Collider3d` and `ShapePart3d` (WP6).** `Collider3d::sphere(radius)`, `::capsule(radius, length)`
-  (full end-to-end height along local `+Y` with `length > 2 * radius`, matching `Collider2d::capsule`),
-  `::cuboid(x, y, z)` (full side lengths, matching `Collider2d::rect`) and
-  `::compound(&[ShapePart3d])`, with `.offset(x, y, z)`, `.turned(Rot3)`, `.on(Layer)` and `.sensor()`.
-  Because every `thrum` `Component` is `Copy`, `Collider3d::compound` stores up to eight `ShapePart3d`
-  parts inline (matching `Collider2d::polygon`'s eight-point inline array) and refuses an empty or
-  `> 8`-part slice with `T0251`, while `thrum-dynamics3d::Body` itself keeps arbitrary part counts for
-  WP12 breakables. `Collider3d` is pre-registered in `thrum` like `Collider2d` so a scene without
-  `physics3d::step` never hits `T0301`, and [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-scenes)
-  reuses this `Collider3d` for `Space3d` and `Level3d`. Unlike `Body2d`, a `Body3d`'s single
-  `Collider3d` may carry `.offset(..)` and `.turned(..)`, mapped to a one-part body shape.
-- **`Body3d` (WP6, `.fast()` active in WP7).** `Body3d::dynamic()`, `::kinematic()` and `::fixed()`,
-  configured with `.density(d)` (default `1`), `.mass(m)`, `.center_of_mass(Vec3)`, `.bounce(b)`,
-  `.friction(f)`, `.damping(linear, angular)`, `.gravity_scale(s)`, `.upright()` (pitch and roll locked,
-  yaw about `+Y` free), `.lock_rotation()` (all three world axes locked), `.fast()`, `.moving(Vec3)` and
-  `.spinning(Vec3)` (turns per second around world axes, matching `Body2d::spinning`). Rules and
-  inspection read `velocity()`, `spin()`, `mass_now()`, `center_of_mass_now()`, `inertia_now()` (local
-  3×3 inertia rows in `kg·m²`), `friction_now()`, `asleep()`, `is_dynamic()`, `is_kinematic()` and
-  `applied_forces()` (up to eight per-tick `(force, Option<Vec3>)` and torque entries kept inline on
-  `Copy` `Body3d` — coalescing any further calls in the same tick into the eighth slot's net force and
-  centre-of-mass torque so integration drops nothing — and kept readable after `physics3d::step`
-  consumes them until the next step starts). Mutators `set_velocity`, `set_spin`,
-  `set_friction`, `push`, `push_at(force, world_point)`, `torque`, `impulse`,
-  `impulse_at(impulse, world_point)`, `angular_impulse`, `accelerate` and `wake` wake a sleeping island;
-  a bare `&mut Body3d` borrow never wakes. Queued `push_at` and `impulse_at` evaluate their lever arm
-  against the body's world centre of mass after any `Transform3d` write made earlier in the same tick.
-  `entities.remove::<Body3d>(entity)` retires the body on the next `physics3d::step` — emitting
-  `ContactKind::Ended` for active contact and sensor pairs, dropping retained manifolds, removing
-  incident joints without `JointBroken` and waking supported islands — while leaving the entity and its
-  `Transform3d` standing in the world.
+- **`Collider3d`.** The one collider of `Space3d`, `Level3d` and bodies. `Collider3d::sphere`, `::capsule`,
+  `::cuboid` and `::compound(&[Collider3d])`, with `.offset(x, y, z)`, `.turned(Rot3)`, `.standing()`,
+  `.on(Layer)` and `.sensor()`. A component is `Copy`, so a compound keeps up to eight parts inline, and a body
+  on more is refused with `T0251`; `thrum-dynamics3d::Body` itself takes any number. A body takes the
+  collider whole, at its entity's scale.
+- **`Body3d`.** `Body3d::dynamic()`, `::kinematic()` and `::fixed()`, configured with `.density(d)` (default
+  `1`), `.mass(m)`, `.bounce(b)`, `.friction(f)`, `.damping(linear, angular)`, `.gravity_scale(s)`,
+  `.upright()` (it never turns, as `Body2d`), `.moving(Vec3)` and `.spinning(Vec3)` (an axis as long as the
+  turns a second). Rules read `velocity()`, `spin()`, `mass_now()`, `asleep()`, `is_dynamic()` and
+  `is_kinematic()`. `set_velocity`, `set_spin`, `push`, `push_at`, `impulse`, `impulse_at`, `accelerate` and
+  `wake` wake a sleeping island; a bare `&mut Body3d` borrow never wakes. The component holds the kernel's
+  `BodyState`, which is plain data; the shape stays in `Collider3d` and the two are joined for a step. There is
+  no `.fast()`: every body is swept. Not built: a given centre of mass, pure torques, a lock of single axes and
+  a rule's change of friction.
 - **`Physics3d`, `physics3d::step` and `Contact3d` (WP6; `Level3d` wired in `GAME-SDK` WP16).**
   `scene.physics3d(Physics3d::gravity(Vec3).report_above(impulse).substeps(n))`
   (auto-inserted with `gravity = (0, -9.81, 0)`, `report_above = None`, `substeps = 4` clamped to
@@ -415,14 +407,17 @@ WP6 and WP8 build the settled names below:
   `Ended`) with `b: Option<Entity>`, `sensor: bool`, `point: Vec3`, `normal: Vec3`, `speed: Num` and
   `impulse: Num`, documenting that `Ended` and `sensor` events carry zero geometry and impulse and
   distinguishing a `Body3d::fixed()` entity partner (`b: Some(partner)`, used for fixed floors in WP6
-  before `Level3d` exists) from `Level3d` fixed-collision piece contacts (`b: None`, translated from
+  before `Level3d` existed) from `Level3d` fixed-collision piece contacts (`b: None`, translated from
   `ContactPartner::LevelPiece` in `crates/thrum/src/physics3d.rs` and wired end to end with `Level3d`'s
   `FixedLevel` and stable `LevelPiece` IDs in [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-scenes)).
   The rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no
   body state outside the world, a body moves its entity's `Transform3d`, a rule's write to `Transform3d`
   moves the body, a scene that does not name `physics3d::step` does no body work, and in a match taking
   `Body3d` in a control function without `.unpredicted()` is refused under `thrum`'s unified control-prediction
-  code (`T0241`) until `SESSION`'s H27 qualifies coupled state.
+  code (`T0241`) until `SESSION`'s H27 qualifies coupled state. A step the kernel refuses stops the game with
+  `T0252`, the entity and the reason, in 2D as in 3D. The default settings and the contacts come with the
+  step's own signature and a body's hooks with the `Body3d` component, so a game that names neither links no
+  `thrum-dynamics3d`.
 - **`Joint3d` and `JointBroken` (WP8).** `Joint3d::fixed(a, b)`, `::ball(a, b)`, `::hinge(a, b)`,
   `::slider(a, b)` and `::swing_twist(a, b)` spawn on a joint entity with `.anchors(local_a, local_b)`,
   `.axis(local_axis)` / `.frames(rot_a, rot_b)` (defining aligned zero-angle frames on `a` and `b`),
