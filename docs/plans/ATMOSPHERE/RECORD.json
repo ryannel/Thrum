@@ -3,8 +3,8 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/ATMOSPHERE/design-review.md",
-    "commit": "5242bf6f1d3e0fce1d13ddd1096c040bba739207",
-    "hash": "1f6328268239e083443fec423c9f148866556abf460740917002dd13eb9d1e10",
+    "commit": "fbb3397bcaeeedc004d1657d850bbf258b5bfa95",
+    "hash": "16f54718117269b62bdae6e5476732d86d93f051ade241f89a94b1c4953546ae",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-6",
@@ -15,13 +15,13 @@
     "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 140405,
-      "cached": 1279175,
-      "output": 13604,
-      "cost_usd": 1.651051,
+      "input": 90657,
+      "cached": 517795,
+      "output": 13412,
+      "cost_usd": 1.096991,
       "turns": 1
     },
-    "at": "2026-12-23T01:21:19Z"
+    "at": "2026-12-23T05:37:13Z"
   },
   "work_packages": {
     "WP5": {
@@ -4302,6 +4302,29 @@
         "turns": 1
       },
       "at": "2026-12-22T23:18:40Z"
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/ATMOSPHERE/design-review-14.md",
+      "commit": "5242bf6f1d3e0fce1d13ddd1096c040bba739207",
+      "hash": "1f6328268239e083443fec423c9f148866556abf460740917002dd13eb9d1e10",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 140405,
+        "cached": 1279175,
+        "output": 13604,
+        "cost_usd": 1.651051,
+        "turns": 1
+      },
+      "at": "2026-12-23T01:21:19Z"
     }
   ]
 }
