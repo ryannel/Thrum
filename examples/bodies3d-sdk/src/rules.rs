@@ -84,7 +84,7 @@ pub(crate) fn heap(scene: &mut Scene) {
 fn columns(mut entities: Entities<'_>, rain: Res<'_, Rain>, mut random: Random) {
     for index in 0..i32::try_from(rain.0).unwrap_or(0) {
         let (column, level) = (index / 10, index % 10);
-        let mut within = |reach: f32| random.between(num(-reach), num(reach));
+        let mut within = |reach: f32| random.between(-num(reach), num(reach));
         let at = vec3(column % 10 * 3, level, column / 10 * 3) + vec3(within(0.1), 1, within(0.1));
         entities.spawn((
             Transform3d::at(at.x, at.y * num(1.2), at.z).facing(vec3(within(0.2), 0, -1)),
@@ -190,7 +190,7 @@ fn rain(mut entities: Entities<'_>, rain: Res<'_, Rain>, mut random: Random, tic
     let due =
         (0..rain.0).find(|&thing| Tick::test(u64::from(thing * RAIN_TICKS) + 1).number() == now);
     let Some(thing) = due else { return };
-    let mut within = |reach: f32| random.between(num(-reach), num(reach));
+    let mut within = |reach: f32| random.between(-num(reach), num(reach));
     let at = Transform3d::at(within(4.0), 7, within(4.0)).facing(vec3(within(1.0), within(1.0), 1));
     let body = Body3d::dynamic()
         .bounce(0.3)

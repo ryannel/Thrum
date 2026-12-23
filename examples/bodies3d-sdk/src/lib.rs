@@ -10,6 +10,11 @@ mod rules;
 
 use thrum::prelude::*;
 
+/// Describe the yard with sixty loose things, as it opens.
+pub fn game() -> Game {
+    yard(60)
+}
+
 pub use rules::Walk;
 
 /// Describe the yard with the requested number of loose things in its rain.
