@@ -18,6 +18,7 @@ mod profile_recording;
 mod qualification;
 #[cfg(native_qualification_signpost)]
 mod qualification_signpost;
+mod raw_mouse;
 mod recovery;
 mod refresh_account;
 mod render_actor;
@@ -2064,8 +2065,14 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
         if self.pointer_grab == CursorGrabMode::Locked
             && let DeviceEvent::MouseMotion { delta } = event
         {
+            let delta = [delta.0, delta.1];
+            let delta = if self.game.raw_pointer() {
+                raw_mouse::movement(delta)
+            } else {
+                delta
+            };
             self.game
-                .pointer_event(PointerEvent::Motion([delta.0 as f32, delta.1 as f32]));
+                .pointer_event(PointerEvent::Motion(delta.map(|counts| counts as f32)));
         }
     }
 
@@ -2163,6 +2170,7 @@ impl<G: WindowGame + 'static> ApplicationHandler<UserEvent> for App<G> {
             }
             #[cfg(feature = "interface")]
             WindowEvent::Focused(false) if self.game.wants_interface_input() => {
+                self.set_pointer_capture(false);
                 self.interface_input = interface::WindowInput::default();
                 self.interface_event(thrum_ui::Event::Interrupted)
             }
