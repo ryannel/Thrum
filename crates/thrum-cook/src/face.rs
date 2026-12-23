@@ -82,7 +82,7 @@ pub(crate) fn cook(path: &Path, model: &Model) -> Result<Cooked, CookError> {
         path: Some(path.into()),
         source,
     };
-    let mut document = gltf::Gltf::open(path).map_err(import)?;
+    let mut document = crate::document::open(path)?;
     let blob = document.blob.take();
     let buffers = gltf::import_buffers(&document, path.parent(), blob).map_err(import)?;
     let nodes = scene_nodes(&document)?;

@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use serde_json::{Value, json};
 use thrum_asset::{
     AlphaMode, AssetStore, Ktx2, Ktx2Format, Manifest, MeshProduct, ModelMaterial, ModelMaterials,
     Profile, Sampling, Wrap, animation::Skin,
@@ -276,6 +277,8 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
     let image = model.texture(4, 4, |_, _| [255; 4]).expect("image");
     model.extension("KHR_materials_clearcoat");
     model.extension("KHR_texture_transform");
+    model.extension("KHR_node_visibility");
+    model.extension("ACME_glitter");
     let material = model
         .material(&format!(
             r#"{{"name":"glass","alphaMode":"BLEND","emissiveFactor":[1,0.5,0],
@@ -306,8 +309,12 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
     assert_eq!(
         notes,
         [
+            "ACME_glitter is ignored, so what it adds is not there; if you miss it, build it into \
+             the meshes, textures or clips",
             "KHR_materials_clearcoat is ignored; the surface keeps its colour, roughness, metalness \
              and normals",
+            "KHR_node_visibility is ignored, so its hidden nodes show; delete them, or export them \
+             on their own",
             "material 'glass' blends, which Thrum does not draw; it is cut out at half alpha \
              instead, and all of it is fainter than that, so it does not show",
             "material 'glass': the base colour map ignores KHR_texture_transform; it is drawn \
@@ -369,6 +376,127 @@ fn a_model_with_clips_publishes_whole_and_owns_the_image_of_its_name() {
     assert_eq!(
         kitchen.names(),
         ["gate", "gate#clip.Open", "gate#skeleton", "gate#skin"]
+    );
+}
+
+/// Write the bar that `Open` moves as `gate.gltf`, with `edit` made to its document.
+fn write_gate(kitchen: &Kitchen, edit: impl FnOnce(&mut Value)) {
+    let mut gate = ModelWriter::default();
+    let bar = gate.node(Node::new("bar", None, [0.0; 3]));
+    gate.part(Part::cuboid([0.0; 3], [1.0, 0.1, 0.1]), None);
+    let rise = Keys::Move(vec![[0.0; 3], [0.0, 1.0, 0.0]]);
+    gate.animate("Open", bar, &[0.0, 1.0], rise);
+    let source = kitchen.scratch.join("src");
+    gate.write_gltf(&source, "gate").expect("model");
+    let path = source.join("gate.gltf");
+    let mut document = serde_json::from_slice(&fs::read(&path).expect("read")).expect("JSON");
+    edit(&mut document);
+    fs::write(&path, document.to_string()).expect("write");
+}
+
+/// Two channels beside the one that `write_gate` makes: one as `KHR_animation_pointer` writes it,
+/// which names no node, and one with a node and a path nobody knows.
+fn add_unknown_channels(document: &mut Value) {
+    let channels = document["animations"][0]["channels"].as_array_mut();
+    let extension = json!({"KHR_animation_pointer": {"pointer": "/materials/0/emissiveFactor"}});
+    channels.expect("channels").extend([
+        json!({"sampler": 0, "target": {"path": "pointer", "extensions": extension}}),
+        json!({"sampler": 0, "target": {"node": 0, "path": "pointer"}}),
+    ]);
+    document["extensionsUsed"] = json!(["KHR_animation_pointer"]);
+}
+
+#[test]
+fn a_channel_of_a_kind_thrum_does_not_know_is_left_out_and_named_once() {
+    let mut kitchen = Kitchen::new();
+    write_gate(&kitchen, add_unknown_channels);
+    assert_eq!(
+        kitchen.cook().notes,
+        [(
+            "gate".to_owned(),
+            "Thrum plays only what moves, turns or scales a node, so what else clip 'Open' changes \
+             is left out; animate a node instead"
+                .to_owned()
+        )]
+    );
+    let clip = "gate#clip.Open".to_owned();
+    assert!(kitchen.names().contains(&clip), "what moves its node plays");
+}
+
+/// Hang what `write_gate` makes below a chain of this many nodes.
+fn hang_below(file: &mut Value, links: usize) {
+    let link = |node| json!({"children": [node + 1]});
+    let mut chain: Vec<_> = (0..links).map(link).collect();
+    chain.push(file["nodes"][0].take());
+    file["animations"][0]["channels"][0]["target"]["node"] = json!(links);
+    file["nodes"] = json!(chain);
+}
+
+type Edit = fn(&mut Value);
+
+#[test]
+fn a_file_that_breaks_its_format_is_refused_and_the_last_good_model_stays() {
+    let mut kitchen = Kitchen::new();
+    // A chain this long still draws, though it has too many joints for its clip.
+    write_gate(&kitchen, |file| hang_below(file, 500));
+    kitchen.cook();
+    assert_eq!(kitchen.names(), ["gate"]);
+    write_gate(&kitchen, |_| {});
+    kitchen.cook();
+    let whole = kitchen.names();
+    let broken: [(Edit, &str); 6] = [
+        (
+            |file| file["animations"][0]["channels"][0]["target"]["node"] = json!(99),
+            "clip 'Open' moves node 99, and the file has 1 nodes",
+        ),
+        (
+            |file| file["nodes"][0]["children"] = json!([0]),
+            "the node 'bar' hangs below itself",
+        ),
+        (|file| hang_below(file, 512), "too deep below others"),
+        (
+            |file| file["accessors"][0]["count"] = json!(0),
+            "its importer stopped",
+        ),
+        (
+            |file| {
+                file["images"] = json!([{"uri": "bar.webp"}]);
+                file["textures"] = json!([{"extensions": {"EXT_texture_webp": {"source": 0}}}]);
+                file["extensionsUsed"] = json!(["EXT_texture_webp"]);
+            },
+            "WebP images, which Thrum does not read. Export it again with its images as PNG or JPEG",
+        ),
+        (
+            |file| file["extensionsRequired"] = json!(["EXT_texture_webp"]),
+            "its textures are WebP images",
+        ),
+    ];
+    for (edit, reason) in broken {
+        write_gate(&kitchen, edit);
+        let report = kitchen.cooker.cook_all().expect("the cooker goes on");
+        assert!(
+            report.failed.iter().any(|(_, why)| why.contains(reason)),
+            "{reason}: {:?}",
+            report.failed
+        );
+        assert_eq!(kitchen.names(), whole, "{reason}");
+    }
+}
+
+#[test]
+fn a_model_keeps_a_name_that_ends_in_linear() {
+    let mut kitchen = Kitchen::new();
+    tile(0.0)
+        .write_glb(&kitchen.source("rock.linear.glb"))
+        .expect("model");
+    kitchen.cook();
+    assert_eq!(
+        kitchen.names(),
+        [
+            "rock.linear",
+            "rock.linear#0.colour",
+            "rock.linear#0.normal"
+        ]
     );
 }
 

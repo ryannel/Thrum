@@ -10,6 +10,7 @@ use thrum_asset::layout::{MANIFEST_MAGIC, ManifestMeta, ManifestRecord, manifest
 use thrum_asset::{ContentHash, Head, Manifest, ProductKind, Profile};
 
 use crate::cas::{Cas, Durability};
+use crate::document::guarded;
 use crate::material::Model;
 use crate::stat_cache::{ScanCounts, StatCache};
 use crate::texture::Quality;
@@ -835,7 +836,7 @@ impl Cooker {
         let outcomes: Vec<_> = groups
             .into_par_iter()
             .map(|jobs| {
-                let prepared = self.prepare(&jobs[0]);
+                let prepared = guarded(|| self.prepare(&jobs[0]));
                 let animation_report = match &prepared {
                     Ok(PreparedSource::Animation(cooked)) => Some(&cooked.report),
                     Ok(PreparedSource::Face(cooked)) => Some(&cooked.report),
@@ -859,7 +860,7 @@ impl Cooker {
                 };
                 let products = prepared.map(|prepared| {
                     jobs.par_iter()
-                        .map(|job| self.run(job, &prepared))
+                        .map(|job| guarded(|| self.run(job, &prepared)))
                         .collect::<Vec<_>>()
                 });
                 (jobs, animation_report, rig_notes, products)
@@ -1671,7 +1672,10 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
         return Some((logical_name(&stem), kind, false));
     }
     let (stem, linear) = match stem.extension() {
-        Some(infix) if infix == "linear" => (stem.with_extension(""), true),
+        // A model named `rock.linear.glb` is `rock.linear`: only an image is linear.
+        Some(infix) if infix == "linear" && kind != ProductKind::Mesh => {
+            (stem.with_extension(""), true)
+        }
         Some(infix) if infix == "cutout" && kind == ProductKind::Texture => {
             (stem.with_extension(""), false)
         }

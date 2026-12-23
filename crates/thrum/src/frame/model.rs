@@ -198,7 +198,8 @@ impl Model {
 
     /// Play a clip from this tick on, blending out of the clip before it. A clip that plays
     /// already goes on, at a new speed if that changed, so a rule can say in every tick what
-    /// should play.
+    /// should play. One played [`once`](ModelClip::once) holds its end for the same reason: play it
+    /// again with [`restart`](ModelClip::restart).
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -480,7 +481,7 @@ impl ModelDressing {
     pub(crate) fn pose(&self, time: f32) -> Option<PlayedPose> {
         self.playing
             .filter(|screened| screened.asked)
-            .map(|screened| screened.playing.pose(time - screened.since))
+            .map(|screened| screened.playing.pose(f64::from(time - screened.since)))
     }
 
     /// The material this picture shows for a model made of `own`.
@@ -717,7 +718,7 @@ impl ShownModel<'_> {
         self.set(|dressing| {
             let old = dressing
                 .playing
-                .map(|old| (old.playing, crate::num((time - old.since).max(0.0))));
+                .map(|old| (old.playing, f64::from((time - old.since).max(0.0))));
             dressing.playing = match Playing::next(old, play.into()) {
                 Some(playing) => Some(Screened {
                     playing,

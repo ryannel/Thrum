@@ -54,7 +54,7 @@ pub(crate) struct Part {
 }
 
 impl Part {
-    /// Read a primitive, or `None` when it has no positions.
+    /// Read a primitive, or `None` when it has no triangle. Corners short of one are left out.
     pub(crate) fn read(
         primitive: &gltf::Primitive<'_>,
         buffers: &[gltf::buffer::Data],
@@ -65,10 +65,14 @@ impl Part {
             return Ok(None);
         };
         let positions: Vec<[f32; 3]> = positions.collect();
-        let indices: Vec<u32> = match reader.read_indices() {
+        let mut indices: Vec<u32> = match reader.read_indices() {
             Some(indices) => indices.into_u32().collect(),
             None => (0..u32::try_from(positions.len()).unwrap_or(u32::MAX)).collect(),
         };
+        indices.truncate(indices.len() / 3 * 3);
+        if indices.is_empty() {
+            return Ok(None);
+        }
         if indices
             .iter()
             .any(|&index| index as usize >= positions.len())
@@ -175,7 +179,7 @@ pub(crate) fn open(path: &Path) -> Result<(gltf::Gltf, Vec<gltf::buffer::Data>),
         path: Some(path.into()),
         source,
     };
-    let document = gltf::Gltf::open(path).map_err(import)?;
+    let document = crate::document::open(path)?;
     let buffers =
         gltf::import_buffers(&document, path.parent(), document.blob.clone()).map_err(import)?;
     Ok((document, buffers))
@@ -189,7 +193,7 @@ pub(crate) fn inspect(
         Bounds3, InspectError, MaterialSummary, MeshInspection, MissingInput, check_relative_input,
     };
 
-    let document = gltf::Gltf::open(path).map_err(|error| InspectError::InvalidSource {
+    let document = crate::document::open(path).map_err(|error| InspectError::InvalidSource {
         path: path.to_path_buf(),
         reason: error.to_string(),
     })?;

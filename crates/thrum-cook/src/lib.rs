@@ -17,6 +17,7 @@ pub mod breakable;
 mod cas;
 mod cooker;
 pub mod demo;
+mod document;
 mod face;
 mod font;
 pub mod inspect;
@@ -63,6 +64,13 @@ pub enum CookError {
     Io(std::io::Error),
     /// A source file could not be imported.
     Source(String),
+    /// A glTF file holds something no reader of it can use.
+    Unreadable {
+        /// What is wrong with the file.
+        reason: String,
+        /// What its author can do about it, as one instruction.
+        remedy: &'static str,
+    },
     /// A mesh source could not be parsed or its buffers imported.
     MeshImport {
         /// Source path when the import is from a file rather than planned bytes.
@@ -95,6 +103,9 @@ impl fmt::Display for CookError {
             }
             Self::Io(error) => write!(f, "cook I/O failed: {error}"),
             Self::Source(reason) => write!(f, "source import failed: {reason}"),
+            Self::Unreadable { reason, remedy } => {
+                write!(f, "source import failed: {reason}. {remedy}")
+            }
             Self::MeshImport { path, source } => {
                 if let Some(path) = path {
                     write!(f, "source import failed: {}: {source}", path.display())

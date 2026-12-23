@@ -679,9 +679,12 @@ fn a_rule_and_then_a_screen_choose_the_clip_of_a_model() -> Result {
     let fox = game.spawn((Transform3d::ORIGIN, Model::new(FOX)))?;
     game.step()?;
     assert_eq!(plays(&mut game, fox, DT)?, None, "a model stands still");
-    for _ in 0..5 {
+    for _ in 0..4 {
         game.step()?;
     }
+    // On the way to the tick where it starts, a clip shows its first pose and not its last.
+    assert_eq!(plays(&mut game, fox, DT / 2.0)?, Some((IDLE, 0.0)));
+    game.step()?;
     assert_eq!(plays(&mut game, fox, DT)?, Some((IDLE, 0.1)));
     game.step()?;
     assert_eq!(plays(&mut game, fox, DT / 2.0)?, Some((IDLE, 0.15)));

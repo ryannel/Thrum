@@ -169,7 +169,7 @@ impl Image {
                     path: Some(path.into()),
                     source,
                 };
-                let document = gltf::Gltf::open(path).map_err(import)?;
+                let document = crate::document::open(path)?;
                 let bytes = image_bytes(&document, self.index, path.parent()).map_err(import)?;
                 (bytes, hash)
             }
@@ -290,10 +290,12 @@ pub(crate) struct Model {
 impl Model {
     /// Read the model in `bytes`, which came from `path` under the source root `root`.
     pub(crate) fn read(root: &Path, path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
-        let document = gltf::Gltf::from_slice(bytes)
-            .map_err(|source| CookError::MeshImport { path: None, source })?;
+        let (document, notes) = crate::document::parse(bytes)?;
         let directory = path.parent().unwrap_or(Path::new(""));
-        let mut model = Self::default();
+        let mut model = Self {
+            notes,
+            ..Self::default()
+        };
         for buffer in document.buffers() {
             if let gltf::buffer::Source::Uri(uri) = buffer.source()
                 && !uri.starts_with("data:")
@@ -420,6 +422,9 @@ impl Reader<'_> {
         let mut used = BTreeMap::new();
         while let Some(node) = nodes.pop() {
             nodes.extend(node.children());
+            if node.camera().is_some() {
+                self.note("its cameras are left out; give the scene a camera instead".into());
+            }
             for primitive in node.mesh().into_iter().flat_map(|mesh| mesh.primitives()) {
                 if primitive.mode() != gltf::mesh::Mode::Triangles {
                     self.note(
@@ -452,7 +457,19 @@ impl Reader<'_> {
             .extensions_used()
             .filter_map(|name| {
                 let advice = match name {
-                    "KHR_materials_emissive_strength" | TRANSFORM => return None,
+                    // Drawn, noted where it is used, packing that the file also has unpacked, or
+                    // words about the file.
+                    "KHR_materials_emissive_strength"
+                    | TRANSFORM
+                    | "KHR_animation_pointer"
+                    | "KHR_draco_mesh_compression"
+                    | "EXT_meshopt_compression"
+                    | "KHR_texture_basisu"
+                    | "EXT_texture_webp"
+                    | "EXT_texture_avif"
+                    | "MSFT_texture_dds"
+                    | "KHR_xmp"
+                    | "KHR_xmp_json_ld" => return None,
                     "KHR_materials_transmission" | "KHR_materials_volume" => {
                         ", so the surface is opaque; cut it out with an alpha mask, or leave a hole"
                     }
@@ -471,7 +488,13 @@ impl Reader<'_> {
                     name if name.starts_with("KHR_materials_") => {
                         "; the surface keeps its colour, roughness, metalness and normals"
                     }
-                    _ => return None,
+                    "KHR_node_visibility" => {
+                        ", so its hidden nodes show; delete them, or export them on their own"
+                    }
+                    _ => {
+                        ", so what it adds is not there; if you miss it, build it into the meshes, \
+                         textures or clips"
+                    }
                 };
                 Some(format!("{name} is ignored{advice}"))
             })

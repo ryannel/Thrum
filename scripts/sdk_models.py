@@ -4,9 +4,10 @@
 `sdk_models.py <offscreen|chrome-webgpu> --output FOLDER [--work FOLDER]` installs the tool from this
 checkout's HEAD, makes the fixture game, writes its props with `model_props.py` and drives it by MCP:
 half of the props move and half stand still, a thousand more crates take no more draws, a rule and
-a frame function change what plays, and saves of an image, a shape and a size show in the running
-game. It opens no window: Chrome runs headless. Run it inside `lock gpu` (offscreen) or
-`lock chrome` (chrome-webgpu). `--work` keeps the installed tool and the game for the next run.
+a frame function change what plays, saves of an image, a shape and a size show in the running game,
+and a save that breaks its format does not stop it. It opens no window: Chrome runs headless. Run it
+inside `lock gpu` (offscreen) or `lock chrome` (chrome-webgpu). `--work` keeps the installed tool and
+the game for the next run.
 """
 import argparse
 import json
@@ -72,6 +73,13 @@ def changed(before, after, name):
     return sum(max(abs(a - b) for a, b in zip(p, q)) > 24 for p, q in pairs) / len(pairs)
 
 
+def unsound():
+    """A door whose clip moves a node that the file does not have."""
+    door = model_props.door()
+    door.doc["animations"][0]["channels"][0]["target"]["node"] = 99
+    return door
+
+
 def drive(mcp, game, output, target, stderr):
     record = {"start": started(mcp, target), "load": {}}
     props = game / "assets/props"
@@ -120,6 +128,28 @@ def drive(mcp, game, output, target, stderr):
     mcp.tool("edit", operation="resource", name="Mood", field=["dancing"], value=True)
     mcp.tool("time", operation="step", ticks=16)
     picture("dancing")
+
+    # A save that no reader could use is refused by name, and the running game keeps its last door.
+    def told(words):
+        until = time.monotonic() + 60
+        while words not in stderr.read_text():
+            assert time.monotonic() < until, f"the tool never said {words!r}: {stderr.read_text()[-2000:]}"
+            time.sleep(0.05)
+
+    unsound().write(props / "door.glb")
+    told("clip 'Open' moves node 99")
+    refused = mcp.request("tools/call", {"name": "reload", "arguments": {}})
+    record["unsound"] = json.dumps(refused)
+    assert "props/door" in record["unsound"] and "not of one export" in record["unsound"], record["unsound"]
+    model_props.door().write(props / "door.glb")
+    # A clip that changes something Thrum does not animate leaves a door that still shows.
+    pointer = model_props.door()
+    pointer.doc["animations"][0]["channels"][0]["target"] = {
+        "path": "pointer", "extensions": {"KHR_animation_pointer": {"pointer": "/materials/0/emissiveFactor"}}}
+    pointer.write(props / "door.glb")
+    told("so what else clip 'Open' changes is left out")
+    assert models()["shown"] == 20, models()
+    model_props.door().write(props / "door.glb")
 
     # A thousand more crates are a thousand more copies in the same draws.
     before = models()
@@ -178,10 +208,14 @@ def main():
         log = output / "build.log"
         kept = work / "tool.json"
         if kept.is_file():
-            tool, env = json.loads(kept.read_text())
+            tool, changed, dropped = json.loads(kept.read_text())
+            env = {key: value for key, value in os.environ.items() if key not in dropped} | changed
         else:
             tool, env = tool_for(work, log)
-            kept.write_text(json.dumps([str(tool), env]))
+            # The file keeps what the tool needs changed, and nothing else the caller's shell holds.
+            changed = {key: value for key, value in env.items() if os.environ.get(key) != value}
+            dropped = [key for key in os.environ if key not in env]
+            kept.write_text(json.dumps([str(tool), changed, dropped]))
         game = work / "props"
         shutil.rmtree(game, ignore_errors=True)
         # A cooked file is not cooked again, and what it lacks is not told again.
@@ -195,6 +229,11 @@ def main():
         name = arguments.target
         record = serve(tool, game, env, output, name,
                        lambda mcp: drive(mcp, game, output, name, output / f"{name}-stderr.log"))
+        # The same file stops a new start by name.
+        unsound().write(game / "assets/props/door.glb")
+        refused = run(log, [tool, "shot", output / "unsound.png"], game, env, expect=1)
+        assert "door.glb:1:1: T0619" in refused, refused[-2000:]
+        model_props.door().write(game / "assets/props/door.glb")
         # A name with no file is a compile error that offers the nearest.
         rules = game / "src/rules.rs"
         rules.write_text(rules.read_text().replace("props::CRATE,", "props::CRAET,", 1))

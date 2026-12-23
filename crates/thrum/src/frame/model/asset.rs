@@ -119,7 +119,8 @@ impl ModelClip {
         self.seconds
     }
 
-    /// Play the clip once and hold its end.
+    /// Play the clip once and hold its end, for as long as it is asked for. To play it again, ask
+    /// for it with [`restart`](Self::restart).
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -131,6 +132,25 @@ impl ModelClip {
             looping: false,
             ..self.into()
         }
+    }
+
+    /// Play the clip from its start even if it plays already or holds its end. Ask for it in the
+    /// one tick where something happens: asked for in every tick, it never leaves its start.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const FLINCH: ModelClip = ModelClip::new("fox", "Flinch", 0.4);
+    /// #[derive(Event)] struct Hit { who: Entity }
+    /// fn flinch(hits: Events<Hit>, mut foxes: Query<&mut Model>, tick: Tick) {
+    ///     for hit in hits.read() {
+    ///         if let Some(mut fox) = foxes.get_mut(hit.who) {
+    ///             fox.play(FLINCH.once().restart(), tick);
+    ///         }
+    ///     }
+    /// }
+    /// ```
+    pub fn restart(self) -> Play {
+        Play::from(self).restart()
     }
 
     /// Play the clip at a multiple of its own speed. Under zero, it plays backwards.
@@ -170,6 +190,7 @@ pub struct Play {
     pub(crate) speed: Num,
     pub(crate) looping: bool,
     pub(crate) blend: Num,
+    pub(crate) restart: bool,
 }
 
 impl From<ModelClip> for Play {
@@ -179,12 +200,13 @@ impl From<ModelClip> for Play {
             speed: Num::ONE,
             looping: true,
             blend: Num::ratio(1, 5),
+            restart: false,
         }
     }
 }
 
 impl Play {
-    /// Play the clip once and hold its end.
+    /// Play the clip once and hold its end, for as long as it is asked for.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -194,6 +216,20 @@ impl Play {
     #[must_use]
     pub const fn once(mut self) -> Self {
         self.looping = false;
+        self
+    }
+
+    /// Play the clip from its start even if it plays already or holds its end. Ask for it in the
+    /// one tick where something happens: asked for in every tick, it never leaves its start.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// const FLINCH: ModelClip = ModelClip::new("fox", "Flinch", 0.4);
+    /// let _again = FLINCH.once().restart();
+    /// ```
+    #[must_use]
+    pub const fn restart(mut self) -> Self {
+        self.restart = true;
         self
     }
 
@@ -244,20 +280,26 @@ pub(crate) struct Moment {
 
 impl Moment {
     /// Seconds into the clip `elapsed` seconds after this moment.
-    pub(crate) fn seconds(&self, elapsed: f32) -> f32 {
-        let shown = self.at.float() + self.speed.float() * elapsed;
-        let length = self.clip.seconds.num().float();
-        if !self.looping {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a clip is short, however long it has played"
+    )]
+    pub(crate) fn seconds(&self, elapsed: f64) -> f32 {
+        let [at, speed, length] =
+            [self.at, self.speed, self.clip.seconds.num()].map(|value| f64::from(value.float()));
+        let shown = at + speed * elapsed;
+        let shown = if !self.looping {
             shown.clamp(0.0, length.max(0.0))
         } else if length > 0.0 {
             shown.rem_euclid(length)
         } else {
             0.0
-        }
+        };
+        shown as f32
     }
 
-    fn after(mut self, elapsed: Num) -> Self {
-        self.at = crate::num(self.seconds(elapsed.float()));
+    fn after(mut self, elapsed: f64) -> Self {
+        self.at = crate::num(self.seconds(elapsed));
         self
     }
 }
@@ -289,15 +331,16 @@ impl Playing {
 
     /// What plays once `play` is asked for, `elapsed` seconds after `old` began. `None` when it
     /// plays already, so asking in every tick or picture changes nothing.
-    pub(crate) fn next(old: Option<(Self, Num)>, play: Play) -> Option<Self> {
+    pub(crate) fn next(old: Option<(Self, f64)>, play: Play) -> Option<Self> {
         let Some((old, elapsed)) = old else {
             return Some(Self::new(play, None));
         };
-        if old.to.clip != play.clip || old.to.looping != play.looping {
+        if play.restart || old.to.clip != play.clip || old.to.looping != play.looping {
             return Some(Self::new(play, Some(old.to.after(elapsed))));
         }
         (old.to.speed != play.speed).then(|| {
-            let blended = old.blended + elapsed;
+            #[expect(clippy::cast_possible_truncation, reason = "a blend is short")]
+            let blended = old.blended + crate::num(elapsed as f32);
             let mut to = old.to.after(elapsed);
             to.speed = play.speed;
             Self {
@@ -312,14 +355,23 @@ impl Playing {
         })
     }
 
-    /// The pose `elapsed` seconds after this began.
-    pub(crate) fn pose(&self, elapsed: f32) -> PlayedPose {
+    /// The pose `elapsed` seconds after this began. A picture on the way to the tick where it
+    /// begins comes before that.
+    pub(crate) fn pose(&self, elapsed: f64) -> PlayedPose {
         let blend = self.blend.float();
-        let gone = self.blended.float() + elapsed;
+        #[expect(clippy::cast_possible_truncation, reason = "a share of a short blend")]
+        let gone = self.blended.float() + elapsed as f32;
         let share = if blend > 0.0 { gone / blend } else { 1.0 };
         let moment = |of: &Moment| (of.clip, of.seconds(elapsed), of.looping);
+        // A clip that goes on at a new speed has a moment before this one. A clip that starts here
+        // has none, and going round would show its end.
+        let begun = if self.blended > 0 {
+            elapsed
+        } else {
+            elapsed.max(0.0)
+        };
         PlayedPose {
-            to: moment(&self.to),
+            to: (self.to.clip, self.to.seconds(begun), self.to.looping),
             from: self.from.as_ref().filter(|_| share < 1.0).map(moment),
             blend: if self.from.is_some() {
                 share.clamp(0.0, 1.0)
@@ -358,13 +410,19 @@ impl Played {
         self.playing.to.clip
     }
 
-    fn elapsed(&self, tick: Tick) -> Num {
-        Seconds::from_ticks(tick.number.0.saturating_sub(self.since), tick.rate).num()
+    /// Seconds from this clip's tick to `ticks` after it, exact enough for a clip that has played
+    /// for years.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "2^53 ticks are millions of years"
+    )]
+    fn elapsed(&self, tick: u64, rate: u32) -> f64 {
+        tick.saturating_sub(self.since) as f64 / f64::from(rate)
     }
 
     /// Change `played` to play `play` from `tick` on.
     pub(crate) fn play(played: &mut Option<Self>, play: Play, tick: Tick) {
-        let old = played.map(|old| (old.playing, old.elapsed(tick)));
+        let old = played.map(|old| (old.playing, old.elapsed(tick.number.0, tick.rate)));
         if let Some(playing) = Playing::next(old, play) {
             *played = Some(Self {
                 playing,
@@ -375,7 +433,7 @@ impl Played {
 
     pub(crate) fn finished(&self, tick: Tick) -> bool {
         let to = &self.playing.to;
-        let at = to.seconds(self.elapsed(tick).float());
+        let at = to.seconds(self.elapsed(tick.number.0, tick.rate));
         !to.looping
             && if to.speed < 0 {
                 at <= 0.0
@@ -386,14 +444,8 @@ impl Played {
 
     /// The pose in a picture `alpha` of the way from the tick before `tick` to it.
     pub(crate) fn pose(&self, tick: u64, alpha: f32, rate: u32) -> PlayedPose {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a clip that plays for two months is still smooth"
-        )]
-        let ticks = tick.saturating_sub(self.since) as f64 - 1.0 + f64::from(alpha);
-        #[expect(clippy::cast_possible_truncation, reason = "seconds of a pose")]
-        let elapsed = (ticks / f64::from(rate)) as f32;
-        self.playing.pose(elapsed)
+        let before = (1.0 - f64::from(alpha)) / f64::from(rate);
+        self.playing.pose(self.elapsed(tick, rate) - before)
     }
 }
 
@@ -451,6 +503,62 @@ mod tests {
         near(pose.blend, 0.5);
         near(at(played, 69).to.1, 0.2);
         near(at(played, 69).blend, 0.75);
+    }
+
+    #[test]
+    fn a_clip_that_starts_shows_no_moment_before_its_start() {
+        let cut = |clip: ModelClip| clip.blend(Seconds::ZERO);
+        // On the way to the tick where it starts, from rest and out of another clip.
+        for before in [None, Some(RUN)] {
+            let mut played = before.map(|clip| Played::since_the_start(clip.into()));
+            Played::play(&mut played, cut(IDLE), Tick::test(40));
+            for alpha in [0.0, 0.25, 0.75, 1.0] {
+                let pose = played.expect("a clip").pose(40, alpha, 60);
+                assert_eq!((pose.to, pose.from), ((IDLE, 0.0, true), None));
+            }
+        }
+        // One that goes on at a new speed has been playing on the way there.
+        let mut played = Some(Played::since_the_start(cut(IDLE)));
+        Played::play(&mut played, cut(IDLE).speed(2), Tick::test(30));
+        near(played.expect("a clip").pose(30, 0.5, 60).to.1, 29.0 / 60.0);
+        // A blend still shows the clip before it, which had not stopped yet.
+        let mut played = Some(Played::since_the_start(RUN.into()));
+        Played::play(&mut played, IDLE.into(), Tick::test(40));
+        let pose = played.expect("a clip").pose(40, 0.5, 60);
+        assert_eq!((pose.to, pose.blend.to_bits()), ((IDLE, 0.0, true), 0));
+        near(pose.from.expect("the run").1, 39.5 / 60.0 - 0.5);
+        let first = Played::since_the_start(IDLE.into()).pose(0, 0.5, 60);
+        assert_eq!(first.to, (IDLE, 0.0, true));
+    }
+
+    #[test]
+    fn a_clip_is_smooth_after_a_year() {
+        let played = Played::since_the_start(IDLE.into());
+        let year = 365 * 24 * 60 * 60 * 60;
+        for tick in 0..240 {
+            let at = played.pose(year + tick, 0.5, 60).to.1;
+            near(at, ((tick as f32 - 0.5) / 60.0).rem_euclid(2.0));
+        }
+    }
+
+    #[test]
+    fn a_clip_played_once_plays_again_when_it_is_restarted() {
+        let hit = RUN.once().blend(Seconds::ZERO);
+        let mut played = None;
+        Played::play(&mut played, hit, Tick::test(0));
+        // Asked for in every tick, it holds its end.
+        for tick in 1..60 {
+            Played::play(&mut played, hit, Tick::test(tick));
+        }
+        assert!(played.expect("a clip").finished(Tick::test(60)));
+        Played::play(&mut played, hit.restart(), Tick::test(60));
+        assert!(!played.expect("a clip").finished(Tick::test(60)));
+        near(at(played, 66).to.1, 0.1);
+        // It starts over on its way as well, and blends out of where it was.
+        Played::play(&mut played, RUN.once().restart(), Tick::test(66));
+        let pose = at(played, 72);
+        near(pose.to.1, 0.1);
+        near(pose.from.expect("the hit before").1, 0.2);
     }
 
     #[test]
