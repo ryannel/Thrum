@@ -41,6 +41,9 @@ struct Frozen;
 struct Fuse {
     ticks: u32,
 }
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[derive(Save)]
+struct Checkpoint(u32);
 mod rules {
     use super::*;
     #[cfg(all(feature = "dev", feature = "ui"))]
@@ -161,6 +164,40 @@ mod rules {
     #[cfg(all(feature = "dev", feature = "ui"))]
     pub(super) fn furnish(mut entities: Entities<'_>) {
         entities.spawn((Frozen, Fuse { ticks: 3 }));
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn seat(mut players: PlayersMut<'_>) {
+        if players.count() == 1 {
+            players.add_bot().expect("free seat");
+        }
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn drive(players: Players<'_>, mut input: BotInputs<'_, Walk>, tick: Tick) {
+        if tick.number() == Tick::test(2).number() {
+            let bot = players.iter().last().expect("the bot");
+            input.set(
+                bot,
+                Walk {
+                    x: Axis::of(num(1.0)),
+                },
+            );
+        }
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn ask(mut offers: Offers<'_, u32>, tick: Tick) {
+        if tick.number() == Tick::test(2).number() {
+            offers.open(Offer::to(Player::FIRST).choices([7, 8]));
+        }
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn bank(mut saving: Saving<'_>, tick: Tick) {
+        if tick.number() == Tick::test(2).number() {
+            saving.request::<Checkpoint>(Slot::AUTO);
+        }
+    }
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    pub(super) fn checkpoint() -> Checkpoint {
+        Checkpoint(1)
     }
 }
 fn base() -> thrum::NewGame {
@@ -416,6 +453,62 @@ fn a_rule_that_changed_nothing_says_what_it_was_given() -> Result {
             .unwrap()
             .contains("Without<Frozen>>)` matched 2 entities")
     );
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn a_trace_names_the_character_and_every_request_a_rule_made() -> Result {
+    fn world() -> Game {
+        base().save(rules::checkpoint).scene(|scene: &mut Scene| {
+            scene.players().spawn(rules::player).control(rules::walk);
+            scene.rules((rules::seat, rules::drive, rules::ask, rules::bank));
+        })
+    }
+    let traced = |tick: u64| -> Result<Vec<Value>> {
+        let mut game = world().test()?;
+        game.start_recording()?;
+        game.step_ticks(tick)?;
+        let text = world().trace_input(game.finish_recording().unwrap(), tick, None, [640, 480])?;
+        let mut report: Value = serde_json::from_str(&text).unwrap();
+        Ok(report["rules"].as_array_mut().unwrap().split_off(0))
+    };
+    let joined = &traced(1)?[1]["changes"];
+    let row = joined
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["kind"] == "player");
+    let row = row.unwrap_or_else(|| panic!("{joined}"));
+    assert!(row["before"].is_null() && row["after"].is_object(), "{row}");
+
+    let rows = traced(2)?;
+    let walk = &rows[0];
+    assert_eq!(walk["changes"], serde_json::json!([]), "{walk}");
+    let given = &walk["characters"][0];
+    assert_eq!(given["seat"], 0, "{walk}");
+    assert_eq!(given["components"], serde_json::json!(["&mut Transform2d"]));
+    let why = walk["why"].as_str().unwrap();
+    assert!(why.contains("the character of seat 0"), "{why}");
+    assert!(why.contains("(`&mut Transform2d`)"), "{why}");
+    assert!(why.contains("(&Walk)`"), "{why}");
+    for (row, kind) in rows[2..].iter().zip(["bot_input", "offer", "save"]) {
+        assert_eq!(row["changes"].as_array().unwrap().len(), 1, "{row}");
+        assert_eq!(row["changes"][0]["kind"], kind, "{row}");
+        assert!(row["why"].is_null(), "{row}");
+    }
+    let offer = &rows[3]["changes"][0];
+    assert!(offer["before"].is_null(), "{offer}");
+    let hand = &offer["after"]["hands"][0];
+    assert_eq!(hand["choices"], serde_json::json!([7, 8]), "{offer}");
+    assert_eq!(rows[4]["changes"][0]["slot"], "auto");
+    // Nothing was asked for in the next tick, so each rule says so.
+    for row in &traced(3)?[1..] {
+        assert_eq!(row["changes"], serde_json::json!([]), "{row}");
+        let why = row["why"].as_str().unwrap();
+        assert!(why.starts_with("The rule ran and wrote no value"), "{why}");
+        assert!(why.contains("it takes `"), "{why}");
+    }
     Ok(())
 }
 

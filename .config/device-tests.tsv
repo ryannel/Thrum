@@ -1433,6 +1433,7 @@ thrum-engine::it	input_trace_rules::the_prefix_and_unrelated_resources_are_never
 thrum-engine::it	input_trace_rules::uninstrumented_prefix_adds_no_allocations_or_profile_work	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::warmed_ticks_have_the_same_cost_with_and_without_dev	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	input_trace_rules::a_rule_that_changed_nothing_says_what_it_was_given	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
+thrum-engine::it	input_trace_rules::a_trace_names_the_character_and_every_request_a_rule_made	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/input_trace_rules.rs
 thrum-engine::it	level_contacts::a_box_keeps_its_tangent_across_uneven_rows_of_a_solid_wall	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
 thrum-engine::it	level_contacts::a_move_can_exclude_its_own_collider	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs
 thrum-engine::it	level_contacts::a_parented_teleport_sweeps_the_composed_path_after_the_cut	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level_contacts.rs

@@ -1,5 +1,6 @@
-//! What a traced rule was given: the entities each query matched and the events waiting for it,
-//! so that a rule that ran and changed nothing says why.
+//! What a traced rule was given: the entities each query matched, the events waiting for it, its
+//! player's character and its other parameters, so that a rule that ran and changed nothing says
+//! why.
 
 use serde_json::{Value, json};
 
@@ -14,6 +15,12 @@ use thrum_core::sim::WorldRead;
 pub(super) struct Inputs {
     queries: Vec<(String, Matches)>,
     events: Vec<(String, String, usize)>,
+    /// What a control rule takes of its character, such as `&mut Transform2d`.
+    character: Option<Vec<String>>,
+    /// Each seat's character before the rule ran.
+    characters: Vec<(usize, crate::Entity)>,
+    /// Every other parameter by name.
+    others: Vec<String>,
 }
 
 impl Inputs {
@@ -41,13 +48,47 @@ impl Inputs {
                         .events
                         .push((short_type(name), short_type(kind), waiting.unwrap_or(0)));
                 }
-                _ => {}
+                Parameter::Character(_, column, write) => {
+                    let form = if *write { "&mut " } else { "&" };
+                    let taken = format!("{form}{}", short_type(column.name));
+                    inputs.character.get_or_insert_default().push(taken);
+                }
+                Parameter::CharacterIdentity(_) => {
+                    inputs.character.get_or_insert_default();
+                }
+                // The events have a row of their own.
+                #[cfg(feature = "multiplayer")]
+                Parameter::ConfirmedOnly("Events") => {}
+                other => {
+                    // Bot controls declare a map and a writer under one name.
+                    let name = short_type(other.name());
+                    if !inputs.others.contains(&name) {
+                        inputs.others.push(name);
+                    }
+                }
             }
+        }
+        if inputs.character.is_some() {
+            let roster = c.state.roster.iter();
+            inputs.characters = roster
+                .filter_map(|entry| Some((entry.player.seat(), entry.character?)))
+                .collect();
         }
         inputs
     }
 
-    pub(super) fn describe(&self, row: &mut Value) {
+    /// `seats` are the players the rule ran for, when it is a control.
+    pub(super) fn describe(&self, row: &mut Value, seats: &[usize]) {
+        if let Some(components) = &self.character {
+            row["characters"] = self
+                .characters
+                .iter()
+                .filter(|(seat, _)| seats.contains(seat))
+                .map(|(seat, entity)| {
+                    json!({"seat": seat, "entity": format!("{:032x}", entity.0), "components": components})
+                })
+                .collect();
+        }
         row["queries"] = self
             .queries
             .iter()
@@ -81,7 +122,7 @@ impl Inputs {
     }
 
     /// One sentence for each input that came up empty, or what the rule was given when none did.
-    pub(super) fn explain(&self) -> String {
+    pub(super) fn explain(&self, seats: &[usize]) -> String {
         let mut empty: Vec<_> = self
             .queries
             .iter()
@@ -97,7 +138,7 @@ impl Inputs {
         if !empty.is_empty() {
             return empty.join(" ");
         }
-        let given: Vec<_> = self
+        let mut given: Vec<_> = self
             .queries
             .iter()
             .map(|(name, matches)| format!("`{name}` matched {}", entities(matches.matched)))
@@ -107,16 +148,26 @@ impl Inputs {
                     .map(|(name, _, waiting)| format!("`{name}` had {waiting} waiting")),
             )
             .collect();
-        if given.is_empty() {
-            "The rule ran and wrote no value that differs. It reads no entities or events, so \
-             look at its resources and controls."
-                .to_owned()
-        } else {
-            format!(
-                "The rule ran and wrote no value that differs: {}.",
-                given.join(" and ")
-            )
+        if let Some(components) = &self.character {
+            let whose: Vec<_> = seats.iter().map(|seat| format!("seat {seat}")).collect();
+            let taken = if components.is_empty() {
+                String::new()
+            } else {
+                format!(" (`{}`)", components.join("`, `"))
+            };
+            given.push(format!(
+                "it was given the character of {}{taken}",
+                whose.join(" and ")
+            ));
         }
+        if !self.others.is_empty() {
+            given.push(format!("it takes `{}`", self.others.join("`, `")));
+        }
+        let mut told = "The rule ran and wrote no value that differs".to_owned();
+        if !given.is_empty() {
+            told = format!("{told}: {}", given.join(", and "));
+        }
+        told + "."
     }
 }
 

@@ -36,6 +36,10 @@ struct Observation {
     reads: BTreeSet<(&'static str, usize)>,
     level: Option<Value>,
     transition: Value,
+    offers: crate::input::offer::Book,
+    roster: crate::player::Roster,
+    controls: crate::input::frame::Maps,
+    saves: usize,
     inputs: matches::Inputs,
 }
 
@@ -155,7 +159,36 @@ impl Observation {
         if self.transition != next {
             changes.push(json!({"kind":"transition","before":self.transition,"after":next}));
         }
+        self.requested(c, &mut changes);
         changes
+    }
+
+    /// What the rule asked of the SDK rather than wrote to a value of the game's own.
+    fn requested(&self, c: &Candidate, changes: &mut Vec<Value>) {
+        changes.extend(c.state.offers.trace_changes(&self.offers));
+        for seat in 0..crate::player::SEAT_COUNT {
+            let (before, after) = (self.roster.occupant(seat), c.state.roster.occupant(seat));
+            if before != after {
+                let [before, after] =
+                    [before, after].map(|entry| entry.map(|entry| crate::Data::dev_read(&entry)));
+                changes.push(json!({"kind":"player","seat":seat,"before":before,"after":after}));
+            }
+        }
+        if self.controls != c.state.input {
+            let (before, after) = (self.controls.trace_fields(), c.state.input.trace_fields());
+            for (key, after) in after.as_object().into_iter().flatten() {
+                // A seat that was just taken has no controls before. Its player row says so.
+                if let Some(before) = before.get(key).filter(|before| *before != after)
+                    && let Some((seat, map)) = key.split_once('/')
+                {
+                    let seat = seat.parse::<usize>().ok();
+                    changes.push(json!({"kind":"bot_input","seat":seat,"map":map,"before":before,"after":after}));
+                }
+            }
+        }
+        for save in &c.save_requests[self.saves..] {
+            changes.push(json!({"kind":"save","type":save.name,"slot":save.slot.name()}));
+        }
     }
 }
 
@@ -218,6 +251,10 @@ impl RuleTrace {
             reads: BTreeSet::new(),
             level: crate::level::edits(sig).then(|| c.state.level.trace_pieces()),
             transition: transition(c),
+            offers: c.state.offers.clone(),
+            roster: c.state.roster.clone(),
+            controls: c.state.input.clone(),
+            saves: c.save_requests.len(),
             inputs: matches::Inputs::count(sig, world, c),
         };
         for param in &sig.0 {
@@ -297,7 +334,7 @@ impl RuleTrace {
         }
         row["reads"] = Value::Array(reads);
         if row["ran"] == true {
-            item.inputs.describe(row);
+            item.inputs.describe(row, &item.seats);
         }
         self.barrier(world, c, bindings);
     }
@@ -308,7 +345,7 @@ impl RuleTrace {
             if row["ran"] == true {
                 let changes = item.changes(&item.fields(world, c, bindings), c);
                 row["why"] = if changes.is_empty() {
-                    item.inputs.explain().into()
+                    item.inputs.explain(&item.seats).into()
                 } else {
                     Value::Null
                 };
