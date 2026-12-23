@@ -52,7 +52,8 @@ alone. Don't repeat a run until it gives the answer you hoped for. Take a longer
 The report also gives each version's build, settings, own median GPU and processor time, draw calls and peak memory, and the
 frames counted and the load. Subtracting the two own medians does not give the gap. Versions that drew a different
 number of frames, or a frame at another pose or size, are refused by name. A program that stops answering ends the
-run with its name instead of a figure.
+run with its name instead of a figure. If it says that a command buffer failed, the GPU dropped its work, probably because
+memory ran short: two river programs hold about 26 GB between them. Run it again when less is running.
 
 The gap is in the whole frame and not in one pass. The GPU runs work side by side where it can, so a pass that nothing waits
 for can grow without the frame taking longer.

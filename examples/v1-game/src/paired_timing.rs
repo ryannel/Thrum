@@ -1,5 +1,5 @@
 //! The proving ground's walks for paired timing: the forest walk, the valley route and the exit
-//! route, each prepared once and then placed frame by frame. `examples/paired_walks.rs` answers
+//! route, each prepared once and then placed frame by frame. `examples/paired_walks` answers
 //! the exchange with them.
 
 use std::{

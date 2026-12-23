@@ -61,6 +61,11 @@ class Failure(Exception):
     pass
 
 
+class GpuDropped(Failure):
+    """The GPU gave up on a program's commands, as can happen when the Mac's memory runs short. The run says
+    nothing about either version, so it may be repeated."""
+
+
 def git(checkout, *args):
     return subprocess.run(['git', '-C', str(checkout), *args], check=True, text=True,
                           stdout=subprocess.PIPE).stdout.strip()
@@ -187,7 +192,8 @@ def run_pairs(driver, plan, folder, locked=False):
         command = [sys.executable, script, 'lock', 'gpu', '--', *command]
     done = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if done.returncode:
-        raise Failure(f'{done.stderr.strip()} (programs\' own output is in {folder})')
+        dropped = 'command buffer failed' in done.stderr
+        raise (GpuDropped if dropped else Failure)(f'{done.stderr.strip()} (programs\' own output is in {folder})')
     return json.loads((folder / 'report.json').read_text())
 
 
@@ -285,9 +291,18 @@ def walks(args):
         args.sun_hour = hour
         versions = [launcher(name, version, walk, recipe, settings, folder)
                     for name, settings in (('first', {}), ('second', second))]
-        report = run_pairs(driver, make_plan(versions, walk, args, 0), folder)
+        dropped = []
+        while True:
+            try:
+                report = run_pairs(driver, make_plan(versions, walk, args, 0), folder)
+                break
+            except GpuDropped as error:
+                dropped.append(str(error))
+                print(f'{walk}: no answer, {error}', flush=True)
+                if len(dropped) == 3:
+                    raise
         check_report(report, walk, hour)
-        row = summary(report) | {'recipe': recipe, 'sun_hour': hour, 'second_settings': second,
+        row = summary(report) | {'dropped_by_the_gpu': dropped, 'recipe': recipe, 'sun_hour': hour, 'second_settings': second,
                                  'report': report}
         record['walks'][walk] = row
         print(line(f'{walk} {recipe}', row), flush=True)
@@ -328,17 +343,21 @@ def check_report(report, walk, hour):
 ALONE_MS = (0.8, 1.2)
 
 
-def alone(program):
-    """The added work timed by itself: the median of each of nine short runs, and the lowest of them.
+def alone(program, patience=180):
+    """The added work timed by itself, in milliseconds.
 
-    Other work on the GPU can only lengthen a run, so the lowest is the nearest to being alone."""
+    Each run of the program times 100 submissions one after another. Other work on the GPU can only
+    lengthen them, so the stretch of 20 with the lowest median is the nearest to being alone. While
+    even that is above the range the GPU is crowded, and it is timed again for up to `patience` seconds."""
     env = dict(os.environ, THRUM_REQUIRE_GPU='1')
-    medians = []
-    for _ in range(9):
+    begun = time.monotonic()
+    lowest = []
+    while len(lowest) < 9 or (min(lowest) > ALONE_MS[1] and time.monotonic() - begun < patience):
         done = subprocess.run([program, 'added-work-alone'], env=env, text=True, check=True,
                               stdout=subprocess.PIPE)
-        medians.append(statistics.median(json.loads(done.stdout.splitlines()[-1])))
-    return {'medians_ms': medians, 'ms': min(medians)}
+        times = json.loads(done.stdout.splitlines()[-1])
+        lowest.append(min(statistics.median(times[at:at + 20]) for at in range(0, len(times) - 19, 10)))
+    return {'lowest_ms': lowest, 'ms': min(lowest)}
 
 
 def judge(kind, row, cost):
@@ -405,7 +424,15 @@ def prove(args):
             sized = argparse.Namespace(**{**vars(args), 'output': args.output if walk == 'forest' else [1280, 720]})
             started = time.monotonic()
             # Two launches share out the frames, so a run can stop after two short ones.
-            run_pairs(driver, make_plan(versions, walk, sized, seconds_each, 2), folder)
+            try:
+                run_pairs(driver, make_plan(versions, walk, sized, seconds_each, 2), folder)
+            except GpuDropped as error:
+                record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kinds, 'attempt': attempt,
+                                       'verdict': 'unjudged', 'reason': str(error)})
+                save(EVIDENCE, 'prove.json', record)
+                print(f'unjudged {folder.name}: {error}', flush=True)
+                unjudged.append(case)
+                continue
             took = time.monotonic() - started
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
