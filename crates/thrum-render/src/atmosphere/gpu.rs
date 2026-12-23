@@ -14,7 +14,7 @@ use crate::{render_config::DEPTH_FORMAT, synthetic::SyntheticView};
 use super::{
     AtmosphereFrame,
     night::{self, NightProfile},
-    reflection::ReflectionPrepared,
+    reflection::{ReflectionFilter, ReflectionPrepared},
     spectrum::EARTH,
     stage::{
         AERIAL_VALID, Chart, Charts, DFG_VALID, DIFFUSE_VALID, GROUND_VALID, REFLECTION_VALID,
@@ -159,6 +159,7 @@ impl AtmospherePrepared {
 
     pub(crate) fn commit_quality(&mut self) {
         self.aerial_quality.commit();
+        self.schedule.filter = ReflectionFilter::from_knob(self.quality()[2].value);
     }
 
     pub(crate) fn pending_chart_update(&self) -> Option<&'static str> {
@@ -403,7 +404,7 @@ impl AtmospherePrepared {
             aerosol.as_ref(),
         );
         let reflection_charts = chart_entries(AtmosphereStage::Reflection(0), &views);
-        let reflection = if let Some(overlay) = &overlay {
+        let mut reflection = if let Some(overlay) = &overlay {
             ReflectionPrepared::prepare(
                 device,
                 &chart_uniform,
@@ -421,6 +422,10 @@ impl AtmospherePrepared {
         } else {
             ReflectionPrepared::new(device, &chart_uniform, &reflection_charts, &sampler)
         };
+        reflection.attach_chain(
+            device,
+            overlay.as_ref().map(|overlay| &overlay.reflection_tags),
+        );
         let schedule = ChartSchedule::default();
         let pending_charts = schedule.plan(frame.into(), 1, false, false, false);
         let mut result = Self {
@@ -488,6 +493,7 @@ impl AtmospherePrepared {
                     invalidation: crate::contribution::QualityInvalidation::None,
                     governor_steps: Some([4, 6, 8]),
                 },
+                ReflectionFilter::knob(),
             ])
             .expect("prepared aerial update intervals"),
             aerial_age: 0,
@@ -871,7 +877,10 @@ impl AtmospherePrepared {
         let (pipeline, group, workgroups) = match stage {
             AtmosphereStage::Dfg | AtmosphereStage::Reflection(_) => {
                 let governed = self.quality()[1].value > 1;
-                return self.reflection.encode(stage, governed, &mut compute);
+                let filter = self.pending_charts[usize::from(overlay_written)].filter();
+                return self
+                    .reflection
+                    .encode(stage, governed, filter, &mut compute);
             }
             AtmosphereStage::Diffuse => (&self.diffuse_pipeline, &self.diffuse_group, [1, 1, 1]),
             AtmosphereStage::OverlayLighting => {

@@ -263,8 +263,14 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         {
             return result;
         }
-        if self.governor.is_some()
-            && let Some(scene) = self.prepared.three_d_mut()
+        // The governor owns the refresh intervals. Other atmosphere controls stand without it.
+        let governed = self.governor.is_some();
+        if let Some(scene) = self.prepared.three_d_mut()
+            && (governed
+                || scene
+                    .atmosphere_quality()
+                    .iter()
+                    .any(|knob| knob.name == name && knob.governor_steps.is_none()))
             && let Some(result) = scene.set_atmosphere_quality(name, value)
         {
             return result;

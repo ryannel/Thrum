@@ -491,6 +491,20 @@ impl AtmospherePrepared {
                 initialized: false,
             },
         )?;
+        let chain = self
+            .reflection
+            .chain_texture()
+            .map(|texture| {
+                graph.resource(
+                    ResourceDescriptor::of_texture(texture),
+                    ResourceScope::Persistent {
+                        owner: REFLECTION_OWNER_BASE + 3,
+                        epoch: self.epoch,
+                        initialized: false,
+                    },
+                )
+            })
+            .transpose()?;
         let dfg = AtmosphereStage::Dfg;
         let accesses = chart_reads(dfg, charts)
             .chain([
@@ -523,11 +537,16 @@ impl AtmospherePrepared {
                                 0..CHART_LIGHTING_BYTES,
                                 AccessKind::UniformRead,
                             ),
-                            Access::new(
-                                tags.clone(),
-                                u64::from(mip * 4)..u64::from(mip * 4 + 4),
-                                AccessKind::StorageWrite,
-                            ),
+                            // A filtered level also reads the tag of level 0's sky.
+                            if mip == 0 {
+                                Access::new(tags.clone(), 0..4, AccessKind::StorageWrite)
+                            } else {
+                                Access::new(
+                                    tags.clone(),
+                                    0..u64::from(mip * 4 + 4),
+                                    AccessKind::StorageReadWrite,
+                                )
+                            },
                         ]
                     }),
             )
@@ -536,6 +555,18 @@ impl AtmospherePrepared {
                 u64::from(mip * 6)..u64::from((mip + 1) * 6),
                 AccessKind::StorageWrite,
             )])
+            // Level 0's pass also builds the chain the other levels read.
+            .chain(chain.iter().map(|chain| {
+                Access::new(
+                    chain.clone(),
+                    0..u64::from(MIP_COUNT * 6),
+                    if mip == 0 {
+                        AccessKind::StorageWrite
+                    } else {
+                        AccessKind::SampledRead
+                    },
+                )
+            }))
             .collect();
             self.declare_stage(graph, keys, stage, accesses);
         }

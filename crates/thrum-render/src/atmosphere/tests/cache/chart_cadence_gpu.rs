@@ -1,5 +1,6 @@
 use super::*;
 
+mod filter;
 mod haze;
 mod mixed_overlay;
 use thrum_test_support::readback::{Mip, Readback};

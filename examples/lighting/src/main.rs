@@ -3,6 +3,8 @@
 #[cfg(target_os = "macos")]
 mod bloom_inspect;
 #[cfg(target_os = "macos")]
+mod gloss_inspect;
+#[cfg(target_os = "macos")]
 mod inspection;
 
 #[cfg_attr(
@@ -37,6 +39,14 @@ fn main() {
     if let Some(path) = std::env::var_os("THRUM_LIGHTING_INSPECT") {
         if let Err(error) = inspection::run(std::path::Path::new(&path)) {
             eprintln!("lighting inspection: {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_GLOSS_INSPECT") {
+        if let Err(error) = gloss_inspect::run(std::path::Path::new(&path)) {
+            eprintln!("gloss inspection: {error}");
             std::process::exit(1);
         }
         return;
@@ -124,6 +134,10 @@ fn main() {
         let journey = thrum_app::sky::browser_query_param("journey");
         #[cfg(not(target_arch = "wasm32"))]
         let journey = std::env::var("THRUM_LIGHTING_JOURNEY").ok();
+        if matches!(journey.as_deref(), Some("gloss" | "gloss-cloud")) {
+            return lighting_scene::gloss::build(journey.as_deref() == Some("gloss-cloud"))
+                .map_err(thrum_app::sky::SkyBuildError::Scene);
+        }
         lighting_scene::build_journey(
             lighting_scene::SceneOptions {
                 indirect: mode,

@@ -1,7 +1,7 @@
 //! Exercise the production prefilter and DFG, with a separate incident-direction
 //! quadrature as the BRDF oracle. No production COPY_SRC usage is needed.
 
-use super::{CUBE_SIZE, DFG_SIZE, MIP_COUNT, ReflectionPrepared};
+use super::{CUBE_SIZE, DFG_SIZE, MIP_COUNT, ReflectionFilter, ReflectionPrepared};
 use crate::pass_key::AtmosphereStage;
 use std::f64::consts::PI;
 use wgpu::util::DeviceExt;
@@ -463,12 +463,14 @@ fn check_analytic_cube(
     sky: &wgpu::Texture,
     prepared: &ReflectionPrepared,
     governed: bool,
+    filter: ReflectionFilter,
 ) {
     // Unit radiance stays in [1,2]: two fp16 roundings contribute at most
     // 1/1024. The separate approximation allowance covers the 128-point
     // filter and finite chart/cube resolution, not oracle uncertainty.
     const HALF_ALLOWANCE: f64 = 1.0 / 1024.0;
     const FILTER_ALLOWANCE: f64 = 0.019;
+    let mut worst = [0.0_f64; 2];
     let groups = probe_groups();
     let queries: Vec<_> = (0..MIP_COUNT)
         .flat_map(|mip| {
@@ -494,7 +496,7 @@ fn check_analytic_cube(
         for stage in (0..MIP_COUNT).map(AtmosphereStage::Reflection) {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(stage, governed, &mut pass)
+                .encode(stage, governed, filter, &mut pass)
                 .expect("analytic cube stage");
         }
         queue.submit([encoder.finish()]);
@@ -517,6 +519,8 @@ fn check_analytic_cube(
                         if mip == 0 || (mip == MIP_COUNT - 1 && group_index < 6) {
                             let scale = if mip == 0 { 0.5 } else { 1.0 / 3.0 };
                             let expected = 1.5 + scale * f64::from(*component) / length;
+                            worst[usize::from(mip > 0)] =
+                                worst[usize::from(mip > 0)].max((actual - expected).abs());
                             assert!(
                                 (actual - expected).abs() < HALF_ALLOWANCE + FILTER_ALLOWANCE,
                                 "analytic cube az={azimuth} mip={mip} dir={direction:?} channel={channel}: {actual} != {expected}"
@@ -536,6 +540,7 @@ fn check_analytic_cube(
             }
         }
     }
+    println!("closed form governed={governed} {filter:?}: levels 0 and 6 differ by {worst:?}");
 }
 
 // Gauss-Legendre integration over incident NoL and azimuth. Reflection symmetry
@@ -809,7 +814,7 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
         let sky_view = sky.create_view(&wgpu::TextureViewDescriptor::default());
         // Reflection samples only the sky view.
         let views = crate::atmosphere::stage::Charts::from_fn(|_| sky_view.clone());
-        let prepared = ReflectionPrepared::new(
+        let mut prepared = ReflectionPrepared::new(
             capabilities.site(),
             &uniform,
             &crate::atmosphere::gpu::chart_entries(AtmosphereStage::Reflection(0), &views),
@@ -817,6 +822,7 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
         );
         #[cfg(native_pinned_metal)]
         assert_stage_harvest(harvest.path());
+        prepared.attach_chain(capabilities.site(), None);
         assert_eq!(prepared.cube.width(), CUBE_SIZE);
         assert_eq!(prepared.cube.depth_or_array_layers(), 6);
         assert_eq!(prepared.cube.mip_level_count(), MIP_COUNT);
@@ -825,13 +831,23 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
         {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
             prepared
-                .encode(AtmosphereStage::Dfg, false, &mut pass)
+                .encode(
+                    AtmosphereStage::Dfg,
+                    false,
+                    ReflectionFilter::Full,
+                    &mut pass,
+                )
                 .expect("prepared DFG stage");
         }
         queue.submit([encoder.finish()]);
         let reader = reader(&device);
         check_dfg(&read_texture(&device, &queue, &reader, &prepared.dfg, 0));
-        for governed in [false, true] {
+        for (governed, filter) in [
+            (false, ReflectionFilter::Full),
+            (true, ReflectionFilter::Full),
+            (false, ReflectionFilter::Chain),
+            (true, ReflectionFilter::Chain),
+        ] {
             queue.write_buffer(&uniform, 0, frame.map(f32::to_le_bytes).as_flattened());
             queue.write_texture(
                 sky.as_image_copy(),
@@ -848,7 +864,7 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
             for stage in (0..MIP_COUNT).map(AtmosphereStage::Reflection) {
                 let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
                 prepared
-                    .encode(stage, governed, &mut pass)
+                    .encode(stage, governed, filter, &mut pass)
                     .expect("prepared reflection stage");
             }
             queue.submit([encoder.finish()]);
@@ -860,13 +876,13 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
                     for (actual, expected) in texel[..3].iter().zip([1024.0, 512.0, 256.0]) {
                         assert!(
                             (actual - expected).abs() <= expected / 1024.0,
-                            "constant RGB governed={governed} mip={mip}, texel={index}: {texel:?}"
+                            "constant RGB governed={governed} {filter:?} mip={mip}, texel={index}: {texel:?}"
                         );
                     }
                 }
             }
             check_consumer(&device, &queue, &uniform, &prepared);
-            check_analytic_cube(&device, &queue, &uniform, &sky, &prepared, governed);
+            check_analytic_cube(&device, &queue, &uniform, &sky, &prepared, governed, filter);
         }
     });
 }

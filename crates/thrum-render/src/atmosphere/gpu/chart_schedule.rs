@@ -2,10 +2,11 @@
 
 use crate::pass_key::{AtmosphereStage, REFLECTION_MIPS};
 
-use super::AtmosphereFrame;
+use super::{AtmosphereFrame, ReflectionFilter};
 
 pub(super) const STAGES: usize = 2 + REFLECTION_MIPS as usize;
 const ALL: u16 = (1 << STAGES) - 1;
+const REFLECTION: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Inputs {
@@ -134,6 +135,14 @@ struct Source {
     inputs: Inputs,
     submission: u64,
     overlay_revision: u64,
+    filter: ReflectionFilter,
+}
+
+impl Source {
+    /// Levels past the first are filtered from level 0's stored sky, not from the charts.
+    fn chained(self, index: usize) -> bool {
+        self.filter == ReflectionFilter::Chain && index > REFLECTION
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -151,6 +160,8 @@ pub(super) struct ChartSchedule {
     refresh: Option<Refresh>,
     cadence: u32,
     tuning: Tuning,
+    /// The filter the next submission uses for reflection levels 1 to 6.
+    pub(super) filter: ReflectionFilter,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -161,6 +172,7 @@ pub(super) enum WholeUpdate {
     SunJump,
     Recovery,
     Motion,
+    FilterChange,
 }
 
 impl WholeUpdate {
@@ -172,6 +184,7 @@ impl WholeUpdate {
             Self::SunJump => "Sun jump",
             Self::Recovery => "recovery",
             Self::Motion => "motion cut",
+            Self::FilterChange => "reflection filter change",
         }
     }
 }
@@ -191,6 +204,10 @@ pub(super) struct ChartSubmission {
 impl ChartSubmission {
     pub(super) fn is_live_snapshot(&self) -> bool {
         self.written.submission == self.live.submission
+    }
+
+    pub(super) fn filter(&self) -> ReflectionFilter {
+        self.live.filter
     }
 
     pub(super) fn writes(&self, stage: AtmosphereStage) -> Option<bool> {
@@ -215,6 +232,13 @@ impl ChartSchedule {
         })
     }
 
+    /// The sky level 0 holds once the stages in `writes` have run.
+    fn chain_sky(&self, writes: u16, written: Source) -> Source {
+        self.sources[REFLECTION]
+            .filter(|_| writes & (1 << REFLECTION) == 0)
+            .unwrap_or(written)
+    }
+
     pub(super) fn plan(
         &self,
         inputs: Inputs,
@@ -228,6 +252,7 @@ impl ChartSchedule {
             submission: self.last.map_or(0, |last| last.submission + 1),
             overlay_revision: self.last.map_or(0, |last| last.overlay_revision)
                 + u64::from(overlay_written),
+            filter: self.filter,
         };
         let overlay_light = cadence > 1 && overlay_present;
         let dirty = (0..STAGES).any(|index| self.due(index, live, live, overlay_light));
@@ -251,6 +276,7 @@ impl ChartSchedule {
         let whole_update = match self.last {
             None => Some(WholeUpdate::Initialization),
             Some(last) if !inputs.same_air(last.inputs) => Some(WholeUpdate::AirChange),
+            Some(last) if last.filter != self.filter => Some(WholeUpdate::FilterChange),
             Some(_) if cadence > 1 && camera_cut => Some(WholeUpdate::CameraCut),
             Some(last) if cadence > 1 && inputs.jumped(last.inputs) => Some(WholeUpdate::SunJump),
             Some(_) if stale_entry_light => Some(WholeUpdate::Recovery),
@@ -309,7 +335,13 @@ impl ChartSchedule {
             refresh.cursor += 1;
             let end = (refresh.cursor * count).div_ceil(refresh.spread);
             for index in first as usize..end as usize {
-                if self.due(index, refresh.snapshot, live, overlay_light) {
+                let due = if live.chained(index) {
+                    let sky = self.chain_sky(writes, written);
+                    self.due(index, sky, sky, overlay_light)
+                } else {
+                    self.due(index, refresh.snapshot, live, overlay_light)
+                };
+                if due {
                     writes |= 1 << index;
                 }
             }
@@ -338,9 +370,14 @@ impl ChartSchedule {
         self.last = Some(submission.live);
         self.refresh = submission.next_refresh;
         self.cadence = submission.cadence;
+        let sky = self.chain_sky(submission.writes, submission.written);
         for (index, source) in self.sources.iter_mut().enumerate() {
             if submission.writes & (1 << index) != 0 {
-                *source = Some(submission.written);
+                *source = Some(if submission.live.chained(index) {
+                    sky
+                } else {
+                    submission.written
+                });
             }
         }
     }

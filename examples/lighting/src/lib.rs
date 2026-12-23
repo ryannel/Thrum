@@ -9,6 +9,7 @@
 //! block moves along it.
 
 mod cargo;
+pub mod gloss;
 mod mover;
 mod storeroom;
 

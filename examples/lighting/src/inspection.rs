@@ -26,7 +26,7 @@ const EXTENT: [u32; 2] = [1920, 1080];
 const WAIT: Duration = Duration::from_secs(15);
 /// Frames each fixed shot runs after its cut so probes, occlusion and bounce settle.
 const SETTLE: usize = 64;
-type Scene = Offscreen<SkyGame>;
+pub(super) type Scene = Offscreen<SkyGame>;
 
 /// Named WP2.4 views: eye, yaw right of north, pitch down.
 /// Room: x in [-4, 4], z in [-15, -9], roof at y = 3.0 extending over porch to z = -6.8.
@@ -109,7 +109,7 @@ pub(super) fn run(output: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn wait(device: &wgpu::Device) -> Result<(), String> {
+pub(super) fn wait(device: &wgpu::Device) -> Result<(), String> {
     device
         .poll(wgpu::PollType::Wait {
             submission_index: None,
@@ -119,7 +119,7 @@ fn wait(device: &wgpu::Device) -> Result<(), String> {
     Ok(())
 }
 
-fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, String> {
+pub(super) fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, String> {
     wait(device)?;
     let deadline = Instant::now() + WAIT;
     loop {
@@ -134,7 +134,7 @@ fn frame(scene: &mut Scene, device: &wgpu::Device) -> Result<SubmittedImage, Str
     }
 }
 
-fn submitted(
+pub(super) fn submitted(
     time: &mut Duration,
     scene: &mut Scene,
     device: &wgpu::Device,
@@ -415,7 +415,7 @@ fn realtime_rest(
     Ok(())
 }
 
-fn ledger(output: &Path) -> std::io::Result<BufWriter<File>> {
+pub(super) fn ledger(output: &Path) -> std::io::Result<BufWriter<File>> {
     let mut out = BufWriter::new(File::create(output.join("frames.csv"))?);
     writeln!(
         out,
@@ -424,7 +424,7 @@ fn ledger(output: &Path) -> std::io::Result<BufWriter<File>> {
     Ok(out)
 }
 
-fn save(
+pub(super) fn save(
     image: &SubmittedImage,
     output: &Path,
     name: &str,
