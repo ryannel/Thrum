@@ -213,7 +213,7 @@ fn only_old_or_new(live: &mut Host, stats: &Stats, generation: u64, old: &[u8], 
 }
 
 #[test]
-fn a_recreated_store_with_the_same_generation_replaces_its_rows() {
+fn live_reservation_fits_the_edited_rows_of_a_recreated_store_with_the_same_generation() {
     let Some(gpu) = thrum_test_support::gpu("row store epoch", Some(wgpu::Backend::Metal)) else {
         return;
     };
@@ -244,6 +244,13 @@ fn a_recreated_store_with_the_same_generation_replaces_its_rows() {
         )
         .await;
         let old = settle(&mut live, &stats, first.generation);
+        // The game declared no capacity, so the arena follows its three small rows.
+        let updates = live.cooked_rows().expect("rows").updates();
+        let reserved = updates.report().reserved_bytes;
+        assert!(
+            reserved > 0 && reserved < 64 << 20,
+            "three small rows reserved {reserved} bytes"
+        );
         demo::write_grid_gltf(&cook.source.join("meshes"), "terrain", 64, 1.2).expect("edit");
         // Resident GPU resources and immutable mappings survive unlinking the old store.
         std::fs::remove_dir_all(&cook.store).expect("replace owned fixture store");
@@ -282,6 +289,7 @@ fn a_recreated_store_with_the_same_generation_replaces_its_rows() {
             }
             assert!(Instant::now() < deadline, "new store epoch never switched");
         }
+        assert_eq!(updates.report().reserved_bytes, reserved);
     });
 }
 
@@ -749,15 +757,8 @@ fn conversion_preserves_product_geometry_and_named_admission() {
 // Each culling mode, with and without a texture placement on the edited mesh, is one test, so
 // the runner spreads them over the cores.
 #[test]
-fn live_reservation_fits_an_edit_equal_to_a_fresh_game_direct_without_placement() {
-    // The game declares no capacity. The edits are drawn by the comparison with a fresh game.
-    let Some(reserved) = edited_rows_equal_fresh_game(CullMode::Direct, false) else {
-        return;
-    };
-    assert!(
-        reserved > 0 && reserved < 64 << 20,
-        "a handful of small rows reserved {reserved} bytes"
-    );
+fn edited_rows_equal_fresh_game_direct_without_placement() {
+    edited_rows_equal_fresh_game(CullMode::Direct, false);
 }
 
 #[test]
@@ -785,12 +786,13 @@ fn edited_rows_equal_fresh_game_occlusion_with_placement() {
     edited_rows_equal_fresh_game(CullMode::Occlusion, true);
 }
 
-/// Returns the bytes the edited scene reports reserving, or None without a GPU.
-fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) -> Option<u64> {
+fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) {
     let _turn = CASES
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let gate = thrum_test_support::gpu("cooked rows", Some(wgpu::Backend::Metal))?;
+    let Some(gate) = thrum_test_support::gpu("cooked rows", Some(wgpu::Backend::Metal)) else {
+        return;
+    };
     pollster::block_on(async {
         let (device, queue) = gate.device(
             thrum_test_support::Profile::Portable,
@@ -906,8 +908,7 @@ fn edited_rows_equal_fresh_game(mode: CullMode, coupled: bool) -> Option<u64> {
             );
             old = new;
         }
-        Some(updates.report().reserved_bytes)
-    })
+    });
 }
 
 /// A cooked photometric environment and the revision it is published under.

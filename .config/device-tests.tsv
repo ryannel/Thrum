@@ -3208,7 +3208,7 @@ v1-game::it	cooked_material_gpu::a_skipped_frame_never_promotes_a_ready_material
 v1-game::it	cooked_material_gpu::material_hooks_reload_visibly_and_invalid_hooks_keep_the_last_pixels	device	workspace	examples/v1-game/tests/cooked_material_gpu.rs
 v1-game::it	cooked_material_gpu::the_identity_hook_draws_the_built_in_material	device	workspace	examples/v1-game/tests/cooked_material_gpu.rs
 v1-game::it	cooked_rows_gpu::a_device_candidate_prepared_before_a_row_commit_is_refused_without_changing_the_host	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
-v1-game::it	cooked_rows_gpu::a_recreated_store_with_the_same_generation_replaces_its_rows	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
+v1-game::it	cooked_rows_gpu::live_reservation_fits_the_edited_rows_of_a_recreated_store_with_the_same_generation	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::authored_base_colour::failed_restore_fill_releases_both_sources	device	workspace	examples/v1-game/tests/cooked_rows_gpu/authored_base_colour.rs
 v1-game::it	cooked_rows_gpu::authored_base_colour::fetched_products_use_the_same_bucket_reader	device	workspace	examples/v1-game/tests/cooked_rows_gpu/authored_base_colour.rs
 v1-game::it	cooked_rows_gpu::authored_base_colour::refused_restore_admission_releases_both_sources	device	workspace	examples/v1-game/tests/cooked_rows_gpu/authored_base_colour.rs
@@ -3216,7 +3216,7 @@ v1-game::it	cooked_rows_gpu::authored_base_colour::same_device_ray_retry_keeps_s
 v1-game::it	cooked_rows_gpu::authored_base_colour::switch_refusal_and_device_replacement	device	workspace	examples/v1-game/tests/cooked_rows_gpu/authored_base_colour.rs
 v1-game::it	cooked_rows_gpu::conversion_preserves_product_geometry_and_named_admission	cpu	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_direct_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
-v1-game::it	cooked_rows_gpu::live_reservation_fits_an_edit_equal_to_a_fresh_game_direct_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
+v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_direct_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_frustum_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_frustum_without_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
 v1-game::it	cooked_rows_gpu::edited_rows_equal_fresh_game_occlusion_with_placement	device	workspace	examples/v1-game/tests/cooked_rows_gpu.rs
