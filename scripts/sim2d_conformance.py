@@ -383,7 +383,7 @@ def record_trace(trace_name, destination):
 def allocation_counts():
     """Count optimized warmed calls; no count is a pass/fail threshold."""
     args = ["rustup", "run", "stable", "cargo", "test", "--locked", "--offline", "--release",
-            "-p", "thrum-sim2d", "--test", "allocations", "--", "--nocapture"]
+            "-p", "thrum-sim2d", "--test", "it", "allocations::", "--", "--nocapture"]
     output = command(args)
     counts = {name: int(count) for name, count in re.findall(r"^(.+): (\d+) allocations per warmed call$", output, re.MULTILINE)}
     assert set(counts) == {"build", "circle", "box", "capsule", "wide circle", "nearest-k"}, "missing allocation observation"

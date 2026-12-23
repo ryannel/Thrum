@@ -1,6 +1,6 @@
 //! Metal proofs of the authored outlet's submitted joins and post foam.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 #[cfg(target_os = "macos")]
 use water_scene::{channel, island::Wind};
 
@@ -98,7 +98,7 @@ fn post_foams_downstream_and_a_float_reaches_the_sea() {
         "post_foams_downstream_and_a_float_reaches_the_sea",
         Some(wgpu::Backend::Metal),
     ) else { return };
-    support::island::with_cooked_island("post_foams_downstream_and_a_float_reaches_the_sea", || {
+    support::island::with_cooked_island("channel_gpu::post_foams_downstream_and_a_float_reaches_the_sea", || {
         check_post_and_float(&gpu);
     });
 }

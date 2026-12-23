@@ -17,8 +17,7 @@ thrum-sea-model = { path = "../thrum-sea-model" }
 [lints]
 workspace = true
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"

@@ -1,9 +1,9 @@
 //! Metal guard for WP8.2: radiance at a hit traces against the scene's structure
 //! and hit table, returning the lit colour from the scene's lent environment products.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod support;
+use crate::support;
 
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {

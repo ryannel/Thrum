@@ -1,6 +1,6 @@
 //! Interface focus proof on the smallest usable tree.
 
-mod input_support;
+use crate::input_support;
 
 use std::collections::{BTreeSet, VecDeque};
 use std::time::Duration;

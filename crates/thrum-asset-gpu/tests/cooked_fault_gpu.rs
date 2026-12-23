@@ -1,8 +1,6 @@
 //! Real staging failure, whole-publication refusal, and recovery with bounded slots.
 
-#![cfg(feature = "fault-probe")]
-
-mod static_scene;
+use crate::static_scene;
 
 use static_scene::{Source, World};
 use std::time::Duration;

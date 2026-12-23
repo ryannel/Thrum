@@ -24,7 +24,7 @@ mod river_inspection;
 #[cfg(target_os = "macos")]
 mod river_wp7_capture;
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 #[cfg(target_os = "macos")]
 mod surf_cost;
 #[cfg(target_os = "macos")]
@@ -36,7 +36,7 @@ use proof::{surveyed_flow, walk};
 #[cfg(target_os = "macos")]
 mod temporal_cost;
 #[cfg(target_os = "macos")]
-mod valley_cost;
+use crate::valley_cost;
 #[cfg(target_os = "macos")]
 use serde_json::json;
 #[cfg(target_os = "macos")]

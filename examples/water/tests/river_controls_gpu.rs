@@ -4,7 +4,7 @@
 //! (`river::build_controls_world`): no cook, scenery, floats, caustics or underwater view, so a
 //! cold Metal shader cache compiles 40 pipelines rather than the full selection's 62.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[test]
 fn river_parameter_file_and_typed_controls_round_trip() {

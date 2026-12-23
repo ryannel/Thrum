@@ -1,6 +1,6 @@
 //! Metal samples of both rain bands at exact texel centres.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn periodic_fields_match_committed_rate_history() {
@@ -293,7 +293,7 @@ fn rain_dispatches_in_the_yard_and_expires_on_the_same_surface() {
     use thrum_render::{contribution::QualityInvalidation, runtime::FrameWorld};
     use water_scene::island::{self, Wind};
     let Some(gpu) = thrum_test_support::gpu("rain surface", Some(wgpu::Backend::Metal)) else { return; };
-    support::island::with_cooked_island("rain_dispatches_in_the_yard_and_expires_on_the_same_surface", || {
+    support::island::with_cooked_island("rain_bands_gpu::rain_dispatches_in_the_yard_and_expires_on_the_same_surface", || {
         let (game, report, _, _) = island::build_rain_yard(Wind::Calm, true).unwrap();
         let mut fixture = support::Fixture::from_game(&gpu, [160, 90], game, report);
         fixture.parameters(r#"{"rain.rate":0,"camera.island":6}"#);
@@ -426,7 +426,7 @@ thrum_test_support::macos_gpu_test! {
 fn query_is_identical_at_both_rain_cadences() {
     use water_scene::island::{self, Wind};
     let Some(gpu) = thrum_test_support::gpu("rain query cadence", Some(wgpu::Backend::Metal)) else { return; };
-    support::island::with_cooked_island("query_is_identical_at_both_rain_cadences", || {
+    support::island::with_cooked_island("rain_bands_gpu::query_is_identical_at_both_rain_cadences", || {
         let sample = |cadence| {
             let (game, report, _, replies) = island::build_rain_yard(Wind::Calm, true).expect("rain yard");
             let mut fixture = support::Fixture::from_game(&gpu, [112, 64], game, report);

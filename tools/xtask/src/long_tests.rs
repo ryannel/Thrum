@@ -16,7 +16,7 @@ use crate::{
 
 const LIST: &str = ".config/long-tests.txt";
 
-/// One test binary of the list: `<package> <test binary> release|debug`.
+/// One test binary of the list, or one module of it: `<package> <test binary>[::<module>] release|debug`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LongTestBinary {
     package: String,
@@ -35,13 +35,28 @@ impl LongTestBinary {
         format!("long:{}:{}:{build}", self.package, self.binary)
     }
 
+    /// The test binary, and the module of it this line runs. No module means the whole binary.
+    fn target(&self) -> (&str, Option<&str>) {
+        self.binary
+            .split_once("::")
+            .map_or((&self.binary, None), |(binary, module)| {
+                (binary, Some(module))
+            })
+    }
+
+    /// What follows `--`: the ignored tests of the binary, or of its one module.
+    fn case_args(&self) -> Vec<String> {
+        let module = self.target().1.map(|module| format!("{module}::"));
+        ["--ignored".to_owned()].into_iter().chain(module).collect()
+    }
+
     fn command(&self) -> Command {
         let mut command = crate::cargo_command();
         command.args(["test", "--locked", "--offline"]);
         if self.release {
             command.arg("--release");
         }
-        command.args(["-p", &self.package, "--test", &self.binary]);
+        command.args(["-p", &self.package, "--test", self.target().0]);
         PoolWidth::Machine.apply(&mut command);
         command
             .env_remove("THRUM_FORBID_GPU")
@@ -154,7 +169,7 @@ impl MainTierList {
                 }
                 _ => {
                     return Err(format!(
-                        "{LIST}:{}: expected `<package> <test binary> release|debug` or \
+                        "{LIST}:{}: expected `<package> <test binary>[::<module>] release|debug` or \
                          `<package> features=<feature>[,...] [cpu-later] [<test binary>...]`",
                         index + 1
                     ));
@@ -207,7 +222,7 @@ pub(crate) fn run(root: &Path, only: &[String]) -> Result<Judged, Box<dyn Error>
             };
             Some(slot)
         };
-        let status = entry.command().args(["--", "--ignored"]).status()?;
+        let status = entry.command().arg("--").args(entry.case_args()).status()?;
         drop(slot);
         if !status.success() {
             failed.push(entry.label());
@@ -374,14 +389,18 @@ mod tests {
     use super::*;
     use crate::load_verdict::fixture::{Ended, junit};
 
-    const TEXT: &str = "# words\nsea it release # why\nmodel blend debug\n\n\
+    const TEXT: &str = "# words\nsea it release # why\nmodel it::blend debug\n\n\
                         render features=counters cpu-later\ngame features=draw,render/x lib rays\n";
 
     #[test]
     fn the_list_names_long_binaries_and_feature_lines() {
         let mut list = MainTierList::parse(TEXT).unwrap();
         assert_eq!(list.long[0].variant(), "long:sea:it:release");
-        assert_eq!(list.long[1].label(), "model blend");
+        assert_eq!(list.long[0].case_args(), ["--ignored"]);
+        assert_eq!(list.long[1].label(), "model it::blend");
+        assert_eq!(list.long[1].variant(), "long:model:it::blend:debug");
+        assert_eq!(list.long[1].target(), ("it", Some("blend")));
+        assert_eq!(list.long[1].case_args(), ["--ignored", "blend::"]);
         assert!(!list.long[1].release);
         assert_eq!(list.features[0].variant(), "feature:render:counters");
         assert!(list.features[0].cpu_later && !list.features[1].cpu_later);
@@ -400,7 +419,10 @@ mod tests {
         ] {
             assert_eq!(list.features[1].covers(&target(kind, name)), covered);
         }
-        list.narrow(&["model blend".into(), "feature:game:draw,render/x".into()]);
+        list.narrow(&[
+            "model it::blend".into(),
+            "feature:game:draw,render/x".into(),
+        ]);
         assert_eq!((list.long.len(), list.features.len()), (1, 1));
         assert!(MainTierList::parse("sea it\n").is_err());
     }

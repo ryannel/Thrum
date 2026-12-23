@@ -2,25 +2,30 @@
 # and the packages whose tests sit behind a Cargo feature. `./dev check-docs` fails when a long test
 # or a feature's test is in no line here, so none can go unrun, and its message gives the line to add.
 #
-# A long test is `#[ignore = "long: <the fault only this length shows>"]`, in a binary listed as
+# A long test is `#[ignore = "long: <the fault only this length shows>"]`, in a binary or a module of
+# one listed as
 #
-#   <package> <test binary> release|debug
+#   <package> <test binary>[::<module>] release|debug
+#
+# A module is one `mod` of the binary's root file. Each line is one process, which holds the GPU for its
+# own run, so modules that would hold it too long together have a line each.
 #
 # `release` keeps overflow checks on; `debug` is for a test that fails without debug assertions.
-# Every ignored test of a listed binary is a long test.
+# Every ignored test a line reaches is a long test.
 #
 # The three CPU gale speeds (rest, 5 m/s and 15 m/s) can show accumulated energy drift, loss
 # of immersion or late capsize after the short hydrostatic and running Metal fleet checks end.
 thrum-cli it release # rules_refusal builds the isolated rules crate and game probe
-water-scene floating_gpu release
-water-scene current_ladder_gpu release # measures five seconds of carriage and cumulative blend diffusion
-water-scene river_gpu release # the two full-trade tidal series retain every submitted frame for seven seconds to catch transient depth misses outside the compact window ./dev check uses
-water-scene foam_scene_gpu release # ten_minutes_moored_on_the_sea_and_the_lake: whitewater that grows from nothing in a calm, on the sea or the lake, only after tens of seconds to ten minutes of a moored craft
-water-scene it release # held_frames_gpu::gale_* catches rare differing pixels within and across independent held Gale scenes; wake_scene_gpu::moored_craft_keeps_*: a moored craft whose draft drifts, or whose start-up wave persists, only after 12 to 30 s of its own wake, with every body reaction or one level admitted. wake_scene_gpu::float_twenty_metres_off_track_*: a float 20 m off a passing craft's track that does not heave with its wake through the public query, or keeps heaving 20 s after the craft stops; the island lake wake test still holds query answers to the GPU wake in ./dev check
-v1-game exit_scene release
-v1-game field_occlusion_gpu release # the mixed-mesh field, cut into ten cases of up to 200 ticks that each fit one GPU hold: a Frustum or Occlusion frame that differs from Direct, or Occlusion drawing more than Frustum, only on the dense mixed-mesh field along ticks 1 to 1,930, through three snap turns and the first cut
-v1-game simulation release # parallel_movers_match_the_straight_corrected_run_after_churn_and_refusal: faults at 100,000 entities across four mover chunks and widely separated reused slots can escape the two-chunk fast rollback and publication checks
-thrum-water-model shore_blend release
+water-scene it::floating_gpu release
+water-scene it::current_ladder_gpu release # measures five seconds of carriage and cumulative blend diffusion
+water-scene it::river_gpu release # the two full-trade tidal series retain every submitted frame for seven seconds to catch transient depth misses outside the compact window ./dev check uses
+water-scene it::foam_scene_gpu release # ten_minutes_moored_on_the_sea_and_the_lake: whitewater that grows from nothing in a calm, on the sea or the lake, only after tens of seconds to ten minutes of a moored craft
+water-scene it::held_frames_gpu release # gale_* catches rare differing pixels within and across independent held Gale scenes
+water-scene it::wake_scene_gpu release # moored_craft_keeps_*: a moored craft whose draft drifts, or whose start-up wave persists, only after 12 to 30 s of its own wake, with every body reaction or one level admitted. float_twenty_metres_off_track_*: a float 20 m off a passing craft's track that does not heave with its wake through the public query, or keeps heaving 20 s after the craft stops; the island lake wake test still holds query answers to the GPU wake in ./dev check
+v1-game it::exit_scene release
+v1-game it::field_occlusion_gpu release # the mixed-mesh field, cut into ten cases of up to 200 ticks that each fit one GPU hold: a Frustum or Occlusion frame that differs from Direct, or Occlusion drawing more than Frustum, only on the dense mixed-mesh field along ticks 1 to 1,930, through three snap turns and the first cut
+v1-game it::simulation release # parallel_movers_match_the_straight_corrected_run_after_churn_and_refusal: faults at 100,000 entities across four mover chunks and widely separated reused slots can escape the two-chunk fast rollback and publication checks
+thrum-water-model it::shore_blend release
 # ambient_gpu native early time: a displacement or slope error confined to one texel of a
 # production long-wave cache level can escape sampled checks.
 thrum-sea it release # forward_cache_gpu portable light and high wind: base-texel addressing, edge-block averaging and high/low carry faults in production-size filtered fields through the last mip, early and a day in
@@ -39,15 +44,7 @@ helm-course it release # sweep_scale::two_thousand_one_hundred_*: a 2,100-trial 
 # line.
 #
 thrum-render features=creation-counters cpu-later
-thrum-asset-gpu features=draw-probe error_types it lib
-# draw-probe already enables the renderer's creation counters. Name the dependency feature explicitly
-# for the view-volume witnesses' manifest gates.
-v1-game features=draw-probe,creation-counters,thrum-render/creation-counters lib ray_tracing_gpu cooked_assets_gpu view_volume_shadow_gpu view_volume_sky_gpu view_volume_history_gpu view_volume_medium_gpu ground_band_receivers_gpu view_volume_handover_gpu clouds_knobs_gpu clouds_ground_selection_gpu
-thrum-asset-gpu features=fault-probe cooked_fault_gpu
-# The ten metal:: cases run side by side in one process; only the two that read GPU time hold
-# timestamp query sets, so they stay inside Metal's 32 per process.
-v1-game features=draw-probe mesh_stage_gpu
-# Compares the named capabilities using the creation ledger.
-thrum-clouds features=thrum-render/creation-counters capabilities_gpu
+thrum-asset-gpu features=draw-probe,fault-probe it lib
+v1-game features=draw-probe,creation-counters lib it
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 thrum-engine features=multiplayer,dev lib it

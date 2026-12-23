@@ -1,6 +1,6 @@
 //! Submitted Metal depth and the game's query mailbox, in calm water.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 mod flow {

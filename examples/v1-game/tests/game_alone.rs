@@ -1,10 +1,5 @@
 //! Showcase gameplay and simulation running with the proving ground compiled out.
-//! The default build runs these suites through their individually pinned targets.
-
-#[cfg(not(feature = "proving"))]
-mod exit_scene;
-#[cfg(not(feature = "proving"))]
-mod simulation;
+//! That build holds this file, `exit_scene` and `simulation`; every other module needs `proving`.
 
 #[test]
 fn showcase_builds_its_authored_world() {

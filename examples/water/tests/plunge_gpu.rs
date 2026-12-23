@@ -1,6 +1,6 @@
 //! Submitted plunge sources, foam and interaction waves.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn running_lip_feeds_the_pool_and_the_dry_sample_feeds_nothing() {

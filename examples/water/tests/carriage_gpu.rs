@@ -1,6 +1,6 @@
 //! Track submitted ripple heights and compare the public mailbox's slope with its heights.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn separate_uniform_reaches_carry_submitted_detail() {

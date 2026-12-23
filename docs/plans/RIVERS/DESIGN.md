@@ -1853,7 +1853,7 @@ entire reflection green for a frame. The cut reads the gathered distance and rad
 point, excludes registered sources and stores light and coverage at 64 heights in the existing
 face buffer (3 KiB). The underside interpolates those values at the surface and gives nearby
 columns more weight. A quarter of the sample area gives full coverage. The
-[panel test](../../../examples/water/tests/lens_review/optical_sources.rs) moves a small source
+[panel test](../../../examples/water/tests/lens_gpu/lens_review/optical_sources.rs) moves a small source
 past the old centre sample and checks that broad scenery still lights the underside.
 
 Heights run from 1 m below the eye to just under 3 m above it, in 6.25 cm steps. A source must

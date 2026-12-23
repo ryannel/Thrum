@@ -154,7 +154,7 @@ converts what is already there.
   offset, size and scalar kind, built from the renderer's checker. It takes a declarations-only source and
   member aliases, because water's and the asset crate's shaders do not parse alone and name members differently.
   The renderer's own record test, the sea, the asset crate, water and clouds call it, and the three copies of
-  the bound-struct walk and the sea's second layout type go. Each crate's `wgsl_records` test target keeps its
+  the bound-struct walk and the sea's second layout type go. Each crate's `wgsl_records` test module keeps its
   name, which open and Done checks run. A check that does more stays: the view record's literal offsets, and naga
   validation of the cloud and weather shaders. The shared check is stricter than the sea's and the asset crate's
   were, and may find a record whose size or scalar kind is wrong. Fixing a record is engine code, which this
@@ -262,8 +262,7 @@ reads the engineering skill. So the skill carries the habits, and the settings s
   or command to copy, and what a builder does when the habit cannot hold. For a full-size or long run that is: say in
   the `#[ignore]` reason what only that length shows, and keep a small test of the behaviour itself. The entries state no limit of their own. The ten-second bound, the tiers and the
   guard rules are in [the test tiers](../../../ORCHESTRATE.md#test-tiers), and an entry links there, so one
-  place changes when a limit does. The entry on an existing test binary holds before and after `GATE-TIME` WP11:
-  a test goes in a test file that exists, and where a package has the one test target `it`, a new file is a
+  place changes when a limit does. A package has the one test target `it`, and a new test file is a
   module of it. `GATE-TIME` WP12 adds each rule's name to the entry its message links to.
 - **Simulated time.** The entry on time separates two waits. A test that needs the world to advance steps the
   engine's clock by ticks or frames, and never sleeps or polls the wall clock for it. A test that waits on the

@@ -28,8 +28,8 @@ def main():
     fixed.mkdir()
     subprocess.run([
         "cargo", "test", "--release", "--locked", "--offline", "-p", "v1-game",
-        "--features", "draw-probe", "--test", "mesh_stage_gpu",
-        "valley::fixed_stops", "--", "--exact", "--ignored", "--nocapture",
+        "--features", "draw-probe", "--test", "it",
+        "mesh_stage_gpu::valley::fixed_stops", "--", "--exact", "--ignored", "--nocapture",
     ], cwd=ROOT, env=dict(env, THRUM_MESH_STAGE_PROOF_DIR=str(fixed)), check=True)
     report = json.loads((fixed / "fixed-stops.json").read_text())
     for frame in report["frames"]:

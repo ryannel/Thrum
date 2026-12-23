@@ -35,7 +35,7 @@ why, for whoever changes `tools/xtask`. The module's work packages and measureme
 
 `./dev check` and `./dev check-docs` run `scripts/repo_check.py`, whose shape rules are described in
 [REPO-RULES](../REPO-RULES/DESIGN.md). Those that keep tests quick: the names exempt from the ten-second limit may only
-fall; a package's integration tests build into one `it` target; `#[ignore]` needs a reason, and a long test needs a line
+fall; a package's integration tests build into one `it` target, and a second one gives its reason in `Cargo.toml`; `#[ignore]` needs a reason, and a long test needs a line
 in `.config/long-tests.txt`, which names the build that runs it; and every feature-gated test is in a build that runs.
 
 <a id="the-sdks-chrome-code-is-linted-before-a-merge-wp44"></a>

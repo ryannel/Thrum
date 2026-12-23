@@ -59,11 +59,12 @@ Adding a CPU test needs no registration: write it, and `./dev quick` runs it. [P
 says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DESIGN.md) says how the commands work.
 
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
+  A second target gives its reason in `Cargo.toml`, as `# Apart: <reason>`.
 - **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
 - **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
   `./dev quick` and `./dev check` with the line to add. After merging a branch that still lists CPU tests there, run
   `python3 scripts/device_tests.py tidy`.
-- **A long test** is `#[ignore = "long: <why this length>"]`, with its binary in `.config/long-tests.txt`.
+- **A long test** is `#[ignore = "long: <why this length>"]`, with its module in `.config/long-tests.txt`.
 - **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in
   `tools/xtask/src/selection.rs`, so a change there reaches it. The guard names a missing one. A new script suite needs
   no entry. `./dev selection` shows what a change selects.
@@ -72,7 +73,7 @@ says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DES
 ```sh
 ./dev cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
-  ./dev cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
+  ./dev cargo test --locked --offline --release -p v1-game --test it -- --ignored --exact exit_scene::<test>   # one long test
 ```
 
 GPU commands take the GPU by themselves, one heavy run at a time. For a script of your own that measures or draws for

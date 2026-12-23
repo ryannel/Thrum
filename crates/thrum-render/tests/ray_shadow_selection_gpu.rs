@@ -1,8 +1,8 @@
 //! Metal proof that shadow preparation falls back before publishing a scene.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_shadow_support;
+use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {

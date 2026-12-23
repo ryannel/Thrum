@@ -1,9 +1,7 @@
 //! Metal's stored panel and bed contributions across exposure and air changes.
-#[cfg(target_os = "macos")]
-mod support;
 
 #[cfg(target_os = "macos")]
-use support::optics::{EXTENT, Panel, Rig, attach, camera, sun, water};
+use crate::support::optics::{EXTENT, Panel, Rig, attach, camera, sun, water};
 
 #[cfg(target_os = "macos")]
 const AEROSOL: [f32; 2] = [0.0, 0.000_55];

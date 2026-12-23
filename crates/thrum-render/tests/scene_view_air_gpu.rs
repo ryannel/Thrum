@@ -1,6 +1,6 @@
 //! The ordinary aerial pass supplies every reference texel, those of lines
 //! that never cross the plane included. All reads use contribution bindings.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     atmosphere::AtmosphereFrame,

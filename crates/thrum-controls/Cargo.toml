@@ -2,6 +2,7 @@
 readme = "README.md"
 name = "thrum-controls"
 version.workspace = true
+autotests = false
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
@@ -23,3 +24,8 @@ objc2-app-kit = { optional = true, version = "0.3.2", default-features = false, 
 
 [lints]
 workspace = true
+
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
+[[test]]
+name = "it"
+path = "tests/it.rs"

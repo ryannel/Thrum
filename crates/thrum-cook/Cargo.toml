@@ -60,33 +60,13 @@ name = "edit_to_visible"
 path = "tests/edit_to_visible/bench.rs"
 harness = false
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: its check is named by open items HOST M5.2, REVIEW-RENDER M4.2.
-[[test]]
-name = "error_types"
-path = "tests/error_types.rs"
 
 # The binary holds no test, so the test runner neither builds nor starts it as one.
 [[bin]]
 name = "thrum-cook"
 path = "src/main.rs"
 test = false
-
-# RENDER-2D WP4 names both product checks.
-[[test]]
-name = "sheet_cook"
-
-[[test]]
-name = "sheet_hostile"
-
-# GAME-UI WP2 names both product checks.
-[[test]]
-name = "font_cook"
-
-[[test]]
-name = "font_hostile"

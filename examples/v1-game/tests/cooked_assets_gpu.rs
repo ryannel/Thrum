@@ -1,12 +1,8 @@
 //! G5 in the game: cooked mesh, texture and volume drawn in the V1 scene with its selected G3s
 //! lighting, uploaded under a per-frame budget, and replaced live as sources are edited.
-#![cfg(feature = "proving")]
 #![cfg(not(target_arch = "wasm32"))]
 
-mod support {
-    pub(crate) mod cooked;
-}
-
+use crate::support;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};

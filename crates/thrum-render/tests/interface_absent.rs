@@ -1,15 +1,7 @@
 //! No-interface closure comparison with the untouched prerequisite and a live opt-in control.
 
-#[expect(
-    dead_code,
-    reason = "this proof uses the graph and configuration subset of the shared fixture"
-)]
-mod support {
-    pub(crate) mod interface_absent_snapshot;
-    pub(crate) mod interface_presented_snapshot;
-    pub(crate) mod sprite_fixture;
-    pub(crate) mod sprite_graph_snapshot;
-}
+mod interface_absent_snapshot;
+mod interface_presented_snapshot;
 
 #[test]
 fn presented_metalfx_and_its_twin_match_before_the_interface() {
@@ -22,14 +14,14 @@ fn presented_metalfx_and_its_twin_match_before_the_interface() {
         .split_once('\n')
         .expect("baseline revision and graph records");
     assert_eq!(revision, "b96e70604");
-    let actual = support::interface_presented_snapshot::snapshot(&gpu);
+    let actual = interface_presented_snapshot::snapshot(&gpu);
     for (line, (before, after)) in expected.lines().zip(actual.lines()).enumerate() {
         assert_eq!(before, after, "no-interface presented graph line {line}");
     }
     assert_eq!(expected.lines().count(), actual.lines().count());
 }
 
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 use thrum_render::{
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameError, FrameHost, SceneFrame, SceneSource, SpriteSceneRequests},
@@ -48,7 +40,7 @@ fn unchanged_graphs_are_the_main_prerequisite_and_only_the_control_allocates_int
         .split_once('\n')
         .expect("baseline has a commit and graph records");
     assert_eq!(revision, "b96e70604");
-    let actual = support::interface_absent_snapshot::snapshot(&gpu);
+    let actual = interface_absent_snapshot::snapshot(&gpu);
     for (index, (before, after)) in expected.lines().zip(actual.lines()).enumerate() {
         // Picture transforms add two vec2 fields to the single sprite row.
         let expected_line = match before {

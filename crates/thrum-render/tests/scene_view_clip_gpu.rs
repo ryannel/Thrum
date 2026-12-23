@@ -1,5 +1,5 @@
 //! Reverse-Z reconstruction and clipping through the public slot record.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     abi::InstanceRecord,

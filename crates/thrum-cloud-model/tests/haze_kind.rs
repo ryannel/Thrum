@@ -1,6 +1,6 @@
 //! The spectral exponent steps on the weather clock without entering physical queries.
-pub mod ground_support;
-pub mod support;
+use crate::ground_support;
+use crate::support;
 
 use thrum_cloud_model::{Density, Weather};
 

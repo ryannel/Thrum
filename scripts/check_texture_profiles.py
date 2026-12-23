@@ -40,7 +40,7 @@ def test(package, target, filter_):
 SUITES = {
     "selection": [
         ("thrum-render", "lib", "texture_compression"),
-        ("thrum-render", "device_recipe", "native_portable_and_restricted_devices_on_metal"),
+        ("thrum-render", "it", "device_recipe::native_portable_and_restricted_devices_on_metal"),
         ("thrum-asset", "lib", "profile_choice_orders"),
         ("thrum-asset", "lib", "profile_choice_fetched"),
         ("thrum-asset-gpu", "it", "texture_profiles::"),

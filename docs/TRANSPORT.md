@@ -140,7 +140,7 @@ python3 scripts/transport_link.py closure                             # who link
 ```
 
 The stdin fuzz targets for the link's own parsers are `fuzz_stream`, `fuzz_hello` and `fuzz_ticket` in
-`crates/thrum-transport/examples/`; `cargo test -p thrum-transport --test untrusted` runs their property tests.
+`crates/thrum-transport/examples/`; `cargo test -p thrum-transport --test it untrusted::` runs their property tests.
 
 ## What has not been run
 

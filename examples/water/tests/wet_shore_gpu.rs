@@ -1,11 +1,11 @@
 //! Submitted island sand retains a damp band after the tide falls.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn wet_shore_follows_the_tide() {
     use water_scene::island::{Wind, build_wet_shore};
-    let name = "wet_shore_follows_the_tide";
+    let name = "wet_shore_gpu::wet_shore_follows_the_tide";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };
@@ -52,7 +52,7 @@ fn a_dry_hollow_keeps_the_authored_shore_film_edge() {
     use thrum_water_model::{BodyKind, Hollows, Map, Stage};
     use water_scene::island::{Wind, build_wet_shore};
 
-    let name = "a_dry_hollow_keeps_the_authored_shore_film_edge";
+    let name = "wet_shore_gpu::a_dry_hollow_keeps_the_authored_shore_film_edge";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };

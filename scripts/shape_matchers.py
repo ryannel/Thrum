@@ -27,7 +27,7 @@ RULES = {
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
     "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the line ./dev check prints, and remove the line with the test; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
-    "test-binary": (3, "an-existing-test-binary", "add the test to the package's `it` target as a module, or to a test file that exists: each target is one more link in every build. A target of its own is for tests behind a Cargo feature (`required-features`) or with their own harness (`harness = false`)"),
+    "test-binary": (4, "an-existing-test-binary", "declare the test file as a module of the package's one test program, `mod <file>;` in tests/it.rs, with `#[cfg(feature = \"<feature>\")]` above it if it needs a Cargo feature; each further target links the whole package again after every edit. A target that cannot share a program says why on the line above its [[test]], as `# Apart: <what a module of `it` could not have>`"),
 }
 SOURCE_SUFFIXES = {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".swift", ".c", ".h", ".cpp", ".mm", ".ts",
                    ".tsx", ".jsx", ".kt", ".wgsl", ".metal", ".html", ".in"}
@@ -750,12 +750,12 @@ def test_targets(root, paths, manifests):
     return targets
 
 
+APART = re.compile(r"(?m)^# Apart: \S+(?: \S+){4}.*\n(?:#.*\n)*\[\[test\]\]\n(?:(?!\[).*\n)*?name\s*=\s*[\"']([^\"']+)")
+
+
 def extra_test_binaries(root, paths, manifests):
-    """[(path, line)] of the test targets that could be modules of their package's `it` target instead."""
-    apart = set()
-    for manifest in manifests.values():
-        for table in manifest.get("test", []):
-            if table.get("required-features") or table.get("harness") is False:
-                apart.add((manifest["package"]["name"], table.get("name")))
+    """[(path, line)] of the test targets beside their package's `it` that give no reason in Cargo.toml."""
+    apart = {(manifest["package"]["name"], target) for folder, manifest in manifests.items()
+             for target in APART.findall(read(root, (folder / "Cargo.toml").as_posix()))}
     return [(path, line) for package, name, _, path, line in test_targets(root, paths, manifests)
             if name != "it" and (package, name) not in apart]

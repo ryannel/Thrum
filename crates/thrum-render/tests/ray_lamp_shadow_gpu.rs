@@ -1,8 +1,8 @@
 //! Metal direct-light probes, including a wall outside the camera and Sun passes.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_shadow_support;
+use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(feature = "creation-counters")]
 mod metal {

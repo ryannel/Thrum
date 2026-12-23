@@ -1,22 +1,6 @@
 //! Metal graph, resource, admission and unchanged 3D closure witnesses.
 
-#[cfg_attr(
-    not(feature = "creation-counters"),
-    expect(
-        dead_code,
-        reason = "only the counted generation inventory opens a later fixture generation"
-    )
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-    pub(crate) mod sprite_graph_snapshot;
-    #[expect(
-        dead_code,
-        reason = "the cost case uses a subset of the lit scene fixture"
-    )]
-    pub(crate) mod sprite_lit_fixture;
-}
-use support::{sprite_fixture as fixture, sprite_graph_snapshot as graph_snapshot};
+use crate::support::{sprite_fixture as fixture, sprite_graph_snapshot as graph_snapshot};
 
 use std::time::Duration;
 use thrum_render::{
@@ -808,7 +792,7 @@ fn float_mode_retires_the_8_bit_attachment_and_only_runs_two_plain_passes() {
 /// pass lists, the resident storage and the submitted pixels. One device case.
 #[cfg(test)]
 mod lighting {
-    use crate::fixture;
+    use super::fixture;
     use crate::support::sprite_lit_fixture as lit;
     use std::fmt::Write as _;
     use thrum_render::{

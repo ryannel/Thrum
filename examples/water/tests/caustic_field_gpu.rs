@@ -1,6 +1,6 @@
 //! Witness the caustic draw through the ordinary effect graph on Metal.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn a_flat_surface_draws_a_unit_value_at_every_rung() {

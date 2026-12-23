@@ -2,7 +2,7 @@
 #[cfg(target_os = "macos")]
 mod mirror_mist;
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 const AEROSOL: f32 = 0.00022;

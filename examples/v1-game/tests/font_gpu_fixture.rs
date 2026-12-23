@@ -26,7 +26,7 @@ use thrum_ui::{
     TextRun,
 };
 
-use super::sprite_sheet_fixture::World;
+use crate::sprite_sheet_fixture::World;
 
 pub(super) const EXTENT: [u32; 2] = [160, 96];
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
@@ -250,7 +250,7 @@ impl Rig {
             }))
             .expect("submit");
         assert!(report.submitted);
-        let image = super::sprite_sheet_fixture::submitted(
+        let image = crate::sprite_sheet_fixture::submitted(
             &mut self.host,
             "read submitted font image",
             report.tick,

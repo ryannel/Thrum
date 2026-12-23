@@ -1,7 +1,7 @@
 //! Exercise the prepared rain yard's secondary views on its shipping path.
 
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn wet_yard_submits_distinct_mirror_planes() {
@@ -9,7 +9,7 @@ fn wet_yard_submits_distinct_mirror_planes() {
     let Some(gpu) = thrum_test_support::gpu("rain yard mirror planes", Some(wgpu::Backend::Metal)) else {
         return;
     };
-    support::island::with_cooked_island("wet_yard_submits_distinct_mirror_planes", || {
+    support::island::with_cooked_island("rain_mirror_gpu::wet_yard_submits_distinct_mirror_planes", || {
         let (game, report, map, _) = build_rain_all(Wind::Calm, true).expect("rain yard");
         let mut yard = support::Fixture::from_game(&gpu, [320, 180], game, report);
         yard.parameters(r#"{"rain.rate":0}"#);

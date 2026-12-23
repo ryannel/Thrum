@@ -1,9 +1,9 @@
 //! Test the water's direct Sun separately from its sky illumination on Metal.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
-use support::optics::{EXTENT, Rig, attach, camera, sun, water};
+use crate::support::optics::{EXTENT, Rig, attach, camera, sun, water};
 #[cfg(target_os = "macos")]
 use thrum_render::atmosphere::SunOpticalDepth;
 

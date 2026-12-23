@@ -2,7 +2,7 @@
 //! are the charts its table lists, which its bind group is built from, and
 //! its role, cache bit and timing bucket come from the key.
 
-mod support;
+use crate::support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use support::{AIR_EXTENT, AirProbe, host_with_extent};

@@ -1,6 +1,6 @@
 //! A view belongs to this recording: shared exposure and jitter, no sky or
 //! late effects, and no temporal dependence through discard or replacement.
-mod support;
+use crate::support;
 use std::{
     sync::{
         Arc, Mutex,

@@ -49,8 +49,8 @@ every fix is kept.
 `scripts/test_shape_rules.py` holds a violating and a corrected fixture for each. A rule protects the code and is stated
 in the code's own terms: none asks for a plan, an owner or a record.
 
-`script-caller` finds a script that nothing runs, `test-binary` a test target that could be a module of its package's
-`it` target, and `limit-exempt` a test excused from the ten-second limit. `layering` counts what the frame runtime, the
+`script-caller` finds a script that nothing runs, `test-binary` a test target beside its package's
+`it` with no reason in `Cargo.toml`, and `limit-exempt` a test excused from the ten-second limit. `layering` counts what the frame runtime, the
 presenter, the graph and the pass timing in `thrum-render` name in the scene renderer and the atmosphere. For the graph
 and the timing that count goes to zero; the runtime and the presenter hold the prepared scene, so theirs may only fall.
 

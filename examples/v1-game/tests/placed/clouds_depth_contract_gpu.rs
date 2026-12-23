@@ -1,8 +1,7 @@
 //! The real V1 after-opaque trace sees a foreground occluder uncover a farther surface.
 
 mod clouds_sky_contract;
-#[expect(dead_code, reason = "the placement tests share this fixture")]
-mod fixture;
+use super::fixture;
 
 use std::{
     sync::{

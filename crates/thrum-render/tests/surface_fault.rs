@@ -1,5 +1,5 @@
 //! Presentation encode failures and the frame host's public drop telemetry.
-mod support;
+use crate::support;
 
 use std::time::Duration;
 use thrum_render::{

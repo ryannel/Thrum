@@ -1,6 +1,6 @@
 //! An external contribution joins the host's governor using only the public quality seam.
 
-mod support;
+use crate::support;
 
 use std::{
     sync::{Arc, Mutex},

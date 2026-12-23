@@ -2,7 +2,7 @@
 //! that gives its name, its timing bucket and its pipeline role, and the
 //! scene's timestamp slot count comes from the compiled graph.
 
-mod registry_support;
+use crate::registry_support;
 
 use std::collections::{BTreeMap, BTreeSet};
 use thrum_render::registry_audit;

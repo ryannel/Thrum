@@ -1,5 +1,5 @@
 //! Resize and rotation keep the surface consumer in the ordinary host graph.
-mod support;
+use crate::support;
 
 use std::time::Duration;
 use thrum_render::{

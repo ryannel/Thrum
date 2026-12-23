@@ -34,31 +34,10 @@ name = "v1_workload"
 path = "tests/support/workload_bench.rs"
 harness = false
 
-# A target of its own: it sets its binary's global allocator, so it runs apart.
-[[test]]
-name = "v1_workload"
-path = "tests/support/workload_test.rs"
-
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: its check is named by open items HOST M5.2, REVIEW-RENDER M4.2.
-[[test]]
-name = "error_types"
-path = "tests/error_types.rs"
-
-# A target of its own: it sets its binary's global allocator, so it runs apart.
-[[test]]
-name = "world_image_untrusted"
-path = "tests/world_image_untrusted/main.rs"
-
-# Target named directly by the SESSION WP7.1 check.
-[[test]]
-name = "driven_world"
-path = "tests/driven_world.rs"
 
 [build-dependencies]
 thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }

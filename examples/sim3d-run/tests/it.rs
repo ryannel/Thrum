@@ -1,5 +1,10 @@
-//! Native guard for the retained 3D collision vectors and walk.
+//! The package's integration tests, one module a file, built into one program. Declare a new test file here.
 
+// Counts only inside `thrum_test_support::allocations::count`, on the thread that calls it.
+#[global_allocator]
+static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
+
+mod allocations;
 mod fixed_vectors;
 mod move_vectors;
 mod vectors;

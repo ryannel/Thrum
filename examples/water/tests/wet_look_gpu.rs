@@ -1,10 +1,10 @@
 //! Set the same wetness provider on an entity material and cooked placements.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn both_forward_material_paths_darkening() {
-    let name = "both_forward_material_paths_darkening";
+    let name = "wet_look_gpu::both_forward_material_paths_darkening";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };

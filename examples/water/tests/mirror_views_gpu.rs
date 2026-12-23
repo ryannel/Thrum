@@ -1,8 +1,8 @@
 //! WATERS' secondary view requests through the actual water contribution on Metal.
 #[cfg(target_os = "macos")]
-use support::mirrors;
+use crate::support;
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support::mirrors;
 
 thrum_test_support::macos_gpu_test! {
 fn two_viewports_draw_and_keep_level_identity() {
