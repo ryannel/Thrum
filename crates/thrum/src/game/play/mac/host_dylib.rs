@@ -2,8 +2,7 @@
 //! declaration scope, so they all run in the same AppKit process.
 //!
 //! A library is placed [in memory](memory) when it can be, which macOS does not make wait, and
-//! opened with `dlopen` otherwise. `THRUM_DEV_LOADER=dlopen` always takes the second way, for a
-//! debugger that needs a file to read symbols from.
+//! opened with `dlopen` otherwise.
 
 mod memory;
 
@@ -64,13 +63,9 @@ pub(crate) fn load_game_library(path: &Path) -> Result<Loaded> {
         .ok_or_else(|| Error::invalid("code reload", "non-UTF-8 game library path"))?;
     let library_set = crate::library::begin_load();
     let scope = LoadScope(library_set);
-    let placed = if std::env::var_os("THRUM_DEV_LOADER").is_some_and(|way| way == "dlopen") {
-        Err("THRUM_DEV_LOADER asked for it".to_owned())
-    } else {
-        std::fs::read(path)
-            .map_err(|error| error.to_string())
-            .and_then(|bytes| memory::Library::place(&bytes, ENTRY))
-    };
+    let placed = std::fs::read(path)
+        .map_err(|error| error.to_string())
+        .and_then(|bytes| memory::Library::place(&bytes, ENTRY));
     let (entry, way, reason) = match placed {
         Ok(mut library) => {
             library.construct();

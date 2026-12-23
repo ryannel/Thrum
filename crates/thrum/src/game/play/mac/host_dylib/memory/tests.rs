@@ -10,6 +10,8 @@ use std::{
 use super::{super::RTLD_NOW, Library, dlopen};
 
 const ENTRY: &str = "___fixture_entry";
+/// Each symbol names the library that has it, as the linker does unless told otherwise.
+const NAMED: &str = "-Clink-arg=-Wl,-twolevel_namespace";
 
 /// Constructor runs, a table of functions only a rebase can fix, and a caught panic, in digits.
 const PLAIN: &str = r#"
@@ -55,12 +57,12 @@ impl Folder {
         Self(folder)
     }
 
-    fn library(&self, source: &str) -> Vec<u8> {
+    fn library(&self, source: &str, symbols: &str) -> Vec<u8> {
         let (root, output) = (self.0.join("fixture.rs"), self.0.join("fixture.dylib"));
         std::fs::write(&root, source).expect("the fixture's source");
         let built = compiler()
             .args(["--edition=2024", "--crate-type=cdylib", "-Cprefer-dynamic"])
-            .args(["-Clink-arg=-Wl,-no_fixup_chains", "-o"])
+            .args(["-Clink-arg=-Wl,-no_fixup_chains", symbols, "-o"])
             .args([&output, &root])
             .output()
             .expect("the compiler");
@@ -106,13 +108,17 @@ fn shared_std() {
 #[test]
 fn a_placed_library_constructs_once_binds_and_catches_its_own_panics() {
     shared_std();
-    let bytes = Folder::new("plain").library(PLAIN);
-    // Two generations of one library stay apart, as two saves of a game do.
-    for _ in 0..2 {
-        let mut library = Library::place(&bytes, ENTRY).expect("a plain library");
-        library.construct();
-        library.construct();
-        assert_eq!(run(&library), 1113);
+    let folder = Folder::new("plain");
+    // The tool's own link leaves every symbol to a search of all that is loaded.
+    for symbols in [NAMED, "-Clink-arg=-Wl,-flat_namespace"] {
+        let bytes = folder.library(PLAIN, symbols);
+        // Two generations of one library stay apart, as two saves of a game do.
+        for _ in 0..2 {
+            let mut library = Library::place(&bytes, ENTRY).expect("a plain library");
+            library.construct();
+            library.construct();
+            assert_eq!(run(&library), 1113);
+        }
     }
 }
 
@@ -129,10 +135,10 @@ fn what_the_loader_cannot_place_is_refused_with_the_reason() {
     let folder = Folder::new("refused");
     let refused = |bytes: &[u8]| Library::place(bytes, ENTRY).unwrap_err();
     assert_eq!(
-        refused(&folder.library(THREAD_LOCAL)),
+        refused(&folder.library(THREAD_LOCAL, NAMED)),
         "it has thread-local variables"
     );
-    let bytes = folder.library(PLAIN);
+    let bytes = folder.library(PLAIN, NAMED);
     assert!(
         Library::place(&bytes, "___another")
             .unwrap_err()
