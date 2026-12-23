@@ -3953,6 +3953,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "thrum-particles"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+ "pollster",
+ "thrum-core",
+ "thrum-render",
+ "thrum-test-support",
+ "wgpu",
+]
+
+[[package]]
 name = "thrum-playtest"
 version = "0.1.0"
 dependencies = [

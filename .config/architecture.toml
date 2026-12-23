@@ -278,6 +278,10 @@ allowed_workspace_dependencies = ["thrum-sea-model", "thrum-render", "thrum-test
 manifest = "crates/thrum-clouds/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-cloud-model", "thrum-render", "thrum-test-support", "thrum-core", "thrum-asset", "thrum-asset-gpu", "thrum-cook"]
 
+[packages.thrum-particles]
+manifest = "crates/thrum-particles/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-render", "thrum-core", "thrum-test-support"]
+
 [packages.thrum-water-model]
 manifest = "crates/thrum-water-model/Cargo.toml"
 # CPU water map, wave composition and query oracle; no graphics dependencies.

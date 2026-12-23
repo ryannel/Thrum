@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A fountain throws lit drops and mist that arc, drift with the wind and fall back, on the Mac and in Chrome, and the picture holds still when time is held",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [
         "EFFECT-GRAPH:WP3",
         "ATMOSPHERE:WP5",
