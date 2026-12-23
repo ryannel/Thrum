@@ -5,7 +5,6 @@
 use std::{collections::BTreeSet, error::Error, io::Write, path::Path, time::Instant};
 
 use crate::{
-    cargo,
     check::{self, CheckRecord},
     cpu_tests::{self, Depth},
     nextest::PoolWidth,
@@ -29,6 +28,9 @@ fn change(root: &Path, since: Option<&str>) -> Result<(String, String, Vec<Strin
     let since = since.unwrap_or(MAIN_BRANCH);
     against(since).map(|(base, paths)| (format!("differ from {since}"), base, paths))
 }
+
+/// The workspace's edition, as `Cargo.toml` gives every package.
+const EDITION: &str = "2024";
 
 /// What a quick run does with a change.
 struct Scope {
@@ -129,18 +131,18 @@ fn steps(
     scope: &Scope,
     existing: &[&str],
 ) -> crate::TaskResult {
-    let formatted: BTreeSet<&str> = existing
+    let rust: Vec<&str> = existing
         .iter()
-        .filter(|path| Path::new(path).extension().is_some_and(|e| e == "rs"))
-        .filter_map(|path| graph.owner(path).map(|package| package.name.as_str()))
+        .copied()
+        .filter(|path| Path::new(path).extension().is_some_and(|ext| ext == "rs"))
+        .filter(|path| graph.owner(path).is_some())
         .collect();
-    if !formatted.is_empty() {
+    if !rust.is_empty() {
+        // The files alone: cargo fmt first reads the whole workspace's metadata.
         record.step("format", |_| {
-            let mut args = vec!["fmt"];
-            for package in &formatted {
-                args.extend(["-p", package]);
-            }
-            cargo(&args)
+            let mut args = vec!["--edition", EDITION];
+            args.extend(&rust);
+            crate::run("rustfmt", &args)
         })?;
     }
     record.step("guards on the changed files", |_| {
