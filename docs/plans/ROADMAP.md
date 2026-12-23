@@ -39,13 +39,19 @@ Files: `crates/thrum/src/`, `tools/thrum-cli/templates/`, `docs/sdk/`.
 
 ### 2. See every change in under a second
 
-*Ambition 3. Measured on 23 December 2026: 8 to 10 s for a rule on a busy Mac, 73 s for a new game's first picture.*
+*Ambition 3. Measured on 23 December 2026, on a busy Mac: 8 to 10 s from a rule edit to the picture, 73 s to a new game's
+first picture, and 5 minutes or more to check an engine change.*
 
-- A new game shares the engine build that is already on the machine: first picture in under 5 s.
-- A rule edit goes straight to the compiler and loads from memory: under 1 s, with other builds running.
-- An engine contributor's edit rebuilds in seconds, and a change is checked by what it can break.
+- **A game:** a new one shares the engine build already on the machine, for a first picture in under 5 s. A rule edit goes
+  straight to the compiler and loads from memory, in under 1 s with other builds running.
+- **An engine shader:** 34,000 lines of WGSL are compiled into the binary, so a change to the engine's own look needs a
+  rebuild and a restart. Edit one with a scene running and see it in under 1 s; an error names its line and keeps the last
+  picture.
+- **An engine change:** `./dev quick` formats, lints and tests what an edit can reach in under a minute. The full check runs
+  once, before the push.
+- **Fewer moving parts:** the machinery built for an overnight fleet of builders goes, with the scripts nothing calls.
 
-Known by: `scripts/iteration_bench.py` on both machines states, and the time from an edit to the end of `./dev check`.
+Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the time `./dev quick` takes after a renderer edit.
 
 ### 3. Let an agent find and drive everything
 

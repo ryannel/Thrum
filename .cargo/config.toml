@@ -1,3 +1,9 @@
+# An edit to an engine crate rebuilds in seconds rather than most of a minute (23 December 2026: 7 CPU-seconds
+# against 48 for a game after a renderer edit, and 6 against 213 for the renderer's test binary). This wins over a
+# machine-wide setting. The checks set CARGO_INCREMENTAL=0, and `./dev` bounds the disk space it takes.
+[build]
+incremental = true
+
 [alias]
 xtask = "run --locked --offline --package xtask --"
 play = "run --locked --offline --package xtask -- play"

@@ -1,7 +1,8 @@
 # Contributing to Thrum
 
 Use stable Rust and Python 3.11+. `./dev` (or `./dev.ps1` on PowerShell) selects the stable rustup toolchain,
-clears `RUSTC_WRAPPER` unless set explicitly, and sets `CARGO_INCREMENTAL=0` on checks.
+clears `RUSTC_WRAPPER` unless set explicitly, and sets `CARGO_INCREMENTAL=0` on checks. Every other build is incremental
+(`.cargo/config.toml`), and each `./dev` start keeps that state under 8 GiB a checkout (`THRUM_INCREMENTAL_CAP`).
 
 **One-time setup on a clean clone:**
 ```sh

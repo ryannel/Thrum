@@ -31,6 +31,9 @@ GIB = 1024 ** 3
 DEFAULT_CAP = 24 * GIB
 DEFAULT_IDLE = 48 * 3600
 DEFAULT_FLOOR = 30 * 10 ** 9
+# rustc's incremental state in one checkout, and how often its size is added up.
+DEFAULT_INCREMENTAL = 8 * GIB
+INCREMENTAL_EVERY = 3600
 # Files Cargo flocks in each output folder while it builds there.
 CARGO_LOCKS = (".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock")
 # Folders inside an output folder that never hold another output folder.
@@ -261,6 +264,39 @@ def size(path):
 
 
 # A takeover keeps only registry and Git dependency output.
+
+def bound_incremental(target, cap, now=None):
+    """Remove the incremental state of the crates built longest ago until the rest fits in `cap`.
+
+    rustc tidies only the crates it is building, so without this a checkout keeps the state of every
+    feature set and profile it ever built. Adding up the sizes takes a moment, so it is done once an hour,
+    and never while Cargo is building there. Returns the bytes removed.
+    """
+    now = time.time() if now is None else now
+    stamp = target / ".incremental-bound"
+    if not target.is_dir() or (stamp.exists() and now - stamp.stat().st_mtime < INCREMENTAL_EVERY):
+        return 0
+    held, _ = hold_cargo_locks(target)
+    if held is None:
+        return 0
+    try:
+        stamp.touch()
+        os.utime(stamp, (now, now))
+        folders = [*target.glob("*/incremental"), *target.glob("*/*/incremental")]
+        crates = sorted((crate for folder in folders for crate in folder.iterdir() if crate.is_dir()),
+                        key=lambda crate: crate.stat().st_mtime, reverse=True)
+        kept = removed = 0
+        for crate in crates:
+            crate_size = size(crate)
+            if kept + crate_size <= cap:
+                kept += crate_size
+            else:
+                remove(crate)
+                removed += crate_size
+        return removed
+    finally:
+        release_locks(held)
+
 
 def dependency_paths(text):
     text = text.replace("\\\n", " ")
@@ -559,6 +595,10 @@ def main(argv, env=None, cwd=None):
     command = argv[0] if argv else "attach"
     place, why = eligible(Path(cwd or os.getcwd()), env)
     if command == "dev-start":
+        cap = size_setting(env, "THRUM_INCREMENTAL_CAP", DEFAULT_INCREMENTAL)
+        removed = bound_incremental(Path(cwd or os.getcwd()) / TARGET, cap)
+        if removed:
+            say(f"removed {removed / GIB:.1f} GiB of old incremental state")
         if place is None:
             return 0
         try:
