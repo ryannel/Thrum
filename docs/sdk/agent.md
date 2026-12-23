@@ -69,8 +69,8 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
-| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
-| `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
+| `settings` | List values, ranges and owners. Set by key with `operation` of `set`. A value outside the range is moved to its end, and the reply gives the `value` it stored. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
+| `input` | Hold, press, release or steer a registered action on a seat. In a paused game, supply `ticks` and then step the ticks that consume it. A press takes 1. Without `ticks` a paused game refuses the action, and a running one holds it until release. |
 | `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
@@ -450,9 +450,15 @@ A rule that ran has a row in `queries` for each query it takes: what the query
 matched none, `excluded_by` lists each need that kept entities out. `excluded`
 counts the entities that fail that need, and `alone` those that fail nothing
 else, so a need with entities `alone` is the one to look at. `events` says how
-many events were waiting for the rule. A rule that ran and changed nothing also
-has `why`, which says this in a sentence, such as "matched none of 3 entities:
-1 entity has everything it needs but `With<Frozen>`".
+many events were waiting for the rule. A control has `characters`: each seat it
+ran for, that player's character and the components it was given. A rule that ran
+and changed nothing also has `why`, which says this in a sentence, such as
+"matched none of 3 entities: 1 entity has everything it needs but
+`With<Frozen>`".
+
+`changes` has a row for each value the rule wrote, and for what it asked of the
+SDK: an `offer` it opened, closed or answered, a `player` it added, removed or
+gave a character, a `bot_input` it set and a `save` it requested.
 
 In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
@@ -591,6 +597,13 @@ list of nested field names.
 `y`. A steering value for a heading is in turns. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
+
+While the game is paused, a hold, press or steer without `ticks` is refused with
+an error that names `ticks`, and nothing of it is kept. A heading's steer is the
+exception: it turns the player at the next tick either way. An action whose map
+belongs to a context that is not open, such as play under a menu, is ignored as
+a key would be. Release a hold or steer that was ignored before you send it
+again.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
