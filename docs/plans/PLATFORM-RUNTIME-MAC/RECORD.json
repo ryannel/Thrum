@@ -4,28 +4,25 @@
   "design": {
     "verdict": "ok",
     "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review.md",
-    "commit": "b3546c7568f4da0ace7b7d9123b477b499d85b5d",
-    "hash": "cdd4b179bf077abf938957073daf8ce26f0814e7aaa4311bf6ec112c7ada502e",
+    "commit": "56e3defaa7ad497424ad5b218396fef9051e4ab6",
+    "hash": "279dcda46e4d34031be516e1ec40a1a32ad6df57db18b1586d61c8a91cdbbe65",
     "by": "review",
     "host": "claude",
-    "model": "claude-opus-5-5",
-    "effort": "medium",
+    "model": "claude-opus-5-6",
+    "effort": "high",
     "observed": {
-      "model": "claude-opus-5-5"
+      "model": "claude-opus-5-6"
     },
-    "cli": "2.1.319 (Claude Code)",
+    "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 81626,
-      "cached": 601066,
-      "output": 12660,
-      "cost_usd": 1.026333,
+      "input": 150158,
+      "cached": 1305558,
+      "output": 16066,
+      "cost_usd": 1.783592,
       "turns": 1
     },
-    "at": "2026-12-19T06:16:28Z",
-    "items_owed": [
-      "WP23"
-    ]
+    "at": "2026-12-23T00:03:23Z"
   },
   "work_packages": {
     "WP0": {
@@ -2310,6 +2307,32 @@
         "WP20",
         "WP21",
         "WP22"
+      ]
+    },
+    {
+      "verdict": "ok",
+      "review": ".orchestrate/evidence/PLATFORM-RUNTIME-MAC/design-review-14.md",
+      "commit": "b3546c7568f4da0ace7b7d9123b477b499d85b5d",
+      "hash": "cdd4b179bf077abf938957073daf8ce26f0814e7aaa4311bf6ec112c7ada502e",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-5",
+      "effort": "medium",
+      "observed": {
+        "model": "claude-opus-5-5"
+      },
+      "cli": "2.1.319 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 81626,
+        "cached": 601066,
+        "output": 12660,
+        "cost_usd": 1.026333,
+        "turns": 1
+      },
+      "at": "2026-12-19T06:16:28Z",
+      "items_owed": [
+        "WP23"
       ]
     }
   ],
