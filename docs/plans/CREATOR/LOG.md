@@ -345,3 +345,6 @@
   [Evidence](../../../.orchestrate/evidence/CREATOR/WP10/README.md).
 - 2026-12-23 River Gun reported that a wrapped `SkyGame` silently gets the portable renderer. Read in the code: true for a scene that asks for traced ambient occlusion or
   probes, and beside a larger fault, that asking for the quality governor never asks for the recipe it needs. New: WP11, a heading for after the first release. No other work package changed.
+- 2026-12-23 Planner: WP11 has items. Settled in [the design](DESIGN.md#asking-for-the-recipe): a preference with no hardware feature is a new defaulted method, `Game::prefers_apple_tile`; the
+  reason a request was not met travels with what `prepare` returns, because a wrapper can forget any defaulted method; the comparison is made only on the Mac, because Chrome's device never receives a game's
+  hardware requests; and a governor that can't start no longer stops the launch. Found while reading: the lighting example's bloom cost run opens a portable device unless `THRUM_RECIPE` is set, so its `metalfx` arm drew TAAU. No earlier work package changed.

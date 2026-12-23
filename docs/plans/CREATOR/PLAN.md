@@ -14,6 +14,7 @@ Closes gate G6. [Design](DESIGN.md) · [done-when file](DONE.json) · [log](LOG.
 - Assumption: a fresh agent's record stays valid after the public documents are edited to remove friction it reported, so the 17 November ziggurat run on `e5de7027e70b` stands for WP3.1; a changed command, file or key on the creator path needs a new run.
 - Assumption: G6 closes without the clipping overlay, the shadow-cascade overlay and parameter files as a cooked product, which the G6 decision holds or parks.
 - Assumption: `SkyGame` keeps ambient occlusion off until a scene calls `with_ambient_occlusion`, preserving existing starter and kit baselines while letting SDK and showcase games opt into screen-space or ray-traced AO and inspect the resolved method and GPU pass cost in `ProfileWindow` and code.
+- Assumption: a game that asks for the quality governor and runs in Chrome is told nothing, because the governor it asked for is Apple's and Chrome never offers it.
 
 ## WP1 The starter scene runs in Chrome from one command, with its controls and live asset edits: done
 
@@ -102,4 +103,13 @@ Main is broken until this merges: the `gpu-tests` main check fails on `thrum-ren
 
 ## WP11 A Mac game that asks for the quality governor gets it, or is told why not
 
-Later than the first release. [What is wrong and the choices](DESIGN.md#a-sky-game-gets-the-renderer-it-asked-for-or-is-told-why-not-wp11-a-heading).
+Later than the first release. [What is wrong, the rule and the lines a game is told](DESIGN.md#asking-for-the-recipe).
+
+WP11.3 needs a game that wraps `SkyGame`. `GameProbe` in `crates/thrum-app/tests/game_contract.rs` is one that forwards none of the three methods. A
+wrapper can also return `WindowDeviceFault::HideAppleTileFacts` to stand in for a Mac that can't run the recipe. A program written only for these
+launches is evidence and stays out of the tree.
+
+`scripts/ray_tracing_proof.py` and `scripts/mesh_stage_proof.py` read the window's frames report by field, so keep the fields it has. The
+water example's README says the governor needs `THRUM_RECIPE=apple-tile`, which this work package makes untrue.
+
+No merge check compiles the iPhone configuration, and WP7 broke it from `crates/thrum-app/src/sky`, so run `bash scripts/check_cross_target.sh` before you merge.

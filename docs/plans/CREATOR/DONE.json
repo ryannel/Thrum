@@ -473,6 +473,58 @@
       ],
       "failed_reviews": 0,
       "failed_reviews_with_repeat": 0
+    },
+    {
+      "id": "WP11",
+      "name": "A Mac game that asks for the quality governor gets it, or is told why not",
+      "status": "not_started",
+      "quality_bar": "A creator who asks for the governor and reads only the console knows which renderer runs and, if it is not the one they asked for, what to change. The line is as plain as the starter's answer to a misspelt control key: the thing, the cause and the next step.",
+      "items": [
+        {
+          "id": "WP11.1",
+          "statement": "A SkyGame that asks for the quality governor or for recipe temporal sampling prefers the Apple tile recipe, with or without traced ambient occlusion or probes. One that asks for neither, with spatial or TAAU sampling, states the preferences and hardware requests it states today. The shell's decision prefers the recipe when prefers_apple_tile answers true, or when a feature named by prefer_apple_tile_with is enabled, and not when the only named feature was declined. Guard: CPU cases in thrum-app, with no device.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib -E 'test(/apple_request/)' --no-tests=fail",
+          "ask": "Do the window, its replacement device, SkyGame::headless_device, sky::capture, sky::live_capture and the sky replay all take the recipe preference from the same decision, with THRUM_RECIPE still winning and recipe admission in thrum-render unchanged?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.2",
+          "statement": "From what a game asked and what the opened device records, the kit gives the design's line for each of these: THRUM_RECIPE names portable; the Mac can't run the Apple tile recipe; none of the three methods was forwarded; only prefers_apple_tile was not forwarded; a traced ambient occlusion request's hardware request never reached the device; MetalFX fell back to its TAAU twin; the governor could not start, which no longer stops the launch. It gives no line when everything asked was given, when nothing was asked, or when an optional hardware request reached the device and was declined with the sampling as asked. Guard: CPU cases in thrum-app, with no device.",
+          "check": "rustup run stable cargo nextest run --locked --offline -p thrum-app --lib -E 'test(/unmet_request/)' --no-tests=fail",
+          "ask": "Does the reason reach the console and the window's frames report through what prepare returns, so that a wrapper which forwards only the methods Game requires still shows it, once a launch and not again after a resize or a replaced device, and does a Chrome build make no such comparison?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.3",
+          "statement": "In the real Mac window, a SkyGame that asks for the governor runs on the Apple tile recipe with MetalFX and the governor when no recipe is named, wrapped or not, and each launch that can't give it says why. Record: six short window launches with their console output and frames reports, and one pair of engine captures in motion.",
+          "inspect": "Launch a SkyGame scene in the background window with THRUM_REPORT=1 and no THRUM_RECIPE, except where a launch names it: (a) asking for the governor; (b) the same with THRUM_RECIPE=portable; (c) wrapped, forwarding all three methods; (d) wrapped, forwarding none; (e) wrapped, forwarding all three, with the Apple tile facts hidden; (f) asking for neither the governor nor recipe sampling. Read each launch's console output and frames report, then watch (a) and (b) as realtime engine captures of the same camera move. 1. From the console alone, can a creator tell in (b), (d) and (e) what they asked for, what runs instead, why, and what to do next? 2. Do (a) and (c) report the Apple tile recipe, MetalFX and a running governor, and say nothing was refused? 3. Do (b), (d) and (e) report the portable recipe, TAAU and no governor, each with one line, naming THRUM_RECIPE, the three methods to forward, and what the recipe requires? 4. Does (f) report the portable recipe and say nothing was refused? 5. In motion, does (a) read as the same scene as (b), with no missing surface, flicker or smear that (b) lacks?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP11.4",
+          "statement": "Every caller of with_apple_quality_governor or with_recipe_temporal_sampling in this repository runs on the recipe its name, its README and its records claim: the water example's window, ridge crossing and tests, the proving ground's ridge example, and the lighting example's bloom cost run, whose metalfx arm draws with MetalFX when no recipe is named. No registered exact image changes. Record: a table of the callers with the recipe and reconstruction each ran before and after.",
+          "ask": "Compare the table with a search of crates and examples for the two methods. Is every caller in it, is each README line and arm name that says which recipe runs true after the change, and does the diff leave .config/exact-baselines.json and its references alone?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ],
+      "failed_reviews": 0,
+      "failed_reviews_with_repeat": 0
     }
   ]
 }

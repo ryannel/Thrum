@@ -52,7 +52,7 @@ they stay so.
 | U3 Edits reach the page: a saved asset is re-cooked and drawn without a page reload, and a refused edit keeps the last good generation and says why | Mesh and texture edits; a rename that breaks a placement | The existing Mac behaviour, in Chrome |
 | U4 Where the time goes: the frame-callback interval, CPU stages and GPU passes are readable in the panel and the page; every number is current, and a row without one says why | The starter on Mac and Chrome and the V1 valley on Mac; runs longer than the first 600 frames; the profiler switched on and off while frames run; a lost and replaced device | Unreal's `stat unit` and `stat gpu`: after an edit a creator can tell which pass got slower |
 | U5 A first scene from the docs alone: about 100 game lines, no engine game types, no reading of engine source | Mac and Chrome; a scene the docs do not already contain | A new user's first hour with Bevy's or three.js's quick start |
-| U6 Mistakes are explained by object, cause and next step | A misspelt control key, a missing or renamed asset, a material compile error, a missing asset store, a lost device | The existing Mac diagnostics, on both targets |
+| U6 Mistakes are explained by object, cause and next step | A misspelt control key, a missing or renamed asset, a material compile error, a missing asset store, a lost device; on the Mac, a renderer asked for and not given (WP11) | The existing Mac diagnostics, on both targets |
 
 ## Techniques and evidence
 
@@ -324,7 +324,8 @@ its builder wires completed-frame `Game::observe_frame` delivery in `thrum_app::
 timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam)),
 applies indirect-only material occlusion and occlusion-only `orm.gb` gating in `thrum-render`, and adds cooked
 material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. WP9 and WP10 add [pass ownership](#system-costs-wp9)
-to the timing feed while keeping structural graph plans free of timing attribution state. Any other change
+to the timing feed while keeping structural graph plans free of timing attribution state. WP11 adds
+`Game::prefers_apple_tile` and read-only facts to the device's record, [as designed](#asking-for-the-recipe). Any other change
 to the frame runtime, the shells' policy or the V1 game goes in the log as a proposal for the module list.
 
 ## Declarations replaced whole
@@ -574,7 +575,9 @@ with injected counters and compare pass names to the timing feed. For p passes r
 Measure processing time and retained bytes on identical batches with attribution on and off.
 No extra collection while disabled.
 
-## A sky game gets the renderer it asked for, or is told why not (WP11, a heading)
+<a id="a-sky-game-gets-the-renderer-it-asked-for-or-is-told-why-not-wp11-a-heading"></a>
+
+## A sky game gets the renderer it asked for, or is told why not (WP11)
 
 Added 23 December 2026 for [River Gun](../ARCHITECTURE.md#the-fourth-batch-from-river-gun), and later than the first release.
 
@@ -584,14 +587,46 @@ probes, so any other Mac game that asks for the governor gets the portable recip
 that wraps `SkyGame` and forgets `hardware_requests` or `prefer_apple_tile_with` loses those requests too, as silently. River Gun
 reported the second. The first is the larger fault: forwarding both changes nothing for a scene like River Gun's.
 
-- **A request for the governor or for recipe sampling is a preference for the Apple tile recipe.** It is still only a preference: `THRUM_RECIPE` wins,
-  and a Mac that can't run the recipe takes the portable one. A game that asks for neither keeps the portable default, which changes only by
-  [a measured win](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
-- **A preference needs no hardware feature.** `prefer_apple_tile_with` counts only when a named feature is enabled. `MESH-SHADING` and
-  `RAY-TRACING` keep that rule for their own launches.
-- **What was asked and not given is said once,** on the console and in the frame host's report, with the reason.
-- **A forgotten forward is caught, not documented.** `SkyGame` can compare its own hardware requests with those the opened device
-  records. A request the device never saw means a wrapper dropped it, and the message names the two methods.
+### Asking for the recipe
 
-The registered exact scenes and the examples that call either method are checked first, because their recipe can change. The SDK's 3D host
-follows the same rule, in `GAME-SDK` WP118.
+- **A request for the governor or for recipe sampling is a preference for the Apple tile recipe.** It is still only a preference: `THRUM_RECIPE` wins,
+  and a Mac that can't run the recipe takes the portable one. A game that asks for neither, `with_temporal_sampling` included, keeps the
+  portable default, which changes only by [a measured win](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
+- **A preference needs no hardware feature.** `Game` gains one method with a default, `prefers_apple_tile`, which answers `false` unless a game says
+  otherwise. `prefer_apple_tile_with` keeps its meaning, that a preference counts only when a named feature is enabled, and
+  `MESH-SHADING` and `RAY-TRACING` keep that rule for their own launches. Either one is enough to prefer the recipe.
+- **One decision serves every Metal device opened for a sky game:** the window, its replacement device, `SkyGame::headless_device`
+  and the captures. A picture taken headless is then the picture the window draws.
+
+### Saying what was not given
+
+- **What was asked and not given is said once a launch,** on the console and in the frames report the window prints under
+  `THRUM_REPORT`. The report also names the reconstruction that runs and whether the governor does. A resize or a replaced
+  device does not say it again.
+- **The line names what was asked, what runs instead, the cause and the next step,** as the kit's other diagnostics do (U6).
+
+| What happened | The cause it names |
+|---|---|
+| `THRUM_RECIPE` names the portable recipe | The variable |
+| The Mac can't run the Apple tile recipe | What the recipe requires |
+| The device was opened without the game's preference, or without a hardware request it makes | The three methods a wrapper must forward: `hardware_requests`, `prefer_apple_tile_with` and `prefers_apple_tile`. For a program that opens its own device, `headless_device` on the game |
+| The Apple tile recipe runs and MetalFX could not be prepared, so its TAAU twin draws | MetalFX, with the reason the renderer gives |
+
+- **A forgotten forward is caught, not documented.** `SkyGame` compares what it asks for with what the opened device records, because
+  `prepare` is the one call every wrapper has to forward. A request the device never saw was dropped on the way. A request it saw and
+  declined was not, and its own fallback report already says why. The line names all three methods, because a wrapper that forgot one can hide
+  the loss of another. River Gun's wrapper, for one, forwards the two old methods and will lack the new one.
+- **The reason travels with what `prepare` returns.** A method with a default, such as `selection_report`, could be forgotten by the same wrapper.
+- **A preference never stops a launch.** If the governor can't start, the game runs without it and the line says so. Today that is an error.
+- **Chrome says nothing new.** Its device never receives a game's hardware requests, by design, so the comparison is made only on the Mac.
+
+### What it touches
+
+The calls to either method in this repository are the water example's window, ridge crossing and tests, the proving ground's `ridge` example, and
+the lighting example's bloom cost run. No registered exact image comes from a `SkyGame`: they all come from the V1 game,
+which makes its own request. The bloom cost run opens its device for a scene that asks for no recipe sampling, so on a launch that names no recipe its `metalfx` arm has been
+drawing TAAU. The other harnesses that open a device themselves keep the recipe they name.
+
+The device's record of its recipe, its declined preference and its hardware requests is the source for every line above. Where it lacks a fact, such as
+whether a preference was stated, WP11 adds a read-only accessor in `thrum-render` and changes no selection there. The SDK's 3D host follows the same
+rule, in `GAME-SDK` WP118.
