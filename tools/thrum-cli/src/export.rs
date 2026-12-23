@@ -14,7 +14,6 @@ mod web;
 use std::{
     fmt::Write as _,
     fs,
-    io::Write as _,
     path::{Path, PathBuf},
 };
 
@@ -32,12 +31,13 @@ use crate::{
 /// later export of the same game may replace.
 const RECORD: &str = ".thrum-export.json";
 
+/// Build one target and return what was made with the folder that holds it.
 pub(crate) fn run(
     directory: &Path,
     command: &ExportCommand,
     legacy: Option<&Path>,
     environment: &ProcessEnvironment,
-) -> Result<()> {
+) -> Result<(Value, PathBuf)> {
     let target = command.target;
     let mode = match target {
         ExportTarget::Mac => Mode::Mac,
@@ -141,14 +141,7 @@ pub(crate) fn run(
         serde_json::to_string_pretty(&record)? + "\n",
     )?;
     staging.publish(&out)?;
-    writeln!(
-        std::io::stdout().lock(),
-        "Exported {name} for {} to {} ({} bytes)",
-        target.name(),
-        out.display(),
-        record["bytes"]
-    )?;
-    Ok(())
+    Ok((record, out))
 }
 
 /// What every target's build shares.

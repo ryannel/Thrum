@@ -46,8 +46,40 @@ fn book() -> io::Result<()> {
     std::fs::write(out.join("book.rs"), source)
 }
 
+/// Embed what the maturity ledger says a maker can use: each capability's id, name, reach, how
+/// far it is built and its note. `support/maturity.json` is a link to the ledger.
+fn capabilities() -> io::Result<()> {
+    let ledger = std::fs::canonicalize("support/maturity.json")?;
+    println!("cargo:rerun-if-changed={}", ledger.display());
+    let ledger: serde_json::Value = serde_json::from_slice(&std::fs::read(ledger)?)?;
+    let mut rows = String::new();
+    for row in ledger["capabilities"].as_array().into_iter().flatten() {
+        let field = |name: &str| {
+            row[name]
+                .as_str()
+                .ok_or_else(|| io::Error::other(format!("ledger row {} has no {name}", row["id"])))
+        };
+        writeln!(
+            rows,
+            "    Capability {{ id: {:?}, name: {:?}, reach: {:?}, built: {:?}, note: {:?} }},",
+            field("id")?,
+            field("name")?,
+            field("reach")?,
+            field("implementation")?,
+            row["note"].as_str().unwrap_or_default(),
+        )
+        .map_err(io::Error::other)?;
+    }
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").ok_or(io::Error::other("no OUT_DIR"))?);
+    std::fs::write(
+        out.join("capabilities.rs"),
+        format!("pub(crate) const CAPABILITIES: &[Capability] = &[\n{rows}];\n"),
+    )
+}
+
 fn main() -> io::Result<()> {
     book()?;
+    capabilities()?;
     // Cargo adds this file to the archive, never to the checkout. Do not
     // accidentally ask Git for the revision of the customer's own repository.
     let packaged = std::fs::read_to_string(".cargo_vcs_info.json").ok();

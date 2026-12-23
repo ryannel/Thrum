@@ -1,6 +1,6 @@
 //! Use the binding generator for the game's resolved SDK, including when
 //! two games need different versions on the same development machine.
-use crate::Result;
+use crate::{Result, refusal::Refusal};
 use std::{
     ffi::OsStr,
     path::{Path, PathBuf},
@@ -34,7 +34,7 @@ impl Tool {
             .output()?;
         let library = String::from_utf8_lossy(&target.stdout);
         if !target.status.success() || !Path::new(library.trim()).is_dir() {
-            return Err("missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown".into());
+            return Err(Refusal::new("missing-tool", "missing the wasm32-unknown-unknown Rust target. Install it with rustup target add wasm32-unknown-unknown").into());
         }
         let home = home.filter(|dir| dir.is_absolute());
         Ok(Self {
@@ -92,5 +92,9 @@ fn select(version: &str, home: Option<&Path>) -> Result<PathBuf> {
         || "missing wasm-bindgen".into(),
         |other| format!("the game resolved wasm-bindgen {version}, but found {other}"),
     );
-    Err(format!("{why}. Install the matching tool with {install}").into())
+    Err(Refusal::new(
+        "missing-tool",
+        format!("{why}. Install the matching tool with {install}"),
+    )
+    .into())
 }

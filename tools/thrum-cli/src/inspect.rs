@@ -3,7 +3,6 @@
 use std::{
     io::Write,
     path::{Path, PathBuf},
-    process::ExitCode,
 };
 
 use serde_json::{Value, json};
@@ -11,76 +10,31 @@ use thrum_cook::inspect::{
     ContentCapabilities, InspectDetails, InspectError, InspectReport, capabilities, inspect_path,
 };
 
-/// Parsed arguments for `thrum inspect [<file>] [--message-format text|json]`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct InspectCommand {
-    pub(crate) path: Option<PathBuf>,
-    pub(crate) json: bool,
-}
+use crate::Result;
 
 /// Run `thrum inspect` from the CLI.
 pub(crate) fn run_cli(
     directory: &Path,
-    command: &InspectCommand,
-    stdout: &mut dyn Write,
-    stderr: &mut dyn Write,
-) -> ExitCode {
-    match &command.path {
-        None => {
-            let caps = capabilities();
-            let written = if command.json {
-                match serde_json::to_string_pretty(&caps) {
-                    Ok(text) => writeln!(stdout, "{text}"),
-                    Err(error) => {
-                        let _reported =
-                            writeln!(stderr, "thrum: failed to serialize capabilities: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                }
-            } else {
-                write_capabilities_text(&caps, stdout)
-            };
-            if let Err(error) = written {
-                let _reported = writeln!(stderr, "thrum: {error}");
-                return ExitCode::FAILURE;
+    path: Option<&Path>,
+    json: bool,
+    out: &mut dyn Write,
+) -> Result<()> {
+    if json {
+        let report = match path {
+            None => serde_json::to_string_pretty(&capabilities())?,
+            Some(path) => {
+                let report = inspect_path(&resolve(directory, path))
+                    .map_err(|error| error_json(&error).to_string())?;
+                serde_json::to_string_pretty(&report)?
             }
-            ExitCode::SUCCESS
-        }
-        Some(path) => {
-            let target = resolve(directory, path);
-            match inspect_path(&target) {
-                Ok(report) => {
-                    let written = if command.json {
-                        match serde_json::to_string_pretty(&report) {
-                            Ok(text) => writeln!(stdout, "{text}"),
-                            Err(error) => {
-                                let _reported = writeln!(
-                                    stderr,
-                                    "thrum: failed to serialize inspection report: {error}"
-                                );
-                                return ExitCode::FAILURE;
-                            }
-                        }
-                    } else {
-                        write_report_text(&report, stdout)
-                    };
-                    if let Err(error) = written {
-                        let _reported = writeln!(stderr, "thrum: {error}");
-                        return ExitCode::FAILURE;
-                    }
-                    ExitCode::SUCCESS
-                }
-                Err(error) => {
-                    if command.json {
-                        let _reported = writeln!(stdout, "{}", error_json(&error));
-                    } else {
-                        let _reported = writeln!(stderr, "thrum: {error}");
-                    }
-                    ExitCode::FAILURE
-                }
-            }
-        }
+        };
+        writeln!(out, "{report}")?;
+    } else if let Some(path) = path {
+        write_report_text(&inspect_path(&resolve(directory, path))?, out)?;
+    } else {
+        write_capabilities_text(&capabilities(), out)?;
     }
+    Ok(())
 }
 
 /// Run the `inspect` MCP tool.

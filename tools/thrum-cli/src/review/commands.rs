@@ -9,41 +9,177 @@ use thrum_review::{
 };
 
 use crate::{
-    command_table::{CliContext, CliEntry, CommandEntry, McpContext, McpEntry},
-    mcp::motion,
+    command_table::{CliContext, CliEntry, CommandEntry, FORMAT, Flag, McpContext, McpEntry, Need},
+    mcp::{
+        motion,
+        schemas::{actions, choice, flag, text, whole},
+    },
 };
 
 use super::replay;
+
+const FLAGS: &[Flag] = &[
+    Flag::taking(
+        "--label",
+        "<name>",
+        "List takes with this label, or name a new take",
+    ),
+    Flag::taking("--open", "<id|label>", "Read one take"),
+    Flag::taking(
+        "--replay",
+        "<id|label>",
+        "Play a take again and check that it matches",
+    ),
+    Flag::taking(
+        "--mark",
+        "<id|label>",
+        "Write a marker that names one frame",
+    ),
+    Flag::taking(
+        "--frame",
+        "<index>",
+        "With --mark or --restore, which frame, from 0",
+    ),
+    Flag::taking(
+        "--point",
+        "<x>,<y>",
+        "With --mark, a point as shares of the picture",
+    ),
+    Flag::taking(
+        "--resolve",
+        "<marker>",
+        "Find the frame that a marker names",
+    ),
+    Flag::taking(
+        "--record",
+        "fixed|realtime",
+        "Record a new take from a fresh game",
+    ),
+    Flag::taking("--ticks", "<1-120>", "With --record fixed, how many ticks"),
+    Flag::taking(
+        "--frames",
+        "<1-600>",
+        "With --record realtime, how many frames",
+    ),
+    Flag::taking(
+        "--duration-ms",
+        "<1-10000>",
+        "With --record realtime, how long",
+    ),
+    Flag::taking(
+        "--tick-hz",
+        "<rate>",
+        "The game's ticks a second, when it cannot be read",
+    ),
+    Flag::taking(
+        "--set",
+        "<key>=<value>",
+        "With --record, a setting to use. Repeatable",
+    ),
+    Flag::taking(
+        "--action",
+        "<json>",
+        "With --record, one input to play. Repeatable",
+    ),
+    Flag::taking(
+        "--read",
+        "<json>",
+        "A resource or entity to read beside the frames. Repeatable",
+    ),
+    Flag::new("--pin", "Keep the new take when the store is full"),
+    Flag::taking("--compare", "<id|label>", "Compare this take with another"),
+    Flag::taking("--with", "<id|label>", "With --compare, the other take"),
+    Flag::taking(
+        "--offset",
+        "<ticks>",
+        "With --compare, ticks from the start",
+    ),
+    Flag::taking(
+        "--fraction",
+        "<0-1>",
+        "With --compare, how far to the next tick",
+    ),
+    Flag::taking(
+        "--restore",
+        "<marker|id|label>",
+        "Bring a frame back as a paused live world",
+    ),
+    Flag::taking(
+        "--target",
+        "offscreen|chrome-webgpu|attach",
+        "Where to run it",
+    ),
+    FORMAT,
+];
+
+const OPERATIONS: &[&str] = &[
+    "list", "open", "replay", "record", "compare", "mark", "resolve", "restore",
+];
+
+/// What the `takes` tool takes, one shape for all its operations.
+fn schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "operation": choice("list (default) names the takes. open and replay read and check one. record makes one from a fresh game and needs mode. compare needs take, with and offset. mark names a frame, resolve finds the frame a marker names, restore replays to it.", OPERATIONS),
+            "take": text("A take's ID, or for compare its label."),
+            "label": text("A take's label. With record, the new take's name."),
+            "target": choice("Where the game runs. Default offscreen. attach records a paused `thrum run`, fixed mode only.",
+                &["offscreen", "chrome-webgpu", "attach"]),
+            "frame": whole("With mark or restore, the frame's index.", 0, Some(u64::from(u32::MAX))),
+            "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
+                "description": "With mark, a point [x, y] as shares of the picture."},
+            "marker": text("The marker line to resolve or restore."),
+            "mode": choice("fixed pictures every tick and needs ticks. realtime captures the game's clock and needs frames or duration_ms.",
+                &["fixed", "realtime"]),
+            "ticks": whole("With mode fixed, how many ticks.", 1, Some(motion::MOST_TICKS)),
+            "frames": whole("With mode realtime, how many frames.", 1, Some(motion::MOST_FRAMES.into())),
+            "duration_ms": whole("With mode realtime, how long.", 1, Some(motion::MOST_MS.into())),
+            "tick_hz": whole("The game's ticks a second, when it cannot be read.", 1, Some(1000)),
+            "settings": {"type": "object", "additionalProperties": true,
+                "description": "With record, setting keys from `catalog` and the values to use."},
+            "actions": actions("With record, input to play."),
+            "read": {"type": ["object", "array"],
+                "description": "With record or restore, what to read beside each frame: {resource, field} or {entity, components, field}, or a list of up to 8."},
+            "pin": flag("With record, keep the take when the store is full."),
+            "with": text("With compare, the other take's ID or label."),
+            "offset": whole("With compare, ticks from each take's start.", 0, None),
+            "fraction": {"type": "number", "minimum": 0, "maximum": 1,
+                "description": "With compare, how far to the next tick. Default 1."}
+        },
+        "additionalProperties": false
+    })
+}
+
+const NEEDS: &[Need] = &[
+    Need {
+        field: "operation",
+        value: "record",
+        needs: &["mode"],
+    },
+    Need {
+        field: "operation",
+        value: "compare",
+        needs: &["with", "offset"],
+    },
+    Need {
+        field: "operation",
+        value: "resolve",
+        needs: &["marker"],
+    },
+    Need {
+        field: "mode",
+        value: "fixed",
+        needs: &["ticks"],
+    },
+];
 
 pub(crate) fn entries() -> Vec<CommandEntry> {
     vec![CommandEntry::both(
         "takes",
         CliEntry::new(
-            &[
-                "--label",
-                "--open",
-                "--replay",
-                "--mark",
-                "--frame",
-                "--point",
-                "--resolve",
-                "--record",
-                "--ticks",
-                "--frames",
-                "--duration-ms",
-                "--tick-hz",
-                "--set",
-                "--action",
-                "--read",
-                "--pin",
-                "--compare",
-                "--with",
-                "--offset",
-                "--fraction",
-                "--restore",
-                "--target",
-                "--message-format",
-            ],
+            "Keep, compare, replay and mark recorded turns of this game.",
+            FLAGS,
             &[
                 "thrum takes [--label <name>|--open <id|label>|--replay <id|label>] [--target offscreen|chrome-webgpu] [--message-format text|json]",
                 "thrum takes --mark <id|label> [--frame <index>] [--point <x>,<y>] | --resolve <marker>",
@@ -55,34 +191,11 @@ pub(crate) fn entries() -> Vec<CommandEntry> {
             run_cli,
         ),
         McpEntry::new(
-            "Kept turns (takes) in this project's take store. 'list' (default, optional label), 'open' (take ID or label) and 'replay' (take or label, optional target) read them. 'record' captures a turn as motion from a fresh game: mode 'fixed' with ticks, one paused frame per tick, or mode 'realtime' with frames or duration_ms, in elapsed time; optional target 'offscreen', 'chrome-webgpu' or, for fixed, 'attach' to a paused thrum run; optional settings, actions and read as in experiment, label, pin and tick_hz. 'compare' (take, with, offset, optional fraction) says whether two takes pair at a turn offset or why not. 'mark' (take or label, frame, optional point [x, y] as shares) writes a frame's one-line marker, 'resolve' (marker) finds the exact frame a pasted marker names, and 'restore' (marker, or take and frame; optional read and target) replays it to a paused live world.",
-            json!({
-                "type": "object",
-                "properties": {
-                    "operation": {"type": "string"},
-                    "label": {"type": "string"},
-                    "take": {"type": "string"},
-                    "target": {"type": "string"},
-                    "frame": {"type": "integer", "minimum": 0},
-                    "point": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
-                    "marker": {"type": "string"},
-                    "mode": {"type": "string", "enum": ["fixed", "realtime"]},
-                    "ticks": {"type": "integer", "minimum": 1, "maximum": motion::MOST_TICKS},
-                    "frames": {"type": "integer", "minimum": 1, "maximum": motion::MOST_FRAMES},
-                    "duration_ms": {"type": "integer", "minimum": 1, "maximum": motion::MOST_MS},
-                    "tick_hz": {"type": "integer", "minimum": 1},
-                    "settings": {"type": "object"},
-                    "actions": {"type": "array", "items": {"type": "object"}, "maxItems": 32},
-                    "read": {"type": ["object", "array"]},
-                    "pin": {"type": "boolean"},
-                    "with": {"type": "string"},
-                    "offset": {"type": "integer", "minimum": 0},
-                    "fraction": {"type": "number", "minimum": 0, "maximum": 1}
-                },
-                "additionalProperties": false
-            }),
+            "Recorded turns kept in this project: list, open, replay, record, compare, mark a frame, and restore one as a paused live world.",
+            schema(),
             run_mcp,
-        ),
+        )
+        .with_needs(NEEDS),
     )]
 }
 
@@ -221,7 +334,6 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
     let mut frame: Option<u32> = None;
     let mut point: Option<MarkerPoint> = None;
     let mut target = "offscreen";
-    let mut json_out = false;
     let mut operation: Option<&str> = None;
     let mut asked = json!({});
     let mut index = 0;
@@ -266,35 +378,15 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
                 }
                 next(&mut index, arg).and_then(|v| motion_flag(&mut asked, arg, v))
             }
-            "--message-format" => next(&mut index, "--message-format").and_then(|v| match v {
-                "json" => {
-                    json_out = true;
-                    Ok(())
-                }
-                "text" => {
-                    json_out = false;
-                    Ok(())
-                }
-                other => Err(format!("unsupported message format `{other}`")),
-            }),
+            // The tool reads the format itself, so here it is only a value to step over.
+            "--message-format" => next(&mut index, "--message-format").and_then(known_format),
             other if other.starts_with("--message-format=") => {
-                match other.trim_start_matches("--message-format=") {
-                    "json" => {
-                        json_out = true;
-                        Ok(())
-                    }
-                    "text" => {
-                        json_out = false;
-                        Ok(())
-                    }
-                    fmt => Err(format!("unsupported message format `{fmt}`")),
-                }
+                known_format(other.trim_start_matches("--message-format="))
             }
             other => Err(format!("unexpected argument `{other}`")),
         };
         if let Err(err) = parsed {
-            let _written = writeln!(context.stderr, "{err}");
-            return ExitCode::FAILURE;
+            return context.misread(&err);
         }
         index += 1;
     }
@@ -309,8 +401,7 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
         None
     };
     if let Some(why) = misplaced {
-        let _written = writeln!(context.stderr, "{why}");
-        return ExitCode::FAILURE;
+        return context.misread(why);
     }
 
     let result = if let Some(operation) = operation {
@@ -346,7 +437,7 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
 
     match result {
         Ok(value) => {
-            if json_out {
+            if context.json {
                 let _written = writeln!(context.stdout, "{value}");
             } else if let Some(takes) = value["takes"].as_array() {
                 for take in takes {
@@ -369,10 +460,17 @@ fn run_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
             }
             ExitCode::SUCCESS
         }
-        Err(err) => {
-            let _written = writeln!(context.stderr, "{err}");
-            ExitCode::FAILURE
-        }
+        Err(err) => context.refuse(&err),
+    }
+}
+
+fn known_format(format: &str) -> Result<(), String> {
+    if matches!(format, "text" | "json") {
+        Ok(())
+    } else {
+        Err(format!(
+            "unsupported message format `{format}`. Use text or json"
+        ))
     }
 }
 

@@ -415,26 +415,7 @@ fn drawn(bridge: &Bridge, head: Option<thrum_asset::Head>) -> Result<Value> {
 }
 
 pub(super) fn refusal(message: &str) -> Value {
-    let detail = serde_json::from_str::<Value>(message).ok();
-    if let Some(mut item) = detail {
-        if item.get("error").is_some() {
-            return item;
-        }
-        if item.get("code").is_some() {
-            item["error_code"] = item["code"].clone();
-            item["error"] = item["message"].clone();
-            return item;
-        }
-        if let Some(first) = item["findings"].as_array().and_then(|list| list.first())
-            && let Some(message) = first["message"].as_str()
-        {
-            let summary = message.to_owned();
-            item["error_code"] = first["code"].as_str().unwrap_or("reload-refused").into();
-            item["error"] = summary.into();
-            return item;
-        }
-    }
-    json!({"error":message,"error_code":"reload-refused"})
+    crate::refusal::from_text(message, "reload-refused")
 }
 
 impl AgentGame {
@@ -542,9 +523,11 @@ mod tests {
             {"code":"E0282","message":"type needed"}
         ]});
         let result = refusal(&checked.to_string());
-        assert_eq!(result["error"], "unknown brake");
+        assert_eq!(result["error"], "unknown brake (and 1 more in `findings`)");
         assert_eq!(result["error_code"], "E0425");
         assert_eq!(result["findings"], checked["findings"]);
-        assert_eq!(refusal("other failure")["error"], "other failure");
+        let other = refusal("other failure");
+        assert_eq!(other["error"], "other failure");
+        assert_eq!(other["error_code"], "reload-refused");
     }
 }

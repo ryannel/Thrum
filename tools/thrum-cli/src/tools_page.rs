@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::{
     Result,
     dev_link::{Client, Listener},
+    refusal::Refusal,
 };
 use broker::Broker;
 
@@ -252,14 +253,20 @@ impl Drop for Server {
     }
 }
 
-pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<()> {
+pub(super) fn open_running(game: &Path, browser: &Browser) -> Result<String> {
     let address = running_address(game)?;
-    open(&format!("{address}/"), browser)
+    open(&format!("{address}/"), browser)?;
+    Ok(address)
 }
 
 /// Only attach to a loopback server that identifies itself as this game's tools.
 pub(super) fn running_address(game: &Path) -> Result<String> {
-    let absent = || "no game running here; start one with thrum run";
+    let absent = || {
+        Refusal::new(
+            "no-running-game",
+            "no game running here; start one with thrum run",
+        )
+    };
     let address = fs::read_to_string(game.join(MARKER)).map_err(|_| absent())?;
     let socket = address
         .strip_prefix("http://")

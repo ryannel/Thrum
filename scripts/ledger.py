@@ -24,7 +24,7 @@ MAX_TECHNIQUE = 400
 TOP_LEVEL = ("schema_version", "reading", "targets", "state_vocabulary",
              "responsibilities", "capabilities", "techniques")
 LISTS = ("responsibilities", "capabilities", "techniques")
-REQUIRED = ("id", "name", "responsibility", "modules", "implementation", "correctness",
+REQUIRED = ("id", "name", "responsibility", "reach", "modules", "implementation", "correctness",
             "visuals", "device", "rests_on")
 OPTIONAL = ("waits_on", "note")
 STATUSES = ("implementation", "correctness", "visuals")
@@ -38,6 +38,7 @@ TECHNIQUE = ("technique", "source", "owner", "capability")
 RESPONSIBILITY = {"id", "name", "design", "parent"}
 POINTER = re.compile(r"[A-Z][A-Z0-9-]*:[A-Z]+[0-9]+[a-z]?")
 COMMIT = re.compile(r"[0-9a-f]{7,40}")
+REACH = "write \"sdk <chapter>\", \"crate <name> ...\" or \"none\", as `thrum describe` tells a game's maker"
 
 
 def layout(ledger):
@@ -75,7 +76,22 @@ def recorded_done(root):
 FIVE_RULES = (f"a landing edits a capability's row in place and writes nothing else, by the five rules in {RULES}")
 
 
-def check_rows(ledger, packages):
+def check_reach(root, reach):
+    """Why a row's reach is wrong, or None. A game's maker is told what it says, so it must be true."""
+    level, *names = str(reach).split(" ")
+    if level == "none" and not names:
+        return None
+    if level == "sdk" and len(names) == 1:
+        if f"]({names[0]}.md)" in (root / "docs/sdk/llms.txt").read_text(encoding="utf-8"):
+            return None
+        return f"names no chapter {names[0]!r} of docs/sdk/llms.txt"
+    if level == "crate" and names:
+        absent = [name for name in names if not (root / "crates" / name / "Cargo.toml").is_file()]
+        return f"names no crate {', '.join(absent)} under crates/" if absent else None
+    return "is not a reach"
+
+
+def check_rows(root, ledger, packages):
     errors = []
     targets = ledger.get("targets", [])
     vocabulary = ledger.get("state_vocabulary", {})
@@ -103,6 +119,10 @@ def check_rows(ledger, packages):
         if "responsibility" in row and row["responsibility"] not in responsibilities:
             errors.append(f"{where}: responsibility {row['responsibility']!r} is not listed; write one id "
                           "from responsibilities")
+        if "reach" in row and (wrong := check_reach(root, row["reach"])):
+            errors.append(f"{where}: reach {row['reach']!r} {wrong}; {REACH}")
+        if row.get("implementation") == "not_started" and row.get("reach", "none") != "none":
+            errors.append(f"{where}: nothing is built, so its reach is none; {REACH}")
         for status in STATUSES:
             if status in row and row[status] not in vocabulary.get(status, []):
                 errors.append(f"{where}: {status} {row[status]!r} is not a state; write one of "
@@ -180,7 +200,7 @@ def check(root, text=None):
         if not isinstance(entry, dict) or not {"id", "name", "design"} <= set(entry) <= RESPONSIBILITY:
             errors.append(f"{LEDGER}: responsibility {entry!r} has fields outside id, name, design and parent")
     packages = work_packages(root)
-    errors += check_rows(ledger, packages)
+    errors += check_rows(root, ledger, packages)
     rows = {r.get("id") for r in ledger.get("capabilities", []) if isinstance(r, dict)}
     for index, technique in enumerate(ledger.get("techniques", [])):
         name = technique.get("technique", f"techniques[{index}]") if isinstance(technique, dict) else index

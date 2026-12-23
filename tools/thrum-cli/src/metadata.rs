@@ -6,7 +6,7 @@ use std::{
 
 use serde_json::Value;
 
-use crate::{Result, args::Mode, source};
+use crate::{Result, args::Mode, refusal::Refusal, source};
 
 mod cache;
 
@@ -126,7 +126,11 @@ pub(super) fn package<'a>(metadata: &'a Value, directory: &Path) -> Result<&'a V
                 .and_then(|path| Path::new(path).parent())
                 == Some(directory)
         })
-        .ok_or_else(|| "run this command from the game folder".into())
+        .ok_or_else(|| {
+            Refusal::new("no-game", "run this command from the game folder")
+                .with("folder", directory.display().to_string())
+                .into()
+        })
 }
 
 fn resolve(directory: &Path, locked: bool, offline: bool) -> Result<Output> {

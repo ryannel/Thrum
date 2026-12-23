@@ -10,6 +10,7 @@ pub(super) use retain::TurnEvents;
 mod tests;
 use self::plan::Plan;
 use super::{Connection, Result, Session, Value, json};
+use crate::refusal::Refusal;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use sha2::{Digest, Sha256};
 use std::time::Instant;
@@ -42,11 +43,8 @@ fn checked(reply: Value) -> Result<Value> {
     Ok(reply)
 }
 
-fn error(message: &str) -> Value {
-    serde_json::from_str::<Value>(message)
-        .ok()
-        .filter(|value| value.get("error").is_some())
-        .unwrap_or_else(|| json!({"error_code":"experiment-refused","error":message}))
+fn error(why: &(dyn std::error::Error + 'static)) -> Value {
+    crate::refusal::document_as(why, "experiment-refused")
 }
 
 impl Session<'_> {
@@ -183,9 +181,9 @@ impl Session<'_> {
                     }
                     compared
                 }
-                Err(why) => error(&why.to_string()),
+                Err(why) => error(why.as_ref()),
             },
-            Err(why) => error(&why.to_string()),
+            Err(why) => error(why.as_ref()),
         };
         if !receipt.is_null() {
             result["reload"] = receipt;
@@ -256,7 +254,11 @@ impl Session<'_> {
 
     fn saved_edits(&mut self, observing: &mut Option<u64>) -> Result<Value> {
         match &mut self.running {
-            None => Err("start a game before running an experiment".into()),
+            None => Err(Refusal::new(
+                "no-running-game",
+                "start a game before running an experiment",
+            )
+            .into()),
             Some(Connection::Owned(game)) => Ok(game.reload()),
             Some(Connection::Attached { .. }) => {
                 let mut reply = checked(self.wire("await_edits", json!({"observe":true}))?)?;

@@ -11,6 +11,7 @@ mod dev_cost;
 mod dev_fixture;
 mod dev_messages;
 mod dev_reads;
+mod discovery;
 mod effect_files_cli;
 mod export_guards;
 mod frame_costs_cli;

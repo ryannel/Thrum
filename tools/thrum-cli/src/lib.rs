@@ -13,6 +13,7 @@ mod book;
 mod catalog;
 #[doc(hidden)]
 pub mod command_table;
+mod describe;
 pub mod dev_link;
 mod export;
 mod inspect;
@@ -20,6 +21,7 @@ mod launch;
 mod mcp;
 mod metadata;
 mod playtest;
+mod refusal;
 mod review;
 mod rules;
 mod source;
@@ -31,6 +33,8 @@ use args::{Action, ExportTarget, GameCommand, Mode};
 #[doc(hidden)]
 pub use catalog::asset_catalog;
 use command_table::{CliContext, CliRun, CommandTable, CommandTableError};
+use refusal::Refusal;
+use serde_json::{Value, json};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Default, Debug, PartialEq, Eq)]
@@ -170,21 +174,41 @@ pub fn entry_with_table(
 ) -> ExitCode {
     let table = match table {
         Ok(table) => table,
-        Err(error) => return fail_to(&error.to_string(), false, stdout, stderr),
-    };
-    let action = match args::parse(&table, input, legacy.is_some()) {
-        Ok(action) => action,
         Err(error) => return fail_to(&error, false, stdout, stderr),
     };
-    let json = matches!(&action, Action::Game(game) if game.json)
-        || matches!(&action,Action::Trace(args) if args.iter().any(|a|matches!(a.as_str(),"--message-format=json"|"json")));
+    let input: Vec<String> = input.into_iter().collect();
+    let json = args::wants_json(&input);
+    let action = match args::parse(&table, input, legacy.is_some()) {
+        Ok(action) => action,
+        Err(error) => {
+            let refusal = Refusal::new("invalid-command", error);
+            return fail_to(&refusal, json, stdout, stderr);
+        }
+    };
     let result: Result<ExitCode> = match action {
-        Action::Help => writeln!(stdout, "{}", table.help())
-            .map(|()| ExitCode::SUCCESS)
-            .map_err(Into::into),
-        Action::Version => writeln!(stdout, "thrum {} ({})", source::VERSION, source::REVISION)
-            .map(|()| ExitCode::SUCCESS)
-            .map_err(Into::into),
+        Action::Help(None) if json => describe::document(&table, None, None)
+            .map_err(Into::into)
+            .and_then(|document| answer(stdout, &document, "", true)),
+        Action::Help(Some(name)) if json => {
+            describe::document(&table, Some("commands"), Some(&name))
+                .map_err(Into::into)
+                .and_then(|document| answer(stdout, &document, "", true))
+        }
+        Action::Help(name) => {
+            let text = name.and_then(|name| table.command_help(&name));
+            answer(
+                stdout,
+                &json!({}),
+                &text.unwrap_or_else(|| table.help()),
+                false,
+            )
+        }
+        Action::Version => answer(
+            stdout,
+            &json!({"success": true, "version": source::VERSION, "revision": source::REVISION}),
+            &format!("thrum {} ({})", source::VERSION, source::REVISION),
+            json,
+        ),
         Action::New { folder, template } => template::create(
             &folder,
             &template,
@@ -193,22 +217,66 @@ pub fn entry_with_table(
                 .as_deref()
                 .and_then(std::ffi::OsStr::to_str),
         )
-        .map(|()| ExitCode::SUCCESS)
-        .map_err(Into::into),
+        .map_err(Into::into)
+        .and_then(|()| {
+            let made = json!({
+                "success": true, "folder": folder, "template": template,
+                "next": ["thrum check", "thrum run"],
+            });
+            answer(stdout, &made, "", json)
+        }),
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| tools_page::open_running(&directory, &environment.browser))
-            .map(|()| ExitCode::SUCCESS),
+            .and_then(|address| {
+                let opened = json!({"success": true, "address": address});
+                answer(stdout, &opened, "", json)
+            }),
         Action::Trace(args) => std::env::current_dir()
             .map_err(Into::into)
-            .and_then(|directory| mcp::trace::cli(&table, &directory, environment, &args, json))
+            .and_then(|directory| {
+                mcp::trace::cli(&table, &directory, environment, &args, json, stdout)
+            })
             .map(|()| ExitCode::SUCCESS),
-        Action::Docs(what) => book::print(what.as_deref())
-            .map(|()| ExitCode::SUCCESS)
-            .map_err(Into::into),
-        Action::Inspect(command) => std::env::current_dir()
+        Action::Docs {
+            search: Some(words),
+            ..
+        } => {
+            let hits = book::search(&table, &words);
+            answer(
+                stdout,
+                &search_document(&words, &hits),
+                &search_text(&words, &hits),
+                json,
+            )
+        }
+        Action::Docs { name, full, .. } => book::find(&table, name.as_deref(), full)
             .map_err(Into::into)
-            .map(|directory| inspect::run_cli(&directory, &command, stdout, stderr)),
+            .and_then(|found| {
+                let text = if full {
+                    found.text.clone()
+                } else {
+                    found_text(&found)
+                };
+                answer(stdout, &found_document(&found), &text, json)
+            }),
+        Action::Describe { section, name } => {
+            let (section, name) = (section.as_deref(), name.as_deref());
+            describe::document(&table, section, name)
+                .map_err(Into::into)
+                .and_then(|document| {
+                    let text = if json {
+                        String::new()
+                    } else {
+                        describe::text(&table, section, name)
+                    };
+                    answer(stdout, &document, &text, json)
+                })
+        }
+        Action::Inspect(path) => std::env::current_dir()
+            .map_err(Into::into)
+            .and_then(|directory| inspect::run_cli(&directory, path.as_deref(), json, stdout))
+            .map(|()| ExitCode::SUCCESS),
         Action::Mcp => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| mcp::serve(&table, &directory, environment))
@@ -216,7 +284,18 @@ pub fn entry_with_table(
         Action::Export(export) => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| export::run(&directory, &export, legacy, environment))
-            .map(|()| ExitCode::SUCCESS),
+            .and_then(|(mut record, folder)| {
+                record["success"] = true.into();
+                record["folder"] = json!(folder);
+                let text = format!(
+                    "Exported {} for {} to {} ({} bytes)",
+                    record["game"].as_str().unwrap_or_default(),
+                    export.target.name(),
+                    folder.display(),
+                    record["bytes"]
+                );
+                answer(stdout, &record, &text, json)
+            }),
         Action::Module { name, args } => {
             std::env::current_dir()
                 .map_err(Into::into)
@@ -228,6 +307,7 @@ pub fn entry_with_table(
                                 environment,
                                 stdout,
                                 stderr,
+                                json,
                             };
                             Ok(handler(&mut context, &args))
                         }
@@ -258,8 +338,69 @@ pub fn entry_with_table(
     };
     match result {
         Ok(code) => code,
-        Err(error) => fail_to(&error.to_string(), json, stdout, stderr),
+        Err(error) => fail_to(error.as_ref(), json, stdout, stderr),
     }
+}
+
+/// Print a finished command's answer: one JSON document, or its text when it has any.
+fn answer(stdout: &mut dyn Write, document: &Value, text: &str, json: bool) -> Result<ExitCode> {
+    if json {
+        let mut document = document.clone();
+        if document.get("success").is_none() {
+            document["success"] = true.into();
+        }
+        writeln!(stdout, "{document}")?;
+    } else if !text.is_empty() {
+        writeln!(stdout, "{}", text.trim_end_matches('\n'))?;
+    }
+    Ok(ExitCode::SUCCESS)
+}
+
+/// What `docs` answers with for a name, on the command line and over MCP.
+fn found_document(found: &book::Answer) -> Value {
+    let mut document = json!({"kind": found.kind, "name": found.name, "text": found.text});
+    if !found.also.is_empty() {
+        document["also"] = json!(found.also);
+    }
+    document
+}
+
+fn found_text(found: &book::Answer) -> String {
+    let mut text = found.text.clone();
+    if !found.also.is_empty() {
+        let names: Vec<_> = found
+            .also
+            .iter()
+            .map(|name| format!("`thrum docs {name}`"))
+            .collect();
+        text = format!(
+            "{}\n\nAlso of this name: {}",
+            text.trim_end(),
+            names.join(", ")
+        );
+    }
+    text
+}
+
+fn search_document(words: &str, hits: &[book::Hit]) -> Value {
+    let rows: Vec<_> = hits
+        .iter()
+        .map(|hit| json!({"name": hit.name, "about": hit.about}))
+        .collect();
+    json!({"search": words, "results": rows})
+}
+
+fn search_text(words: &str, hits: &[book::Hit]) -> String {
+    if hits.is_empty() {
+        return format!("Nothing in the book matches `{words}`. `thrum docs` lists its chapters.");
+    }
+    let mut text = String::new();
+    for hit in hits {
+        for part in [&hit.name, "  ", &hit.about, "\n"] {
+            text.push_str(part);
+        }
+    }
+    text + "\nOpen one with `thrum docs <name>`."
 }
 
 /// Serve MCP JSON-RPC requests over caller-supplied streams using a supplied command table.
@@ -275,15 +416,19 @@ pub fn serve_mcp_io(
     mcp::serve_io(&table, directory, environment, input, output)
 }
 
-fn fail_to(error: &str, json: bool, stdout: &mut dyn Write, stderr: &mut dyn Write) -> ExitCode {
+/// Report a refusal as text, or as the one document every refusal has, and give its exit code.
+pub(crate) fn fail_to(
+    error: &(dyn std::error::Error + 'static),
+    json: bool,
+    stdout: &mut dyn Write,
+    stderr: &mut dyn Write,
+) -> ExitCode {
     if json {
-        let document = serde_json::from_str::<serde_json::Value>(error)
-            .unwrap_or_else(|_| serde_json::json!({"reason": "startup-refused", "message": error}));
-        let _reported = writeln!(stdout, "{document}");
+        let _reported = writeln!(stdout, "{}", refusal::document(error));
     } else {
         let _reported = writeln!(stderr, "thrum: {error}");
     }
-    ExitCode::FAILURE
+    refusal::ending(error).into()
 }
 
 fn dispatch(
@@ -302,8 +447,7 @@ fn dispatch(
             if command.mode == Mode::Check {
                 let digest = rules::check(cargo, output)?;
                 if command.json {
-                    let response = serde_json::json!({
-                        "reason": "rules-check",
+                    let response = json!({
                         "digest": digest,
                         "success": true,
                         "backend": backend,
@@ -329,7 +473,17 @@ fn dispatch(
                     output,
                     &environment.browser,
                     &environment.ios,
-                )
+                )?;
+                if let Some(file) = &command.shot
+                    && command.json
+                {
+                    let (width, height) = image::image_dimensions(file)?;
+                    let shot = json!({
+                        "success": true, "file": file, "width": width, "height": height,
+                    });
+                    writeln!(stdout, "{shot}")?;
+                }
+                Ok(())
             }
         },
     )
@@ -386,7 +540,7 @@ fn prepared_game<T>(
         metadata: &metadata,
         assets: &assets,
         legacy,
-        structured_findings: command.mcp,
+        structured_findings: command.json,
         launch_jobs: None,
         web,
         compiler,
@@ -470,13 +624,13 @@ pub fn command_refusal(input: impl IntoIterator<Item = String>) -> Option<String
 /// What the installed tool offers, for the book's guard: each command with its flags, the
 /// global flags, the templates, the book's chapters and each `thrum mcp` tool with its schema.
 #[doc(hidden)]
-pub fn surface() -> serde_json::Value {
+pub fn surface() -> Value {
     let table = CommandTable::default_table().expect("valid built-in command table");
     let commands: serde_json::Map<_, _> = table
         .cli_commands()
-        .map(|(name, flags)| (name.to_owned(), serde_json::json!(flags)))
+        .map(|(name, flags)| (name.to_owned(), json!(flags)))
         .collect();
-    serde_json::json!({
+    json!({
         "commands": commands,
         "global": ["--help", "--version"],
         "templates": template::NAMES,

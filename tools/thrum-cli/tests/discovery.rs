@@ -1,0 +1,232 @@
+//! What an agent that has only the installed tool can find out, and how it is told no.
+
+use std::{io::Cursor, path::Path, process::ExitCode, time::Instant};
+
+use serde_json::{Value, json};
+use thrum_cli::{ProcessEnvironment, command_table::CommandTable};
+
+/// Run a command line in this process and return its exit code and both outputs.
+fn thrum(words: &[&str]) -> (ExitCode, String, String) {
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    let code = thrum_cli::entry_with_table(
+        CommandTable::default_table(),
+        words.iter().map(|word| (*word).to_owned()),
+        None,
+        &ProcessEnvironment::default(),
+        &mut stdout,
+        &mut stderr,
+    );
+    let text = |bytes| String::from_utf8(bytes).expect("UTF-8 output");
+    (code, text(stdout), text(stderr))
+}
+
+/// Call MCP tools in one session with no game, in an empty folder.
+fn mcp(folder: &Path, calls: &[(&str, Value)]) -> Vec<Value> {
+    let mut lines = String::new();
+    for (index, (name, arguments)) in calls.iter().enumerate() {
+        let request = json!({"jsonrpc": "2.0", "id": index, "method": "tools/call",
+            "params": {"name": name, "arguments": arguments}});
+        lines.push_str(&format!("{request}\n"));
+    }
+    let mut out = Vec::new();
+    thrum_cli::serve_mcp_io(
+        CommandTable::default_table(),
+        folder,
+        &ProcessEnvironment::default(),
+        Cursor::new(lines),
+        &mut out,
+    )
+    .expect("serve");
+    String::from_utf8(out)
+        .expect("UTF-8 output")
+        .lines()
+        .map(|line| serde_json::from_str::<Value>(line).expect("a reply")["result"].take())
+        .collect()
+}
+
+/// Every argument at every depth says what it is for and what shape it has.
+fn undescribed(schema: &Value, path: &str, missing: &mut Vec<String>) {
+    for (name, field) in schema["properties"].as_object().into_iter().flatten() {
+        let path = format!("{path}.{name}");
+        let any = name == "value" && path.starts_with("edit");
+        if field["description"]
+            .as_str()
+            .is_none_or(|about| about.len() < 10)
+            || (field["type"].is_null() && !any)
+            || (field["type"] == "array" && field["items"]["type"].is_null())
+            || (field["type"] == "object"
+                && field["properties"].is_null()
+                && field["additionalProperties"] != true)
+        {
+            missing.push(path.clone());
+        }
+        undescribed(field, &path, missing);
+        undescribed(&field["items"], &path, missing);
+    }
+}
+
+#[test]
+fn every_tool_argument_is_described_with_its_choices_and_shape() {
+    let mut missing = Vec::new();
+    let tools = CommandTable::default_table().unwrap().mcp_tool_schemas();
+    for tool in &tools {
+        let name = tool["name"].as_str().unwrap();
+        let schema = &tool["inputSchema"];
+        assert_eq!(schema["additionalProperties"], false, "{name}");
+        undescribed(schema, name, &mut missing);
+        for choice in ["operation", "target", "section"] {
+            let field = &schema["properties"][choice];
+            assert!(
+                field.is_null() || field["enum"].is_array(),
+                "{name}.{choice}"
+            );
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new());
+    // A client reads this list into every conversation, so it stays short.
+    let size = json!(tools).to_string().len();
+    assert!(size < 24_000, "tools/list is {size} bytes");
+}
+
+#[test]
+fn a_refused_tool_call_is_an_error_with_a_code_and_never_waits() {
+    let folder = thrum_test_support::Scratch::new("discovery-refusals");
+    let calls = [
+        ("entities", json!({"limit": 1}), "invalid-arguments"),
+        ("time", json!({"operation": "stpe"}), "invalid-arguments"),
+        (
+            "takes",
+            json!({"operation": "compare"}),
+            "invalid-arguments",
+        ),
+        ("tiem", json!({}), "unknown-tool"),
+        ("status", json!({}), "no-running-game"),
+        ("catalog", json!({"section": "scenes"}), "no-running-game"),
+        ("experiment", json!({}), "no-running-game"),
+        ("reload", json!({}), "reload-unavailable"),
+        ("trace_input", json!({"tick": 1}), "T0902"),
+        ("check", json!({}), "no-game"),
+        ("start", json!({}), "no-game"),
+        ("start", json!({"target": "attach"}), "no-running-game"),
+        ("inspect", json!({"path": "absent.glb"}), "io-error"),
+        ("docs", json!({"name": "Sprit"}), "unknown-name"),
+        (
+            "describe",
+            json!({"section": "errors", "name": "T9"}),
+            "unknown-name",
+        ),
+        (
+            "takes",
+            json!({"operation": "open", "label": "x"}),
+            "refused",
+        ),
+    ];
+    let asked: Vec<_> = calls
+        .iter()
+        .map(|(name, given, _)| (*name, given.clone()))
+        .collect();
+    let started = Instant::now();
+    let replies = mcp(folder.path(), &asked);
+    assert!(started.elapsed().as_secs() < 5, "{:?}", started.elapsed());
+    for ((name, given, code), reply) in calls.iter().zip(&replies) {
+        let told = &reply["structuredContent"];
+        assert_eq!(reply["isError"], true, "{name} {given}: {reply}");
+        assert_eq!(told["success"], false, "{told}");
+        assert_eq!(told["error_code"], *code, "{name} {given}: {told}");
+        assert!(told["error"].is_string(), "{told}");
+        let text = reply["content"][0]["text"].as_str().unwrap();
+        assert!(
+            text.contains(&format!("\"error_code\":\"{code}\"")),
+            "{text}"
+        );
+    }
+    assert_eq!(replies[0]["structuredContent"]["field"], "group");
+    assert_eq!(replies[3]["structuredContent"]["nearest"][0], "time");
+}
+
+#[test]
+fn docs_and_describe_answer_the_same_over_mcp() {
+    let folder = thrum_test_support::Scratch::new("discovery-docs");
+    let replies = mcp(
+        folder.path(),
+        &[
+            ("docs", json!({"name": "T0305"})),
+            ("docs", json!({"search": "save slots"})),
+            ("docs", json!({})),
+            ("describe", json!({})),
+            (
+                "describe",
+                json!({"section": "capabilities", "name": "open_sea"}),
+            ),
+        ],
+    );
+    for reply in &replies {
+        assert_eq!(reply["isError"], false, "{reply}");
+        let size = reply["structuredContent"].to_string().len();
+        assert!(size < 6500, "{size}");
+    }
+    let told = |index: usize| &replies[index]["structuredContent"];
+    assert!(told(0)["text"].as_str().unwrap().contains("Game::scene"));
+    assert!(told(1)["results"].as_array().unwrap().len() > 3);
+    assert!(told(3)["capabilities"]["do_not_exist_yet"].is_array());
+    assert_eq!(told(4)["capabilities"][0]["reach"], "crate");
+    let (_, line, _) = thrum(&["docs", "T0305", "--message-format", "json"]);
+    let line: Value = serde_json::from_str(&line).unwrap();
+    assert_eq!(line["text"], told(0)["text"]);
+}
+
+#[test]
+fn every_command_describes_itself_and_answers_in_one_failure_shape() {
+    let (_, commands, _) = thrum(&["describe", "commands", "--message-format=json"]);
+    let commands: Value = serde_json::from_str(&commands).unwrap();
+    assert_eq!(commands["success"], true);
+    assert_eq!(commands["exit_codes"].as_array().unwrap().len(), 5);
+    let endless = ["run", "serve", "mcp"];
+    for command in commands["commands"].as_array().unwrap() {
+        let name = command["name"].as_str().unwrap();
+        for words in [&[name, "--help"][..], &["help", name]] {
+            let (code, help, errors) = thrum(words);
+            assert_eq!((code, errors.as_str()), (ExitCode::SUCCESS, ""), "{name}");
+            assert!(help.starts_with(&format!("thrum {name}: ")), "{help}");
+            for flag in command["flags"].as_array().unwrap() {
+                let (flag, about) = (flag["flag"].as_str(), flag["about"].as_str());
+                assert!(help.contains(flag.unwrap()) && help.contains(about.unwrap()));
+            }
+            assert!(help.contains("exit codes:"), "{help}");
+        }
+        assert_eq!(command["json"], !endless.contains(&name), "{name}");
+        // A line that no command understands is refused alike, in JSON when it was asked for.
+        let (code, told, errors) = thrum(&[name, "--bogus", "--message-format", "json"]);
+        assert_eq!(
+            (code, errors.as_str()),
+            (ExitCode::from(2), ""),
+            "{name}: {told}"
+        );
+        let told: Value = serde_json::from_str(&told).expect("one JSON document");
+        assert_eq!(told["success"], false, "{told}");
+        assert_eq!(told["error_code"], "invalid-command", "{told}");
+        assert!(told["error"].is_string(), "{told}");
+    }
+    let (code, _, told) = thrum(&["chekc"]);
+    assert_eq!(code, ExitCode::from(2));
+    assert!(told.contains("Did you mean check?"), "{told}");
+    let (code, _, told) = thrum(&["check", "--mesage-format", "json"]);
+    assert_eq!(code, ExitCode::from(2));
+    assert!(told.contains("Did you mean --message-format?"), "{told}");
+}
+
+#[test]
+fn exit_codes_tell_a_missing_game_from_a_refused_one() {
+    // The tests run in the tool's own folder, which is a crate and no game.
+    let (code, told, _) = thrum(&["tools", "--message-format", "json"]);
+    assert_eq!(code, ExitCode::from(3), "{told}");
+    let told: Value = serde_json::from_str(&told).unwrap();
+    assert_eq!(told["error_code"], "no-running-game");
+    let (code, told, _) = thrum(&["docs", "Sprit", "--message-format", "json"]);
+    assert_eq!(code, ExitCode::from(2));
+    let told: Value = serde_json::from_str(&told).unwrap();
+    assert_eq!(told["nearest"][0], "thrum::Sprite");
+    let (code, told, _) = thrum(&["inspect", "absent.glb", "--message-format", "json"]);
+    assert_eq!(code, ExitCode::from(1));
+    assert!(told.contains("\"error_code\""), "{told}");
+}

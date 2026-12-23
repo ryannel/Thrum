@@ -1,7 +1,7 @@
 //! A process runs one game. Keep only the most recent validated graph,
 //! shared with the cook thread. Recheck content, including absent files, so
 //! editors that replace a file or preserve its timestamp cannot fool it.
-use super::{Mode, Path, PathBuf, Result, Value, fs};
+use super::{Mode, Path, PathBuf, Refusal, Result, Value, fs};
 use std::{
     collections::BTreeSet,
     io::ErrorKind,
@@ -78,6 +78,15 @@ pub(crate) fn matched(
     legacy: Option<&Path>,
     mode: Mode,
 ) -> Result<(Arc<Value>, &'static str)> {
+    // Cargo would use a workspace above this folder, or say only that it found no manifest.
+    if !directory.join("Cargo.toml").is_file() {
+        return Err(Refusal::new(
+            "no-game",
+            "there is no game here. Run this command from the game folder, or make a game with thrum new",
+        )
+        .with("folder", directory.display().to_string())
+        .into());
+    }
     let web = mode == Mode::Web;
     let mut slot = GRAPH.lock().expect("game graph");
     if !slot

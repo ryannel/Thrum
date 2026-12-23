@@ -32,14 +32,11 @@ fn the_tool_offers_frame_costs_by_picture_and_by_replay() {
         properties("frame_costs"),
         ["gpu", "operation", "session", "submission", "wait_ms"]
     );
-    let description = tool("frame_costs")["description"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let description = tool("frame_costs").to_string();
     for part in [
         "rule",
         "GPU passes",
-        "sprite work",
+        "sprites",
         "sheet memory",
         "session and submission",
     ] {

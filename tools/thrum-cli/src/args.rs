@@ -4,17 +4,32 @@ use crate::command_table::{BuiltinCli, CliRun, CommandTable};
 
 #[derive(Debug)]
 pub(crate) enum Action {
-    Help,
+    /// Every command's usage, or one command's own help.
+    Help(Option<String>),
     Version,
     Tools,
     Mcp,
-    Docs(Option<String>),
-    Inspect(crate::inspect::InspectCommand),
+    Docs {
+        name: Option<String>,
+        search: Option<String>,
+        full: bool,
+    },
+    Describe {
+        section: Option<String>,
+        name: Option<String>,
+    },
+    Inspect(Option<PathBuf>),
     Trace(Vec<String>),
-    New { folder: PathBuf, template: String },
+    New {
+        folder: PathBuf,
+        template: String,
+    },
     Game(GameCommand),
     Export(ExportCommand),
-    Module { name: String, args: Vec<String> },
+    Module {
+        name: String,
+        args: Vec<String>,
+    },
 }
 
 /// What `thrum export` makes, and where.
@@ -53,7 +68,7 @@ fn new(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     let template = match input.next().as_deref() {
         None => "2d".to_owned(),
         Some("--template") => argument(&mut input, "--template")?,
-        Some(other) => return Err(format!("unknown new argument {other}")),
+        Some(other) => return Err(format!("unexpected argument {other}")),
     };
     if let Some(other) = input.next() {
         return Err(format!("unexpected argument {other}"));
@@ -67,53 +82,98 @@ fn new(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
     Ok(Action::New { folder, template })
 }
 
-/// `thrum docs`, `thrum docs <chapter>` or `thrum docs --full`.
-fn docs(mut input: impl Iterator<Item = String>) -> Result<Action, String> {
-    match (input.next(), input.next()) {
-        (None, _) => Ok(Action::Docs(None)),
-        (Some(flag), None) if matches!(flag.as_str(), "--help" | "-h") => Ok(Action::Help),
-        (Some(what), None) if what == "--full" || !what.starts_with('-') => {
-            Ok(Action::Docs(Some(what)))
+/// `thrum docs [<name>|--search <words>] [--full]`.
+fn docs(table: &CommandTable, input: impl Iterator<Item = String>) -> Result<Action, String> {
+    let (mut name, mut words, mut full, mut searching) = (None, Vec::new(), false, false);
+    for option in input {
+        table.check_cli_flag("docs", &option)?;
+        match option.as_str() {
+            "--full" => full = true,
+            "--search" if name.is_none() => searching = true,
+            flag if flag.starts_with('-') => return Err(format!("unexpected argument {flag}")),
+            // Every word after --search is part of what to look for, quoted or not.
+            _ if searching => words.push(option),
+            _ if name.is_none() => name = Some(option),
+            _ => {
+                return Err(format!(
+                    "unexpected argument {option}. Search with --search"
+                ));
+            }
         }
-        (Some(other), None) | (_, Some(other)) => Err(format!("unexpected argument {other}")),
     }
+    if searching && words.is_empty() {
+        return Err("--search needs words to look for".into());
+    }
+    if searching && full {
+        return Err("--full goes with a name".into());
+    }
+    Ok(Action::Docs {
+        name,
+        search: searching.then(|| words.join(" ")),
+        full,
+    })
 }
 
-/// `thrum inspect [<file>] [--message-format text|json]`.
-fn inspect(
-    table: &CommandTable,
-    mut input: impl Iterator<Item = String>,
-) -> Result<Action, String> {
-    let mut path = None;
-    let mut json = false;
-    while let Some(option) = input.next() {
-        if matches!(option.as_str(), "--help" | "-h") {
-            return Ok(Action::Help);
+/// `thrum describe [<section> [<name>]]` and `thrum help [<command>]` take names alone.
+fn names<const MOST: usize>(
+    input: impl Iterator<Item = String>,
+) -> Result<[Option<String>; MOST], String> {
+    let mut found = [const { None }; MOST];
+    for (index, name) in input.enumerate() {
+        if name.starts_with('-') || index >= MOST {
+            return Err(format!("unexpected argument {name}"));
         }
-        if option.starts_with("--") {
-            table.check_cli_flag("inspect", &option)?;
-            let format = if let Some(value) = option.strip_prefix("--message-format=") {
-                value.to_owned()
-            } else if option == "--message-format" {
-                argument(&mut input, "--message-format")?
-            } else {
-                return Err(format!("unexpected argument {option}"));
-            };
-            match format.as_str() {
-                "json" => json = true,
-                "text" => json = false,
-                other => return Err(format!("unknown message format {other} (use text or json)")),
-            }
-        } else if path.is_none() {
-            path = Some(PathBuf::from(option));
-        } else {
+        found[index] = Some(name);
+    }
+    Ok(found)
+}
+
+/// `thrum inspect [<file>]`.
+fn inspect(table: &CommandTable, input: impl Iterator<Item = String>) -> Result<Action, String> {
+    let mut path = None;
+    for option in input {
+        table.check_cli_flag("inspect", &option)?;
+        if option.starts_with('-') || path.is_some() {
             return Err(format!("unexpected argument {option}"));
         }
+        path = Some(PathBuf::from(option));
     }
-    Ok(Action::Inspect(crate::inspect::InspectCommand {
-        path,
-        json,
-    }))
+    Ok(Action::Inspect(path))
+}
+
+/// Whether a command line asks for JSON, read even from one that is refused.
+pub(crate) fn wants_json(input: &[String]) -> bool {
+    let mut words = input.iter();
+    let mut json = false;
+    while let Some(word) = words.next() {
+        let format = match word.strip_prefix("--message-format=") {
+            Some(format) => Some(format),
+            None if word == "--message-format" => words.next().map(String::as_str),
+            None => continue,
+        };
+        json = format == Some("json");
+    }
+    json
+}
+
+/// Take `--message-format` out of a finishing command's arguments, so no command reads it itself.
+fn take_format(input: Vec<String>) -> Result<Vec<String>, String> {
+    let mut rest = Vec::with_capacity(input.len());
+    let mut words = input.into_iter();
+    while let Some(word) = words.next() {
+        let format = if word == "--message-format" {
+            argument(&mut words, "--message-format")?
+        } else if let Some(format) = word.strip_prefix("--message-format=") {
+            format.to_owned()
+        } else {
+            rest.push(word);
+            continue;
+        };
+        if !matches!(format.as_str(), "text" | "json") {
+            return Err(format!("unknown message format {format}. Use text or json"));
+        }
+    }
+    Ok(rest)
 }
 
 fn export(table: &CommandTable, mut input: impl Iterator<Item = String>) -> Result<Action, String> {
@@ -121,7 +181,6 @@ fn export(table: &CommandTable, mut input: impl Iterator<Item = String>) -> Resu
     while let Some(option) = input.next() {
         table.check_cli_flag("export", &option)?;
         let chosen = match option.as_str() {
-            "--help" | "-h" => return Ok(Action::Help),
             "--mac" => ExportTarget::Mac,
             "--web" => ExportTarget::Web,
             "--ios" => ExportTarget::Ios,
@@ -166,6 +225,8 @@ pub(crate) struct GameCommand {
     pub(crate) record: Option<PathBuf>,
     pub(crate) replay: Option<PathBuf>,
     pub(crate) page: Page,
+    /// Where `thrum shot` writes its picture.
+    pub(crate) shot: Option<PathBuf>,
 }
 
 /// Who opens a Web game's page.
@@ -195,13 +256,9 @@ fn parse_module(
     table: &CommandTable,
     name: &str,
     validate: Option<crate::command_table::ArgValidator>,
-    input: impl Iterator<Item = String>,
+    args: Vec<String>,
 ) -> Result<Action, String> {
-    let args: Vec<String> = input.collect();
     for option in &args {
-        if matches!(option.as_str(), "--help" | "-h") {
-            return Ok(Action::Help);
-        }
         table.check_cli_flag(name, option)?;
     }
     if let Some(validate) = validate {
@@ -218,69 +275,119 @@ pub(crate) fn parse(
     input: impl IntoIterator<Item = String>,
     legacy: bool,
 ) -> Result<Action, String> {
-    let mut input = input.into_iter().peekable();
-    let mut game = GameCommand::default();
-    let mut target_set = false;
-    let mut command = "run";
+    let mut input: Vec<String> = input.into_iter().collect();
+    let mut game = GameCommand {
+        json: wants_json(&input),
+        ..GameCommand::default()
+    };
+    let mut command = "run".to_owned();
     // The checkout's entry point exports too, so its tests link this worktree offline.
-    if legacy && input.next_if(|first| first == "export").is_some() {
-        return export(table, input);
+    if legacy && input.first().is_some_and(|first| first == "export") {
+        return export(table, input.into_iter().skip(1));
     }
     if !legacy {
-        match input.next().as_deref() {
-            None | Some("--help" | "-h") => return Ok(Action::Help),
-            Some("--version" | "-V") => return Ok(Action::Version),
-            Some(name) => {
-                let Some(cli) = table.find_cli(name) else {
-                    return Err(format!("unknown command {name}"));
+        if input.is_empty() {
+            return Ok(Action::Help(None));
+        }
+        let name = input.remove(0);
+        match name.as_str() {
+            "--help" | "-h" => return Ok(Action::Help(None)),
+            "--version" | "-V" => {
+                return take_format(input)?
+                    .first()
+                    .map_or(Ok(Action::Version), |other| {
+                        Err(format!("unexpected argument {other}"))
+                    });
+            }
+            _ => {}
+        }
+        let Some(cli) = table.find_cli(&name) else {
+            return Err(unknown_command(table, &name));
+        };
+        if input
+            .iter()
+            .any(|word| matches!(word.as_str(), "--help" | "-h"))
+        {
+            return Ok(Action::Help(Some(name)));
+        }
+        let CliRun::Builtin(kind) = cli.run else {
+            return parse_module(table, &name, cli.validate, input);
+        };
+        if cli.answers_in_json() {
+            input = take_format(input)?;
+        }
+        let mut rest = input.into_iter();
+        match kind {
+            BuiltinCli::Help => {
+                let [name] = names(rest)?;
+                return match name {
+                    Some(name) if table.find_cli(&name).is_none() => {
+                        Err(unknown_command(table, &name))
+                    }
+                    name => Ok(Action::Help(name)),
                 };
-                match cli.run {
-                    CliRun::Builtin(BuiltinCli::Help) => return Ok(Action::Help),
-                    CliRun::Builtin(BuiltinCli::New) => return new(input),
-                    CliRun::Builtin(BuiltinCli::Trace) => {
-                        let args: Vec<String> = input.collect();
-                        for option in &args {
-                            table.check_cli_flag("trace", option)?;
-                        }
-                        return Ok(Action::Trace(args));
-                    }
-                    CliRun::Builtin(BuiltinCli::Docs) => return docs(input),
-                    CliRun::Builtin(BuiltinCli::Inspect) => return inspect(table, input),
-                    CliRun::Builtin(BuiltinCli::Mcp) => {
-                        return match input.next().as_deref() {
-                            None => Ok(Action::Mcp),
-                            Some("--help" | "-h") => Ok(Action::Help),
-                            Some(other) => Err(format!("unexpected argument {other}")),
-                        };
-                    }
-                    CliRun::Builtin(BuiltinCli::Tools) => {
-                        return match input.next().as_deref() {
-                            None => Ok(Action::Tools),
-                            Some("--help" | "-h") => Ok(Action::Help),
-                            Some(other) => Err(format!("unexpected argument {other}")),
-                        };
-                    }
-                    CliRun::Builtin(BuiltinCli::Export) => return export(table, input),
-                    CliRun::Builtin(BuiltinCli::Run) => (),
-                    CliRun::Builtin(BuiltinCli::Serve) => {
-                        game.mode = Mode::Serve;
-                        command = "serve";
-                    }
-                    CliRun::Builtin(BuiltinCli::Check) => {
-                        game.mode = Mode::Check;
-                        command = "check";
-                    }
-                    CliRun::Builtin(BuiltinCli::Shot) => {
-                        game.mode = Mode::Shot;
-                        command = "shot";
-                        game.game_args
-                            .extend(["--thrum-shot".to_owned(), shot_path(&mut input, "shot")?]);
-                    }
-                    CliRun::Module(_) => return parse_module(table, name, cli.validate, input),
+            }
+            BuiltinCli::New => return new(rest),
+            BuiltinCli::Trace => {
+                let args: Vec<String> = rest.collect();
+                for option in &args {
+                    table.check_cli_flag("trace", option)?;
                 }
+                return Ok(Action::Trace(args));
+            }
+            BuiltinCli::Docs => return docs(table, rest),
+            BuiltinCli::Describe => {
+                let [section, name] = names(rest)?;
+                return Ok(Action::Describe { section, name });
+            }
+            BuiltinCli::Inspect => return inspect(table, rest),
+            BuiltinCli::Mcp => {
+                let [] = names(rest)?;
+                return Ok(Action::Mcp);
+            }
+            BuiltinCli::Tools => {
+                let [] = names(rest)?;
+                return Ok(Action::Tools);
+            }
+            BuiltinCli::Export => return export(table, rest),
+            BuiltinCli::Run => (),
+            BuiltinCli::Serve => game.mode = Mode::Serve,
+            BuiltinCli::Check => game.mode = Mode::Check,
+            BuiltinCli::Shot => {
+                game.mode = Mode::Shot;
+                let path = shot_path(&mut rest, "shot")?;
+                game.shot = Some(path.clone().into());
+                game.game_args.extend(["--thrum-shot".to_owned(), path]);
             }
         }
+        command = name;
+        input = rest.collect();
     }
+    game_options(table, &command, legacy, game, input)
+}
+
+fn unknown_command(table: &CommandTable, name: &str) -> String {
+    let known: Vec<_> = table.cli_commands().map(|(name, _)| name).collect();
+    let near = crate::refusal::nearest(name, known.iter().copied(), 1);
+    let hint = near
+        .first()
+        .map_or_else(String::new, |near| format!(" Did you mean {near}?"));
+    format!(
+        "unknown command {name}.{hint} The commands are {}",
+        known.join(", ")
+    )
+}
+
+/// The options of `run`, `serve`, `check` and `shot`, and of the checkout's entry point.
+fn game_options(
+    table: &CommandTable,
+    command: &str,
+    legacy: bool,
+    mut game: GameCommand,
+    input: Vec<String>,
+) -> Result<Action, String> {
+    let mut input = input.into_iter();
+    let mut target_set = false;
     while let Some(option) = input.next() {
         if !legacy {
             table.check_cli_flag(command, &option)?;
@@ -290,7 +397,7 @@ pub(crate) fn parse(
             .filter(|(flag, _)| *flag == "--message-format")
             .map_or((option.as_str(), None), |(flag, value)| (flag, Some(value)));
         match flag {
-            "--help" | "-h" => return Ok(Action::Help),
+            "--help" | "-h" => return Ok(Action::Help(None)),
             "--check" if legacy && !target_set => {
                 game.mode = Mode::Check;
                 target_set = true;
@@ -315,15 +422,14 @@ pub(crate) fn parse(
                 game.game_args
                     .extend(["--thrum-shot".to_owned(), shot_path(&mut input, &option)?]);
             }
-            "--message-format" if legacy || game.mode == Mode::Check => {
+            "--message-format" if legacy => {
                 let format = attached.map_or_else(
                     || argument(&mut input, &option),
                     |value| Ok(value.to_owned()),
                 )?;
                 if !matches!(format.as_str(), "text" | "json") {
-                    return Err(format!("unknown message format {format}"));
+                    return Err(format!("unknown message format {format}. Use text or json"));
                 }
-                game.json = format == "json";
             }
             "--host" if game.mode == Mode::Mac && game.bind.is_none() => {
                 game.bind = Some("127.0.0.1:0".into());

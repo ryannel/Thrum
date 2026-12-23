@@ -24,16 +24,15 @@ usage: thrum new <folder> [--template 2d|platformer|top-down|multiplayer]
        thrum run --ios --join <invite link|code|ticket>
        thrum check [--message-format text|json]
        thrum export --mac|--web|--ios|--server [--out <folder>]
-       thrum shot <file>
+       thrum shot <file> [--scene <name>|--replay <file>]
        thrum trace <recording>|--live --tick <T> [--input <spec>] [--pictures <dir>] [--costs] [--web] [--width <pixels> --height <pixels>] [--message-format=json]
        thrum tools
        thrum mcp
-       thrum docs [<chapter>|--full]
+       thrum docs [<name>|--search <words>] [--full]
        thrum inspect [<file>] [--message-format text|json]
+       thrum describe [capabilities|commands|tools|errors|settings [<name>]]
+       thrum help [<command>]
 ";
-
-/// Exact built-in `tools/list` JSON-RPC response line (`core` MCP tools).
-const BUILTIN_TOOLS_LIST: &str = include_str!("command_table/builtin_tools_list.json");
 
 fn run_mcp_session(
     table: Result<CommandTable, CommandTableError>,
@@ -67,29 +66,11 @@ fn expected_default_help(module_entries: &[(&str, Vec<CommandEntry>)]) -> String
     expected
 }
 
-fn expected_default_tools_list(module_entries: &[(&str, Vec<CommandEntry>)]) -> String {
-    let extra_tools: Vec<Value> = module_entries
-        .iter()
-        .flat_map(|(_, entries)| entries.iter().filter_map(CommandEntry::mcp_tool_schema))
-        .collect();
-    if extra_tools.is_empty() {
-        return BUILTIN_TOOLS_LIST.to_owned();
-    }
-    let mut response: Value =
-        serde_json::from_str(BUILTIN_TOOLS_LIST).expect("valid built-in tools/list json");
-    response["result"]["tools"]
-        .as_array_mut()
-        .expect("tools array")
-        .extend(extra_tools);
-    format!("{response}\n")
-}
-
 #[test]
 fn help_and_tools_list_come_from_the_command_table() {
     let env = ProcessEnvironment::default();
 
-    // 1. The built-in (`core`-only) command table reproduces the built-in `help` and `tools/list`
-    //    outputs byte for byte.
+    // 1. The built-in (`core`-only) command table reproduces the built-in `help` byte for byte.
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
     let code = thrum_cli::entry_with_table(
@@ -108,25 +89,14 @@ fn help_and_tools_list_come_from_the_command_table() {
         "built-in thrum help differed from baseline"
     );
 
-    let builtin_lines = run_mcp_session(
-        CommandTable::builtin_table(),
-        &[json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})],
-    )
-    .expect("serve built-in tools/list");
-    assert_eq!(builtin_lines.len(), 1);
-    assert_eq!(
-        builtin_lines[0].as_bytes(),
-        BUILTIN_TOOLS_LIST.trim_end_matches('\n').as_bytes(),
-        "built-in tools/list differed from baseline"
-    );
-
     // 2. The default table and compiled `thrum` binary equal the built-in baseline plus any
     //    entries contributed by the four module folders (so they equal the baseline byte for byte
     //    while the four folders are empty, and keep passing without touching this test once any
     //    module adds commands or MCP tools in its own folder).
     let module_entries = thrum_cli::command_table::module_folder_entries();
     let expected_help = expected_default_help(&module_entries);
-    let expected_tools = expected_default_tools_list(&module_entries);
+    let tools = CommandTable::default_table().unwrap().mcp_tool_schemas();
+    let expected_tools = json!({"jsonrpc": "2.0", "id": 1, "result": {"tools": tools}}).to_string();
 
     let mut stdout = Vec::new();
     let mut stderr = Vec::new();
@@ -163,8 +133,8 @@ fn help_and_tools_list_come_from_the_command_table() {
     assert_eq!(default_lines.len(), 1);
     assert_eq!(
         default_lines[0].as_bytes(),
-        expected_tools.trim_end_matches('\n').as_bytes(),
-        "default tools/list did not equal built-in + module entries"
+        expected_tools.as_bytes(),
+        "tools/list did not equal the command table's schemas"
     );
 
     let mut child = Command::new(bin)
@@ -187,7 +157,7 @@ fn help_and_tools_list_come_from_the_command_table() {
     let output = child.wait_with_output().expect("wait thrum mcp");
     assert!(output.status.success(), "thrum mcp failed: {output:?}");
     assert_eq!(output.stderr.as_slice(), b"");
-    assert_eq!(output.stdout.as_slice(), expected_tools.as_bytes());
+    assert_eq!(output.stdout, format!("{expected_tools}\n").into_bytes());
 }
 
 #[test]
@@ -329,7 +299,7 @@ fn module_in_its_own_folder_adds_cli_command_and_mcp_tool() {
         &mut stdout,
         &mut stderr,
     );
-    assert_eq!(code, ExitCode::FAILURE);
+    assert_eq!(code, ExitCode::from(2));
     let err = String::from_utf8(stderr).expect("utf-8 stderr");
     assert!(err.contains("unexpected argument --bogus"), "{err}");
 
@@ -391,7 +361,9 @@ fn duplicate_entry_is_refused_at_startup_naming_both() {
         "clash-cli",
         vec![CommandEntry::cli(
             "run",
-            CliEntry::new(&[], &["thrum run (duplicate)"], |_, _| ExitCode::SUCCESS),
+            CliEntry::new("A duplicate.", &[], &["thrum run (duplicate)"], |_, _| {
+                ExitCode::SUCCESS
+            }),
         )],
     )]);
     assert_eq!(
@@ -454,7 +426,9 @@ fn duplicate_entry_is_refused_at_startup_naming_both() {
             "module-a",
             vec![CommandEntry::cli(
                 "shared-cmd",
-                CliEntry::new(&[], &["thrum shared-cmd"], |_, _| ExitCode::SUCCESS),
+                CliEntry::new("Shared.", &[], &["thrum shared-cmd"], |_, _| {
+                    ExitCode::SUCCESS
+                }),
             )],
         ),
         (

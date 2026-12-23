@@ -27,6 +27,7 @@ The ledger has seven top-level keys: `schema_version` (2), `reading` (how to rea
 | `id` | A stable name in lower case with underscores. An id an open item names is kept |
 | `name` | What someone can see or do |
 | `responsibility` | One id from `responsibilities` |
+| `reach` | How a game uses it: `sdk <chapter>`, the chapter of the SDK's book that teaches it; `crate <name> ...`, the engine crates that offer it when the SDK does not; or `none`, when it is not built, is only in an example scene or serves contributors. `thrum describe` tells makers what it says |
 | `modules` | The planning modules that build it |
 | `implementation`, `correctness`, `visuals` | One state each |
 | `device` | A state for each target a proof ran on. A target it does not name is `not_run`, which covers a physical iPhone, Windows and Android |
@@ -48,7 +49,8 @@ no path into the working folder and no table of figures.
 
 These five rules are the whole of it.
 
-1. A landing that changes what a row says edits that row in place: its states, `rests_on`, `waits_on` and `note`.
+1. A landing that changes what a row says edits that row in place: its states, `reach`, `rests_on`,
+   `waits_on` and `note`.
 2. A landing that changes nothing a row says writes nothing to the ledger. Most landings write nothing.
 3. A landing adds a row only for a capability no row covers, and never one for its work package.
 4. Figures, captures, lists of weaknesses and accounts of what was tried go in the work package's evidence,
@@ -86,7 +88,8 @@ shape, means the ledger at the commit below.
 `./dev check-docs` and the repository guards of `./dev check` run `scripts/ledger.py` and refuse a ledger with:
 
 - a top-level key outside the seven, or a key of the old shape, whose message points at the five rules above;
-- a row field outside the eleven above, or a required one missing;
+- a row field outside the twelve above, or a required one missing;
+- a `reach` that names no chapter of the book or no crate, or one other than `none` on a row nothing is built for;
 - a state outside the vocabulary;
 - a `device` target outside `targets`;
 - a row over 800 characters written on one line;
