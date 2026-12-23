@@ -47,13 +47,13 @@ impl<G: Game<World: InlineWorld>> PageGame<G> {
     /// Retain an ordinary game and prepare it on the canvas.
     /// # Errors
     /// Returns the shell or game preparation failure.
-    pub async fn new(
+    pub fn new(
         canvas: HtmlCanvasElement,
         generation: u64,
         game: G,
         timing: ControlTiming,
-    ) -> Result<Self, WebHostError> {
-        Self::with_options(canvas, generation, game, timing, DeviceOptions::default()).await
+    ) -> impl Future<Output = Result<Self, WebHostError>> {
+        Self::with_options(canvas, generation, game, timing, DeviceOptions::default())
     }
 
     /// Retain a game and prepare it on a device opened with `options`, such as the opt-in to

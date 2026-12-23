@@ -1,7 +1,8 @@
 //! The cost record of a picture: the CPU to prepare it (the frame functions, the SDK's picture and
-//! the renderer's preparation), each pass's GPU time by name, its sprite pass's and a lit scene's light pass's GPU times and their counts, read from
-//! a completed frame. The Mac recorder (`mac/costs.rs`) and the page's `window.thrum.costs` write
-//! the same row, so RENDER-2D's cost account reads one shape from both targets.
+//! the renderer's preparation), each pass's GPU time by name, its sprite pass's and a lit scene's
+//! light pass's GPU times and their counts, read from a completed frame. The Mac recorder
+//! (`mac/costs.rs`) and the page's `window.thrum.costs` write the same row, so RENDER-2D's cost
+//! account reads one shape from both targets.
 
 use thrum_render::{runtime::FrameSample, timing::SceneGpuTimings};
 

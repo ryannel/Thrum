@@ -184,10 +184,14 @@ impl Plan<'_> {
         let cargo = self.cargo;
         let mut build = cargo.command("build");
         cargo.assets.apply_export(&mut build);
+        let mut flags = self.remaps.clone();
+        if target == ExportTarget::Web {
+            flags.extend(["-C".into(), crate::launch::WEB_STACK.into()]);
+        }
         build
             .args(["--locked", "--release", "--message-format=json"])
             .env("THRUM_CHECKED_RULES_DIGEST", self.digest)
-            .env("CARGO_ENCODED_RUSTFLAGS", self.remaps.join("\x1f"))
+            .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\x1f"))
             .env("CARGO_PROFILE_RELEASE_STRIP", "debuginfo")
             .env_remove("THRUM_DEV_WEB_LIBRARY");
         build.args(build_features(target));
