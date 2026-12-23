@@ -787,7 +787,7 @@
     {
       "id": "WP18",
       "name": "Two valley walks show where mapped water and mist spend a frame, and a game can tell why its river isn't moving",
-      "status": "not_started",
+      "status": "in_progress",
       "depends_on": [],
       "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome. A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
       "items": [
@@ -795,8 +795,8 @@
           "id": "WP18.1",
           "statement": "The generated bend and gorge each yield a repeatable 191-pose sequence. The comparator accepts an intact four-arm replay with overlapping passes and rejects a missing pose, a duplicate, a shifted tick, a changed eye or internal extent, unequal diagnostic flags or queue limits, and a substituted submission. An absent timer differs from measured zero. Guard: small CPU cases in the normal suite.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP18/guard.txt at 581291176",
           "check": "python3 scripts/valley_cost.py guard replay",
           "verdict": "",
           "review": ""
@@ -805,8 +805,8 @@
           "id": "WP18.2",
           "statement": "Run both engine reaches on Portable Metal at 1280 \u00d7 720 with equal pipelined diagnostics, zero omissions, the four water/weather combinations and repeated controls. Report paired deltas by view and interaction, then isolate chart bounds, registration, gains, field cadence, refined depth, mirror, Ground, trace stride and sky refresh as in the design. Show the live band updates, mist and sky work in the full arm. Identify the largest repeatable changes and unresolved overlap. Record: paired runs and validated submission records under load.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP18/REPORT.md, take .orchestrate/evidence/RIVERS/WP18/e6bfd95446f24a00b07d4c7bf8db62d5 at 581291176, under load; second take .orchestrate/evidence/RIVERS/WP18/554b9c9316fd4e1aa4365e8ab8f7b98e",
           "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal",
           "verdict": "",
           "review": ""
@@ -816,8 +816,8 @@
           "statement": "A runnable example, documented in `docs/sdk/water.md`, takes a small surveyed bed, sloping levels and X/Z velocities through Map::add_river and Water::mapped. It shows the two wet probes, their input and depth-limited gains, advancing water times and actual band evaluation. The same scene runs with registration omitted and reports how to correct it. Record: documented command, inputs and both runs on Metal.",
           "ask": "Can a game reproduce both runs using only public APIs and substitute its own bed, levels and currents without invoking a solver or duplicating the band's spectrum? Trace both probes from the survey through the registered sample to the submitted water report.",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP18/example.txt at 581291176; examples/water/examples/surveyed_river.rs and docs/sdk/water.md",
           "verdict": "",
           "review": ""
         },
@@ -826,8 +826,8 @@
           "statement": "The public flow diagnostic identifies a current-only Chart with no River, bands installed without a River, a registered reach with bands disabled, zero gains, held time and active flow after resume. Two reaches sharing a frame report missing registration on one even while the other runs. A scheduled skip and a dry probe give no false registration failure. Registration preserves surveyed wet levels and velocities and dry support. A mismatched first sample is refused without changing the map. Guard: surveyed_flow CPU cases on a small map in the merge tier.",
           "check": "cargo nextest run --locked --offline -p thrum-water --lib -E 'test(/surveyed_flow/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/RIVERS/WP18/surveyed-flow.txt at 581291176",
           "verdict": "",
           "review": ""
         }

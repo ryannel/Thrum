@@ -784,3 +784,13 @@
   The lead's hold is lifted. WP6 and WP11 (the waterfall) are dropped by the owner. WP6 had two failed reviews and its
   handoff stays in the evidence folder. Checked against main: WP16's code and CPU cases are there, so its two items join WP18,
   which comes first now. WP17 is ready as written. WP19 aims for 60 with a floor of 30 and waits for WATERS WP50.
+
+- 2026-12-23 WP18. Verified: two full takes on Metal under load, the record on main at 581291176
+  ([report](../../../.orchestrate/evidence/RIVERS/WP18/REPORT.md)). Looking at the sky, the cloud trace spans 83–205 ms and
+  is the largest cost on both reaches. It is `CLOUDS`' to fix, outside WP19's listed water fixes. An unregistered chart costs
+  13–25 ms more than the same chart registered, in the water surface pass, which is `WATERS`' to look at.
+  Chart bounds, gains, cadence, depth refinement, mirror, stride and the moving Sun are unresolved under this load, so no default changes.
+  Added `BandSupport::correction` and the `surveyed_river` example.
+  The verifier now binds a take to the main commit it ran on and to an unchanged scene and recorder. Before, any engine
+  merge voided it. `valley_cost.py warm` compiles the shaders first, because one cold arm took up to 298 s and a warm one about 25 s, so a cold take could overrun the lock limit.
+  Probably true, not isolated: the unregistered chart takes the general chart path.
