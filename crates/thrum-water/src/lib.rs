@@ -56,8 +56,11 @@ pub const SURFACE_PASS: &str = "water surface";
 /// The view-local falling rain streaks pass's timing name.
 pub const RAIN_STREAKS_PASS: &str = "rain streaks";
 /// Rain depth and canopy evaluator used by the surface and its conformance tests.
-pub const RAIN_GAIN_WGSL: &str =
-    concat!(include_str!("canopy.wgsl"), include_str!("rain_gain.wgsl"),);
+pub const RAIN_GAIN_WGSL: &str = concat!(
+    include_str!("canopy.wgsl"),
+    include_str!("rain_gain.wgsl"),
+    include_str!("rain_intervals.wgsl"),
+);
 /// The mirror projection used by the water fragment and target conformance probes.
 pub const MIRROR_PROJECTION_WGSL: &str = include_str!("optics/mirror/projection.wgsl");
 

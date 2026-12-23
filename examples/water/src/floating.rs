@@ -3,6 +3,7 @@ pub mod dock;
 mod draw;
 pub(crate) use draw::{Clearance, Landscape};
 mod rain;
+pub(crate) use rain::{DeckRain, Setup as RainSetup};
 mod scene;
 mod section;
 mod stone;

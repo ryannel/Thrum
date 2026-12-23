@@ -75,6 +75,26 @@ impl Launch {
         )
     }
 
+    // The rain samples exactly the same endpoint as the rigid body
+    // and its water contacts. The draw interpolates those endpoints.
+    pub(crate) fn rain_poses(
+        &self,
+    ) -> impl Fn() -> [thrum_rain_model::ReceiverMotion; 2] + Send + use<> {
+        let fleet = std::sync::Arc::clone(&self.craft.fleet);
+        move || {
+            let fleet = fleet.lock().expect("launch");
+            std::array::from_fn(|i| {
+                let b = &fleet.current[i];
+                thrum_rain_model::ReceiverMotion {
+                    position: b.position.to_array(),
+                    rotation: b.rotation.to_array(),
+                    velocity: b.velocity.to_array(),
+                    angular: b.angular.to_array(),
+                }
+            })
+        }
+    }
+
     // Mount a stabilised camera on the hull. Use the same two simulation
     // endpoints and the same interpolation as the draw contribution.
     pub(crate) fn lookout(&self) -> impl Fn(f32) -> [f32; 3] + use<> {

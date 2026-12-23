@@ -1,10 +1,12 @@
 //! The launch uses its displacement shell, wheelhouse and panes for rain.
 
+mod lake;
 use super::{
     draw,
     section::{self, KEEL, shell},
 };
 use glam::DVec3;
+pub(crate) use lake::{DeckRain, Setup};
 use std::sync::Arc;
 use thrum_rain_model::{
     GroundClass, MovingPatch, MovingReceiver, Profile, RainError, Shelter, ShelterGrid,
@@ -59,7 +61,7 @@ fn samples(faces: &mut Vec<MovingPatch>, [a, b, c]: [DVec3; 3], deck: bool) {
             normal: normal.to_array(),
             area: area * share,
             class,
-        })
+        });
     };
     if deck {
         let edge = section::OFFSETS
@@ -85,7 +87,7 @@ fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
     }
     let rows = shell::rings(KEEL);
     shell::deck(rows.last().expect("upper ring"), |p| {
-        samples(&mut patches, p.map(|v| v.as_dvec3()), true)
+        samples(&mut patches, p.map(glam::Vec3::as_dvec3), true);
     });
     let grid = ShelterGrid::prepare(
         [-2.6, -1.1],
@@ -110,26 +112,26 @@ fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
     )?;
     let wood = GroundClass {
         soak: 0.00006,
-        pores: 0.000042,
+        pores: 0.000_042,
         porosity: 0.78,
-        relief: 0.000036,
+        relief: 0.000_036,
         ..GroundClass::bare(0.)
     };
     let caulk = GroundClass {
-        relief: 0.000009,
+        relief: 0.000_009,
         ..GroundClass::bare(0.)
     };
     // A non-porous finish holds a thin adherent film even on a vertical
     // pane. There is no colour absorption. Excess drains overboard.
     let finish = GroundClass {
         soak: 0.00008,
-        pores: 0.000008,
-        relief: 0.000012,
+        pores: 0.000_008,
+        relief: 0.000_012,
         ..GroundClass::bare(0.)
     };
     let scupper = GroundClass {
-        pores: 0.000008,
-        relief: 0.000014,
+        pores: 0.000_008,
+        relief: 0.000_014,
         ..wood
     };
     MovingReceiver::new(
@@ -141,7 +143,6 @@ fn receiver(dt: f64) -> Result<MovingReceiver, RainError> {
 }
 
 #[cfg(test)]
-
 mod tests {
     use super::*;
     use glam::DQuat;

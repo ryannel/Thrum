@@ -1,11 +1,12 @@
 //! Per-view projection of the committed spatial rain domain. The same
 //! schedule emits both the after-opaque geometry and the local wave input.
 //! No simulation state is mutated during preparation or recording.
+mod moving;
 use super::RainSurface;
 use std::sync::{Arc, Mutex};
 use thrum_rain_model::{
-    ImpactSchedule, RainImpacts, RainReceivers, RainRegion, RainWindow, Receiver, ScheduledImpact,
-    StreamCursor,
+    DropScratch, ImpactSchedule, RainImpacts, RainReceivers, RainRegion, RainWindow, Receiver,
+    ScheduledImpact, StreamCursor,
 };
 use thrum_render::contribution::ContributionFrame;
 use thrum_sea::rain::Bands;
@@ -109,7 +110,10 @@ impl Exposure for SpatialRain {
         if field.peak() <= 0.0 {
             return 0.0;
         }
-        let share = domain.shelters.exposure(point, sample.velocity);
+        let share = tiles.moving().iter().fold(
+            domain.shelters.exposure(point, sample.velocity),
+            |open, body| open * body.water_exposure(point),
+        );
         (sample.flux / field.peak() * share).sqrt()
     }
 }
@@ -154,6 +158,7 @@ struct Event {
     tail_weight: [f32; 4],
     // Streaks carry shutter coverage in z. Splashes use age, incoming
     // x slope, water depth and incoming z slope at the instant of impact.
+    // Negative depth encodes a moving contact's stable local seed.
     phase: [f32; 4],
 }
 
@@ -208,12 +213,86 @@ fn contact_vertices_read_the_submitted_event_layout() {
 #[derive(Default)]
 struct Contacts {
     schedule: ImpactSchedule,
+    crossing: DropScratch,
     events: Vec<Event>,
     spray: Vec<Event>,
     streaks: usize,
 }
 
 impl Contacts {
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "bounded local metres and times in GPU units"
+    )]
+    fn on_deck(
+        &mut self,
+        tiles: &dyn RainReceivers,
+        model: &RainBands,
+        quality: RainImpacts,
+        view: RainWindow,
+        now: f64,
+    ) {
+        let xyz = |p: [f64; 3], w| [p[0] as f32, p[1] as f32, p[2] as f32, w];
+        for body in tiles.moving() {
+            let Some(pose) = body.pose_at(now) else {
+                continue;
+            };
+            // Move the camera footprint into the same lattice as the
+            // shelter. Its release plane is fixed to this body's datum.
+            let [x, _, z] = pose.to_local([view.centre[0], pose.position[1], view.centre[1]]);
+            let local = RainWindow {
+                centre: [x, z],
+                top: view.top.max(body.grid().ceiling() + 0.1),
+                bottom: view.bottom,
+            };
+            let (origin, step, size) = body.grid().lattice();
+            if (0..2).any(|i| {
+                let d = local.centre[i] - origin[i];
+                d < -RainWindow::OUTER || d > step * size[i] as f64 + RainWindow::OUTER
+            }) {
+                continue;
+            }
+            for entry in self
+                .schedule
+                .evaluate(body, model, quality, local, now, SHUTTER)
+            {
+                let impact = entry.impact;
+                let Some(contact) = body.contact(impact, now, SHUTTER) else {
+                    continue;
+                };
+                let drop = impact.drop;
+                let size = (model.table().classes[drop.class].diameter * 1000.) as f32;
+                let weight = entry.weight as f32;
+                if let Some([head, tail]) = contact.phases.streak {
+                    self.events.push(Event {
+                        head_size: xyz(head, size),
+                        tail_weight: xyz(tail, weight),
+                        phase: [
+                            -1.,
+                            0.,
+                            ((now - drop.time) / SHUTTER).clamp(0., 1.) as f32,
+                            0.,
+                        ],
+                    });
+                }
+                if let Some(age) = contact.phases.splash {
+                    let [vx, vy, vz] = contact.velocity;
+                    let fall = (-vy).max(0.1);
+                    self.spray.push(Event {
+                        head_size: xyz(contact.point, size),
+                        tail_weight: xyz(contact.normal, weight),
+                        phase: [
+                            age as f32,
+                            (vx / fall) as f32,
+                            -1. - drop.shelter as f32,
+                            (vz / fall) as f32,
+                        ],
+                    });
+                }
+            }
+        }
+    }
+
     #[expect(
         clippy::cast_possible_truncation,
         reason = "world metres, sizes and times in GPU units"
@@ -241,6 +320,14 @@ impl Contacts {
             weight,
         } in visible
         {
+            if matches!(impact.receiver, Receiver::Water(_))
+                && tiles
+                    .moving()
+                    .iter()
+                    .any(|body| body.intercepts(impact, history, &mut self.crossing))
+            {
+                continue;
+            }
             let drop = impact.drop;
             let size = (model.table().classes[drop.class].diameter * 1000.0) as f32;
             let xyz = |p: [f64; 3], w| [p[0] as f32, p[1] as f32, p[2] as f32, w];
@@ -290,6 +377,7 @@ impl Contacts {
                 });
             }
         }
+        self.on_deck(tiles, model, view.impacts(), window, view.time);
         // An extreme profile can exceed the prepared bound. Keep the whole
         // periodic share in this case. A sliced list would leave orphan rings.
         if self.events.len() + self.spray.len() > EVENT_LIMIT || rings.len() > Bands::NEAR_LIMIT {
@@ -309,6 +397,8 @@ pub(super) struct Local {
     region: RainRegion,
     interval_start: usize,
     tile_start: usize,
+    body_start: usize,
+    bodies: Vec<usize>,
     cursor: Option<StreamCursor>,
     row: Vec<[f32; 4]>,
     contacts: Contacts,
@@ -321,10 +411,6 @@ impl Local {
         (size_of::<Event>() * if spatial { EVENT_LIMIT } else { 1 }) as u64
     }
 
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "indices below the texture limit and heights in metres"
-    )]
     pub(super) fn new(
         source: &SpatialRain,
         records: &mut Vec<[f32; 4]>,
@@ -333,22 +419,16 @@ impl Local {
         let tiles = source.tiles.lock().map_err(|_| "rain tiles unavailable")?;
         let domain = tiles.field();
         let region = domain.region;
-        let interval_start = records.len();
-        for column in domain.shelters.slices() {
-            for slice in column {
-                records.push(slice.map_or([0.0; 4], |s| {
-                    [
-                        s.height[0] as f32,
-                        s.height[1] as f32,
-                        s.share as f32,
-                        (s.id + 1) as f32,
-                    ]
-                }));
-            }
-        }
+        let interval_start = moving::columns(domain.shelters, records);
+        let bodies = tiles
+            .moving()
+            .iter()
+            .map(|body| moving::columns(body.grid(), records))
+            .collect::<Vec<_>>();
         let tile_start = records.len().div_ceil(width) * width;
         let weather = domain.weather.count().map_err(|e| e.to_string())?;
-        let tile_count = (domain.exposures.len() + weather).div_ceil(width) * width;
+        let body_start = domain.exposures.len() + weather;
+        let tile_count = (body_start + moving::ROWS * bodies.len()).div_ceil(width) * width;
         if tile_start + tile_count > 1 << 24 {
             return Err("spatial rain exceeds exact texture indices".into());
         }
@@ -358,6 +438,8 @@ impl Local {
             region,
             interval_start,
             tile_start,
+            body_start,
+            bodies,
             cursor: None,
             row: vec![[0.0; 4]; tile_count],
             contacts: Contacts::default(),
@@ -391,12 +473,13 @@ impl Local {
         texture: &wgpu::Texture,
         tiles: &dyn RainReceivers,
         model: &RainBands,
+        time: f64,
     ) {
         let domain = tiles.field();
         let Some(field) = domain.history.latest() else {
             return;
         };
-        if self.cursor == Some(domain.cursor) {
+        if self.cursor == Some(domain.cursor) && self.bodies.is_empty() {
             return;
         }
         let end = domain.history.end().expect("committed weather");
@@ -424,6 +507,12 @@ impl Local {
                 here.flux as f32,
             ];
         }
+        moving::encode(
+            &mut self.row[self.body_start..],
+            tiles.moving(),
+            &self.bodies,
+            time,
+        );
         self.cursor = Some(domain.cursor);
         let width = texture.width();
         let mut copy = texture.as_image_copy();
@@ -463,6 +552,7 @@ impl Local {
         settings.handover = [0.0; 4];
         settings.local_field = [0.0; 4];
         settings.events = [0.0; 4];
+        settings.moving = [0.; 4];
         let Some(model) = view.map.rain() else {
             return 0.0;
         };
@@ -487,7 +577,13 @@ impl Local {
             self.residual = super::Rain::STREAK_COUNT;
             return settings.streak[0];
         }
-        self.upload(queue, texture, &*tiles, model);
+        self.upload(queue, texture, &*tiles, model, view.time);
+        settings.moving = [
+            (self.tile_start + self.body_start) as f32,
+            self.bodies.len() as f32,
+            0.,
+            0.,
+        ];
         let admitted = self
             .contacts
             .generate(view, model, &*tiles, window, &mut self.rings);

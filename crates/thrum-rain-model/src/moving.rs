@@ -192,6 +192,16 @@ impl MovingReceiver {
     pub fn stores(&self) -> &[Store] {
         &self.stores
     }
+
+    /// Physical properties indexed by each patch's class.
+    pub fn classes(&self) -> &[GroundClass] {
+        &self.prepared.classes
+    }
+
+    /// World drop velocity at the last committed sample.
+    pub fn precipitation_velocity(&self) -> [f64; 3] {
+        self.velocity
+    }
     /// Incident kilograms per patch during the last committed interval.
     pub fn received(&self) -> &[f64] {
         &self.received

@@ -152,7 +152,7 @@ impl Survey {
             .with_temporal_sampling(true)
             .with_tick_duration(std::time::Duration::from_nanos(16_666_667))?;
         self.passage
-            .install(game, crate::SharedReport::default(), true)
+            .install(game, crate::SharedReport::default(), true, None)
     }
 
     /// Camera and Sun at the presentation endpoint and interpolation fraction.

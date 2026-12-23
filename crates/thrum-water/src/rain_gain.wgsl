@@ -12,6 +12,7 @@ struct RainSurface {
     events: vec4<f32>,
     weather: vec4<f32>,
     weather_size: vec4<f32>,
+    moving: vec4<f32>,
 }
 @group(3) @binding(20) var rain_columns: texture_2d<f32>;
 
@@ -29,7 +30,8 @@ fn rain_settings() -> RainSurface {
         textureLoad(rain_columns, vec2(9, row), 0),
         textureLoad(rain_columns, vec2(10, row), 0),
         textureLoad(rain_columns, vec2(11, row), 0),
-        textureLoad(rain_columns, vec2(12, row), 0));
+        textureLoad(rain_columns, vec2(12, row), 0),
+        textureLoad(rain_columns, vec2(13, row), 0));
 }
 
 // Rate before shelter, first-hit transmission, receiver height, flux.
@@ -80,7 +82,10 @@ fn rain_shares(rain: RainSurface, point: vec2<f32>, level: f32) -> vec2<f32> {
     if rain.tiles.x == 0.0 { return vec2(rain_calm(rain, point, level)); }
     if rain.handover.w <= 0.0 { return vec2(0.0); }
     let tile = rain_tile(rain, point);
-    let rate = tile.x * tile.y;
+    var rate = tile.x * tile.y;
+    if rain.moving.y > 0.0 && rate > 0.0 {
+        rate *= rain_moving(rain,vec3f(point.x,level,point.y),rain.wind.z);
+    }
     return sqrt(vec2(rain_remaining(rain, point, rate), rate) / rain.handover.w);
 }
 

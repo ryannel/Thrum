@@ -674,11 +674,16 @@ impl Passage {
         enabled: bool,
         surface: crate::shore::valley::Surface,
     ) -> Result<Scene, Box<dyn Error>> {
+        let mut setup = None;
         let (game, report) = if let Some(site) = self.site() {
-            let mut bank = crate::shore::weather_shore(site, self, surface)?;
+            let wet = enabled && self.paired_launches() && self.event == Event::Tower;
+            let mut bank = crate::shore::weather_shore(site, self, surface, wet)?;
             let launch = bank.take_launch();
             let shore = bank.survey;
             let game = if let Some(mut ride) = launch {
+                if let Some(deck) = bank.rain {
+                    setup = Some(deck.setup(ride.boat.rain_poses(), shore.map));
+                }
                 shore
                     .game
                     .and_fixed_update(move |tick, step| ride.step(tick, step.as_secs_f64()))
@@ -694,7 +699,7 @@ impl Passage {
         } else {
             game
         };
-        self.install(game, report, enabled)
+        self.install(game, report, enabled, setup)
     }
 
     fn install(
@@ -702,6 +707,7 @@ impl Passage {
         game: thrum_app::sky::SkyGame,
         report: crate::SharedReport,
         enabled: bool,
+        setup: Option<crate::floating::RainSetup>,
     ) -> Result<Scene, Box<dyn Error>> {
         let mut scene = Scene {
             game: light_scene(game, crate::quality::launch())?,
@@ -711,7 +717,8 @@ impl Passage {
         };
         if enabled {
             let (source, state) = self.weather()?;
-            let (game, input) = install_front(scene.game, source, state, None)?;
+            let receive = setup.map(|make| make(source.clone(), &state));
+            let (game, input) = install_front(scene.game, source, state, receive)?;
             scene.game = game;
             scene.weather = Some(input);
         }

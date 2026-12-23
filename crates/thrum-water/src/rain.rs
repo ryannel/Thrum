@@ -49,6 +49,7 @@ struct RainSurface {
     events: [f32; 4],
     weather: [f32; 4],
     weather_size: [f32; 4],
+    moving: [f32; 4],
 }
 pub(super) struct Rain {
     pub(super) bands: Bands,
@@ -201,6 +202,7 @@ impl Rain {
             events: [0.0; 4],
             weather: [0.0; 4],
             weather_size: [0.0; 4],
+            moving: [0.0; 4],
         };
         let events = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("rain streak and impact events"),
@@ -408,7 +410,8 @@ mod tests {
                 wind,
                 events,
                 weather,
-                weather_size
+                weather_size,
+                moving
             )],
         );
     }

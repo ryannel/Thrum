@@ -20,6 +20,12 @@ pub trait RainReceivers: Send {
     /// The surface present at the crossing time, or the latest surface
     /// for the preview of a drop still in flight.
     fn surface_at(&self, point: [f64; 2], time: f64) -> Option<DropSurface>;
+
+    /// Rigid receivers above this domain, in stable order. Their local
+    /// grids are immutable while the prepared view is in use.
+    fn moving(&self) -> &[crate::MovingReceiver] {
+        &[]
+    }
 }
 
 /// The two grids and their publication identity. Grid layout and shelter

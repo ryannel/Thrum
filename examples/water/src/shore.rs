@@ -768,6 +768,7 @@ pub(crate) fn weather_walker(
 pub(crate) struct WeatherShore {
     pub survey: SurveyScene,
     pub launch: Option<crate::floating::Launch>,
+    pub rain: Option<crate::floating::DeckRain>,
     pub local_wind: Option<turn::Turn>,
 }
 
@@ -798,16 +799,31 @@ pub(crate) fn weather_walk(
     site: Site,
     pass: crate::clouds::passage::Passage,
 ) -> Result<WeatherShore, Box<dyn Error>> {
-    weather_shore(site, pass, valley::Surface::Live)
+    weather_shore(site, pass, valley::Surface::Live, false)
 }
 
 pub(crate) fn weather_shore(
     site: Site,
     pass: crate::clouds::passage::Passage,
     surface: valley::Surface,
+    rain: bool,
 ) -> Result<WeatherShore, Box<dyn Error>> {
     let (map, rating) = bed::prepare(site, None).map_err(|e| format!("{e:?}"))?;
-    from_map(site, true, map, rating, surface, false, Some(pass))
+    from_map(site, true, map, rating, surface, false, Some((pass, rain)))
+}
+
+fn passage_forcing(
+    site: Site,
+    passage: Option<crate::clouds::passage::Passage>,
+) -> thrum_sea_model::Forcing {
+    let mut forcing = bed::forcing(site);
+    if let Some(take) = passage.filter(|p| p.local_mist() || p.crossing()) {
+        // The same wind drives the air, the wave spectrum and floating foam.
+        let [x, z] = take.forcing().parameters.wind;
+        forcing.wind_speed = x.hypot(z);
+        forcing.wind_direction = z.atan2(x);
+    }
+    forcing
 }
 
 fn from_map(
@@ -817,16 +833,16 @@ fn from_map(
     rating: Option<thrum_water_model::RiverRouting>,
     surface: valley::Surface,
     count_work: bool,
-    passage: Option<crate::clouds::passage::Passage>,
+    weather: Option<(crate::clouds::passage::Passage, bool)>,
 ) -> Result<WeatherShore, Box<dyn Error>> {
-    let mut forcing = bed::forcing(site);
-    if let Some(take) = passage.filter(|p| p.local_mist() || p.crossing()) {
-        // The same wind drives the air, the wave spectrum and floating foam.
-        let [x, z] = take.forcing().parameters.wind;
-        forcing.wind_speed = x.hypot(z);
-        forcing.wind_direction = z.atan2(x);
-    }
+    let passage = weather.map(|(take, _)| take);
+    let forcing = passage_forcing(site, passage);
     let spectrum = prepare_waves(site, &mut map, &forcing)?;
+    let step = Duration::from_nanos(16_666_667);
+    let rain = weather
+        .filter(|(_, wet)| *wet)
+        .map(|_| crate::floating::DeckRain::new(&mut map, step.as_secs_f64()))
+        .transpose()?;
     let start_stage = rating.as_ref().map_or(0.0, |_| map.gauge(0));
     let walk = Walk {
         line: RideLine::new(&map),
@@ -865,6 +881,9 @@ fn from_map(
     let mut water = thrum_water::Water::mapped(Arc::clone(&map), spectrum, profile)?
         .with_quality(crate::quality::launch())
         .with_caustic_projection(crate::quality::projection());
+    if let Some(deck) = &rain {
+        water = water.with_spatial_rain(deck.field()?)?;
+    }
     let fragments = count_work.then(|| water.tap_river_work()).transpose()?;
     if surface == valley::Surface::Raster {
         water.inspect_river(thrum_water::RiverInspection::Raster)?;
@@ -952,7 +971,7 @@ fn from_map(
     let game = game
         .with_ground(None)
         .with_temporal_sampling(temporal)
-        .with_tick_duration(Duration::from_nanos(16_666_667))?
+        .with_tick_duration(step)?
         .with_fixed_update_endpoint(move |endpoint, step| {
             let tick = endpoint.tick;
             let dt = step.as_secs_f64();
@@ -1011,6 +1030,7 @@ fn from_map(
     };
     Ok(WeatherShore {
         launch,
+        rain,
         local_wind,
         survey: SurveyScene {
             game,
