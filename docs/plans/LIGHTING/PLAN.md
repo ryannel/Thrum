@@ -1,7 +1,7 @@
 # LIGHTING plan
 
 Light that reaches a surface from other surfaces: bounced light, glossy reflections of the scene, and light
-through thin things. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
+through thin things. Direct lamp shadows are WP8. [Design](DESIGN.md) · [done-when file](DONE.json), which owns the criteria ·
 [log](LOG.md) · [module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design)
 
 Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-builder-handoff),
@@ -17,6 +17,7 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 - Assumption: in WP1 to WP6, lamps and glowing surfaces bounce light only where they are on screen. A baked lightmap (WP11) can carry a lamp behind the camera.
 - Assumption: thick subsurface scattering for skin, wax and snow waits for a game with a close-up that needs it (WP7).
 - Assumption: `VEGETATION` adopts the translucent closure for its plants in a work package a later planner writes, because a builder is at work in that module on 20 December 2026.
+- Assumption: WP8 covers point lamps in the main view and solid rigid casters. Lamps beyond the shadow count keep their ordinary unshadowed light. Area lights and the cap on how many lamps light a cluster belong to WP14.
 
 ## WP1 Shade takes the colour of the sunlit ground and walls beside it, on the Mac and in Chrome
 
@@ -75,6 +76,18 @@ The joint judgement with the curve, the ground colour and the air is `POST-PROCE
 WP7's: hand it the setting that restores the old reflection. If the trial stops the work there is no such setting, so say in the log
 that WP7 has one change fewer to judge.
 
+## WP8 A lamp behind a wall does not light through it, on the Mac and in Chrome without rays
+
+Brief label L1. **Held for the owner's visual battery Codex session alone to build**, outside the
+[first release's 40 places](../NORTH-STAR.md#the-40-places). Parked to keep unattended builders off it.
+After independent approval that session can build on the existing light step, WP1's example, WP3's
+closure and `RAY-TRACING` WP3. Neither WP2 nor WP5 supplies direct visibility. Take the current forward
+composition before integrating and preserve the release work and WP4's changes.
+
+Follow [lamp shadows without rays](DESIGN.md#lamp-shadows-without-rays-wp8). Take the missing Chrome
+before and retain the original Metal evidence. The route has a fixed opening. Add the moving door and
+moving lamp for a separate take in the lighting example. Use the existing scene source for live lights.
+
 ## WP5 The room is lit through its door in Chrome too
 
 ## WP6 A person picks a lighting quality from Low to Ultra for their machine, the governor can ease it, and the record shows how the valley looks and what it costs at each
@@ -85,10 +98,6 @@ earlier records needed.
 ## WP7 Skin, wax and snow scatter light beneath their surface
 
 Brief label F4: developed against a face in studio light and forest backlight, after `ANIMATION` WP15, with wax and snow as reuse checks.
-
-## WP8 A lamp behind a wall does not light through it, on the Mac and in Chrome without rays
-
-Brief label L1. After `LIGHTING` WP2, `LIGHTING` WP5.
 
 ## WP9 Smooth surfaces on the Mac reflect by ray what the screen cannot supply
 

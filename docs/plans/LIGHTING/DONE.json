@@ -421,6 +421,99 @@
       "failed_reviews_with_repeat": 0
     },
     {
+      "id": "WP8",
+      "name": "A lamp behind a wall does not light through it, on the Mac and in Chrome without rays",
+      "status": "parked",
+      "park_reason": "Held for the owner's visual battery Codex session alone to build after independent design approval (owner, 22 December 2026). Outside the first release's 40 places. Skip in unattended builds. Reopen for that session's handoff only.",
+      "depends_on": [
+        "RAY-TRACING:WP3"
+      ],
+      "quality_bar": "Control, the office in figure 46-14 of Ray Tracing in Control (linked in the design). Even at floor level the light stops under solid objects, chairs and feet sit on the floor, and the room stays luminous beyond the shadow. Match that grounding and separation in motion at 1\u00d7 with hard point lights. Judge the lighting, independently of the example's art.",
+      "items": [
+        {
+          "id": "WP8.1",
+          "statement": "One scene choice resolves before allocation and reports the method and any refusal. Off and a zero count cost nothing. Maps runs without rays on both recipes. PreferTraced uses admitted hardware rays, otherwise Maps, including a failed traced candidate. An unsupported map layout falls back to Off. Legacy traced requests retain their refusal to Off. The mapped opaque and thin variants validate with Sun shadows on and off, and Off keeps the prior shader and layout. Guard: CPU selection, layout and WGSL cases.",
+          "check": "rg -q 'fn lamp_map_selection_' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/lamp_map_selection_/)' --no-tests=fail",
+          "ask": "Does the sky kit feed one resolved lamp method into the main light step, with only the chosen provider bound for lamps and no lamp pass, binding, shader branch, ranking or cache work when absent?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.2",
+          "statement": "A two-slot budget skips a dark source and a sphere outside the view, keeps a bright off-camera source reaching the view, breaks a tie by source slot and holds through a near tie. A challenger 10% ahead waits and one 25% ahead takes the slot. CPU and GPU cluster packing agree on the assignment. Camera and colour changes alone reuse depth while the selection holds. Moving the lamp, closing then removing the door, replacing a mesh within unchanged bounds, recycling a slot, changing resolution and replacing the device invalidate the affected maps. An abandoned redraw cannot certify a hit. Guard: small CPU cases against the production selection and reuse decisions.",
+          "check": "rg -q 'fn lamp_map_cache_' crates/thrum-render/src && cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/lamp_map_cache_/)' --no-tests=fail",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.3",
+          "statement": "On portable Metal, with Sun shadows and bounce off, a cooked wall outside the camera and a moving rigid door each cut the warm lamp on matte and polished receivers while a second clear lamp remains. Moving the wall beyond the lamp or disabling its cast flag restores the light. A backlit thin card loses its transmitted lamp light behind the wall. With no request the fixed doorway draws the parent's bytes with no extra resources or passes. On Apple hardware with rays admitted, Maps and PreferTraced give the same blocked and clear answers for the wall, overlap, moving door and beyond-lamp cases. Record: the design's direct-light pairs, selection reports and absent comparison. Only device output shows the actual caster and receiver variants.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP8/check.py direct mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.4",
+          "statement": "The lamp lights only the open part of the room on portable Metal. Record: the design's complete player.door walk and moving door and lamp take in T2 realtime at 1\u00d7, with fixed pairs and native-size details at the named moments.",
+          "inspect": "Watch both takes whole at 1\u00d7 first, then compare the fixed pairs. 1. Would the room's light and floor contact pass in Control? Say what gives it away if not. 2. Through ticks 802\u2013872, especially 846, is the moving orange glint gone behind the left jamb while the courtyard lamp still shines? 3. Through the open doorway do the warm pool and polished highlight return, then retreat with the closing edge while the cool lamp stays? 4. At the sill and post do shadows meet their feet without a bright slit, floating edge or dark speckling? 5. At the face boundary is the edge finer at 1024 than at 256 and continuous at both? 6. As the lamp moves and the camera turns, backs away and rests, do edges hold without shimmer, swimming, lag, trails or a flash as the blocker leaves view?",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.5",
+          "statement": "On portable Metal, record the design's 1280 \u00d7 720 cost comparisons with capture off, including the frame, forward and lamp depth times, shadow counts and bytes. After warm-up the static instance scene redraws no face. A moving lamp refreshes its six faces. With two places the two strongest of four moving lamps at equal coverage win and draw twelve faces. Report reuse separately for the cooked doorway. Investigate hitches, unexpected scaling or a comparable regression of about 25%. No time is a pass mark. Record: paired runs and tripwire notes.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP8/check.py cost mac-metal",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.6",
+          "statement": "On hardware Chrome WebGPU, with Sun shadows and bounce off, a cooked wall outside the camera and a moving rigid door each cut the warm lamp on matte and polished receivers while a second clear lamp remains. Moving the wall beyond the lamp or disabling its cast flag restores the light. A backlit thin card loses its transmitted lamp light behind the wall. With no request the fixed doorway draws the parent's bytes with no extra resources or passes. Record: the design's direct-light pairs, selection reports and absent comparison. Only device output shows the actual caster and receiver variants.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP8/check.py direct chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.7",
+          "statement": "The lamp lights only the open part of the room on hardware Chrome WebGPU. Record: the design's complete player.door walk and moving door and lamp take in T2 realtime at 1\u00d7, with fixed pairs and native-size details at the named moments.",
+          "inspect": "Watch both takes whole at 1\u00d7 first, then compare the fixed pairs. 1. Would the room's light and floor contact pass in Control? Say what gives it away if not. 2. Through ticks 802\u2013872, especially 846, is the moving orange glint gone behind the left jamb while the courtyard lamp still shines? 3. Through the open doorway do the warm pool and polished highlight return, then retreat with the closing edge while the cool lamp stays? 4. At the sill and post do shadows meet their feet without a bright slit, floating edge or dark speckling? 5. At the face boundary is the edge finer at 1024 than at 256 and continuous at both? 6. As the lamp moves and the camera turns, backs away and rests, do edges hold without shimmer, swimming, lag, trails or a flash as the blocker leaves view? 7. At the matched ticks does the same light reach the same side as on Metal?",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP8.8",
+          "statement": "On hardware Chrome WebGPU, record the design's 1280 \u00d7 720 cost comparisons with capture off, including the frame, forward and lamp depth times, shadow counts and bytes. After warm-up the static instance scene redraws no face. A moving lamp refreshes its six faces. With two places the two strongest of four moving lamps at equal coverage win and draw twelve faces. Report reuse separately for the cooked doorway. Investigate hitches, unexpected scaling or a comparable regression of about 25%. No time is a pass mark. Record: paired runs and tripwire notes.",
+          "check": "python3 .orchestrate/evidence/LIGHTING/WP8/check.py cost chrome-webgpu",
+          "target": "chrome-webgpu",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        }
+      ]
+    },
+    {
       "id": "WP5",
       "name": "The room is lit through its door in Chrome too",
       "status": "not_started",

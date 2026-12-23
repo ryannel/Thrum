@@ -206,7 +206,7 @@ These are the owner's.
 
 ## Appendix: everything marked later
 
-277 work packages: 189 with items and 88 only outlined, which are marked with a star. Those being built or reviewed should finish.
+277 work packages: 190 with items and 87 only outlined, which are marked with a star. Those being built or reviewed should finish.
 
 | Module | Later | Why it can wait |
 |---|---|---|
@@ -226,7 +226,7 @@ These are the owner's.
 | `GAME-UI` | WP8, WP9, WP10* | Title cards, world text and languages aren't needed on these pages. |
 | `HOST` | WP6 | Recovering a crash report helps developers more than visitors. |
 | `LIGHT-BAKING` | WP3, WP4*–WP6* | The valley is lit live. WP3 is being built. |
-| `LIGHTING` | WP4–WP6, WP7*–WP17* | Rooms, polished floors, cloth and glass aren't shown. WP4 is finishing its review's fixes, and places 5 and 6 follow it. |
+| `LIGHTING` | WP4–WP6, WP7*, WP8, WP9*–WP17* | Rooms, polished floors, cloth and glass aren't shown. The visual battery Codex session builds WP8. WP4 is finishing its review's fixes, and places 5 and 6 follow it. |
 | `MATCH-HOSTING` | WP4, WP5 | Online hosting is parked by the owner. |
 | `NAVIGATION` | WP5, WP6 | The herd uses routes that already work. |
 | `NPC` | WP7–WP9 | Crowds, rival craft and swarms aren't shown. |

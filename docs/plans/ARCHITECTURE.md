@@ -83,7 +83,7 @@ still consume WP10. Their own schedules are unchanged.
 | 50 | ANIMATION | A character or animal changes pace, turns and climbs with feet that stay planted and meet the ground, a person moves from captured motion, waves and reaches, and thousands animate at once | FAUNA WP2 to start, SCENE-VIEWS WP5 for WP3 |
 | 51 | PARTICLES | One 3D particle system for spray, splashes, directional sparks and lit blast smoke, with a scene flash on impact | EFFECT-GRAPH WP3, ATMOSPHERE WP5, APPLE-PRESENTATION WP3 and RAY-TRACING WP3 to start, DYNAMICS-3D WP3 for the first strike, DYNAMICS-3D WP4 and WP5 for the stack |
 | 52 | PLATFORM-RUNTIME-WEB | Chrome submits the next scene frame as soon as a frame slot is safe to reuse, and a visitor's page loads a scene, offers a quality and shows a film where it can't run | WATERS WP41, CLOUDS WP48, CONTENT-LOOP WP12, MESH-SHADING WP4, MATCH-HOSTING WP8, GATE-TIME WP47 and GAME-SDK WP46 for WP2, after [round one](#river-bend-priority); CONTENT-LOOP WP24 for WP4; nothing for WP5 |
-| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17; BENCHMARKS WP9 for WP18 |
+| 53 | LIGHTING | Shade takes the colour of what the Sun strikes beside it, a room is lit through its door, walls block lamps, wet ground and smooth metal mirror the scene, and leaves pass light, on the Mac and in Chrome | ATMOSPHERE WP14 and WP23 to start; RAY-TRACING WP3 for lamp shadows and WP8 for the room; RAY-TRACING WP11 for the room in Chrome, COOKED-DRAW WP11 for WP15–WP17; BENCHMARKS WP9 for WP18 |
 | 54 | POST-PROCESS | The camera's picture: bright things bloom, the subject is sharp against a soft background, fast things streak, the picture adapts walking into a room, and a game gives it a colour grade | LIGHTING WP1 for the scene it is shown in; LIGHTING WP19 and ATMOSPHERE WP33 for WP7, whose curve WP4 follows; LIGHTING WP2 for WP6 |
 | 55 | DYNAMICS-3D | A 3D game's things fall, collide, stack, hang from joints, ride on springs and break apart, the same on every device | SIM-3D WP2 to start; SIM-3D WP7 for vehicles, ANIMATION WP12 for the ragdoll, CONTENT-LOOP WP25 for breaking |
 | 56 | DEFORMABLES | Ropes, cloth and soft bodies deform, meet the world and pull on what they are tied to | SIM-3D WP3 to start; DYNAMICS-3D WP4 and WP8 to pull on bodies |
@@ -5092,7 +5092,7 @@ does not build, and the coverage check. This section is what it asks of modules.
 | 3. A subsurface or thin-translucent material, leaves included | **Engine** for thin translucency now. **Engine, later,** for thick subsurface, as a heading that waits for a close-up that needs it | `LIGHTING` WP3; WP7 a heading. `VEGETATION` adopts it for plants in a work package a later planner writes |
 | 4. Scene-luminance eye adaptation beside the incident meter | **Engine.** A third meter that writes the view's one exposure sample, bounded about the incident meter where a game asks | `POST-PROCESS` WP4 |
 | 5. Glossy screen-space reflections on wet surfaces and smooth metals | **Engine.** Marched in the light step against the last frame. Wet ground needs no change of its own | `LIGHTING` WP4 |
-| The coverage check | Two gaps beyond the five: a lamp casts no shadow without rays, and mist in a room is lit by the open sky | `LIGHTING` WP8 and `ATMOSPHERE` WP32, both headings |
+| The coverage check | Two gaps beyond the five: a lamp casts no shadow without rays, and mist in a room is lit by the open sky | `LIGHTING` WP8 (held for the visual battery Codex session) and `ATMOSPHERE` WP32 (heading) |
 
 ### Why two new modules
 
@@ -5108,7 +5108,7 @@ is either finished, held with the weather, or owns a contract that this work mus
 
 | Module | Owns (state and code) | Design |
 |---|---|---|
-| `LIGHTING` | The global illumination and reflections requests and what they resolve to; the bounce output of the screen-space gather; the probe volume; the last frame's scene colour and depth kept for reflections; the reflection march; the closures of the light step beyond the first; their quality settings, presets and governed values; the lighting example | [Design](LIGHTING/DESIGN.md) |
+| `LIGHTING` | The global illumination and reflections requests and what they resolve to; the bounce output of the screen-space gather; the probe volume; the last frame's scene colour and depth kept for reflections; the reflection march; the closures of the light step beyond the first; the lamp shadow maps and selection in [WP8](LIGHTING/DESIGN.md#lamp-shadows-without-rays-wp8); their quality settings, presets and governed values; the lighting example | [Design](LIGHTING/DESIGN.md) |
 | `POST-PROCESS` | The camera chain between reconstruction and the display pass: its request, stages and images; camera effects values; the scene-luminance meter and its adaptation; the grade's table; the lens text composed into the display pass; their quality settings and presets | [Design](POST-PROCESS/DESIGN.md) |
 | `RAY-TRACING`, added | Ray batches and the compute tracer: the mesh and scene hierarchies, the traversal, and the selection between ray providers | [Design](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11) |
 
@@ -5200,6 +5200,7 @@ Step 1 starts once the lead lifts the build hold on `LIGHTING` WP1 that
 |---|---|---|
 | **Global illumination**: a scene's preparation takes it as off, `Screen` or `Probes`, resolved to one method before anything is allocated; the light step's indirect-light query answers from it, each direction once | `LIGHTING` → the forward light step, every forward contributor through the lent light step, `RAY-TRACING`'s hit | C08, [LIGHTING](LIGHTING/DESIGN.md#the-indirect-light-query-and-each-direction-answered-once) |
 | **Reflections**: a scene's preparation takes them as off or `Screen`; the query's glossy answer | `LIGHTING` → the forward light step | [LIGHTING](LIGHTING/DESIGN.md#screen-space-reflection-wp4) |
+| **Direct lamp visibility** for the main view. Off, Maps or PreferTraced. The last uses the existing traced operation when admitted and maps otherwise. The legacy traced request keeps its original fallback | `LIGHTING` WP8 → the forward light step | C04, C08, [LIGHTING](LIGHTING/DESIGN.md#lamp-shadows-without-rays-wp8) |
 | **The thin translucent closure**: a transmission amount and colour on a surface | `LIGHTING` → `COOKED-DRAW`'s material and hooks, the scene's material records; later `VEGETATION` | C08, [LIGHTING](LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3) |
 | **Ray batches**: a bounded list of rays from a compute pass, and the radiance at each hit, from whichever ray provider the registry selects | `RAY-TRACING` → `LIGHTING` | [RAY-TRACING](RAY-TRACING/DESIGN.md#the-compute-tracer-wp11) |
 | **The camera chain**: a scene names its stages when prepared, and a view takes camera effects values with each picture | `POST-PROCESS` → hosts and the sky kit; later `GAME-SDK` | C07, [POST-PROCESS](POST-PROCESS/DESIGN.md#the-chain-and-its-order) |
@@ -5213,9 +5214,9 @@ Step 1 starts once the lead lifts the build hold on `LIGHTING` WP1 that
   its WP14, and its design already waits for a game.
 - **`WATERS`, `CLOUDS`, `PUDDLES`, `PARTICLES`**: nothing to plan. Ruling 8 says why, and ruling 7 why their
   logs carry no line from this track.
-- **`GAME-SDK` WP118**, **`LIGHTING` WP7 to WP9** and **`ATMOSPHERE` WP32** are headings.
+- **`GAME-SDK` WP118**, **`LIGHTING` WP7 and WP9** and **`ATMOSPHERE` WP32** are headings.
   [Track 15](#where-each-candidate-goes-track-15) names what each is developed against (the brief's K3, F4,
-  L1, L4 and L3) and adds `LIGHTING` WP10 to WP17 as headings.
+  L4 and L3) and adds `LIGHTING` WP10 to WP17 as headings. L1 now has items in `LIGHTING` WP8.
 - **Baking.** Excluded when this track was written. The owner brought optional baked and hybrid lighting
   into scope on 20 December 2026 ([decision 94](#owner-decisions)). No work package of this track depends
   on it, and [ruling 5 of track 15](#seam-rulings-for-track-15) says how the two meet.
@@ -5275,7 +5276,7 @@ folder and no done-when file, and nothing depends on it.
 | `ANIMATION` | WP12 the ragdoll rig, WP13 a native human rig, WP14 a head's shape weights, ahead of WP5 | WP15 to WP21 | Faces and ragdolls leave "not built" and become mechanisms 11 to 13 |
 | `CONTENT-LOOP` | WP25 breakable models and WP26 lightmap layout, ahead of WP23 | WP27 to WP32 | Two sections. The ordinary cook's bytes and keys are unchanged |
 | `GAME-SDK` | WP119 the tool's command table and WP120 what Thrum can cook and inspect, after WP115 (plus WP35's items on 22 December) | None added here; the 27 later work packages (formerly WP121 to WP147) moved to [`GAME-SDK-3D`](GAME-SDK-3D/PLAN.md) as `WP1` to `WP27` | O15 and O16, [pointer and collision rules](GAME-SDK/DESIGN.md#the-later-work-packages-wp121-to-wp147). Every "no rigid bodies in 3D" of the first-release scope is marked superseded |
-| `LIGHTING` | None. WP1 to WP6 keep their items and their order | WP10 to WP17, with WP7 to WP9 as they stood | The exclusion of baking becomes "nothing waits for a bake", with the rule for answering each contribution once |
+| `LIGHTING` | None. WP1 to WP6 keep their items and their order | WP10 to WP17, with WP7 and WP9 as they stood and WP8 now detailed for the battery | The exclusion of baking becomes "nothing waits for a bake", with the rule for answering each contribution once |
 | `SIM-2D` | None | None | Two sentences that said rigid bodies in 3D stay out |
 | `AUDIO` | WP7 (S1) | WP8–WP10 (S2–S4) | One mix routes speech, effects and layered music, then adds room paths, spatial sound and voice priority |
 | `GAME-UI` | None | WP10 (U1) | One semantic layout across languages and scales |
@@ -5399,7 +5400,7 @@ queue sets the order. When adding items, put cross-module prerequisites in `depe
 
 | Label | Outcome | Module and work package | State | After |
 |---|---|---|---|---|
-| L1 | A lamp behind a wall does not light through it, on the Mac and in Chrome without rays | `LIGHTING` WP8 | Heading that stood | `LIGHTING` WP2, `LIGHTING` WP5 |
+| L1 | A lamp behind a wall does not light through it, on the Mac and in Chrome without rays | `LIGHTING` WP8 | Items, held for the visual battery Codex session | Existing lamp visibility in `RAY-TRACING` WP3 and the `LIGHTING` WP1 example and WP3 closure |
 | L2 | A crowded row of lamps, a rectangular light and a bright sign each light the scene once, within a cap | `LIGHTING` WP14 | Heading | `LIGHTING` WP8 |
 | L3 | Mist in a room is lit by the room (a held heading) | `ATMOSPHERE` WP32 | Heading that stood | `LIGHTING` WP8 |
 | L4 | Smooth surfaces on the Mac reflect by ray what the screen cannot supply | `LIGHTING` WP9 | Heading that stood | `LIGHTING` WP4, `RAY-TRACING` WP8 |
@@ -5757,8 +5758,8 @@ queue, and a builder already running finishes. The marks for the visual battery 
 [in the list](NORTH-STAR.md#the-40-places).
 
 **Holds.** The lead lifts the holds of 15 and 16 December on RIVERS WP17 to WP19, WATERS WP36, WP49, WP50, WP53 and WP55, CLOUDS WP56 and ATMOSPHERE WP24, WP28
-and WP33. The rest of those modules' open work stays held. PUDDLES WP10 to WP14, PARTICLES WP1 and WP3 to WP5 and ANIMATION WP22 stay with the
-battery session.
+and WP33. The rest of those modules' open work stays held. PUDDLES WP10 to WP14, PARTICLES WP1 and WP3 to WP5, ANIMATION WP22 and LIGHTING WP8 stay with the
+battery session. That Codex session builds LIGHTING WP8 outside the 40 places.
 
 ### Rulings for the first release
 
@@ -6115,8 +6116,9 @@ overturn:
     optional, and nothing here waits for them.
 88. **What a game does itself.** It chooses what is in focus and blends its own looks between places: the
     engine has no autofocus and no post-process volumes. Exposure is never tied to aperture or shutter.
-89. **What is not built.** Thick subsurface scattering for skin, wax and snow (`LIGHTING` WP7), lamp shadow
-    maps (WP8) and reflection by ray on opaque surfaces (WP9) are headings. Lens dirt, flares,
+89. **What is not built.** Thick subsurface scattering for skin, wax and snow (`LIGHTING` WP7)
+    and reflection by ray on opaque surfaces (WP9) are headings. Lamp shadow maps (WP8) gained items
+    for the visual battery on 23 December. Lens dirt, flares,
     film grain, local tone mapping, camera effects on 2D scenes and cooked LUT files are not planned. Baked
     lighting stood in that list until decision 94.
 90. **The hold.** `POST-PROCESS` WP4 to WP6 and `ATMOSPHERE` WP32 wait for the lead to lift a hold, at the

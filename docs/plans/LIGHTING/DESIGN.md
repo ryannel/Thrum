@@ -32,6 +32,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 
 | User | Needs | What that requires |
 |---|---|---|
+| A scene with a doorway and a lamp | A moving door cuts the lamp’s pool and highlight at the sill | Direct lamp visibility in the main view |
 | A scene with shade, a room or a forest | Shade tinted where it meets what the Sun strikes; a roof lit from the sunlit ground below; a room lit through its door and darker at the back; nothing glowing through a wall | The indirect-light query answered by a screen-space bounce and a probe volume |
 | A scene with wet ground, polished floors or smooth metal | The scene mirrored in them, sharper as they get smoother | The query's glossy answer traced against the scene's own image |
 | A scene with leaves, cloth, paper or sails | Light through them when the Sun is behind | A second closure of the light step |
@@ -45,6 +46,7 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 3. The thin translucent closure (WP3).
 4. Screen-space reflection (WP4).
 5. Quality settings, presets, the governor's values, the cost record and the public documentation (WP6).
+6. [Direct shadows from point lamps](#lamp-shadows-without-rays-wp8) (WP8), added for the visual battery.
 
 **Not built**, with the reason:
 
@@ -60,8 +62,6 @@ light that arrives from other surfaces, and `ATMOSPHERE`'s remaining work is hel
 - **Bounce from lamps and glowing surfaces that are off screen, in WP1 to WP6.** A ray hit is lit by the Sun and the indirect
   query, as `RAY-TRACING` built it: lamp clusters belong to the camera's view. On screen, lamps and emission
   bounce through the screen-space gather, because it reads lit colour.
-- **Lamp shadow maps.** A lamp casts no shadow without rays today, which the coverage check found. WP8 is a
-  heading.
 - **Bounced light on water, clouds, particles and the air.** A medium and water's own optics read the
   environment as a source (C08), and those modules change nothing here. `ATMOSPHERE` WP32 is a held heading for
   the air.
@@ -326,6 +326,154 @@ gathers it.
   reflection by ray stay the better answers where a scene has them, and the query takes the first that
   answers.
 
+### Lamp shadows without rays (WP8)
+
+**What must change.** In `player.door` at 14.1 s the floor reflects a point light through solid plaster.
+The lamp is at (−2.8, 2.57, −3.2) m with 14 m reach. At tick 846 the segment to the highlight crosses
+the 0.2 m wall at x = −1.37 to −1.42 m. The opening begins at −0.60 m. In the
+[Metal record](../../../.orchestrate/evidence/CLOUDS/player-battery/usDoor9-glint.json) all 36 blocked samples
+(even ticks 802–872) are at least 0.64 m inside the jamb. See the [walk detail](../../../.orchestrate/evidence/CLOUDS/player-battery/door-lamp-spot.mp4)
+and [frame 423](../../../.orchestrate/evidence/CLOUDS/player-battery/usDoor9-423.jpg). Chrome needs its own before capture.
+This is the lamp's direct specular term. Neither room bounce (WP2, WP5) nor a screen reflection (WP4)
+decides whether the lamp can see the floor. Prove it with all three off, then in the walk as played.
+
+**One answer per source.** Add a single lamp-shadow choice to scene preparation and the sky kit under
+[track 14 ruling 6](../ARCHITECTURE.md#seam-rulings-for-track-14). Report requested and resolved method,
+quality and reason through the registry. Resolve before allocating each candidate.
+
+| Choice | Main view |
+|---|---|
+| Off (default), or zero places | The existing unshadowed shader and layout. No ranking, shader branch, added upload, binding, allocation, pipeline, graph work or history. Keep exact images. |
+| Maps | Portable Metal and hardware Chrome WebGPU use depth maps. Also forceable on Apple tile. No ray demand from lamps. |
+| PreferTraced | Use [RAY-TRACING WP3](../RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3) where admitted. On refusal or failed candidate discard it and try Maps with the same count. Never send a fragment to the compute tracer. |
+
+Keep the existing `SyntheticScene.lamp_shadows` boolean as legacy input when the new choice is absent.
+True still requests the existing traced path with its ray limit, counter and fallback to off. Normalize at
+the boundary, reject conflicting explicit requests, and keep `ShadowSelection.lamps` meaning “traces”.
+The new choice drives that same provider when traced. No change to the traced interface, its old callers
+or Sun selection. Check the **composed** layout against device limits including the example's sky, bounce,
+wetness and transmission. If maps cannot prepare, report why, count it and use the prepared Off path.
+Replace the selection atomically on rebuild and reset affected image histories. The two portable targets
+must actually resolve Maps in the proofs.
+
+In `local_radiance` use the same source index, distance, radius and facing tests for either provider.
+A solid caster strictly between receiver and point cuts that lamp. A caster beyond it does nothing.
+Apply visibility once to incident irradiance before diffuse, specular and WP3's transmitted diffuse,
+using the side facing the lamp. Compose the thin and opaque variants explicitly. Today `translucent.rs`
+recognises a geometric-normal parameter as the traced branch. A mapped variant needs its own selection.
+Leave `opaque_radiance`'s signature, Sun, emission, other lamps, indirect query and occlusion loss alone.
+The screen gather naturally reads the shaded result. No new lighting of ray hits, air or secondary views.
+
+**How many.** For the new choice, two independent preparation-time quality settings select 0–4 shadowed
+point lamps and 256, 512 or 1024 texels per face. Start at two and 512 when enabled. Reject other values.
+Resolution sets edge sharpness on Maps only. For scenes requesting shadows, supply the count and size
+for Low, Medium, High and Ultra as 1/256, 2/512, 3/512 and 4/1024 respectively when presets are used.
+The preset never turns on an absent capability. No resizing by the governor or dependency on WP6.
+Use the scene source's existing `sample_local_lights` results at the presented pose, including a light
+that lasts one picture. Use a single selection for the view before CPU or GPU cluster packing.
+
+- Among retained source slots skip zero intensity and influence spheres missing the unjittered view.
+  The lamp itself can be behind the eye. Rank by peak candela times the projected fraction of the view
+  covered by the sphere's clipped bounds, with lower source slot first on ties. Retain a selected lamp
+  until a challenger beats its score by 20% or it leaves eligibility. Start fresh on a cut. This limits
+  exchanges near a tie. Give the important room lamps enough places for the whole walk.
+- Pass each winner's stable shadow slot with its packed light, e.g. in unused padding, with zero meaning
+  unshadowed. In the new traced variant only winners reach the existing any-hit operation, with its ray
+  limit sufficient for all winners. Compare methods on the same eligible solids and lights away from
+  filtered edges. Report active, selected and over-budget counts separately from cluster drops.
+- Overflow retains ordinary unshadowed light, as for the existing ray limit. Only selected lamps promise
+  occlusion. WP14 owns how many lights enter the scene and each cluster, the crowded case, rectangles
+  and signs. It must keep the source-to-shadow assignment through compaction. WP8 changes no cluster cap,
+  order or light intensity and creates no parallel light list.
+
+**Depth from the lamp.** Use [Unity's point-light cube approach](https://docs.unity3d.com/es/2021.1/Manual/shadow-mapping.html)
+with [Unreal's reuse of unchanged shadow depths](https://dev.epicgames.com/documentation/unreal-engine/movable-light-mobility-in-unreal-engine).
+A handful of room lights fits a fixed pool. Virtual pages would add allocation and feedback for six small
+images per light. Screen depth alone loses the jamb when the camera turns.
+
+1. After this picture's uploads and transforms, before main opaque shading, draw six world-axis 90°
+   perspective views per dirty lamp into a persistent reverse-Z depth array. Clear dirty layers to zero.
+   Use the lamp radius as far distance and a small positive near distance (start at the lesser of 1 cm
+   and 1/1000 of the range). Use the same projection in the lookup.
+   Clip geometrically, without the Sun's vertex depth clamp or minimum cast width. Keep solids on both
+   sides of a face boundary. Cull conservatively by light range and face where bounds permit.
+2. Use the same active opaque entities and shadow-casting rigid cooked placements as the ray cast bit,
+   including mirrored instances and casters outside the camera and Sun volumes. Use the existing depth
+   caster inputs and `draw_shadow` with the face matrix in group 0. Supply the compatible
+   `SceneShadowSurface` even with Sun maps absent, since cooked preparation otherwise omits its pipeline
+   and caster bounds. No Sun cascades need run. Use the full contribution draw where finer culling is
+   unavailable. A custom solid door must submit its depth geometry at the pose it draws. The example's
+   glowing lantern box surrounds the source and is a non-casting emitter. Its post remains a caster.
+3. Choose the major axis from lamp to receiver. Compare the receiver's projected depth to the nearest
+   depth in that face. Use a fixed, bilinearly weighted 2 × 2 percentage-closer filter. Reproject taps
+   past a face edge onto the adjoining face with its own depth comparison. One depth-array binding and
+   four explicit level-zero loads suffice under divergent cluster control flow. Offset along the geometric
+   normal oriented to the lamp, scale by the world texel footprint, and account for receiver-plane slope
+   at each tap. Bound the total lift at grazing angles to a fraction of a texel and below the wall thickness.
+   Tighten the footprint at contact if taps would borrow light across the sill. No camera jitter in the
+   maps, temporal shadow filter or screen-space patch. At 512 the jamb face spans about 2.34 cm per texel
+   there (2 × 6 m / 512). Even at 256 the recorded obstruction spans over 13 texels to the opening.
+   A surviving glint there calls for checking membership and projection before tuning bias.
+
+**Reuse and cost.** Key a slot by device and pool generation, source slot, position, reach, projection
+and the participating casters' identities, geometry revisions, cast flags and presented transforms.
+Mark a vacated assignment invalid, including a dark source slot later reused for another lamp.
+Invalidate on entry, exit or change within reach, including the old bounds of a departing door. Compare
+actual presented transforms through interpolation. View motion and intensity alone leave the depths valid.
+Use changed rows and publication revisions where available. For an immutable set one revision suffices.
+For the cost take use a static set of engine instances with known mesh generations and a door whose
+transform the renderer sees. A contribution without a reliable current revision redraws within reach
+each frame. In particular a cooked set can switch during upload. Bounds alone and last frame's submitted
+content status cannot certify this frame's geometry. Commit cache validity only on submission. A skipped
+picture, recycled slot or device rebuild must never expose an old map as current. Refresh all dirty faces
+before sampling.
+
+| Work per frame | Account at 512 |
+|---|---|
+| Select and prepare | One bounded scan of retained sources with at most four winners, reused storage. Check affected caster bounds against at most four spheres. Upload changed face matrices (6 × 64 bytes per moved lamp) and the assignment with the existing light records. No readback or wait. |
+| Store depth | Six 32-bit layers per prepared place, 6 MiB per lamp, 12 MiB at the default. At 256 and 1024 this is 1.5 and 24 MiB per lamp, at most 96 MiB for four at 1024. Allocate at most the prepared source capacity. |
+| Dirty lamp | Six clears and up to six draws of each surviving caster, 1,572,864 depth texels before overdraw. A steady cached lamp draws zero faces. A changed lamp or door pays in the current picture. |
+| Forward | Up to four depth reads per selected, in-range, facing fragment-light pair, including cache hits. At 1280 × 720 one full-screen lamp at one shaded layer costs at most 3,686,400 reads. Losers do no depth work or reads. |
+
+**Proof on both targets.** Use the [Control office comparison, figure 46-14](https://developer.download.nvidia.com/ray-tracing-gems/rtg2-chapter46-preprint.pdf#page=15)
+for contact at the feet and chair legs and for the light beyond. The right-hand image sets the look.
+This is a point light, so judge grounding without requiring area penumbrae. Builder and independent reviewer
+each watch the complete sequences at 1× before crops. Keep revision, recipe, settings, submitted ticks,
+timing, lossless frames and replay instructions with each take.
+
+- **Direct pairs.** In a small room with fixed exposure, separate warm and cool contributions with each
+  lamp alone, both and neither. Use fixed submitted frames with ambient occlusion, reflections and temporal
+  accumulation off. Compare lit, blocked, reopened and non-casting states against those controls
+  in interior patches clear of the filter edge. Check a matte patch, a polished highlight aligned with the
+  warm source and the backlit card. Move the door through the segment and back on consecutive submissions.
+  Require a visible warm signal when clear, its disappearance when blocked and the isolated cool signal
+  to survive. On Apple tile repeat the wall, overlap and beyond-lamp controls with both providers.
+  For motion use an engine instance as a door shared by both methods. Check blocked and clear frames
+  on either side of the crossing, away from the filter footprint.
+  Separately compare the unchanged example at tick 846 without the request to its parent on each target,
+  same fixed inputs and history. Record resource creation and the pass list against the parent as well.
+  No baseline refresh.
+- **Walk.** Have the battery session opt the lighting example into Maps for `player.door` on both hosts.
+  Keep its 23 s path, lamp, materials, screen bounce and transmission. Record the original Off control
+  and Maps, with matched fixed frames at 802, 846 and 872 and a realtime walk. Chrome's before is new.
+  Look for the point highlight and direct pool. The wall can still pick up soft indirect colour.
+  This replaces the brief's L1 dependency on probe spill. WP2 and WP5 retain their room judgements.
+- **Motion.** At dusk with Sun shadows and bounce off, look across a polished strip and matte sill.
+  Aim a warm lamp through the opening for a clear highlight. Shut a solid door, reopen it, move the lamp
+  around a post so the shadow crosses a cube-face boundary, then turn until the blocker leaves view while its shadow
+  remains visible. Back away and hold still. Keep a cool lamp on the near side. Take realtime motion and
+  fixed open, shut and seam views. Pair 256 and 1024 at the seam to show the change in sharpness.
+- **Cost.** Alternate Off and Maps after warm-up with identical lights and camera at 1280 × 720, capture off.
+  Take one stable lamp, that lamp moving, a moving door under a fixed lamp, then four overlapping moving
+  lamps of distinct strengths with two places, at 512. Check that the two strongest win for equal coverage.
+  Repeat the moving lamp at 256 and 1024. Include the real cooked doorway at rest at 512 and identify
+  any contribution forcing redraws. Record machine load, CPU preparation,
+  named GPU depth and forward spans and frame times (median and p95), selected and skipped lights, reused
+  and redrawn faces, submitted caster draws, resident and uploaded bytes. Use profiler timestamps on
+  hardware Chrome. Record zero work by counts where no pass runs. Investigate trips under vision decision 3.
+  Keep the record checker and its inputs under `.orchestrate/evidence/LIGHTING/WP8/`. Check both targets'
+  identities, methods, nonempty pairs, counts and measurements. No new scheduled GPU test or binary.
+
 ### Thick subsurface (WP7, a heading)
 
 Chosen now so the closure seam fits it, and built when a game ships a close-up that needs it: a third closure,
@@ -357,6 +505,7 @@ what a query returns to a game. Ultra withholds nothing.
 | The bounce output of the screen-space gather, and its history | `LIGHTING`, inside `ATMOSPHERE`'s pass |
 | The occlusion value, its method and the pass | `ATMOSPHERE` |
 | `opaque_radiance`, `AmbientResponse` and the occlusion loss with its subtraction after the air | `ATMOSPHERE` |
+| Lamp method selection, shadow slots and cached depth faces | `LIGHTING`. `RAY-TRACING` keeps the traced operation |
 | The probe grids, their scroll and their update state | `LIGHTING` |
 | The scene structure, the hit table, the radiance at a hit, both ray providers | `RAY-TRACING` |
 | The last frame's scene colour and depth | `LIGHTING` |
@@ -364,7 +513,8 @@ what a query returns to a game. Ultra withholds nothing.
 | A cooked surface's transmission values | `COOKED-DRAW`'s material, by ruling 4 |
 
 **A frame with everything selected, in order.** The structure pass and the hit table are written. A share of
-the probes trace and blend. The forward pass shades: the light step reads the bounce and occlusion by
+the probes trace and blend. Dirty lamp maps draw before the main view. The forward pass shades: the light
+step reads the bounce and occlusion by
 reprojection, the probes by position, and marches reflections through the last frame's image. After opaque,
 the screen-space gather runs on this frame's depth and colour for the next frame. After the frame's last scene
 pass, its colour and depth are kept for the next frame's reflections. Reconstruction and the camera follow.
