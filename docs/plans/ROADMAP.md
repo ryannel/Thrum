@@ -69,28 +69,42 @@ at a load of 31 to 42. The whole of `./dev check` takes 6 minutes with two more 
 
 Known by: `scripts/iteration_bench.py` on a quiet and a busy Mac, and the step times that `./dev check` prints.
 
-### 3. Let an agent find and drive everything
+### 3. Hand the engine over ready to use
+
+*Ambitions 2 and 3. The owner agreed on 23 December 2026 that the engine is delivered as a package. Today a new user downloads
+812 MB of history, and the first game on an engine revision compiles the engine for 3 to 4 minutes.*
+
+- **The crates go to a registry,** so a game's manifest names a version. The patched wgpu goes with them under its own name,
+  because one package cannot patch another.
+- **The tool and the engine's compiled parts are one small download.** A new game starts from them and compiles only itself.
+- **It is built and tried here first,** from a registry and a download server on this Mac. Nothing goes out before
+  [its name, licence and home are agreed](#waiting-for-the-owner).
+
+Known by: in an account with an empty Cargo folder and no copy of Thrum, one command installs it, and a new game shows its first
+picture within 30 seconds of the download with no engine crate compiled.
+
+### 4. Let an agent find and drive everything
 
 *Ambition 1.* The answers exist: `thrum describe`, `thrum docs` and refusals that name the field and what it may be. What is
 left is to prove them on somebody new and to mend what stops them.
 
 Known by: a fresh agent finishes a set task without opening the engine's source.
 
-### 4. Make a new scene look good with nothing set
+### 5. Make a new scene look good with nothing set
 
 *Ambition 7.* `Look::standard()` gives reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
 curve. What is left is its cost, and faults a player would notice in motion.
 
 Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
 
-### 5. See inside a frame
+### 6. See inside a frame
 
 *Ambition 5.* Click a pixel in a 2D or 3D picture and get the entity, its asset and its source line. Read the time and
 graphics memory each system uses. Engine scenes answer the same tools as games.
 
 Known by: through `thrum mcp` alone, an agent names the pass that holds the most memory in the river scene.
 
-### 6. Give back frame time that buys nothing
+### 7. Give back frame time that buys nothing
 
 *Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
 60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms.*
@@ -107,14 +121,14 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 Known by: `scripts/paired_timing.py` for each change with the same picture before and after, read by walk segment, because a
 whole-walk median hid the largest cost here.
 
-### 7. Let agents play a game thousands of times
+### 8. Let agents play a game thousands of times
 
 *Ambitions 6 and 8.* `thrum playtest` runs a game headlessly over seeds and settings and reports what happened. Two
 variants can be compared side by side by a person and an agent.
 
 Known by: a template game is balanced from the report, and the change is judged on the compare page.
 
-### 8. Release River Bend
+### 9. Release River Bend
 
 *Ambition 7, on the web.* River Bend stays the first public demo, aimed at Friday 22 January 2027, with a lake and a boat
 beside it. It takes the engine as it improves and no longer orders the engine's work.
@@ -124,30 +138,35 @@ second on this Mac and never below 30. It is published only when [the owner has 
 
 ## Next
 
-In rough order, each when the item before it needs it or a builder is free.
+In rough order, by what each does for the vision. Take one when the item before it needs it or a builder is free.
 
 - **Game feel in 3D** ([design](next/feel.md)): a held model with its own field of view, recoil, effects, decals, a lens
   and echo in sound. River Gun wrote all of these by hand.
+- **Joints and vehicles:** doors, ropes, ragdolls and a car that is good to drive, as steady in a replay as the bodies are.
+- **People who find their own way:** navigation, senses and crowds as SDK calls. The engine crates hold them
+  ([NPC](NPC/DESIGN.md)) and no 3D game can reach them.
 - **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
   styled text, enums in content, sheets packed in one order.
 - **Rules beside the picture** ([design](next/lane.md)), so a heavy tick, a save or a level load never drops a picture.
+- **Full screen at 120 Hz on the Mac,** once item 7 has paid for it: every frame on time, drawn at two thirds of the panel's
+  size or more.
+- **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
+  Bend and the starter asks for comes first.
+- **Cloth and soft bodies** ([what exists](DEFORMABLES/DESIGN.md)): cloaks on people first, then flags, nets and things that squash.
+- **Split screen** ([thought through](ARCHITECTURE.md#thought-through-and-not-built)): two players on one screen, and two variants
+  of a game side by side for a person and an agent to compare.
+- **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
+  server is a cost to approve first.
 - **Layered terrain and streamed worlds** for places larger than one valley.
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
-
-## Not now
-
-Nobody plans or builds these until something above needs them: split screen, hosted matches, cloth and soft bodies,
-vehicles and joints, more crowd behaviour, new water phenomena, full-screen 120 Hz qualification, and further look work on
-clouds, puddles and rivers beyond defects. The old queue of 222 work packages is closed. What was worth keeping is on this
-page, and the rest is in Git history.
 
 ## Waiting for the owner
 
 1. May the demo pages go public, and where? Hosting and any cost need approval.
 2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
-3. May the engine be published as a package or a small SDK repository? A new user downloads 812 MB of history today, and a
-   prebuilt engine would remove the first compile.
+3. Under what name and licence does the engine's package go out, and from where? Publishing it is agreed. A registry release
+   can never be taken back, so this is asked before the first one.
 
 ## How work runs
 

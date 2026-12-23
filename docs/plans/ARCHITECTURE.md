@@ -107,8 +107,7 @@ Two rules decide when a reference may change:
 
 ## Thought through and not built
 
-The held model is [next on the roadmap](ROADMAP.md#next). The others are not planned. Each has been worked out far enough that
-the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `SPLIT-SCREEN`,
+[The roadmap](ROADMAP.md#next) says when each comes. Each has been worked out far enough that the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `SPLIT-SCREEN`,
 `GAME-SDK-3D` and `ENVIRONMENT`.
 
 **Particles in 3D.** Today water draws its own spray, and the SDK has particles for 2D scenes only. The design has no simulation

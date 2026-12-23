@@ -644,7 +644,7 @@ impl TestGame {
     /// The local player does not control the lobby, or the value is invalid.
     ///
     /// ```
-    /// use thrum::prelude::*;
+    /// use thrum::{TestGame, prelude::*};
     /// #[derive(Resource)] struct Setup(u32);
     /// fn edit(game: &mut TestGame) -> Result { game.set_setup(Setup(3)) }
     /// # fn main() {}

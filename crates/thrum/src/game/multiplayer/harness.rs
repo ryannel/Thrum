@@ -114,7 +114,7 @@ impl TestMatchSetup {
     /// #[derive(Content)] struct Enemy { speed: Num }
     /// fn game() -> Game { Game::new("Room").scene(|_: &mut Scene| {}) }
     /// # fn main() {
-    /// let _setup = TestMatch::setup(game).with_content("bat", Enemy { speed: num(4) });
+    /// let _setup = TestMatch::setup(game).with_content("bat", Enemy { speed: num(4.0) });
     /// # }
     /// ```
     pub fn with_content<T: ContentType>(mut self, name: impl Into<String>, value: T) -> Self {
