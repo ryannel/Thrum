@@ -120,7 +120,8 @@ fn red(image: &Image) -> Option<[f32; 2]> {
     let (mut count, mut sum) = (0_u32, [0_u32; 2]);
     for (x, y) in (0..height).flat_map(|y| (0..width).map(move |x| (x, y))) {
         let [r, g, b] = image.px(x, y);
-        if r > 120 && u16::from(r) > 2 * u16::from(g.max(b)) {
+        // The sky pales the side of a red thing that it lights.
+        if r > 120 && 4 * u16::from(r) > 5 * u16::from(g.max(b)) {
             count += 1;
             sum = [sum[0] + x, sum[1] + y];
         }
