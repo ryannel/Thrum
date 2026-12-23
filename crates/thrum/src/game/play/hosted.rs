@@ -32,6 +32,7 @@ use crate::{
     Camera2d, Color, Entity, Key, Player, Shape2d, Sprite, TestGame, Transform2d, data::Stored,
 };
 
+mod level_models;
 mod meshes;
 mod picture;
 mod scene_state;
@@ -1991,7 +1992,10 @@ impl SceneSource<Arc<PublicationPage>> for Source {
         self.solids
             .as_ref()
             .map_or_else(ExtractReport::default, |solids| {
-                solids.extract(into, page, &self.game.borrow_mut())
+                let mut game = self.game.borrow_mut();
+                let report = solids.extract(into, page, &game);
+                game.storage.notices.extend(solids.take_notice());
+                report
             })
     }
 

@@ -77,6 +77,7 @@ impl Solid {
         Ok(match value::<u8>(input)? {
             0 => {
                 let id: u128 = value(input)?;
+                let material: crate::Material = value(input)?;
                 let layer = value(input)?;
                 let cell = value(input)?;
                 let width = usize::try_from(word(input)?).map_err(|_| StateDecodeError::Limit)?;
@@ -87,7 +88,7 @@ impl Solid {
                 let terrain = Terrain::read(cell, width, heights)
                     .filter(|terrain| terrain.id() == id)
                     .ok_or(StateDecodeError::Invalid)?;
-                Self::Terrain(terrain, layer)
+                Self::Terrain(terrain.material(material), layer)
             }
             1 => Self::Model(value(input)?, value(input)?, value(input)?),
             2 => Self::Box(value(input)?, value(input)?, value(input)?),
@@ -130,7 +131,7 @@ mod tests {
 
     fn level() -> Recipe {
         let solid = Layer::new("solid");
-        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4);
+        let hill = Terrain::from_heights([[0, 1, 0], [0, 2, 1]], 4).material(crate::Color::GREEN);
         let pieces = [
             Solid::Terrain(hill, solid),
             Solid::Model(Model::cylinder(1, 2), Transform3d::at(1, 2, 3), Some(solid)),

@@ -3,7 +3,7 @@
 use super::{ActionField, Admission, Cursor};
 #[cfg(feature = "dev")]
 use crate::Result;
-use crate::{Angle, Data, Rot3, Vec3, num, vec3};
+use crate::{Angle, Data, Rot3, Vec2, Vec3, num, vec3};
 
 /// Where a player looks: a turn to either side and a lift up or down, sampled by the player's machine.
 ///
@@ -71,6 +71,28 @@ impl Aim {
     /// ```
     pub fn direction_xz(self) -> Vec3 {
         self.yaw.direction_xz()
+    }
+
+    /// The level way a push of a stick means to a player who looks along this aim: up is ahead,
+    /// and right is to the right. It is as long as the push.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// #[derive(Actions)]
+    /// struct Walk {
+    ///     #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    ///     go: Stick,
+    ///     #[bind(Mouse::look(), Pad::RIGHT_STICK)]
+    ///     look: Aim,
+    /// }
+    /// fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
+    ///     at.position += walk.look.walk(walk.go) * (tick.dt() * 5);
+    /// }
+    /// ```
+    pub fn walk(self, push: impl Into<Vec2>) -> Vec3 {
+        let push = push.into();
+        let ahead = self.direction_xz();
+        ahead * push.y + ahead.right() * push.x
     }
 
     /// The rotation that faces along this aim, with no roll.

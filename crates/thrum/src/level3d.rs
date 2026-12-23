@@ -49,7 +49,7 @@ impl Solid {
             (Self::Model(a, at, _), Self::Model(b, there, _)) => {
                 a.solid == b.solid && a.size.same_encoding(&b.size) && at.same_encoding(there)
             }
-            (Self::Terrain(a, _), Self::Terrain(b, _)) => a == b,
+            (Self::Terrain(a, _), Self::Terrain(b, _)) => a.id() == b.id(),
             (Self::Box(at, size, _), Self::Box(there, other, _)) => {
                 at.same_encoding(there) && size.same_encoding(other)
             }
@@ -62,6 +62,7 @@ impl Solid {
             Self::Terrain(terrain, layer) => {
                 0_u8.write(writer);
                 terrain.id().write(writer);
+                terrain.shown().write(writer);
                 layer.write(writer);
             }
             Self::Model(model, pose, layer) => {
@@ -97,7 +98,13 @@ pub(crate) struct Recipe {
 /// One thing a level shows.
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(
-    not(test),
+    not(any(
+        test,
+        all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
+    )),
     expect(dead_code, reason = "the play host draws the level's pieces from here")
 )]
 pub(crate) enum Drawn<'t> {
@@ -106,10 +113,16 @@ pub(crate) enum Drawn<'t> {
 }
 
 impl Recipe {
-    /// What the level shows, in recipe order. A piece keeps its name for as long as it stands,
-    /// and never changes, so a host can keep what it built for one.
+    /// What the level shows, in recipe order. A piece keeps its name for as long as it stands, and
+    /// changes only when a reload changes the rule that made it.
     #[cfg_attr(
-        not(test),
+        not(any(
+            test,
+            all(
+                feature = "play",
+                any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+            )
+        )),
         expect(dead_code, reason = "the play host draws the level's pieces from here")
     )]
     pub(crate) fn drawn(&self) -> impl Iterator<Item = (LevelPiece, Drawn<'_>)> {
@@ -130,7 +143,10 @@ impl Recipe {
             .map(|piece| {
                 let value = match &piece.solid {
                     Solid::Terrain(terrain, layer) => {
-                        serde_json::json!({"terrain": format!("{terrain:?}"), "layer": layer.dev_read()})
+                        serde_json::json!({
+                        "terrain": format!("{terrain:?}"), "material": terrain.shown().dev_read(),
+                        "layer": layer.dev_read(),
+                    })
                     }
                     Solid::Model(model, pose, layer) => serde_json::json!({
                         "model": model.dev_read(), "pose": pose.dev_read(), "layer": layer.dev_read(),
@@ -145,6 +161,68 @@ impl Recipe {
                 (format!("mark {index}"), serde_json::json!({"mark": mark.dev_read(), "at": at.dev_read()}))
             }))
             .collect()
+    }
+
+    /// This level with the change that new code makes: `before` and `after` are what the old and
+    /// the new code make on entering the scene. A piece that play took out stays out, one that play
+    /// put in stays in, and a piece that changed keeps its name. None when nothing changes.
+    #[cfg(feature = "dev")]
+    pub(crate) fn brought_up(&self, before: &Self, after: &Self, limit: usize) -> Option<Self> {
+        let same = |a: &Piece, b: &Piece| a.solid == b.solid;
+        let (old, new) = (&before.pieces, &after.pieces);
+        let shorter = old.len().min(new.len());
+        let head = old.iter().zip(new).take_while(|(a, b)| same(a, b)).count();
+        let tail = old.iter().rev().zip(new.iter().rev());
+        let tail = tail
+            .take_while(|(a, b)| same(a, b))
+            .count()
+            .min(shorter - head);
+        if head + tail == old.len().max(new.len()) && before.marks == after.marks {
+            return None;
+        }
+        // Between what is the same at both ends, each piece became the one at its place.
+        let middle = head..shorter - tail;
+        let became = |index: usize| {
+            if index < head || middle.contains(&index) {
+                new.get(index)
+            } else if index >= old.len() - tail {
+                new.get(index + new.len() - old.len())
+            } else {
+                None
+            }
+        };
+        let mut pieces: Vec<Option<Piece>> = self.pieces.iter().cloned().map(Some).collect();
+        let mut next = 0;
+        for (index, piece) in old.iter().enumerate() {
+            let standing = |at: &usize| same(&self.pieces[*at], piece);
+            let Some(at) = (next..pieces.len()).find(standing) else {
+                continue;
+            };
+            next = at + 1;
+            pieces[at] = became(index).map(|became| Piece {
+                id: self.pieces[at].id,
+                solid: became.solid.clone(),
+            });
+        }
+        let mut level = Self {
+            next: self.next,
+            pieces: pieces.into_iter().flatten().collect(),
+            marks: self.marks.clone(),
+        };
+        for piece in new
+            .get(shorter - tail..new.len() - tail)
+            .unwrap_or_default()
+        {
+            level.next += 1;
+            level.pieces.push(Piece {
+                id: LevelPiece(level.next),
+                solid: piece.solid.clone(),
+            });
+        }
+        if self.marks == before.marks {
+            level.marks.clone_from(&after.marks);
+        }
+        (level.pieces.len() <= limit).then_some(level)
     }
 
     #[cfg(feature = "multiplayer")]
@@ -799,6 +877,28 @@ impl<'t> Level3d<'t> {
 
     /// Give each piece on these layers that a shape is near or whose inside holds its centre.
     /// A piece can be given more than once.
+    /// How much of the way between two points a ball can go before it meets something the level
+    /// shows, from none to one. A box that is solid and not drawn stops nothing here.
+    pub(crate) fn clear_way(&self, from: Vec3, to: Vec3, radius: Num) -> Num {
+        let shows = |piece: usize| {
+            let source = &self.built.sources[piece];
+            source.entry.is_none() || !matches!(source.solid, Solid::Box(..))
+        };
+        let mut way = Num::ONE;
+        // A view from outside the world has nothing to meet.
+        let _ = self.built.index.each_sweep(
+            crate::space3d::ball(from, radius),
+            point(to - from),
+            u64::MAX,
+            |found| {
+                if shows(found.id.piece) {
+                    way = way.min(Contact::from(found.hit).fraction);
+                }
+            },
+        );
+        way
+    }
+
     fn near(&self, shape: Shape, centre: Vec3, mask: u64, gap: Num, mut found: impl FnMut(usize)) {
         let index = &self.built.index;
         if let Err(error) = index.each_near(shape, gap.0, mask, |id| found(id.piece)) {
@@ -995,6 +1095,13 @@ impl Held {
         })
     }
 
+    /// Nothing but the scene's own ground, with names from the first.
+    #[cfg(feature = "dev")]
+    pub(crate) fn clear(&mut self) -> Result {
+        *self = Self::build(Recipe::default(), self.built.floor)?;
+        Ok(())
+    }
+
     /// Whether the two worlds have the same level.
     #[cfg(feature = "multiplayer")]
     pub(crate) fn same(&self, other: &Self) -> bool {
@@ -1086,6 +1193,12 @@ pub struct LevelMut3d<'t> {
 impl LevelMut3d<'_> {
     fn recipe(&mut self) -> &mut Recipe {
         self.edits.0.get_or_insert_with(|| self.prior.clone())
+    }
+
+    /// Take another level's place, names and all.
+    #[cfg(feature = "dev")]
+    pub(crate) fn become_level(&mut self, level: Recipe) {
+        *self.recipe() = level;
     }
 
     fn refuse(&self, error: Error) {

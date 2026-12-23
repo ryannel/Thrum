@@ -987,6 +987,10 @@ pub(crate) enum Operation {
     Start(usize, ValueRef),
     Transition(Transition),
     Manual(crate::rule::Invocation<()>),
+    /// Build the level that entering the running scene makes, and refuse the rest: the world stays
+    /// as it was.
+    #[cfg(feature = "dev")]
+    Level(Arc<Mutex<Option<crate::level3d::Recipe>>>),
 }
 
 pub(crate) struct Authority {
@@ -997,6 +1001,26 @@ pub(crate) struct Authority {
     pub(crate) operation: Mutex<Operation>,
     pub(crate) program: crate::scene::Program,
     pub(crate) inputs: crate::player::TickInputs,
+}
+
+impl Authority {
+    /// Whether the running operation only builds the scene's level.
+    #[cfg(feature = "dev")]
+    pub(crate) fn builds_level(&self) -> bool {
+        matches!(
+            *self.operation.lock().expect("operation"),
+            Operation::Level(_)
+        )
+    }
+
+    #[cfg(not(feature = "dev"))]
+    #[expect(
+        clippy::unused_self,
+        reason = "a game without its tools never builds one"
+    )]
+    pub(crate) const fn builds_level(&self) -> bool {
+        false
+    }
 }
 
 impl TickGame for Authority {

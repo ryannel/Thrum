@@ -6,7 +6,11 @@
 use crate::{
     Camera3d, Pose3d, Transform3d,
     data::Stored,
-    frame::{ScreenState, camera::Target, camera3d::Followed},
+    frame::{
+        ScreenState,
+        camera::Target,
+        camera3d::{Followed, Room},
+    },
     runtime::{Authority, State},
 };
 use thrum_core::sim::{GameRuntime, PublicationPage};
@@ -70,7 +74,11 @@ impl Picture<'_> {
     fn settle(self, camera: &mut Camera3d, screen: &mut ScreenState, dt: f32) -> bool {
         camera.turn_to(self.turn);
         let followed = self.followed(camera, screen);
-        camera.settle(followed, self.ground, self.snap, dt)
+        let room = Room {
+            ground: self.ground,
+            level: Some(self.state.level3d.view(None, crate::Num::ZERO)),
+        };
+        camera.settle(followed, room, self.snap, dt)
     }
 }
 

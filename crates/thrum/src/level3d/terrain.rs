@@ -4,7 +4,7 @@ use thrum_core::profile::{Number, StateEncode};
 use thrum_sim3d::{Heightfield, SourceError};
 
 use crate::{
-    Num, Result, Vec3,
+    Ground, Material, Num, Result, Vec3,
     content::{ContentField, ContentInput, ContentShape},
     data::schema_hash,
     vec3,
@@ -25,10 +25,13 @@ use crate::{
 /// }
 /// ```
 #[derive(Clone)]
-pub struct Terrain(Arc<Grid>);
+pub struct Terrain {
+    grid: Arc<Grid>,
+    material: Material,
+}
 
 struct Grid {
-    /// Hash of the grid. Two terrains of the same heights are one terrain.
+    /// Hash of the grid. Two terrains of the same heights are one ground, whatever it is made of.
     id: u128,
     cell: Num,
     width: usize,
@@ -103,14 +106,34 @@ impl Terrain {
                 schema_hash(id, &side.to_le_bytes())
             });
         let id = heights.iter().copied().fold(hash(seed, cell), hash);
-        Self(Arc::new(Grid {
-            id,
-            cell,
-            width,
-            depth,
-            heights,
-            fault,
-        }))
+        Self {
+            grid: Arc::new(Grid {
+                id,
+                cell,
+                width,
+                depth,
+                heights,
+                fault,
+            }),
+            material: Ground::flat().material,
+        }
+    }
+
+    /// Make the ground of a material, or of a colour for a matte one.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _sand = Terrain::from_heights([[0, 0], [0, 1]], 4).material(Color::hex(0xd8c08a));
+    /// ```
+    #[must_use]
+    pub fn material(mut self, material: impl Into<Material>) -> Self {
+        self.material = material.into();
+        self
+    }
+
+    /// What the ground is drawn with.
+    pub(crate) const fn shown(&self) -> Material {
+        self.material
     }
 
     pub(super) fn read(cell: Num, width: usize, heights: Vec<Num>) -> Option<Self> {
@@ -125,43 +148,44 @@ impl Terrain {
 
     /// Why no level can stand on this grid, naming the field at fault.
     pub(super) fn fault(&self) -> Option<&str> {
-        self.0.fault.as_deref()
+        self.grid.fault.as_deref()
     }
 
-    pub(super) fn id(&self) -> u128 {
-        self.0.id
+    /// The name of the ground's shape.
+    pub(crate) fn id(&self) -> u128 {
+        self.grid.id
     }
 
     /// Distance between neighbouring heights.
     pub(crate) fn cell(&self) -> Num {
-        self.0.cell
+        self.grid.cell
     }
 
     /// Heights along x, then along z.
     pub(crate) fn size(&self) -> (usize, usize) {
-        (self.0.width, self.0.depth)
+        (self.grid.width, self.grid.depth)
     }
 
     /// Every height, with x varying fastest. Each cell is stood on as two triangles that share
     /// the edge from its lowest x and z to its highest, so it must be drawn as those two.
     pub(crate) fn heights(&self) -> &[Num] {
-        &self.0.heights
+        &self.grid.heights
     }
 
     /// Where the first height stands.
     pub(crate) fn origin(&self) -> Vec3 {
-        let reach = |count: usize| -(self.0.cell * (Num::from(count) - 1) / 2);
-        vec3(reach(self.0.width), 0, reach(self.0.depth))
+        let reach = |count: usize| -(self.grid.cell * (Num::from(count) - 1) / 2);
+        vec3(reach(self.grid.width), 0, reach(self.grid.depth))
     }
 
     pub(super) fn field(&self) -> std::result::Result<Heightfield, SourceError> {
         let side = |count: usize| i32::try_from(count).map_err(|_| SourceError::Layout);
         Heightfield::new(
-            side(self.0.width)?,
-            side(self.0.depth)?,
-            self.0.cell.0,
+            side(self.grid.width)?,
+            side(self.grid.depth)?,
+            self.grid.cell.0,
             crate::space3d::point(self.origin()),
-            self.0
+            self.grid
                 .heights
                 .iter()
                 .map(|height| -> Number { height.0 })
@@ -172,7 +196,7 @@ impl Terrain {
 
 impl PartialEq for Terrain {
     fn eq(&self, other: &Self) -> bool {
-        self.0.id == other.0.id
+        self.grid.id == other.grid.id && self.material == other.material
     }
 }
 
@@ -180,7 +204,7 @@ impl fmt::Debug for Terrain {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Grid {
             width, depth, cell, ..
-        } = &*self.0;
+        } = &*self.grid;
         write!(f, "Terrain({width} by {depth} heights, {cell:?} apart)")
     }
 }

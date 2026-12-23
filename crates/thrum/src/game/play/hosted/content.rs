@@ -76,8 +76,8 @@ pub(super) fn reply(source: &Source, id: u64, result: crate::Result<Value>) {
 }
 
 fn prepare(source: &Source) -> crate::Result<(TestGame, ReloadOutcome)> {
-    let current = source.game.borrow_mut();
-    let handoff = current.take_reload_handoff()?;
+    let mut current = source.game.borrow_mut();
+    let handoff = current.take_code_handoff()?;
     let entry = current
         .dev_entry
         .ok_or_else(|| crate::Error::invalid("content", "a development entry is required"))?;

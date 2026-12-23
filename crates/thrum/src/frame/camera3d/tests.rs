@@ -21,7 +21,7 @@ fn near(got: [f32; 3], want: [f32; 3]) {
 #[test]
 fn each_rig_stands_and_looks_where_it_says() {
     let settle = |mut camera: Camera3d, turn: f32| {
-        camera.settle(Some(at([2.0, 1.0, 3.0], turn)), None, false, 0.0);
+        camera.settle(Some(at([2.0, 1.0, 3.0], turn)), Room::default(), false, 0.0);
         camera
     };
     let fixed = settle(Camera3d::looking_at([0.0, 1.0, 5.0], [0.0, 1.0, 0.0]), 0.0);
@@ -58,9 +58,13 @@ fn each_rig_stands_and_looks_where_it_says() {
 #[test]
 fn an_orbit_stays_above_level_ground() {
     let mut camera = Camera3d::orbiting_my_character().pitch(60.0).distance(10.0);
-    camera.settle(Some(at([0.0; 3], 0.0)), Some(0.0), false, 0.0);
+    let room = Room {
+        ground: Some(0.0),
+        level: None,
+    };
+    camera.settle(Some(at([0.0; 3], 0.0)), room, false, 0.0);
     assert!(
-        (camera.eye()[1] - ABOVE_GROUND).abs() < 1e-4,
+        (camera.eye()[1] - CLEARANCE).abs() < 1e-4,
         "{:?}",
         camera.eye()
     );
@@ -71,7 +75,7 @@ fn an_orbit_stays_above_level_ground() {
 fn damping_gives_the_same_view_at_any_picture_rate() {
     let run = |rate: u32| {
         let mut camera = Camera3d::orbiting_my_character().damping(seconds(0.2));
-        camera.settle(Some(at([0.0; 3], 0.0)), None, true, 0.0);
+        camera.settle(Some(at([0.0; 3], 0.0)), Room::default(), true, 0.0);
         let mut views = Vec::new();
         for picture in 1..=rate {
             let time = picture as f32 / rate as f32;
@@ -79,7 +83,7 @@ fn damping_gives_the_same_view_at_any_picture_rate() {
             let run = if time < 0.5 { time } else { 1.0 - time } * 8.0;
             camera.settle(
                 Some(at([run, 0.0, 0.0], run * 20.0)),
-                None,
+                Room::default(),
                 false,
                 1.0 / rate as f32,
             );
@@ -109,10 +113,10 @@ fn a_look_turns_the_view_and_holds_while_a_menu_has_the_input() {
     let mut camera = Camera3d::eyes_of_my_character().look(Walk::LOOK);
     assert!(camera.same_rig(&Camera3d::eyes_of_my_character().look(Walk::LOOK)));
     camera.turn_to(Some([std::f32::consts::FRAC_PI_2, 0.0]));
-    camera.settle(Some(at([0.0; 3], 0.0)), None, false, 0.0);
+    camera.settle(Some(at([0.0; 3], 0.0)), Room::default(), false, 0.0);
     near(camera.direction(), [-1.0, 0.0, 0.0]);
     camera.turn_to(None);
-    camera.settle(Some(at([0.0; 3], 0.0)), None, false, 0.0);
+    camera.settle(Some(at([0.0; 3], 0.0)), Room::default(), false, 0.0);
     near(camera.direction(), [-1.0, 0.0, 0.0]);
 }
 
@@ -124,7 +128,7 @@ fn a_cut_and_a_teleport_land_at_once_and_a_run_does_not() {
             snap,
             ..at([x, 0.0, 0.0], 0.0)
         };
-        camera.settle(Some(followed), None, false, 0.02)
+        camera.settle(Some(followed), Room::default(), false, 0.02)
     };
     step(&mut camera, 0.0, true);
     assert!(!step(&mut camera, 10.0, false));
@@ -142,11 +146,14 @@ fn an_ease_arrives_on_the_other_camera_and_asking_again_does_not_restart_it() {
     let from = Camera3d::looking_at([0.0, 0.0, 10.0], [0.0, 0.0, 0.0]);
     let to = Camera3d::looking_at([10.0, 0.0, 0.0], [0.0, 0.0, 0.0]).fov(30.0);
     let mut camera = from;
-    camera.settle(None, None, false, 0.1);
+    camera.settle(None, Room::default(), false, 0.1);
     let mut seen = Vec::new();
     for _ in 0..5 {
         camera.ease_to(to, seconds(0.4));
-        assert!(!camera.settle(None, None, false, 0.1), "an ease is no cut");
+        assert!(
+            !camera.settle(None, Room::default(), false, 0.1),
+            "an ease is no cut"
+        );
         seen.push(camera.view());
         camera.advance(0.1);
     }
@@ -160,11 +167,11 @@ fn an_ease_arrives_on_the_other_camera_and_asking_again_does_not_restart_it() {
 #[test]
 fn a_replaced_camera_cuts_only_when_it_jumps() {
     let mut last = Camera3d::looking_at([0.0, 1.0, 5.0], [0.0, 1.0, 0.0]);
-    last.settle(None, None, true, 0.0);
+    last.settle(None, Room::default(), true, 0.0);
     let mut replace = |eye: [f32; 3]| {
         let mut next = Camera3d::looking_at(eye, [0.0, 1.0, 0.0]);
         next.carry_view(&last);
-        let cut = next.settle(None, None, false, 0.02);
+        let cut = next.settle(None, Room::default(), false, 0.02);
         last = next;
         cut
     };
@@ -176,7 +183,7 @@ fn a_replaced_camera_cuts_only_when_it_jumps() {
 fn a_ray_runs_through_the_point_it_was_asked_for() {
     let mut camera = Camera3d::looking_at([0.0, 4.0, 4.0], [0.0, 0.0, 0.0]).fov(90.0);
     camera.observe_viewport([800.0, 400.0]);
-    camera.settle(None, None, false, 0.0);
+    camera.settle(None, Room::default(), false, 0.0);
     let middle = camera.ray([400.0, 200.0]);
     near(middle.origin.f32(), [0.0, 4.0, 4.0]);
     near(middle.at_height(0).expect("ground").f32(), [0.0, 0.0, 0.0]);
@@ -196,12 +203,12 @@ fn a_ray_runs_through_the_point_it_was_asked_for() {
 #[test]
 fn a_shake_dies_away_and_leaves_the_view_where_it_was() {
     let mut camera = Camera3d::looking_at([0.0, 1.0, 5.0], [0.0, 1.0, 0.0]);
-    camera.settle(None, None, false, 0.0);
+    camera.settle(None, Room::default(), false, 0.0);
     let still = camera.view();
     camera.shake(0.5);
     let mut moved = 0.0_f32;
     for picture in 0..30 {
-        camera.settle(None, None, false, 1.0 / 60.0);
+        camera.settle(None, Room::default(), false, 1.0 / 60.0);
         camera.apply_shake(picture as f32 / 60.0);
         let away = Point::from_array(camera.eye()).distance(Point::from_array(still.eye));
         assert!(away < 0.75);
@@ -216,6 +223,6 @@ fn eyes_with_no_look_lean_with_the_body() {
     let mut camera = Camera3d::eyes_of_my_character().height(0.0);
     let mut followed = at([0.0; 3], 0.0);
     followed.pose.rotation = Rot3::turned([0.0, 0.0, std::f32::consts::FRAC_PI_2]);
-    camera.settle(Some(followed), None, false, 0.0);
+    camera.settle(Some(followed), Room::default(), false, 0.0);
     near(camera.view().up(), [-1.0, 0.0, 0.0]);
 }
