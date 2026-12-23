@@ -26,6 +26,9 @@ two hits need no field or budget.
 Visual battery Codex session. The module's own example scene is new and small: a fountain on bare ground with a wall that shades half of
 it, a wind control and a hold control, under the engine's sky. `examples/mirror` and `examples/water` show how
 an example takes the sky, the typed controls and T2 capture. Births here are records only; the field is WP2.
+Build the [late compute Sun read](DESIGN.md#sun-visibility-in-compute) with the fountain. Use the
+shared repaired filter and prove the wall shadow with no Sun-path provider. The water lens mask
+belongs to the first water adoption.
 `CookedAssets` in `thrum-asset-gpu` and `Shade` in `thrum-clouds` show a contribution with candidate
 preparation, and `RAY-TRACING` WP3.15's test how a traced attempt is made to fail.
 

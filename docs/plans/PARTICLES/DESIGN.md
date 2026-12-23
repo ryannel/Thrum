@@ -26,8 +26,8 @@ water: how they are born without a readback, how they blend against the scene an
 are lit by the one sky, how they are thinned for a weaker machine, and what they do when time is held.
 
 The owner on 22 December 2026 assigned missing battery features to the visual battery Codex session
-([decision 104](../ARCHITECTURE.md#owner-decisions)). Its [loading ledge, journey 3 and delivery request](../../../.orchestrate/evidence/CLOUDS/player-battery/battery-design.md)
-add a second use of the same kinds, records and pass. The later instruction “Lift it, for Codex” supersedes
+([decision 104](../ARCHITECTURE.md#owner-decisions)). Its [loading ledge and delivery request](../../../.orchestrate/evidence/CLOUDS/player-battery/battery-design.md)
+add a second use of the same kinds, records and draw. The later instruction “Lift it, for Codex” supersedes
 the hold in that request. WP1 keeps its reviewed fountain scope.
 
 ## Purpose and scope
@@ -107,7 +107,7 @@ Read for this design, 12 December 2026:
 | Where births come from | Records posted with the tick, and a field a provider holds on the GPU, sampled on the GPU | Reading a GPU field back to make records: the engine allows no blocking read, and a late one would put spray a tick behind its crest |
 | Who owns a kind's look | The module whose look it is gives the kind as data. Water's spray is tuned and judged in `WATERS` | Kinds built into this module: every new look would be a change here |
 | How particles blend | Premultiplied, in an order that does not need each particle sorted | A sort of every particle each frame: thrown water is near-white scattering whose order barely shows. A kind whose order shows is what would add it |
-| How they are lit | For each particle, where it is: the Sun through the scene's lent Sun visibility and the cloud factor, plus the sky's diffuse light, then the air to the camera | Lighting each pixel, which pays for every layer of overdraw, and an unlit sprite, which fails P2 |
+| Where WP1 lights the spray | One compute invocation places and lights a drop, then the draw reuses the result across its quad | Fragment lighting pays for every layer of overdraw. Vertex lighting saves the intermediate buffer but repeats the work at each corner (four vertices even with an indexed quad) and would need vertex access to both shadows and environment products. Flat interpolation alone saves no vertex work. Unlit spray fails P2 |
 | What a budget lowers | Which births are drawn, by a fixed order among them, and the extent the draw is made at | Fewer births: the events would differ between machines (P5) |
 
 ## Mechanisms
@@ -166,8 +166,8 @@ alive.
 
 WP1 lights each drop where it is, once, in the stage that places it:
 
-- the Sun's raw illuminance through the Sun-path optical depth and [the scene's lent Sun visibility](../ARCHITECTURE.md#interfaces)
-  at the particle, so spray in a cliff's shadow is in shadow;
+- the Sun's raw illuminance times the scene's visibility at the particle and, where present, its
+  `cloud_factor` there, so spray in a cliff's shadow is in shadow;
 - the sky's diffuse light from `ATMOSPHERE`'s incident diffuse product;
 - the kind's scattering, which turns those into what the viewer sees, with its forward share toward a Sun
   behind the spray;
@@ -177,11 +177,75 @@ It has no sky, exposure or shadow of its own (C08). Spray takes no lamps. WP4 sm
 admitted flash from the scene's light list. Particles cast no shadow and are in no ray structure or
 mirror view.
 
+### Sun visibility in compute
+
+The fountain and the ledge need the wall's shadow without installing a water Sun-path provider.
+WP1 extends [track 11 ruling 4](../ARCHITECTURE.md#seam-rulings-for-track-11) in the same landing
+as its first caller. The dispatch and draw already have ordered callbacks and effect-local storage
+accesses. Only the read of the prepared view needs extending.
+
+- **Ask at preparation.** A contribution opts in on the particular after-opaque compute declaration
+  and uses the matching read-only view layout, entries and point operation lent by `SceneSurface`
+  when building that pipeline. Ordinary compute is the default. Keep the request on the pass through
+  list composition and candidate preparation. Include the shadow reads via `EffectGraph::late_sun_visibility`,
+  which the list combines today. That flag alone also covers fragment readers and arrives after
+  `synthetic/preparation.rs` builds the forward layout. It cannot select compute bindings.
+- **Bind at execution.** Keep group 0 and the executor's current view offsets. If a provider already
+  exposes the shadows to compute, reuse that group. Otherwise prepare a compute-visible variant
+  for requesting passes only, binding the same target's cascade uniform (2), depth array including
+  the height layer (3) and filter sampler (8). Reuse it across frames and replace it with its target.
+  No new shadow rendering, texture copy, dummy provider or widening of the scene's shared layout.
+  With shadows disabled lend the constant one and use the ordinary view.
+- **One filter.** `ATMOSPHERE` supplies `point_sun_visibility(world_point)` for this read. In this
+  checkout `synthetic/forward/point_sun.wgsl` alone supplies a short water-plane comparison.
+  Sharing its texture alone would miss the [Sun repair](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow).
+  Compose the point entry in `thrum-render` from the same selected main-view `mapped_sun_visibility`
+  code as forward shading, including cascade transitions, horizon and the repaired near and far
+  filter on both gather and scalar paths. Keep the point convention in the renderer (horizontal
+  receiver through the point, X and Z tangents and up normal, as in the nested shadow observer).
+  Supply the same eye and directional light from the view and lent environment. This needs no
+  fragment derivatives. Keep existing water reads and traced surface selection intact. Particles
+  request no rays. The repair precedes `APPLE-TILE` WP21's reference work. WP1 shares the repair
+  without copying it or changing references.
+
+### Portable binding limits
+
+Count visibility across **all** groups of each pipeline, including entries unused by the shader.
+The [PUDDLES WP10 layouts](../PUDDLES/DESIGN.md#single-texture-gpu-packing-and-chrome-webgpu-binding-fit)
+can already reach 16 sampled textures or 12 uniform and 8 storage buffers. Their forward, water,
+film, rain and cloud layouts gain zero entries and zero stage visibility, even beside particles.
+Widening group 0 for the whole scene would charge unrelated compute layouts for the shadow read.
+
+One fit for WP1 uses group 0 for the view, 1 for late inputs (empty in compute), 2 for lent
+`environment_products_with_cloud` and 3 for particles. The following counts include the sampler
+even on the scalar path. The particle allowance covers one parameter uniform, packed birth and
+kind data in two storage buffers and one output buffer.
+
+| Shadowed dispatch, compute stage | Sampled textures | Samplers | Uniform buffers | Storage buffers |
+|---|---:|---:|---:|---:|
+| View and auxiliary record with Sun | 1 | 1 | 3 | 0 |
+| Environment in clear air | 6 | 2 | 4 | 0 |
+| Additional cloud field and two uniform charts, without Ground | 1 | 0 | 3 | 0 |
+| Additional cloud field, Ground and two storage charts, instead | 2 | 0 | 2 | 2 |
+| Particles | 0 | 0 | 1 | 3 |
+| Total with front, without Ground | 8 | 3 | 11 | 3 |
+| Total with front and Ground | 9 | 3 | 10 | 5 |
+| Portable limit | 16 | 16 | 12 | 8 |
+
+Neither pipeline needs a storage texture. The draw needs only the ordinary view, sampled scene
+depth and the lit records. Even counting the view's fragment-only air shadow, that is at most
+three sampled textures. Check actual entries with `StageBindings::fit_every_stage` and the four
+group limit at preparation. Keep the receiver's cloud and Ground reads where present.
+
 ### The draw
 
-- **Where in the frame.** One particle pass at the after-opaque stage, after the water's surface pass. It reads scene
-  depth, which the water has written, and writes scene colour and the reactive target (C07). It writes no depth
-  and no motion. In a scene's contribution list the module follows `WATERS` and precedes `CLOUDS`.
+- **Where in the frame.** WP1 declares two consecutive after-opaque passes between `WATERS` and
+  `CLOUDS` where present. One dispatch across kinds writes this frame's placed, lit records in
+  declared kind order. One instanced blended draw reads them, expands the quads and uses scene depth
+  for the soft intersection. It writes scene colour and reactive coverage (C07), leaving depth and
+  motion untouched. Declare the storage write and read in the graph. Use one run decision for both
+  passes and exclude dead slots so a skipped dispatch cannot expose an earlier frame. References
+  to the particle pass below cover this pair, including when it is skipped.
 - **Beside ray effects.** The particle contribution supports
   [candidate preparation](../RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3) from WP1, for a
   traced and for a Maps surface, so a scene with particles in it can still be given a ray effect, water's
@@ -191,8 +255,8 @@ mirror view.
 - **Against surfaces.** A particle is hidden by nearer depth and fades over a short distance as it nears a
   surface behind it, so there is no hard line where spray meets the water, a hull or the ground.
 - **Order.** Premultiplied blending, with no sort of each particle. For spray, kinds are drawn in their declared order. WP4 orders overlapping blast layers within this pass.
-- **Under water** the pass draws nothing where the lens is under the surface: the water's lens cut is the
-  mask, and bubbles are not planned.
+- **Under water** the draw omits spray where the lens is submerged. The `WATERS` builder lends the
+  lens cut on first adoption in a water scene. WP1 needs no mask or placeholder.
 - **Cost follows covered pixels.** The pass may be made at a lower extent than the scene and joined to it
   with a depth-aware upsample. Whether it is, and at which budgets, is the builder's by measurement and by eye.
 
@@ -211,8 +275,9 @@ with what it invalidates, from none to full:
 
 ### Absent means absent
 
-A scene that declares no kind has no particle pass, resource, pipeline or shader text, and draws the bytes it
-draws today. Kinds are fixed when the scene is prepared, as capabilities are.
+A scene that declares no kind makes no particle request. With no compute Sun request, existing scenes
+keep their bindings, shader text, passes, pipelines, resources and exact image bytes, including scenes
+with a provider or a fragment-only Sun read. Kinds are fixed when the scene is prepared.
 
 ### Check that it can work
 
@@ -402,10 +467,11 @@ timings and tails. Investigate the
 
 ## The system as it runs
 
-1. **Preparation.** The scene's contributions declare kinds. The module allocates each ring and its pass.
+1. **Preparation.** The scene's contributions declare kinds. Prepare their rings, the dispatch and the draw.
 2. **Each tick.** Modules and the game post births. A provider's field is written by its own pass.
 3. **Each frame.** New births are appended, from records and from fields. The scene source samples
-   admitted flashes before opaque drawing. The particle pass places, lights and draws every live particle the budget keeps, at the display's time.
+   admitted flashes before opaque drawing. At the display's time the dispatch places and lights the
+   retained spray and the draw blends it.
 4. **Submit.** Only a submitted frame commits the births it added.
 
 ## What this module provides
@@ -422,9 +488,10 @@ no module that uses it. A module that gives kinds depends on this crate's types.
 
 ## What it asks of other modules
 
-Settled in [the seam rulings for track 11](../ARCHITECTURE.md#seam-rulings-for-track-11). Everything is used
-as built: effect passes and state from `EFFECT-GRAPH`, the environment products and lent Sun visibility from
-`ATMOSPHERE`, the temporal contribution from `APPLE-PRESENTATION`. If `EFFECT-GRAPH` as built cannot lend one
+Under [the seam rulings for track 11](../ARCHITECTURE.md#seam-rulings-for-track-11), WP1 adds
+[compute access to Sun visibility](#sun-visibility-in-compute) in `thrum-render`. It reuses effect
+passes and state from `EFFECT-GRAPH`, the environment products from `ATMOSPHERE` and the temporal
+contribution from `APPLE-PRESENTATION`. If `EFFECT-GRAPH` as built cannot lend one
 contribution's texture to another's pass, WP2 adds that under ruling 2, with `EFFECT-GRAPH`'s tests kept
 passing.
 
@@ -439,10 +506,13 @@ visible hitch, a comparable figure about 25% worse than its last record, growth 
 should follow.
 
 - **Each tick, CPU.** One record for each birth posted.
-- **Each frame, GPU.** Appending births; one placement and one lighting evaluation for each live particle the
-  budget keeps; and the blended pixels, which are the cost that matters. No pass runs for a kind with nothing
-  alive.
-- **Memory.** A ring for each kind.
+- **Each frame, GPU.** After birth upload, WP1 pays one dispatch, one placement and lighting
+  evaluation per live particle, a storage dependency and one draw. Only coverage, depth fade and
+  blending scale with overdraw. Skip both passes on an empty source.
+- **Memory.** A ring per kind and reusable storage bounded by total capacity times the lit record
+  stride. At 32 bytes per record, 10,000 drops mean 320 kB written and the same logical payload
+  consumed by the draw, before repeated vertex fetches. No readback or history of these results.
+  Use retained storage for a skippable writer under the graph's cadence rule.
 - WP2's record gives the pass by name at each budget, at the showcase's extent on both Mac recipes, beside
   the frame with no particles, taken under the `gpu` lock while others build.
 
@@ -456,13 +526,17 @@ should follow.
    remedy, and the budget the fallback.
 4. **Lighting each particle once is flat on a large particle.** A big soft particle half in shadow is all one
    brightness. Small particles hide it; a kind of large particles would light its corners.
-5. **Other builders are in the same files.** The module adds a crate and adds to the contribution list of an
-   example. It rewrites nothing another work package holds.
+5. **Filter drift.** The battery session owns both the Sun repair and WP1. Build on the repaired
+   renderer and leave the exact-image work with `APPLE-TILE` WP21.
 
 ## Proof and builder handoff
 
 - What a CPU can decide is tested with no device: the motion function, births and their hashes, the ring,
   capacity and the budget's subset rule.
+- WP1.6 checks the mixed list and unchanged ordinary view, including a fragment-only reader.
+  Validate the composed compute entry and its reachable bindings with naga on both filter paths.
+  Check the layouts above against Portable limits. Keep the existing connected-front and wet
+  surface and film guards. The WP1.3 and WP1.4 wall crossings use no Sun-path provider.
 - A GPU test covers only what a device alone shows: that held time repeats, that a discarded frame commits
   nothing, that absence is absent, and that births from a field land where the field says.
 - Looks are judged by eye in the module's own small example scene, a fountain or the loading ledge, with T2 engine capture:

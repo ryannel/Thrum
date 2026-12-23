@@ -4520,7 +4520,7 @@ above the default preset, and making it a default is [the owner's](#owner-decisi
 
 ### Build order (track 11)
 
-`PARTICLES` WP1 and `RAY-TRACING` WP8 can start at once, in different crates, beside `WATERS` WP36.
+`PARTICLES` WP1 and `RAY-TRACING` WP8 can start at once beside `WATERS` WP36.
 Within `PARTICLES` the order is **WP1 → WP3 → WP4 → WP2 → WP5**. The visual battery Codex session
 builds WP1, WP3, WP4 and WP5. WP2 is unheld for orchestrate's builders. The two early responses use
 records only, so the session can build both without waiting on the field. Only the final journey needs the
@@ -4556,13 +4556,25 @@ owning module changes and no exact comparison is loosened.
    If `EFFECT-GRAPH` as built cannot lend one contribution's texture to another's pass, `PARTICLES` WP2 adds
    that to the contribution seam with `EFFECT-GRAPH`'s tests kept passing, and it then belongs to
    `EFFECT-GRAPH`. Nothing is read back from the GPU to make a birth.
-3. **The particle pass in the frame** (`PARTICLES` WP1). One pass at the after-opaque stage, after the
-   water's surface pass: `PARTICLES` follows `WATERS` and precedes `CLOUDS` in a scene's contribution list.
-   It reads scene depth, which water has written, and writes scene colour and the reactive target under C07.
-   It writes no depth and no motion, and it is in no secondary view and no ray structure.
-4. **Light** (`PARTICLES` WP1). A particle is lit from `ATMOSPHERE`'s lent products, the Sun-path optical
-   depth and the lent Sun visibility, and takes the lent aerial transport once (C08). It has no sky,
-   exposure or shadow of its own.
+3. **Particles in the frame** (`PARTICLES` WP1). After opaque, one compute dispatch places and lights
+   the live spray once per particle. One blended draw consumes its output, reads scene depth and writes
+   scene colour and reactive coverage under C07. Neither writes depth or motion, enters a secondary
+   view or contributes ray geometry. Both follow the water surface and precede `CLOUDS` where present.
+   The `WATERS` builder supplies the lens mask when a water scene first adopts particles.
+4. **Sun visibility for late compute** (`PARTICLES` WP1). The fountain builder adds an opt-in to
+   `thrum-render`'s contribution seam. `EFFECT-GRAPH` owns the pass declaration, ordering and bindings.
+   At preparation a contribution requests point Sun visibility on its after-opaque compute pass and
+   takes the matching view layout and shader from `SceneSurface`. The executor lends that pass the
+   main view's existing cascade record, depth array and filter sampler read-only, with or without a
+   Sun-path provider. With shadows off visibility is one and needs no shadow bindings.
+   [`ATMOSPHERE`](#seam-ruling-for-atmosphere-wp13) owns the operation, including the
+   [repaired mapped Sun filter](#ruling-on-the-filtered-sun-shadow). Apply cloud attenuation to direct
+   Sun and aerial transport to the result once each (C08).
+
+   Only the requesting pass may need a different view layout. Preserve the existing provider and
+   fragment paths and the [Portable binding budgets](PARTICLES/DESIGN.md#portable-binding-limits)
+   of the rain and cloud passes. Without a request there is no added binding, resource, shader text,
+   pipeline or pass and the image stays byte-identical. WP1 moves no baseline.
 5. **The budget** (`PARTICLES` WP2). One quality knob through the contribution seam, stepped by
    `APPLE-PRESENTATION`'s governor as any knob is. Water's Thrown water setting resolves to it
    ([WATERS](WATERS/DESIGN.md#quality-settings-and-presets-wp36)).
@@ -4574,7 +4586,7 @@ owning module changes and no exact comparison is loosened.
    hit, damage, impulse and choice of response. `DYNAMICS-3D` supplies bodies and later the solved
    contacts. `PARTICLES` WP3 and WP4 turn the committed cause into WP1 records and a bounded flash
    sampled by the scene source through `SceneSource::sample_local_lights`. Ordinary scene lighting
-   shades nearby surfaces. Smoke reads the same admitted flash. The one after-opaque particle pass
+   shades nearby surfaces. Smoke reads the same admitted flash. The one after-opaque particle draw
    handles emission, smoke and depth. No change to C02, C07 or C08. WP5 integrates the solved stack
    and budget. `GAME-SDK-3D` WP18 owns later delivery with sound across corrections. The 2D
    equivalents stay in `RENDER-2D`. The two renderers share no particle state.

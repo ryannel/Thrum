@@ -25,9 +25,9 @@
         },
         {
           "id": "WP1.2",
-          "statement": "On Metal, in a scene with one kind and a steady source: two frames submitted at one tick, alpha and camera are equal byte for byte, and so are two taken while time is held; a discarded frame commits no birth; a replaced device starts with no particle and creates its pipelines before its first ready frame; a capture leaves the births as they were. A scene that declares no kind creates no particle pass, pipeline or resource and draws the bytes it drew before this work package. Guard: Metal cases in `thrum-particles`. Only a device shows what a submitted frame holds and what was created.",
+          "statement": "On Metal, the steady one-kind source repeats byte for byte at the same tick, display phase and camera, including a hold. Discard commits no birth. Capture leaves births unchanged. A replaced device starts empty with both pipelines ready before its first ready frame. With no kind and no compute Sun request, the shadowed scene adds no pass, binding, pipeline or resource and its image bytes match the pre-WP1 scene. Guard: Metal time and absence cases in thrum-particles. Only submission shows the resulting bytes and actual device creations.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-particles --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^gpu_time::/) | test(/^gpu_absent::/)' --no-tests=fail",
-          "ask": "Each needs a yes. 1. Is every particle's place computed from its birth record and the frame's display time, with no particle state written from one frame or tick to the next? 2. Does the pass take its Sun, sky light, Sun visibility and air from `ATMOSPHERE`'s lent products and the scene's own, with no sky, exposure or shadow of its own? 3. Does `thrum-particles` depend on no module that uses it?",
+          "ask": "Does one after-opaque dispatch place each live drop from its birth and display time and light it once, followed by one blended draw of the current results? Do both compute recipes call the same repaired mapped Sun filter as forward shading and take Sun, sky, cloud attenuation and air from the scene, without private shadows, exposure or particle history? Does thrum-particles remain independent of its users?",
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "open",
@@ -60,6 +60,16 @@
           "statement": "A scene with particles in it can still trace rays. On the Apple tile recipe on Metal with ray queries enabled, a scene whose list holds the particle contribution with one kind and a steady source, and which asks for the scene structure alone, resolves the request as asked and the report gives no reason. When the traced attempt is made to fail, the first submission reports `PreparationFailed` and its image bytes equal the first submission of the same operation with no ray request. The births held before either attempt are held after it. Guard: Metal cases in `thrum-particles`. Only a device prepares a traced candidate.",
           "check": "THRUM_REQUIRE_GPU=1 cargo nextest run --profile main-tier --locked --offline -p thrum-particles --features thrum-render/creation-counters --test it --test-threads 1 -E 'test(/^gpu_candidate::/)' --no-tests=fail",
           "lock": "gpu",
+          "target": "mac-metal",
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "",
+          "review": ""
+        },
+        {
+          "id": "WP1.6",
+          "statement": "In a list with one requesting and one ordinary compute pass, the requester gets the main view's shadow reads with or without a Sun-path provider. With shadows off, visibility is one without shadow bindings. Provider alone, fragment request alone and neither retain their prior layouts. The gather and scalar compute entries validate against their bindings. The WP1 dispatch and draw fit Portable in clear air and under a cloud front with and without Ground. The ordinary pass keeps its layout in each case. Guard: CPU graph, shader and per-stage layout cases in thrum-render and thrum-particles.",
+          "check": "cargo nextest run --locked --offline -p thrum-render --lib -E 'test(/late_compute_sun/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-particles --test it -E 'test(/^bindings::/)' --no-tests=fail",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
