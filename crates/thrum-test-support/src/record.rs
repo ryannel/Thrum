@@ -139,7 +139,7 @@ mod tests {
             ]
         );
         assert_eq!(difference("", "first\n"), ["+ first"]);
-        assert!(difference(before, before).is_empty());
+        assert_eq!(difference(before, before), Vec::<String>::new());
     }
 
     #[test]
@@ -154,7 +154,10 @@ mod tests {
         );
         compare(&path, "sky\n", true).expect("the record is written");
         compare(&path, "sky\n", false).expect("the record holds");
-        let long: String = (0..99).map(|line| format!("pass {line}\n")).collect();
+        let long = (0..99)
+            .map(|line| format!("pass {line}"))
+            .collect::<Vec<_>>()
+            .join("\n");
         let changed = compare(&path, &long, false).expect_err("the record is out of date");
         assert!(changed.contains("- sky\n"), "{changed}");
         assert!(changed.contains("... and 40 more lines"), "{changed}");

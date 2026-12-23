@@ -25,13 +25,14 @@ impl GraphRecord {
             .iter()
             .map(|(other, base)| (other, difference(base, &body)))
             .min_by_key(|(_, changed)| changed.len());
-        self.text.push_str(&match closest {
+        let entry = match closest {
             None => format!("== {label}\n{body}"),
             Some((other, changed)) if changed.is_empty() => format!("\n== {label}: as {other}\n"),
             Some((other, changed)) => {
                 format!("\n== {label}: as {other}, but\n{}\n", changed.join("\n"))
             }
-        });
+        };
+        self.text.push_str(&entry);
         self.variants.push((label.to_owned(), body));
     }
 
