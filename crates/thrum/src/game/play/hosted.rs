@@ -1332,7 +1332,7 @@ impl World {
         });
         let pose = character.and_then(|entity| game.stands_at::<Transform2d>(entity));
         let previous_pose = stands
-            .and_then(|(standing, handle, entity)| standing.earlier::<Transform2d>(handle, entity));
+            .and_then(|(standing, handle, entity)| standing.ends::<Transform2d>(handle, entity).1);
         let active = character.and_then(|entity| {
             game.screen
                 .looks

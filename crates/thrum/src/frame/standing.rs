@@ -87,59 +87,78 @@ impl<'a> Standing<'a> {
         self.families
     }
 
-    fn own<T: Placed>(self, entity: Entity) -> Option<T> {
-        let handle = self.runtime.handle(entity.stable())?;
-        Some(self.page.component::<Stored<T>>(handle)?.0)
-    }
-
     /// Where the world has the entity at this tick, or `None` when it has no such transform.
     pub(crate) fn now<T: Placed>(self, handle: Handle, entity: Entity) -> Option<T> {
-        let own = self.page.component::<Stored<T>>(handle)?.0;
-        if !self.families {
-            return Some(own);
-        }
-        Some(self.state.tree.parent(entity).map_or(own, |parent| {
-            self.state
-                .tree
-                .world(parent, |entity| self.own::<T>(entity))
-                .compose(own)
-        }))
+        self.page.component::<Stored<T>>(handle)?;
+        Some(self.ends(handle, entity).0)
     }
 
     /// Where the world had the entity one tick ago, or `None` when a picture must not draw it on
     /// its way from there: it is new, or it or something it is attached to jumped.
     pub(crate) fn before<T: Placed>(self, handle: Handle, entity: Entity) -> Option<T> {
-        if self.cut(entity) {
-            None
-        } else {
-            self.earlier(handle, entity)
-        }
+        (!self.cut(entity))
+            .then(|| self.ends(handle, entity).1)
+            .flatten()
     }
 
-    /// Where the world had the entity one tick ago, through what it was attached to then.
-    pub(crate) fn earlier<T: Placed>(self, handle: Handle, entity: Entity) -> Option<T> {
-        let own = self.page.previous_component::<Stored<T>>(handle);
+    /// Where the world has the entity at this tick and had it one tick ago, each through what it
+    /// was attached to then. A new entity has no last place, and a new part starts where it would
+    /// have stood on what it is attached to. A socket with no transform is at its parent.
+    pub(crate) fn ends<T: Placed>(self, handle: Handle, entity: Entity) -> (T, Option<T>) {
+        let own = self.page.component::<Stored<T>>(handle).map(|own| own.0);
+        self.ends_on(handle, entity, own, self.parent(entity))
+    }
+
+    /// What the entity is attached to at this tick.
+    pub(crate) fn parent(self, entity: Entity) -> Option<Entity> {
+        self.families
+            .then(|| self.state.tree.parent(entity))
+            .flatten()
+    }
+
+    /// [`ends`](Self::ends) of an entity whose own transform and parent the caller has read.
+    #[inline]
+    pub(crate) fn ends_on<T: Placed>(
+        self,
+        handle: Handle,
+        entity: Entity,
+        own: Option<T>,
+        parent: Option<Entity>,
+    ) -> (T, Option<T>) {
+        let previous = self
+            .page
+            .previous_component::<Stored<T>>(handle)
+            .map(|own| own.0)
+            .or_else(|| (own.is_none() && self.page.pair_valid(handle.slot)).then_some(T::ORIGIN));
+        let own = own.unwrap_or(T::ORIGIN);
         if !self.families {
-            return own.map(|own| own.0);
+            return (own, previous);
         }
-        let (tree, local) = match own {
-            Some(own) => (self.state.tree_before(), own.0),
-            None => match self.page.component::<Stored<T>>(handle) {
-                // A socket with no transform of its own.
-                None if self.page.pair_valid(handle.slot) => (self.state.tree_before(), T::ORIGIN),
-                // A new part starts where it would have stood on what it is now attached to.
-                own => {
-                    self.state.tree.parent(entity)?;
-                    (&self.state.tree, own.map_or(T::ORIGIN, |own| own.0))
-                }
+        let last_parent = match (&self.state.tree_before, previous) {
+            (Some(tree), Some(_)) => tree.parent(entity),
+            _ => parent,
+        };
+        let previous = previous.or_else(|| parent.map(|_| own));
+        // The last parent can be gone. It cannot say where it was, so the picture holds still.
+        let on = |parent: Entity| -> Option<(T, Option<T>)> {
+            Some(self.ends(self.runtime.handle(parent.stable())?, parent))
+        };
+        let stands = parent.and_then(on);
+        let stood = if parent == last_parent {
+            stands
+        } else {
+            last_parent.and_then(on)
+        };
+        (
+            stands.map_or(own, |(now, _)| now.compose(own)),
+            match last_parent {
+                None => previous,
+                Some(_) => stood
+                    .and_then(|(_, last)| last)
+                    .zip(previous)
+                    .map(|(last, own)| last.compose(own)),
             },
-        };
-        let Some(parent) = tree.parent(entity) else {
-            return Some(local);
-        };
-        // A parent that is gone cannot say where it was; the picture then holds the place now.
-        let handle = self.runtime.handle(parent.stable())?;
-        Some(self.earlier::<T>(handle, parent)?.compose(local))
+        )
     }
 
     /// Whether the entity, or anything it is or was attached to, jumped at this tick.
@@ -196,43 +215,43 @@ impl<'a> Standing<'a> {
         alpha: f32,
         looks: Option<&Looks>,
     ) -> Option<Stood<T>> {
-        let own = self.page.component::<Stored<T>>(handle)?.0;
-        Some(self.stood(Some(handle), own, entity, alpha, looks))
+        self.page.component::<Stored<T>>(handle)?;
+        Some(self.stood(handle, entity, alpha, looks))
     }
 
     fn stood<T: Placed>(
         self,
-        handle: Option<Handle>,
-        own: T,
+        handle: Handle,
         entity: Entity,
         alpha: f32,
         looks: Option<&Looks>,
     ) -> Stood<T> {
         if !self.displaced::<T>(entity, looks) {
-            let at = self.state.tree.parent(entity).map_or(own, |parent| {
-                self.state
-                    .tree
-                    .world(parent, |entity| self.own::<T>(entity))
-                    .compose(own)
-            });
-            let before = handle.and_then(|handle| self.before(handle, entity));
-            return T::stood(T::sample(at, before, alpha));
+            let (at, last) = self.ends::<T>(handle, entity);
+            let last = last.filter(|_| !self.cut(entity));
+            return T::stood(T::sample(at, last, alpha));
         }
-        let parent = self.state.tree.parent(entity);
+        let parent = self
+            .state
+            .tree
+            .parent(entity)
+            .and_then(|parent| Some((self.runtime.handle(parent.stable())?, parent)));
         let own = T::stood(self.predicted::<T>(entity).unwrap_or_else(|| {
-            let before = handle.and_then(|handle| self.on_parent(handle, entity, parent));
-            T::sample(own, before, alpha)
+            let own = self.page.component::<Stored<T>>(handle);
+            T::sample(
+                own.map_or(T::ORIGIN, |own| own.0),
+                self.on_parent(handle, entity, parent),
+                alpha,
+            )
         }));
-        let Some(parent) = parent else {
+        let Some((handle, parent)) = parent else {
             return own;
         };
-        let handle = self.runtime.handle(parent.stable());
-        let at = self.own(parent).unwrap_or(T::ORIGIN);
-        let mut parent_stood = self.stood(handle, at, parent, alpha, looks);
+        let mut stood = self.stood(handle, parent, alpha, looks);
         if let Some(looks) = looks {
-            parent_stood = T::dress(looks, parent, parent_stood);
+            stood = T::dress(looks, parent, stood);
         }
-        T::under(parent_stood, own)
+        T::under(stood, own)
     }
 
     /// The entity's last place relative to the parent it has now.
@@ -240,18 +259,18 @@ impl<'a> Standing<'a> {
         self,
         handle: Handle,
         entity: Entity,
-        parent: Option<Entity>,
+        parent: Option<(Handle, Entity)>,
     ) -> Option<T> {
         if self.state.cuts.contains(&entity) {
             return None;
         }
-        if self.state.tree_before().parent(entity) == parent {
+        if self.state.tree_before().parent(entity) == parent.map(|(_, parent)| parent) {
             return Some(self.page.previous_component::<Stored<T>>(handle)?.0);
         }
-        let parent = parent?;
-        let world = self.before::<T>(handle, entity)?;
-        let onto = self.before::<T>(self.runtime.handle(parent.stable())?, parent)?;
-        let local = onto.local(world);
+        let (parent_handle, parent) = parent?;
+        let last = self.before::<T>(handle, entity)?;
+        let onto = self.before::<T>(parent_handle, parent)?;
+        let local = onto.local(last);
         Stored(local).is_finite().then_some(local)
     }
 }

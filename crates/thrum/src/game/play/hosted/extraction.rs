@@ -212,10 +212,13 @@ impl Retained {
             if state.tree.is_disabled(entity) {
                 return None;
             }
-            let at = standing.now::<Transform2d>(handle, entity)?;
-            Some((handle, entity, at, standing.before(handle, entity)))
+            let own = page.component::<Stored<Transform2d>>(handle)?.0;
+            let parent = standing.parent(entity);
+            let (at, last) = standing.ends_on(handle, entity, Some(own), parent);
+            let previous = last.filter(|_| !standing.cut(entity));
+            Some((handle, entity, parent, at, previous))
         });
-        let shape = sample.and_then(|(handle, entity, at, previous)| {
+        let shape = sample.and_then(|(handle, entity, parent, at, previous)| {
             let shape = page.component::<Stored<Shape2d>>(handle)?.0;
             sink.push_pair(
                 slot,
@@ -224,11 +227,11 @@ impl Retained {
                 shape_row(shape, at),
                 previous.map(|at| SpritePose::from(shape_row(shape, at))),
             );
-            if let Some((whole, sort, depth)) = part_of(page, game, standing, entity, SHAPES) {
+            if let Some((whole, sort, depth)) = part_of(page, game, standing, parent, SHAPES) {
                 sink.draw_as_part(slot, whole.0, sort, depth);
             }
             // A picture can move what an attached shape is attached to.
-            let attached = state.tree.parent(entity).is_some();
+            let attached = parent.is_some();
             #[cfg(feature = "multiplayer")]
             let attached =
                 attached || game.my_character().ok() == Some(entity) && game.match_screen.is_some();
@@ -244,7 +247,7 @@ impl Retained {
             return;
         };
         let draw_slot = self.sprite_slot_start + slot;
-        *picture = sample.and_then(|(handle, entity, at, previous)| {
+        *picture = sample.and_then(|(handle, entity, parent, at, previous)| {
             let sprite = page.component::<Stored<Sprite>>(handle)?.0;
             let row = assets.sprite(sprite, at)?;
             sink.push_pair(
@@ -254,7 +257,7 @@ impl Retained {
                 row,
                 previous.map(sprite_pose),
             );
-            if let Some((whole, sort, depth)) = part_of(page, game, standing, entity, sprite.layer)
+            if let Some((whole, sort, depth)) = part_of(page, game, standing, parent, sprite.layer)
             {
                 sink.draw_as_part(draw_slot, whole.0, sort, depth);
             }
@@ -320,32 +323,33 @@ impl Retained {
 /// The layer entity shapes are drawn on.
 const SHAPES: i32 = 0;
 
-/// What an attached thing on a layer is drawn as part of: the topmost thing it hangs from that is
-/// drawn on that layer, that one's place in the order, and how many attachments lie between them.
-/// Under a parent that draws nothing there, children sort by their own places.
+/// What a thing on a layer attached to `parent` is drawn as part of: the topmost thing it hangs
+/// from that is drawn on that layer, that one's place in the order, and how many attachments lie
+/// between them. Under parents that draw nothing there, things sort by their own places.
 fn part_of(
     page: &PublicationPage,
     game: &TestGame,
     standing: Standing<'_>,
-    entity: Entity,
+    parent: Option<Entity>,
     layer: i32,
 ) -> Option<(Entity, f64, u32)> {
-    if !standing.families() {
-        return None;
-    }
-    let mut part = None;
-    for (depth, ancestor) in (1..).zip(game.authority.state.tree.ancestors(entity)) {
+    let mut whole = None;
+    let mut next = parent;
+    for depth in 1.. {
+        let Some(ancestor) = next else { break };
+        next = standing.parent(ancestor);
         let handle = game.runtime.handle(ancestor.stable())?;
         let shape = page.component::<Stored<Shape2d>>(handle);
         let sprite = page.component::<Stored<Sprite>>(handle);
         if shape.is_some_and(|_| layer == SHAPES)
             || sprite.is_some_and(|sprite| sprite.0.layer == layer)
         {
-            part = Some((handle, ancestor, depth));
+            whole = Some((handle, ancestor, next, depth));
         }
     }
-    let (handle, whole, depth) = part?;
-    let at = standing.now::<Transform2d>(handle, whole)?;
+    let (handle, whole, parent, depth) = whole?;
+    let own = page.component::<Stored<Transform2d>>(handle)?.0;
+    let (at, _) = standing.ends_on(handle, whole, Some(own), parent);
     Some((whole, -f64::from(at.position.y.float()), depth))
 }
 

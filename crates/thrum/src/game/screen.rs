@@ -5,7 +5,7 @@ use super::{
     screen_events::{Contact, ScreenEvent as Raw},
 };
 use crate::frame::{
-    standing::{Placed, Stood},
+    standing::Placed,
     ui::{Interface, TestActivation, TestTarget},
 };
 
@@ -1687,7 +1687,7 @@ impl TestGame {
         &self,
         entity: crate::Entity,
         looks: Option<&crate::frame::look::Looks>,
-    ) -> Stood<T> {
+    ) -> crate::frame::standing::Stood<T> {
         let own = || T::sample(self.get(entity).unwrap_or(T::ORIGIN), None, 1.0);
         #[cfg(feature = "multiplayer")]
         let own = T::predicted(&self.screen.prediction, entity).unwrap_or_else(own);
