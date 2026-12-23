@@ -118,8 +118,18 @@ fn registration_is_per_reach_and_preserves_wet_and_dry_support() {
     assert_eq!(a.evaluated, Some(true));
     assert_eq!(b.registration, None);
     assert_eq!(b.support, BandSupport::CurrentOnly);
+    assert!(
+        b.support
+            .correction()
+            .is_some_and(|c| c.contains("Map::add_river"))
+    );
+    assert_eq!(a.support.correction(), None);
     assert_eq!(b.evaluated, Some(true));
-    assert_eq!(check(&report, &m, 1, [24., 2.]).support, BandSupport::Dry);
+    for (body, dry) in [(0, [8., 2.]), (1, [24., 2.])] {
+        let dry = check(&report, &m, body, dry);
+        assert_eq!(dry.support, BandSupport::Dry);
+        assert_eq!(dry.support.correction(), None);
+    }
 }
 
 #[test]
@@ -151,9 +161,16 @@ fn switches_zero_gains_and_reuse_are_distinct() {
     assert_eq!(reused.support, BandSupport::Available);
     assert_eq!(reused.elapsed, Some(0.25));
     assert_eq!(reused.evaluated, Some(false));
+    // Hold the clock, then resume it. Neither submission changes the support.
     report.flow_bands_ran = Some(true);
+    report.prior_water_seconds = report.water_seconds;
+    let held = probe(&map, &report);
+    assert_eq!(held.support, BandSupport::Available);
+    assert_eq!((held.seconds, held.elapsed), (Some(1.25), Some(0.)));
+    report.water_seconds = Some(1.5);
     let next = probe(&map, &report);
     assert_eq!(next.support, BandSupport::Available);
+    assert_eq!(next.elapsed, Some(0.25));
     assert_eq!(next.evaluated, Some(true));
     assert!(report.surveyed_flow(&map, 9, B, [0.; 4]).is_none());
 }

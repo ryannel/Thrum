@@ -150,6 +150,10 @@ or `?walk=gorge&clouds=broken&quality=high` in the browser. The mist drifts acro
 Turn off the walk to hold the camera as the small waves move with the stream. These two
 surveys hold discharge constant. Use `?walk=river` for the spring and its changing level.
 
+To put your own surveyed river on the map, start from
+[the surveyed river example](examples/surveyed_river.rs) and
+[its guide](../../docs/sdk/water.md#use-a-river-you-surveyed).
+
 `python3 scripts/valley_cost.py guard replay` checks the CPU surveys, instancing and comparator.
 `python3 scripts/valley_cost.py guard chart-support` checks the prepared indices against
 exhaustive small charts. With a clean revision, run `python3 scripts/valley_cost.py record`

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -21,18 +22,42 @@ FOLDER = ROOT / ".orchestrate/evidence/RIVERS/WP18"
 SOURCES = ("Cargo.lock", "Cargo.toml", "crates", "examples/water",
            "scripts/valley_cost.py", "scripts/valley_replay.py", "scripts/valley_fragments.py",
            "scripts/valley_depth.py")
+# What the two arms draw and how a pose is recorded. The engine under them may move on.
+SCENE = ("examples/water/src/shore/valley.rs", "examples/water/src/shore/valley",
+         "examples/water/tests/valley_cost.rs", "examples/water/tests/valley_cost")
 BUILD = ["cargo", "test", "--locked", "--release", "--offline", "-p", "water-scene",
          "--test", "proof_gpu", "--no-run", "--message-format=json"]
 
 
+def git(*args, root=None):
+    return subprocess.check_output(["git", *args], cwd=root or ROOT)
+
+
+def digest(rev, root=None):
+    return hashlib.sha256(git("ls-tree", "-r", "-z", rev, "--", *SOURCES, root=root)).hexdigest()
+
+
 def source():
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT)
     rev = git("rev-parse", "HEAD").decode().strip()
     replay.require(not git("status", "--porcelain", "--untracked-files=all", "--", *SOURCES),
                    "valley recording inputs differ from the committed revision")
-    tree = git("ls-tree", "-r", "-z", rev, "--", *SOURCES)
-    return rev, hashlib.sha256(tree).hexdigest()
+    return rev, digest(rev)
+
+
+def check_revision(manifest, root=None):
+    """Bind a record to the merged commit it ran on, and return the inputs changed since.
+
+    Other modules merge engine changes all day. They date a timing, which the report says, but
+    only a changed scene or recorder makes it a record of something else.
+    """
+    rev = manifest["revision"]
+    replay.require(re.fullmatch("[0-9a-f]{40}", rev) and subprocess.run(
+        ["git", "merge-base", "--is-ancestor", rev, "HEAD"], cwd=root or ROOT,
+        stderr=subprocess.DEVNULL).returncode == 0, "recorded on a commit outside this history")
+    replay.require(digest(rev, root) == manifest["inputs"], "inputs differ from the recorded commit")
+    replay.require(not git("diff", "--name-only", rev, "--", *SCENE, root=root),
+                   "the valley scene or its recorder changed since the record")
+    return git("diff", "--name-only", rev, "--", *SOURCES, root=root).decode().splitlines()
 
 
 def build(target="proof_gpu"):
@@ -121,8 +146,9 @@ def read(target, parent=None):
     replay.require(manifest["version"] == 2 and manifest["take"] == target.name and
                    manifest["timing"] == (parent["take"] if parent else None) and
                    (not parent or manifest["executable_sha256"] == parent["executable_sha256"]) and
-                   manifest["inputs"] == source()[1] and manifest["build"] == BUILD,
-                   "changed valley scene, comparison, or build")
+                   manifest["build"] == BUILD, "changed comparison or build")
+    changed = check_revision(manifest)
+    print(f"{target.name} ran at {manifest['revision'][:12]}. {len(changed)} engine or tool files changed since.")
     names = [f"{r}-{a}" for r in replay.REACHES for a in series(counting)]
     replay.require([row["name"] for row in manifest["runs"]] == names, "incomplete comparison order")
     last = -1
@@ -159,6 +185,14 @@ def verify(target, witness=None):
               "control variation", stats["control_absolute_ms"])
         for arm, cost in sorted(diff.items(), key=lambda item: -item[1]["median"]):
             print(f"  {arm:14} {cost['median']:+7.3f} ms  {cost['above_control']}/191 above control")
+        for view, part in result["by_view"].items():
+            print(f"  {view:14} full {part['span_ms']['full']['median']:.3f} ms, water",
+                  f"{part['direct_ms']['full_minus_weather']['median']:+.3f}, weather",
+                  f"{part['direct_ms']['full_minus_water']['median']:+.3f}, both together",
+                  f"{part['water_weather_interaction_ms']['median']:+.3f}")
+        full = result["workloads"]["full"]
+        print("  full arm:", full["updates"], "band updates,", ", ".join(
+            f"{count} {name}" for name, count in sorted(full["work"].items())))
     print("Scene span excludes present and unmeasured work. Pass durations may overlap.")
     write(target / "summary.json", summary)
     print(target / "summary.json")
@@ -215,7 +249,8 @@ def main():
     if args.action == "guard":
         guard_cases(args.subject)
         if args.subject == "replay":
-            subprocess.run([sys.executable, "-m", "unittest", "test_water_cost.ValleyReplay"],
+            subprocess.run([sys.executable, "-m", "unittest", "test_water_cost.ValleyReplay",
+                            "test_water_cost.ValleyRevision"],
                            cwd=ROOT / "scripts", check=True)
     elif args.action in {"record", "record-work"}:
         record(args.action == "record-work")

@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import water_cost
+import valley_cost
 import valley_depth
 import valley_replay
 import valley_fragments as fragments
@@ -224,6 +225,35 @@ class ValleyReplay(unittest.TestCase):
                 take["rows"][3][medium][field] = value
                 with self.assertRaises(ValueError):
                     valley_replay.validate({**self.arms, arm: take})
+
+
+class ValleyRevision(unittest.TestCase):
+    def test_engine_changes_date_a_record_and_scene_changes_void_it(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+
+            def commit(path, text):
+                file = root / path
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text(text)
+                valley_cost.git("add", path, root=root)
+                valley_cost.git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                                "commit", "-qm", path, root=root)
+                return valley_cost.git("rev-parse", "HEAD", root=root).decode().strip()
+
+            valley_cost.git("init", "-q", root=root)
+            commit("crates/engine.rs", "one")
+            rev = commit(valley_cost.SCENE[0], "scene")
+            record = dict(revision=rev, inputs=valley_cost.digest(rev, root))
+            self.assertEqual(valley_cost.check_revision(record, root), [])
+            commit("crates/engine.rs", "two")
+            self.assertEqual(valley_cost.check_revision(record, root), ["crates/engine.rs"])
+            for changed in (dict(inputs="0" * 64), dict(revision="0" * 40), dict(revision="HEAD")):
+                with self.assertRaises(ValueError):
+                    valley_cost.check_revision(dict(record, **changed), root)
+            commit(valley_cost.SCENE[0], "another scene")
+            with self.assertRaisesRegex(ValueError, "scene or its recorder"):
+                valley_cost.check_revision(record, root)
 
 
 class ValleyGatherAllocations(unittest.TestCase):

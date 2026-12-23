@@ -26,6 +26,30 @@ pub enum BandSupport {
     Available,
 }
 
+impl BandSupport {
+    /// What the game changes to get chop here. None when the point needs no change:
+    /// it is dry, too shallow for the chop, or already carries it.
+    #[must_use]
+    pub const fn correction(self) -> Option<&'static str> {
+        match self {
+            Self::CurrentOnly => Some(
+                "chart has no river: call Map::add_river with the chart's own first sample before Water::mapped",
+            ),
+            Self::RiversOff => Some("rivers are switched off: call Map::set_rivers_enabled(true)"),
+            Self::NoBands => Some(
+                "map has no flow bands: call Map::set_flow_bands(Some(..)) before Water::mapped",
+            ),
+            Self::BandsOff => {
+                Some("flow bands are switched off: call Map::set_flow_bands_enabled(true)")
+            }
+            Self::ZeroGains => {
+                Some("both surveyed gains are zero here: supply FlowSample::gains for this cell")
+            }
+            Self::Dry | Self::DepthLimited | Self::Available => None,
+        }
+    }
+}
+
 /// A point read on the supplied map paired with the latest accepted view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurveyedFlow {

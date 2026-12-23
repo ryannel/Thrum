@@ -219,6 +219,57 @@ through `thrum_water_model::RiverFile::read`.
      reach of that river follows the source body's level automatically.
    - Neither call rebuilds GPU pipelines or resets active wakes or foam.
 
+### Use a river you surveyed
+
+A river needs no solver when you already know its bed, levels and currents. The
+[surveyed river example](../../examples/water/examples/surveyed_river.rs) puts such arrays on the
+map and prints what the engine did with them, on a Mac with no window:
+
+```text
+cargo run --release -p water-scene --example surveyed_river
+cargo run --release -p water-scene --example surveyed_river -- --unregistered
+```
+
+Replace its `survey` function with your own data. Every array holds one entry per bed sample, with
+x changing fastest.
+
+| Array | Unit | Where it is dry |
+|---|---|---|
+| Bed elevation | metres, world y | the ground |
+| Water level | metres, world y | below the bed |
+| Current | metres a second along world x and z | zero |
+| Flow-band gains | multiples of each band's own height | zero |
+| Loss | watts a square metre, which feeds foam | zero |
+
+1. Prepare the `Map` with a `Chart` that covers the wet samples and a dry ring around them.
+2. Call `Map::set_flow_bands`, then `Map::add_river` with a `River` whose first `FlowSample` holds
+   the same levels and currents as the chart. Use one gauge at `0.0` and a fixed `Gauge::Stage`.
+   A sample that differs from the chart is refused and the map stays as it was.
+3. Take the gains from `thrum_river_model::Profile::chop_gains`, which reads depth, speed and
+   Manning's roughness, or supply your own.
+4. Call `Map::set_forcing`, then `Water::mapped`.
+
+**If the water has a current but no ripples**, ask the report about a wet point:
+
+```text
+let probe = report.surveyed_flow(&map, body, [x, z], wind_variances);
+if let Some(fix) = probe.and_then(|p| p.support.correction()) { println!("{fix}"); }
+```
+
+The second command above leaves out `Map::add_river`, so both of its probes name that call.
+A `Chart` with no river is allowed, which is why this is a report and not an error.
+`SurveyedFlow` keeps these facts apart:
+
+- `registration` is this chart's own river. Another reach's river never counts for it.
+- `support` says what stops chop at this point: a dry bed, a missing river, a switch, missing bands,
+  zero gains or water too shallow for the waves. `BandSupport::correction` gives the call to make.
+- `input_gains` are what the survey asked for, and `gains` are what is left after the depth limit.
+- `seconds` and `elapsed` are the water clock. An `elapsed` of zero means the clock is held.
+- `evaluated` says whether the last view computed the flow bands. With a slower cadence some views
+  reuse them, so `false` on its own is not a fault.
+
+The read costs nothing until you ask, and it never waits for the GPU.
+
 ### What is refused and why
 
 - **`RiverError::Invalid`**: non-finite origin/heights, non-positive spacing, grid smaller than
