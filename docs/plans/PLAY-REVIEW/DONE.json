@@ -49,7 +49,7 @@
     {
       "id": "WP2",
       "name": "A designer copies a short marker for a moment of play, and any agent with the project finds the same frame from another session",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "The owner's words: \"I think this can be as simple as a copy and paste reference to a point in the simulation.\" A marker is as plain as a Git commit hash with a line number: short, safe to paste anywhere, and either resolved exactly or reported as unavailable.",
       "items": [
         {
@@ -69,8 +69,8 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP2/wp2-1-cpu-tests.log: 6 of 6 marker:: tests on 28bb1de24 plus the test registry and log committed next.",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP2-review.md"
         },
         {
           "id": "WP2.2",
@@ -81,8 +81,8 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP2/marker.py offscreen passed on 28bb1de24 (the next commit changes only the test registry and plan files): summary.json, commands.jsonl, session1-transcript.jsonl, session2-transcript.jsonl and session3-transcript.jsonl beside it. Two submissions of the paused tick at turn offset 12 have distinct markers, the same from the command, MCP and the tools page's clipboard (page-point.png). New processes with every socket refused resolve all three to session 1's own records, and again after a refused save. Resolving reads only the project's take store (TakeStore::resolve).",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP2-review.md"
         }
       ],
       "failed_reviews": 0,
