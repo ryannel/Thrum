@@ -901,6 +901,8 @@ impl Body {
                 locomotion, &ground, at, &mut pose, &clip_feet, &heights, &mut fit,
             )
         } else {
+            let shift = world_rotation.inverse() * self.stop.shift(1.0) / self.scale;
+            ground::fit_body(locomotion, 0.0, 0.0, shift, &mut pose);
             [None; MAX_FEET]
         };
         self.watch(locomotion, at, &pose, &mut fit);
@@ -1229,11 +1231,12 @@ impl Body {
             fit.rise.value -= climbed - climbed.clamp(-limit, limit);
         }
         fit.rise = fit.rise.step(0.0, self.dt, ground::RISE_HALF_LIFE);
+        let shift = (at.at.rotation() * self.base_rotation).inverse() * self.stop.shift(1.0);
         ground::fit_body(
             locomotion,
             fit.pitch.value,
             fit.roll.value,
-            fit.rise.value / self.scale,
+            (Vec3::Y * fit.rise.value + shift) / self.scale,
             pose,
         );
         // Lower the hips until every target is in reach.
@@ -1277,7 +1280,13 @@ impl Body {
         // A held foot moves continuously as the body moves on, so the hips keep up with it at
         // once rather than easing behind it.
         fit.drop.value = fit.drop.value.max(held_need.min(most)).clamp(0.0, most);
-        ground::fit_body(locomotion, 0.0, 0.0, -fit.drop.value / self.scale, pose);
+        ground::fit_body(
+            locomotion,
+            0.0,
+            0.0,
+            Vec3::Y * (-fit.drop.value / self.scale),
+            pose,
+        );
         fit.probed = true;
         exact
     }
@@ -1404,7 +1413,8 @@ impl Body {
             clip_feet[i] = (pose.model_position(foot), pose.model_rotation(foot));
         }
         let grounded = self.ground.is_some() && from.at.support == Support::Ground;
-        let mut fitted = false;
+        let shift = inverse_rotation * self.stop.shift(alpha);
+        let mut fitted = shift != Vec3::ZERO;
         if grounded {
             let (a, b) = (&from.fit, &to.fit);
             let rise = lerp(a.rise.value, b.rise.value) - lerp(a.drop.value, b.drop.value);
@@ -1412,8 +1422,16 @@ impl Body {
                 lerp(a.pitch.value, b.pitch.value),
                 lerp(a.roll.value, b.roll.value),
             );
-            fitted = pitch.abs() + roll.abs() + rise.abs() > 1e-6;
-            ground::fit_body(locomotion, pitch, roll, rise / self.scale, pose);
+            fitted |= pitch.abs() + roll.abs() + rise.abs() > 1e-6;
+            ground::fit_body(
+                locomotion,
+                pitch,
+                roll,
+                (Vec3::Y * rise + shift) / self.scale,
+                pose,
+            );
+        } else if fitted {
+            ground::fit_body(locomotion, 0.0, 0.0, shift / self.scale, pose);
         }
         look::turn(
             locomotion,

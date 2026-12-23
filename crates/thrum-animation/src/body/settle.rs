@@ -1,6 +1,6 @@
 //! A two-legged stop: wait for double support, then move one lock at a time.
 //! All probes and decisions happen on the committed tick. A draw interpolates one interval.
-use super::{Body, GroundHit, Locomotion, Pose, Quat, Snapshot, Vec3, ground, smooth};
+use super::{Body, Damped, GroundHit, Locomotion, Pose, Quat, Snapshot, Vec3, ground, smooth};
 use thrum_asset::animation::LoopRole;
 
 /// Let a brief hitch pass without shuffling the feet.
@@ -81,9 +81,40 @@ impl Step {
 pub(super) struct Stop {
     dwell: f32,
     pub(super) step: Option<Step>,
+    balance: Balance,
+}
+
+/// Transfer the body's weight before the swing, then let its momentum carry
+/// it back towards the landing. The entity and the foot targets never move.
+#[derive(Clone, Copy, Debug, Default)]
+struct Balance {
+    before: Vec3,
+    axes: [Damped; 3],
+}
+
+impl Balance {
+    fn now(self) -> Vec3 {
+        Vec3::from_array(self.axes.map(|d| d.value))
+    }
+
+    fn advance(self, goal: Vec3, dt: f32) -> Self {
+        let before = self.now();
+        if goal == Vec3::ZERO
+            && before.length_squared() < 1e-14
+            && self.axes.iter().all(|d| d.rate.abs() < 1e-6)
+        {
+            return Self::default();
+        }
+        let axes = std::array::from_fn(|i| self.axes[i].step(goal[i], dt, 0.048));
+        Self { before, axes }
+    }
 }
 
 impl Stop {
+    pub(super) fn shift(self, alpha: f32) -> Vec3 {
+        self.balance.before.lerp(self.balance.now(), alpha)
+    }
+
     pub(super) fn standing(self) -> bool {
         self.dwell > 0.0
     }
@@ -145,6 +176,21 @@ fn further(held: [Plant; 2], target: [Plant; 2], pelvis: Vec3, reach: f32) -> Op
 }
 
 impl Body {
+    /// Begin taking the load on the last planted leg during braking, while
+    /// the slower gait clock still regards the body as walking.
+    fn braking(&self, loc: &Locomotion, at: &Snapshot) -> f32 {
+        let gait = loc.set().loops()[at.playing];
+        if gait.role() != LoopRole::Travel {
+            return 0.0;
+        }
+        let speed = (at.at.position - self.current.at.position)
+            .with_y(0.0)
+            .length()
+            / self.dt;
+        let edge = (gait.band_low * self.scale * super::START_SHARE).max(f32::EPSILON);
+        smooth(1.0 - speed / edge) * smooth(2.0 * (at.pace.value - speed) / edge)
+    }
+
     /// The clip positions here have no decaying transition, lean, ground fit or IK.
     pub(super) fn settle(&self, loc: &Locomotion, at: &Snapshot, raw: &Pose) -> Stop {
         let set = loc.set();
@@ -163,9 +209,11 @@ impl Body {
                     )
                 })
         };
-        if !standing {
+        let brake = self.braking(loc, at);
+        if !standing && (brake == 0.0 || self.stop.active().is_some()) {
             return Stop {
                 dwell: 0.0,
+                balance: self.stop.balance.advance(Vec3::ZERO, self.dt),
                 step: self.stop.active().map(|step| {
                     step.redirect(|p| {
                         surface(step.leg, p).map_or_else(
@@ -181,11 +229,15 @@ impl Body {
                 }),
             };
         }
-        let dwell = (self.stop.dwell + self.dt).min(DWELL);
-        let mut stop = Stop { dwell, step: None };
-        if dwell < DWELL {
-            return stop;
-        }
+        let dwell = if standing {
+            (self.stop.dwell + self.dt).min(DWELL)
+        } else {
+            0.0
+        };
+        let mut stop = Stop {
+            dwell,
+            ..Stop::default()
+        };
         let world = at.at.world(self.base);
         let rotation = at.at.rotation() * self.base_rotation;
         let target = |i: usize| {
@@ -195,26 +247,29 @@ impl Body {
                 rotation * raw.model_rotation(foot),
             )
         };
+        let reach = loc.leg_reach() * self.scale;
+        let [left, right] = [0, 1].map(|i| raw.model_position(set.legs()[i].chain()[0] as usize));
+        let pelvis = world.transform_point3((left + right) * 0.5);
+        let held = [at.feet[0].held, at.feet[1].held];
+        let mut supporting = held.iter().position(Option::is_some);
         if let Some(mut step) = self.stop.active() {
             let destination = target(step.leg);
             // A new standing pose can move the landing just before touchdown. Return
             // to the same height on the rising half of the symmetric arc, leaving
             // enough swing to reach the new mark without dragging a sole sideways.
             if self.current.playing != at.playing
-                && (destination.0 - step.to.0).with_y(0.0).length()
-                    > TOLERANCE * loc.leg_reach() * self.scale
+                && (destination.0 - step.to.0).with_y(0.0).length() > TOLERANCE * reach
             {
                 step.age = step.age.min(DURATION - step.age);
             }
             stop.step =
                 Some(step.advance(destination, self.scale, self.dt, |p| surface(step.leg, p)));
-        } else if let (Some(a), Some(b)) = (at.feet[0].held, at.feet[1].held) {
+            supporting = Some(1 - step.leg);
+        } else if let [Some(a), Some(b)] = held {
             let held = [a, b];
-            let reach = loc.leg_reach() * self.scale;
-            let [left, right] =
-                [0, 1].map(|i| raw.model_position(set.legs()[i].chain()[0] as usize));
-            let pelvis = world.transform_point3((left + right) * 0.5);
-            if let Some(leg) = further(held, [0, 1].map(target), pelvis, reach) {
+            let next = further(held, [0, 1].map(target), pelvis, reach);
+            supporting = next.map(|leg| 1 - leg);
+            if let Some(leg) = next.filter(|_| dwell >= DWELL) {
                 stop.step = Some(Step {
                     leg,
                     from: held[leg],
@@ -223,6 +278,17 @@ impl Body {
                 });
             }
         }
+        let weight = if standing { 1.0 } else { brake };
+        let phase = stop.step.map_or(0.0, |step| step.age / DURATION);
+        let load = 1.0 - smooth((phase - 0.38) / 0.45);
+        let goal = supporting
+            .and_then(|i| held[i])
+            .map_or(Vec3::ZERO, |(point, _)| {
+                let toward = (point - pelvis).with_y(0.0);
+                let shift = (0.58 * toward).clamp_length_max(0.09 * reach);
+                (shift - Vec3::Y * (0.022 * reach)) * (load * weight)
+            });
+        stop.balance = self.stop.balance.advance(goal, self.dt);
         stop
     }
 }

@@ -3892,6 +3892,7 @@ thrum-animation::it	stop_settle::the_deer_keeps_its_existing_overreach_step	cpu	
 thrum-animation::it	stop_settle::the_raising_knee_keeps_its_bend_on_an_uphill_restart	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
 thrum-animation::it	stop_settle::the_same_ticks_and_a_held_pause_draw_identically_with_no_new_ground_probes	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
 thrum-animation::it	stop_settle::the_staggered_stance_is_the_goal_and_quiet_feet_do_not_shuffle	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_walker_loads_its_support_before_gathering_the_free_foot	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
 thrum-cook::it	locomotion_rig::a_share_or_limit_outside_the_range_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_refused_rig_replacement_leaves_the_last_good_set_in_use	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_three_segment_hind_leg_is_admitted	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs

@@ -47,6 +47,72 @@ fn standing(body: &Body, loc: &Locomotion) -> [Vec3; 2] {
 }
 
 #[test]
+fn the_walker_loads_its_support_before_gathering_the_free_foot() {
+    // The clearing's crouched stop. Separate the procedural transfer from
+    // the sideways sway in the walk and the sinking hips in the idle clip.
+    let (_, loc) = cook_rig("walker");
+    let floor = Slope(0.0, 0.0);
+    let at = |x| floor.stance(x, true);
+    let mut body = Body::on(
+        &loc,
+        7,
+        Mat4::IDENTITY,
+        DT,
+        0,
+        at(0.0),
+        Some(Arc::new(floor)),
+    );
+    let ease = |t: f32| {
+        let u = t.clamp(0.0, 1.0);
+        u * u * (3.0 - 2.0 * u)
+    };
+    let pelvis = |p: &Pose| {
+        let [a, b] = [0, 1].map(|i| p.model_position(loc.set().legs()[i].chain()[0] as usize));
+        (a + b) * 0.5
+    };
+    let mut x = 0.0;
+    let mut steps = 0;
+    let mut load = Vec3::ZERO;
+    let mut last = Vec3::ZERO;
+    for tick in 1_u16..=260 {
+        let t = f32::from(tick) * DT;
+        x += 0.64 * (ease((t - 0.1) / 0.36) - ease((t - 2.1) / 0.4)) * DT;
+        let before = held(&body);
+        body.advance(&loc, at(x));
+        let pose = drawn(&body, &loc, 1.0);
+        let mut raw = Pose::default();
+        body.locomotion_pose(&loc, 1.0, &mut raw);
+        raw.globals(loc.parents());
+        let delta = pelvis(&pose) - pelvis(&raw);
+        assert!(
+            delta.distance(last) < 0.02,
+            "hip step at {tick}: {last:?} to {delta:?}"
+        );
+        if tick == 150 {
+            load = delta;
+        }
+        let support = held(&body);
+        if tick > 150 && before == [true, true] && support != before {
+            let i = usize::from(!support[0]);
+            let foot = body.held(i).expect("one supporting foot").0;
+            let toward = (foot - at(x).position - pelvis(&raw))
+                .with_y(0.0)
+                .normalize();
+            if steps == 0 {
+                assert!(
+                    load.y < -0.006 && last.dot(toward) > 0.03,
+                    "no weight over supporting leg {i} before takeoff at {tick}: brake {load:?}, shift {last:?}"
+                );
+            }
+            steps += 1;
+        }
+        last = delta;
+    }
+    assert_eq!(steps, 2);
+    assert!(last.length() < 0.0001, "persistent offset {last:?}");
+}
+
+#[test]
 fn the_clearing_walker_finishes_its_step_and_changes_stance() {
     let (_, loc) = cook_rig("walker");
     let floor = Slope(0.0, 0.0);

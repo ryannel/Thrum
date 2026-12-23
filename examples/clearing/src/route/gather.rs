@@ -53,8 +53,10 @@ fn follow([x, y, z]: [f32; 3]) -> Camera {
     // Let the framing pass from the roe to the staggered stance on the plateau.
     let lead = ((x + 4.9) / 4.3).clamp(0.0, 1.0);
     let centre = x - 0.85 + 1.9 * lead;
+    // See both feet through the restart on the climb.
+    let turn = super::smooth((x + 4.6) / 2.8);
     Camera::look_at(
-        [centre + 1.95, y + 1.35, z + 3.6],
+        [centre + 1.95 + 1.1 * turn, y + 1.35, z + 3.6 - 0.45 * turn],
         [centre, y + 0.83, z],
         39.0,
     )

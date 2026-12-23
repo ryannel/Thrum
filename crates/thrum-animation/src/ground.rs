@@ -201,10 +201,16 @@ pub(crate) fn plane(stance: &Stance, heights: &[f32], scale: f32) -> (f32, f32) 
     (pitch, roll)
 }
 
-/// Pitch and roll the body about the centre of its legs' top joints and raise it by `rise`
-/// (model units, negative lowers), all at the root joint, then refresh the model matrices.
-pub(crate) fn fit_body(locomotion: &Locomotion, pitch: f32, roll: f32, rise: f32, pose: &mut Pose) {
-    if pitch == 0.0 && roll == 0.0 && rise == 0.0 {
+/// Pitch and roll about the centre of the legs' top joints and shift the
+/// root in model space, then refresh the model matrices.
+pub(crate) fn fit_body(
+    locomotion: &Locomotion,
+    pitch: f32,
+    roll: f32,
+    shift: Vec3,
+    pose: &mut Pose,
+) {
+    if pitch == 0.0 && roll == 0.0 && shift == Vec3::ZERO {
         return;
     }
     let forward = locomotion.forward();
@@ -221,7 +227,7 @@ pub(crate) fn fit_body(locomotion: &Locomotion, pitch: f32, roll: f32, rise: f32
             / legs.len() as f32
     };
     pose.rotations[0] = (turn * pose.rotations[0]).normalize();
-    pose.translations[0] = pivot + turn * (pose.translations[0] - pivot) + Vec3::Y * rise;
+    pose.translations[0] = pivot + turn * (pose.translations[0] - pivot) + shift;
     pose.globals(locomotion.parents());
 }
 
