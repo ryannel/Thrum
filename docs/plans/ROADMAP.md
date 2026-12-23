@@ -13,6 +13,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   replay and live reload, and four outside games use it.
 - **3D is strong in the renderer and new in the SDK.** Sky, clouds, water, forests, lit rooms, animation, 3D collision and
   rigid bodies all exist as engine crates. Until 23 December 2026 the public crate could not draw a 3D model.
+- **A game's window keeps its rate beside a build.** With the Mac at a load of 100, the slowest twentieth of frames took
+  8 to 17 ms to prepare instead of 102 to 124 ms.
 - **Agents can start, read, step, edit and photograph a 2D game** through `thrum mcp`. They could not discover what the
   engine offers without reading its source.
 - [The maturity ledger](../design/maturity.json) says what each capability has proved.
@@ -79,9 +81,20 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 
 ### 6. Give back frame time that buys nothing
 
-*Ambition 4.* Take only changes a paired measurement shows are faster with the same picture.
+*Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
+60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms.*
 
-Known by: `scripts/paired_timing.py` for each change, and the river, the forest walk and the starter before and after.
+| Change | What it gives back |
+|---|---|
+| Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
+| The shore film is drawn only where there can be a shore | Up to 5 ms on the river |
+| The cloud trace keeps its refresh stride when there is ground mist | About 70 ms when the river looks up |
+| Plant shadows use cheaper distant shapes and solid trunks, and skip surfaces facing away | 5 ms or more in the forest |
+| Cloud shapes are kept between frames instead of rebuilt | About half the river's processor time |
+| Browser builds use WebAssembly SIMD | To be measured |
+
+Known by: `scripts/paired_timing.py` for each change with the same picture before and after, read by walk segment, because a
+whole-walk median hid the largest cost here.
 
 ### 7. Let agents play a game thousands of times
 

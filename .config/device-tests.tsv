@@ -54,6 +54,7 @@ skylark::it	skylark_rules::two_ticks_of_coyote_time_jump_but_eight_ticks_are_too
 thrum-app	app::background::tests::automation_defaults_leave_ordinary_owner_launches_interactive	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::a_run_area_rides_in_the_selector_and_bounds_placement	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::background::tests::exact_names_and_indices_use_appkit_screen_order	cpu	workspace	crates/thrum-app/src/app/background.rs
+thrum-app	app::frame_class::tests::a_frame_thread_is_raised_while_the_window_is_on_show	cpu	workspace	crates/thrum-app/src/app/frame_class.rs
 thrum-app	app::background::tests::the_shared_display_without_an_area_is_refused_by_name_and_by_index	cpu	workspace	crates/thrum-app/src/app/background.rs
 thrum-app	app::display_link::tests::a_leased_view_gets_one_check_after_it_stays_visible	cpu	workspace	crates/thrum-app/src/app/display_link.rs
 thrum-app	app::edit_flow::tests::a_frame_in_flight_during_an_edit_cannot_revert_it	cpu	workspace	crates/thrum-app/src/app/edit_flow/tests.rs
@@ -1096,6 +1097,7 @@ thrum-core	sim::snapshot_ring::tests::rewind_retains_diff_source_without_exposin
 thrum-core	sim::snapshot_ring::tests::weak_lease_does_not_block_later_reusable_page_or_claim_false_readiness	cpu	workspace	crates/thrum-core/src/sim/snapshot_ring.rs
 thrum-core	sim::tests::rule_boundaries::later_rules_see_new_lives_and_refusal_restores_the_original	cpu	workspace	crates/thrum-core/src/sim/tests/rule_boundaries.rs
 thrum-core	sim::undo::tests::first_preimage_wins_after_multiple_writes_and_seen_storage_is_reusable	cpu	workspace	crates/thrum-core/src/sim/undo.rs
+thrum-core	sim::world_lane::tests::the_threads_a_picture_waits_for_run_the_hook_as_they_start_work	cpu	workspace	crates/thrum-core/src/sim/world_lane/tests.rs
 thrum-core	sim::world_lane::tests::lifecycle::failed_drain_never_acknowledges_success_and_releases_pending_poll_to_fault	cpu	workspace	crates/thrum-core/src/sim/world_lane/tests/lifecycle.rs
 thrum-core	sim::world_lane::tests::lifecycle::ordered_pause_drains_real_clock_backlog_and_resume_excludes_paused_time	cpu	workspace	crates/thrum-core/src/sim/world_lane/tests/lifecycle.rs
 thrum-core	sim::world_lane::tests::lifecycle::overloaded_owner_drains_exact_admissions_then_resumes_without_restart	cpu	workspace	crates/thrum-core/src/sim/world_lane/tests/lifecycle.rs

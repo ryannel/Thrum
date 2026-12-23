@@ -6,7 +6,7 @@
 [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) ·
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4) ·
 [C12](../../design/CONTRACTS.md#c12-budgets-evidence-and-acceptance--t2-with-all-owners) ·
-[Render spec](../../design/RENDER-SPEC.md) · [Apple tile (G3t)](../APPLE-TILE/DESIGN.md) · Work packages
+[Apple tile (G3t)](../APPLE-TILE/DESIGN.md) · Work packages
 
 Revision 3 for Thrum Core review, 7 November 2026; G3t handoffs reconciled 9 November. Revised 10 November after
 [the loop's design review](../../../.orchestrate/evidence/APPLE-PRESENTATION/design-review.md) at `4bbe44a4` (changes requested); a
@@ -209,7 +209,7 @@ upscalers.
 
 **Temporal acceptance with two frames in flight.**
 - Today `history.rs` clears acceptance at every submit and accepts on provider confirmation.
-- RENDER-SPEC:403-409 resets history whenever acceptance is unknown when the next frame is encoded. With
+- The earlier render specification resets history whenever acceptance is unknown when the next frame is encoded. With
   `IN_FLIGHT = 2` that is most frames.
 - G4 proposes *submission-order acceptance* (seam 1):
   - on one queue, frame N+1's reconstruction executes after frame N's, so the history N writes is the history N+1
@@ -381,7 +381,7 @@ current display shader is a pre-AA diagnostic. So TAAU at scale 1.0 becomes the 
   transient acquisition failures, so no GPU time goes to frames nobody sees.
 
 **EDR.**
-- *Surface.* `Rgba16Float` with `SurfaceColorSpace::ExtendedSrgbLinear`, which keeps RENDER-SPEC's Rec.709/D65 working
+- *Surface.* `Rgba16Float` with `SurfaceColorSpace::ExtendedSrgbLinear`, which keeps C08's Rec.709/D65 working
   primaries.
   - The render owner configures it through wgpu, as today. wgpu sets the colour space and its deprecated
     `wantsExtendedDynamicRangeContent`.
@@ -812,7 +812,7 @@ may also declare an **ungoverned value** that differs from its first tier's. A h
 the ungoverned value, which is every offscreen run and every capture that does not enable the governor. A host
 with the governor on holds the tier's value from its first frame. Such a knob is for work that costs nothing
 to see and is worth spreading only when frames are presented in real time: the atmosphere's
-[chart cadence](../ATMOSPHERE/DESIGN.md#the-chart-cadence-wp12) is the first, at 1 ungoverned and 4, 6 and 8 by
+[chart cadence](../ATMOSPHERE/DESIGN.md#the-chart-cadence) is the first, at 1 ungoverned and 4, 6 and 8 by
 tier. A knob that declares no ungoverned value behaves as WP7 built it. The policy's order is unchanged: scale
 first, then tiers.
 
@@ -923,7 +923,7 @@ constant 0.25, the storage scale's own key. Then:
   it computes the same exposed colour and no second exposure or tone step exists;
 - n is a quarter of the exposed colour, and it is stored in a half-float target, whose largest finite value is
   65504. So n is exact to rounding only for exposed values up to 65504/K = 262,016, a little under 2^18. The
-  pre-pass follows RENDER-SPEC's storage rule: finite arithmetic, then a clamp to the half-float range, with
+  pre-pass follows C08's storage rule: finite arithmetic, then a clamp to the half-float range, with
   high clamps, low clamps and non-finite repairs counted for the pass. Where `K/A` is above 1 it can clamp a
   value the stored colour held, so WP8 records the counts on the route and tests a value on each side of the
   limit;
@@ -1446,7 +1446,7 @@ sittings as separate records. [Builder handoff](../../../.orchestrate/evidence/A
 
 **Original prerequisites.** [The output scale](#the-output-scale-wp18), which WP18 builds, and `ATMOSPHERE` WP12,
 which spreads the rebuild of the sky's charts over several frames under the governor
-([its design](../ATMOSPHERE/DESIGN.md#the-chart-cadence-wp12)). On the measured route those charts were rebuilt
+([its design](../ATMOSPHERE/DESIGN.md#the-chart-cadence)). On the measured route those charts were rebuilt
 on nearly every frame, at about 1.3 ms, the largest cut that asks nothing of the picture. The planner's fit,
 with the governor at its floor, puts the route's median where every interval is served near an 80% output
 scale with that cut and near 62% without it. The fit is where to start looking and decides nothing.
@@ -1523,7 +1523,7 @@ milliseconds, whether positive, negative or zero. Retain both arms' timings and 
 from its own selection and closing takes. The 1 December pair (+2.032454 ms across four matched refreshes)
 remains the historical under-load comparison because repository builds and tests overlapped the timing arms.
 [Matched refreshes](../../../.orchestrate/evidence/APPLE-PRESENTATION/WP17/quiet-wp4-01/atmosphere-pair.json) ·
-[WP16 comparison](../ATMOSPHERE/DESIGN.md#chart-and-reflection-cost-on-the-governed-routes-wp16)
+[WP16 comparison](../ATMOSPHERE/DESIGN.md#the-chart-cadence)
 
 **The picture at the chosen scale.** D11.6's four cue windows are captured again, complete, and read as
 [the evidence conventions](#evidence-conventions) say. The frames judged are the ones the closing takes'
@@ -1724,7 +1724,7 @@ Mac rows standing in for iPhone are labelled proxy. iPhone EDR and timing are ow
 The module list accepted seams 1–4 on 10 November and settled seams 5–9 on 14 November, in
 [its rulings](../ARCHITECTURE.md#interfaces).
 
-1. **Temporal acceptance (RENDER-SPEC:403-409, `history.rs`, C07).** Submission-order acceptance on one queue. The
+1. **Temporal acceptance (`history.rs`, C07).** Submission-order acceptance on one queue. The
    presentation-drop contract stays unchanged: TAAU history commits at successful submission of an accepted sample;
    discarded native frames reset the provider before reuse under G3t/C06. Provider reset on failure or generation
    change. `HistoryKey.extent` is
@@ -1733,10 +1733,10 @@ The module list accepted seams 1–4 on 10 November and settled seams 5–9 on 1
      affected history. Such an error takes the device-loss path, which rebuilds the generation and resets every
      history.
    - The contamination is bounded to those frames and accepted explicitly.
-2. **RENDER-SPEC.**
+2. **The render contracts (C06 to C08).**
    - An admitted temporal AA profile, with TAAU at 1.0 as its AA.
    - The EDR headroom transform and its H = 1 identity. EDR nits policy is currently unspecified.
-   - The view-record ABI change: RENDER-SPEC:410 fixes the 160-byte `ViewRecord`; jittered and unjittered matrices,
+   - The view-record ABI change: the earlier specification fixes the 160-byte `ViewRecord`; jittered and unjittered matrices,
      the jitter offset, the mip bias and the subrectangle grow it.
 3. **Forward contributors.**
    - A third forward colour target (`R8Unorm` reactive): `SceneContribution::color_formats` (`contribution.rs:56`), the
@@ -1826,7 +1826,7 @@ Moved from the module plan on 11 November 2026, when the plans took the orchestr
 
 | Area | Owner after approval | Files | Shared call sites |
 |---|---|---|---|
-| Jitter, matrices, motion, subrectangle | G4, with the C07 and RENDER-SPEC owners' review | `synthetic/view.rs`, `synthetic.wgsl`, `synthetic.rs` (`pack_aux`) | G3c visibility (view record), atmosphere |
+| Jitter, matrices, motion, subrectangle | G4, with the C06 and C07 owners' review | `synthetic/view.rs`, `synthetic.wgsl`, `synthetic.rs` (`pack_aux`) | G3c visibility (view record), atmosphere |
 | Sky and star motion at infinity | Atmosphere owner, by G4 request (seam 4) | `atmosphere/sky.wgsl`, star pass | Atmosphere plan |
 | Third forward target and mip bias | G4, with the G5, asset and atmosphere owners' review (seam 3) | `synthetic.rs` forward targets, `contribution.rs:56`, `thrum-asset-gpu/src/draw.rs`, `material.rs`, `atmosphere/gpu.rs` | All forward contributors |
 | History protocol | G4, with the C07 owner's review (seam 1) | `history.rs`, `runtime.rs` | The existing drop contract; G3t WP10–WP11 for native frames |

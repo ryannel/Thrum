@@ -593,6 +593,7 @@ fn run_world<T: WorldTask>(
 ) -> Result<(), WorldLaneFault> {
     let mut applied_controls = 0;
     loop {
+        super::frame_threads::starting();
         let (control, sequence, request) = {
             let mut state = shared.state.lock().map_err(|_| WorldLaneFault::Poisoned)?;
             if state.shutdown {

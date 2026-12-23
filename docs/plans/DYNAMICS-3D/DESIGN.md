@@ -380,7 +380,7 @@ WP6 and WP8 build the settled names below:
   parts inline (matching `Collider2d::polygon`'s eight-point inline array) and refuses an empty or
   `> 8`-part slice with `T0251`, while `thrum-dynamics3d::Body` itself keeps arbitrary part counts for
   WP12 breakables. `Collider3d` is pre-registered in `thrum` like `Collider2d` so a scene without
-  `physics3d::step` never hits `T0301`, and [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)
+  `physics3d::step` never hits `T0301`, and [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-scenes)
   reuses this `Collider3d` for `Space3d` and `Level3d`. Unlike `Body2d`, a `Body3d`'s single
   `Collider3d` may carry `.offset(..)` and `.turned(..)`, mapped to a one-part body shape.
 - **`Body3d` (WP6, `.fast()` active in WP7).** `Body3d::dynamic()`, `::kinematic()` and `::fixed()`,
@@ -413,7 +413,7 @@ WP6 and WP8 build the settled names below:
   distinguishing a `Body3d::fixed()` entity partner (`b: Some(partner)`, used for fixed floors in WP6
   before `Level3d` exists) from `Level3d` fixed-collision piece contacts (`b: None`, translated from
   `ContactPartner::LevelPiece` in `crates/thrum/src/physics3d.rs` and wired end to end with `Level3d`'s
-  `FixedLevel` and stable `LevelPiece` IDs in [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-space-and-a-kinematic-character)).
+  `FixedLevel` and stable `LevelPiece` IDs in [`GAME-SDK` WP16](../GAME-SDK/DESIGN.md#3d-scenes)).
   The rules of [`SIM-2D`'s entry](../SIM-2D/DESIGN.md#through-the-sdk-wp13) carry over: the SDK keeps no
   body state outside the world, a body moves its entity's `Transform3d`, a rule's write to `Transform3d`
   moves the body, a scene that does not name `physics3d::step` does no body work, and in a match taking

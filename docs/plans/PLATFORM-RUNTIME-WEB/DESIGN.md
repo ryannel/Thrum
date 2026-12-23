@@ -278,7 +278,7 @@ the control. Late samples from before saturation cannot count toward recovery.
 Compare work at matched diagnostic output and report capacity. Record delivered samples per
 submission in each run. Exclude savings from lost reports.
 
-**Empty Sun draws.** [ATMOSPHERE WP26](../ATMOSPHERE/DESIGN.md#empty-sun-draws-wp26)
+**Empty Sun draws.** [ATMOSPHERE WP26](../ATMOSPHERE/DESIGN.md#the-suns-cascades-round-the-camera)
 owns reproduction and repair independently of WP2 admission and WP3 governor feedback.
 
 ## Browser GPU feedback without Sun shadows (WP3)

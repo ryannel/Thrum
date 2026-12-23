@@ -16,7 +16,7 @@ stored, not simulated on the GPU while the game runs. Wakes, rings and foam on a
 Where the method tables below differ from that design, the design holds.
 
 Before that date these documents selected the numerical methods: the [sea and cloud port decision](SEA-AND-CLOUD-PORT.md),
-[E1's initial operators](../PLAY-ENVIRONMENT-SPEC.md#e1-analytic-sea-and-shallow-river), and
+E1's initial operators, and
 WATER-DYNAMICS, WATER-APPEARANCE and
 WATER-OPTICS.
 

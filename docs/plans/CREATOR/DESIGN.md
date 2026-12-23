@@ -364,7 +364,7 @@ An app that never replaces its declarations, which is every app before `GAME-SDK
 the count stays where it started and the panel never builds its controls again.
 
 **Proof.** `GAME-SDK` WP30 carries it, in the "a setting's control changed" case of
-[its work-package list](../GAME-SDK/DESIGN.md#the-work-packages).
+its work-package list.
 
 ## A burst of material edits draws the newest hook regardless of compiler scheduling (WP5)
 

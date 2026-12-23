@@ -10,7 +10,7 @@ join ticket this module hands out.
 
 The first game built on Thrum from outside the repository, the swarm-survival game, sent back nine requirements
 on 2 December 2026, in its `ENGINE-FEEDBACK.md` at its commit `78d7bf6`, which
-[the SDK's design](../GAME-SDK/DESIGN.md#what-the-first-outside-game-asked-for) carries whole. This module
+the SDK's design carries whole. This module
 answers the sixth, with the part of the fourth that needs a service:
 
 R6 calls for a packaged headless host, a lobby that gives friends an invite code, a host started near the
@@ -57,13 +57,13 @@ re-addressed ticket, the limits, and the recipe with the operator's package, wit
 **Not built.** Matching strangers by skill or by region: a code names one match and that is all. Accounts,
 friends lists, presence and chat. A relay for players who cannot reach a host directly: a host has a public
 address. Host migration: a match still ends with its host
-([the SDK's entry](../GAME-SDK/DESIGN.md#smaller-entries)). Anti-cheat. Persistence of a game across host exits. The single-machine launcher keeps nothing
+(the SDK's entry). Anti-cheat. Persistence of a game across host exits. The single-machine launcher keeps nothing
 on disk and its matches end with the service. A saved run carried from one hosted match to a later one: a host the
 service starts [begins with no save and leaves none](#2-the-launch-contract), and friends who continue a
-run host it by hand, as [the SDK's lobby](../GAME-SDK/DESIGN.md#11-multiplayer-an-opt-in-over-input-only-networking)
+run host it by hand, as [the SDK's lobby](../GAME-SDK/DESIGN.md#hosted-play-and-invite-codes)
 already lets them. A choice of seats for one match: a game's seats are its own line, built
 into its host. Voice. A dashboard. Typing a code into the game, which waits for
-the interface's text field ([the SDK's entry](../GAME-SDK/DESIGN.md#text-fields-lists-and-more-controls)).
+the interface's text field (the SDK's entry).
 
 **Limits carried from the vision and scope document.** Spending, publishing and deploying are the owner's
 (the settings' `Human decides`). Local work needs no Google Cloud account, credentials or resources.

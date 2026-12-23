@@ -39,7 +39,7 @@ the existing registry, portable recipe, governor and T2 captures.
 ## Local input and sound (WP2 and WP3)
 
 On 20 December 2026 the swarm demo game asked for several players on one machine and one shared screen
-(its entry E13). `GAME-SDK` plans that as [a trial and a build](../GAME-SDK/DESIGN.md#several-players-on-one-machine-wp112-and-wp113),
+(its entry E13). `GAME-SDK` plans that as a trial and a build,
 which do not wait for the showcase. It is the same binding of a device to a player that WP2 describes below.
 WP2's items are unchanged; the planner who gives `GAME-SDK` WP113 its items settles which of the two builds
 the binding, so there is one.

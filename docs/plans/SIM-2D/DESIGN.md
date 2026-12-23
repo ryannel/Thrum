@@ -618,10 +618,10 @@ this change cannot join one match.
 ## Rigid bodies in 2D (WP10 to WP13)
 
 20 December 2026. **In the first release, by the owner's decision.** The owner's scope had kept rigid bodies
-out of the first release ([`GAME-SDK`'s O4 and O8](../GAME-SDK/DESIGN.md#physics-animation-and-audio): "2D
+out of the first release (`GAME-SDK`'s O4 and O8: "2D
 and 3D queries in, rigid bodies out"), so this section was planned and parked. On 20 December 2026, asked in
 chat whether to bring 2D rigid bodies into scope now, the owner answered: "Yes, build them". That lifts the
-scope for 2D, and is [`GAME-SDK`'s O14](../GAME-SDK/DESIGN.md#decisions). WP10 to WP12 are built, and
+scope for 2D, and is `GAME-SDK`'s O14. WP10 to WP12 are built, and
 [WP13, with the calls WP10's trial settled](#through-the-sdk-wp13), is in the build queue.
 The answer was about 2D. Later that day the owner brought rigid bodies in 3D in too
 ([decision 11](../VISION.md#decisions)): they are [`DYNAMICS-3D`'s](../DYNAMICS-3D/DESIGN.md), which follows
@@ -726,7 +726,7 @@ of the SDK is unchanged: a game that wants its character among bodies gives it a
 [one of two ways](#through-the-sdk-wp13).
 
 **The names a game writes** are `GAME-SDK`'s, in
-[its entry for rigid bodies](../GAME-SDK/DESIGN.md#rigid-bodies-in-2d). WP10 tried the calls proposed on
+[its entry for rigid bodies](../../sdk/bodies.md). WP10 tried the calls proposed on
 27 November in two small games, and the entry holds what that trial settled.
 
 ### Range and proof
@@ -756,7 +756,7 @@ three targets.
 
 WP13 gives the step, the bodies and the contacts their names in `GAME-SDK`'s crate, under
 [seam ruling 5](../ARCHITECTURE.md#the-second-batch-from-all-three-games). The names are in
-[`GAME-SDK`'s entry](../GAME-SDK/DESIGN.md#rigid-bodies-in-2d): `Body2d`, `Collider2d::polygon`,
+[`GAME-SDK`'s entry](../../sdk/bodies.md): `Body2d`, `Collider2d::polygon`,
 `Physics2d` with `scene.physics2d(..)`, `Contact2d` with its `ContactKind`, and `physics::step`. A spelling
 is the builder's to change, in a line of the log and of that entry. What each must do is here.
 
@@ -804,7 +804,7 @@ is the builder's to change, in a line of the log and of that entry. What each mu
   - *A dynamic body, usually upright, that its control function steers by a call on its `Body2d`.* It is
     pushed and pushes with its weight. That function reads what cannot be run ahead, so with multiplayer on
     the game refuses to start until its control line says `.unpredicted()`, by
-    [`GAME-SDK`'s startup refusal](../GAME-SDK/DESIGN.md#5-players-actions-and-control), and the character
+    [`GAME-SDK`'s startup refusal](../GAME-SDK/DESIGN.md#matches-and-prediction), and the character
     answers at the confirmed tick, a round trip late. Alone, nothing is asked.
   - *A kinematic body moved by the SDK's kinematic move against the level.* Its control function writes its
     `Transform2d` and takes no `Body2d`, so it runs ahead as it does today

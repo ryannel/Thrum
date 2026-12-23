@@ -18,7 +18,7 @@ use std::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
-mod scoped_workers;
+pub(super) mod scoped_workers;
 
 static NEXT_RUNTIME: AtomicU64 = AtomicU64::new(1);
 

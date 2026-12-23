@@ -163,6 +163,6 @@ fn a_compiler_cache_runs_rustc_and_never_the_stand_in_c_compiler() {
         .output()
         .unwrap();
     assert_eq!(output.stdout, b"rustc --crate-name two words\n");
-    assert!(wrapper_environment(&dir, None).is_empty());
-    assert!(wrapper_environment(&dir, Some(OsString::new())).is_empty());
+    assert_eq!(wrapper_environment(&dir, None), []);
+    assert_eq!(wrapper_environment(&dir, Some(OsString::new())), []);
 }

@@ -1,6 +1,6 @@
 # M2 clustered forward lighting
 
-4 November 2026. **Provisional selection for the running V1 diagnostic**, under [C06–C08](../CONTRACTS.md) and the [render specification](../RENDER-SPEC.md). This record commissions a real local-light interaction in the existing 10k-instance renderer; it does not claim a general camera, dynamic light registry, shadow or cooked-product implementation.
+4 November 2026. **Provisional selection for the running V1 diagnostic**, under [C06–C08](../CONTRACTS.md) and the render specification of that date. This record commissions a real local-light interaction in the existing 10k-instance renderer; it does not claim a general camera, dynamic light registry, shadow or cooked-product implementation.
 
 ## Workload and ownership
 
