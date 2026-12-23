@@ -1,4 +1,4 @@
-//! Mechanism 5's long paths. Each tile records which of its polygons its
+//! Long paths. Each tile records which of its polygons its
 //! inner edges join into components. Those components and the portals that
 //! cross tile edges between them are a coarse graph of the whole built mesh.
 //!

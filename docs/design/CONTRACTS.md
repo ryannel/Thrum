@@ -142,18 +142,20 @@ One tick, in the order it happens:
   their hash. `HEAD` is 64 bytes, names a manifest and is replaced atomically. A reader sees the old set or the new one,
   never a mix, and needs no lock.
 - **One cooker writes; games only read.** `thrum-cook/src/cas.rs` takes a lock file. A shipped game does not link
-  `thrum-cook`.
+  `thrum-cook`: `python3 scripts/g5_shipping_links.py` builds one and looks.
 - **A cook key names everything that shaped the output** (`thrum-cook/src/cooker/identity.rs`): library versions, the
   container format, the recipe version, the settings and every input's path and hash. Change what a cook writes and its
   recipe version must change, or old output is served as new. That version is the digest of the recipe's golden outputs.
 - **The container** (`thrum-asset/src/container.rs`) is little-endian with sections on 64-byte boundaries. An unknown
   format is refused, never guessed at. Images and volumes are KTX2. Vertex numbers and index order belong to the
-  product, so a baked map or a row that refers to them carries the product's hash.
+  product, so a baked map or a row that refers to them carries the product's hash. A new fact about a product is a new
+  section and a new recipe version. Don't put a version or spare fields inside a record: the format, the section sizes and
+  the cook key already version it, and the GPU reads some records as they are.
 - **Live replacement is all or nothing.** `thrum-asset-gpu` owns every upload. A whole publication switches at once,
   after its copies are submitted. If one product is malformed the publication is refused and the last good set stays on
   screen. A borrowed product carries a device generation and a serial; a consumer rebuilds its bindings when either
-  changes ([leases](../COOKED-LEASES.md)). Code that reads a product on the CPU for rules pins its `portable_hash` and
-  never follows `HEAD`, or a live edit would change a running world.
+  changes ([leases](../plans/CONTENT-LOOP/DESIGN.md#a-borrowed-texture-is-a-lease)). Code that reads a product on the
+  CPU for rules pins its `portable_hash` and never follows `HEAD`, or a live edit would change a running world.
 - **A browser trusts nothing it downloads.** It checks every file against its hash (`thrum-asset/src/remote.rs`).
 - **Baked light is made on request and states what it covers** (`thrum-lightbake/src/coverage.rs`). Dynamic is the
   default, an unknown dependency counts as dynamic, and highlights and reflections are never baked.
@@ -172,6 +174,9 @@ One tick, in the order it happens:
   skipped frame.
 - **Two frames are in flight** (`IN_FLIGHT`, `runtime.rs`). A resource is released only when the GPU has finished with
   it. Nothing in a live frame waits for a readback: answers come a tick or more later, or not at all.
+- **GPU times are resolved in a later submission,** once the frame's own has finished (`resolve_if_ready`, `timing.rs`).
+  Resolving in the frame's submission saves one, and gave stale or zero end times on Metal while the picture stayed right
+  (M3 Max, November 2026).
 - **A lost device is replaced, not repaired.** Each device has a generation (`capabilities/device.rs`). The shell opens
   a new one, uploads again from the same store and installs a complete replacement, while the world, the controls and
   the chosen content carry on (`runtime/device.rs`).
@@ -250,8 +255,9 @@ One tick, in the order it happens:
 ## C09 Environmental fields and physical exchange — E1 with P3
 
 - **Water is shared by its causes, not its samples.** The world holds what makes the water move: the map, the forcing
-  and the events. Each machine works out its own surface. Sending heights or saving GPU textures lost on size ([the
-  water decision](decisions/E1-GPU-WATER.md)).
+  and the events. Each machine works out its own surface ([how](../plans/WATERS/DESIGN.md)). Sending heights or saving GPU
+  textures lost on size. Two devices' water agrees to the eye and not to the bit, so nothing a match's digest covers may
+  depend on a GPU water answer.
 - **One map says what water is where** (`thrum-water-model/src/map.rs`): body, level, current, bed and shore. Drawing,
   floating and foam read the same map. Its coordinates are metres in x and z. A river is solved once, before play, into
   a chart the map reads (`thrum-river-model`).
@@ -339,6 +345,9 @@ One tick, in the order it happens:
   go neutral, and no action is invented. Ordered commands arrive exactly once and in order. The sender learns whether
   each one was committed, refused, not committed or, after a broken link, `Uncertain`. An uncertain command is never
   sent again automatically.
+- **An axis crosses as a 16-bit number:** the axis × 32,767, halves rounded away from zero (`quantize`,
+  `thrum-network/src/input_batch.rs`). The value it decodes to is the input. Whoever steps ahead of the host uses that value
+  and never the raw stick, or every tick disagrees.
 - **A slow player is dropped, not waited for.** Each peer has bounded queues and history. One that stays too far behind
   is closed as `UnableToKeepUp`. If the host's own step fails, the match ends.
 - **Prediction covers one controller** (`session/prediction.rs`). The game supplies a snapshot of everything that

@@ -647,6 +647,7 @@ impl TestGame {
     /// use thrum::prelude::*;
     /// #[derive(Resource)] struct Setup(u32);
     /// fn edit(game: &mut TestGame) -> Result { game.set_setup(Setup(3)) }
+    /// # fn main() {}
     /// ```
     pub fn set_setup(&mut self, setup: impl crate::Resource) -> Result {
         let player = self.my_player()?;

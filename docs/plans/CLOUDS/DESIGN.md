@@ -80,8 +80,13 @@ and the datum are world factors and stay put (`model/tests/ground_place.rs`).
 Drift is evaluated at the display's phase and evolution at the committed tick. At 60× time-lapse in a 40 m/s wind, drift
 taken at the tick stands still for one 120 Hz frame and jumps about 37 pixels the next. `State::display_travel`
 interpolates within a tick and predicts beyond it with the step's own arithmetic, for at most 50 ms. A cut shows the
-committed travel. The forest profile (`model/src/forest.rs`) carries clouds in *world* seconds, so a fast day does not
-blow the sky away.
+committed travel.
+
+**`ForestDay` holds the weather and the hour as one record** (`model/src/forest.rs`). The world steps it once a tick with that
+tick's edits, and the sky, the mist, the rain and the animals of the proving ground read the result. A second copy behind a
+menu or an effect would drift from it. Its fast days speed up the Sun and the clouds' growth, but clouds still travel in
+*world* seconds, so the sky does not blow away and plants and water feel the same wind. A jump of the hour raises
+`cut_epoch`, which tells a reader to drop its history. A held hour stops the Sun and nothing else.
 
 ### Two forms of heaped cloud
 

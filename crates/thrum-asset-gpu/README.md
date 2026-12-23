@@ -23,4 +23,7 @@ that publication. Without a requested detail normal, the normal slot keeps its d
 placement order once the publication is submitted. Slope-weighted charts use world axes
 so neighbouring placements with the same binding share phase. Relief changes lighting,
 not depth, motion or geometric shadow bias. See the
-[cooked draw](../../docs/plans/COOKED-DRAW/DESIGN.md#wp2-shading-normals-on-cooked-rock).
+[cooked draw](../../docs/plans/COOKED-DRAW/DESIGN.md#close-rock-gets-its-detail-in-world-metres).
+
+To record cooked entity meshes changing shape in motion, build the proving ground in release mode and run
+`python3 scripts/capture_mesh_rows.py --output tmp/mesh-rows` under the GPU lock.

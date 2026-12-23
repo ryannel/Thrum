@@ -10,7 +10,8 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 |---|---|---|
 | The public Game SDK: scenes, rules, input, levels, looks, sound, saves, online play | `thrum`, `thrum-derive` | [GAME-SDK](GAME-SDK/DESIGN.md), [the book](../sdk/README.md) |
 | The `thrum` tool: new, run, check, shot, takes, export, `thrum mcp`, the review page | `tools/thrum-cli` | [GAME-SDK](GAME-SDK/DESIGN.md), [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
-| Windows, browser pages and the iPhone shell, and the kit the engine's own scenes use | `thrum-app`, `thrum-controls` | [HOST](HOST/DESIGN.md), [CREATOR](CREATOR/DESIGN.md) |
+| Opening a device, hosting a game, and the sky kit, controls and profiler the engine's own scenes use | `thrum-app`, `thrum-controls` | [HOST](HOST/DESIGN.md) |
+| The Mac window, the browser page and the iPhone shell | `thrum-app`, `crates/thrum-app/web` | [PLATFORM-RUNTIME-MAC](PLATFORM-RUNTIME-MAC/DESIGN.md), [-WEB](PLATFORM-RUNTIME-WEB/DESIGN.md), [-IOS](PLATFORM-RUNTIME-IOS/DESIGN.md) |
 | Interface and text | `thrum-ui` | [GAME-UI](GAME-UI/DESIGN.md) |
 | Sound and music | `thrum-audio`, `thrum-audio-format` | [AUDIO](AUDIO/DESIGN.md) |
 
@@ -18,14 +19,14 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 
 | Job | Crates | Design |
 |---|---|---|
-| Entities, ticks, publication, digests and numbers that agree on every device | `thrum-core`, `thrum-build-id` | [CONTRACTS](../design/CONTRACTS.md) |
+| Entities, ticks, publication, digests and numbers that agree on every device | `thrum-core`, `thrum-build-id` | [CONTRACTS](../design/CONTRACTS.md), [world storage](../design/decisions/WORLD-STORAGE.md) |
 | 2D collision and bodies | `thrum-sim2d` | [SIM-2D](SIM-2D/DESIGN.md) |
 | 3D collision, queries and the walking move | `thrum-sim3d` | [SIM-3D](SIM-3D/DESIGN.md) |
 | 3D rigid bodies | `thrum-dynamics3d` | [DYNAMICS-3D](DYNAMICS-3D/DESIGN.md) |
 | Ropes, cloth and soft bodies | `thrum-deformables` | [DEFORMABLES](DEFORMABLES/DESIGN.md) |
-| Finding a way | `thrum-nav`, `thrum-nav-overlay` | [NAVIGATION](NAVIGATION/DESIGN.md) |
+| Finding a way | `thrum-nav`, `thrum-nav-overlay`, `thrum-nav-fixtures` | [NAVIGATION](NAVIGATION/DESIGN.md) |
 | Characters that notice, choose and act | `thrum-npc` | [NPC](NPC/DESIGN.md) |
-| Poses, gaits and planted feet | `thrum-animation` | [ANIMATION](ANIMATION/DESIGN.md) |
+| Poses, gaits and planted feet, and drawing animated bodies | `thrum-animation`, `thrum-asset-gpu` | [ANIMATION](ANIMATION/DESIGN.md) |
 | Sessions, prediction, sockets and invite codes | `thrum-network`, `thrum-transport`, `thrum-matches` | [SESSION](SESSION/DESIGN.md), [TRANSPORT](TRANSPORT/DESIGN.md), [MATCH-HOSTING](MATCH-HOSTING/DESIGN.md) |
 
 ## The picture
@@ -58,181 +59,77 @@ owns the rules shared between crates, and `.config/architecture.toml` says which
 | Job | Crates | Design |
 |---|---|---|
 | Takes, markers and comparison | `thrum-review` | [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) |
-| Thousands of headless runs | `thrum-playtest` | [PLAYTEST](PLAYTEST/DESIGN.md) |
-| Pictures and motion with nobody at the screen | `thrum-render`, `thrum-app` | [T2-CAPTURE](T2-CAPTURE/DESIGN.md), [how to capture](../CAPTURE.md) |
-| Costs and paired timing | `thrum-bench`, `scripts/paired_timing.py` | [BENCHMARKS](BENCHMARKS/DESIGN.md) |
-| The test kit and the checks | `thrum-test-support`, `tools/xtask`, `scripts/` | [TEST-SUPPORT](TEST-SUPPORT/DESIGN.md), [GATE-TIME](GATE-TIME/DESIGN.md) |
+| Thousands of headless runs | `thrum-playtest` | [headless trials](PLAY-REVIEW/DESIGN.md#headless-trials) |
+| Pictures and motion with nobody at the screen | `thrum-render`, `thrum-app` | [CAPTURE](../CAPTURE.md) |
+| Costs and paired timing | `thrum-bench`, `scripts/paired_timing.py` | [PAIRED-TIMING](../PAIRED-TIMING.md) |
+| Writing a test, and running the checks | `thrum-test-support`, `thrum-fixtures`, `tools/xtask` | [CONTRIBUTING](../../CONTRIBUTING.md), [GATE-TIME](GATE-TIME/DESIGN.md) |
+| Rules on how the repository is laid out | `scripts/repo_check.py` | [the repository rules](GATE-TIME/DESIGN.md#the-guard-rules) |
+| Reference pictures that must stay the same to the byte | `scripts/exact_baselines.py` | [exact images](GATE-TIME/DESIGN.md#exact-images) |
+| Whole scenes that test everything at once | `examples/v1-game`, `examples/v1-game-ios` | [SHOWCASE](SHOWCASE/DESIGN.md) |
 
 ## Examples
 
-`examples/starter` is the first 3D scene, and `examples/skylark` a whole 2D game on the public SDK. `examples/v1-game`,
-`examples/water` and `examples/lighting` are the renderer's proving grounds, with frozen reference pictures. The folders
-ending in `-run` drive a simulation headlessly for the checks on each target.
+`examples/starter` is the first 3D scene written on the engine crates, and `examples/skylark` a whole 2D game on the public
+SDK. `examples/v1-game`, `examples/water` and `examples/lighting` are where the renderer is tested on whole pictures. The
+folders ending in `-run` drive a simulation without a window, for the checks on each target.
 
-A folder under `docs/plans/` that isn't in these tables belongs to work that is finished or closed. Its design still explains
-why the code is as it is.
+**`examples/v1-game` is not the V1 game.** It is test content that is kept from changing, so that a changed picture means a
+changed engine. The game lives in the games repository, and no engine crate or example holds a type of it.
+`python3 scripts/game_gate.py v1-game` builds a copy of the game against this checkout and leaves both trees as they were
+([where it looks for the game](GATE-TIME/DESIGN.md#games-outside-the-repository)).
 
-## Rulings between modules
+## Where two modules meet
 
-Each kind of state has one owner. These rulings still bind; older ones are in Git history.
+[CONTRACTS](../design/CONTRACTS.md) owns the rules that crates share and says who owns each kind of state. These are the
+places where the renderer's own modules share one file or one frame, and which of them decides.
 
-### Seam rulings for track 14
-
-Lighting and camera ([LIGHTING-AND-CAMERA.md](../design/decisions/LIGHTING-AND-CAMERA.md)):
-- **Screen-space bounce (`LIGHTING` WP1):** shares `ATMOSPHERE`'s occlusion gather (`synthetic/screen_occlusion`);
-  `ATMOSPHERE` keeps occlusion value unchanged, `LIGHTING` owns bounce output, history, and light-step read.
-- **Ray hit radiance & ray providers (`LIGHTING` WP2, `RAY-TRACING` WP11):** `raytrace/hit_radiance.wgsl` queries
-  composed indirect light (probe volume when present, sky diffuse otherwise). Compute passes submit ray batches through
-  `RAY-TRACING` (hardware ray queries when enabled, compute tracer elsewhere); per-pixel ray effects never fall back to
-  the compute tracer.
-- **Translucent cooked surfaces (`LIGHTING` WP3):** transmission amount/colour travel through `thrum-asset-gpu`
-  placement/material records (`COOKED-DRAW` keeps ownership; existing hooks stay byte-identical).
-- **Camera chain (`POST-PROCESS`):** sits between reconstruction and display pass reading scene-linear colour, depth,
-  and motion without modifying frame contracts or history; WP4 adds the scene-luminance exposure meter.
-
-### Seam rulings for track 15
-
-Creative development, 3D physics, and optional non-blocking light baking
-(NEXT-GOAL-CREATIVE-DEVELOPMENT.md). Each state kind keeps one owner:
-
-| State | Owner | Consumers |
-|---|---|---|
-| Dynamic body poses, velocities, contacts, joints, sleep | `DYNAMICS-3D` | `ANIMATION`, `SIM-3D` collider index, rules |
-| Character kinematic pose | `SIM-3D` | `DYNAMICS-3D` (requested motion in same step), `ANIMATION` |
-| Skeleton pose & ragdoll handoff | `ANIMATION` (hands pose/velocities to `DYNAMICS-3D` at tick boundary) | Renderer, `DEFORMABLES`, `GAME-SDK` |
-| Contact & break events | `DYNAMICS-3D` | Rules, `GAME-SDK-3D`, `PLAYTEST` |
-| Rope, cloth, and soft-body particles | `DEFORMABLES` | `DYNAMICS-3D` (applied once pre-step) |
-| Recorded frame identity & drawn publication | `T2-CAPTURE`, `CONTENT-LOOP` WP6 | `PLAY-REVIEW` takes and markers |
-| Recordings, saves, input traces | `GAME-SDK` | `PLAY-REVIEW` (points at them; no second format) |
-| Retained experiments / headless trial results | `PLAY-REVIEW` / `PLAYTEST` | `BENCHMARKS`, `LIGHTING`, agents |
-| Asset versions & bake products | `CONTENT-LOOP` / `LIGHT-BAKING` (`LIGHTING` admits per frame) | Streaming, breakables, takes, live lighting |
-
-`DYNAMICS-3D` extends `thrum-sim3d` additively without altering existing vectors or query order. Capability modules add
-their own public SDK surface and `docs/sdk/` chapters through `GAME-SDK`'s agreed extension points. External creation
-repos (`thrum-characters`, `thrum-environments`, `thrum-assets`) remain outside active delivery.
-
-### Rulings on defaults and pictures
-
-- **Exact scenes keep their old settings.** A change to what a new scene gets by default never moves a
-  [registered exact scene](#exact-baselines): that scene names its setting.
-- **Sun shadow passes.** `ATMOSPHERE` owns the cascades. `COOKED-DRAW` supplies the casters of each pass and marks a skipped
-  layer as not drawn, never as empty.
-- **The display curve.** `POST-PROCESS` owns the curve, `APPLE-TILE` the display pass and `APPLE-PRESENTATION` the headroom.
+| Meeting place | Who decides what |
+|---|---|
+| Sun shadow maps | [ATMOSPHERE](ATMOSPHERE/DESIGN.md) owns the maps and how they are read. Models, plants and scene objects supply what casts into them |
+| Contact shade and bounced light | One pass gathers both from the screen. ATMOSPHERE owns the shade and [LIGHTING](LIGHTING/DESIGN.md) the bounce. A traced version of the shade is [RAY-TRACING](RAY-TRACING/DESIGN.md)'s |
+| Rays for the light probes | RAY-TRACING traces them in one batch with hardware ray queries, and LIGHTING uses the answers. **There is no other tracer.** Chrome and the portable recipe get the screen's bounced light and no probes |
+| The last pass to the screen | [POST-PROCESS](POST-PROCESS/DESIGN.md) owns the curve, [APPLE-TILE](APPLE-TILE/DESIGN.md) the pass and [APPLE-PRESENTATION](APPLE-PRESENTATION/DESIGN.md) the brightness the display has to spare |
+| Waves | [SEA](SEA/DESIGN.md) makes one field and does not know where water is. [WATERS](WATERS/DESIGN.md) scales, draws and floats things on it |
+| A recorded turn of play | The SDK owns saves and recordings. [PLAY-REVIEW](PLAY-REVIEW/DESIGN.md) stores and points at them and has no format of its own |
 
 ## Exact baselines
 
-`./dev slow exact-images` draws and compares the exact images; `./dev check` runs `scripts/exact_baselines.py guard`
-against [.config/exact-baselines.json](../../.config/exact-baselines.json). See
-[CONTRIBUTING.md](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) for refresh rules. Active
-pinned rulings:
+Some scenes have reference pictures that a new drawing must equal byte for byte. `./dev slow exact-images` draws and compares
+them. `./dev check` only checks that nobody changed a reference, or the way it is compared, without saying why
+([how](GATE-TIME/DESIGN.md#exact-images), [how to refresh one](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard)).
+Two rules decide when a reference may change:
 
-<a id="ruling-on-the-filtered-sun-shadow"></a>
+- **A new default never moves one.** A reference scene names every setting it depends on. If a change to the standard look
+  moves one, give the scene the missing setting and leave its reference alone.
+- **A reference changes for a named reason.** A repair that is meant to change the picture may refresh it, after somebody has
+  looked at what moved. "The rounding differs" is a reason only when the change that caused it was meant, and is small enough
+  that nobody could see it. Otherwise the change is the fault.
 
-- **Filtered Sun shadow (`APPLE-TILE` WP21, 23 Dec 2026):** `exact-images` failed on `bbd50d17b` after Sun shadow
-  filter edits (`914071927`). Only reductions of proven direct-Sun leakage on fully occluded receivers may refresh
-  references (sunlit/unoccluded regions stay byte-identical; rounding alone authorises no change). Held exclusively for
-  the visual-battery Codex session outside the 40 release places; repair, references, and registry merge together.
+## Thought through and not built
 
-<a id="ruling-on-the-shared-receiver-light"></a>
+The held model is [next on the roadmap](ROADMAP.md#next). The others are not planned. Each has been worked out far enough that
+the next person should start here. The full designs are in Git: `git log --diff-filter=D -- docs/plans/PARTICLES`, and the same for `SPLIT-SCREEN`,
+`GAME-SDK-3D` and `ENVIRONMENT`.
 
-- **Shared receiver light (`APPLE-TILE`, 20 Dec 2026):** commit `33d0b7320` unified opaque shading into `opaque_radiance`
-  (minor Metal rounding differences on 43 approach-checkpoint pixels and dune-crest grazing angles). Authorised as a
-  planned refresh rather than a revert.
+**Particles in 3D.** Today water draws its own spray, and the SDK has particles for 2D scenes only. The design has no simulation
+to step. A particle's place is worked out from its birth and its age when it is drawn, as 2D particles already do. So a pause, a
+hitch, a capture and a replay need no special case, and only births are kept. Its colour comes from the light where it is. A
+lower quality draws fewer of the same births and never moves one. What this gives up is a particle that bounces. A simulated
+pool would add two copies, a blend and a rule for catching up, for something no game has asked for.
 
-<!-- Preserved historical anchors (full pre-cleanup history lives in Git) -->
-<a id="a-fixed-capture-that-stalls"></a>
-<a id="a-frame-that-varies-under-load"></a>
-<a id="build-order-after-the-v1-exit"></a>
-<a id="faunas-boundary-revised"></a>
-<a id="free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact"></a>
-<a id="ground-contact-for-shared-instances"></a>
-<a id="held-open-for-after-v1"></a>
-<a id="held-open-for-after-v1-cluster-level-of-detail-dynamic-gi-and-virtual-shadow-maps"></a>
-<a id="interfaces"></a>
-<a id="interfaces-track-11"></a>
-<a id="interfaces-track-3"></a>
-<a id="interfaces-track-5"></a>
-<a id="interfaces-track-7"></a>
-<a id="later-track-11"></a>
-<a id="left-for-a-later-planner-track-14"></a>
-<a id="left-for-a-later-planner-track-15"></a>
-<a id="mechanisms-settled-here"></a>
-<a id="module-planning-input-track-7"></a>
-<a id="not-planned-in-track-6"></a>
-<a id="observations-for-the-parked-sdk-packages"></a>
-<a id="off-the-v1-path-track-7"></a>
-<a id="proofs-run-once-on-main"></a>
-<a id="river-bend-priority"></a>
-<a id="rulings-for-the-first-release"></a>
-<a id="the-first-release"></a>
-<a id="owner-decisions"></a>
-<a id="active-seam-rulings"></a>
-<a id="rivers-and-puddles"></a>
-<a id="row-base-colour"></a>
-<a id="ruling-on-a-capture-that-drops-frames"></a>
-<a id="ruling-on-atmosphere-m9"></a>
-<a id="ruling-on-atmosphere-wp13"></a>
-<a id="ruling-on-atmosphere-wp14"></a>
-<a id="ruling-on-atmosphere-wp15"></a>
-<a id="ruling-on-culling-m3"></a>
-<a id="ruling-on-culling-wp6"></a>
-<a id="ruling-on-exact-images-and-realtime-motion"></a>
-<a id="ruling-on-native-mip-bias"></a>
-<a id="ruling-on-relocated-references"></a>
-<a id="ruling-on-the-chrome-day-sun-filter"></a>
-<a id="ruling-on-the-exit-light"></a>
-<a id="ruling-on-the-exit-sun"></a>
-<a id="ruling-on-the-valley-fix"></a>
-<a id="ruling-on-the-wasm-a-chrome-capture-runs"></a>
-<a id="ruling-on-the-wp8-retake"></a>
-<a id="scene-views"></a>
-<a id="seam-ruling-for-atmosphere-wp12"></a>
-<a id="seam-ruling-for-atmosphere-wp13"></a>
-<a id="seam-ruling-for-atmosphere-wp14"></a>
-<a id="seam-ruling-for-effect-graph-m4"></a>
-<a id="seam-ruling-for-effect-graph-wp6"></a>
-<a id="seam-rulings-for-clouds"></a>
-<a id="seam-rulings-for-game-sdk"></a>
-<a id="seam-rulings-for-game-ui"></a>
-<a id="seam-rulings-for-puddles"></a>
-<a id="seam-rulings-for-render-2d"></a>
-<a id="seam-rulings-for-rivers"></a>
-<a id="seam-rulings-for-scene-views"></a>
-<a id="seam-rulings-for-sea"></a>
-<a id="seam-rulings-for-session"></a>
-<a id="seam-rulings-for-track-10"></a>
-<a id="seam-rulings-for-track-11"></a>
-<a id="seam-rulings-for-track-4"></a>
-<a id="seam-rulings-for-track-5"></a>
-<a id="seam-rulings-for-track-6"></a>
-<a id="seam-rulings-for-track-8"></a>
-<a id="seam-rulings-for-waters"></a>
-<a id="session"></a>
-<a id="sim-2d"></a>
-<a id="the-atmosphere-as-a-whole"></a>
-<a id="the-forest-valley-showcase"></a>
-<a id="the-fourth-batch-from-river-gun"></a>
-<a id="the-owners-request"></a>
-<a id="the-second-batch-from-all-three-games"></a>
-<a id="the-second-dogfood-round"></a>
-<a id="the-third-dogfood-round"></a>
-<a id="track-10-game-ai"></a>
-<a id="track-11-water-to-the-bar-of-grand-theft-auto-vi"></a>
-<a id="track-12-the-code-review-of-12-december"></a>
-<a id="track-13-what-the-story-led-2d-game-asked-for"></a>
-<a id="track-14-lighting-and-the-camera-as-one-design"></a>
-<a id="track-15-creative-development-and-first-class-3d-physics"></a>
-<a id="track-4-the-code-review-and-the-games-separation"></a>
-<a id="track-5-ray-tracing-and-mesh-shaders-on-the-mac"></a>
-<a id="track-6-the-cleanup-of-20-november"></a>
-<a id="track-7-the-game-sdk"></a>
-<a id="track-8-what-the-first-outside-game-asked-for"></a>
-<a id="track-9-the-engine-for-the-racer"></a>
-<a id="transport"></a>
-<a id="v1-frame-cost"></a>
-<a id="walking-scale-terrain-materials"></a>
-<a id="water-as-one-system"></a>
-<a id="where-each-candidate-goes-track-15"></a>
-<a id="where-sea-and-clouds-are-finished"></a>
-<a id="where-the-ports-readiness-conditions-are-met"></a>
-<a id="who-judges-frame-cadence"></a>
+**Split screen.** The world still steps once, and both cameras sample the same pair of ticks. Each camera then needs a full view of
+its own: culling, shadows near the camera, air, exposure and history. The mirror views that exist cannot serve, because they
+have no history and must stand on the main camera's vertical line. Two half-size views cost more than one full view with the
+same pixels. Give each player's device to one seat, and choose one camera as the listener.
+
+**Something held in the hands.** `Camera3d` has roll, field of view and near plane. What is missing is a model marked as held. It
+should be an ordinary model in the same scene, light and shadow, drawn with its own field of view and its depth pulled toward the
+eye, so a wall cannot cut it. A second camera for it would need its own light, shadow and motion. The engine must also say where a
+point on it is in the world, so that a shot leaves from the muzzle the player sees.
+
+**Cheaper Sun shadows.** Reading the shadow maps was the dearest part of drawing opaque surfaces: 2.2 ms in the valley scene
+and about 4 ms in the exit scene, drawn at 1158 × 749 on an M3 Max in November 2026. Commit `474f1d82a` skips many of those
+reads with a small map of the farthest depths. It was never merged and no branch holds it. Its reported gain, 8.77 to 7.08 ms,
+came from runs that did not take turns, and in that work the order of the runs moved the result more than most changes did. So
+time it with [paired runs](../PAIRED-TIMING.md) first. Keep it to Metal: it adds a texture to the forward shader, and Chrome's
+fullest scenes already use all 16. Keeping the horizon's shadow map from one frame to the next was tried too, and dropped.

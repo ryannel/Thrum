@@ -27,9 +27,9 @@ LINK = re.compile(r"!?\[[^\]\n]+\]\(([^\s)]+)\)")
 BLOCK = re.compile(r"^```(\w*)\n(.*?)^```", re.M | re.S)
 INLINE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
 ENTRY = "Making your own game? Start with [Make a game with Thrum]"
-# The engine's own guides beneath the SDK (seam ruling 15) and the match service's operator guide.
-ENGINE_GUIDES = ("SPRITE-SHEETS.md", "SPRITE-SCENES.md", "GAME-INTERFACE.md", "SOUND.md", "SIM3D.md",
-                 "SESSION.md", "SIM2D-RULES.md", "TRANSPORT.md", "MATCH-HOSTING.md")
+# The engine's own guides beneath the SDK and the match service's operator guide.
+ENGINE_GUIDES = ("SPRITE-SHEETS.md", "SPRITE-SCENES.md", "GAME-INTERFACE.md", "SOUND.md", "SESSION.md",
+                 "SIM2D-RULES.md", "TRANSPORT.md", "MATCH-HOSTING.md")
 REPOSITORY = re.compile(r"github\.com/ryannel/thrum(?:\.git)?/(?:blob|tree|raw)/", re.I)
 
 
