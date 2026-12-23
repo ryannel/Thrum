@@ -8,69 +8,69 @@
 "state_vocabulary": {"implementation": ["not_started", "partial", "feature_complete"], "correctness": ["not_run", "failing", "partial", "passed"], "visuals": ["not_reviewed", "not_applicable", "inspected", "changes_requested", "accepted"], "device": ["not_run", "function_only", "under_load", "qualified", "failing", "out_of_scope"]},
 
 "responsibilities": [
-{"id": "F1", "name": "Runtime and platform", "design": "modules/PLATFORM-RUNTIME.md"},
+{"id": "F1", "name": "Runtime and platform"},
 
-{"id": "F2", "name": "Capability profiles and composition", "design": "modules/TOOLS-DELIVERY.md"},
+{"id": "F2", "name": "Capability profiles and composition"},
 
-{"id": "F3", "name": "Identity, schemas and coordinates", "design": "modules/WORLD-CONTENT.md"},
+{"id": "F3", "name": "Identity, schemas and coordinates"},
 
-{"id": "F4", "name": "Content build, loading and residency", "design": "modules/WORLD-CONTENT.md"},
+{"id": "F4", "name": "Content build, loading and residency"},
 
-{"id": "W1", "name": "Committed world and entity state", "design": "modules/WORLD-CONTENT.md"},
+{"id": "W1", "name": "Committed world and entity state"},
 
-{"id": "W2", "name": "World construction and region streaming", "design": "modules/WORLD-CONTENT.md"},
+{"id": "W2", "name": "World construction and region streaming"},
 
-{"id": "P1", "name": "Input and actions", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P1", "name": "Input and actions"},
 
-{"id": "P2", "name": "Cameras and views", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P2", "name": "Cameras and views"},
 
-{"id": "P3", "name": "Physics, queries and locomotion", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P3", "name": "Physics, queries and locomotion"},
 
-{"id": "P4", "name": "Animation and characters", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P4", "name": "Animation and characters"},
 
-{"id": "P5", "name": "Navigation and agents", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P5", "name": "Navigation and agents"},
 
-{"id": "P6", "name": "Gameplay behaviours and interactions", "design": "modules/PLAY-SYSTEMS.md"},
+{"id": "P6", "name": "Gameplay behaviours and interactions"},
 
-{"id": "P7", "name": "Persistence and replay", "design": "modules/WORLD-CONTENT.md"},
+{"id": "P7", "name": "Persistence and replay"},
 
-{"id": "V1", "name": "GPU execution and resources", "design": "modules/RENDERING.md"},
+{"id": "V1", "name": "GPU execution and resources"},
 
-{"id": "V2", "name": "Render scene, visibility and LOD", "design": "modules/RENDERING.md"},
+{"id": "V2", "name": "Render scene, visibility and LOD"},
 
-{"id": "V3", "name": "Materials, light and transport", "design": "modules/RENDERING.md"},
+{"id": "V3", "name": "Materials, light and transport"},
 
-{"id": "V4", "name": "Reconstruction and display", "design": "modules/RENDERING.md"},
+{"id": "V4", "name": "Reconstruction and display"},
 
-{"id": "V5", "name": "Visual effects", "design": "modules/RENDERING.md"},
+{"id": "V5", "name": "Visual effects"},
 
-{"id": "E1", "name": "Environment family", "design": "modules/ENVIRONMENT.md"},
+{"id": "E1", "name": "Environment family"},
 
-{"id": "E1.weather", "name": "Weather and wind", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.weather", "name": "Weather and wind", "parent": "E1"},
 
-{"id": "E1.atmosphere", "name": "Atmosphere and sky", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.atmosphere", "name": "Atmosphere and sky", "parent": "E1"},
 
-{"id": "E1.clouds", "name": "Cloud fields and projections", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.clouds", "name": "Cloud fields and projections", "parent": "E1"},
 
-{"id": "E1.surfaces", "name": "Terrain and surface response", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.surfaces", "name": "Terrain and surface response", "parent": "E1"},
 
-{"id": "E1.vegetation", "name": "Vegetation response", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.vegetation", "name": "Vegetation response", "parent": "E1"},
 
-{"id": "E1.rivers", "name": "Rivers and falls", "design": "../plans/RIVERS/DESIGN.md", "parent": "E1"},
+{"id": "E1.rivers", "name": "Rivers and falls", "parent": "E1"},
 
-{"id": "E1.rain", "name": "Rain and puddles", "design": "../plans/PUDDLES/DESIGN.md", "parent": "E1"},
+{"id": "E1.rain", "name": "Rain and puddles", "parent": "E1"},
 
-{"id": "E1.water", "name": "Water regions and dynamics", "design": "modules/ENVIRONMENT.md", "parent": "E1"},
+{"id": "E1.water", "name": "Water regions and dynamics", "parent": "E1"},
 
-{"id": "A1", "name": "Audio and spatial sound", "design": "modules/AUDIO-UI.md"},
+{"id": "A1", "name": "Audio and spatial sound"},
 
-{"id": "U1", "name": "UI, text and accessibility", "design": "modules/AUDIO-UI.md"},
+{"id": "U1", "name": "UI, text and accessibility"},
 
-{"id": "T1", "name": "Authoring and automation", "design": "modules/TOOLS-DELIVERY.md"},
+{"id": "T1", "name": "Authoring and automation"},
 
-{"id": "T2", "name": "Diagnostics, evidence and delivery", "design": "modules/TOOLS-DELIVERY.md"},
+{"id": "T2", "name": "Diagnostics, evidence and delivery"},
 
-{"id": "N1", "name": "Network sessions and replication", "design": "modules/NETWORKING.md"}
+{"id": "N1", "name": "Network sessions and replication"}
 ],
 
 "capabilities": [
