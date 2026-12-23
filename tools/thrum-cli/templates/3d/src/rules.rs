@@ -190,7 +190,7 @@ fn build(mut level: LevelMut3d) {
 
 fn scatter(mut entities: Entities) {
     for [x, y, z] in EMBERS {
-        let ember = Model::sphere(0.22).material(Material::glowing(FIRE));
+        let ember = Model::sphere(0.22).material(Material::glowing(FIRE).glow(0.5));
         entities.spawn((Transform3d::at(x, y, z), ember, Ember));
     }
 }
@@ -279,7 +279,7 @@ fn light_the_beacon(
         heard.send(Heard::Beacon);
         let flame = Model::cone(0.55, 2.2)
             .standing()
-            .material(Material::glowing(FIRE));
+            .material(Material::glowing(FIRE).glow(0.5));
         entities.spawn((Transform3d::from(BEACON + Vec3::UP * num(0.9)), flame));
     }
 }

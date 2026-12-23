@@ -9,7 +9,7 @@ use crate::{
 
 /// How high the Sun is before a lantern burns, and once they all do.
 const DUSK: f32 = 18.0;
-const NIGHT: f32 = -3.0;
+const NIGHT: f32 = -7.0;
 
 pub fn cloister(scene: &mut Scene) {
     scene.sky(Sky::clear().sun(DUSK, 150.0));
@@ -35,9 +35,9 @@ fn nightfall(mut sky: Screen<Sky>, evening: Res<Evening>, frame: Frame) {
 fn display(mut ui: Ui, evening: Res<Evening>, frame: Frame) {
     let plain = Style::new().align(Align::Center).panel(Panel::None);
     if let Some(done) = evening.done {
-        ui.center(|ui| {
-            ui.title("Every lantern burns").style(plain);
-            ui.time(done.num().f32()).style(plain);
+        ui.top_center(|ui| {
+            ui.title("All alight");
+            ui.time(done.num().f32());
         });
         ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Another evening"));
         return;

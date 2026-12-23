@@ -157,3 +157,17 @@ character there with `game.set(hero, Transform3d::at(0, 0, 2))`, where `hero` is
 
 To look at a test's world, run `thrum shot target/yard.png`, or give an agent the running game with
 [`thrum mcp`](agent.md).
+
+## When it does not look right
+
+Nothing refuses these, because each can be what a game wants:
+
+| What you see | What to look at |
+|---|---|
+| The character falls through the floor | The ground or the piece is on no layer, or not on the one `move_shape(..).on(..)` names: `Ground::flat().on(GROUND)`. |
+| A block is drawn and the character walks through it | It was put in with `level.place`, or it is an entity. Use `level.add`. |
+| The screen shows the inside of a shape | A first-person character has a `Model`. Leave it off, or hide it in a frame function with `shown.of(hero).hide()`. |
+| W walks toward the camera or to one side | The rule uses `walk.go` as it is. Use `walk.look.walk(walk.go)`, and give the camera the same look with `.look(Walk::LOOK)`. |
+| A step stops the character | It is higher than 0.3 m. Lower it, or set `.step_up(metres)` on the move. |
+| Everything is dark | The Sun is under the horizon or behind a wall. Raise it with `Sky::clear().sun(height, bearing)`. |
+| The jump works now and then | The rule asks `moved.on_floor()` in the tick of the press. Start a `Timer` of 0.1 s on the floor and ask `timer.running(tick)`, as the templates do. |

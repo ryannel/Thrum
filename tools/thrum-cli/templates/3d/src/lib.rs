@@ -62,7 +62,7 @@ mod tests {
         go(&mut game, BEACON.x.f32(), BEACON.z.f32() + 1.5)?;
         assert!(game.resource::<Climb>()?.lit.is_some());
         game.screen().advance(seconds(0.02))?;
-        assert!(game.screen().has_text("The beacon burns"));
+        assert!(game.screen().has_text("Beacon lit"));
         Ok(())
     }
 

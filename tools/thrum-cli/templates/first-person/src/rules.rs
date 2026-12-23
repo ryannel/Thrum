@@ -33,7 +33,7 @@ const SAND: Color = Color::hex(0xe0b088);
 const CLAY: Color = Color::hex(0xb8604a);
 const PLUM: Color = Color::hex(0x6d5078);
 const MOSS: Color = Color::hex(0x47705a);
-const FIRE: Color = Color::hex(0xffb347);
+const FIRE: Color = Color::hex(0xff9a2e);
 
 /// Walls, floors and beams: the middle of the foot, and how wide, high and deep each is.
 const BLOCKS: [([f32; 3], [f32; 3], Color); 19] = [
@@ -274,7 +274,7 @@ fn throw(
                 velocity: ahead * THROW + Vec3::UP * 2,
                 dies: Timer::after(tick, seconds(3)),
             };
-            let glow = Model::sphere(0.09).material(Material::glowing(FIRE));
+            let glow = Model::sphere(0.09).material(Material::glowing(FIRE).glow(0.5));
             entities.spawn((Transform3d::from(hand), glow, spark));
             heard.send(Heard::Throw);
         }
@@ -307,7 +307,7 @@ fn fly(
             entities.despawn(me);
             if !lantern.lit {
                 lantern.lit = true;
-                *glass = glass.material(Material::glowing(FIRE));
+                *glass = glass.material(Material::glowing(FIRE).glow(0.5));
                 heard.send(Heard::Light);
             }
         } else {

@@ -60,9 +60,15 @@ impl Solid {
     fn write(&self, writer: &mut DataWriter<'_, '_>) {
         match self {
             Self::Terrain(terrain, layer) => {
-                0_u8.write(writer);
+                // A plain terrain is written as it was before a terrain had a material, so the
+                // worlds and saves that hold one keep their digests.
+                let material = terrain.shown();
+                let plain = material == Terrain::plain();
+                if plain { 0_u8 } else { 3 }.write(writer);
                 terrain.id().write(writer);
-                terrain.shown().write(writer);
+                if !plain {
+                    material.write(writer);
+                }
                 layer.write(writer);
             }
             Self::Model(model, pose, layer) => {

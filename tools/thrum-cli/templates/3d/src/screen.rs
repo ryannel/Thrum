@@ -16,7 +16,7 @@ pub fn island(scene: &mut Scene) {
     scene.camera(
         Camera3d::orbiting_my_character()
             .look(Walk::LOOK)
-            .distance(6.5)
+            .distance(7.5)
             .height(1.7)
             .pitch(-3.0)
             .damping(seconds(0.08)),
@@ -45,20 +45,17 @@ fn sunset(mut sky: Screen<Sky>, climb: Res<Climb>, frame: Frame) {
 }
 
 fn display(mut ui: Ui, climb: Res<Climb>, frame: Frame) {
-    let plain = Style::new().align(Align::Center).panel(Panel::None);
     if let Some(lit) = climb.lit {
-        ui.center(|ui| {
-            ui.title("The beacon burns").style(plain);
-            ui.time(lit.num().f32()).style(plain);
+        ui.top_center(|ui| {
+            ui.title("Beacon lit");
+            ui.time(lit.num().f32());
         });
         ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Climb again"));
         return;
     }
-    ui.top_left(|ui| {
-        ui.text(format!("Embers {} of 5", climb.embers));
-    });
+    ui.top_left(|ui| ui.text(format!("Embers {} of 5", climb.embers)));
     if climb.embers == 5 {
-        ui.top_center(|ui| ui.text("Light the beacon under the arch").style(plain));
+        ui.top_center(|ui| ui.text("Light the beacon"));
     } else if frame.in_scene() < 8.0 {
         ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump"));
     }

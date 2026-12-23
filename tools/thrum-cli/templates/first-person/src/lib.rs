@@ -66,7 +66,7 @@ mod tests {
         }
         assert!(game.resource::<Evening>()?.done.is_some());
         game.screen().advance(seconds(0.02))?;
-        assert!(game.screen().has_text("Every lantern burns"));
+        assert!(game.screen().has_text("All alight"));
         Ok(())
     }
 

@@ -206,6 +206,17 @@ impl Hosted {
         assets: Assets,
         cooked: Option<CookedSource>,
     ) -> crate::Result<Self> {
+        let unseen = |view: &&crate::game::screen::SceneView| {
+            view.ground.is_some() && view.camera3d.is_none()
+        };
+        if let Some(view) = game.views.iter().find(unseen) {
+            return Err(crate::Error::refused(
+                "T0215",
+                view.label,
+                "the scene has a ground and no camera to show it",
+                "Add scene.camera(Camera3d::orbiting_my_character()), or another Camera3d.",
+            ));
+        }
         game.hosted = true;
         game.authority.events.clear();
         if !assets.effects.is_empty() {
