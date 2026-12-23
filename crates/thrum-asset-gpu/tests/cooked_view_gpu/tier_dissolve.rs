@@ -43,7 +43,6 @@ const EYE: [f32; 3] = [0.8, 1.6, 3.2];
 /// The mirror camera, on the main camera's vertical (as a secondary view must be), lower down.
 const MIRROR_EYE: [f32; 3] = [0.8, 0.9, 3.2];
 const TARGET: [f32; 3] = [0.0, 0.4, -0.3];
-const TARGET_AHEAD: [f32; 3] = [0.0, 0.5, 0.0];
 const INVALID_MOTION: f32 = 65_504.0;
 /// A low Sun from the side, so the plant's shadow falls across visible ground beside it.
 const SIDE_SUN: FrameLighting = FrameLighting::Photometric(PhotometricEnvironment {
@@ -179,25 +178,22 @@ pub(super) fn prove(caps: &DeviceCapabilities, device: &wgpu::Device, queue: &wg
     planting_colours(&fixture);
 }
 
-/// Two neighbours of one batch, left and right of the view's middle.
-fn neighbours() -> Vec<FoliageInstance> {
-    [(1, -0.95), (2, 0.95)]
-        .map(|(id, x)| FoliageInstance {
+/// How each quarter of the WP13 view draws its two neighbours: left and right below, then above.
+const DRAWINGS: [&str; 4] = ["solid", "cutout", "overlap", "impostor"];
+
+/// The two neighbours of `drawing`'s batch, with their planting IDs.
+fn neighbours(drawing: usize) -> Vec<FoliageInstance> {
+    let quarter = if drawing.is_multiple_of(2) { -1.1 } else { 1.1 };
+    [-0.55, 0.55]
+        .into_iter()
+        .zip(2 * drawing as u64..)
+        .map(|(x, id)| FoliageInstance {
             id,
-            root: [x, 0.0, 0.0],
-            scale: 1.0,
+            root: [quarter + x, if drawing < 2 { 0.0 } else { 1.3 }, 0.0],
+            scale: 0.5,
             yaw_degrees: 0.0,
         })
-        .into()
-}
-
-/// How the WP13 neighbours are drawn.
-#[derive(Clone, Copy, Debug)]
-enum Drawing {
-    Solid,
-    Cutout,
-    Overlap,
-    Impostor,
+        .collect()
 }
 
 /// Assigning two colours in one batch draws each plant exactly as a batch whose material has that
@@ -208,118 +204,104 @@ enum Drawing {
 )]
 fn planting_colours(fixture: &Fixture<'_>) {
     // Channels an unorm8 holds exactly, so the material factor is the same number.
-    const LEFT: [f32; 3] = [1.0, 0.2, 0.0];
-    const RIGHT: [f32; 3] = [0.2, 0.4, 0.8];
-    let (eye, mirror_eye) = ([0.0, 1.6, 3.6], [0.0, 0.9, 3.6]);
-    let (main_view, mirror_view) = (camera(eye, TARGET_AHEAD), camera(mirror_eye, TARGET_AHEAD));
+    const FIRST: [f32; 3] = [1.0, 0.2, 0.0];
+    const SECOND: [f32; 3] = [0.2, 0.4, 0.8];
+    const WHITE: [f32; 3] = [1.0; 3];
+    let (eye, mirror_eye, ahead) = ([0.0, 1.5, 4.2], [0.0, 1.0, 4.2], [0.0, 0.95, 0.0]);
+    let (main_view, mirror_view) = (camera(eye, ahead), camera(mirror_eye, ahead));
     let mirror = || {
         Witness::View(Box::new(
-            SecondaryViewRequest::new(&mirror_view, [SIDE; 2], None, ViewAir::Camera)
+            SecondaryViewRequest::new(&mirror_view, [MIRROR; 2], None, ViewAir::Camera)
                 .expect("mirror request"),
         ))
     };
     let main = || Witness::Main;
     let views: [ViewArm<'_>; 2] = [
         ("main", SIDE, &main, eye),
-        ("mirror", SIDE, &mirror, mirror_eye),
+        ("mirror", MIRROR, &mirror, mirror_eye),
     ];
     for (name, side, witness, eye) in views {
         let side = side as usize;
         let mut stage = fixture.stage(&main_view, SIDE, SIDE_SUN);
-        let p = projected_px(eye, 1.0);
-        for drawing in [
-            Drawing::Solid,
-            Drawing::Cutout,
-            Drawing::Overlap,
-            Drawing::Impostor,
-        ] {
-            let mut draw = |material: [f32; 3], colours: &[(u64, [f32; 3])]| {
-                let factor = [material[0], material[1], material[2], 1.0];
-                let mut placements = vec![ground()];
-                if !matches!(drawing, Drawing::Impostor) {
-                    placements.push(
-                        MeshPlacement::new("meshes/rock", "textures/white")
-                            .material(coloured(factor))
-                            .foliage(FoliageBatch {
-                                instances: neighbours(),
-                                ..plants(matches!(drawing, Drawing::Cutout))
-                            })
-                            .foliage_detail(band(
-                                if matches!(drawing, Drawing::Overlap) {
-                                    0.5 * p
-                                } else {
-                                    0.0
-                                },
-                                f32::INFINITY,
-                            )),
-                    );
-                }
-                let configure = |config: &mut CookedConfig| {
-                    if matches!(drawing, Drawing::Overlap | Drawing::Impostor) {
-                        let transition = if matches!(drawing, Drawing::Overlap) {
-                            (0.5 * p, 1.5 * p)
-                        } else {
-                            (0.0, 0.0)
-                        };
-                        config.crown_impostors.push(CrownImpostorBatch {
-                            instances: neighbours(),
-                            colour_factor: factor,
-                            max_proj_px: 1.5 * p,
-                            ..crown_impostor(false, transition)
-                        });
-                    }
-                    config
-                        .set_foliage_colours(colours.iter().copied())
-                        .expect("valid colours");
-                };
-                stage
-                    .observe(
-                        witness(),
-                        Scene {
-                            placements,
-                            configure: &configure,
-                            light: SIDE_SUN,
-                            settle: 2,
-                        },
-                    )
-                    .pixels
-            };
-            let white = [1.0; 3];
-            let assigned = draw(white, &[(1, LEFT), (2, RIGHT)]);
-            let swapped = draw(white, &[(1, RIGHT), (2, LEFT)]);
-            let left = draw(LEFT, &[]);
-            let right = draw(RIGHT, &[]);
-            let black = draw(white, &[(1, [0.0; 3]), (2, [0.0; 3])]);
-            let half = |i: usize| i % side < side / 2;
-            let mut plants = [0_usize; 2];
-            for i in 0..assigned.len() {
-                let (own, other) = if half(i) {
-                    (&left, &right)
-                } else {
-                    (&right, &left)
-                };
-                assert!(
-                    close(&assigned[i], &own[i]) && close(&swapped[i], &other[i]),
-                    "{name} {drawing:?} pixel {i}: {:?} and {:?} against {:?} and {:?}",
-                    assigned[i],
-                    swapped[i],
-                    own[i],
-                    other[i]
+        let p = projected_px(eye, 0.5);
+        let mut draw = |material: [f32; 3], [first, second]: [[f32; 3]; 2]| {
+            let factor = [material[0], material[1], material[2], 1.0];
+            let mut placements = vec![ground()];
+            for (drawing, cutout, least_px) in [(0, false, 0.0), (1, true, 0.0), (2, true, 0.5 * p)]
+            {
+                placements.push(
+                    MeshPlacement::new("meshes/rock", "textures/white")
+                        .material(coloured(factor))
+                        .foliage(FoliageBatch {
+                            instances: neighbours(drawing),
+                            ..plants(cutout)
+                        })
+                        .foliage_detail(band(least_px, f32::INFINITY)),
                 );
-                assert_eq!(
-                    black[i][4], assigned[i][4],
-                    "{name} {drawing:?}: depth moved"
-                );
-                if !same_colour(&left[i], &right[i]) {
-                    plants[usize::from(!half(i))] += 1;
-                    assert!(
-                        luminance(&black[i]) < luminance(&own[i]),
-                        "{name} {drawing:?} pixel {i}: a black plant is darker"
-                    );
-                }
             }
-            eprintln!("wp13 colours {name} {drawing:?}: {plants:?} plant px");
-            assert!(plants.iter().all(|&count| count > 40), "{plants:?}");
+            let configure = |config: &mut CookedConfig| {
+                for (drawing, transition) in [(2, (0.5 * p, 1.5 * p)), (3, (0.0, 0.0))] {
+                    config.crown_impostors.push(CrownImpostorBatch {
+                        instances: neighbours(drawing),
+                        colour_factor: factor,
+                        max_proj_px: 1.5 * p,
+                        ..crown_impostor(false, transition)
+                    });
+                }
+                config
+                    .set_foliage_colours(
+                        (0..8).map(|id| (id, if id % 2 == 0 { first } else { second })),
+                    )
+                    .expect("valid colours");
+            };
+            let scene = Scene {
+                placements,
+                configure: &configure,
+                light: SIDE_SUN,
+                settle: 2,
+            };
+            stage.observe(witness(), scene).pixels
+        };
+        let assigned = draw(WHITE, [FIRST, SECOND]);
+        let swapped = draw(WHITE, [SECOND, FIRST]);
+        let all_first = draw(FIRST, [WHITE; 2]);
+        let all_second = draw(SECOND, [WHITE; 2]);
+        let black = draw(WHITE, [[0.0; 3]; 2]);
+        // Each pixel belongs to one plant or to neither: its colour says which. Count each
+        // neighbour's pixels, and their columns, in every quarter of the view.
+        let mut quarters = [[(0_usize, 0_usize); 2]; 4];
+        for i in 0..assigned.len() {
+            let wears = |arm: &[[f32; 8]], uniform: &[[f32; 8]]| close(&arm[i], &uniform[i]);
+            let first = wears(&assigned, &all_first) && wears(&swapped, &all_second);
+            let second = wears(&assigned, &all_second) && wears(&swapped, &all_first);
+            assert!(
+                first || second,
+                "{name} pixel {i}: {:?} and {:?} against {:?} and {:?}",
+                assigned[i],
+                swapped[i],
+                all_first[i],
+                all_second[i]
+            );
+            assert_eq!(black[i][4], assigned[i][4], "{name} pixel {i}: depth moved");
+            if first != second {
+                assert!(
+                    luminance(&black[i]) < luminance(&assigned[i]),
+                    "{name} pixel {i}: a black plant is darker"
+                );
+                let (x, y) = (i % side, i / side);
+                let drawing = usize::from(x >= side / 2) + 2 * usize::from(y < side / 2);
+                let plant = &mut quarters[drawing][usize::from(second)];
+                *plant = (plant.0 + 1, plant.1 + x);
+            }
+        }
+        for (drawing, [(first, first_x), (second, second_x)]) in DRAWINGS.iter().zip(quarters) {
+            eprintln!("wp13 colours {name} {drawing}: {first} and {second} plant px");
+            let least = side * side / 256;
+            assert!(first > least && second > least, "{name} {drawing} is seen");
+            assert!(
+                first_x * second < second_x * first,
+                "{name} {drawing}: each planting keeps its own side"
+            );
         }
     }
 }
