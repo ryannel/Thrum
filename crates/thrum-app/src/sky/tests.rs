@@ -222,7 +222,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
             }
             [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
         });
-    let scene = SkyScene {
+    let mut scene = SkyScene {
         stars: game.stars,
         sky: sky(0.0, 0.0),
         presentation_aerosol: game.presentation_aerosol,
@@ -256,6 +256,16 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
     };
     assert_eq!(*samples.lock().unwrap(), [0.25, 0.75, 1.0]);
     assert!(close(world.toward_sun(), [0., 1., 0.]));
+    // The look dresses the metered view: before the meter is set it could not say how it reads.
+    let ground_meter = view.view;
+    assert_eq!(ground_meter, ground_meter.with_sun_facing_meter(false));
+    scene.look.meters_sun_facing = true;
+    let faces_sun = scene
+        .frame(endpoint, 1.0, [16, 9], Some(published))
+        .unwrap()
+        .view;
+    assert_eq!(faces_sun, ground_meter.with_sun_facing_meter(true));
+    assert_ne!(faces_sun, ground_meter);
 }
 
 #[test]
