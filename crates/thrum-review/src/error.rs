@@ -74,6 +74,39 @@ pub enum ReviewError {
         /// Human-readable explanation.
         message: String,
     },
+    /// The text is not a marker, or one of its fields is not written as a marker writes it.
+    MalformedMarker {
+        /// Which field was wrong and what it should be.
+        reason: String,
+    },
+    /// The text is a marker of a version this tool doesn't read.
+    UnsupportedMarkerVersion {
+        /// Version the marker names.
+        version: String,
+    },
+    /// A frame's marker would be longer than [`crate::MAX_MARKER_LEN`].
+    MarkerTooLong {
+        /// Length the marker would have.
+        length: usize,
+    },
+    /// The marker's take holds no frame with the marker's index.
+    MarkerFrameMissing {
+        /// Take the marker names.
+        take: TakeId,
+        /// Frame index the marker names.
+        frame_index: u32,
+        /// How many frames the take holds.
+        frame_count: usize,
+    },
+    /// The marker's tick and fraction are not those its frame was recorded at.
+    MarkerTimeMismatch {
+        /// Frame index the marker names.
+        frame_index: u32,
+        /// Tick and fraction the marker names.
+        marked: (u64, f64),
+        /// Tick and fraction the take recorded.
+        recorded: (u64, f64),
+    },
     /// Platform entropy failed while minting a new opaque project identifier.
     Entropy(String),
 }
@@ -135,6 +168,34 @@ impl fmt::Display for ReviewError {
                 write!(f, "invalid SDK recording in take: {message}")
             }
             Self::InvalidData { context, message } => write!(f, "{context}: {message}"),
+            Self::MalformedMarker { reason } => write!(f, "malformed marker: {reason}"),
+            Self::UnsupportedMarkerVersion { version } => write!(
+                f,
+                "marker version {version} is not supported; this tool reads version {}",
+                crate::marker::VERSION
+            ),
+            Self::MarkerTooLong { length } => write!(
+                f,
+                "the marker would be {length} characters, over the limit of {}",
+                crate::MAX_MARKER_LEN
+            ),
+            Self::MarkerFrameMissing {
+                take,
+                frame_index,
+                frame_count,
+            } => write!(
+                f,
+                "take {take} has no frame {frame_index}; it holds {frame_count} frames"
+            ),
+            Self::MarkerTimeMismatch {
+                frame_index,
+                marked,
+                recorded,
+            } => write!(
+                f,
+                "the marker names tick {} fraction {}, but frame {frame_index} was recorded at tick {} fraction {}",
+                marked.0, marked.1, recorded.0, recorded.1
+            ),
             Self::Entropy(message) => {
                 write!(f, "failed to generate project identity: {message}")
             }

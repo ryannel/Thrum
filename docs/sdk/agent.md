@@ -24,7 +24,7 @@ They are not part of an exported game.
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
 | `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
-| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). |
+| `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
 | `picture` | Read the next ordinary submitted image as a PNG, with its capture `session`, `submission`, two committed ticks and fraction. A running frame can be between two reads. In a paused session without a window the fraction is one. `step` steps a paused solo game in the frame the picture captures, and `costs` adds that frame's [cost report](#read-what-a-frame-cost). |
 | `frame_costs` | [Read what a frame cost](#read-what-a-frame-cost): rules, host steps, GPU passes, sprite work and sheet memory for one picture's session and submission. Start, stop or read with `operation`. |
@@ -143,6 +143,47 @@ thrum takes --open stock --message-format json
 thrum takes --replay stock --target offscreen --message-format json
 ```
 
+### Point at a moment
+
+A **marker** is one line of text that names one frame of a kept take, and
+optionally a point in it. A designer copies it from the **Review** tab of
+the tools page (`thrum tools`), clicking the picture first if they mean a
+spot, and pastes it beside their own words. It looks like this:
+
+```text
+thrum1:<project>:<take>:f3:t13:1:0.25,0.5
+```
+
+When you see one, resolve it before anything else. You need the project's
+folder and no running game:
+
+```sh
+thrum takes --resolve "thrum1:..." --message-format json
+```
+
+or `takes` `{"operation":"resolve","marker":"thrum1:..."}`. The reply gives
+the take, and under `frame` the capture session, submission, tick pair,
+fraction, drawn publication, view and extent, with the path of the picture
+while it is kept. `point` has the share of the frame and the pixel. Its
+`object` is `null` when nothing is known to be there. A marker
+that can't be resolved exactly is refused with the reason, such as a take
+that is no longer kept or another project's marker. No other frame is
+offered in its place. Pin a take whose marker has to last.
+
+To write a marker yourself, name the take and a frame index from 0. The tick
+paused on can be pictured twice by repeating its offset in `frames`:
+
+```sh
+thrum takes --mark stock --frame 3
+thrum takes --mark stock --frame 3 --point 0.25,0.5
+```
+
+or `takes` `{"operation":"mark","label":"stock","frame":3,"point":[0.25,0.5]}`.
+Commit `.thrum/project-id`, so that every clone of the project is known as
+the same one. The takes themselves stay on the machine that made them.
+
+### Watch without a comparison
+
 For a UI, shader or art adjustment, send `experiment` `{"frames":[0]}` once
 and `experiment` `{}` after each save. With a watched `thrum run`, attach from the game folder, pause
 with `time`, then use the same calls. The watcher still controls promotion.
@@ -163,7 +204,7 @@ stack frames and the project's normal compiler settings.
 
 ### Reading a comparison
 
-- `frames` starts a plan. Choose 1 to 12 increasing offsets from 0 through
+- `frames` starts a plan. Choose 1 to 12 offsets in order from 0 through
   the smaller of 120 and the game's history length. An empty first call
   takes a still. Omitting `frames` repeats the last successful plan. You can
   replace its `actions` or `read` on that call.

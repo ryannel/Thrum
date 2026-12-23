@@ -16,6 +16,7 @@
   <button data-view="entities" aria-current="page">Entities</button>
   <button data-view="profile">Profile</button>
   <button data-view="settings">Settings</button>
+  <button data-view="review">Review</button>
   <button data-view="network" id="nav-network" hidden>Network</button>
 </nav>
 <main>
@@ -57,6 +58,28 @@
     <p class="intro">Shared controls change the world at a committed tick on every machine. Local controls change only this screen.</p>
     <div class="caption"><strong>Game settings</strong><span id="settings-tick"></span></div>
     <div id="controls"></div>
+  </section>
+  <section id="review" hidden>
+    <p class="intro">Choose a moment, click the spot you mean if there is one, then copy the marker and paste it beside your words. An agent with this project finds the same frame from it.</p>
+    <div class="toolbar">
+      <label>Turn <select id="take"></select></label>
+      <label>Frame <select id="take-frame"></select></label>
+    </div>
+    <div id="take-empty" class="empty" hidden>No turn is kept yet. Ask your agent to run an experiment, and it will appear here.</div>
+    <div id="moment" hidden>
+      <div class="caption"><strong id="moment-title"></strong><span id="moment-frame"></span></div>
+      <div class="shot">
+        <img id="shot" alt="The frame the marker names" draggable="false">
+        <i id="spot" hidden></i>
+        <div id="shot-gone" class="empty" hidden>This frame's picture is no longer kept. Its marker still works.</div>
+      </div>
+      <div class="copy">
+        <input id="marker" readonly aria-label="Marker">
+        <button id="copy-marker" type="button">Copy marker</button>
+        <button id="clear-spot" type="button" hidden>Whole frame</button>
+        <span id="marker-status" role="status"></span>
+      </div>
+    </div>
   </section>
   <section id="network" hidden>
     <p class="intro">Apply one-way delay, jitter and packet loss to this link and inspect live transport and prediction figures.</p>

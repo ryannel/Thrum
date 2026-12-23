@@ -27,7 +27,7 @@ const TOOLS: &[Tool] = &[
     ("stop", "Stop the game and retire its dev link.", &[]),
     (
         "experiment",
-        "Check saves and repeat a paused solo approach. Supply increasing frames (tick offsets 0 to 120), timed input actions (at 0 before the first tick) and optionally read a resource or entity per frame. The game steps visibly and rewinds its committed world. Screen effects stay live. Send {} after each save to repeat. Use [0] for a still. Pairs adds the previous images. Pin holds this result for later comparisons.",
+        "Check saves and repeat a paused solo approach. Supply frames in order (tick offsets 0 to 120, repeat one to picture that paused tick again), timed input actions (at 0 before the first tick) and optionally read a resource or entity per frame. The game steps visibly and rewinds its committed world. Screen effects stay live. Send {} after each save to repeat. Use [0] for a still. Pairs adds the previous images. Pin holds this result for later comparisons.",
         &[
             ("frames", "offsets", false),
             ("actions", "actions", false),

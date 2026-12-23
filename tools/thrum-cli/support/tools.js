@@ -169,6 +169,11 @@ function switchView(next) {
     activate();
 }
 function activate() {
+    // Takes are on disk, so the Review tab needs no game.
+    if (view === "review") {
+        readTakes();
+        return;
+    }
     if (!connected) return;
     if (view === "entities") {
         if (catalog) {
@@ -678,4 +683,105 @@ function renderNetworkChart() {
         `<polyline fill="none" stroke="#b7e593" stroke-width="2" points="${pts.join(" ")}"/>` +
         `<polygon fill="rgba(183,229,147,0.12)" points="0,${h} ${pts.join(" ")} ${w},${h}"/>`;
 }
+
+// The Review tab. The tool writes every marker, so the page never spells one itself.
+let takes = "", captures = [], moment, markerTurn = 0;
+async function ask(path) {
+    const response = await fetch(`/review/${path}`);
+    if (!response.ok) throw new Error("Cannot read the kept turns");
+    const body = await response.json();
+    if (body.error) throw new Error(body.error);
+    return body;
+}
+async function readTakes() {
+    try {
+        const listed = (await ask("takes")).takes;
+        const shape = JSON.stringify(listed);
+        if (shape === takes) return;
+        takes = shape;
+        const select = $("take"), held = select.value;
+        select.replaceChildren(...listed.map(take => new Option(
+            `${take.label ?? "Unnamed turn"} · tick ${take.start_tick}${take.pinned ? " · pinned" : ""} · ${take.id.slice(0, 8)}`, take.id)));
+        $("take-empty").hidden = listed.length > 0;
+        // A new turn must not move the designer off the one they are looking at.
+        if (listed.some(take => take.id === held)) select.value = held;
+        else await openTake();
+    } catch (failure) {
+        if (view === "review") error(failure.message);
+    }
+}
+async function openTake() {
+    const id = $("take").value;
+    captures = [];
+    $("moment").hidden = true;
+    $("take-frame").replaceChildren();
+    if (!id) return;
+    try {
+        const opened = await ask(`take/${id}`);
+        if (id !== $("take").value) return;
+        error(null);
+        captures = opened.captures;
+        $("take-frame").replaceChildren(...captures.map(frame => new Option(
+            `${frame.frame_index} · ${tick(frame.newer_tick)} (+${frame.offset})`, frame.frame_index)));
+        showMoment();
+    } catch (failure) {
+        if (id === $("take").value) error(failure.message);
+    }
+}
+function showMoment() {
+    moment = captures.find(frame => String(frame.frame_index) === $("take-frame").value);
+    $("moment").hidden = !moment;
+    if (!moment) return;
+    const [width, height] = moment.extent;
+    $("moment-title").textContent = tick(moment.newer_tick);
+    $("moment-frame").textContent = `frame ${moment.frame_index} · submission ${moment.capture.submission} · ${width} × ${height}`;
+    const kept = moment.picture?.status === "available";
+    $("shot").hidden = !kept;
+    $("shot-gone").hidden = kept;
+    if (kept) $("shot").src = `/review/picture/${moment.picture.hash}`;
+    else $("shot").removeAttribute("src");
+    wholeFrame();
+}
+function wholeFrame() {
+    markerTurn++;
+    $("spot").hidden = $("clear-spot").hidden = true;
+    showMarker(moment.marker);
+}
+function showMarker(text) {
+    $("marker").value = text ?? "";
+    $("copy-marker").disabled = !text;
+    $("marker-status").textContent = "";
+}
+$("take").onchange = openTake;
+$("take-frame").onchange = showMoment;
+$("clear-spot").onclick = wholeFrame;
+$("shot").onclick = async event => {
+    const box = $("shot").getBoundingClientRect(), [width, height] = moment.extent;
+    // Mean the middle of the pixel under the pointer.
+    const along = (at, size, pixels) =>
+        (Math.min(pixels - 1, Math.max(0, Math.floor(at / size * pixels))) + .5) / pixels;
+    const x = along(event.clientX - box.left, box.width, width);
+    const y = along(event.clientY - box.top, box.height, height);
+    const turn = ++markerTurn;
+    showMarker(null);
+    $("spot").style.left = `${x * 100}%`;
+    $("spot").style.top = `${y * 100}%`;
+    $("spot").hidden = $("clear-spot").hidden = false;
+    try {
+        const { marker } = await ask(`mark/${$("take").value}/${moment.frame_index}/${x},${y}`);
+        if (turn === markerTurn) showMarker(marker);
+    } catch (failure) {
+        if (turn === markerTurn) error(failure.message);
+    }
+};
+$("copy-marker").onclick = async () => {
+    try {
+        await navigator.clipboard.writeText($("marker").value);
+        $("marker-status").textContent = "Copied";
+    } catch {
+        $("marker").select();
+        $("marker-status").textContent = "Press ⌘C or Ctrl+C to copy";
+    }
+};
+setInterval(() => { if (view === "review") readTakes(); }, 1500);
 pump();

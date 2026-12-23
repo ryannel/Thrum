@@ -18,10 +18,10 @@ use thrum_review::{
 
 static SCRATCH_SEQ: AtomicU64 = AtomicU64::new(0);
 
-struct Scratch(PathBuf);
+pub(crate) struct Scratch(PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(crate) fn new(name: &str) -> Self {
         let seq = SCRATCH_SEQ.fetch_add(1, Ordering::Relaxed);
         let dir =
             std::env::temp_dir().join(format!("thrum-review-{name}-{}-{seq}", std::process::id()));
@@ -29,7 +29,7 @@ impl Scratch {
         Self(dir)
     }
 
-    fn path(&self) -> &Path {
+    pub(crate) fn path(&self) -> &Path {
         &self.0
     }
 }
@@ -80,7 +80,7 @@ fn fixture_recording_and_save(scratch: &Path, steps: u32) -> (Vec<u8>, Vec<u8>, 
     (rec_bytes, save_bytes, start_tick, start_digest)
 }
 
-fn sample_take_input(
+pub(crate) fn sample_take_input(
     scratch: &Path,
     label: &str,
     pinned: bool,

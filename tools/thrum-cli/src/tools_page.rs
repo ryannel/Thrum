@@ -224,7 +224,8 @@ impl Server {
             .push(thread::Builder::new().name("tools HTTP".into()).spawn({
                 let bridge = server.bridge.clone();
                 let stop = Arc::clone(&server.stop);
-                move || serve(&http, socket, &bridge, &stop)
+                let game = game.to_path_buf();
+                move || serve(&http, socket, &bridge, &stop, &game)
             })?);
         fs::create_dir_all(game.join("target"))?;
         let staged = server
@@ -430,6 +431,7 @@ fn serve(
     address: SocketAddr,
     bridge: &Bridge,
     stop: &AtomicBool,
+    game: &Path,
 ) -> io::Result<()> {
     let mut pending = polls::Pending::default();
     while !stop.load(Ordering::Relaxed) {
@@ -441,7 +443,7 @@ fn serve(
         pending.respond(bridge);
         match http.accept() {
             Ok((socket, _)) => {
-                drop(respond(socket, address, bridge, &mut pending));
+                drop(respond(socket, address, bridge, &mut pending, game));
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => pending.wait(bridge),
             Err(error) => return Err(error),
@@ -455,6 +457,7 @@ fn respond(
     address: SocketAddr,
     bridge: &Bridge,
     pending: &mut polls::Pending,
+    game: &Path,
 ) -> io::Result<()> {
     socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -503,6 +506,11 @@ fn respond(
         reader.read_exact(&mut payload)?;
         return pending.poll(socket, bridge, &payload);
     }
+    if method == "GET"
+        && let Some((mime, body)) = crate::review::page::get(game, &path)
+    {
+        return reply_bytes(&mut socket, "200 OK", mime, &body);
+    }
     let (mime, body) = match (&*method, &*path) {
         ("GET", "/") => ("text/html; charset=utf-8", PAGE),
         ("GET", "/tools.js") => ("text/javascript", SCRIPT),
@@ -516,11 +524,16 @@ fn respond(
 }
 
 fn reply(socket: &mut TcpStream, status: &str, mime: &str, body: &str) -> io::Result<()> {
+    reply_bytes(socket, status, mime, body.as_bytes())
+}
+
+fn reply_bytes(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) -> io::Result<()> {
     write!(
         socket,
-        "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; frame-ancestors 'none'\r\nContent-Length: {}\r\n\r\n{body}",
+        "HTTP/1.1 {status}\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Type: {mime}\r\nX-Content-Type-Options: nosniff\r\nContent-Security-Policy: default-src 'self'; frame-ancestors 'none'\r\nContent-Length: {}\r\n\r\n",
         body.len()
-    )
+    )?;
+    socket.write_all(body)
 }
 
 #[cfg(test)]

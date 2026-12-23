@@ -275,7 +275,7 @@ pub struct TakeInput {
 /// The BLAKE3-256 hash of this manifest's serialized bytes is the take's [`TakeId`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TakeManifest {
-    /// Manifest format version (currently `1`).
+    /// Manifest format version (currently `2`).
     pub format: u32,
     /// Opaque project identifier that owns this take.
     pub project_id: ProjectId,

@@ -38,11 +38,22 @@ fn interleave_controls_and_steps_without_shifting_the_read_or_picture() -> Resul
 }
 
 #[test]
+fn a_repeated_offset_pictures_the_paused_tick_again_without_a_step() -> Result<()> {
+    let plan = Plan::parse(&json!({"frames":[12,12]}), None)?;
+    let picture = json!({"request":"picture"});
+    assert_eq!(
+        plan.requests(0, 12),
+        vec![json!({"request":"step","ticks":12}), picture.clone()]
+    );
+    assert_eq!(plan.requests(12, 12), vec![picture]);
+    Ok(())
+}
+
+#[test]
 fn refuse_bad_schedules_before_any_step_or_reload() {
     let action = json!({"map":"Pilot","field":"wheel","edit":{"kind":"steer","x":1}});
     for bad in [
         json!({"frames":[]}),
-        json!({"frames":[1,1]}),
         json!({"frames":[2,1]}),
         json!({"frames":[0.5]}),
         json!({"frames":[121]}),

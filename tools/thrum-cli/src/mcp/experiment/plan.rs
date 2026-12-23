@@ -29,8 +29,8 @@ fn frames(value: &Value) -> Result<Vec<u64>> {
             .as_u64()
             .filter(|n| *n <= 120)
             .ok_or("each frame must be a tick offset from 0 to 120")?;
-        if result.last().is_some_and(|last| *last >= tick) {
-            return Err("list frame offsets in increasing order without duplicates".into());
+        if result.last().is_some_and(|last| *last > tick) {
+            return Err("list frame offsets in order, earliest first".into());
         }
         result.push(tick);
     }

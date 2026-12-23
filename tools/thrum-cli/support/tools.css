@@ -83,5 +83,15 @@ summary { cursor: pointer; color: var(--accent) }
 .net-chart-legend { display: flex; justify-content: space-between; font: 11px ui-monospace, monospace; color: var(--quiet); margin-top: .25rem }
 input[type=range], input[type=checkbox] { accent-color: var(--accent); width: 100% }
 #error { color: #f0bf90; background: #332720; border: 1px solid #6f5443; padding: .5rem .75rem; margin-top: .75rem }
+#moment { margin-top: 1rem }
+#take { max-width: min(420px, 60vw) }
+.shot { position: relative; width: fit-content; max-width: 100%; margin-inline: auto }
+.shot img { display: block; max-width: 100%; max-height: 62vh; cursor: crosshair }
+#spot { position: absolute; width: 19px; height: 19px; margin: -9.5px 0 0 -9.5px; border: 2px solid #fff; border-radius: 100%; outline: 2px solid #000; pointer-events: none }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem }
+.copy input { flex: 1 1 320px; min-width: 0; font: 12px ui-monospace, monospace !important }
+.copy span { color: var(--quiet); font-size: 12px }
+#copy-marker { border-color: #46684f; color: var(--accent); background: #1e2d23 }
+[hidden] { display: none !important }
 @media (max-width: 720px) { .net-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (max-width: 540px) { .split { grid-template-columns: 1fr } #grid, #entity-detail { height: 36vh } }

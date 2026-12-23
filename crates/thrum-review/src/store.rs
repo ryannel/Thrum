@@ -35,6 +35,12 @@ const MANIFEST_FORMAT: u32 = 2;
 /// bounded.
 pub const DEFAULT_BUDGET_BYTES: u64 = 64 * 1024 * 1024;
 
+/// File beside the store that holds the project's identifier. Git may keep it, so that every clone
+/// of a project is the same project.
+const PROJECT_ID_FILE: &str = "project-id";
+const IGNORE_ALL: &str = "*\n";
+const IGNORE_ALL_BUT_ID: &str = "*\n!.gitignore\n!project-id\n";
+
 static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -80,7 +86,10 @@ pub struct TakeStore {
 impl TakeStore {
     /// Open or initialize the take store inside a game project at `<project_dir>/.thrum/takes`.
     ///
-    /// Also ensures `<project_dir>/.thrum/.gitignore` ignores all generated review artifacts.
+    /// Also ensures `<project_dir>/.thrum/.gitignore` ignores all generated review artifacts, and
+    /// keeps the project's identifier in `<project_dir>/.thrum/project-id`, which Git doesn't
+    /// ignore. A clone that has that file is the same project, and so is one whose takes were
+    /// deleted.
     ///
     /// # Errors
     /// Returns [`ReviewError`] if the directory cannot be created or existing store metadata is
@@ -89,10 +98,15 @@ impl TakeStore {
         let thrum_dir = project_dir.as_ref().join(".thrum");
         fs::create_dir_all(&thrum_dir).map_err(|e| ReviewError::io("create .thrum dir", e))?;
         let gitignore = thrum_dir.join(".gitignore");
-        if !gitignore.exists() {
-            write_atomic(&gitignore, b"*\n")?;
+        let ignores_id = fs::read(&gitignore).is_ok_and(|held| held == IGNORE_ALL.as_bytes());
+        if ignores_id || !gitignore.exists() {
+            write_atomic(&gitignore, IGNORE_ALL_BUT_ID.as_bytes())?;
         }
-        Self::open(thrum_dir.join("takes"))
+        Self::open_at(
+            &thrum_dir.join("takes"),
+            DEFAULT_BUDGET_BYTES,
+            Some(&thrum_dir.join(PROJECT_ID_FILE)),
+        )
     }
 
     /// Open or initialize a take store at `root` using [`DEFAULT_BUDGET_BYTES`].
@@ -113,7 +127,16 @@ impl TakeStore {
         root: impl AsRef<Path>,
         budget_bytes: u64,
     ) -> Result<Self, ReviewError> {
-        let root = root.as_ref().to_path_buf();
+        Self::open_at(root.as_ref(), budget_bytes, None)
+    }
+
+    /// `shared_id` is the file that settles the project's identifier, for a store in a project.
+    fn open_at(
+        root: &Path,
+        budget_bytes: u64,
+        shared_id: Option<&Path>,
+    ) -> Result<Self, ReviewError> {
+        let root = root.to_path_buf();
         fs::create_dir_all(root.join("objects"))
             .map_err(|e| ReviewError::io("create objects dir", e))?;
         fs::create_dir_all(root.join("pictures"))
@@ -121,9 +144,10 @@ impl TakeStore {
         fs::create_dir_all(root.join("manifests"))
             .map_err(|e| ReviewError::io("create manifests dir", e))?;
         let _lock = lock(&root)?;
+        let shared = shared_id.map(read_project_id).transpose()?.flatten();
 
         let config_path = root.join("project.json");
-        let config = if config_path.is_file() {
+        let mut config = if config_path.is_file() {
             let bytes =
                 fs::read(&config_path).map_err(|e| ReviewError::io("read project.json", e))?;
             let parsed: ProjectConfig =
@@ -139,7 +163,7 @@ impl TakeStore {
         } else {
             let config = ProjectConfig {
                 format: STORE_FORMAT,
-                project_id: ProjectId::generate()?,
+                project_id: shared.clone().map_or_else(ProjectId::generate, Ok)?,
                 budget_bytes,
             };
             let bytes = serde_json::to_vec_pretty(&config)
@@ -147,6 +171,18 @@ impl TakeStore {
             write_atomic(&config_path, &bytes)?;
             config
         };
+        match (shared, shared_id) {
+            (Some(id), _) if id != config.project_id => {
+                config.project_id = id;
+                let bytes = serde_json::to_vec_pretty(&config)
+                    .map_err(|e| ReviewError::json("project.json", e))?;
+                write_atomic(&config_path, &bytes)?;
+            }
+            (None, Some(path)) => {
+                write_atomic(path, format!("{}\n", config.project_id).as_bytes())?;
+            }
+            _ => {}
+        }
 
         let index_path = root.join("index.json");
         if !index_path.is_file() {
@@ -823,6 +859,14 @@ impl TakeStore {
         let bytes =
             serde_json::to_vec_pretty(index).map_err(|e| ReviewError::json("index.json", e))?;
         write_atomic(&self.root.join("index.json"), &bytes)
+    }
+}
+
+fn read_project_id(path: &Path) -> Result<Option<ProjectId>, ReviewError> {
+    match fs::read_to_string(path) {
+        Ok(text) => ProjectId::parse(text.trim()).map(Some),
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(ReviewError::io("read project-id", e)),
     }
 }
 
