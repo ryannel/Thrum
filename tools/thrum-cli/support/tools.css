@@ -94,9 +94,10 @@ a.button:hover { border-color: var(--quiet) }
 .panes.pair { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 figure { margin: 0; min-width: 0 }
 figcaption strong { min-width: 0; overflow-wrap: anywhere }
-.stage { display: grid; place-items: center; min-height: 160px; background: #0a0d0f; border: 1px solid var(--line); border-top: 0 }
+.stage { --tall: max(200px, calc(100vh - 420px)); container-type: inline-size; display: grid; place-items: center; min-height: 160px; background: #0a0d0f; border: 1px solid var(--line); border-top: 0 }
 .shot { position: relative; width: fit-content; max-width: 100% }
-.shot img { display: block; max-width: 100%; max-height: max(200px, calc(100vh - 420px)); cursor: crosshair }
+/* Sized from the recorded extent, so nothing moves when a picture arrives. */
+.shot img { display: block; width: min(100cqw, var(--wide) * 1px, var(--tall) * var(--ratio)); aspect-ratio: var(--ratio); cursor: crosshair }
 .gone { padding: 2.5rem 1rem; text-align: center; color: var(--quiet) }
 .gone strong { display: block; color: #f0bf90; margin-bottom: .25rem }
 .pairing { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .65rem; margin-bottom: .6rem; padding: .45rem .65rem; border: 1px solid #395542; background: #1b2820; border-radius: 5px }
@@ -144,6 +145,6 @@ button:disabled { opacity: .45; cursor: default }
 .copy span { color: var(--quiet); font-size: 12px }
 #copy-marker { border-color: #46684f; color: var(--accent); background: #1e2d23 }
 [hidden] { display: none !important }
-@media (max-width: 800px) { .player { grid-template-columns: 1fr auto; align-items: center } .scrub { grid-column: 1 / -1; grid-row: 2 } .shot img { max-height: max(180px, calc(100vh - 500px)) } }
+@media (max-width: 800px) { .player { grid-template-columns: 1fr auto; align-items: center } .scrub { grid-column: 1 / -1; grid-row: 2 } .stage { --tall: max(180px, calc(100vh - 500px)) } }
 @media (max-width: 720px) { .net-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 @media (max-width: 540px) { .split { grid-template-columns: 1fr } #grid, #entity-detail { height: 36vh } }

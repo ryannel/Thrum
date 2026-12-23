@@ -737,6 +737,8 @@ async function load(id) {
         const image = new Image();
         image.frame = frame;
         image.draggable = false;
+        image.style.setProperty("--wide", frame.extent[0]);
+        image.style.setProperty("--ratio", frame.extent[0] / frame.extent[1]);
         if (frame.picture?.status !== "available") return image;
         image.src = `/review/picture/${frame.picture.hash}`;
         image.ready = image.decode().catch(() => { image.failed = true; });
