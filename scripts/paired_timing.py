@@ -399,8 +399,15 @@ def prove(args):
     runs = {'parent first': (parent, {'same': again, 'added': added}),
             'added first': (added, {'swapped': parent})}
     waiting = [(walk, recipe, run) for walk in ('forest', 'river') for recipe in RECIPES for run in runs]
-    outcomes, shortest = {}, {}
+    outcomes, pace = {}, {}
     attempt = 0
+
+    def needs(case):
+        """Seconds for the shortest run of `case`: two rounds, each with the copy and every open kind."""
+        walk, recipe, run = case
+        still = [kind for kind in runs[run][1] if outcomes.get((walk, recipe, kind), 'unjudged') == 'unjudged']
+        return 1.2 * 2 * (len(still) + 1) * pace.get(walk, 20)
+
     while waiting:
         attempt += 1
         unjudged = []
@@ -408,7 +415,7 @@ def prove(args):
             walk, recipe, run = case
             left = args.limit - (time.monotonic() - begun)
             # A run can't be cut short, so none starts that would not finish in the time left.
-            if left < shortest.get((walk, run), 120):
+            if left < needs(case):
                 unjudged.append(case)
                 continue
             first, seconds = runs[run]
@@ -416,9 +423,10 @@ def prove(args):
             folder = work / f'{walk}-{recipe}-{run.replace(" ", "-")}-{attempt}'
             versions = [launcher(names[id(version)], version, walk, recipe, {}, folder)
                         for version in (first, *(seconds[kind] for kind in kinds))]
-            # Every run may use its part of the time left, and stops sooner once the first version's own
-            # copy shows that it can resolve the added work. The rest then goes to the runs after it.
-            seconds_each = left / (len(waiting) - index)
+            # The first attempt is as short as a run can be, because the load that spoils a run comes in
+            # stretches. The time left over then goes to the runs that are still unjudged. Each stops
+            # sooner once the first version's own copy shows that it can resolve half a millisecond.
+            seconds_each = 0 if attempt == 1 else left / (len(waiting) - index)
             # The river's frame takes about 40 ms at the usual size, and other work on the GPU
             # disturbs a long frame more, so the proof draws it at half that size.
             sized = argparse.Namespace(**{**vars(args), 'output': args.output if walk == 'forest' else [1280, 720]})
@@ -437,8 +445,7 @@ def prove(args):
             for index, kind in enumerate(kinds):
                 own = folder if index == 0 else folder / str(index + 1)
                 row = summary(json.loads((own / 'report.json').read_text()))
-                # A run takes two rounds at least, so this is what a repeat of it needs.
-                shortest[walk, run] = 1.2 * took * 2 / row['launches'][0]
+                pace[walk] = took / (row['launches'][0] * (len(kinds) + 1))
                 verdict = judge(kind, row, cost['ms'])
                 record['runs'].append({'walk': walk, 'recipe': recipe, 'kind': kind, 'attempt': attempt,
                                        'verdict': verdict, 'output': sized.output, **row})
@@ -449,8 +456,7 @@ def prove(args):
                 if verdict == 'unjudged' and case not in unjudged:
                     unjudged.append(case)
             save(EVIDENCE, 'prove.json', record)
-        if not any(args.limit - (time.monotonic() - begun) >= shortest.get((walk, run), 120)
-                   for walk, _, run in unjudged):
+        if not any(args.limit - (time.monotonic() - begun) >= needs(case) for case in unjudged):
             break
         waiting = unjudged
     record['seconds'] = time.monotonic() - begun
@@ -497,9 +503,8 @@ def main():
                             help='output size (2560x1440)')
         action.add_argument('--scale', type=int, default=50,
                             help='drawn size as a percentage of the output on each axis (50)')
-        # The proof asks for more, because a gap of one millisecond has an interval of its own.
-        action.add_argument('--resolve', type=float, default=0.3 if action is proof else 0.5,
-                            help='stop once a gap of this many milliseconds can be resolved (%(default)s)')
+        action.add_argument('--resolve', type=float, default=0.5,
+                            help='stop once a gap of this many milliseconds can be resolved (0.5)')
     args = parser.parse_args()
     if args.action != 'time':
         (EVIDENCE / 'reports').mkdir(parents=True, exist_ok=True)
