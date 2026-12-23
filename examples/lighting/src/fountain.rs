@@ -10,10 +10,11 @@ use thrum_particles::{Appearance, Birth, Emitter, Kind, Particles, Source, Sprea
 use thrum_render::extract::SourceTick;
 
 const MIST: usize = 0;
-const DROPS: usize = 1;
+const JET: usize = 1;
+const DROPS: usize = 2;
 const NOZZLE: f32 = 0.57;
 
-fn kinds() -> [Kind; 2] {
+fn kinds() -> [Kind; 3] {
     [
         Kind {
             capacity: 15360,
@@ -31,12 +32,35 @@ fn kinds() -> [Kind; 2] {
                 radius: 0.6,
             },
             appearance: Appearance {
-                radius: [0.044, 0.18],
+                radius: [0.032, 0.125],
                 radius_spread: 0.22,
-                opacity: [0.0065, 0.0],
+                opacity: [0.021, 0.0004],
                 softness: 1.0,
                 stretch: 0.012,
                 forward: 0.68,
+            },
+        },
+        // The narrow, short-lived core breaks up well before the
+        // dispersed drops reach the top of their flight.
+        Kind {
+            capacity: 2048,
+            drag: Spread {
+                centre: 0.21,
+                radius: 0.06,
+            },
+            gravity: Spread::fixed(9.81),
+            wind: Spread::fixed(1.0),
+            lifetime: Spread {
+                centre: 0.37,
+                radius: 0.11,
+            },
+            appearance: Appearance {
+                radius: [0.012, 0.008],
+                radius_spread: 0.22,
+                opacity: [0.42, 0.0],
+                softness: 0.64,
+                stretch: 0.009,
+                forward: 0.45,
             },
         },
         Kind {
@@ -71,6 +95,46 @@ fn rise(tick: u64, first: u64) -> f32 {
     v * v * (3. - 2. * v)
 }
 
+fn nozzle(tick: u64) -> Birth {
+    let pressure = rise(tick, 90);
+    let speed = 4.1 + 2.65 * pressure;
+    // A birth represents the nozzle's travel during one tick.
+    // Distribute it along the stream to avoid rows of beads.
+    Birth {
+        kind: DROPS,
+        cause: 1,
+        count: 208,
+        position: Vec3::new(0., NOZZLE + speed / 120., 0.),
+        position_spread: Vec3::new(0.026, speed / 120., 0.026),
+        velocity: Vec3::Y * speed,
+        velocity_spread: Vec3::new(0.49, 0.64, 0.49),
+        level: Some(0.0),
+    }
+}
+
+impl Fountain {
+    // Shed fine spray from the thrown water. Re-evaluating that short
+    // flight from its birth also works on a skipped or retried tick.
+    fn atomize(&self, now: SourceTick, delay: u16, index: u32) -> Option<Birth> {
+        let tick = now.tick.checked_sub(delay.into())?;
+        let source = SourceTick { tick, ..now };
+        let parent = nozzle(tick);
+        let wind = self.wind(source, parent.position);
+        let drop = parent.particle(&kinds()[DROPS], tick, index, wind)?;
+        let jet = drop.at(f32::from(delay) / 60.)?;
+        Some(Birth {
+            kind: MIST,
+            cause: 20 + u64::from(index),
+            count: 16,
+            position: jet.position,
+            position_spread: Vec3::splat(0.026),
+            velocity: jet.velocity * 0.42,
+            velocity_spread: Vec3::new(0.85, 0.64, 0.85),
+            level: parent.level,
+        })
+    }
+}
+
 impl Source for Fountain {
     fn wind(&self, source: SourceTick, _at: Vec3) -> Vec2 {
         if self.breeze {
@@ -81,32 +145,26 @@ impl Source for Fountain {
     }
 
     fn births(&self, source: SourceTick, out: &mut Emitter<'_>) {
+        let main = nozzle(source.tick);
         let pressure = rise(source.tick, 90);
-        let speed = 4.1 + 2.65 * pressure;
-        // A birth represents the nozzle's travel during one tick.
-        // Distribute it along the stream to avoid rows of beads.
-        let main = Birth {
-            kind: DROPS,
-            cause: 1,
-            count: 208,
-            position: Vec3::new(0., NOZZLE + speed / 120., 0.),
-            position_spread: Vec3::new(0.026, speed / 120., 0.026),
-            velocity: Vec3::Y * speed,
-            velocity_spread: Vec3::new(0.58, 0.68, 0.58),
-            level: Some(0.0),
-        };
+        let speed = main.velocity.y;
         out.post(main);
         out.post(Birth {
-            kind: MIST,
+            kind: JET,
             cause: 2,
-            count: 100,
-            velocity: Vec3::Y * (0.63 * speed),
-            velocity_spread: Vec3::new(1.38, 1.52, 1.38),
+            count: 28,
+            position_spread: Vec3::new(0.014, speed / 120., 0.014),
+            velocity_spread: Vec3::new(0.105, 0.34, 0.105),
             ..main
         });
+        for (delay, index) in [(7, 0), (11, 1), (14, 2), (18, 3), (22, 4), (25, 5)] {
+            if let Some(birth) = self.atomize(source, delay, index) {
+                out.post(birth);
+            }
+        }
         for (cause, dir) in [(3, Vec3::X), (4, -Vec3::X), (5, Vec3::Z), (6, -Vec3::Z)] {
             let launch = dir * (0.87 + pressure * 0.36) + Vec3::Y * (speed * 0.63);
-            out.post(Birth {
+            let side = Birth {
                 cause,
                 count: 44,
                 position: dir * 0.21 + Vec3::Y * (NOZZLE - 0.16) + launch / 120.,
@@ -114,6 +172,15 @@ impl Source for Fountain {
                 velocity: launch,
                 velocity_spread: Vec3::new(0.18, 0.43, 0.18),
                 ..main
+            };
+            out.post(side);
+            out.post(Birth {
+                kind: JET,
+                cause: 6 + cause,
+                count: 9,
+                position_spread: Vec3::new(0.008, launch.y / 120., 0.008),
+                velocity_spread: Vec3::new(0.063, 0.125, 0.063),
+                ..side
             });
         }
     }
