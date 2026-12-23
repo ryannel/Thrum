@@ -824,7 +824,7 @@
     {
       "id": "WP13",
       "name": "A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows",
-      "status": "ready_for_review",
+      "status": "done",
       "quality_bar": "A handful of rocks reserves tens of megabytes on every device profile, not gigabytes. The reservation is a stated function of the scene's content that a test holds on the Mac's default profile, the way a shipped engine sizes a geometry pool from a content budget and never from the device's ceiling.",
       "items": [
         {
@@ -834,7 +834,9 @@
           "lock": "gpu",
           "target": "mac-metal",
           "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP13/summary.md"
+          "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP13/summary.md",
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP13-review.md"
         },
         {
           "id": "WP13.2",
@@ -845,8 +847,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/CONTENT-LOOP/WP13/summary.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP13-review.md"
         }
       ],
       "failed_reviews": 0,

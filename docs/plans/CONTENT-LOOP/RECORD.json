@@ -1137,7 +1137,34 @@
     },
     "WP13": {
       "definitions": "219326bcc24a9f66a7fde9144727b94a24128bf9f9f4f3017f3f13f57420f080",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "pass",
+          "commit": "9b6e0ccf8525168704fde954e053d702b3bf9ba5",
+          "review": ".orchestrate/evidence/CONTENT-LOOP/WP13-review.md",
+          "items": {
+            "WP13.1": "pass",
+            "WP13.2": "pass"
+          },
+          "summary": "WP13 passes. At `9b6e0ccf8` the exit scene on this Mac's default profile reserves 33,777,856 bytes where the builder recorded 8,589,934,572 before, and the V1 page in real Chrome creates 34,321,072 bytes of arena buffers and draws an edited rock exactly as a fresh page does. The size follows the scene's rows, the report reads the created buffers, and no host passes the device's limit on as a capacity.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 176635,
+            "cached": 3099064,
+            "output": 20377,
+            "cost_usd": 2.440241,
+            "turns": 1
+          },
+          "at": "2026-12-23T03:46:23Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Round two of the code-review fixes for this module. The review is in tmp/code-review-2026-12-12/ (REVIEW.md; result.json",
@@ -1174,6 +1201,13 @@
           "turns": 3,
           "cost_usd": 5.729515
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "9b6e0ccf8525168704fde954e053d702b3bf9ba5",
+        "review": ".orchestrate/evidence/CONTENT-LOOP/WP13-review.md",
+        "checked": "92f02c5e77679271b49fa8918d5dde8b0234f0aa",
+        "at": "2026-12-23T03:46:23Z"
       }
     },
     "WP14": {
