@@ -306,7 +306,7 @@ pub(crate) enum Parameter {
 }
 
 impl Parameter {
-    fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         match self {
             Self::Query(name, _)
             | Self::Exclusive(name, _)

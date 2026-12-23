@@ -40,7 +40,7 @@ pub(crate) fn get(project_dir: &Path, path: &str) -> Option<(&'static str, Vec<u
         ("mark", Some(id)) => {
             let frame = parts.next()?.parse().ok()?;
             let point: MarkerPoint = parts.next()?.parse().ok()?;
-            mark(project_dir, Some(id), None, Some(frame), Some(point))
+            mark(project_dir, Some(id), None, Some(frame), Some(point)).map_err(|e| e.to_string())
         }
         _ => return None,
     };

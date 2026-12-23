@@ -159,7 +159,7 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
-| T0901 | The traced tick is outside the recording, or `--tick` is missing. | Choose a committed tick ([agent](agent.md)). |
+| T0901 | The traced tick is outside the recording, or `--tick` is missing or no tick. | Choose a committed tick ([agent](agent.md)). |
 | T0902 | The recording belongs to other rules, or a trace named neither a recording nor `--live`. | Trace with the matching build and one source. |
 | T0903 | A trace argument is malformed. | Correct the argument the message names. |
 | T0904 | A recording's last tick was cut off, so it plays up to the one before. | Nothing: every whole tick is kept ([saves](saves.md)). |
@@ -186,6 +186,10 @@ with the reason and `error_code`. The tools of `thrum mcp` refuse in
 | 2 | The command line was not understood, so nothing ran. |
 | 3 | This folder holds no game that this tool can use, or no game is running here. |
 | 4 | A program, SDK target or device that the command needs is not installed. |
+
+A code says the same thing from every command, and settles the exit code. The one
+exception is `trace`, which exits 2 with a T09 code when its own command line
+cannot be asked of any recording.
 
 An `error_code` is a T code from this chapter, a compiler or lint code such as
 `E0425`, or one of the tool's own:

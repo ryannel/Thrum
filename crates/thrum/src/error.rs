@@ -148,7 +148,9 @@ pub(crate) fn unknown_name<'a>(
         .into_iter()
         .map(|known| {
             let candidate = last(known);
-            let apart = !(candidate.contains(&asked) || asked.contains(&candidate));
+            // A short name that happens to sit inside a longer word says nothing about it.
+            let within = asked.contains(&candidate) && candidate.len() * 2 > asked.len();
+            let apart = !(candidate.contains(&asked) || within);
             (apart, edit_distance(&asked, &candidate), known)
         })
         .collect();

@@ -73,20 +73,25 @@ impl Graph {
     }
 }
 
+/// Refuse a folder that cannot hold a game. Cargo would use a workspace above it, or say only
+/// that it found no manifest.
+pub(crate) fn game_folder(directory: &Path) -> std::result::Result<(), Refusal> {
+    if directory.join("Cargo.toml").is_file() {
+        return Ok(());
+    }
+    Err(Refusal::new(
+        "no-game",
+        "there is no game here. Run this command from the game folder, or make a game with thrum new",
+    )
+    .with("folder", directory.display().to_string()))
+}
+
 pub(crate) fn matched(
     directory: &Path,
     legacy: Option<&Path>,
     mode: Mode,
 ) -> Result<(Arc<Value>, &'static str)> {
-    // Cargo would use a workspace above this folder, or say only that it found no manifest.
-    if !directory.join("Cargo.toml").is_file() {
-        return Err(Refusal::new(
-            "no-game",
-            "there is no game here. Run this command from the game folder, or make a game with thrum new",
-        )
-        .with("folder", directory.display().to_string())
-        .into());
-    }
+    game_folder(directory)?;
     let web = mode == Mode::Web;
     let mut slot = GRAPH.lock().expect("game graph");
     if !slot

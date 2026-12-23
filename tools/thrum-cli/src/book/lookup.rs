@@ -387,6 +387,21 @@ mod tests {
         let table = CommandTable::default_table().unwrap();
         let told = find(&table, Some("Sprit"), false).unwrap_err().to_string();
         assert!(told.contains("thrum::Sprite"), "{told}");
+        for (name, near) in [
+            ("water", "water_model"),
+            ("weather", "weather_and_day"),
+            ("clouds", "cloud_weather_sky"),
+            ("sunset", "sunset_sky"),
+        ] {
+            let told = find(&table, Some(name), false).unwrap_err().to_string();
+            assert!(told.contains(near), "{told}");
+            assert!(!told.contains("::"), "{told}");
+        }
+        let told = find(&table, Some("combat"), false).unwrap_err().to_string();
+        assert!(
+            !told.contains("nearest") && told.contains("--search combat"),
+            "{told}"
+        );
         let told = find(&table, Some("rules#phase"), false)
             .unwrap_err()
             .to_string();

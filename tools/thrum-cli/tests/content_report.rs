@@ -186,6 +186,16 @@ fn clearing_rig_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/clearing/assets/walker.thanim")
 }
 
+/// What the command printed, less the `success` that only a command says.
+fn report(stdout: &[u8]) -> Value {
+    let mut report: Value = serde_json::from_slice(stdout).expect("one JSON document");
+    let success = report
+        .as_object_mut()
+        .and_then(|report| report.remove("success"));
+    assert_eq!(success, Some(json!(true)), "{report}");
+    report
+}
+
 #[test]
 fn capability_report_matches_cooker_list_via_cli_and_mcp_with_empty_path() {
     let scratch = Scratch::new("content-report-caps");
@@ -211,8 +221,7 @@ fn capability_report_matches_cooker_list_via_cli_and_mcp_with_empty_path() {
         "thrum inspect --message-format json failed: {}",
         String::from_utf8_lossy(&cli_json_out.stderr)
     );
-    let cli_caps: Value =
-        serde_json::from_slice(&cli_json_out.stdout).expect("parse CLI capabilities JSON");
+    let cli_caps = report(&cli_json_out.stdout);
     assert_eq!(
         cli_caps["cooker"], expected_cooker,
         "CLI capability report must agree with thrum-cook's own source list and versions"
@@ -312,7 +321,7 @@ fn local_model_rig_and_instances_inspect_via_cli_and_mcp_with_empty_path() {
         "model inspect failed: {}",
         String::from_utf8_lossy(&model_cli.stderr)
     );
-    let model_json: Value = serde_json::from_slice(&model_cli.stdout).expect("model json");
+    let model_json = report(&model_cli.stdout);
     assert_eq!(model_json["kind"], "mesh");
     assert_eq!(model_json["cookable"], true);
     assert_eq!(model_json["details"]["type"], "mesh");
@@ -348,7 +357,7 @@ fn local_model_rig_and_instances_inspect_via_cli_and_mcp_with_empty_path() {
         "rig inspect failed: {}",
         String::from_utf8_lossy(&rig_cli.stderr)
     );
-    let rig_json: Value = serde_json::from_slice(&rig_cli.stdout).expect("rig json");
+    let rig_json = report(&rig_cli.stdout);
     assert_eq!(rig_json["kind"], "animation_rig");
     assert_eq!(rig_json["cookable"], true);
     assert_eq!(rig_json["details"]["type"], "animation_rig");
@@ -396,7 +405,7 @@ fn local_model_rig_and_instances_inspect_via_cli_and_mcp_with_empty_path() {
         "instances inspect failed: {}",
         String::from_utf8_lossy(&inst_cli.stderr)
     );
-    let inst_json: Value = serde_json::from_slice(&inst_cli.stdout).expect("instances json");
+    let inst_json = report(&inst_cli.stdout);
     assert_eq!(inst_json["kind"], "instance_list");
     assert_eq!(inst_json["details"]["type"], "instance_list");
     assert_eq!(inst_json["details"]["instance_count"], 3);

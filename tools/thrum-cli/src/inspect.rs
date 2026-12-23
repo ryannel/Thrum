@@ -10,7 +10,7 @@ use thrum_cook::inspect::{
     ContentCapabilities, InspectDetails, InspectError, InspectReport, capabilities, inspect_path,
 };
 
-use crate::Result;
+use crate::{Result, refusal::Refusal};
 
 /// Run `thrum inspect` from the CLI.
 pub(crate) fn run_cli(
@@ -21,14 +21,17 @@ pub(crate) fn run_cli(
 ) -> Result<()> {
     if json {
         let report = match path {
-            None => serde_json::to_string_pretty(&capabilities())?,
+            None => serde_json::to_string(&capabilities())?,
             Some(path) => {
                 let report = inspect_path(&resolve(directory, path))
-                    .map_err(|error| error_json(&error).to_string())?;
-                serde_json::to_string_pretty(&report)?
+                    .map_err(|error| Refusal::told(error_json(&error)))?;
+                serde_json::to_string(&report)?
             }
         };
-        writeln!(out, "{report}")?;
+        // Read back from text, so that a short float stays as short as the cooker wrote it.
+        let mut report: Value = serde_json::from_str(&report)?;
+        report["success"] = true.into();
+        writeln!(out, "{}", serde_json::to_string_pretty(&report)?)?;
     } else if let Some(path) = path {
         write_report_text(&inspect_path(&resolve(directory, path))?, out)?;
     } else {

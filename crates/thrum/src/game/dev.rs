@@ -1394,6 +1394,17 @@ impl TestGame {
                 "hold or steer for 1 to 120 ticks, press for 1, or release without a duration",
             ));
         }
+        // A key that goes down during a pause is never read as play. Without a duration this edit
+        // would do nothing, and a hold would block the next one until its release.
+        if !(matches!(edit, ActionEdit::Release) || edit.places_look())
+            && action.ticks.is_none()
+            && self.authority.state.paused_after(&self.inputs.pause)
+        {
+            return Err(Error::invalid(
+                "dev input",
+                "the game is paused, so give `ticks`: how many stepped ticks a hold or steer lasts, or 1 for a press. Without `ticks`, resume the game first",
+            ));
+        }
         let pending = &mut self
             .dev_link
             .as_mut()
@@ -1405,15 +1416,7 @@ impl TestGame {
                 "too many events before the next sample",
             ));
         }
-        let screen = &self.screen.input;
-        // An explicitly timed action is queued for eligible game ticks. Without
-        // a duration, play presses still obey the device's ordinary pause gate.
-        let epoch = (matches!(edit, ActionEdit::Release)
-            || edit.places_look()
-            || action.ticks.is_some()
-            || screen.accepts_play_presses())
-        .then(|| screen.binding_epoch(context))
-        .flatten();
+        let epoch = self.screen.input.binding_epoch(context);
         pending.push(LinkedAction {
             action,
             player,
