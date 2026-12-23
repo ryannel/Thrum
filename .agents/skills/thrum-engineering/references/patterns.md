@@ -91,8 +91,8 @@ let target = thrum_test_support::target::new(&device, thrum_test_support::target
 let texels = target.read(&device, &queue);
 ```
 
-`gpu` is the one way in: it reports a skip, fails under `THRUM_REQUIRE_GPU=1`, and fails in a CPU run with the line that
-[.config/device-tests.tsv](../../../../.config/device-tests.tsv) needs. Pass `Some(wgpu::Backend::Metal)` when the test
+`gpu` is the one way in: it reports a skip, fails under `THRUM_REQUIRE_GPU=1`, and fails in a CPU run with the command that lists
+the test in [.config/device-tests.tsv](../../../../.config/device-tests.tsv). Pass `Some(wgpu::Backend::Metal)` when the test
 asserts Metal. Rule: `device-tests` refuses a line whose test is gone; `python3 scripts/device_tests.py tidy` sorts the
 file and drops lines that name CPU tests.
 

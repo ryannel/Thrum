@@ -1,16 +1,17 @@
 """The tests that need a GPU, `.config/device-tests.tsv`. A CPU test is listed nowhere.
 
+    python3 scripts/device_tests.py add <binary ID> <case> <build>
     python3 scripts/device_tests.py tidy
 
-`tidy` drops rows of the older form that classify CPU tests, merges repeated rows and sorts the
-rest; run it after merging a branch that still appended such rows. `./dev check` runs the CPU tests
-with the GPU refused, so a test that opens one without a row here fails there and prints its row.
+`add` lists one test. `./dev check` runs the CPU tests with the GPU refused, so a test that opens one
+without a row here fails there and prints its own `add` command. `tidy` drops rows of the older form that classify CPU tests, merges repeated rows and sorts the
+rest; run it after merging a branch that still appended such rows.
 """
 from pathlib import Path
 import re
 import sys
 
-from shape_matchers import main_tier_lines, mask
+from shape_matchers import main_tier_lines, mask, package_for, test_targets
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ".config/device-tests.tsv"
@@ -19,7 +20,7 @@ TIDY = "run python3 scripts/device_tests.py tidy"
 HEADER = """\
 # The tests that need a GPU, one to a line: Nextest binary ID, case, and the builds it runs in.
 # A CPU test is listed nowhere. A test that opens a device without a line here fails in ./dev check
-# with the exact line to add; ./dev check-docs refuses a line whose test is gone.
+# with the command that adds its line; ./dev check-docs refuses a line whose test is gone.
 # A build is workspace, draw-probe, or a line of long-tests.txt: feature:<package>:<features> or
 # long:<package>:<binary>:<profile>. ignored: before one marks a case that build holds and skips.
 """
@@ -28,13 +29,16 @@ HEADER = """\
 ATTR_CONTENT = r"[^\[\]]*"
 ATTRIBUTES = r"((?:#\s*\[" + ATTR_CONTENT + r"\]\s*)+)(?:pub(?:\s*\([^)]*\))?\s+)?(?:async\s+)?\bfn\s+(\w+)\s*\("
 GPU_MACRO = r"\bmacos_gpu_test!\s*\{\s*(?:#\s*\[" + ATTR_CONTENT + r"\]\s*)*fn\s+(\w+)\s*\("
+IGNORED = re.compile(r"\[\s*ignore\b")
 TEST = re.compile(r"\[\s*(?:cfg_attr\s*\(.*,\s*)?(?:\w+::)*(?:test|wasm_bindgen_test)\s*[\])(]", re.S)
 
 
-def test_names(text):
-    """The functions of a Rust source file that carry a test attribute."""
-    names = {match[2] for match in re.finditer(ATTRIBUTES, text) if TEST.search(match[1])}
-    return names | set(re.findall(GPU_MACRO, text))
+def test_functions(text):
+    """Each function of a Rust source file that carries a test attribute, with whether it is ignored."""
+    for pattern in (ATTRIBUTES, GPU_MACRO):
+        for match in re.finditer(pattern, text):
+            if pattern is GPU_MACRO or TEST.search(match[1]):
+                yield match[match.lastindex], IGNORED.search(match[0]) is not None
 
 
 def read_rows(text):
@@ -81,22 +85,29 @@ def known_builds(root):
     return builds
 
 
-def guard(root, paths, manifests):
-    """Refuse a row whose test is gone, repeated or in no known build: [(path, line, why)]."""
+def guard(root, paths, manifests, changed=None):
+    """Refuse a row whose test is gone, repeated or in no known build: [(path, line, why)].
+
+    `changed` looks only at the rows of the packages that own those paths, which may be deleted ones.
+    """
     if INVENTORY not in paths:
         return []
     try:
         rows, older = read_rows((root / INVENTORY).read_text())
     except ValueError as error:
         return [(INVENTORY, 1, str(error))]
-    refused = [(INVENTORY, number, f"a CPU test needs no row, and a device row has three fields: {TIDY}")
-               for number in older[:1]]
     folders = {manifest["package"]["name"]: folder.as_posix() + "/" for folder, manifest in manifests.items()
                if "package" in manifest}
+    if changed is not None:
+        owners = {package_for(Path(path), manifests) for path in changed if path.endswith((".rs", "Cargo.toml"))}
+        owners = {manifests[folder]["package"]["name"] for folder in owners if folder is not None}
+        rows = [row for row in rows if row[1].split("::", 1)[0] in owners]
+    refused = [(INVENTORY, number, f"a CPU test needs no row, and a device row has three fields: {TIDY}")
+               for number in older[:1]]
     wanted = {}
     for _, binary, case, _ in rows:
         wanted.setdefault(binary.split("::", 1)[0], set()).add(case.rsplit("::", 1)[-1])
-    found = {}
+    ignored = {}  # (package, function) -> whether each test of that name is ignored
     for package, names in wanted.items():
         folder = folders.get(package)
         if folder is None:
@@ -108,28 +119,46 @@ def guard(root, paths, manifests):
             text = (root / path).read_text()
             if names.isdisjoint(name.findall(text)):
                 continue
-            found.setdefault(package, set()).update(names & test_names(mask(text, strings=True)))
+            for function, skipped in test_functions(mask(text, strings=True)):
+                ignored.setdefault((package, function), set()).add(skipped)
+    targets = {f"{package}::{target}" for package, target, *_ in test_targets(root, paths, manifests)} if rows else set()
     builds, seen = known_builds(root), set()
     for number, binary, case, variants in rows:
         label = f"{binary} {case}"
-        if case.rsplit("::", 1)[-1] not in found.get(binary.split("::", 1)[0], ()):
+        marks = ignored.get((binary.split("::", 1)[0], case.rsplit("::", 1)[-1]))
+        if marks is None:
             refused.append((INVENTORY, number, f"{label} is no longer a test: remove the line"))
+        elif "::" in binary and "/" not in binary and binary not in targets:
+            refused.append((INVENTORY, number, f"{label}: {binary} is no longer a test target: remove the line, and "
+                                               "if the test moved, ./dev quick prints the command that lists it again"))
         if (binary, case) in seen:
             refused.append((INVENTORY, number, f"{label} is listed twice: {TIDY}"))
         seen.add((binary, case))
         for variant in variants:
-            if variant.removeprefix("ignored:") not in builds:
+            build = variant.removeprefix("ignored:")
+            if build not in builds:
                 refused.append((INVENTORY, number, f"{label}: no build is named {variant}"))
+            elif marks is not None and (variant != build or build.startswith("long:")) not in marks:
+                refused.append((INVENTORY, number, f"{label}: {variant} disagrees with the test, which is "
+                                                   f"{'' if True in marks else 'not '}ignored"))
     return refused
 
 
+def added(text, row):
+    """The list with one more row, in its place."""
+    if len(row) != 3 or any(not field or re.search(r"\s", field) for field in row):
+        raise ValueError("add takes a binary ID, a case and a build")
+    return tidied(text.rstrip("\n") + "\n" + "\t".join(row) + "\n")
+
+
 def main():
-    if sys.argv[1:] != ["tidy"]:
+    command, *row = sys.argv[1:] or [""]
+    if command not in ("add", "tidy") or (command == "tidy" and row):
         print(__doc__.strip(), file=sys.stderr)
         return 2
     path = ROOT / INVENTORY
     before = path.read_text()
-    after = tidied(before)
+    after = tidied(before) if command == "tidy" else added(before, row)
     path.write_text(after)
     count = lambda text: sum(1 for line in text.splitlines() if line and not line.startswith("#"))
     print(f"{INVENTORY}: {count(before)} rows before, {count(after)} after")

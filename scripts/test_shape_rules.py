@@ -46,21 +46,50 @@ class Fixture(unittest.TestCase):
 fn publication() { open_device(); }
 #[cfg_attr(feature = "trace", test)]
 fn measure() { open_device(); }
+#[test]
+#[ignore = "long: drift"]
+fn soak() { open_device(); }
 pub fn open_device() {}
 """)
-        self.write(".config/long-tests.txt", "engine features=trace it\n")
+        self.write(".config/long-tests.txt", "engine features=trace it\nengine it release\n")
         good = "engine::it\tpublication\tworkspace, feature:engine:trace\nengine::it\tmeasure\tfeature:engine:trace\n"
+        good += "engine::it\tsoak\tignored:workspace, long:engine:it:release\n"
         self.write(shapes.device_tests.INVENTORY, good)
         self.assertEqual(self.sites("refused"), [])
         for row, why in (("engine::it\topen_device\tworkspace", "is no longer a test: remove the line"),
+                         ("engine::pool_gpu\tpublication\tworkspace", "engine::pool_gpu is no longer a test target: remove the line"),
                          ("engine::it\tpublication\tworkspace", "is listed twice"),
+                         ("engine\tpublication\tignored:workspace", "disagrees with the test, which is not ignored"),
+                         ("engine\tsoak\tworkspace", "disagrees with the test, which is ignored"),
                          ("engine\tmeasure\tfeature:engine:gone", "no build is named feature:engine:gone"),
                          ("engine::it\tparse\tcpu\tworkspace\ttests/it.rs", "a CPU test needs no row")):
             with self.subTest(row=row):
                 self.write(shapes.device_tests.INVENTORY, good + row + "\n")
                 refused = self.sites("refused")
-                self.assertEqual([(path, line) for path, line, *_ in refused], [(shapes.device_tests.INVENTORY, 3)])
+                self.assertEqual([(path, line) for path, line, *_ in refused], [(shapes.device_tests.INVENTORY, 4)])
                 self.assertIn(why, refused[0][3])
+
+    def test_a_deleted_test_file_names_its_rows_in_a_quick_run(self):
+        self.write("crates/engine/tests/pool_gpu.rs", "#[test]\nfn draws() {}\n")
+        self.write("crates/engine/tests/it.rs", "#[test]\nfn draws() {}\n")
+        self.write(shapes.device_tests.INVENTORY, "engine::pool_gpu\tdraws\tworkspace\n")
+        moved = "crates/engine/tests/pool_gpu.rs"
+        self.assertEqual(self.found("device-tests", moved), [])
+        (self.root / moved).unlink()
+        self.assertIn(f"{shapes.device_tests.INVENTORY}:1: device-tests: engine::pool_gpu draws: engine::pool_gpu is no longer",
+                      "\n".join(self.found("device-tests", moved)))
+        self.assertEqual(self.found("device-tests", "docs/words.md"), [])
+
+    def test_the_command_a_failing_test_prints_adds_its_row(self):
+        before = "engine::it\tparse\tworkspace\n"
+        row = ["engine::it", "gpu::draws", "feature:engine:trace,other/trace"]
+        after = shapes.device_tests.added(before, row)
+        self.assertEqual([line for line in after.splitlines() if not line.startswith("#")],
+                         ["\t".join(row), "engine::it\tparse\tworkspace"])
+        self.assertEqual(shapes.device_tests.added(after, row), after)
+        for wrong in (row[:2], [*row[:2], ""], ["engine::it", "gpu draws", "workspace"]):
+            with self.assertRaises(ValueError):
+                shapes.device_tests.added(before, wrong)
 
     def test_tidy_drops_the_rows_of_cpu_tests(self):
         older = ("engine::it\tparse\tcpu\tworkspace\tcrates/engine/tests/it.rs\n"

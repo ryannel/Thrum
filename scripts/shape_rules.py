@@ -46,7 +46,7 @@ def files_in(root):
 def inventory(root, only=None):
     """The counts of every rule and their sites. `only` looks at those files alone, and leaves out the
     rules that need the whole repository."""
-    paths = files_in(root)
+    paths = everything = files_in(root)
     manifests = {}
     for p in paths:
         if p == "Cargo.toml" or p.endswith("/Cargo.toml"):
@@ -71,9 +71,9 @@ def inventory(root, only=None):
     if only is None or NEXTEST in only:
         sites["limit-exempt"], refused = limit_exempt(root, paths)
         refusals += [(path, line, "limit-exempt", why) for path, line, why in refused]
-    if only is None or device_tests.INVENTORY in only:
-        refusals += [(path, line, device_tests.RULE, why)
-                     for path, line, why in device_tests.guard(root, files_in(root), manifests)]
+    changed = None if only is None or device_tests.INVENTORY in only else only
+    refusals += [(path, line, device_tests.RULE, why)
+                 for path, line, why in device_tests.guard(root, everything, manifests, changed)]
     for relative in paths:
         path = Path(relative)
         if not path.parts or path.parts[0] not in {"crates", "examples", "tools", "scripts"}:
