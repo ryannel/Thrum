@@ -7,6 +7,14 @@ publish.workspace = true
 description = "Rocks, wells and a yard of crates on rigid bodies, authored with the Thrum SDK"
 autotests = false
 
+[lib]
+test = false
+
+[[bin]]
+name = "bodies-sdk"
+path = "src/main.rs"
+test = false
+
 [features]
 # The window and capture, for `cargo play`; the conformance runner builds without them.
 default = ["play"]

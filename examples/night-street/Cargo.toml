@@ -7,6 +7,14 @@ publish.workspace = true
 description = "A side-on night street lit by its lamps, an ember, a sweeping beam and a strike of lightning, drawn with the Thrum SDK's light calls"
 autotests = false
 
+[lib]
+test = false
+
+[[bin]]
+name = "night-street"
+path = "src/main.rs"
+test = false
+
 [features]
 # Count GPU objects in the cost record that RENDER-2D's WP14 takes with `--thrum-costs`.
 creation-counters = ["thrum/creation-counters"]

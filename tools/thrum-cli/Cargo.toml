@@ -12,6 +12,7 @@ autotests = false
 [[bin]]
 name = "thrum"
 path = "src/main.rs"
+test = false
 
 [[test]]
 name = "it"

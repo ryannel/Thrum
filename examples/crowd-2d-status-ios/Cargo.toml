@@ -8,6 +8,7 @@ description = "UIKit entry point for the Crowd status display"
 
 [lib]
 crate-type = ["staticlib", "rlib"]
+test = false
 
 [lints]
 workspace = true

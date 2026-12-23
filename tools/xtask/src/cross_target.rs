@@ -243,20 +243,21 @@ pub(crate) fn check_windows() -> TaskResult {
     let wrapper = wrapper_environment(&dir, env::var_os("RUSTC_WRAPPER"));
     let path = env::var_os("PATH").unwrap_or_default();
     let path = env::join_paths(std::iter::once(dir).chain(env::split_paths(&path)))?;
-    let status = crate::cargo_command()
-        .args([
-            "check",
-            "--locked",
-            "--offline",
-            "--workspace",
-            "--all-targets",
-            "--target",
-            WINDOWS,
-        ])
-        .envs(vars)
-        .envs(wrapper)
-        .env("PATH", path)
-        .status()?;
+    let status = crate::lane::status(
+        crate::cargo_command()
+            .args([
+                "check",
+                "--locked",
+                "--offline",
+                "--workspace",
+                "--all-targets",
+                "--target",
+                WINDOWS,
+            ])
+            .envs(vars)
+            .envs(wrapper)
+            .env("PATH", path),
+    )?;
     if !status.success() {
         return Err(format!(
             "the Windows type-check failed ({status}): un-gated code uses an Apple-only or Unix-only item; gate it or give the other platforms a path"

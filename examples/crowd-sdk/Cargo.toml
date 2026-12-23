@@ -7,6 +7,9 @@ publish.workspace = true
 description = "A deterministic four-player crowd authored with the Thrum SDK"
 autotests = false
 
+[lib]
+test = false
+
 [dependencies]
 thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
 

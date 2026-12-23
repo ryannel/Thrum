@@ -4,9 +4,9 @@
 //! anywhere. A test that opens a device without being listed fails here, because these runs refuse
 //! one (`THRUM_FORBID_GPU=1`), and its message gives the command that lists it.
 //!
-//! A test binary that holds nothing a run would start is not built: one with listed device cases alone,
-//! and under a feature line one whose every CPU case the workspace's build has run. [`accounted_for`]
-//! counts the tests in its source, and any doubt builds it.
+//! A test binary that holds nothing a run would start is not built. A library or program with no unit
+//! test says `test = false` (the shape rule `unit-tests`). Under a feature line [`accounted_for`] counts
+//! the tests in a target's source and leaves out one whose every CPU case the workspace's build has run.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -200,31 +200,6 @@ fn accounted_for<'a>(
         && declared_tests(&root.join(&target.source)) == isize::try_from(known.len()).ok()
 }
 
-/// Cargo's selectors for the test targets of `packages` worth building, each once: Cargo applies a
-/// name to every package it is given.
-fn selectors<'a>(
-    root: &Path,
-    packages: impl Iterator<Item = &'a Package>,
-    features: &BTreeMap<String, BTreeSet<String>>,
-    inventory: &Inventory,
-) -> BTreeSet<Vec<String>> {
-    let mut found = BTreeSet::new();
-    for package in packages {
-        let on = features.get(&package.name);
-        let device = inventory.device_cases("workspace", None);
-        for target in &package.test_targets {
-            let builds = target
-                .required_features
-                .iter()
-                .all(|feature| on.is_some_and(|on| on.contains(feature)));
-            if builds && !accounted_for(root, target, device.iter()) {
-                found.insert(target.selector());
-            }
-        }
-    }
-    found
-}
-
 /// The nextest filter of the cases a CPU run leaves out: the listed device cases of `binaries`'
 /// packages and, short of [`Depth::All`], the cases that build an SDK fixture first.
 fn filter(
@@ -262,7 +237,7 @@ fn sdk_fixture_filters(config: &str) -> Vec<String> {
             last = filter.strip_suffix('\'');
         } else if let Some(setup) = line.strip_prefix("setup = \"")
             && setup.starts_with("sdk-")
-            && setup.contains("dev-fixture")
+            && setup.contains("fixture")
         {
             filters.extend(last.take().map(str::to_owned));
         }
@@ -284,20 +259,18 @@ pub(crate) fn run(
         Some(names) => package_args(names, &features)?,
         None => vec!["--workspace".to_owned()],
     };
-    let chosen = graph
-        .packages
-        .iter()
-        .filter(|package| names.is_none_or(|names| names.contains(&package.name)));
-    let targets = selectors(root, chosen, &features, &inventory);
-    if targets.is_empty() {
+    let chosen = |package: &&Package| names.is_none_or(|names| names.contains(&package.name));
+    let mut packages = graph.packages.iter().filter(chosen);
+    if packages.all(|package| package.test_targets.is_empty()) {
         writeln!(
             std::io::stdout().lock(),
             "the selected packages have no CPU test"
         )?;
         return Ok(());
     }
-    args.extend(targets.into_iter().flatten());
-    args.extend(["-E".into(), filter(&inventory, names, depth, &[])?]);
+    // The targets that don't say `test = false`. Naming one, as `--lib`, builds it in every package.
+    args.extend(["--tests".into(), "-E".into()]);
+    args.push(filter(&inventory, names, depth, &[])?);
     // A package may have test targets and no case in them.
     args.push("--no-tests=pass".into());
     let args: Vec<&str> = args.iter().map(String::as_str).collect();

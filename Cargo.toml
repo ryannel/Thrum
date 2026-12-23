@@ -9,30 +9,49 @@ resolver = "3"
 [profile.dev]
 debug = "line-tables-only"
 
-# Test builds only, as GATE-TIME M8 measured before switching them on: every dependency fully
-# optimised and workspace crates lightly. Debug assertions and overflow checks stay on, so no test
-# changes meaning; the model crates below keep their own levels.
+# Test programs are compiled far more often than they need to be fast. Without optimisation the SDK's unit
+# tests take 13 processor-seconds to compile instead of 71, and the whole workspace after a renderer edit
+# 44 s instead of 117 (M3 Max, 23 December 2026). Dependencies are compiled once, so they are optimised.
+# Debug assertions and overflow checks stay on everywhere, so no test changes meaning.
 [profile.test]
-opt-level = 1
+opt-level = 0
 debug-assertions = true
 overflow-checks = true
+# Optimising across each crate's parts costs a quarter more, and the river and rain tests ran no faster for it.
+lto = "off"
 
 [profile.test.package."*"]
 opt-level = 3
 
-# Dense f64 shore-lag proofs visit millions of cells. Keep debug assertions and
-# test semantics while optimizing this numerical model's test artifacts only.
-[profile.test.package.thrum-water-model]
-opt-level = 2
-
-# The rain model's ring tables sum thousands of wavenumbers over every radius and age.
-[profile.test.package.thrum-rain-model]
-opt-level = 2
-
-# Sea conformance directly sums dense f64 spectra for thousands of GPU samples.
-# Optimize this oracle's test artifacts, keeping debug assertions and test bounds.
-[profile.test.package.thrum-sea-model]
-opt-level = 2
+# These crates' tests compute for longer than the crates take to optimise.
+[profile.test.package]
+thrum-animation.opt-level = 1
+thrum-asset.opt-level = 1
+thrum-audio.opt-level = 1
+thrum-bench.opt-level = 1
+thrum-cloud-model.opt-level = 1
+thrum-cook.opt-level = 1
+thrum-core.opt-level = 1
+thrum-deformables.opt-level = 1
+thrum-dynamics3d.opt-level = 1
+thrum-fixtures.opt-level = 1
+thrum-lightbake.opt-level = 1
+thrum-matches.opt-level = 1
+thrum-nav.opt-level = 1
+thrum-npc.opt-level = 1
+thrum-river-model.opt-level = 1
+thrum-sim2d.opt-level = 1
+thrum-sim3d.opt-level = 1
+thrum-transport.opt-level = 1
+thrum-water.opt-level = 1
+helm-course.opt-level = 1
+match-proof.opt-level = 1
+npc-run.opt-level = 1
+water-scene.opt-level = 1
+# Each sums or marches millions of cells.
+thrum-rain-model.opt-level = 2
+thrum-sea-model.opt-level = 2
+thrum-water-model.opt-level = 2
 
 # The river solve marches millions of cell updates; its tests run it optimised.
 [profile.dev.package.thrum-river-model]

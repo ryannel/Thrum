@@ -7,6 +7,14 @@ publish.workspace = true
 description = "A top-down horde scene whose sweeps, motes, ring and mark are drawn with the Thrum SDK's sprite calls"
 autotests = false
 
+[lib]
+test = false
+
+[[bin]]
+name = "horde-sweep"
+path = "src/main.rs"
+test = false
+
 [features]
 # Count GPU objects in the cost record that RENDER-2D's WP10 takes with `--thrum-costs`.
 creation-counters = ["thrum/creation-counters"]

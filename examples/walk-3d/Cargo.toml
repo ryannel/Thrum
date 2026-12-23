@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Recorded reference walk in the portable rules profile"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

@@ -12,7 +12,7 @@ use crate::{
     check_schedule::{self, NOT_RUN, Step},
     check_web, check_windows,
     cpu_tests::{self, Depth},
-    device_tests,
+    device_tests, lane,
     load_verdict::{self, Verdict},
     long_tests::MainTierList,
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
@@ -80,6 +80,21 @@ impl CheckRecord {
         }
     }
 
+    /// An empty record for steps that run at the same time as this one's.
+    pub(crate) fn beside(&self) -> Self {
+        Self {
+            width: self.width,
+            ..Self::default()
+        }
+    }
+
+    /// Adds what [`beside`](Self::beside)'s record gathered.
+    pub(crate) fn add(&mut self, other: Self) {
+        self.steps.extend(other.steps);
+        self.tests.extend(other.tests);
+        self.retried.extend(other.retried);
+    }
+
     pub(crate) fn step(
         &mut self,
         name: &str,
@@ -90,6 +105,22 @@ impl CheckRecord {
         let result = work(self);
         self.steps
             .push((name.to_owned(), start.elapsed(), result.is_ok()));
+        result
+    }
+
+    /// A step beside others: what its commands write is printed in one piece when it ends.
+    pub(crate) fn captured_step(
+        &mut self,
+        name: &str,
+        work: impl FnOnce(&mut Self) -> TaskResult,
+    ) -> TaskResult {
+        let start = Instant::now();
+        let (result, output) = lane::captured(|| work(self))?;
+        let time = start.elapsed();
+        self.steps.push((name.to_owned(), time, result.is_ok()));
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "==> {name}, {:.1} s", time.as_secs_f64())?;
+        out.write_all(&output)?;
         result
     }
 

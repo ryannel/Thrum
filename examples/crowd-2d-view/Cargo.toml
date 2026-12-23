@@ -9,6 +9,7 @@ autotests = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+test = false
 
 [[bin]]
 name = "crowd-2d-view"

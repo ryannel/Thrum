@@ -121,7 +121,8 @@ and `mod <file>;` in `tests/it.rs`, with `#[cfg(feature = "…")]` above it if i
 a process of its own, so it may keep a device, set an environment variable or count process-wide without disturbing
 another; `it.rs` holds the package's one global allocator, `thrum_test_support::CountingAllocator`, where a test counts
 allocations. A target that truly cannot share the program, such as a wasm32 page, says why above its `[[test]]`:
-`# Apart: <reason>`. Rule: `test-binary` refuses one that does not.
+`# Apart: <reason>`. Rule: `test-binary` refuses one that does not. A library or program with no unit test says
+`test = false`, or every check builds and scans an empty one; rule `unit-tests`.
 
 <a id="a-long-test"></a>
 

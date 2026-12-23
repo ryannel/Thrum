@@ -7,6 +7,9 @@ publish.workspace = true
 description = "A flat mirror pool with scene-local lighting and aerial composition"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

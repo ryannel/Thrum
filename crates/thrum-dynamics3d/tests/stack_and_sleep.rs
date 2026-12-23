@@ -885,8 +885,8 @@ fn bad_settings_piece_identities_and_saved_sleep_are_refused() {
     let decodes =
         |bytes: &[u8]| Body::decode(&mut StateReader::new(bytes, 1 << 16).expect("reader")).is_ok();
     assert!(decodes(&good));
-    // The sleep mark, and whether the body has been still, are the last two bytes.
-    for (at, value) in [(good.len() - 2, 3), (good.len() - 1, 1)] {
+    // Its marks, three bits of a byte, and whether it has been still are the last two bytes.
+    for (at, value) in [(good.len() - 2, 8), (good.len() - 1, 1)] {
         let mut broken = good.clone();
         broken[at] = value;
         assert!(!decodes(&broken), "byte {at} as {value}");

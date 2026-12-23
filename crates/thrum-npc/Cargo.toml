@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Deterministic neighbour pass and steering kernels for non-player characters"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 
