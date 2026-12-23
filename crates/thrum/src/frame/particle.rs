@@ -905,7 +905,20 @@ impl ScreenParticles {
         self.streams
             .retain(|_, state| now - state.last_time <= state.longest_life + CLOCK_ROUNDING);
 
-        // 3. Evaluate all live particles by closed form into `settled` and `settled_art`.
+        self.evaluate(now, effects);
+
+        #[cfg(any(not(target_arch = "wasm32"), feature = "dev", feature = "play"))]
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "single-picture particle settle fits u64 nanoseconds"
+        )]
+        {
+            self.last_settle_ns = started.elapsed().as_nanos() as u64;
+        }
+    }
+
+    /// Evaluate all live particles by closed form into `settled` and `settled_art`.
+    fn evaluate(&mut self, now: f64, effects: &BTreeMap<u128, EffectSpec>) {
         self.settled.clear();
         self.settled_art.clear();
         self.settled.reserve(self.live.len());
@@ -1000,15 +1013,6 @@ impl ScreenParticles {
                 life: life_f32,
             });
             self.settled_art.push(art);
-        }
-
-        #[cfg(any(not(target_arch = "wasm32"), feature = "dev", feature = "play"))]
-        #[expect(
-            clippy::cast_possible_truncation,
-            reason = "single-picture particle settle fits u64 nanoseconds"
-        )]
-        {
-            self.last_settle_ns = started.elapsed().as_nanos() as u64;
         }
     }
 }
