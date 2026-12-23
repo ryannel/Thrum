@@ -74,7 +74,10 @@ says how to write a good one.
 
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
   A second target gives its reason in `Cargo.toml`, as `# Apart: <reason>`.
-- **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
+- **Ten seconds** is what one test may take, and thirty is where it is stopped. Use the smallest world that shows the
+  fault.
+- **A library or program with no unit test** says `test = false` in its `Cargo.toml`, and a library with no doc example
+  `doctest = false`. The check names one that should, or should no longer.
 - **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
   `./dev quick` and `./dev check` with the command that adds it. After merging a branch that still lists CPU tests there, run
   `python3 scripts/device_tests.py tidy`.
