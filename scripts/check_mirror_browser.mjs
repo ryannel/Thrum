@@ -129,6 +129,7 @@ try {
   };
   const navUrl = new URL(url);
   if (process.env.THRUM_FAUNA) navUrl.searchParams.set('fauna', '1');
+  if (process.env.THRUM_CLEARING_GATHER) navUrl.searchParams.set('gather', '1');
   if (process.env.THRUM_VIEWS) navUrl.searchParams.set('views', '1');
   if (process.env.THRUM_HERD) navUrl.searchParams.set('herd', '1');
   if (process.env.THRUM_SKINNING) navUrl.searchParams.set('skinning', process.env.THRUM_SKINNING);
@@ -157,7 +158,8 @@ try {
     return exporter.receive(request, response);
   });
   const runArm = async (name, initial, motion, length) => {
-    const slots = clearing && motion && process.env.THRUM_HERD ? 3 : 1;
+    const parallel = process.env.THRUM_HERD || process.env.THRUM_CLEARING_GATHER;
+    const slots = clearing && motion && parallel ? 3 : 1;
     const plan = { name, initial, motion, slots, duration: length ?? (clearing ? 4100 : 2850),
       upload: receiver.origin, ordinal: results.records.length };
     return evaluate(`(async ({name, initial, motion, slots, duration, upload, ordinal}) => {
@@ -182,11 +184,11 @@ try {
       const start = performance.now();
       let last = -1, count = 0, uploadError;
       const pending = new Set();
-      // Overlap herd readback with rendering, keeping each opportunity tied to
+      // Overlap readback with rendering, keeping each opportunity tied to
       // its actual submission. The T2 observer has three staging slots.
       const awaiting = [];
-      // Keep network and compression off the herd clock. At 20 Hz the longest
-      // arm holds at most 200 independent RGBA copies (704 MiB) until export.
+      // Defer network and compression for short realtime takes only. Bound the
+      // copies to one per opportunity (200 for the herd, 300 for the stop).
       const deferred = [];
       const submission = info => info.match(/submission=([0-9]+)/)[1];
       const drain = () => {
@@ -200,7 +202,7 @@ try {
           }
           count++;
           if (slots > 1) {
-            if (deferred.length >= 200) throw Error('herd arm exceeds export capacity');
+            if (deferred.length >= Math.ceil(duration / 50)) throw Error('take exceeds export capacity');
             deferred.push({capture, time, opportunity});
             continue;
           }
@@ -274,6 +276,8 @@ try {
       [12, 'hawk-perch', 5.8, 0.06, [0.5, 1.5, 2.5, 3.5, 4.5], [2, 6]],
       [13, 'hawk-flight', 6.2, 0.12, [8.2, 8.6, 9, 9.6, 10.1, 10.4, 10.8, 11.2, 11.6, 12, 12.3, 12.6, 12.9], [5.5, 9.5]],
       [14, 'hawk-land', 11.9, 0.1, [11.6, 13.3, 13.5, 13.7, 13.9, 14.1, 14.4, 15, 16], [10.5, 7]],
+    ] : process.env.THRUM_CLEARING_GATHER ? [
+      [0, 'gather', 0, 1.2, [2.7, 3.7, 5.1, 9.35, 11.83, 11.95, 12.1, 14.8], [0, 15]],
     ] : process.env.THRUM_VIEWS ? [
       [0, 'views', 0.5, 0.6, [4.2, 7.8], [0, 5]],
     ] : process.env.THRUM_HERD ? [

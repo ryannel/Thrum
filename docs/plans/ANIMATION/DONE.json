@@ -1260,7 +1260,7 @@
     {
       "id": "WP22",
       "name": "A two-legged walker that stops finishes its last step and settles into its standing pose on planted feet, on the Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The Last of Us Part II's characters coming to a halt on flat ground and on slopes, shifting between crouch and stand while stopped, holding a ready staggered stance and stepping off again: the trailing foot gathers naturally to finish the stop while the supporting foot stays planted, with no frozen mid-stride split, no foot slide and no pop, while four-legged wildlife holds its natural halted footing as in Red Dead Redemption 2. The clearing fixtures' simple meshes are not judged.",
       "items": [
         {

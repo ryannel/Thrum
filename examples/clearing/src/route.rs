@@ -13,6 +13,7 @@ use thrum_asset_gpu::Published;
 use super::ground;
 
 pub(super) mod activity;
+pub(super) mod gather;
 
 /// Published ticks per second.
 pub(super) const TICK_RATE: f32 = 60.0;

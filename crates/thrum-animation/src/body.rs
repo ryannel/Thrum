@@ -2,6 +2,8 @@
 //! presentation fraction between the last two.
 use std::sync::Arc;
 
+mod settle;
+
 use glam::{Mat4, Quat, Vec3};
 use thrum_asset::animation::{LoopRole, MAX_FEET};
 
@@ -146,6 +148,13 @@ struct Foot {
     left_ground: Option<f32>,
 }
 
+/// The loop's landing heights, the heights during a change and the feet after the body turns.
+struct FootSamples {
+    floors: [f32; MAX_FEET],
+    heights: [f32; MAX_FEET],
+    clip_feet: [(Vec3, Quat); MAX_FEET],
+}
+
 /// How the body is fitted to the ground and turned to what it watches at one tick.
 #[derive(Clone, Copy, Debug, Default)]
 struct Fit {
@@ -219,6 +228,7 @@ pub struct Body {
     current: Snapshot,
     scratch: [Pose; 4],
     ground: Option<Shared>,
+    stop: settle::Stop,
 }
 
 /// A fixed fraction keyed by `entity`, the same on every screen.
@@ -302,6 +312,7 @@ impl Body {
         let playing = doing.map_or(gait, |d| d.clip);
         let mut body = Self {
             dt,
+            stop: settle::Stop::default(),
             offset,
             scale: base.x_axis.truncate().length(),
             base,
@@ -684,13 +695,19 @@ impl Body {
                 _ => reached.rem_euclid(1.0),
             }
         } else {
-            let phase = match (set.loops()[playing].role(), clip) {
+            let role = set.loops()[playing].role();
+            let phase = match (role, clip) {
                 (_, Some(d)) => self.clip_phase(locomotion, d, tick),
                 (LoopRole::Travel, None) => set
                     .matching_phase(now.playing, playing, reached)
                     .unwrap_or(self.offset),
                 (LoopRole::Idle, None) => self.idle_phase(locomotion, playing, tick),
                 _ => self.offset,
+            };
+            let phase = if grounded && matches!(role, LoopRole::Travel | LoopRole::Turn) {
+                self.stop.phase(locomotion, playing).unwrap_or(phase)
+            } else {
+                phase
             };
             if POSE {
                 // Record the difference between the pose shown at this tick and the new loop's.
@@ -801,12 +818,14 @@ impl Body {
         Some(seconds.min(LONGEST_TRANSITION_SECONDS))
     }
 
-    /// The feet and the ground fit at `at`'s tick: fit the body to the ground and turn it to
-    /// what it watches, then hold a foot that lands, keep one that stays down, and release one
-    /// that lifts or whose leg would overreach.
-    fn plant(&mut self, locomotion: &Locomotion, at: &Snapshot) -> ([Foot; MAX_FEET], Fit) {
+    /// Sample the feet before ground fit. A standing step aims at the loop's unmodified stance.
+    fn foot_samples(
+        &mut self,
+        locomotion: &Locomotion,
+        at: &Snapshot,
+        pose: &mut Pose,
+    ) -> FootSamples {
         let set = locomotion.set();
-        let mut pose = std::mem::take(&mut self.scratch[0]);
         // A foot lands at the height the clip gives it: the lean rolls the body, not the floor.
         Self::unsolved(
             locomotion,
@@ -820,7 +839,7 @@ impl Body {
             ),
             0.0,
             0.0,
-            &mut pose,
+            pose,
         );
         let mut heights = [0.0; MAX_FEET];
         for (i, l) in set.legs().iter().enumerate() {
@@ -838,15 +857,43 @@ impl Body {
             }
             self.scratch[1] = clip;
         }
-        Self::turned(locomotion, at.bend.value, at.lean.value, &mut pose);
-        let world = at.at.world(self.base);
-        let world_rotation = at.at.rotation() * self.base_rotation;
+        if set.legs().len() == 2 && at.at.support == Support::Ground {
+            let raw = if at.transition.is_some() {
+                &self.scratch[1]
+            } else {
+                &*pose
+            };
+            self.stop = self.settle(locomotion, at, raw);
+        } else {
+            self.stop = settle::Stop::default();
+        }
+        Self::turned(locomotion, at.bend.value, at.lean.value, pose);
         // Where the clip puts each foot before the body is fitted to the ground.
         let mut clip_feet = [(Vec3::ZERO, Quat::IDENTITY); MAX_FEET];
         for (i, l) in set.legs().iter().enumerate() {
             let foot = l.foot() as usize;
             clip_feet[i] = (pose.model_position(foot), pose.model_rotation(foot));
         }
+        FootSamples {
+            floors,
+            heights,
+            clip_feet,
+        }
+    }
+
+    /// The feet and the ground fit at `at`'s tick: fit the body to the ground and turn it to
+    /// what it watches, then hold a foot that lands, keep one that stays down, and release one
+    /// that lifts or whose leg would overreach.
+    fn plant(&mut self, locomotion: &Locomotion, at: &Snapshot) -> ([Foot; MAX_FEET], Fit) {
+        let set = locomotion.set();
+        let mut pose = std::mem::take(&mut self.scratch[0]);
+        let FootSamples {
+            floors,
+            heights,
+            clip_feet,
+        } = self.foot_samples(locomotion, at, &mut pose);
+        let world = at.at.world(self.base);
+        let world_rotation = at.at.rotation() * self.base_rotation;
         let mut fit = at.fit;
         let grounded = at.at.support == Support::Ground;
         let exact = if let Some(ground) = self.ground.clone().filter(|_| grounded) {
@@ -922,16 +969,39 @@ impl Body {
                 state.wait = true;
             }
             let down = down && !state.wait;
-            let release = |position: Vec3, rotation: Quat, seconds: f32, lift: f32| {
-                Some(Release {
-                    start: at.tick,
-                    offset: Decay::new(position - clip_position, -clip_rate, seconds),
-                    turn: rotation * clip_rotation.inverse(),
-                    seconds,
-                    lift,
-                })
-            };
+            let release =
+                |(position, rotation): (Vec3, Quat), velocity: Vec3, seconds: f32, lift: f32| {
+                    Some(Release {
+                        start: at.tick,
+                        offset: Decay::new(position - clip_position, velocity - clip_rate, seconds),
+                        turn: rotation * clip_rotation.inverse(),
+                        seconds,
+                        lift,
+                    })
+                };
             let since = |r: &Release| self.ticks_since(r.start, at.tick, 0.0);
+            if let Some(step) = self.stop.step.filter(|s| s.leg == i) {
+                state.held = None;
+                state.wait = false;
+                state.release = None;
+                if self.stop.redirected() {
+                    state.release = release(step.to, step.velocity(self.dt), RELEASE_SECONDS, 0.0);
+                } else if step.planted() {
+                    let position = step.to.0;
+                    state.held = Some(step.to);
+                    state.lift = 0.0;
+                    let top = world.transform_point3(pose.model_position(l.chain()[0] as usize));
+                    landed[i] = Some((
+                        top,
+                        position,
+                        position.with_y(flat),
+                        leg::reach(&pose, l) * self.scale,
+                    ));
+                } else if let Some((p, _)) = at.feet[i].held {
+                    state.left_ground = Some(p.y);
+                }
+                continue;
+            }
             // The ground a foot leaves, under where it was held.
             let left_ground = |position: Vec3| {
                 self.ground.as_ref().and_then(|g| {
@@ -953,14 +1023,19 @@ impl Body {
                     // A clip may stand on a straight leg: what it reaches itself is never an
                     // overreach, up to the leg's full length.
                     let own = top.distance(clip_position).min(reach);
-                    if top.distance(position)
-                        > own.max(reach * OVERREACH_SHARE) + reach * OVERREACH_SLACK
+                    if self.stop.step.is_none()
+                        && top.distance(position)
+                            > own.max(reach * OVERREACH_SHARE) + reach * OVERREACH_SLACK
                     {
                         // Out of reach on the ground: step under the leg rather than slide.
                         state.held = None;
                         state.left_ground = left_ground(position);
-                        state.release =
-                            release(position, rotation, STEP_SECONDS, STEP_HEIGHT * self.scale);
+                        state.release = release(
+                            (position, rotation),
+                            Vec3::ZERO,
+                            STEP_SECONDS,
+                            STEP_HEIGHT * self.scale,
+                        );
                     }
                 }
                 (Some((position, rotation)), false) => {
@@ -970,9 +1045,9 @@ impl Body {
                     // it steps up and over to where the gait lands it, rather than skimming there.
                     state.release = match self.first_step(locomotion, at, i) {
                         Some(seconds) if changed => {
-                            release(position, rotation, seconds, FIRST_STEP_HEIGHT * self.scale)
+                            release((position, rotation), Vec3::ZERO, seconds, FIRST_STEP_HEIGHT * self.scale)
                         }
-                        _ => release(position, rotation, RELEASE_SECONDS, 0.0),
+                        _ => release((position, rotation), Vec3::ZERO, RELEASE_SECONDS, 0.0),
                     };
                 }
                 (None, true) => {
@@ -1009,6 +1084,17 @@ impl Body {
                     {
                         state.held = Some((position, rotation));
                         state.lift = (floors[i] - locomotion.grounds()[i]) * self.scale;
+                        if self.stop.standing()
+                            && let Some(hit) = exact[i]
+                        {
+                            // End the last swing on the exact landing. Otherwise the eased
+                            // ground height can still be above the new lock on a slope.
+                            fit.grounds[i] = Damped {
+                                value: flat + landing,
+                                rate: 0.0,
+                            };
+                            fit.normals[i] = ground::limited(hit.normal);
+                        }
                         landed[i] = Some((top, position, position - Vec3::Y * landing, reach));
                     }
                 }
@@ -1338,6 +1424,17 @@ impl Body {
         for (i, l) in legs.iter().enumerate() {
             let foot = l.foot() as usize;
             let (clip, clip_rotation) = clip_feet[i];
+            let solve = |pose: &mut Pose, target, rotation| {
+                let hinge = locomotion.hinges().get(i).copied();
+                let keep_bend = legs.len() == 2 && from.transition.is_some();
+                leg::solve_about(pose, parents, l, target, rotation, hinge, keep_bend);
+            };
+            if let Some((position, rotation)) = self.stop.sample(i, alpha) {
+                let target = inverse.transform_point3(position);
+                solve(pose, target, inverse_rotation * rotation);
+                report.legs_solved += 1;
+                continue;
+            }
             // The ground under the clip's foot, as a model-space offset from the flat floor its
             // clips stand on, and the turn to its normal.
             let (offset, turn) = if grounded {
@@ -1394,14 +1491,25 @@ impl Body {
                     (shown.y < floor).then(|| (shown, pose.model_rotation(foot), false))
                 }
             });
-            if let Some((target, rotation, held)) = target {
+            if self.stop.standing()
+                && from.feet[i].held.is_none()
+                && let Some((p, q)) = to.feet[i].held
+            {
+                // The change can end a few millimetres above the toe's final height.
+                // Close that last distance over the tick, never at the next draw.
+                let (point, turn, _) = target.unwrap_or((swing, swing_rotation, false));
+                let amount = smooth(alpha);
+                let target = point.lerp(inverse.transform_point3(p), amount);
+                let rotation = turn.slerp(inverse_rotation * q, amount);
+                solve(pose, target, rotation);
+                report.legs_solved += 1;
+            } else if let Some((target, rotation, held)) = target {
                 let target = if held && grounded {
                     target
                 } else {
                     Vec3::new(target.x, target.y.max(floor), target.z)
                 };
-                let hinge = locomotion.hinges().get(i).copied();
-                leg::solve_about(pose, parents, l, target, rotation, hinge);
+                solve(pose, target, rotation);
                 report.legs_solved += 1;
             }
         }

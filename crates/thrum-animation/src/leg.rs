@@ -61,11 +61,12 @@ pub fn solve(pose: &mut Pose, parents: &[Option<usize>], leg: &Leg, target: Vec3
     {
         return;
     }
-    solve_about(pose, parents, leg, target, rotation, None);
+    solve_about(pose, parents, leg, target, rotation, None, false);
 }
 
 /// [`solve`], with a leg posed too straight to say which way its knee bends bending about
-/// `hinge`, an axis in its top joint's frame.
+/// `hinge`, an axis in its top joint's frame. A two-legged transition can
+/// overshoot straight. In that case recover the knee on the rig's side.
 pub(crate) fn solve_about(
     pose: &mut Pose,
     parents: &[Option<usize>],
@@ -73,6 +74,7 @@ pub(crate) fn solve_about(
     target: Vec3,
     rotation: Quat,
     hinge: Option<Vec3>,
+    keep_bend: bool,
 ) {
     let chain = leg.chain();
     let (top, knee, foot) = (chain[0] as usize, chain[1] as usize, leg.foot() as usize);
@@ -97,6 +99,15 @@ pub(crate) fn solve_about(
     let ac_ab_1 = acos((lcb * lcb - lab * lab - lat * lat) / (-2.0 * lab * lat));
     let ba_bc_1 = acos((lat * lat - lab * lab - lcb * lcb) / (-2.0 * lab * lcb));
     let (bent, top_rotation) = bend(pose, leg);
+    // The decaying offset of a previous gait can carry the knee through
+    // straight. Treat the *initial* angles as signed about the chosen axis.
+    // Merely flipping the axis moves the foot away from its target.
+    let reversed = keep_bend && hinge.is_some_and(|h| bent.dot(top_rotation * h) < 0.0);
+    let (bent, ac_ab_0, ba_bc_0) = if reversed {
+        (-bent, -ac_ab_0, std::f32::consts::TAU - ba_bc_0)
+    } else {
+        (bent, ac_ab_0, ba_bc_0)
+    };
     let bend_axis = if bent.length() > STRAIGHT_SINE {
         bent.normalize()
     } else if let Some(hinge) = hinge {
@@ -186,6 +197,7 @@ mod tests {
                     target,
                     Quat::IDENTITY,
                     Some(hinge),
+                    false,
                 );
                 let reached = pose.model_position(2).distance(target);
                 assert!(reached < 1e-4, "about {axis}: the foot is {reached} m off");
@@ -212,6 +224,7 @@ mod tests {
             target,
             Quat::IDENTITY,
             Some(-Vec3::Z),
+            false,
         );
         solve(&mut plain, &parents, &leg, target, Quat::IDENTITY);
         assert!(pose.model_position(1).distance(plain.model_position(1)) < 1e-5);

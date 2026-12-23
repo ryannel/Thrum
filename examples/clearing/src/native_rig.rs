@@ -283,14 +283,6 @@ fn camera(shot: u32) -> Camera {
     }
 }
 
-fn human_clothes() -> MeshPlacement {
-    MeshPlacement::new("human/skin", "coat").material(CookedMaterial {
-        base_colour: [1.0, 1.0, 1.0, 1.0],
-        roughness: 0.78,
-        metalness: 0.0,
-    })
-}
-
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -329,7 +321,7 @@ pub(super) fn build(
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
 
     let skin_state = Arc::clone(&state);
-    let human_skin = SkinnedPlacement::new(human_clothes(), "human/skeleton", "human/clip")
+    let human_skin = SkinnedPlacement::new(super::human_clothes(), "human/skeleton", "human/clip")
         .moved_by(HUMAN_LOCOMOTION, HUMAN_ENTITY, 0, published_at)
         .presented_at(move |clock| skin_state.presented(clock.tick, clock.alpha));
 

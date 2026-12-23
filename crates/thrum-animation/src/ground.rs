@@ -177,6 +177,10 @@ impl Stance {
 /// Pitch (nose up positive) and roll (left side up positive) of the plane through `heights`,
 /// the ground's world height under each home foot, for a body of `scale`.
 pub(crate) fn plane(stance: &Stance, heights: &[f32], scale: f32) -> (f32, f32) {
+    // A staggered pair of feet does not define a plane for the torso.
+    if stance.homes.len() == 2 {
+        return (0.0, 0.0);
+    }
     let mean = |pick: &dyn Fn(usize) -> bool| {
         let (sum, n) = heights
             .iter()

@@ -84,8 +84,18 @@ pub(super) fn run(output: &Path) -> Outcome {
         extra: &[4.2, 7.8],
         realtime: Some((0.0, 5.0)),
     }];
+    let gather = [Take {
+        name: "gather",
+        shot: 0,
+        start: 0.,
+        step: 1.2,
+        extra: &[2.7, 3.7, 5.1, 9.35, 11.83, 11.95, 12.1, 14.8],
+        realtime: Some((0., super::route::gather::SECONDS)),
+    }];
     let takes = if super::fauna::enabled() {
         &FAUNA[..]
+    } else if super::route::gather::enabled() {
+        &gather[..]
     } else if super::views::enabled() {
         &views[..]
     } else if super::herd::enabled() {
@@ -610,9 +620,9 @@ fn realtime(
     loop {
         let next = clock.next_opportunity();
         let elapsed = next.scenario_time.as_secs_f32();
-        // A late opportunity may fall beyond the last legal herd sample.
+        // A late opportunity may fall beyond the last legal sample on a short route.
         // Stop at the take boundary without changing the elapsed clock.
-        if super::herd::enabled() && elapsed >= seconds {
+        if elapsed >= seconds && (super::herd::enabled() || super::route::gather::enabled()) {
             break;
         }
         drain(scene, directory, &mut ledger, &mut pending)?;

@@ -112,6 +112,9 @@ fn build(isolate_skin_draw: bool) -> Result<Built, Box<dyn Error>> {
     if fauna::enabled() {
         return fauna::build(isolate_skin_draw, skinning);
     }
+    if route::gather::enabled() {
+        return route::gather::build(isolate_skin_draw, skinning);
+    }
     if views::enabled() {
         return views::build(isolate_skin_draw, skinning);
     }
@@ -263,7 +266,15 @@ fn coat(animal: usize) -> MeshPlacement {
 
 /// The two-legged fixture's clothes: its mesh's palette in the coat texture, as cooked.
 fn clothes() -> MeshPlacement {
-    MeshPlacement::new("walker/skin", "coat").material(CookedMaterial {
+    dressed("walker/skin")
+}
+
+fn human_clothes() -> MeshPlacement {
+    dressed("human/skin")
+}
+
+fn dressed(skin: &str) -> MeshPlacement {
+    MeshPlacement::new(skin, "coat").material(CookedMaterial {
         base_colour: [1.0, 1.0, 1.0, 1.0],
         roughness: 0.78,
         metalness: 0.0,

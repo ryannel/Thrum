@@ -29,6 +29,10 @@ fn clearing(relative: &str) -> PathBuf {
 }
 
 fn cook_human_rig() -> (Arc<Skeleton>, Locomotion) {
+    cook_rig("human")
+}
+
+pub(crate) fn cook_rig(name: &str) -> (Arc<Skeleton>, Locomotion) {
     let id = NEXT_DIR.fetch_add(1, Ordering::Relaxed);
     let root =
         std::env::temp_dir().join(format!("thrum-anim-native-rig-{}-{id}", std::process::id()));
@@ -36,10 +40,10 @@ fn cook_human_rig() -> (Arc<Skeleton>, Locomotion) {
     let source = root.join("src");
     let store_dir = root.join("store");
     fs::create_dir_all(&source).expect("create source dir");
-    fs::copy(clearing("assets/human.thanim"), source.join("human.thanim"))
-        .expect("copy human.thanim");
-    fs::copy(clearing("assets/human.thloco"), source.join("human.thloco"))
-        .expect("copy human.thloco");
+    for extension in ["thanim", "thloco"] {
+        let file = format!("{name}.{extension}");
+        fs::copy(clearing(&format!("assets/{file}")), source.join(file)).expect("copy rig");
+    }
 
     let mut cooker = Cooker::open(CookConfig {
         source,
@@ -49,26 +53,26 @@ fn cook_human_rig() -> (Arc<Skeleton>, Locomotion) {
         durability: Durability::Process,
     })
     .expect("open cooker");
-    let report = cooker.cook_all().expect("cook human rig");
+    let report = cooker.cook_all().expect("cook clearing rig");
     assert!(report.failed.is_empty(), "cook failed: {:?}", report.failed);
 
     let store = AssetStore::new(&store_dir);
     let head = store.read_head().expect("head").expect("published head");
     let manifest = store.load_manifest(&head).expect("manifest");
     let skel_entry = manifest
-        .resolve("human/skeleton", &[Profile::Portable])
-        .expect("human/skeleton");
+        .resolve(&format!("{name}/skeleton"), &[Profile::Portable])
+        .expect("rig skeleton");
     let skeleton = Arc::new(
         Skeleton::open(store.map(&skel_entry.product).expect("map skeleton")).expect("skeleton"),
     );
     let loco_entry = manifest
-        .resolve("human/locomotion", &[Profile::Portable])
-        .expect("human/locomotion");
+        .resolve(&format!("{name}/locomotion"), &[Profile::Portable])
+        .expect("rig locomotion");
     let set = Arc::new(
         LocomotionSet::open(store.map(&loco_entry.product).expect("map locomotion"))
             .expect("locomotion set"),
     );
-    let locomotion = Locomotion::new(set, &skeleton).expect("admit human locomotion");
+    let locomotion = Locomotion::new(set, &skeleton).expect("admit clearing locomotion");
     drop(fs::remove_dir_all(&root));
     (skeleton, locomotion)
 }

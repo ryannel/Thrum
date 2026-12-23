@@ -3882,6 +3882,16 @@ thrum-animation::it	stance::the_same_motion_and_stance_give_the_same_pose_at_ano
 thrum-animation::it	stance::the_stance_chooses_the_set_whose_gait_plays_and_one_gait_plays_on_every_tick	cpu	workspace	crates/thrum-animation/tests/stance.rs
 thrum-animation::it	stance::a_stance_the_rig_does_not_name_plays_the_default_set	cpu	workspace	crates/thrum-animation/tests/stance.rs
 thrum-animation::it	stance::a_change_of_stance_while_travelling_starts_the_other_gait_at_the_matching_phase	cpu	workspace	crates/thrum-animation/tests/stance.rs
+thrum-animation::it	stop_settle::a_change_of_stance_during_a_step_keeps_support_and_lands_softly	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::a_four_legged_stop_keeps_the_hooves_where_the_stride_left_them	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::a_new_stride_or_turn_redirects_the_raised_foot_and_keeps_the_other_planted	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::each_sole_follows_the_slope_all_the_way_to_its_target	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::stops_from_swing_and_double_support_hold_one_foot_through_every_landing	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_clearing_walker_finishes_its_step_and_changes_stance	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_deer_keeps_its_existing_overreach_step	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_raising_knee_keeps_its_bend_on_an_uphill_restart	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_same_ticks_and_a_held_pause_draw_identically_with_no_new_ground_probes	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
+thrum-animation::it	stop_settle::the_staggered_stance_is_the_goal_and_quiet_feet_do_not_shuffle	cpu	workspace	crates/thrum-animation/tests/stop_settle.rs
 thrum-cook::it	locomotion_rig::a_share_or_limit_outside_the_range_is_refused_by_name	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_refused_rig_replacement_leaves_the_last_good_set_in_use	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs
 thrum-cook::it	locomotion_rig::a_three_segment_hind_leg_is_admitted	cpu	workspace	crates/thrum-cook/tests/locomotion_rig.rs

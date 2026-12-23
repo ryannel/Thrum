@@ -14,5 +14,6 @@ mod native_rig;
 mod ragdoll_map;
 mod rig;
 mod stance;
+mod stop_settle;
 mod tiers;
 mod transition;
