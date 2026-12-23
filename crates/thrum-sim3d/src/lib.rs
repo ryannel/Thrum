@@ -1,5 +1,6 @@
 //! Collision pair tests, collider queries and fixed collision in the portable rules profile.
 
+mod apart;
 mod compound;
 mod fixed;
 mod hull;

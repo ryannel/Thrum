@@ -158,7 +158,7 @@ pub struct MoveResult {
     pub velocity: Vector3,
     /// Surfaces within the skin of the final shape.
     pub resting: MoveResting,
-    /// Narrow-phase calls, including discarded trials.
+    /// Exact pair tests, including discarded trials. A pair a cheap bound parts is not one.
     pub pair_tests: usize,
     path: Path,
     planes: Planes,

@@ -232,6 +232,26 @@ manifest = "examples/bodies-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["bodies-sdk"]
 implicit_dependencies = { wasm-bindgen = "the bodies runner's wasm_bindgen export" }
 
+[packages.course-3d]
+manifest = "examples/course-3d/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.course-3d.conformance]
+runner = "course-3d-run"
+sizes = [[24, 1200], [200, 600]]
+wire = false
+witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "changed_rewinds"]
+traces = [
+    { name = "course", retained = "examples/course-3d/retained/course.txt", variant = false, witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "changed_rewinds"] },
+]
+
+[packages.course-3d-run]
+manifest = "examples/course-3d-run/Cargo.toml"
+allowed_workspace_dependencies = ["course-3d", "thrum-engine", "thrum-test-support"]
+implicit_dependencies = { wasm-bindgen = "the course runner's wasm_bindgen export" }
+
 [packages.crowd-sdk-run]
 manifest = "examples/crowd-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["crowd-sdk", "crowd-2d", "thrum-test-support"]

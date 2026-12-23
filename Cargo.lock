@@ -595,6 +595,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "course-3d"
+version = "0.1.0"
+dependencies = [
+ "thrum-engine",
+]
+
+[[package]]
+name = "course-3d-run"
+version = "0.1.0"
+dependencies = [
+ "course-3d",
+ "serde_json",
+ "thrum-engine",
+ "thrum-test-support",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "cpu-time"
 version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

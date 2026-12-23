@@ -50,6 +50,7 @@ fn sum_parts(values: &[Number], partials: &mut [Number]) -> (Number, Number) {
     )
 }
 
+#[inline]
 pub(crate) fn two_sum(a: Number, b: Number) -> (Number, Number) {
     let rounded = a + b;
     let recovered_b = rounded - a;
@@ -148,6 +149,7 @@ pub(crate) fn cylinder_gap(offset: Vector3, edge: Vector3, radius: Number) -> Nu
     sum(terms)
 }
 
+#[inline]
 fn split(value: Number) -> (Number, Number) {
     // Binary32 has 24 significand bits. Separate them without changing the value.
     let scaled = n(4097) * value;
@@ -155,6 +157,7 @@ fn split(value: Number) -> (Number, Number) {
     (high, value - high)
 }
 
+#[inline]
 fn product(a: Number, b: Number) -> (Number, Number) {
     let rounded = a * b;
     if a == Number::ZERO || b == Number::ZERO {
@@ -166,6 +169,7 @@ fn product(a: Number, b: Number) -> (Number, Number) {
     (rounded, residual)
 }
 
+#[inline]
 fn difference_of_products(a: Number, b: Number, c: Number, d: Number) -> Number {
     let left = a * b;
     let right = c * d;
@@ -181,6 +185,7 @@ fn difference_of_products(a: Number, b: Number, c: Number, d: Number) -> Number 
     sum([left, -right, left_tail, -right_tail])
 }
 
+#[inline]
 pub(crate) fn cross(a: Vector3, b: Vector3) -> Vector3 {
     Vector3::new(
         difference_of_products(a.y, b.z, a.z, b.y),

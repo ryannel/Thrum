@@ -24,6 +24,7 @@ pub struct Num(pub(crate) Number);
 /// const GRAVITY: Num = num(-30.0);
 /// assert_eq!(GRAVITY, Num::from(-30));
 /// ```
+#[inline]
 pub const fn num(value: f32) -> Num {
     Num(Number::literal(value))
 }
@@ -110,6 +111,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(4.0).sqrt(), num(2.0));
     /// ```
+    #[inline]
     pub fn sqrt(self) -> Self {
         Self(self.0.sqrt())
     }
@@ -120,6 +122,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(-3.0).abs(), num(3.0));
     /// ```
+    #[inline]
     pub fn abs(self) -> Self {
         Self(self.0.abs())
     }
@@ -130,6 +133,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(-1.25).floor(), num(-2.0));
     /// ```
+    #[inline]
     pub fn floor(self) -> Self {
         Self(self.0.floor())
     }
@@ -140,6 +144,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(-1.25).ceil(), num(-1.0));
     /// ```
+    #[inline]
     pub fn ceil(self) -> Self {
         Self(self.0.ceil())
     }
@@ -150,6 +155,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(1.5).round(), num(2.0));
     /// ```
+    #[inline]
     pub fn round(self) -> Self {
         Self(self.0.round())
     }
@@ -160,6 +166,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(2.0).min(1.0), num(1.0));
     /// ```
+    #[inline]
     pub fn min(self, other: impl Into<Self>) -> Self {
         Self(self.0.min(other.into().0))
     }
@@ -170,6 +177,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(2.0).max(3.0), num(3.0));
     /// ```
+    #[inline]
     pub fn max(self, other: impl Into<Self>) -> Self {
         Self(self.0.max(other.into().0))
     }
@@ -180,6 +188,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(4.0).clamp(0.0, 1.0), num(1.0));
     /// ```
+    #[inline]
     pub fn clamp(self, low: impl Into<Self>, high: impl Into<Self>) -> Self {
         Self(self.0.clamp(low.into().0, high.into().0))
     }
@@ -190,6 +199,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(0.0).lerp(num(8.0), 0.25), num(2.0));
     /// ```
+    #[inline]
     pub fn lerp(self, other: Self, fraction: impl Into<Self>) -> Self {
         self + (other - self) * fraction.into()
     }
@@ -200,6 +210,7 @@ impl Num {
     /// use thrum::prelude::*;
     /// assert_eq!(num(-9.0).sign(), num(-1.0));
     /// ```
+    #[inline]
     pub fn sign(self) -> Self {
         Self::from(i32::from(self > Self::ZERO) - i32::from(self < Self::ZERO))
     }
@@ -223,12 +234,14 @@ impl Num {
 }
 
 impl From<i32> for Num {
+    #[inline]
     fn from(value: i32) -> Self {
         Self(Number::from_i32(value))
     }
 }
 
 impl From<f32> for Num {
+    #[inline]
     fn from(value: f32) -> Self {
         num(value)
     }
@@ -237,6 +250,7 @@ impl From<f32> for Num {
 macro_rules! integer_conversions {
     ($convert:expr; $($integer:ty),+) => {$(
         impl From<$integer> for Num {
+            #[inline]
             fn from(value: $integer) -> Self {
                 Self(Number::literal($convert(value)))
             }
@@ -251,6 +265,7 @@ macro_rules! arithmetic {
         impl<Rhs: Into<Num>> $trait<Rhs> for Num {
             type Output = Self;
 
+            #[inline]
             fn $method(self, rhs: Rhs) -> Self {
                 Self(self.0 $operator rhs.into().0)
             }
@@ -265,12 +280,14 @@ arithmetic!(Div, div, /);
 macro_rules! scalar_comparison {
     ($($scalar:ty),+) => {$(
         impl PartialEq<$scalar> for Num {
+            #[inline]
             fn eq(&self, other: &$scalar) -> bool {
                 *self == Self::from(*other)
             }
         }
 
         impl PartialOrd<$scalar> for Num {
+            #[inline]
             fn partial_cmp(&self, other: &$scalar) -> Option<std::cmp::Ordering> {
                 self.partial_cmp(&Self::from(*other))
             }
@@ -281,18 +298,21 @@ scalar_comparison!(f32, i32);
 
 impl Neg for Num {
     type Output = Self;
+    #[inline]
     fn neg(self) -> Self {
         Self(-self.0)
     }
 }
 
 impl AddAssign for Num {
+    #[inline]
     fn add_assign(&mut self, rhs: Self) {
         *self = *self + rhs;
     }
 }
 
 impl SubAssign for Num {
+    #[inline]
     fn sub_assign(&mut self, rhs: Self) {
         *self = *self - rhs;
     }
@@ -376,6 +396,7 @@ impl Vec2 {
     /// use thrum::prelude::*;
     /// assert_eq!(vec2(2, 3).dot(vec2(1, 0)), num(2.0));
     /// ```
+    #[inline]
     pub fn dot(self, other: Self) -> Num {
         self.x * other.x + self.y * other.y
     }
@@ -385,6 +406,7 @@ impl Vec2 {
     /// use thrum::prelude::*;
     /// assert_eq!(vec2(3, 4).length_squared(), num(25.0));
     /// ```
+    #[inline]
     pub fn length_squared(self) -> Num {
         self.dot(self)
     }
@@ -394,6 +416,7 @@ impl Vec2 {
     /// use thrum::prelude::*;
     /// assert_eq!(vec2(3, 4).length(), num(5.0));
     /// ```
+    #[inline]
     pub fn length(self) -> Num {
         self.length_squared().sqrt()
     }
@@ -403,6 +426,7 @@ impl Vec2 {
     /// use thrum::prelude::*;
     /// assert_eq!(vec2(1, 1).distance(vec2(4, 5)), num(5.0));
     /// ```
+    #[inline]
     pub fn distance(self, other: Self) -> Num {
         (self - other).length()
     }
@@ -458,6 +482,7 @@ impl Vec2 {
     /// use thrum::prelude::*;
     /// assert_eq!(Vec2::ZERO.lerp(vec2(2, 4), 0.5), vec2(1, 2));
     /// ```
+    #[inline]
     pub fn lerp(self, other: Self, fraction: impl Into<Num>) -> Self {
         self + (other - self) * fraction.into()
     }
@@ -480,6 +505,7 @@ impl Vec2 {
 /// ```
 /// assert_eq!(thrum::vec2(0, 0), thrum::Vec2::ZERO);
 /// ```
+#[inline]
 pub fn vec2(x: impl Into<Num>, y: impl Into<Num>) -> Vec2 {
     Vec2 {
         x: x.into(),
@@ -489,6 +515,7 @@ pub fn vec2(x: impl Into<Num>, y: impl Into<Num>) -> Vec2 {
 
 impl Add for Vec2 {
     type Output = Self;
+    #[inline]
     fn add(self, rhs: Self) -> Self {
         vec2(self.x + rhs.x, self.y + rhs.y)
     }
@@ -496,6 +523,7 @@ impl Add for Vec2 {
 
 impl Sub for Vec2 {
     type Output = Self;
+    #[inline]
     fn sub(self, rhs: Self) -> Self {
         vec2(self.x - rhs.x, self.y - rhs.y)
     }
@@ -503,6 +531,7 @@ impl Sub for Vec2 {
 
 impl<T: Into<Num>> Mul<T> for Vec2 {
     type Output = Self;
+    #[inline]
     fn mul(self, rhs: T) -> Self {
         let rhs = rhs.into();
         vec2(self.x * rhs, self.y * rhs)
@@ -511,6 +540,7 @@ impl<T: Into<Num>> Mul<T> for Vec2 {
 
 impl<T: Into<Num>> Div<T> for Vec2 {
     type Output = Self;
+    #[inline]
     fn div(self, rhs: T) -> Self {
         let rhs = rhs.into();
         vec2(self.x / rhs, self.y / rhs)
@@ -519,30 +549,35 @@ impl<T: Into<Num>> Div<T> for Vec2 {
 
 impl Neg for Vec2 {
     type Output = Self;
+    #[inline]
     fn neg(self) -> Self {
         vec2(-self.x, -self.y)
     }
 }
 
 impl AddAssign for Vec2 {
+    #[inline]
     fn add_assign(&mut self, rhs: Self) {
         *self = *self + rhs;
     }
 }
 
 impl SubAssign for Vec2 {
+    #[inline]
     fn sub_assign(&mut self, rhs: Self) {
         *self = *self - rhs;
     }
 }
 
 impl<T: Into<Num>> MulAssign<T> for Vec2 {
+    #[inline]
     fn mul_assign(&mut self, rhs: T) {
         *self = *self * rhs;
     }
 }
 
 impl<T: Into<Num>> DivAssign<T> for Vec2 {
+    #[inline]
     fn div_assign(&mut self, rhs: T) {
         *self = *self / rhs;
     }

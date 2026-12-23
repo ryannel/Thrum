@@ -138,7 +138,13 @@ impl Heightfield {
             for x in x_cells.clone() {
                 let first = 2 * (index(z) * index(self.width - 1) + index(x));
                 for (offset, corners) in self.cell(x, z).into_iter().enumerate() {
-                    visit(first + offset, Shape::Triangle { corners });
+                    // The cells were chosen by x and z, so the height is still to be asked.
+                    let heights = corners.map(|corner| corner.y);
+                    if heights.iter().any(|&height| height >= query.min.y)
+                        && heights.iter().any(|&height| height <= query.max.y)
+                    {
+                        visit(first + offset, Shape::Triangle { corners });
+                    }
                 }
             }
         }

@@ -1,7 +1,9 @@
 use thrum_core::profile::Number;
 
 use crate::{
-    QueryError, Shape, Vector3, n,
+    QueryError, Shape, Vector3,
+    apart::apart,
+    n,
     pair::{Pair, pair},
     predicates::{squared_gap, two_sum},
 };
@@ -126,6 +128,10 @@ pub(crate) fn sweep_validated(
         relative_motion: motion - struck_motion,
         gap: gap.units(),
     };
+    if apart(mover, search.relative_motion, struck, search.gap) {
+        debug_assert!(search.find().is_none(), "{mover:?} meets {struck:?}");
+        return None;
+    }
     search.find()
 }
 

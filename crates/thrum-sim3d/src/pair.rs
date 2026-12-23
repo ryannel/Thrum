@@ -2,6 +2,7 @@ use thrum_core::profile::Number;
 
 use crate::{
     QueryError, Shape, Vector3,
+    apart::apart,
     hull::{Hull, closest, projection_gap_exact, signed_overlap},
 };
 
@@ -57,6 +58,7 @@ pub fn depth(first: Shape, second: Shape) -> Result<Penetration, QueryError> {
     })
 }
 
+#[derive(Clone, Copy)]
 pub(crate) struct Pair {
     pub(crate) gap: Number,
     pub(crate) depth: Number,
@@ -64,6 +66,15 @@ pub(crate) struct Pair {
     pub(crate) origin: Vector3,
     pub(crate) point_on_hull: Vector3,
     pub(crate) intersecting_hulls: bool,
+}
+
+/// The pair, if its gap is no more than `gap`.
+pub(crate) fn near_pair(first: Shape, second: Shape, gap: Number) -> Option<Pair> {
+    if apart(first, Vector3::ZERO, second, gap) {
+        debug_assert!(pair(first, second).gap > gap, "{first:?} meets {second:?}");
+        return None;
+    }
+    Some(pair(first, second)).filter(|pair| pair.gap <= gap)
 }
 
 pub(crate) fn pair(first: Shape, second: Shape) -> Pair {
