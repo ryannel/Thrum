@@ -587,7 +587,8 @@ fn bloom_spreads_bright_texel_conserves_energy_preserves_uniform_grey_and_double
 }
 
 /// A highlight's glow is strongest beside it and falls all the way out, a Sun's disc at the
-/// storage maximum gives a glow that has fallen below white 24 texels out, and a highlight's glow follows only weakly how far above white its samples land.
+/// storage maximum gives a glow that has fallen below white 24 texels out, and a highlight's
+/// glow follows only weakly how far above white its samples land.
 fn very_bright_sources_glow_softly(gpu: &Opened) {
     let grid = TEST_GRID as usize;
     let centre = grid / 2;

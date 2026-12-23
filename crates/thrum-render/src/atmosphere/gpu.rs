@@ -607,9 +607,9 @@ impl AtmospherePrepared {
             frame.toward_sun[1].to_bits(),
             frame.toward_sun[2].to_bits(),
             frame.camera_altitude_m.to_bits(),
-            frame.ground[0].to_bits(),
-            frame.ground[1].to_bits(),
-            frame.ground[2].to_bits(),
+            frame.ground_colour()[0].to_bits(),
+            frame.ground_colour()[1].to_bits(),
+            frame.ground_colour()[2].to_bits(),
         ];
         let night_changed =
             self.night

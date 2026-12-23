@@ -384,6 +384,32 @@ fn roof_underside_scene(floor_color: [f32; 4]) -> SyntheticScene {
     scene
 }
 
+/// A wall 0.3 m thick standing on the innermost grid's probe centres, seen from its shaded side
+/// under open sky.
+fn thin_wall_scene() -> SyntheticScene {
+    let mut scene = base_scene([0.0, 1.6, 6.5], [0.0, 1.5, 0.5], true);
+    scene.materials = vec![MaterialRecord {
+        base_rgba: WHITE,
+        ..Default::default()
+    }];
+    scene.instances = vec![
+        cube(0, 0, Vec3::new(0.0, -0.2, 0.0), Vec3::new(12.0, 0.2, 12.0)),
+        cube(1, 0, Vec3::new(0.0, 1.5, 0.5), Vec3::new(5.0, 1.5, 0.15)),
+    ];
+    scene
+}
+
+/// Darkest over brightest of [`thin_wall_scene`]'s shaded face, along its middle.
+fn thin_wall_evenness(view: &SyntheticView, bytes: &[u8]) -> f32 {
+    let along = (-10_i8..=10).map(|step| Vec3::new(f32::from(step) * 0.25, 1.5, 0.65));
+    let (dark, bright) = along
+        .map(|point| linear_lum(rgb(view, bytes, point)))
+        .fold((f32::MAX, 0.0_f32), |(dark, bright), lum| {
+            (dark.min(lum), bright.max(lum))
+        });
+    dark / bright
+}
+
 /// WP2.2: closed box dark, doorway brighter than back wall and closed box,
 /// off-screen red wall tint, roof underside over white vs black floor,
 /// moving Sun convergence, and absent-probes ray hit byte equality.
@@ -596,6 +622,18 @@ pub(super) fn verify_volume() {
     assert!(
         over_white_lum > over_black_lum * 1.5,
         "roof underside over white floor ({over_white_lum:.4}) must be brighter than over black ({over_black_lum:.4})"
+    );
+
+    // 4b. Probes that start inside a thin wall and move out bring no black with them: its shaded
+    // face is even as soon as they are read, but for the noise of a first 64-ray sample.
+    let behind = sky_light(Vec3::new(0.1, 0.6, -0.79), 1.6);
+    let mut wall_draw = Draw::new(&gpu, thin_wall_scene(), behind);
+    let wall_bytes = wall_draw.settle(SETTLE_FRAMES);
+    let evenness = thin_wall_evenness(&wall_draw.scene.view, &wall_bytes);
+    println!("WP2.2 thin shaded wall: darkest over brightest {evenness:.3}");
+    assert!(
+        evenness > 0.6,
+        "a thin shaded wall must be evenly lit, not blotched ({evenness:.3})"
     );
 
     // 5. Moving Sun from noon to horizon: roof underside far field follows within SUN_FOLLOW_FRAMES.
