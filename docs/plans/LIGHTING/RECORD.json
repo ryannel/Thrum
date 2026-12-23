@@ -1,27 +1,27 @@
 {
   "module": "LIGHTING",
   "design": {
-    "verdict": "changes",
+    "verdict": "ok",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "a7facf3a46b9c192dde9173d380c22976cb2149f",
-    "hash": "637d46ebbdee2fefc66e910071619432c0879a50fe71631e1e5b77810a7a1b74",
+    "commit": "847c1cef4e6ec49637dfbb00d44cf3b6b486037a",
+    "hash": "a12ef21206373204f59fbba68aed9eb49fc0d79c93013028fa5a80acbf27755a",
     "by": "review",
-    "host": "claude",
-    "model": "claude-opus-5-6",
+    "host": "codex",
+    "model": "gpt-6.3-astra",
     "effort": "high",
     "observed": {
-      "model": "claude-opus-5-6"
+      "model": "gpt-6.3-astra",
+      "effort": "high"
     },
-    "cli": "2.1.354 (Claude Code)",
+    "cli": "codex-cli 0.179.0",
     "path": "headless",
     "usage": {
-      "input": 142625,
-      "cached": 1277699,
-      "output": 13391,
-      "cost_usd": 1.664256,
+      "input": 155484,
+      "cached": 3687030,
+      "output": 9615,
       "turns": 1
     },
-    "at": "2026-12-23T00:09:16Z"
+    "at": "2026-12-23T03:22:22Z"
   },
   "work_packages": {
     "WP1": {
@@ -639,6 +639,29 @@
         "turns": 1
       },
       "at": "2026-12-22T23:11:08Z"
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-6.md",
+      "commit": "a7facf3a46b9c192dde9173d380c22976cb2149f",
+      "hash": "637d46ebbdee2fefc66e910071619432c0879a50fe71631e1e5b77810a7a1b74",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 142625,
+        "cached": 1277699,
+        "output": 13391,
+        "cost_usd": 1.664256,
+        "turns": 1
+      },
+      "at": "2026-12-23T00:09:16Z"
     }
   ]
 }
