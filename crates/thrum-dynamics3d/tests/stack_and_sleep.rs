@@ -885,11 +885,12 @@ fn bad_settings_piece_identities_and_saved_sleep_are_refused() {
     let decodes =
         |bytes: &[u8]| Body::decode(&mut StateReader::new(bytes, 1 << 16).expect("reader")).is_ok();
     assert!(decodes(&good));
-    // The kind comes first, since only a dynamic body sleeps. The marks stand before the force and
-    // the torque, and whether the body has been still comes last.
-    let (kind, marks, still) = (0, good.len() - 26, good.len() - 1);
-    assert_eq!(good[marks], 4, "only the mark of sleep");
-    for (at, value) in [(kind, 0), (marks, 4 + 8), (still, 1)] {
+    // Last comes whether it has been still, after its force and torque. Its marks, three bits of a
+    // byte, go before those.
+    let still = good.len() - 1;
+    let marks = still - 2 * 3 * size_of::<f32>() - 1;
+    assert_eq!(good[marks], 4, "asleep, and nothing else");
+    for (at, value) in [(marks, 8), (still, 1)] {
         let mut broken = good.clone();
         broken[at] = value;
         assert!(!decodes(&broken), "byte {at} as {value}");
