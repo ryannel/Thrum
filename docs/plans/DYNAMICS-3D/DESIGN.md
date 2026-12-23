@@ -195,9 +195,12 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   zero, puts another body in its place or calls `wake` (never on a read or a bare mutable borrow);
   when gravity or the level's friction, bounce or layers change; or when a static body, kinematic
   body, `FixedLevel` piece or joint that supported or constrained any member moves, changes or is
-  removed. A level piece that changes takes a new identity in `LevelInput::piece_ids`. A sensor
-  overlap wakes nothing. Any parallel or
-  accelerated recipe is compared with the serial result and promoted only by a measured win, under
+  removed. `Contacts` keeps a copy of each sleeping, static and kinematic body as the last step left
+  it, and a body that differs from its copy or has none is changed or new; the mark cannot travel
+  with a body that is swapped in or put back. A level piece that changes takes a new identity in
+  `LevelInput::piece_ids`, and no two pieces share one; without identities only a change in the
+  number of pieces is seen, and it wakes every sleeper. A sensor overlap wakes nothing. Any
+  parallel or accelerated recipe is compared with the serial result and promoted only by a measured win, under
   [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md).
 - **Sensors** test exact `SIM-3D` overlap (`gap == 0`, never the solver's speculative margin) across
   part pairs against non-static bodies, add no solver constraint and never push. Active sensor
