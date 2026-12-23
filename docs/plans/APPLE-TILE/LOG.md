@@ -961,3 +961,16 @@
   and equality elsewhere. WP19's intervening shader edit defeated an earlier reversal, so the control must
   recover all five sets on the final repair revision, including Chrome pixels checked against the old digests.
   The lead holds WP21 for the visual battery Codex session to land with the repair or drop if nothing moves.
+
+- 2026-12-23 APPLE-TILE WP21. The Sun filter in `914071927` spread contact shadow onto exposed ground and box faces.
+  On `a2078f00c`, near and far comparisons share only covered receivers and resolvable penumbras. The isolated
+  control matched all 1,966 old samples. The repair changes only leaked direct Sun on fully shaded terrain
+  under the sphere and box 5061. We kept both night references and all identities. The [full verifier](../../../.orchestrate/evidence/APPLE-TILE/WP21/verifier.json)
+  passed on `c47747fcf` with two new native images and two new Chrome day manifests.
+  [Ruling](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow) · [Masks and geometry](../../../.orchestrate/evidence/APPLE-TILE/WP21/README.md)
+
+  | Baseline | Old pin | New pin |
+  | --- | --- | --- |
+  | `apple-tile-native` | `155db8484561eb6cef31f869e17fddba4f82f127688fa46cc65201d8ddd5e1ae` | `c1c82b235399ff4497b032fe7493e57a0b84351be73f56e9d80ee36dedd5c8b1` |
+  | `chrome-day-sdr` | `9b34062551242f6d628eb2f3eeb0e63d6525adad418ed14834d964e345b577a8` | `5059e392d329dda8f9d79c6ad56078db2fd84a2a909095adc38954c9e0b42be1` |
+  | `chrome-day-scene-linear` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` | `017e7a12861091e4fcfd6d1bf50b01e863da641e7c43ff183f57795df9335d63` |

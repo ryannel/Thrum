@@ -1765,3 +1765,16 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   In the trial the lake and the coast without weather replace the two walks, so all five ranked views have land 2 to 7 km off. The river bend walk stays in the takes for the light in shade.
   WP33.4 now also asks whether the farthest land is paler than in the parent. The larger terrain without weather is an existing switch (`--off` in `scripts/capture_weather.py`), so no scene is added.
   Suggestions 1 to 3 are taken: the recorded ranking decides, the overcast coast is the view for solid cloud, and the valley is the bare one. Suggestion 4 waits on `CREATOR` WP7 and on WP27's and WP28's next change.
+
+- 2026-12-23 APPLE-TILE WP21. The Sun filter in `914071927` spread contact shadow onto exposed ground and box faces.
+  On `a2078f00c`, near and far comparisons share only covered receivers and resolvable penumbras. The isolated
+  control matched all 1,966 old samples. The repair changes only leaked direct Sun on fully shaded terrain
+  under the sphere and box 5061. We kept both night references and all identities. The [full verifier](../../../.orchestrate/evidence/APPLE-TILE/WP21/verifier.json)
+  passed on `c47747fcf` with two new native images and two new Chrome day manifests.
+  [Ruling](../ARCHITECTURE.md#ruling-on-the-filtered-sun-shadow) · [Masks and geometry](../../../.orchestrate/evidence/APPLE-TILE/WP21/README.md)
+
+  | Baseline | Old pin | New pin |
+  | --- | --- | --- |
+  | `apple-tile-native` | `155db8484561eb6cef31f869e17fddba4f82f127688fa46cc65201d8ddd5e1ae` | `c1c82b235399ff4497b032fe7493e57a0b84351be73f56e9d80ee36dedd5c8b1` |
+  | `chrome-day-sdr` | `9b34062551242f6d628eb2f3eeb0e63d6525adad418ed14834d964e345b577a8` | `5059e392d329dda8f9d79c6ad56078db2fd84a2a909095adc38954c9e0b42be1` |
+  | `chrome-day-scene-linear` | `6a5605f5abcb768162bce1d525b096e8bfc7573ab5b9c0909fd837b4e4132105` | `017e7a12861091e4fcfd6d1bf50b01e863da641e7c43ff183f57795df9335d63` |

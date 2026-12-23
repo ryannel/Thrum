@@ -725,7 +725,7 @@
     {
       "id": "WP21",
       "name": "The exact images match the repaired Sun shadow on Mac and in Chrome",
-      "status": "not_started",
+      "status": "in_progress",
       "quality_bar": "The retained valley is exact on Mac Metal and hardware Chrome WebGPU except where closing the doorway leak removes direct Sun from a fully occluded receiver. The tick 196 sphere bound illustrates how to identify the cause. It grants no pixel or rounding tolerance.",
       "items": [
         {
@@ -733,8 +733,8 @@
           "statement": "Before replacement, the final repair with only its Sun filter changes and the two Sun shader edits of 914071927 undone reproduces all five old sets exactly. The final repair is compared at every matching sample with unchanged identities and all recorded exposure words. Record: both native fixed matrices and all 481 ordinals of each of the four Chrome sets on both builds.",
           "ask": "Do the scratch diff and build records isolate those changes on the final repair revision, preserving intervening edits, compiler, cooked content and selections? Do both Metal recipes including the repeat, stills and letterboxes match the old references on the control? Does each decoded Chrome control frame match its retained digest? Are all repaired samples paired with those originals, including unchanged sets?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
           "verdict": "",
           "review": ""
         },
@@ -743,8 +743,8 @@
           "statement": "Every changed region on Metal and Chrome darkens solely because the repaired filter removes leaked direct Sun where geometry blocks the entire solar disc. All other pixels, including sunlit ground and faces, equal the old bytes. Record: per-sample masks, counts, signed channel extrema and geometry evidence for every changed region.",
           "ask": "Do the masks account for the complete decoded differences on each target? For each region do the submitted view, receiver and caster geometry establish full disc occlusion throughout, and does the change in filtered Sun explain the stored differences? Is the complement exact, including the sunlit tick 206 box face, with no exception for rounding?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
           "verdict": "",
           "review": ""
         },
@@ -754,8 +754,8 @@
           "check": "python3 scripts/exact_baselines.py guard",
           "ask": "Do the changed native bytes and Chrome digests agree exactly with the nonempty list of proven changes? Do regenerated manifests carry the repair's capture provenance, with every other digest intact? Are all other references, registry fields, comparison files and rules unchanged? Does the candidate verifier record pass both native matrices and all four Chrome sets on the final repair? Do the APPLE-TILE and ATMOSPHERE logs identify the cause and both pins for each moved set?",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/APPLE-TILE/WP21/README.md",
           "verdict": "",
           "review": ""
         }
