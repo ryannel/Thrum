@@ -23,9 +23,9 @@ replayed with everything else.
 A bad grid is refused when it is loaded, not when it is made: uneven rows, fewer than two rows of two, a height that is
 not finite, or a cell size that is not a distance.
 
-**A hosted game does not draw a level's `Terrain` today,** nor the models added to a level, although the SDK guide says
-they are drawn. The level lists what to show (`Recipe::drawn` in `crates/thrum/src/level3d.rs`), but only a test reads that
-list. An SDK game has no good way round it for hills: `Model` offers only boxes, balls, capsules, cylinders and cones.
+A hosted game draws the terrain as one mesh in one material, whole and at one level of detail, beside the models added to
+the level (`Recipe::drawn`, read by `crates/thrum/src/game/play/hosted/level_models.rs`). A new terrain gets a mesh in the
+running scene, and the last eight are kept, so a level that goes back to one it had shows it at once.
 
 ### In the engine crate
 
