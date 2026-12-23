@@ -10,7 +10,7 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use super::{Graph, PackageSpec, Selection as Rust, matches, suites::Dependencies, under};
+use super::{Change, Graph, PackageSpec, Selection as Rust, matches, suites::Dependencies, under};
 use crate::check_schedule::Step;
 
 /// A part of a step that the selection can leave out.
@@ -166,6 +166,30 @@ pub(crate) const GUARDS: &[Guard] = &[
         controls: None,
     },
 ];
+
+/// What the SDK book's examples are written against, as `./dev check-docs` judges it. The merge's
+/// own selection, [`GUARDS`], also follows the crates beneath the SDK.
+const BOOK_INPUTS: &[&str] = &[
+    "docs/sdk/",
+    "crates/thrum/",
+    "crates/thrum-derive/",
+    "tools/thrum-cli/templates/",
+    "tests/fixtures/sdk-guides/",
+    "scripts/test_sdk_guides.py",
+    "scripts/sdk_book.py",
+    "scripts/sdk_surface.py",
+    "scripts/sdk_release_name.py",
+];
+
+/// Why `./dev check-docs` compiles the book's examples for this change, or `None` when it reaches
+/// none of their inputs. A change that cannot be read compiles them.
+pub(crate) fn book_changed(change: &Result<Change, String>) -> Option<String> {
+    match change {
+        Ok(Change::Differs { paths, .. }) => path_touched(BOOK_INPUTS, paths),
+        Ok(Change::Equal { .. }) => None,
+        Err(why) => Some(why.clone()),
+    }
+}
 
 /// Whether the Windows type-check runs (GATE-TIME WP49): on macOS, and only when the change
 /// compiles Rust. Linux and Windows hosts already compile the workspace off Apple.

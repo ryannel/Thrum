@@ -6,10 +6,10 @@ use std::{
     sync::OnceLock,
 };
 
-use super::{Part, Selection, windows_type_check_runs};
+use super::{BOOK_INPUTS, Part, Selection, book_changed, windows_type_check_runs};
 use crate::{
     check_schedule::Step,
-    selection::{CheckSelection, Graph, SHARED_INPUTS, suites},
+    selection::{Change, CheckSelection, Graph, SHARED_INPUTS, suites},
 };
 
 const GAME_RULES: &str = "test_game_rules.py";
@@ -564,4 +564,36 @@ fn windows_type_check_runs_on_macos_when_the_change_compiles_rust() {
             "{path}"
         );
     }
+}
+
+#[test]
+fn check_docs_compiles_the_book_only_for_a_change_to_what_its_examples_read() {
+    for input in BOOK_INPUTS {
+        assert!(root().join(input).exists(), "{input} is gone");
+    }
+    let differs = |path: &str| {
+        Ok(Change::Differs {
+            base: String::new(),
+            paths: vec!["docs/CAPTURE.md".to_owned(), path.to_owned()],
+        })
+    };
+    for path in [
+        "docs/sdk/effects.md",
+        "crates/thrum/src/lib.rs",
+        "crates/thrum-derive/src/lib.rs",
+        "tools/thrum-cli/templates/platformer/rules.rs.in",
+        "scripts/test_sdk_guides.py",
+    ] {
+        let why = book_changed(&differs(path)).expect(path);
+        assert!(why.starts_with(path), "{why}");
+    }
+    for path in ["docs/SOUND.md", "crates/thrum-core/src/lib.rs", "README.md"] {
+        assert_eq!(book_changed(&differs(path)), None, "{path}");
+    }
+    let equal = Ok(Change::Equal {
+        base: String::new(),
+    });
+    assert_eq!(book_changed(&equal), None);
+    let unknown = Err("this checkout has no merge base".to_owned());
+    assert!(book_changed(&unknown).is_some());
 }

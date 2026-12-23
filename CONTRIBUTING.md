@@ -21,7 +21,7 @@ rustup run stable cargo fetch --locked
 | `./dev gpu-tests` | Run displaced device tests from `.config/device-tests.tsv` (`--workspace`, `--changed`, `-p <pkg>`) or shared render/GPU quick check (`--short`); supports `--record` / `--check-proof` |
 | `./dev long-tests` | Run `.config/long-tests.txt` ignored long tests and feature-line device tests (GPU required) |
 | `./dev selection` | Show what `./dev check` selects for the current diff (or `--paths` from stdin) |
-| `./dev check-docs` | Markdown links/anchors, skill metadata, maturity ledger shape, design digests, and crate policy |
+| `./dev check-docs` | Markdown links/anchors, skill metadata, maturity ledger shape, design digests, crate policy, and the SDK book, whose examples compile only when the change reaches them |
 | `./dev check-web` | Lint SDK, AudioWorklet, transport, V1 game, app, and starter for `wasm32-unknown-unknown` |
 | `./dev check-windows` | Type-check all workspace targets for `x86_64-pc-windows-msvc` (macOS) |
 | `./dev check-mobile-core` | Compile `thrum-core` for iOS, iOS sim, and Android, plus starter facade for iOS sim |

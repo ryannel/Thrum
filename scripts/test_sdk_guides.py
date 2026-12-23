@@ -5,6 +5,7 @@ Book: the book is the chapters its contents page lists and stands on its own.
 Coverage: every public name, command, flag, MCP tool and argument, template and feature is
 taught in a chapter or on the reference-only list; each command line parses, each MCP call
 validates and no chapter names an engine crate. `--compile` compiles every Rust block.
+`--text` runs the checks that only read files, in a moment and with nothing built.
 Llms: llms.txt and llms-full.txt are fresh, and each template's AGENTS.md sends an agent to them.
 """
 import argparse
@@ -557,6 +558,7 @@ def compile_blocks(chapter_pages=None, run=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--compile", action="store_true", help="also compile every Rust block")
+    parser.add_argument("--text", action="store_true", help="run only the checks that read files and build nothing")
     parser.add_argument("--page", action="append", default=[],
                         help="compile just this chapter's blocks and list the SDK names no chapter teaches yet")
     parser.add_argument("--run", action="append", default=[], metavar="PAGE",
@@ -579,7 +581,8 @@ if __name__ == "__main__":
               " ".join(sorted(name for name in names if not taught(code_text(text), name))))
         raise SystemExit(0)
     loader = unittest.defaultTestLoader
-    suite = unittest.TestSuite(loader.loadTestsFromTestCase(case) for case in (Book, Coverage, Llms))
+    suite = unittest.TestSuite(loader.loadTestsFromTestCase(case)
+                               for case in ((Book,) if args.text else (Book, Coverage, Llms)))
     if not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful():
         raise SystemExit(1)
     if args.compile:

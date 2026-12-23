@@ -4540,6 +4540,7 @@ xtask::bin/xtask	retrace::tests::retrace_narrowed_pass_writes_no_entry_when_the_
 xtask::bin/xtask	retrace::tests::retrace_record_that_names_nothing_runs_whole_as_before	cpu	workspace	tools/xtask/src/retrace/tests.rs
 xtask::bin/xtask	retrace::tests::retrace_second_run_on_the_failing_commit_runs_only_what_failed_says_so_and_a_pass_writes_the_entry	cpu	workspace	tools/xtask/src/retrace/tests.rs
 xtask::bin/xtask	retrace::tests::retrace_whole_runs_everything_whatever_is_recorded	cpu	workspace	tools/xtask/src/retrace/tests.rs
+xtask::bin/xtask	selection::steps::tests::check_docs_compiles_the_book_only_for_a_change_to_what_its_examples_read	cpu	workspace	tools/xtask/src/selection/steps/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_docs_only_change_ends_at_once_for_the_device_commands_and_narrows_check_all	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_guard_script_or_profile_change_ends_device_commands_and_runs_its_controls	cpu	workspace	tools/xtask/src/since_pass/tests.rs
 xtask::bin/xtask	since_pass::tests::since_pass_rust_file_shared_input_or_unruled_path_runs_everything	cpu	workspace	tools/xtask/src/since_pass/tests.rs
