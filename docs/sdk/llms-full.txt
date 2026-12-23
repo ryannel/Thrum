@@ -3332,8 +3332,8 @@ A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
 # Show models from files
 
 Put a glTF model, a `.glb` or a `.gltf` with its files beside it, anywhere under `assets/` and run
-the game. The tool cooks it with its materials, images, skins and clips, and writes a constant for it
-into `src/art.rs`: `assets/props/fox.glb` becomes `art::props::FOX`. One line shows it:
+the game. The tool cooks it with its materials, images, skins and clips, and writes a `ModelAsset`
+constant for it into `src/art.rs`: `assets/props/fox.glb` becomes `art::props::FOX`. One line shows it:
 
 ```rust
 use thrum::prelude::*;

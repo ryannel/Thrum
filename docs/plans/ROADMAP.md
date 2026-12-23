@@ -13,9 +13,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   replay and live reload, and four outside games use it. A save the game cannot read is kept beside the new one, and a match
   that fails gives the host's own world back.
 - **A 3D game can be written with the public crate.** It has a camera, built-in shapes and materials, a sky and ground, a look
-  that turns with the mouse, a stick or a finger, levels and terrain, and characters that walk, climb steps and ride lifts
-  ([the first 3D chapter](../sdk/scenes3d.md)). It has no models from files, rigid bodies, lamps or template yet, and it
-  still draws with the bare picture.
+  that turns with the mouse, a stick or a finger, levels and terrain, characters that walk, climb steps and ride lifts
+  ([the first 3D chapter](../sdk/scenes3d.md)), and [glTF models](../sdk/models.md) with their materials and clips. It has no
+  rigid bodies, lamps or template yet, and it still draws with the bare picture.
 - **A new engine scene looks good with nothing set.** `Look::standard()` holds every choice of how a scene is drawn, and a
   glTF model is drawn with its own materials.
 - **The renderer is strong.** Sky, clouds, water, forests, lit rooms, animation and sleeping rigid bodies exist as engine crates.

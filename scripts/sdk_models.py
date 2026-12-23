@@ -109,10 +109,11 @@ def drive(mcp, game, output, target, stderr):
     mcp.tool("time", operation="step", ticks=18)
     second = picture("second")
     moved = {name: round(changed(first, second, name), 3) for name in NAMES}
-    # The screen holds the door open, so it stands still beside nine that move. The edges of a still
-    # prop shimmer a little from one picture to the next.
-    moves = {name: moved.pop(name) for name in MOVING if name != "door"}
-    record["moved"] = {"moving": moves, "still": moved}
+    # The screen opens the door once on its own clock, so either picture may find it on its way. The
+    # edges of a still prop shimmer a little from one picture to the next.
+    moves = {name: moved.pop(name) for name in MOVING}
+    door = moves.pop("door")
+    record["moved"] = {"moving": moves, "still": moved, "door": door}
     assert min(moves.values()) > 2 * max(moved.values()), record["moved"]
 
     # A rule blends the worm into its other clip.
@@ -149,7 +150,12 @@ def drive(mcp, game, output, target, stderr):
     record["reload"]["seconds"] = round(time.monotonic() - start, 2)
     art = (game / "src/art.rs").read_text()
     assert '"props/crate", [-0.5, 0.0, -0.5], [0.5, 2.0, 0.5]' in art, art[:1500]
-    assert models()["shown"] == 1020
+    try:
+        after = models()
+    except AssertionError:  # On the web the page before the reload may still hold the connection.
+        time.sleep(1)
+        after = models()
+    assert after["shown"] == 1020, after
     said = stderr.read_text()
     record["notes"] = [line for line in said.splitlines() if "props/cup" in line]
     assert len(record["notes"]) == 1 and "clearcoat" in record["notes"][0], record["notes"]
