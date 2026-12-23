@@ -362,7 +362,7 @@ impl<'t> Move3d<'t> {
             Hit3d {
                 entity,
                 layer,
-                surface: surface.class.into(),
+                surface: class(surface.class),
                 point: from_point(surface.point),
                 normal: from_point(surface.normal),
                 fraction: Num::ONE,
@@ -437,13 +437,11 @@ impl<'t> Met<'t> {
     }
 }
 
-impl From<thrum_sim3d::Surface> for Surface {
-    fn from(class: thrum_sim3d::Surface) -> Self {
-        match class {
-            thrum_sim3d::Surface::Floor => Self::Floor,
-            thrum_sim3d::Surface::Wall => Self::Wall,
-            thrum_sim3d::Surface::Ceiling => Self::Ceiling,
-        }
+fn class(struck: thrum_sim3d::Surface) -> Surface {
+    match struck {
+        thrum_sim3d::Surface::Floor => Surface::Floor,
+        thrum_sim3d::Surface::Wall => Surface::Wall,
+        thrum_sim3d::Surface::Ceiling => Surface::Ceiling,
     }
 }
 
