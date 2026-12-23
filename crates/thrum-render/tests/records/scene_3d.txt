@@ -1,0 +1,1860 @@
+== portable grid Sdr copy=false
+passes declared 0-39, 8 transient slots
+atmosphere transmittance
+  buffer 144 bytes, imported, to synthetic forward opaque
+  texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
+atmosphere multiple scattering
+  texture 512x64 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere aerial perspective
+atmosphere ground irradiance
+  texture 128x2 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere sky view
+atmosphere sky view
+  buffer 144 bytes, persistent, to atmosphere reflection mip 6
+  texture 96x64 Rg16Float, imported (retained/imported/history), to atmosphere aerial perspective
+  buffer 16 bytes, imported, to atmosphere aerial perspective
+  texture 192x108 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
+atmosphere diffuse irradiance
+  buffer 160 bytes, imported, to synthetic forward opaque
+atmosphere aerial perspective
+  texture 32x32 33 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
+  texture 32x32 33 layers Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
+atmosphere DFG integration
+  texture 65x65 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
+  buffer 94848 bytes, persistent undefined on entry, to atmosphere reflection mip 6
+atmosphere reflection mip 0
+  texture 64x64 6 layers 7 mips Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to synthetic forward opaque
+  texture 64x64 6 layers 7 mips Rgba16Float, persistent undefined on entry (transient descriptor requires one layer and mip), to atmosphere reflection mip 6
+atmosphere reflection mip 1
+atmosphere reflection mip 2
+atmosphere reflection mip 3
+atmosphere reflection mip 4
+atmosphere reflection mip 5
+atmosphere reflection mip 6
+synthetic Sun shadow near
+  buffer 192 bytes, imported, to synthetic transform history
+  buffer 1152 bytes, imported, to synthetic forward opaque
+  buffer 288 bytes, imported, to synthetic forward opaque
+  texture 2048x2048 20 layers Depth32Float, transient slot 0 (transient descriptor requires one layer and mip), to synthetic forward opaque
+  buffer 32 bytes, imported, to synthetic Sun horizon heights
+  buffer 80 bytes, imported, here only
+synthetic Sun shadow far
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 2
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 3
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 4
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 5
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 6
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 7
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 8
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 9
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 0 outline 1
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 0 outline 2
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 0 outline 3
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 1 outline 1
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 1 outline 2
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 1 outline 3
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 2 outline 1
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 2 outline 2
+  buffer 80 bytes, imported, here only
+synthetic Sun cascade 2 outline 3
+  buffer 80 bytes, imported, here only
+synthetic Sun horizon heights
+  buffer 80 bytes, imported, here only
+synthetic Sun air shadow heights
+  buffer 64 bytes, imported, to synthetic forward opaque
+  buffer 1008 bytes, imported, here only
+  texture 512x512 Rg32Float, transient slot 1 (sampled/copied/native/storage input), to synthetic forward opaque
+synthetic exposure resolve
+  buffer 48 bytes, imported, here only
+  buffer 32 bytes, imported, here only
+  buffer 32 bytes, history undefined on entry, to synthetic tone encode
+synthetic forward opaque
+  buffer 192 bytes, imported, here only
+  buffer 80 bytes, history, here only
+  buffer 240 bytes, imported, here only
+  buffer 144 bytes, imported, here only
+  buffer 208 bytes, imported, here only
+  buffer 1008 bytes, imported, here only
+  buffer 32 bytes, imported, here only
+  buffer 8 bytes, imported, here only
+  buffer 4 bytes, imported, here only
+  texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
+  texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
+  texture 1x1 Rgba8Unorm, imported (retained/imported/history), here only
+  texture 1x1 Rgba8UnormSrgb, imported (retained/imported/history), here only
+  texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+  texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+  texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+  texture 32x32 R8Unorm, transient slot 5 (eligible), here only
+synthetic transform history
+  buffer 80 bytes, history, here only
+temporal exposure texture
+  texture 1x1 R16Float, transient slot 6 (explicit store), here only
+synthetic tone encode
+  texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
+
+== portable grid Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable grid SceneLinear copy=false: as portable grid Sdr copy=false
+
+== portable grid SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable valley day Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+
+== portable valley day Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable valley day SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+
+== portable valley day SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable valley stars Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+
+== portable valley stars Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41 43, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable valley stars SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+
+== portable valley stars SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41 43, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable field occlusion Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-44, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable field occlusion Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-45, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable field occlusion SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-44, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable field occlusion SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-45, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to output readback
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable temporal inputs Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable temporal inputs Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable temporal inputs SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+
+== portable temporal inputs SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable taau day Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable taau day Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-43, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable taau day SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable taau day SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-43, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable taau stars Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable taau stars Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42 44, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable taau stars SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable taau stars SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42 44, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable reference Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable reference Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== portable reference SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== portable reference SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile grid Sdr copy=false: as portable grid Sdr copy=false
+
+== apple-tile grid Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile grid SceneLinear copy=false: as portable grid Sdr copy=false
+
+== apple-tile grid SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile valley day Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+
+== apple-tile valley day Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile valley day SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+
+== apple-tile valley day SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 8 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile valley stars Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+
+== apple-tile valley stars Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41 43, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 7 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile valley stars SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+
+== apple-tile valley stars SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 42 41 43, 8 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to atmosphere stars
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (later attachment use), to atmosphere stars
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
+@ synthetic tone encode
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile field occlusion Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-44, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile field occlusion Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-45, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile field occlusion SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-44, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile field occlusion SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-45, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera prepass list
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, to camera final cull
++   buffer 32 bytes, history, to camera final cull
++   buffer 4 bytes, imported undefined on entry, to camera depth prepass
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
++ camera depth prepass
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to camera depth pyramid
++ camera depth pyramid
++   texture 32x32 6 mips R32Float, imported undefined on entry (transient descriptor requires one layer and mip), to camera final cull
++ camera final cull
++   buffer 32 bytes, history, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 Rg16Float, transient slot 4 (sampled/copied/native/storage input), to synthetic tone encode
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 Depth32Float, transient slot 3 (eligible), here only
++   texture 32x32 Rgba16Float, transient slot 4 (sampled/copied/native/storage input), to output readback
++   texture 32x32 Rg16Float, transient slot 5 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 R8Unorm, transient slot 6 (eligible), here only
++ camera culling stats
++   buffer 40 bytes, imported undefined on entry, here only
+@ temporal exposure texture
+-   texture 1x1 R16Float, transient slot 6 (explicit store), here only
++   texture 1x1 R16Float, transient slot 7 (explicit store), here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile temporal inputs Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile temporal inputs Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile temporal inputs SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 8 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (explicit store), here only
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
+
+== apple-tile temporal inputs SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to temporal input witness
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to temporal input witness
+@ temporal exposure texture
++ temporal input witness
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile taau day Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile taau day Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-43, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile taau day SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-42, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile taau day SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-43, 9 transient slots
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile taau stars Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile taau stars Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42 44, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile taau stars SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile taau stars SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40 43 41-42 44, 9 transient slots
+@ atmosphere transmittance
+-   buffer 144 bytes, imported, to synthetic forward opaque
+-   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to synthetic forward opaque
++   buffer 144 bytes, imported, to atmosphere stars
++   texture 256x192 Rgba16Float, persistent undefined on entry (retained/imported/history), to atmosphere stars
+@ synthetic Sun air shadow heights
++ camera visibility
++   buffer 240 bytes, imported, to synthetic forward opaque
++   buffer 32 bytes, imported, here only
++   buffer 4 bytes, imported undefined on entry, to synthetic forward opaque
++   buffer 20 bytes, imported undefined on entry, to camera culling stats
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   buffer 240 bytes, imported, here only
+@ synthetic forward opaque
+-   texture 32x32 Depth32Float, transient slot 2 (eligible), here only
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Depth32Float, transient slot 2 (sampled/copied/native/storage input), to portable TAAU
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ synthetic forward opaque
+-   texture 32x32 R8Unorm, transient slot 5 (eligible), here only
++   texture 32x32 R8Unorm, transient slot 5 (sampled/copied/native/storage input), to portable TAAU
++ camera culling stats
++   buffer 20 bytes, imported undefined on entry, here only
+@ temporal exposure texture
++ atmosphere stars
++   buffer 16 bytes, imported, here only
++   buffer 176 bytes, imported, here only
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 Rgba16Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   texture 32x32 R32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
++   buffer 32 bytes, history, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile reference Sdr copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile reference Sdr copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (sampled/copied/native/storage input), to output readback
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
+
+== apple-tile reference SceneLinear copy=false: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-40, 9 transient slots
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to portable TAAU
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
+
+== apple-tile reference SceneLinear copy=true: as portable grid Sdr copy=false, but
+- passes declared 0-39, 8 transient slots
++ passes declared 0-41, 9 transient slots
+@ synthetic exposure resolve
+-   buffer 32 bytes, history undefined on entry, to synthetic tone encode
++   buffer 32 bytes, history undefined on entry, to output readback
+@ synthetic forward opaque
+-   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba16Float, transient slot 3 (sampled/copied/native/storage input), to output readback
+@ temporal exposure texture
++ portable TAAU
++   texture 32x32 Rgba16Float, transient slot 7 (sampled/copied/native/storage input), to synthetic tone encode
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   texture 32x32 Rgba32Float, history (retained/imported/history), here only
++   buffer 240 bytes, imported, here only
+@ synthetic tone encode
+-   texture 32x32 Rgba8Unorm, transient slot 7 (explicit store), here only
++   texture 32x32 Rgba8Unorm, transient slot 8 (explicit store), here only
++ output readback
++   buffer 8224 bytes, imported undefined on entry, here only
