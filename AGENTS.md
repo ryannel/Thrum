@@ -18,6 +18,8 @@ Thrum is an AI-first, native-first Rust 2D and 3D game engine. These pages say w
   `./dev check` once before you push, or `./dev check-docs` when you changed only documents. After a rendering change also
   run `./dev gpu-tests --changed`; `./dev slow` runs every slower tier
   ([the three commands](CONTRIBUTING.md#the-three-commands)).
+- **Run Cargo as `./dev cargo`.** It has the compiler the checks use and builds incrementally. A plain `cargo` may be another
+  compiler, and then everything is built twice.
 - **Commit working steps.** The owner authorises pushing verified checkpoints to `main`. Publish or deploy nothing else.
 - **Keep building.** Ask the owner only about the vision, spending, publishing, licensing, deploying or something that
   can't be undone, and carry on with other work meanwhile.

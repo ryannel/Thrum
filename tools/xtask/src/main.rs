@@ -6,6 +6,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::Command,
+    sync::atomic::{AtomicBool, Ordering},
 };
 
 mod check;
@@ -30,12 +31,19 @@ pub(crate) type TaskResult = Result<(), Box<dyn Error>>;
 /// Where cargo-nextest writes its reports, as `.config/nextest.toml` names it.
 pub(crate) const NEXTEST_STORE: &str = "target/nextest";
 
+/// Set by `./dev quick`: Cargo then builds incrementally, as `./dev cargo` does. `CARGO_INCREMENTAL=1`
+/// would make sccache refuse to run.
+static BUILD_INCREMENTALLY: AtomicBool = AtomicBool::new(false);
+
 /// Keep xtask's own manifest and package identity out of nested Cargo.
 /// The ring build script tracks these inputs. A leaked path invalidates a
 /// transferred cache, and a leaked name or version rebuilds the network
 /// stack and its consumers when switching between Cargo and `./dev`.
 pub(crate) fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
     let mut command = Command::new(program);
+    if BUILD_INCREMENTALLY.load(Ordering::Relaxed) {
+        command.env("CARGO_BUILD_INCREMENTAL", "true");
+    }
     command
         .env_remove("CARGO_MANIFEST_DIR")
         .env_remove("CARGO_MANIFEST_PATH")
@@ -304,6 +312,7 @@ const HELP: &[&str] = &[
     "  long-tests             The long tests and the device tests behind a Cargo feature, from .config/long-tests.txt",
     "  selection [--paths]    What check would select, for this checkout or paths on standard input",
     "  check-docs             Links, metadata, the maturity ledger and crate policy",
+    "  cargo <command>        Cargo with the checks' compiler, building incrementally within a bounded space",
     "  check-web              Lint the SDK, AudioWorklet, transport, V1 game, app and starter for wasm32-unknown-unknown",
     "  check-windows          Type-check every workspace target for x86_64-pc-windows-msvc (macOS)",
     "  cross-target-env       Prepare the stable C/C++ stand-ins outside the checkout and print their variables (macOS)",

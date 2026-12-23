@@ -2,6 +2,9 @@
 
 Use stable Rust and Python 3.11+. `./dev` (or `./dev.ps1` on PowerShell) picks the stable toolchain.
 
+**Run Cargo as `./dev cargo <command>`**, for example `./dev cargo test -p thrum-render`. It has the compiler the checks
+use, so nothing is built twice, and it builds incrementally. Each `./dev` start keeps that state under 8 GiB a checkout.
+
 **Once, on a clean clone:**
 ```sh
 rustup target add --toolchain stable wasm32-unknown-unknown aarch64-apple-ios-sim x86_64-pc-windows-msvc
@@ -66,9 +69,9 @@ says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DES
 - **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
 ```sh
-cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
+./dev cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
-  cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
+  ./dev cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
 ```
 
 GPU commands take the GPU by themselves, one heavy run at a time. For a script of your own that measures or draws for
