@@ -2,7 +2,7 @@
 //!
 //! Every test is a CPU test unless `.config/device-tests.tsv` lists it, so a new one needs no entry
 //! anywhere. A test that opens a device without being listed fails here, because these runs refuse
-//! one (`THRUM_FORBID_GPU=1`), and its message gives the line to add.
+//! one (`THRUM_FORBID_GPU=1`), and its message gives the command that lists it.
 //!
 //! A test binary that holds nothing but listed device cases is not built: linking the renderer's
 //! eighty of them would cost minutes. [`device_only`] counts the tests in its source, and any doubt
@@ -29,10 +29,7 @@ const CONFIGURATION_ENV: &str = "THRUM_TEST_CONFIGURATION";
 /// How much of the CPU tests a run takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Depth {
-    /// `./dev quick`: the workspace build's fast cases.
-    Quick,
-    /// `./dev check`: those, and the feature lines' cases. Cases that build an SDK fixture wait
-    /// for `./dev check-all`.
+    /// `./dev quick` and `./dev check`: every case but those that build an SDK fixture first.
     Check,
     /// `./dev check-all`: every case.
     All,

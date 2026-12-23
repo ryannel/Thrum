@@ -18,8 +18,8 @@ rustup run stable cargo fetch --locked
 | When | Command | What it does |
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
-| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, and the CPU tests, doc tests and script suites the branch can reach |
-| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images and the cross-target builds, in one table. Name tiers to run only those; `--continue` runs what did not pass |
+| Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, the CPU tests and doc tests of the packages the branch changed, and the script suites that read a changed file. The tests of packages that depend on them wait for `./dev slow check-all` |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images and the cross-target builds, in one table. Name tiers to run only those; `--continue` runs whatever the table shows as not passed |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
 alone. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.
@@ -60,7 +60,7 @@ says how to write a good one; [how a change is checked](docs/plans/GATE-TIME/DES
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
 - **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
 - **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
-  `./dev quick` and `./dev check` with the line to add. After merging a branch that still lists CPU tests there, run
+  `./dev quick` and `./dev check` with the command that adds it. After merging a branch that still lists CPU tests there, run
   `python3 scripts/device_tests.py tidy`.
 - **A long test** is `#[ignore = "long: <why this length>"]`, with its binary in `.config/long-tests.txt`.
 - **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in

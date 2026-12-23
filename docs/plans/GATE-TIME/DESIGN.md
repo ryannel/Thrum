@@ -11,20 +11,21 @@ why, for whoever changes `tools/xtask`. The module's work packages and measureme
 | Command | For | Runs |
 |---|---|---|
 | `./dev quick` | While working | Only what the edit can reach, with incremental compilation, and says what it left out |
-| `./dev check` | Once, before a push | Every guard and lint, and the CPU tests, doc tests and suites the branch can reach |
+| `./dev check` | Once, before a push | Every guard and lint, the CPU tests and doc tests of the packages the branch changed, and the suites that read a changed file |
 | `./dev slow` | On demand | The tiers `./dev check` leaves out: the GPU tests, the long tests, every CPU test, the exact images and the cross-target builds |
 
 - **Selection** (`selection/`) compares the tree with `origin/main`, or with `HEAD` for `quick`. It picks the changed
-  packages and what depends on them, the doc tests and feature builds of those packages, and the script suites whose
-  inputs changed. A test that reads a file outside its package needs an entry in `DECLARED_EDGES`, and a guard
-  refuses a read without one, so a change to that file reaches the test.
+  packages, with their doc tests and feature builds, and the script suites whose inputs changed. The packages that
+  depend on a changed one are linted, so a broken interface shows; their tests wait for `./dev slow check-all`. A test
+  that reads a file outside its package needs an entry in `DECLARED_EDGES`, and a guard refuses a read without one, so
+  a change to that file reaches the test.
 - **One process a test, ten seconds each.** cargo-nextest runs the tests side by side. One stopped at ten seconds runs
   once more, alone, with thirty.
 - **Three answers.** 0 is a pass, 1 a failure and 75 unjudged: the Mac was too busy when a test was stopped a second
   time, or a device was not to be had. Load never turns into a failure or a pass.
 - **GPU tests are listed; nothing else is.** `.config/device-tests.tsv` names the tests that need a device. Every other
   test is a CPU test. `./dev check` runs those with `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
-  fails there and prints its line for the list.
+  fails there and prints the command that lists it.
 - **One heavy GPU run at a time.** The commands that draw take a file lock (`scripts/device_lock.py`,
   `gpu_slot.rs`) around the part that draws, so two checkouts never measure or stall each other.
 - **Incremental compilation** is on in `./dev cargo` and `./dev quick`. `./dev check` turns it off: an
