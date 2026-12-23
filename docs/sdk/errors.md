@@ -66,7 +66,7 @@ command that built the game.
 | T0208 | A registered function is defined outside the rules module. | Move it into `src/rules.rs` ([rules](rules.md)). |
 | T0209 | A recording is asked of a game with no checkable rules module. | Add `.add(rules_module!(crate::rules))` and run `thrum check`. |
 | T0210 | A prefab in a `prefabs!` block is declared wrongly. | Correct the declaration the message names. |
-| T0211 | Two prefabs share a name. | Give each prefab a unique name. |
+| T0211 | Two prefabs share a name, or a program runs rules that no passing check covers. | Give each prefab a unique name, or run `thrum check` and start the game again. |
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
 | T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
@@ -105,7 +105,7 @@ command that built the game.
 | T0309 | A part was asked of an entity whose prefab has no such part. | Declare it with `PrefabDef::part` ([prefabs](prefabs.md)). |
 | T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
-| T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
+| T0312 | Attaching while keeping the world pose cannot keep it exactly enough, or a code change was sent to a game in a match. | Attach without keeping the world pose, or change the parent. For a match, leave it or start the host and players again. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
 | T0314 | A save slot holds something this game can't read, so play goes on without it. | Find the old contents under the name the message gives ([saves](saves.md#a-slot-the-game-cant-read)). |
 | T0315 | The player's kept settings or controls can't be read, so the game uses its defaults. | Correct the kept file the message names, or leave it. |

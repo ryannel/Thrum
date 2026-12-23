@@ -734,7 +734,7 @@ impl<'t> Level3d<'t> {
         self.built.bounds
     }
 
-    /// Number of pieces in the level, drawn or solid.
+    /// Number of pieces in the level, solid or not.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1126,7 +1126,8 @@ impl LevelMut3d<'_> {
         id
     }
 
-    /// Add a model that is drawn and solid, by its real shape.
+    /// Add a model that is solid by its real shape. A picture does not show it yet: for that, spawn an
+    /// entity with the same model.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1140,7 +1141,7 @@ impl LevelMut3d<'_> {
         self.push(Solid::Model(model, pose.into(), Some(layer)))
     }
 
-    /// Add a model that is drawn and not solid.
+    /// Add a model that is not solid. A picture does not show it yet.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1170,7 +1171,7 @@ impl LevelMut3d<'_> {
         self.push(Solid::Box(center, size, layer))
     }
 
-    /// Replace the level with a terrain, drawn and solid.
+    /// Replace the level with a solid terrain. A picture does not show it yet.
     ///
     /// ```
     /// use thrum::prelude::*;

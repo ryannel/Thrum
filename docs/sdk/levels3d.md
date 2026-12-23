@@ -20,11 +20,11 @@ const GROUND: Layer = Layer::new("ground");
 const START: Mark = Mark::new("start");
 
 fn build(mut level: LevelMut3d) {
-    // Drawn, and solid by its own shape.
+    // Solid by its own shape.
     let crate_model = Model::cuboid(1, 1, 1).material(Color::GREY);
     level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
     level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
-    // Drawn only, and solid only.
+    // For looks only, and solid only.
     level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(5, 0.4, 2));
     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
     level.set_mark(START, vec3(0, 0, 6));
@@ -39,6 +39,9 @@ fn yard(scene: &mut Scene) {
 A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
 corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
 faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
+
+**A level is not drawn yet.** Its pieces and its terrain stop characters and rays and do not show in the
+picture. To see a piece, spawn an entity with the same `Model` and `Transform3d`.
 
 Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
 rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
@@ -77,7 +80,7 @@ const PEOPLE: Layer = Layer::new("people");
 struct Steer {
     #[bind(Keys::WASD, Pad::LEFT_STICK)]
     go: Stick,
-    #[bind(Key::Space, Pad::A)]
+    #[bind(Key::Space, Pad::SOUTH)]
     jump: Button,
 }
 
