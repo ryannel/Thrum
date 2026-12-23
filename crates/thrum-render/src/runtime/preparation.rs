@@ -46,7 +46,7 @@ pub(super) fn rebuild_3d_contribution(
     let previous_graph = prepared.effect_graph().clone();
     let previous_passes = prepared.contribution_passes();
     let previous_owners = prepared.contribution_owners().clone();
-    let result = (|| {
+    let result = super::compile_together(|| {
         let declarations = contribution.secondary_view_slots();
         prepared
             .prepare_secondary_views(queue, &declarations, extent, &scene.local_lights)
@@ -97,7 +97,7 @@ pub(super) fn rebuild_3d_contribution(
         )?;
         bind_presenter(prepared, &mut slots, presenter)?;
         Ok(Some(slots))
-    })();
+    });
     if result.is_err() {
         prepared.set_contribution_owners(previous_owners);
         prepared.set_effect_graph(previous_graph);
@@ -449,6 +449,14 @@ pub(super) async fn validate_attempt<T>(
     selection: RayStructureSelection,
     attempt: impl AsyncFnOnce() -> Result<T, FrameError>,
 ) -> Result<T, FrameError> {
+    let attempt = async || {
+        let pipelines = super::CompileTogether::begin();
+        let prepared = attempt().await;
+        let compiled = pipelines.finish();
+        let prepared = prepared?;
+        compiled.map_err(FrameError::Render)?;
+        Ok(prepared)
+    };
     #[cfg(not(target_arch = "wasm32"))]
     if is_candidate_transition(selection) {
         let device = capabilities.device();
@@ -736,12 +744,14 @@ pub(super) async fn prepare_sprites(
     profile: Option<SurfaceProfile>,
     interface: Option<SpriteInputs>,
 ) -> Result<PreparedScene, FrameError> {
+    let pipelines = super::CompileTogether::begin();
     let mut scene = PreparedSprites::prepare(capabilities, queue, scene)
         .await
         .map_err(|error| FrameError::gpu("sprite scene prepare", error))?;
     scene.interface_inputs = interface;
     let prepared = PreparedRenderer::TwoD(Box::new(scene));
     let slots = prepare_slots(&prepared, queue, extent, profile)?;
+    pipelines.finish().map_err(FrameError::Render)?;
     Ok(PreparedScene { prepared, slots })
 }
 

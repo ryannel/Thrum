@@ -76,9 +76,11 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             ));
         }
         graph.validate().map_err(FrameError::EffectGraph)?;
-        contribution.rebuild_2d(&SpriteContributionSurface {
-            capabilities: &prepared.capabilities,
-            queue: &self.queue,
+        super::compile_together(|| {
+            contribution.rebuild_2d(&SpriteContributionSurface {
+                capabilities: &prepared.capabilities,
+                queue: &self.queue,
+            })
         })?;
         let graph = contribution.effect_graph();
         graph
