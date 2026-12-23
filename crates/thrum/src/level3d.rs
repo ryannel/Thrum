@@ -227,13 +227,14 @@ impl Built {
             ..Self::default()
         };
         let mut bounds: Option<Bounds3d> = None;
+        let mut next = 0;
         if let Some(layer) = floor.0 {
             let solid = Solid::Box(vec3(0, -FLOOR_DEPTH, 0), vec3(0, 0, 0), layer);
             let bit = out.bit(layer)?;
             let half = Number::from_i32(thrum_sim3d::DOMAIN_BOUND);
             let [x, y, z] = Vector3::AXES;
             let edges = [x * half, y * Number::from_i32(FLOOR_DEPTH), z * half];
-            let fixed = earlier.kept(&solid, bit).map_or_else(
+            let fixed = earlier.kept(&solid, bit, &mut next).map_or_else(
                 || PieceBuilder::default().solid_box(bit, point(vec3(0, -FLOOR_DEPTH, 0)), edges),
                 Ok,
             );
@@ -254,7 +255,7 @@ impl Built {
                 Solid::Model(model, pose, _) => Some(shapes::Placed::new(model, *pose)),
                 _ => None,
             };
-            let fixed = match earlier.kept(&piece.solid, bit) {
+            let fixed = match earlier.kept(&piece.solid, bit, &mut next) {
                 Some(fixed) => fixed,
                 None => build(&piece.solid, bit, inside.as_ref())?,
             };
@@ -305,11 +306,17 @@ impl Built {
             })
     }
 
-    fn kept(&self, solid: &Solid, bit: u8) -> Option<Fixed> {
-        self.sources
-            .iter()
-            .find(|source| source.bit == bit && source.solid.same_shape(solid))
-            .map(|source| source.fixed.clone())
+    /// The piece built before for a solid. Levels keep their order from one edit to the next, so
+    /// the search begins after the piece it found last.
+    fn kept(&self, solid: &Solid, bit: u8, next: &mut usize) -> Option<Fixed> {
+        let same = |source: &Source| source.bit == bit && source.solid.same_shape(solid);
+        let (before, after) = self.sources.split_at((*next).min(self.sources.len()));
+        let found = match after.iter().position(same) {
+            Some(ahead) => before.len() + ahead,
+            None => before.iter().position(same)?,
+        };
+        *next = found + 1;
+        Some(self.sources[found].fixed.clone())
     }
 
     fn mask(&self, filter: &Filter) -> u64 {
