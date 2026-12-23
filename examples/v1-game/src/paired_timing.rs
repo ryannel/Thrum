@@ -156,8 +156,6 @@ pub async fn prepare(
         let hz = thrum_core::ClockConfig::default().tick_hz.get();
         let route = CameraRoute::parse_long_capture(&text, camera, hz)
             .map_err(|error| error.to_string())?;
-        // The route sets the Sun when it starts. Setting it now settles the frames before that too.
-        crate::host::set_time_of_day(&mut host, route.solar_hours / 24.0)?;
         Some(route)
     } else {
         crate::host::set_time_of_day(&mut host, sun_hour.unwrap_or(FOREST_HOUR) / 24.0)?;
@@ -211,6 +209,18 @@ fn at_hour(text: &str, hour: Option<f32>) -> Result<String, String> {
 }
 
 impl Prepared {
+    /// Give the frames drawn before a route starts the hour the route starts at. Call it after
+    /// running the ticks before them, because the day goes on through those.
+    ///
+    /// # Errors
+    /// An hour the game refuses.
+    pub fn settle_sun(&mut self) -> Result<(), WalkError> {
+        if let Some(route) = &self.route {
+            crate::host::set_time_of_day(&mut self.host, route.solar_hours / 24.0)?;
+        }
+        Ok(())
+    }
+
     /// The tick that shows `frame`.
     #[must_use]
     pub fn tick(&self, frame: u32) -> u64 {

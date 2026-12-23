@@ -41,6 +41,7 @@ impl Program for Game {
         let start = walk.tick(0);
         let settled = start.saturating_sub(SETTLING_FRAMES).max(1);
         run_ticks(&mut walk.host, 1..=settled - 1).map_err(|error| error.to_string())?;
+        walk.settle_sun().map_err(|error| error.to_string())?;
         for tick in settled..start {
             stage
                 .draw(&mut walk.host, mid_tick(tick))
