@@ -249,6 +249,10 @@ struct TileRows {
     layers: BTreeMap<LevelPiece, TileLayer>,
     revision: u64,
     free: Vec<u32>,
+    capacity: u32,
+    /// What to say of tiles that could not be drawn, once until all can be.
+    notice: Option<String>,
+    noticed: bool,
     #[cfg(all(test, target_os = "macos"))]
     built: usize,
 }
@@ -260,6 +264,8 @@ struct TileLayer {
     sheet: String,
     revision: u64,
     rows: Vec<(u32, SpriteRow)>,
+    /// Tiles left out because every slot was taken.
+    refused: usize,
 }
 
 impl TileLayer {
@@ -271,6 +277,12 @@ impl TileLayer {
     }
 }
 
+impl Retained {
+    pub(super) fn take_tile_notice(&mut self) -> Option<String> {
+        self.tiles.notice.take()
+    }
+}
+
 impl TileRows {
     fn new(start: u32, capacity: u32) -> Self {
         Self {
@@ -278,6 +290,9 @@ impl TileRows {
             layers: BTreeMap::new(),
             revision: 0,
             free: (start..start + capacity).rev().collect(),
+            capacity,
+            notice: None,
+            noticed: false,
             #[cfg(all(test, target_os = "macos"))]
             built: 0,
         }
@@ -326,7 +341,7 @@ impl TileRows {
             if let Some(old) = self
                 .layers
                 .get_mut(&id)
-                .filter(|old| old.matches(state.scene, &layer))
+                .filter(|old| old.refused == 0 && old.matches(state.scene, &layer))
             {
                 old.revision = self.revision;
             }
@@ -348,6 +363,7 @@ impl TileRows {
                     self.built += 1;
                 }
                 let mut rows = Vec::new();
+                let mut refused = 0;
                 layer.visit(set, content, |sheet, tile, at, size, top| {
                     let Some(tile) = assets
                         .catalog
@@ -363,9 +379,11 @@ impl TileRows {
                         &tile.fill
                     };
                     let pos = [f64::from(at.x.float()), f64::from(at.y.float())];
-                    if let Some(mut row) = assets.frame(frame, pos)
-                        && let Some(slot) = self.free.pop()
-                    {
+                    if let Some(mut row) = assets.frame(frame, pos) {
+                        let Some(slot) = self.free.pop() else {
+                            refused += 1;
+                            return;
+                        };
                         row.layer = -5;
                         row.scale = [size.float(); 2];
                         rows.push((slot, row));
@@ -381,9 +399,18 @@ impl TileRows {
                     sheet: layer.sheet.to_owned(),
                     revision: self.revision,
                     rows,
+                    refused,
                 }
             });
         }
+        let refused: usize = self.layers.values().map(|layer| layer.refused).sum();
+        if refused > 0 && !self.noticed {
+            self.notice = Some(format!(
+                "T0317: {refused} tiles past the scene's limit of {} were not drawn. Show fewer tiles at once, or increase Game::max_entities(..).",
+                self.capacity
+            ));
+        }
+        self.noticed = refused > 0;
     }
 }
 

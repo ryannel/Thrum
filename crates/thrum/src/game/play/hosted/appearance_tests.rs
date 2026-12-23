@@ -281,6 +281,7 @@ fn retained_sprite_appearance() -> std::result::Result<(), Box<dyn std::error::E
     )?;
     println!("{expired_witness}");
     prove_sparse_extraction(&device, &queue, &capabilities, module)?;
+    prove_full_tile_pool(&device, &queue, &capabilities, module)?;
     prove_replacement_camera(&device, &queue, &capabilities, module, &output)?;
     Ok(())
 }
@@ -426,6 +427,54 @@ fn sparse_scene(scene: &mut Scene) {
             }
         },
     ));
+}
+
+/// A level with more tiles than the scene draws says so once, and draws the rest.
+#[cfg(target_os = "macos")]
+fn prove_full_tile_pool(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &thrum_render::capabilities::DeviceCapabilities,
+    module: crate::RulesModule,
+) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let assets = Assets::load(module)?;
+    let cooked = assets.store.clone().map(Into::into);
+    let wide = Game::new("Too many tiles")
+        .resource(ReplaceFloor::default())
+        .tick_rate(10)
+        .max_entities(8)
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera2d::exactly(8.0, 4.0));
+            scene.tiles(Tileset::new("mark").draws('#', "floor"));
+            scene.on_enter(|floor: Content<'_, Floor>, mut level: LevelMut2d<'_>| {
+                level.add_tiles(&floor.get(test_id("floor")).0, vec2(-3, -1));
+            });
+        })
+        .test_setup()
+        .with_content("floor", Floor(Tilemap::from_rows(vec!["#".repeat(64); 64])))
+        .start()?;
+    assets.verify(&wide)?;
+    let room = 8 + 2048 + wide.max_particle_capacity();
+    let mut host = Offscreen::new(
+        Hosted::new(wide, assets, cooked)?,
+        device,
+        capabilities,
+        queue,
+        [160, 80],
+    )?;
+    for tick in 0..4 {
+        assert!(host.step_at(Duration::from_millis(tick * 100))?.submitted);
+        super::super::mac::wait_frames(&mut host)?;
+    }
+    let source = host.host().source();
+    let said = source.game.borrow_mut().screen().diagnostics().join("\n");
+    let expected = format!(
+        "T0317: {} tiles past the scene's limit of {room}",
+        4096 - room
+    );
+    assert_eq!(said.matches("T0317").count(), 1, "{said}");
+    assert!(said.contains(&expected), "{said}");
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
