@@ -24,9 +24,13 @@ fn interval(tick: u64) -> RainInterval {
     }
 }
 fn boat() -> MovingReceiver {
+    boat_with_shares(0., 0.)
+}
+
+fn boat_with_shares(roof_share: f64, deck_share: f64) -> MovingReceiver {
     let roof = Shelter {
         name: "roof".into(),
-        share: 0.,
+        share: roof_share,
         triangles: vec![
             [[-0.5, 1., -0.5], [0.5, 1., -0.5], [0.5, 1., 0.5]],
             [[-0.5, 1., -0.5], [0.5, 1., 0.5], [-0.5, 1., 0.5]],
@@ -36,7 +40,7 @@ fn boat() -> MovingReceiver {
     };
     let deck = Shelter {
         name: "deck".into(),
-        share: 0.,
+        share: deck_share,
         triangles: vec![
             [[-2.5, 0., -1.], [2.5, 0., -1.], [2.5, 0., 1.]],
             [[-2.5, 0., -1.], [2.5, 0., 1.], [-2.5, 0., 1.]],
@@ -488,4 +492,39 @@ fn shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn() {
         }
     }
     assert!(hits.iter().all(|n| *n > 100), "{hits:?}");
+}
+
+#[test]
+fn visibility_matches_all_face_crossings_including_transparent_roofs_and_endpoints() {
+    for (roof, deck) in [(0., 0.), (1., 0.), (0., 1.), (0.375, 0.5)] {
+        let mut b = boat_with_shares(roof, deck);
+        let mut hits = Vec::new();
+        for tick in 0..6_u32 {
+            let pose = ReceiverMotion {
+                velocity: [11. - f64::from(tick) * 3., 0., 0.],
+                rotation: DQuat::from_rotation_y(0.62 * f64::from(tick)).to_array(),
+                ..run()
+            };
+            b.apply(interval(tick.into()), pose, WIND).unwrap();
+            for ix in -12..=12 {
+                for iz in -5..=5 {
+                    for y in [-0.2, 0., 0.75, 1.] {
+                        let p = pose.to_world([f64::from(ix) * 0.25, y, f64::from(iz) * 0.25]);
+                        let local = pose.to_local(p);
+                        let v = pose.relative_velocity(local, WIND);
+                        let top = b.grid().ceiling();
+                        let dt = (top - local[1]) / v[1];
+                        let start = [local[0] + v[0] * dt, top, local[2] + v[2] * dt];
+                        b.grid().crossings(start, local, &mut hits);
+                        let full: f64 = hits
+                            .iter()
+                            .filter(|h| h.fraction < 1. - 1e-10)
+                            .map(|h| h.share)
+                            .product();
+                        assert_eq!(b.water_exposure(p), full, "at {local:?}, wind {v:?}");
+                    }
+                }
+            }
+        }
+    }
 }

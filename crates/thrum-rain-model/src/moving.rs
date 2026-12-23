@@ -222,9 +222,7 @@ impl MovingReceiver {
         };
         let local = pose.to_local(point);
         let velocity = pose.relative_velocity(local, self.velocity);
-        let mut hits = Vec::new();
-        self.grid().upwind(local, velocity, &mut hits);
-        hits.iter().map(|h| h.share).product()
+        self.grid().attenuate(1., local, velocity, &mut Vec::new())
     }
 
     /// Apply the precipitation interval sampled at the world origin of
@@ -345,10 +343,7 @@ impl MovingReceiver {
                 // Step just outside this patch so its own triangles cannot
                 // mask it. Use the same first-hit grid as the visible drops.
                 let at = std::array::from_fn(|i| p.local[i] + p.normal[i] * 1e-6);
-                self.prepared.grid.upwind(at, v, &mut self.hits);
-                for hit in &self.hits {
-                    flux *= hit.share;
-                }
+                flux = self.prepared.grid.attenuate(flux, at, v, &mut self.hits);
             }
             let input = flux * dt;
             let normal =

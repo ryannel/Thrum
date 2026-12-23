@@ -1812,6 +1812,7 @@ thrum-rain-model::it	moving_receiver::matching_the_wind_keeps_vertical_mass_and_
 thrum-rain-model::it	moving_receiver::shared_hull_traces_and_deck_bounds_preserve_every_contact_through_a_turn	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::the_deck_exports_runoff_once_and_rejects_bad_predecessors_atomically	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	moving_receiver::the_two_shutter_endpoints_and_the_live_splash_follow_different_poses	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
+thrum-rain-model::it	moving_receiver::visibility_matches_all_face_crossings_including_transparent_roofs_and_endpoints	cpu	workspace	crates/thrum-rain-model/tests/moving_receiver.rs
 thrum-rain-model::it	point_test::one_level_for_the_whole_body_fails_the_flood	cpu	workspace	crates/thrum-rain-model/tests/point_test.rs
 thrum-rain-model::it	point_test::the_point_test_matches_a_flood_from_the_pits	cpu	workspace	crates/thrum-rain-model/tests/point_test.rs
 thrum-rain-model::it	rain_bands::rings_run_out_after_a_stop_and_none_is_born_in_the_dry_spell	cpu	workspace	crates/thrum-rain-model/tests/rain_bands.rs

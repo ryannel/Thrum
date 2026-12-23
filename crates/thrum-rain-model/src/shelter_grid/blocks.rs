@@ -28,13 +28,13 @@ impl Blocks {
 
     // Visit potential hits in fine row order to preserve tie breaking
     // on edges shared by two faces. No per-ray scratch allocation.
-    pub(super) fn visit(
+    pub(super) fn any(
         &self,
         start: [f64; 3],
         delta: [f64; 3],
         size: [usize; 2],
-        mut visit: impl FnMut(usize, usize, f64, f64),
-    ) {
+        mut accept: impl FnMut(usize, usize, f64, f64) -> bool,
+    ) -> bool {
         let [x, y, z] = start;
         let [dx, dy, dz] = delta;
         let coarse = |a: f64| a / SIDE as f64;
@@ -63,9 +63,12 @@ impl Blocks {
                 let xs = span(x + dx * lo, x + dx * hi, size[0]);
                 for ix in xs.start.max(first)..xs.end.min(last) {
                     let (a, b) = slab(x, dx, ix);
-                    visit(ix, iz, lo.max(a) - 1e-12, hi.min(b) + 1e-12);
+                    if accept(ix, iz, lo.max(a) - 1e-12, hi.min(b) + 1e-12) {
+                        return true;
+                    }
                 }
             }
         }
+        false
     }
 }
