@@ -103,7 +103,7 @@ command that built the game.
 | T0307 | A rule panicked. | Fix the rule; the tick is refused and the world kept. |
 | T0308 | A world value holds a non-finite `Num`. | Supply a finite value. |
 | T0309 | A part was asked of an entity whose prefab has no such part. | Declare it with `PrefabDef::part` ([prefabs](prefabs.md)). |
-| T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([levels](levels.md)). |
+| T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
@@ -137,7 +137,7 @@ command that built the game.
 | T0606 | A tile map has no identity in the game's content. | Keep the map in a content record. |
 | T0607 | A level has used all its piece slots. | Remove a piece or raise the scene's limit. |
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
-| T0609 | A level's collision shapes are invalid. | Use finite shapes inside the level. |
+| T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
