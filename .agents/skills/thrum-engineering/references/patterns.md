@@ -74,7 +74,7 @@ Pipelines are created through `DeviceSite::render` and `compute` (`runtime/creat
 
 **The smallest world.** Use the smallest grid, store, or count of ticks and frames where the behaviour appears and every
 assertion could still fail. Build it once in the test. Rule: `limit-exempt` counts the tests that `.config/nextest.toml`
-excuses from the ten-second limit; make a slow test fast instead.
+excuses from the limit on one test; make a slow test fast instead.
 
 <a id="logic-without-a-device"></a>
 
@@ -131,7 +131,7 @@ module in `.config/long-tests.txt`, and keep a small test of the behaviour itsel
 <a id="starting-child-programs"></a>
 
 **Starting child programs.** macOS scans every new executable file once, through one queue for the whole Mac, and under
-load that stops a test at ten seconds. Never write or copy an executable for a test to run:
+load a test waits many seconds for it. Never write or copy an executable for a test to run:
 
 - pass a written script to `/bin/sh` or `python3` as an argument;
 - where a path must be executed, such as a `PATH` shim, symlink it to a tracked script and vary it by environment;

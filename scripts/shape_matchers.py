@@ -649,7 +649,7 @@ def unrun_benches(root, paths, manifests):
 NEXTEST = ".config/nextest.toml"
 LONG_TESTS = ".config/long-tests.txt"
 # The longest one test may run in `./dev check`, which runs a stopped one once more, alone.
-TEST_LIMIT_SECONDS = 10
+TEST_LIMIT_SECONDS = 30
 EXEMPT_TERM = re.compile(r'\(\s*binary_id\(=([\w-]+)::([\w-]+)\)\s*&\s*test\(=(\w+(?:::\w+)*)\)\s*\)')
 EXEMPT_FILTER = re.compile(r'\s*' + EXEMPT_TERM.pattern + r'(?:\s*\|\s*' + EXEMPT_TERM.pattern + r')*\s*')
 DURATION = re.compile(r'(\d+(?:\.\d+)?)\s*(ms|s|m|h)')

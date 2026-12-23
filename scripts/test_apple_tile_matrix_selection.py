@@ -6,11 +6,13 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
 import subprocess
 import sys
 import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -131,6 +133,10 @@ def expected_motion(recipe, cases):
 
 
 class MatrixSelection(unittest.TestCase):
+    def setUp(self):
+        # A capture asks for 16 GiB free. These write a few kilobytes, whatever the disk has left.
+        self.enterContext(patch.object(shutil, 'disk_usage', return_value=SimpleNamespace(free=32 * 1024**3)))
+
     def record_arms(self, owner, selection, *, incomplete=False, mismatch=False):
         with tempfile.TemporaryDirectory() as temporary:
             fixtures = MatrixFixture(Path(temporary))
@@ -393,9 +399,10 @@ import subprocess, sys
 raise SystemExit(subprocess.call([sys.executable, '-c', {worker!r}]))
 """
         driver = """
-import argparse, os, sys
+import argparse, os, shutil, sys
 from pathlib import Path
 import apple_tile_m0 as native
+shutil.disk_usage = lambda _: argparse.Namespace(free=32 * 1024**3)
 root = Path(os.environ['FIXED_CAPTURE_FIXTURE'])
 native.ROOT = root
 args = argparse.Namespace(binary=root / 'engine', store=root)

@@ -18,6 +18,9 @@ use crate::{
 /// The external game rules suite, which has a step and a build folder of its own.
 pub(crate) const GAME_RULES: &str = "test_game_rules.py";
 
+/// The SDK book's suite. The check runs it as the step that also compiles the book's examples.
+const SDK_GUIDES: &str = "test_sdk_guides.py";
+
 /// Suites at a time. They use folders of their own, and a few wait far longer than they compute.
 const SIDE_BY_SIDE: usize = 4;
 
@@ -86,7 +89,7 @@ pub(crate) fn run(chosen: &Selection, all: bool) -> TaskResult {
         .is_ok_and(|output| output.status.success());
     let (names, skipped): (Vec<String>, Vec<String>) = discover(Path::new("."))?
         .into_iter()
-        .filter(|name| name != GAME_RULES && chosen.includes(name))
+        .filter(|name| ![GAME_RULES, SDK_GUIDES].contains(&name.as_str()) && chosen.includes(name))
         .partition(|name| node || Path::new(name).extension().is_none_or(|ext| ext != "mjs"));
     for name in skipped {
         writeln!(

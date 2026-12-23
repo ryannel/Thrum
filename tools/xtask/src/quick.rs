@@ -7,6 +7,7 @@ use std::{collections::BTreeSet, error::Error, io::Write, path::Path, time::Inst
 use crate::{
     check::{self, CheckRecord},
     cpu_tests::{self, Depth},
+    nextest::PoolWidth,
     python_cpu_only, script_suites,
     selection::{self, Change, Graph, MAIN_BRANCH, suites},
 };
@@ -59,14 +60,9 @@ impl Scope {
             .filter(|path| graph.owner(path).is_none())
             .cloned()
             .collect();
-        // The chapters below compile by themselves; the book's own suite first builds the whole tool.
-        let mut suites = suites::select_read(root, graph, &outside);
-        if let suites::Selection::Suites(names) = &mut suites {
-            names.remove("test_sdk_guides.py");
-        }
         Self {
             packages,
-            suites,
+            suites: suites::select_read(root, graph, &outside),
             chapters: outside
                 .iter()
                 .filter_map(|path| path.strip_prefix("docs/sdk/")?.strip_suffix(".md"))
@@ -109,7 +105,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     if paths.is_empty() {
         return Ok(0);
     }
-    let mut record = CheckRecord::quick();
+    let mut record = CheckRecord::new(PoolWidth::One);
     let result = steps(&mut record, root, &graph, &scope, &paths, &existing);
     record.summary("./dev quick", started)?;
     let mut left = vec![

@@ -186,36 +186,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
-        "test_sdk_guides.py",
-        Inputs {
-            paths: &[
-                "docs/sdk/",
-                "docs/GAME-INTERFACE.md",
-                "docs/SOUND.md",
-                "docs/SPRITE-SHEETS.md",
-                "docs/SPRITE-SCENES.md",
-                "docs/SESSION.md",
-                "docs/SIM2D-RULES.md",
-                "docs/TRANSPORT.md",
-                "docs/MATCH-HOSTING.md",
-                "README.md",
-                "tools/thrum-cli/templates/AGENTS.md",
-            ],
-            packages: &[
-                PackageSpec {
-                    package: "thrum-engine",
-                    default_features: false,
-                    features: &["play", "ui", "sound", "multiplayer", "dev"],
-                },
-                PackageSpec {
-                    package: "thrum-cli",
-                    default_features: true,
-                    features: &[],
-                },
-            ],
-        },
-    ),
-    (
         "test_session_match.py",
         Inputs {
             paths: &[],

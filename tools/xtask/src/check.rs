@@ -70,8 +70,6 @@ pub(crate) struct CheckRecord {
     /// The cases the time limit stopped, after their second run alone.
     pub(crate) retried: Vec<load_verdict::Retried>,
     width: Option<PoolWidth>,
-    /// The nextest profile of the first run; the ordinary one when not named.
-    profile: Option<&'static str>,
 }
 
 impl CheckRecord {
@@ -79,14 +77,6 @@ impl CheckRecord {
         Self {
             width: Some(width),
             ..Self::default()
-        }
-    }
-
-    /// For `./dev quick`, whose tests have longer than the limit on a busy Mac.
-    pub(crate) fn quick() -> Self {
-        Self {
-            profile: Some(nextest::QUICK_PROFILE),
-            ..Self::new(PoolWidth::One)
         }
     }
 
@@ -104,8 +94,8 @@ impl CheckRecord {
     }
 
     /// Runs cargo-nextest with `args` after `cargo nextest run`, then judges its report. A case the
-    /// limit stopped runs once more after the others, alone, with the same build and three times
-    /// the limit, while the Mac's load is measured.
+    /// limit stopped runs once more after the others, alone, with the same build and limit, while
+    /// the Mac's load is measured.
     pub(crate) fn nextest(
         &mut self,
         root: &Path,
@@ -114,7 +104,7 @@ impl CheckRecord {
     ) -> TaskResult {
         let store = root.join(NEXTEST_STORE);
         let width = self.width.unwrap_or(PoolWidth::One);
-        let (ran, xml) = nextest::run(&store, self.profile.unwrap_or("default"), args, width, env)?;
+        let (ran, xml) = nextest::run(&store, "default", args, width, env)?;
         let mut rerun = load_verdict::NextestRerun {
             junit: store.join(nextest::RERUN_PROFILE).join("junit.xml"),
             command: |case: &load_verdict::Stopped| {
@@ -218,10 +208,13 @@ impl CheckRecord {
         }
         self.tests.sort_by(|a, b| b.seconds.total_cmp(&a.seconds));
         writeln!(out, "{} tests ran; the slowest:", self.tests.len())?;
-        for test in self.tests.iter().take(5) {
-            // Only a quick run's tests get this far past it.
-            let over = if test.seconds > SLOW_TEST_SECONDS && !test.timed_out {
-                "  (./dev check stops a test at 10 s)"
+        for (index, test) in self.tests.iter().enumerate() {
+            let slow = test.seconds > SLOW_TEST_SECONDS;
+            if index >= 5 && !slow {
+                break;
+            }
+            let over = if slow {
+                "  (over 10 s: make it fast)"
             } else {
                 ""
             };
