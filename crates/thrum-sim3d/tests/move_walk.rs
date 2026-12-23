@@ -1,4 +1,5 @@
 use super::move_support::*;
+use thrum_core::profile::{Vector, rotate_vector};
 
 const STAIR: [i32; 3] = [77, 154, 231];
 
@@ -205,13 +206,15 @@ fn tick(
 /// begins on or crosses.
 #[test]
 fn a_walk_over_hills_never_stands_still() {
-    // Waves of 16 and 11 cells, a metre high and no steeper than 30 degrees.
-    let wave = |at: i32, length: i32| {
-        let turn = f64::from(at.rem_euclid(length)) / f64::from(length) * std::f64::consts::TAU;
-        #[expect(clippy::cast_possible_truncation, reason = "a height in 256ths")]
-        let height = (turn.sin() * 256.0) as i32;
-        ratio(height, 256)
+    let toward = |turn: Number| {
+        let ahead = Vector {
+            x: ONE,
+            y: Number::ZERO,
+        };
+        rotate_vector(turn, ahead)
     };
+    // Waves of 16 and 11 cells, a metre high and no steeper than 30 degrees.
+    let wave = |at: i32, length: i32| toward(ratio(at.rem_euclid(length), length)).y;
     let side = 33;
     let heights = (0..side)
         .flat_map(|z| (0..side).map(move |x| wave(x, 16) * wave(z + 3, 11)))
@@ -221,14 +224,12 @@ fn a_walk_over_hills_never_stands_still() {
     let level = FixedLevel::assemble(&[hills.expect("hills")]);
     let mut stuck = Vec::new();
     for heading in 0..32 {
-        let turn = f64::from(heading) / 32.0 * std::f64::consts::TAU;
-        #[expect(clippy::cast_possible_truncation, reason = "a direction in 4096ths")]
-        let part = |along: f64| ratio((along * 4096.0) as i32, 4096);
-        let way = xyz(part(turn.cos()), Number::ZERO, part(turn.sin()));
+        let turn = toward(ratio(heading, 32));
+        let way = xyz(turn.x, Number::ZERO, turn.y);
         for start in 0..9 {
             let (x, z) = (start % 3 * 3 - 5, start / 3 * 4 - 4);
             let ground = wave(x + 16, 16) * wave(z + 19, 11) + ratio(3, 256);
-            let speed = [n(2), n(4), n(8)][(heading + start) as usize % 3];
+            let speed = n(2 << ((heading + start) % 3));
             let [_, mut mover, _] = movers(xyz(n(x), ground, n(z)));
             let (mut fall, mut gone) = (Number::ZERO, Number::ZERO);
             for step in 0..40 {
