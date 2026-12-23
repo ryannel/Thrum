@@ -581,10 +581,7 @@ impl Game {
             library_set,
         )?;
         if visible {
-            register_picture_columns(
-                &mut registry,
-                frame_columns.into_iter().chain(model_columns(deep)),
-            )?;
+            register_picture_columns(&mut registry, frame_columns, deep)?;
         }
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
             WorldEpoch(0),
@@ -914,19 +911,23 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
     .flatten()
 }
 
+/// Publish what pictures read, in every world a game runs: its first and the one a match hands it.
 fn register_picture_columns(
     registry: &mut thrum_core::sim::ComponentRegistry,
     frame_columns: impl IntoIterator<Item = Column>,
+    deep: bool,
 ) -> Result {
     let pose = Column::of::<crate::Transform2d>();
     (pose.publish)(registry, true)?;
     let mut selected = vec![pose.key];
-    for column in frame_columns.into_iter().chain([
+    let flat = [
         Column::of::<crate::Shape2d>(),
         Column::of::<crate::Sprite>(),
         Column::of::<crate::Sound>(),
         Column::of::<crate::Light2d>(),
-    ]) {
+    ];
+    let own = frame_columns.into_iter().chain(model_columns(deep));
+    for column in own.chain(flat) {
         if !selected.contains(&column.key) {
             let temporal = column.key == Column::of::<crate::Transform3d>().key;
             (column.publish)(registry, temporal)?;
@@ -1255,6 +1256,18 @@ pub struct TestGame {
 }
 
 impl TestGame {
+    /// Whether this game's scenes show a 3D world.
+    #[cfg(any(
+        feature = "multiplayer",
+        all(
+            feature = "play",
+            any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+        )
+    ))]
+    pub(super) fn is_3d(&self) -> bool {
+        self.views.iter().any(|view| view.camera3d.is_some())
+    }
+
     pub(super) fn install_effects(
         &mut self,
         effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,

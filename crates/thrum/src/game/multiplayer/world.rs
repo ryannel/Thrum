@@ -395,6 +395,7 @@ impl MatchWorld {
                     .iter()
                     .flatten()
                     .flat_map(|callback| callback.columns.iter().copied()),
+                game.is_3d(),
             )?;
         }
         let mut runtime =
