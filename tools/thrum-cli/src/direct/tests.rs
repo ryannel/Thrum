@@ -3,11 +3,12 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    time::SystemTime,
 };
 
 use serde_json::json;
 
-use super::{Cargo, Inputs, Kept, Memory, WRAPPER, engine, needs_cargo, run};
+use super::{Cargo, Inputs, Kept, Memory, WRAPPER, engine, needs_cargo, recall, remember, run};
 
 struct Folder(PathBuf);
 
@@ -204,17 +205,21 @@ fn a_compilers_messages_are_told_apart_from_its_failures() {
     let crashed = answer("echo 'internal error' >&2; exit 101");
     assert!(!crashed.success && !crashed.refused());
     assert_eq!(crashed.rendered(), "internal error\n");
+    // An engine built by another compiler is Cargo's to rebuild, not the source's fault.
+    let unreadable = answer(
+        r#"printf '%s\n' '{"level":"error","message":"no","code":{"code":"E0514"},"spans":[{}]}' >&2; exit 1"#,
+    );
+    assert!(!unreadable.success && !unreadable.refused());
     assert_eq!(written, [Path::new("/out/libberth.rmeta")]);
 }
 
-#[test]
-fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
-    let root = Folder::new("inputs");
-    let (game, engine) = (root.0.join("game"), root.0.join("engine"));
+/// Run `check` for a game in `root/game` whose engine is a checkout in `root/engine`, compiled by
+/// `compiler` as `path` finds it.
+fn with_game(root: &Path, compiler: &Path, path: &Path, check: impl FnOnce(&Cargo<'_>)) {
+    let (game, engine) = (root.join("game"), root.join("engine"));
     fs::create_dir_all(game.join("src")).unwrap();
     fs::create_dir_all(engine.join("src")).unwrap();
     fs::write(engine.join("src/lib.rs"), "").unwrap();
-    fs::write(root.0.join("rustc"), "").unwrap();
     let package = |id: &str, folder: &Path| {
         json!({"id": id, "source": null, "manifest_path": folder.join("Cargo.toml"),
             "targets": [{"kind": ["lib"]}]})
@@ -226,7 +231,8 @@ fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
     let assets =
         crate::catalog::Assets::prepare(&game, game.join("target"), false, true, None, false)
             .unwrap();
-    let cargo = Cargo {
+    let vars = [("PATH".into(), path.as_os_str().to_owned())];
+    check(&Cargo {
         directory: &game,
         game: &metadata["packages"][0],
         metadata: &metadata,
@@ -235,28 +241,125 @@ fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
         structured_findings: false,
         launch_jobs: None,
         web: None,
-        compiler: root.0.join("rustc").into(),
+        compiler: compiler.into(),
         path: None,
-        engine: engine::Settings::default(),
+        engine: engine::Settings::from_vars(&vars, None),
+    });
+}
+
+#[test]
+fn a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources() {
+    let root = Folder::new("inputs");
+    let (game, engine) = (root.0.join("game"), root.0.join("engine"));
+    let rustc = root.0.join("rustc");
+    fs::write(&rustc, "").unwrap();
+    with_game(&root.0, &rustc, &root.0, |cargo| {
+        let inputs = || Inputs::read(cargo, &game, &[b"manifest"]).unwrap();
+        let kept = Memory::new();
+        kept.keep(&game, inputs(), Some(7));
+        let recall = |inputs: &Inputs| kept.recall(&game, inputs);
+
+        // The game's own source is what a save changes.
+        fs::write(game.join("src/lib.rs"), "pub fn game() {}").unwrap();
+        assert_eq!(recall(&inputs()), Some(7));
+        assert_eq!(kept.recall(&engine, &inputs()), None);
+        let changed = Inputs::read(cargo, &game, &[b"changed"]).unwrap();
+        assert_eq!(recall(&changed), None);
+        fs::write(&rustc, "another").unwrap();
+        assert_eq!(recall(&inputs()), None);
+        kept.keep(&game, inputs(), Some(8));
+        fs::write(engine.join("src/lib.rs"), "pub fn draw() {}").unwrap();
+        assert_eq!(recall(&inputs()), None);
+        kept.keep(&game, inputs(), Some(9));
+        fs::create_dir_all(game.join(".cargo")).unwrap();
+        fs::write(game.join(".cargo/config.toml"), "[build]\n").unwrap();
+        assert_eq!(recall(&inputs()), None);
+
+        assert!(!needs_cargo(cargo));
+        fs::write(game.join("build.rs"), "fn main() {}").unwrap();
+        assert!(needs_cargo(cargo));
+    });
+}
+
+/// Without rustup the compiler is only the name `rustc`.
+#[test]
+#[cfg(unix)]
+fn a_new_toolchain_behind_the_same_name_is_noticed() {
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    let root = Folder::new("toolchain");
+    for version in ["1", "2"] {
+        let bin = root.0.join(version);
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("rustc"), "").unwrap();
+    }
+    let bin = root.0.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let rustc = bin.join("rustc");
+    symlink(root.0.join("1/rustc"), &rustc).unwrap();
+    let path = std::env::join_paths([&root.0.join("empty"), &bin]).unwrap();
+    with_game(&root.0, Path::new("rustc"), Path::new(&path), |cargo| {
+        let inputs = || Inputs::read(cargo, &root.0, &[]).unwrap();
+        let first = inputs();
+        assert!(first == inputs());
+        // As `brew upgrade rust` does.
+        fs::remove_file(&rustc).unwrap();
+        symlink(root.0.join("2/rustc"), &rustc).unwrap();
+        assert!(first != inputs());
+    });
+
+    // A version manager's own program answers for whichever compiler it now starts.
+    let manager = root.0.join("manager");
+    let answers = |version: &str| {
+        fs::write(&manager, format!("#!/bin/sh\necho {version}\n")).unwrap();
+        let data = fs::File::options().write(true).open(&manager).unwrap();
+        data.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        fs::set_permissions(&manager, fs::Permissions::from_mode(0o755)).unwrap();
     };
-    let inputs = || Inputs::read(&cargo, &[b"manifest"]).unwrap();
-    let kept = Memory::new();
-    kept.keep(&game, inputs(), Some(7));
-    let recall = |inputs: &Inputs| kept.recall(&game, inputs);
+    answers("1.99.1");
+    with_game(&root.0, &manager, &bin, |cargo| {
+        let first = Inputs::read(cargo, &root.0, &[]).unwrap();
+        answers("1.99.2");
+        assert!(first != Inputs::read(cargo, &root.0, &[]).unwrap());
+    });
+}
 
-    // The game's own source is what a save changes.
-    fs::write(game.join("src/lib.rs"), "pub fn game() {}").unwrap();
-    assert_eq!(recall(&inputs()), Some(7));
-    assert_eq!(kept.recall(&engine, &inputs()), None);
-    assert_eq!(recall(&Inputs::read(&cargo, &[b"changed"]).unwrap()), None);
-    fs::write(root.0.join("rustc"), "another").unwrap();
-    assert_eq!(recall(&inputs()), None);
-    fs::write(root.0.join("rustc"), "").unwrap();
-    kept.keep(&game, inputs(), Some(8));
-    fs::write(engine.join("src/lib.rs"), "pub fn draw() {}").unwrap();
-    assert_eq!(recall(&inputs()), None);
+#[test]
+#[cfg(unix)]
+fn a_game_opened_again_finds_the_commands_kept_for_the_same_inputs() {
+    let root = Folder::new("again");
+    let project = root.0.join("rules");
+    fs::create_dir_all(&project).unwrap();
+    let own = [("CARGO_PRIMARY_PACKAGE", "1")];
+    let keep = |suffix: &str, tests: &str| {
+        let kept = root.0.join("compiler-commands");
+        let mut variables = own.to_vec();
+        variables.push(("THRUM_KEEP_COMMANDS", kept.to_str().unwrap()));
+        let suffix = format!("extra-filename=-{suffix}");
+        wrap(
+            &project,
+            &variables,
+            &["--crate-name", "rules", tests, "-C", &suffix],
+        );
+    };
+    keep("old", "--test");
+    let started = SystemTime::now();
+    keep("aa", "--test");
+    keep("bb", "--crate-type=lib");
+    // A refused build names no artifacts, so its commands are found by when Cargo gave them.
+    let mut commands = Kept::since(&root.0, &project, started);
+    commands.sort_by_key(Kept::tests);
+    let names: Vec<_> = commands.iter().map(|kept| kept.name.as_str()).collect();
+    assert_eq!(names, ["rules-bb", "rules-aa"]);
 
-    assert!(!needs_cargo(&cargo));
-    fs::write(game.join("build.rs"), "fn main() {}").unwrap();
-    assert!(needs_cargo(&cargo));
+    let (inputs, others) = (Inputs("1".into()), Inputs("2".into()));
+    remember(&project, &inputs, &commands).unwrap();
+    assert_eq!(recall(&project, &root.0, &inputs), Some(commands));
+    assert_eq!(recall(&project, &root.0, &others), None);
+    // A copy of the folder still names the first one's files.
+    let copy = root.0.join("copy");
+    fs::create_dir_all(&copy).unwrap();
+    fs::copy(project.join("kept-commands"), copy.join("kept-commands")).unwrap();
+    assert_eq!(recall(&copy, &root.0, &inputs), None);
+    fs::remove_file(root.0.join("compiler-commands/rules-aa")).unwrap();
+    assert_eq!(recall(&project, &root.0, &inputs), None);
 }

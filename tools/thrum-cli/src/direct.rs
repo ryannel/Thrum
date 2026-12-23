@@ -21,7 +21,7 @@ use std::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::{Result, engine, rules::Cargo};
+use crate::{Result, engine, rules::Cargo, source};
 
 /// Stands between Cargo and the compiler. See the script for its three jobs.
 const WRAPPER: &str = include_str!("../support/compiler-wrapper.sh");
@@ -83,6 +83,8 @@ fn commands(folder: &Path) -> std::io::Result<PathBuf> {
 /// One compiler command as Cargo ran it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Kept {
+    /// The file it is kept in: the crate's name and Cargo's hash.
+    name: String,
     folder: PathBuf,
     environment: Vec<(OsString, OsString)>,
     /// The compiler, or Clippy and the compiler it wraps, then the arguments.
@@ -98,14 +100,44 @@ impl Kept {
             let file = Path::new(file);
             let name = file.file_stem()?.to_str()?;
             let name = name.strip_prefix("lib").unwrap_or(name);
-            let kept = Self::parse(&fs::read(commands.join(name)).ok()?)?;
+            let kept = Self::load(&commands, name)?;
             // A game folder that moved keeps commands about its old place.
             let output = kept.option("--out-dir")?;
             (file.parent() == Some(Path::new(output)) && kept.folder.is_dir()).then_some(kept)
         })
     }
 
-    fn parse(bytes: &[u8]) -> Option<Self> {
+    /// Read the commands Cargo has given for the package in `project` since `started`. A build that
+    /// refused the source reports no artifacts to find them by.
+    pub(crate) fn since(folder: &Path, project: &Path, started: SystemTime) -> Vec<Self> {
+        let commands = folder.join("compiler-commands");
+        let entries = fs::read_dir(&commands).into_iter().flatten().flatten();
+        entries
+            .filter(|entry| {
+                let modified = entry.metadata().and_then(|data| data.modified());
+                modified.is_ok_and(|modified| modified >= started)
+            })
+            .filter_map(|entry| Self::load(&commands, entry.file_name().to_str()?))
+            .filter(|kept| kept.compiles(project))
+            .collect()
+    }
+
+    fn load(commands: &Path, name: &str) -> Option<Self> {
+        Self::parse(name, &fs::read(commands.join(name)).ok()?)
+    }
+
+    /// Whether this compiles the package in `project`, and not the one a folder was copied from.
+    fn compiles(&self, project: &Path) -> bool {
+        let same = |folder: &Path| folder.canonicalize().ok();
+        same(project).is_some_and(|project| same(&self.folder) == Some(project))
+    }
+
+    /// Whether this compiles a library's tests rather than the library.
+    pub(crate) fn tests(&self) -> bool {
+        self.arguments.iter().any(|argument| argument == "--test")
+    }
+
+    fn parse(name: &str, bytes: &[u8]) -> Option<Self> {
         let mut parts = bytes.split(|&byte| byte == 0).map(os);
         let folder = PathBuf::from(parts.next()?);
         let mut environment = Vec::new();
@@ -120,6 +152,7 @@ impl Kept {
         let mut arguments: Vec<_> = parts.collect();
         // The last argument also ends with the separator.
         (arguments.pop()?.is_empty() && !arguments.is_empty()).then_some(Self {
+            name: name.to_owned(),
             folder,
             environment,
             arguments,
@@ -258,33 +291,43 @@ impl Answer {
         }
     }
 
-    /// Whether the compiler refused the source, rather than failing at its own work. Only the
-    /// first is worth showing at once: Cargo may still build a game after the second.
+    /// Whether the compiler refused the source, rather than failing at its own work or finding a
+    /// library it cannot read. Only the first is worth showing at once: Cargo may still build a
+    /// game after the others.
     pub(crate) fn refused(&self) -> bool {
-        !self.success
-            && self.messages.iter().any(|message| {
-                !message["message"]["spans"]
-                    .as_array()
-                    .is_none_or(Vec::is_empty)
-            })
+        const UNREADABLE_LIBRARY: [&str; 6] =
+            ["E0460", "E0461", "E0462", "E0463", "E0514", "E0786"];
+        let mut refused = false;
+        for message in self.messages.iter().map(|message| &message["message"]) {
+            let code = message["code"]["code"].as_str();
+            if code.is_some_and(|code| UNREADABLE_LIBRARY.contains(&code)) {
+                return false;
+            }
+            refused |= message["spans"].as_array().is_some_and(|it| !it.is_empty());
+        }
+        !self.success && refused
     }
 }
 
 /// Everything besides a save's own source that a kept command depends on.
 #[derive(Clone, PartialEq, Eq)]
-pub(crate) struct Inputs([u8; 32]);
+pub(crate) struct Inputs(String);
 
 impl Inputs {
-    /// `fixed` is what the caller knows must not change. To it this adds the compiler and the
-    /// sources of any package that is neither the game's nor pinned by a version or a revision,
-    /// such as an engine checkout, whose edits nothing else reports.
-    pub(crate) fn read(cargo: &Cargo<'_>, fixed: &[&[u8]]) -> Result<Self> {
+    /// `fixed` is what the caller knows must not change. To it this adds this tool, the compiler,
+    /// the person's choices for a build in `directory`, and the sources of any package that is
+    /// neither the game's nor pinned by a version or a revision, such as an engine checkout, whose
+    /// edits nothing else reports.
+    pub(crate) fn read(cargo: &Cargo<'_>, directory: &Path, fixed: &[&[u8]]) -> Result<Self> {
         let mut hash = Sha256::new();
         for part in fixed {
             hash.update(part.len().to_le_bytes());
             hash.update(part);
         }
-        hash.update(engine::compiler_identity(&cargo.compiler));
+        hash.update(source::REVISION);
+        hash.update(WRAPPER);
+        hash.update(engine::compiler_identity(cargo));
+        hash.update(cargo.engine.choices(directory));
         let rules = cargo.rules_package()?.map(|(_, package)| &package["id"]);
         for package in cargo.metadata["packages"].as_array().into_iter().flatten() {
             if !package["source"].is_null()
@@ -298,7 +341,7 @@ impl Inputs {
                 stamps(folder, &mut hash)?;
             }
         }
-        Ok(Self(hash.finalize().into()))
+        Ok(Self(format!("{:x}", hash.finalize())))
     }
 }
 
@@ -323,6 +366,33 @@ fn stamps(folder: &Path, hash: &mut Sha256) -> Result<()> {
     }
     Ok(())
 }
+
+/// Keep the names of `commands` in `project`, for the next process that finds the same inputs.
+pub(crate) fn remember(project: &Path, inputs: &Inputs, commands: &[Kept]) -> std::io::Result<()> {
+    let mut text = inputs.0.clone();
+    for command in commands {
+        text.push('\n');
+        text.push_str(&command.name);
+    }
+    let staged = project.join(format!("{REMEMBERED}.{}", std::process::id()));
+    fs::write(&staged, text)?;
+    fs::rename(staged, project.join(REMEMBERED))
+}
+
+/// The commands kept in `folder` that `remember` named for these inputs, if they are all there.
+pub(crate) fn recall(project: &Path, folder: &Path, inputs: &Inputs) -> Option<Vec<Kept>> {
+    let text = fs::read_to_string(project.join(REMEMBERED)).ok()?;
+    let mut lines = text.lines();
+    if lines.next()? != inputs.0 {
+        return None;
+    }
+    let commands = folder.join("compiler-commands");
+    lines
+        .map(|name| Kept::load(&commands, name).filter(|kept| kept.compiles(project)))
+        .collect()
+}
+
+const REMEMBERED: &str = "kept-commands";
 
 /// Whether Cargo might do more for this game than compile its library: a build script can read any
 /// file, and only Cargo knows when to run it again.

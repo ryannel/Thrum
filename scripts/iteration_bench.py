@@ -2,9 +2,10 @@
 """How long an installed `thrum` takes to show a new game and a saved change.
 
 It makes games with `thrum new`, drives them off-screen through `thrum mcp`, and times each wait
-from outside, as an agent has it: from `thrum new` to a new game's first picture, and from a closed
-file to the picture that shows it. The engine cache is the run's own, so its first game meets an
-empty Mac and the next ones a Mac that has built the engine once.
+from outside, as an agent has it: from `thrum new` to a new game's first picture, from a closed file
+to the picture that shows it, and both again for a game that was closed and is opened by another
+process. The engine cache is the run's own, so its first game meets an empty Mac and the next ones a
+Mac that has built the engine once.
 
     python3 scripts/iteration_bench.py
     python3 scripts/iteration_bench.py --busy 12 --json target/busy.json
@@ -180,20 +181,36 @@ def measure(options: argparse.Namespace, scratch: Path) -> list[dict[str, Any]]:
         path.write_text(text(1), encoding="utf-8")
     game.call("reload")
     _, before = game.call("picture", step=1)
+
+    def edit(what: str, path: Path, text: str, before: str) -> str:
+        """Save one change, and return the digest of the picture that shows it."""
+        path.write_text(text, encoding="utf-8")
+        started = time.monotonic()
+        reply, _ = game.call("reload")
+        # A rule shows once it has run; the rest shows in the same moment of the game.
+        _, picture = game.call("picture", step=1 if path == rules else 0)
+        seconds = time.monotonic() - started
+        if picture == before:
+            raise RuntimeError(f"the picture did not show the {what}")
+        loaded = (reply.get("handoff") or {}).get("loaded_by") or {}
+        checked = reply.get("rules_checked_by")
+        how = [reply.get("compiled_by"), checked and f"rules by {checked}", loaded.get("way")]
+        row(what, seconds, reply.get("step_ms", {}), ", ".join(filter(None, how)))
+        return picture
+
     for what, path, text in edits:
         for count in range(options.runs):
-            path.write_text(text(count + 2), encoding="utf-8")
-            started = time.monotonic()
-            reply, _ = game.call("reload")
-            # A rule shows once it has run; the rest shows in the same moment of the game.
-            _, picture = game.call("picture", step=1 if path == rules else 0)
-            seconds = time.monotonic() - started
-            if picture == before:
-                raise RuntimeError(f"the picture did not show the {what}")
-            before = picture
-            loaded = (reply.get("handoff") or {}).get("loaded_by") or {}
-            how = [reply.get("compiled_by"), loaded.get("way")]
-            row(what, seconds, reply.get("step_ms", {}), ", ".join(filter(None, how)))
+            before = edit(what, path, text(count + 2), before)
+
+    # A new process has only what the last one left in the game's folder.
+    for count in range(options.reopened):
+        game.close()
+        started = time.monotonic()
+        game = Game(tool, folder, environment)
+        reply, _ = game.call("start", target="offscreen")
+        _, before = game.call("picture", step=1)
+        row("reopened game", time.monotonic() - started, reply.get("step_ms", {}))
+        edit("its first rule edit", rules, edits[0][2](options.runs + 2 + count), before)
     game.close()
     return rows
 
@@ -205,6 +222,7 @@ def main() -> int:
     parser.add_argument("--tool", default="thrum", help="the thrum program (default: on PATH)")
     parser.add_argument("--new", type=int, default=3, help="new games after the first")
     parser.add_argument("--runs", type=int, default=5, help="edits of each kind")
+    parser.add_argument("--reopened", type=int, default=2, help="times to reopen the last game")
     parser.add_argument("--busy", type=int, default=0, help="compilers to run beside them")
     parser.add_argument("--engine", type=Path, help="an engine cache to keep between runs")
     parser.add_argument("--json", type=Path, help="also write the rows here")

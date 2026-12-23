@@ -3,7 +3,13 @@ pub(crate) mod package;
 pub(crate) mod probe;
 pub(crate) mod warm;
 
-use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use std::{
+    collections::BTreeMap,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
 
 use serde_json::Value;
 use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
@@ -157,7 +163,7 @@ fn build_probe(
     cargo: &Cargo<'_>,
     output: &Path,
     inputs: Option<&package::Inputs>,
-) -> Result<std::path::PathBuf> {
+) -> Result<PathBuf> {
     let target = target(cargo.game)?;
     let probe_dir = output.join("probe");
     fs::create_dir_all(&probe_dir)?;
@@ -662,24 +668,42 @@ fn compiler_report(messages: &[Value], root: &Path) -> String {
     report
 }
 
-pub(crate) fn compiler_findings(messages: &[Value], root: &Path) -> Vec<Value> {
+/// The span in the game's own source that an error belongs to, and its file. An error inside a macro
+/// from another crate points at that crate, and each expansion leads one step back to the call.
+/// `own` gives the game's file for a name the compiler uses, or none for anyone else's.
+fn own_span<'a>(
+    span: &'a Value,
+    own: &impl Fn(&str) -> Option<PathBuf>,
+) -> Option<(&'a Value, PathBuf)> {
+    let mut at = span;
+    while let Some(name) = at["file_name"].as_str() {
+        if let Some(file) = own(name) {
+            return Some((at, file));
+        }
+        at = &at["expansion"]["span"];
+    }
+    Some((span, span["file_name"].as_str()?.into()))
+}
+
+/// The game's file for a name in the isolated rules crate, whose own files are all in `src`.
+fn rules_file(root: &Path, name: &str) -> Option<PathBuf> {
+    name.strip_prefix("src/")
+        .map(|relative| source_path(root, relative))
+}
+
+/// Each compiler error with its code, file and line in the game. See [`own_span`] for `own`.
+pub(crate) fn compiler_findings(
+    messages: &[Value],
+    own: impl Fn(&str) -> Option<PathBuf>,
+) -> Vec<Value> {
     let mut findings = Vec::new();
     for message in compiler_errors(messages) {
-        let Some(span) = message["spans"]
+        let Some((span, file)) = message["spans"]
             .as_array()
             .and_then(|spans| spans.iter().find(|span| span["is_primary"] == true))
+            .and_then(|span| own_span(span, &own))
         else {
             continue;
-        };
-        let Some(file) = span["file_name"].as_str() else {
-            continue;
-        };
-        let file = if file == "src/lib.rs" {
-            root.to_owned()
-        } else if let Some(relative) = file.strip_prefix("src/") {
-            root.with_file_name(relative)
-        } else {
-            file.into()
         };
         let code = message["code"]["code"].as_str().unwrap_or("rule-compile");
         let suggestion =
@@ -711,7 +735,7 @@ fn check_isolated(
     output: &Path,
     root: &Path,
     files: BTreeMap<String, String>,
-) -> Result<()> {
+) -> Result<CheckedBy> {
     let project = output.join("rules");
     let source_dir = project.join("src");
     fs::create_dir_all(&source_dir)?;
@@ -741,18 +765,19 @@ fn check_isolated(
     let locked = lock_as_game(cargo, &project)?;
     let inputs = direct::Inputs::read(
         cargo,
+        &project,
         &[
             rules_manifest(cargo)?.as_bytes(),
             PROFILE,
             locked.as_bytes(),
         ],
     )?;
-    if let Some(commands) = CLIPPY.recall(&project, &inputs)
+    if let Some(commands) = direct::recall(&project, &target, &inputs)
         && let Some(answers) = clippy_directly(&project, &commands, tests)?
     {
         let messages: Vec<_> = answers.into_iter().flat_map(|it| it.messages).collect();
         return if compiler_errors(&messages).next().is_none() {
-            Ok(())
+            Ok(CheckedBy::Clippy)
         } else {
             Err(clippy_refusal(cargo, root, &messages, b""))
         };
@@ -766,13 +791,16 @@ fn check_isolated(
         .current_dir(&project)
         .env("CLIPPY_CONF_DIR", &project)
         .env("CARGO_TARGET_DIR", &target)
-        .args(["--target", "host-tuple", "--all-targets", "--no-deps"]);
+        .args(["--target", "host-tuple", "--all-targets", "--no-deps"])
+        // Both of its commands run, and are kept, even when the first refuses the rules.
+        .arg("--keep-going");
     command.args(["--message-format=json", "--", "-F", "unsafe_code"]);
     for lint in LINTS {
         command.arg("-F").arg(format!("clippy::{lint}"));
     }
     direct::capture(cargo, &mut command, &target, false)?;
-    let artifacts = engine::build(cargo, engine::Lane::Rules, &target, || {
+    let started = SystemTime::now();
+    let checked = engine::build(cargo, engine::Lane::Rules, &target, || {
         let clippy = without_network(&mut command)?;
         let messages: Vec<Value> = clippy
             .stdout
@@ -784,16 +812,43 @@ fn check_isolated(
         } else {
             Err(clippy_refusal(cargo, root, &messages, &clippy.stderr))
         }
-    })?;
-    // Cargo builds the rules as a library and again with their tests.
-    let commands: Option<Vec<_>> = artifacts
-        .iter()
-        .filter(|message| message["reason"] == "compiler-artifact")
-        .filter(|artifact| artifact["target"]["name"] == "checked_game_rules")
-        .map(|artifact| direct::Kept::read(&target, artifact))
-        .collect();
-    CLIPPY.keep(&project, inputs, commands.filter(|found| found.len() == 2));
-    Ok(())
+    });
+    // Cargo builds the rules as a library and again with their tests. Its commands are as good for
+    // the next save when it refused this one.
+    let mut commands: Vec<_> = match &checked {
+        Ok(artifacts) => artifacts
+            .iter()
+            .filter(|message| message["reason"] == "compiler-artifact")
+            .filter(|artifact| artifact["target"]["name"] == "checked_game_rules")
+            .filter_map(|artifact| direct::Kept::read(&target, artifact))
+            .collect(),
+        Err(_) => direct::Kept::since(&target, &project, started),
+    };
+    commands.sort_by_key(direct::Kept::tests);
+    if let [library, tests] = &commands[..]
+        && !library.tests()
+        && tests.tests()
+    {
+        let _kept = direct::remember(&project, &inputs, &commands);
+    }
+    checked.map(|_| CheckedBy::Cargo)
+}
+
+/// What ran Clippy on the rules.
+#[derive(Clone, Copy)]
+pub(crate) enum CheckedBy {
+    /// The tool itself, with the commands Cargo last gave it.
+    Clippy,
+    Cargo,
+}
+
+impl CheckedBy {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Clippy => "clippy",
+            Self::Cargo => "cargo",
+        }
+    }
 }
 
 /// Check the rules against the versions the game itself uses. Cargo would otherwise ask the network
@@ -825,9 +880,6 @@ pub(crate) fn without_network(command: &mut Command) -> std::io::Result<std::pro
     }
     command.env_remove("CARGO_NET_OFFLINE").output()
 }
-
-/// The commands Cargo gave Clippy for the rules and for the rules with their tests.
-static CLIPPY: direct::Memory<Vec<direct::Kept>> = direct::Memory::new();
 
 /// Check changed rules with the commands of the last Cargo run. None means Cargo should try
 /// instead: Clippy failed at something other than the rules.
@@ -870,9 +922,10 @@ fn clippy_refusal(
     stderr: &[u8],
 ) -> Box<dyn std::error::Error> {
     if cargo.structured_findings {
-        let findings = compiler_findings(messages, root);
+        let findings = compiler_findings(messages, |name| rules_file(root, name));
         if !findings.is_empty() {
-            return serde_json::json!({"success": false, "findings": findings})
+            let rendered = compiler_report(messages, root);
+            return serde_json::json!({"success": false, "findings": findings, "rendered": rendered})
                 .to_string()
                 .into();
         }
@@ -896,7 +949,7 @@ fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
     Ok(())
 }
 
-fn source_path(root: &Path, name: &str) -> std::path::PathBuf {
+fn source_path(root: &Path, name: &str) -> PathBuf {
     if name == "lib.rs" {
         root.to_owned()
     } else {
@@ -979,7 +1032,33 @@ pub(crate) fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Path, check_syntax};
+    use super::{Path, check_syntax, compiler_findings, rules_file};
+    use serde_json::json;
+
+    #[test]
+    fn an_error_inside_anothers_macro_names_the_games_own_line() {
+        // As rustc describes `assert_eq!(1, "x")` on line 18.
+        let span = |file: &str, line: u32, expansion: &serde_json::Value| {
+            json!({"file_name": file, "line_start": line, "line_end": line, "column_start": 5,
+                "column_end": 9, "is_primary": true, "expansion": expansion})
+        };
+        let call = span("src/rules.rs", 18, &serde_json::Value::Null);
+        let library = "/rustc/0ef1bc/library/core/src/macros/mod.rs";
+        let step = span(library, 40, &json!({"span": call}));
+        let inside = span(library, 47, &json!({"span": step}));
+        let nowhere = span(library, 47, &serde_json::Value::Null);
+        let error = |span| {
+            json!({"reason": "compiler-message", "message":
+                {"level": "error", "message": "can't compare", "code": null, "spans": [span]}})
+        };
+        let found = compiler_findings(&[error(inside), error(nowhere)], |name| {
+            rules_file(Path::new("/game/src/lib.rs"), name)
+        });
+        assert_eq!(found[0]["span"]["file"], "/game/src/rules.rs");
+        assert_eq!(found[0]["span"]["line"], 18);
+        // With no call in the game, the compiler's own answer is all there is.
+        assert_eq!(found[1]["span"]["file"], library);
+    }
 
     #[test]
     fn rules_refusal_syntax_before_expansion() {

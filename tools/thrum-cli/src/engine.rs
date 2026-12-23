@@ -6,8 +6,8 @@
 //! compiler, features and profile gets them put in its target folder before Cargo runs.
 //!
 //! Cargo stays the judge. It names a unit by everything that went into it and checks its
-//! fingerprint, so a unit that does not fit is compiled in the game's folder as before. The game's
-//! own crates never enter the cache, and two games never write to one folder.
+//! fingerprint, so a unit that does not fit is compiled in the game's folder as before. The game and
+//! the packages it names by path never enter the cache, and two games never write to one folder.
 //!
 //! A program file is a hard link: macOS scans each new one before its first launch, and a link is
 //! not new. Everything else is a copy, which APFS makes without copying any bytes, because Cargo
@@ -20,6 +20,7 @@ use std::{
     fs::{self, File},
     io::Write as _,
     path::{Path, PathBuf},
+    process::Command,
     sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -48,6 +49,10 @@ pub(crate) struct Settings {
     /// The person's own compiler wrapper, such as sccache.
     wrapper: Option<OsString>,
     cargo_home: Option<PathBuf>,
+    /// Where a compiler given by name alone is found.
+    path: Option<OsString>,
+    /// Settings that cannot be used, and why.
+    ignored: Vec<String>,
 }
 
 impl Settings {
@@ -59,9 +64,17 @@ impl Settings {
                 .find(|(key, value)| key == name && !value.is_empty())
                 .map(|(_, value)| value)
         };
+        let mut ignored = Vec::new();
         let folder = match var("THRUM_ENGINE_CACHE") {
             Some(off) if off == "off" => None,
-            Some(folder) => Some(PathBuf::from(folder)),
+            Some(folder) if Path::new(folder).is_absolute() => Some(PathBuf::from(folder)),
+            Some(folder) => {
+                ignored.push(format!(
+                    "THRUM_ENGINE_CACHE is {}, which is not a full path; each game builds its own engine",
+                    folder.display()
+                ));
+                None
+            }
             None if cfg!(target_os = "macos") => {
                 var("HOME").map(|home| Path::new(home).join("Library/Caches/thrum/engine"))
             }
@@ -73,6 +86,17 @@ impl Settings {
                 .or_else(|| var("HOME").map(|home| Path::new(home).join(".cache")))
                 .map(|cache| cache.join("thrum/engine")),
         };
+        let limit = var("THRUM_ENGINE_CACHE_GIB").and_then(|size| {
+            let limit = size.to_str().and_then(|size| size.parse::<u64>().ok());
+            if limit.is_none() {
+                ignored.push(format!(
+                    "THRUM_ENGINE_CACHE_GIB is {}, which is not a whole number; the limit stays {} GiB",
+                    size.display(),
+                    DEFAULT_LIMIT >> 30
+                ));
+            }
+            limit.map(|size| size.saturating_mul(1 << 30))
+        });
         let mut flags: Vec<_> = vars
             .iter()
             .filter(|(key, _)| {
@@ -87,15 +111,40 @@ impl Settings {
         flags.sort();
         Self {
             folder: folder.filter(|folder| folder.is_absolute()),
-            limit: var("THRUM_ENGINE_CACHE_GIB")
-                .and_then(|size| size.to_str()?.parse::<u64>().ok())
-                .map(|size| size << 30),
+            limit,
             flags,
             wrapper: var("RUSTC_WRAPPER")
                 .or_else(|| var("CARGO_BUILD_RUSTC_WRAPPER"))
                 .cloned(),
             cargo_home: cargo_home.map(Path::to_owned),
+            path: var("PATH").cloned(),
+            ignored,
         }
+    }
+
+    /// Say which settings were ignored.
+    pub(crate) fn report(&self) {
+        for ignored in &self.ignored {
+            let _reported = writeln!(std::io::stderr().lock(), "thrum: {ignored}");
+        }
+    }
+
+    /// What a person's variables and Cargo's configuration files say about compiling in
+    /// `directory`.
+    pub(crate) fn choices(&self, directory: &Path) -> Vec<u8> {
+        let mut choices = Vec::new();
+        let mut add = |bytes: &[u8]| {
+            choices.extend(bytes.len().to_le_bytes());
+            choices.extend(bytes);
+        };
+        for (_, configuration) in self.configurations(directory) {
+            add(configuration.as_bytes());
+        }
+        for (name, value) in &self.flags {
+            add(name.as_encoded_bytes());
+            add(value.as_encoded_bytes());
+        }
+        choices
     }
 
     /// The wrapper Cargo would use for a game in `directory`, from the environment or, as Cargo
@@ -205,8 +254,9 @@ struct Shared {
     folder: PathBuf,
     root: PathBuf,
     limit: u64,
-    /// A checkout's units change under the same names. A revision's never do.
-    checkout: bool,
+    /// The engine's repository, when the game names a checkout. Its units change under the same
+    /// names. A revision's never do.
+    checkout: Option<PathBuf>,
 }
 
 /// Run a Cargo build that starts from the shared engine build, and keep what it had to compile.
@@ -223,10 +273,11 @@ pub(crate) fn build(
         return run();
     };
     // A first build holds the lock, so a second game waits for it rather than repeating it.
-    let first = stages::time("engine_ms", || shared.fill(target)).unwrap_or_else(|error| {
-        shared.unusable(&*error);
-        None
-    });
+    let first =
+        stages::time("engine_ms", || shared.fill(target, waiting)).unwrap_or_else(|error| {
+            shared.unusable(&*error);
+            None
+        });
     let artifacts = run()?;
     let workspace = Path::new(cargo.metadata["workspace_root"].as_str().unwrap_or("/"));
     if let Err(error) = shared
@@ -236,6 +287,13 @@ pub(crate) fn build(
         shared.unusable(&*error);
     }
     Ok(artifacts)
+}
+
+fn waiting() {
+    let _reported = writeln!(
+        std::io::stderr().lock(),
+        "thrum: another game is building this engine; waiting to share it"
+    );
 }
 
 /// The cache itself, when this game uses it.
@@ -263,7 +321,7 @@ impl Shared {
         add(b"thrum-engine-build-1");
         add(lane.name().as_bytes());
         add(revision.as_bytes());
-        add(&compiler_identity(&cargo.compiler));
+        add(&compiler_identity(cargo));
         let node = cargo.metadata["resolve"]["nodes"]
             .as_array()?
             .iter()
@@ -272,13 +330,7 @@ impl Shared {
         let workspace = Path::new(cargo.metadata["workspace_root"].as_str()?);
         let manifest = fs::read_to_string(workspace.join("Cargo.toml")).unwrap_or_default();
         add(profiles(&manifest).as_bytes());
-        for (_, configuration) in cargo.engine.configurations(cargo.directory) {
-            add(configuration.as_bytes());
-        }
-        for (name, value) in &cargo.engine.flags {
-            add(name.as_encoded_bytes());
-            add(value.as_encoded_bytes());
-        }
+        add(&cargo.engine.choices(cargo.directory));
         let hash = format!("{:x}", hash.finalize());
         let short: String = revision
             .rsplit(['#', '/'])
@@ -292,7 +344,11 @@ impl Shared {
             folder: root.join(format!("{}-{short}-{}", lane.name(), &hash[..16])),
             root,
             limit: cargo.engine.limit.unwrap_or(DEFAULT_LIMIT),
-            checkout: sdk["source"].is_null(),
+            checkout: sdk["source"].is_null().then(|| {
+                // `crates/thrum/Cargo.toml` in the repository.
+                let manifest = Path::new(revision);
+                manifest.ancestors().nth(3).unwrap_or(manifest).to_owned()
+            }),
         })
     }
 
@@ -319,8 +375,8 @@ impl Shared {
     }
 
     /// Put the shared units in `target`. With no shared build yet, return the lock that makes this
-    /// the build others wait for.
-    fn fill(&self, target: &Path) -> Result<Option<File>> {
+    /// the build others wait for. `waiting` is called before this waits for another game's build.
+    fn fill(&self, target: &Path, waiting: impl FnOnce()) -> Result<Option<File>> {
         let marker = target.join(MARKER);
         if let Some(generation) = self.generation()
             && fs::read_to_string(&marker).is_ok_and(|filled| filled == generation)
@@ -329,16 +385,24 @@ impl Shared {
             return Ok(None);
         }
         let lock = self.lock()?;
-        lock.lock_shared()?;
+        let mut waiting = Some(waiting);
+        if lock.try_lock_shared().is_err() {
+            // A finished build is only locked for the moment another game adds to it.
+            if self.generation().is_none()
+                && let Some(waiting) = waiting.take()
+            {
+                waiting();
+            }
+            lock.lock_shared()?;
+        }
         if self.generation().is_none() {
             // Nobody has finished one. Take the lock alone, and look again: another game may have
             // finished while this one waited for it.
             lock.unlock()?;
             if lock.try_lock().is_err() {
-                let _reported = writeln!(
-                    std::io::stderr().lock(),
-                    "thrum: another game is building this engine; waiting to share it"
-                );
+                if let Some(waiting) = waiting {
+                    waiting();
+                }
                 lock.lock()?;
             }
             if self.generation().is_none() {
@@ -347,7 +411,12 @@ impl Shared {
         }
         let generation = self.generation().ok_or("the shared build went away")?;
         fs::create_dir_all(target)?;
-        place(&self.folder.join("units"), target, self.checkout, None)?;
+        place(
+            &self.folder.join("units"),
+            target,
+            self.checkout.is_some(),
+            None,
+        )?;
         fs::write(marker, generation)?;
         self.used();
         Ok(None)
@@ -357,7 +426,23 @@ impl Shared {
         let _stamped = fs::write(self.folder.join("used"), b"");
     }
 
-    /// Add the units this build compiled that are not the game's own.
+    /// Whether a unit is the same for every game: it comes from a registry or a revision, or from
+    /// the engine's checkout. The game and any package it names by path are not.
+    fn shares(&self, workspace: &Path, artifact: &Value) -> bool {
+        let id = artifact["package_id"].as_str().unwrap_or_default();
+        let Some(path) = id.strip_prefix("path+file://") else {
+            return !id.is_empty();
+        };
+        let path = artifact["manifest_path"]
+            .as_str()
+            .unwrap_or_else(|| path.split(['#', '?']).next().unwrap_or(path));
+        self.checkout
+            .as_ref()
+            .is_some_and(|checkout| Path::new(path).starts_with(checkout))
+            && !Path::new(path).starts_with(workspace)
+    }
+
+    /// Add the units this build compiled that other games can use.
     fn keep(
         &self,
         workspace: &Path,
@@ -365,18 +450,11 @@ impl Shared {
         artifacts: &[Value],
         first: Option<File>,
     ) -> Result<()> {
-        let own = |artifact: &Value| {
-            artifact["manifest_path"]
-                .as_str()
-                .or_else(|| {
-                    let id = artifact["package_id"].as_str()?;
-                    let path = id.strip_prefix("path+file://")?;
-                    Some(path.split(['#', '?']).next().unwrap_or(path))
-                })
-                .is_some_and(|path| Path::new(path).starts_with(workspace))
-        };
         let (mut units, mut compiled) = (BTreeSet::new(), BTreeSet::new());
-        for artifact in artifacts.iter().filter(|artifact| !own(artifact)) {
+        for artifact in artifacts {
+            if !self.shares(workspace, artifact) {
+                continue;
+            }
             let names: BTreeSet<_> = artifact["filenames"]
                 .as_array()
                 .into_iter()
@@ -406,7 +484,7 @@ impl Shared {
         fs::create_dir_all(&kept)?;
         self.used();
         place(target, &kept, false, Some(&units))?;
-        if self.checkout {
+        if self.checkout.is_some() {
             place(target, &kept, true, Some(&compiled))?;
         }
         let generation = format!(
@@ -428,7 +506,7 @@ impl Shared {
         let name = crate::rules::text(cargo.game, "name")?;
         let manifest = fs::read_to_string(workspace.join("Cargo.toml"))?;
         let kept = self.root.join(lockfile_name(&manifest, name));
-        if self.checkout || kept.is_file() {
+        if self.checkout.is_some() || kept.is_file() {
             return Ok(());
         }
         let lockfile = fs::read_to_string(workspace.join("Cargo.lock"))?;
@@ -565,15 +643,47 @@ pub(crate) fn program(
 /// Where the cache keeps one of this game's files, if nothing will change it there. The units of a
 /// checkout are replaced as somebody edits it.
 pub(crate) fn kept(cargo: &Cargo<'_>, lane: Lane, file: &Path) -> Option<PathBuf> {
-    let shared = Shared::find(cargo, lane).filter(|shared| !shared.checkout)?;
+    let shared = Shared::find(cargo, lane).filter(|shared| shared.checkout.is_none())?;
     Some(shared.folder.join("units").join(file)).filter(|kept| kept.is_file())
 }
 
-pub(crate) fn compiler_identity(compiler: &std::ffi::OsStr) -> Vec<u8> {
-    let mut identity = compiler.as_encoded_bytes().to_owned();
-    if let Ok(data) = fs::metadata(compiler) {
+/// What tells a compiler from the one that takes its place: the file its name leads to, and when
+/// that was written.
+pub(crate) fn compiler_identity(cargo: &Cargo<'_>) -> Vec<u8> {
+    let named = Path::new(&cargo.compiler);
+    let file = if named.components().count() > 1 {
+        cargo.directory.join(named)
+    } else {
+        // Without rustup the compiler is only a name, which PATH leads to an installed version.
+        let name = format!("{}{}", named.display(), std::env::consts::EXE_SUFFIX);
+        cargo
+            .path
+            .as_ref()
+            .or(cargo.engine.path.as_ref())
+            .into_iter()
+            .flat_map(std::env::split_paths)
+            .map(|folder| cargo.directory.join(folder).join(&name))
+            .find(|file| file.is_file())
+            .unwrap_or_else(|| named.to_owned())
+    };
+    let file = file.canonicalize().unwrap_or(file);
+    // Cargo builds the engine again for another name of the same compiler.
+    let mut identity = cargo.compiler.as_encoded_bytes().to_owned();
+    identity.extend(file.as_os_str().as_encoded_bytes());
+    if let Ok(data) = fs::metadata(&file) {
         identity.extend(data.len().to_le_bytes());
         identity.extend(format!("{:?}", data.modified().ok()).into_bytes());
+    }
+    // A version manager's stand-in stays the same file while the compiler it starts changes.
+    let stand_in = file.file_stem().is_none_or(|name| name != "rustc")
+        || file.with_file_name("rustup").is_file();
+    if stand_in
+        && let Ok(version) = Command::new(&cargo.compiler)
+            .arg("-vV")
+            .current_dir(cargo.directory)
+            .output()
+    {
+        identity.extend(version.stdout);
     }
     identity
 }

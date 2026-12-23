@@ -503,6 +503,7 @@ fn prepared_game<T>(
     environment: &ProcessEnvironment,
     ready: impl FnOnce(&rules::Cargo<'_>, &Path, &str) -> Result<T>,
 ) -> Result<T> {
+    environment.engine.report();
     let (metadata, backend) = stages::time("resolve_ms", || {
         metadata::matched(directory, legacy, command.mode)
     })?;

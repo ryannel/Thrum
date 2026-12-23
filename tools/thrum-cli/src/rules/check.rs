@@ -2,9 +2,11 @@
 //! function of the lifted sources and toolchain. The latter must run on
 //! each newly compiled game, even if a rules receipt already exists.
 use super::{
-    Cargo, Result, check_isolated, check_syntax, digest, probe, read_local, read_sources,
-    rules_manifest, source_identity, source_path, target, text, validate_package, write_changed,
+    Cargo, CheckedBy, Result, check_isolated, check_syntax, digest, probe, read_local,
+    read_sources, rules_manifest, source_identity, source_path, target, text, validate_package,
+    write_changed,
 };
+use crate::engine;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -48,12 +50,7 @@ fn proof(cargo: &Cargo<'_>, rules: &str, art: Option<&str>) -> Result<PathBuf> {
     ));
     hash.update(rules_manifest(cargo)?);
     hash.update(env!("THRUM_TOOL_REVISION"));
-    hash.update(cargo.compiler.as_encoded_bytes());
-    if let Ok(stat) = fs::metadata(&cargo.compiler)
-        && let Ok(modified) = stat.modified()
-    {
-        hash.update(format!("{modified:?}"));
-    }
+    hash.update(engine::compiler_identity(cargo));
     Ok(receipts(cargo)?
         .join("isolated")
         .join(format!("{:x}", hash.finalize())))
@@ -131,9 +128,10 @@ impl Selection {
         })
     }
 
-    pub(super) fn isolate(mut self, cargo: &Cargo<'_>, output: &Path) -> Result<bool> {
+    /// Prove the rules on their own, and say what ran Clippy, if anything had to.
+    pub(super) fn isolate(mut self, cargo: &Cargo<'_>, output: &Path) -> Result<Option<CheckedBy>> {
         if self.proved() {
-            return Ok(false);
+            return Ok(None);
         }
         for (name, source) in &self.sources {
             check_syntax(&source_path(&self.root, name), source)?;
@@ -145,10 +143,10 @@ impl Selection {
                 .ok_or("missing lifted rules root")?
                 .push_str("\n#[doc(hidden)] pub mod art;\n");
         }
-        check_isolated(cargo, output, &self.root, self.sources)?;
+        let checked = check_isolated(cargo, output, &self.root, self.sources)?;
         fs::create_dir_all(self.receipt.parent().ok_or("receipt directory")?)?;
         write_changed(&self.receipt, self.digest.as_bytes())?;
-        Ok(true)
+        Ok(Some(checked))
     }
 }
 
