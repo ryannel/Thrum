@@ -62,6 +62,10 @@ fn declared() -> RulesModule {
 }
 
 fn followed(camera: &Camera3d, teleport_at: u32) -> Result<TestGame> {
+    course(camera, teleport_at).test()
+}
+
+fn course(camera: &Camera3d, teleport_at: u32) -> Game {
     let camera = *camera;
     Game::new("Follow")
         .add(declared())
@@ -75,7 +79,6 @@ fn followed(camera: &Camera3d, teleport_at: u32) -> Result<TestGame> {
             scene.players().spawn(rules::hero).control(rules::steer);
             scene.rules(rules::run);
         })
-        .test()
 }
 
 fn close(a: [f32; 3], b: [f32; 3]) -> bool {
@@ -296,5 +299,36 @@ fn a_scene_with_only_an_interface_works_in_a_3d_game() -> Result {
         .test()?;
     game.screen().picture(true)?;
     assert!(game.screen().has_text("Play"));
+    Ok(())
+}
+
+#[cfg(all(feature = "dev", feature = "ui"))]
+#[test]
+fn a_trace_tells_where_the_camera_and_each_model_were_seen() -> Result {
+    let camera = Camera3d::following_my_character().offset(0.0, 3.0, 8.0);
+    let mut game = followed(&camera, 0)?;
+    game.start_recording()?;
+    game.step_ticks(12)?;
+    let run = game.finish_recording().expect("a recording");
+    let report = course(&camera, 0).trace_input(run, 10, None, [640, 360])?;
+    let report: serde_json::Value = serde_json::from_str(&report).expect("a JSON trace");
+    let changes = report["screen"]["changes"].as_array().expect("changes");
+    let change = |path: &str| {
+        let found = changes.iter().find(|change| {
+            change["path"]
+                .as_str()
+                .is_some_and(|at| at.starts_with(path))
+        });
+        &found.expect("a change in every tick")["after"]
+    };
+    assert_eq!(change("camera")["eye"], serde_json::json!([10.0, 3.0, 8.0]));
+    let hero = change("model/");
+    assert_eq!(hero["position"], serde_json::json!([10.0, 0.0, 0.0]));
+    assert_eq!(hero["rotation"]["turn"], 0.0);
+    // The camera looks at its foot, so the figure stands on the middle of the picture.
+    let bounds = hero["bounds"].as_array().expect("a box on the screen");
+    let edge = |index: usize| bounds[index].as_f64().expect("a number");
+    assert!((edge(0) + edge(2) / 2.0 - 320.0).abs() < 1.0, "{bounds:?}");
+    assert!(edge(1) < 180.0 && edge(1) + edge(3) > 179.0, "{bounds:?}");
     Ok(())
 }

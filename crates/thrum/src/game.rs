@@ -494,25 +494,15 @@ impl Game {
         let visible = scenes
             .iter()
             .any(|scene| scene.camera.is_some() || scene.is_3d() || !scene.frames.is_empty());
-        // A game of 2D scenes keeps the columns, and so the saves and recordings, it had.
-        let models = deep.then(|| {
-            [
-                Column::of::<crate::Transform3d>(),
-                Column::of::<crate::Model>(),
-            ]
-        });
         if visible {
-            for column in [
+            let flat = [
                 Column::of::<crate::Transform2d>(),
                 Column::of::<crate::Shape2d>(),
-            ]
-            .into_iter()
-            .chain(models.iter().flatten().copied())
-            .chain([
                 Column::of::<crate::Sprite>(),
                 Column::of::<crate::Sound>(),
                 Column::of::<crate::Light2d>(),
-            ]) {
+            ];
+            for column in flat.into_iter().chain(model_columns(deep)) {
                 if !columns
                     .iter()
                     .any(|registered| registered.key == column.key)
@@ -593,9 +583,7 @@ impl Game {
         if visible {
             register_picture_columns(
                 &mut registry,
-                frame_columns
-                    .into_iter()
-                    .chain(models.into_iter().flatten()),
+                frame_columns.into_iter().chain(model_columns(deep)),
             )?;
         }
         let mut runtime = GameRuntime::new_published_with_rule_boundaries(
@@ -911,6 +899,19 @@ fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
         problem,
         "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
     ))
+}
+
+/// What a 3D game's pictures read besides a 2D game's. A 2D game keeps none of them, so its saves
+/// and recordings hold what they always have.
+fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
+    deep.then(|| {
+        [
+            Column::of::<crate::Transform3d>(),
+            Column::of::<crate::Model>(),
+        ]
+    })
+    .into_iter()
+    .flatten()
 }
 
 fn register_picture_columns(

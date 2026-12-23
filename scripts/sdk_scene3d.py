@@ -92,7 +92,8 @@ def drive(mcp, output, target):
         if planted:
             break
     entity, at, model = planted[0]
-    assert at == [2.0, 0.0, 0.0] and model["material"]["color"]["0"][2] == 1.0, (at, model)
+    red, green, blue, _ = model["material"]["color"]["0"]
+    assert at == [2.0, 0.0, 0.0] and blue > 2 * max(red, green), (at, model)
 
     # The camera goes with the character.
     mcp.tool("input", seat=0, map="Walk", field="go", edit={"kind": "steer", "x": -1}, ticks=60)

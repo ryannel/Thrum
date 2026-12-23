@@ -183,7 +183,13 @@ fn a_ray_runs_through_the_point_it_was_asked_for() {
     // The top of a 90 degree view tilted down by 45 looks level, and meets no ground.
     near(camera.ray([400.0, 0.0]).direction.f32(), [0.0, 0.0, -1.0]);
     // Twice as wide as tall, its edge is twice as far to the side.
-    let edge = camera.ray([800.0, 200.0]).direction.f32();
+    let edge = camera.ray([800.0, 200.0]);
+    let [x, y] = camera
+        .view()
+        .pixel(edge.at(7).f32(), [800.0, 400.0])
+        .expect("in front");
+    assert!((x - 800.0).abs() < 1e-2 && (y - 200.0).abs() < 1e-2);
+    let edge = edge.direction.f32();
     assert!((edge[0] - 2.0 / 5.0_f32.sqrt()).abs() < 1e-4, "{edge:?}");
 }
 
