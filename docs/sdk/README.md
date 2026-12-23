@@ -3,8 +3,9 @@
 You need Rust and the Thrum tool. You do not need a checkout of the engine.
 Read the chapters in order the first time; each one ends where the next begins.
 The installed tool prints this book as it stood when the tool was built:
-`thrum docs` lists the chapters, `thrum docs <chapter>` prints one and
-`thrum docs --full` prints them all with the SDK reference.
+`thrum docs` lists the chapters, `thrum docs <name>` answers about a chapter, an
+SDK item, an error code or a command, and `thrum docs --full` prints every
+chapter with the SDK reference.
 
 1. [Install Thrum](install.md): Install the `thrum` command with Cargo and read this book from it.
 2. [Make a game from a template](new.md): Make a game folder from one of four templates and learn its layout.

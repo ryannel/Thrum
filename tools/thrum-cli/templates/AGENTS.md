@@ -1,9 +1,14 @@
 # Working on this game
 
 Read Thrum's book with `thrum docs`, which prints the chapters for the SDK version this tool was
-built for. `thrum docs <chapter>` prints one chapter, such as `thrum docs rules`, and
-`thrum docs --full` prints every chapter and then the SDK reference. Check the game with
-`thrum check`, and look into a running game with `thrum mcp`.
+built for. `thrum docs <name>` answers about a chapter, an SDK item, an error code or a command,
+such as `thrum docs rules`, `thrum docs Query` or `thrum docs T0305`, and `thrum docs --search <words>`
+finds the right name. `thrum describe` lists what Thrum can do and what it cannot. Check the game with
+`thrum check`, and look into a running game with `thrum mcp`, whose `catalog` tool returns the
+game's own scenes, components, actions and settings.
+
+Add `--message-format json` to a command for one JSON document. A refusal always has `error` and
+`error_code`.
 
 The game description is in `src/lib.rs`. Keep world-changing functions in the declared
 rules module at `src/rules.rs`. Put your authored sheets and images under `assets/`.

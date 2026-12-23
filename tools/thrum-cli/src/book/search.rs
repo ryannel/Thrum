@@ -135,6 +135,6 @@ mod tests {
                 "{words}: {hits:#?}"
             );
         }
-        assert!(search(&table, "zzqqxx").is_empty());
+        assert_eq!(search(&table, "zzqqxx").len(), 0);
     }
 }

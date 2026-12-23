@@ -82,7 +82,7 @@ pub(crate) const CODES: [(&str, &str); 24] = [
     ),
     (
         "unknown-name",
-        "`docs` or `describe` has nothing by that name. `nearest` lists the closest.",
+        "`docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest.",
     ),
     (
         "no-game",
@@ -355,6 +355,21 @@ mod tests {
     }
 
     #[test]
+    fn the_book_lists_every_code_and_ending_with_its_meaning() {
+        let chapter = crate::book::chapter("errors").unwrap();
+        for (code, meaning) in CODES {
+            assert!(
+                chapter.contains(&format!("| `{code}` | {meaning} |")),
+                "{code}"
+            );
+        }
+        for ending in Ending::ALL {
+            let row = format!("| {} | {} |", ending.code(), ending.meaning());
+            assert!(chapter.contains(&row), "{row}");
+        }
+    }
+
+    #[test]
     fn the_nearest_names_are_near() {
         let known = [
             "status",
@@ -368,6 +383,6 @@ mod tests {
         assert_eq!(nearest("rnu", ["serve", "run", "new"], 3), ["run"]);
         assert_eq!(nearest("entit", known, 1), ["entity"]);
         assert_eq!(nearest("sprites", known, 1), ["thrum::Sprite"]);
-        assert!(nearest("zzzzzzzzzz", known, 3).is_empty());
+        assert_eq!(nearest("zzzzzzzzzz", known, 3).len(), 0);
     }
 }

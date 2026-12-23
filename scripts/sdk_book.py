@@ -29,9 +29,11 @@ SUMMARY = (
     "built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and "
     "on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D "
     "game in the order a game is made; each links its Markdown. The installed tool prints this "
-    "file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) "
-    "and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood "
-    "at the commit the tool was built from."
+    "file with `thrum docs`. `thrum docs <name>` answers shortly about a chapter (its file name "
+    "without `.md`), an SDK item, an error code, a command or a tool, `thrum docs <chapter> --full` "
+    "prints a whole chapter, `thrum docs --search <words>` searches, and `thrum docs --full` prints "
+    "every chapter and then the SDK reference, all as they stood at the commit the tool was built "
+    "from. `thrum describe` lists what this Thrum can do and what it cannot."
 )
 CONTENTS = re.compile(r"^\d+\. \[([^\]]+)\]\(([a-z0-9-]+\.md)\): (.+)$", re.M)
 

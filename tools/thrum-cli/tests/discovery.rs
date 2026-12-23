@@ -26,7 +26,7 @@ fn mcp(folder: &Path, calls: &[(&str, Value)]) -> Vec<Value> {
     for (index, (name, arguments)) in calls.iter().enumerate() {
         let request = json!({"jsonrpc": "2.0", "id": index, "method": "tools/call",
             "params": {"name": name, "arguments": arguments}});
-        lines.push_str(&format!("{request}\n"));
+        lines.extend([request.to_string(), "\n".to_owned()]);
     }
     let mut out = Vec::new();
     thrum_cli::serve_mcp_io(

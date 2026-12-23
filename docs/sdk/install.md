@@ -27,16 +27,25 @@ what you read matches the SDK your game pins. It needs no network.
 ```sh
 thrum docs
 thrum docs rules
+thrum docs Query
+thrum docs T0305
+thrum docs --search save slots
 thrum docs --full
 ```
 
 `thrum docs` prints the contents in the llms.txt form: a summary, then one line
-for each chapter. `thrum docs <chapter>` prints one chapter by its file name
-without `.md`, and refuses a name it does not know with the list of chapters.
-`thrum docs --full` prints every chapter in order and then the reference: each
+for each chapter. `thrum docs <name>` prints a short answer about a chapter, an
+item of the SDK, an error code, a command or a tool. A long chapter answers with
+its opening and the names of its sections: `thrum docs rules#draw-random-numbers`
+prints one, and `thrum docs rules --full` the whole chapter. A name it does not
+know is refused with the nearest ones, and `--search` ranks everything the book
+names against a few words. `thrum docs --full` prints every chapter in order and then the reference: each
 public item of the SDK with its signature, documentation and example. An agent
 can read the contents first and fetch only the chapters a task needs.
 
-`thrum help`, or `thrum --help`, prints every command and its flags.
+`thrum help`, or `thrum --help`, prints every command, and `thrum check --help`
+describes one with its flags. `thrum describe` lists what this Thrum offers:
+its capabilities and whether a game can use each, and every command, tool,
+error code and setting.
 
 [Make a game from a template](new.md)

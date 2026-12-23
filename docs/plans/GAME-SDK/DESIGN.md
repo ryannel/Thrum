@@ -10552,14 +10552,20 @@ modules has a folder of the tool's source (`review`, `playtest`, `bench` and `ba
 its list, empty until that module fills it, and the table names the four folders once. A module then adds a
 command by editing only its own folder, under [ruling 4 of track 15](../ARCHITECTURE.md#seam-rulings-for-track-15).
 
-Cargo and Git find a subcommand the same way: from one list, with a clash of names refused. Nothing an
-existing command or MCP tool does changes, and `thrum help` and `tools/list` print what they printed.
-A second entry with a taken name is refused when the tool starts.
+Cargo and Git find a subcommand the same way: from one list, with a clash of names refused. A second
+entry with a taken name is refused when the tool starts.
+
+Everything an agent asks the tool about itself comes from that table too: `thrum <command> --help`,
+`thrum describe`, the names `thrum docs` looks up, and the check that a call fits its schema before it
+runs. So an entry gives each flag and argument a description, its choices and its shape, and the tool's
+tests refuse one that does not. `thrum describe` adds the capabilities of
+[the maturity ledger](../../design/MATURITY.md), whose `reach` says how a game gets to each one. A refusal
+has one shape and a code from one list (`refusal.rs`), whether a command or an MCP tool gives it.
 
 **For WP119's builder.** It stands ahead of the demo games' requests, because `PLAY-REVIEW` WP1 waits for it
 and the owner asked for that workflow "as FAST as possible". `args.rs`, `lib.rs`, `mcp.rs` and
-`mcp/schemas.rs` hold today's dispatch and tool list, and `tests/named_commands.rs` holds the commands'
-present behaviour, which does not change. The four folders start empty: their modules fill them.
+`mcp/schemas.rs` hold the dispatch and tool list, and `tests/named_commands.rs` holds the commands'
+behaviour. The four folders start empty: their modules fill them.
 
 ### What Thrum can cook and inspect (WP120)
 

@@ -231,9 +231,9 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn refused(tool: &str, given: Value) -> Value {
+    fn refused(tool: &str, given: &Value) -> Value {
         let table = crate::command_table::CommandTable::default_table().unwrap();
-        let refusal = check(tool, table.find_mcp(tool).unwrap(), &given).unwrap_err();
+        let refusal = check(tool, table.find_mcp(tool).unwrap(), given).unwrap_err();
         crate::refusal::document(&refusal)
     }
 
@@ -310,14 +310,14 @@ mod tests {
             ),
             ("settings", json!([]), "", "the arguments must be an object"),
         ] {
-            let told = refused(tool, given);
+            let told = refused(tool, &given);
             assert_eq!(told["field"], field, "{told}");
             assert_eq!(told["error_code"], "invalid-arguments");
             assert!(told["error"].as_str().unwrap().contains(said), "{told}");
         }
-        let kinds = refused("entities", json!({"group": {"by": 3}, "limit": 1}));
+        let kinds = refused("entities", &json!({"group": {"by": 3}, "limit": 1}));
         assert_eq!(kinds["expected"], "string");
-        let choices = refused("start", json!({"target": "web"}));
+        let choices = refused("start", &json!({"target": "web"}));
         assert_eq!(
             choices["allowed"],
             json!(["offscreen", "mac-metal", "chrome-webgpu", "attach"])

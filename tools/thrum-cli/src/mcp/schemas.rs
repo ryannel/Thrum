@@ -99,7 +99,7 @@ fn edit() -> Value {
 const MAP: &str = "An action map from `catalog`.";
 const ACTION: &str = "An action of that map.";
 const PATH: &str = "Field names from the outside in, such as [\"position\", \"x\"].";
-const COMPONENTS: &str = "Component names to read. Without it the row names what the entity has.";
+const COMPONENTS: &str = "Component names to read. Default: none for `entities`, all for `entity`.";
 const ENTITY: &str = "A stable entity ID from `entities`.";
 const GPU: &str = "Time the GPU passes too. Default true.";
 
