@@ -629,27 +629,30 @@ slow-timeout = { period = "10s" }
         self.write(".config/nextest.toml", config + "\n" + table.format(after=2))
         self.passes("limit-exempt")
 
-    def test_test_binary_counts_the_targets_that_could_join_it(self):
+    def test_test_binary_refuses_a_second_target_without_a_reason(self):
         self.write("crates/engine/tests/it.rs", "mod scene_more;\n")
         self.write("crates/engine/tests/scene.rs", "#[test]\nfn settles() {}\n")
         self.write("crates/engine/tests/flow/main.rs", "mod helper;\n")
         self.write("crates/engine/tests/flow/helper.rs", "")
         self.write("crates/engine/tests/support/mod.rs", "")
         self.write("crates/listed/Cargo.toml", '[package]\nname = "listed"\nautotests = false\n\n'
-                   '[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n'
+                   '# Apart: too short a reason\n[[test]]\nname = "kept"\npath = "tests/support/kept.rs"\n\n'
                    '[[test]]\nname = "probe"\nrequired-features = ["probe"]\n\n'
-                   '[[test]]\nname = "page"\nharness = false\n')
+                   '# Apart: a wasm32 program the browser runner loads whole,\n# as a page.\n'
+                   '[[test]]\npath = "tests/page.rs"\nname = "page"\n')
         self.write("crates/listed/tests/support/kept.rs", "")
         self.write("crates/listed/tests/ignored.rs", "")
-        # A helper module, `it`, a file under autotests = false, a feature's tests and a harness are not counted.
-        self.assertEqual(sorted(path for path, _ in self.sites("test-binary")),
-                         ["crates/engine/tests/flow/main.rs", "crates/engine/tests/scene.rs", "crates/listed/Cargo.toml"])
+        # A helper module, `it`, a file under autotests = false and a target with its reason are not counted.
+        self.assertEqual(sorted(self.sites("test-binary")),
+                         [("crates/engine/tests/flow/main.rs", 1), ("crates/engine/tests/scene.rs", 1),
+                          ("crates/listed/Cargo.toml", 7), ("crates/listed/Cargo.toml", 11)])
         self.committed()
         self.passes("test-binary")
         self.write("crates/engine/tests/drift.rs", "#[test]\nfn drifts() {}\n")
         errors = self.refused("test-binary")
         self.assertIn("crates/engine/tests/drift.rs:1: test-binary: 1 above historical file count 0", errors)
-        self.assertIn("add the test to the package's `it` target", errors)
+        self.assertIn("`mod <file>;` in tests/it.rs", errors)
+        self.assertIn("`# Apart: ", errors)
         self.assertIn("patterns.md#an-existing-test-binary", errors)
 
     def test_a_refusal_does_not_hide_another_rules_errors(self):

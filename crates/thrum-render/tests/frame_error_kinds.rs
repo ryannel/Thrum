@@ -1,5 +1,5 @@
 //! Public frame error matching on the renderer's Metal target.
-mod support;
+use crate::support;
 
 use std::time::Duration;
 use thrum_core::sim::{WorldAdvance, WorldPublication};

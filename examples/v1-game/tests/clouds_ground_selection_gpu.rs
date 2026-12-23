@@ -1,5 +1,4 @@
 //! V1 selects a production ground provider while preserving the upper cloud products.
-#![cfg(feature = "proving")]
 
 use std::time::Duration;
 use thrum_render::runtime::{FrameConfig, SurfaceOutput};

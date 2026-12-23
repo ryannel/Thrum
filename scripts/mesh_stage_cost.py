@@ -293,10 +293,10 @@ def main():
                THRUM_MESH_STAGE_VALLEY_STORE=str(store))
     command = [
         "cargo", "test", "--release", "--locked", "--offline", "-p", "v1-game",
-        "--features", "draw-probe", "--test", "mesh_stage_gpu",
-        "valley::cost::route_cost", "--", "--exact", "--ignored", "--nocapture",
+        "--features", "draw-probe", "--test", "it",
+        "mesh_stage_gpu::valley::cost::route_cost", "--", "--exact", "--ignored", "--nocapture",
     ]
-    subprocess.run(command[:command.index("valley::cost::route_cost")] + ["--no-run"],
+    subprocess.run(command[:command.index("mesh_stage_gpu::valley::cost::route_cost")] + ["--no-run"],
                    cwd=ROOT, env=env, check=True)
     machine = os_machine_facts()
     record = {

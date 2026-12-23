@@ -1,6 +1,6 @@
 //! Interaction carriage with spatially varying currents in one connected chart.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 #[cfg(target_os = "macos")]
 mod current_ladder {
     use super::support::{Fixture, foam_buffer};

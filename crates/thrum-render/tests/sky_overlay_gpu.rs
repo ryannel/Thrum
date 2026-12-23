@@ -1,6 +1,5 @@
 //! Hardware proof of cloud-free lending and filtered physical sky products.
-mod support;
-mod world_light_fixture;
+use crate::world_light_fixture;
 
 use thrum_render::atmosphere::AtmosphereFrame;
 use world_light_fixture::{BINDINGS, prepare, probe};

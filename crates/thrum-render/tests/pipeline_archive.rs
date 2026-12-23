@@ -16,7 +16,8 @@ mod metal {
 
     const MODE: &str = "THRUM_TEST_PIPELINE_ARCHIVE_MODE";
     const FILE: &str = "THRUM_TEST_PIPELINE_ARCHIVE_FILE";
-    const TEST: &str = "metal_pipeline_cache_round_trip_and_archive_miss";
+    // The test's name in the package's `it` program.
+    const TEST: &str = "pipeline_archive::metal_pipeline_cache_round_trip_and_archive_miss";
     const SHADER: &str = "
 @compute @workgroup_size(1) fn compute_main() {}
 @vertex fn vertex_main() -> @builtin(position) vec4f {
@@ -81,6 +82,11 @@ mod metal {
                 "{mode}: {}\n{}",
                 String::from_utf8_lossy(&output.stdout),
                 String::from_utf8_lossy(&output.stderr)
+            );
+            // libtest passes when no test matches `--exact`, so a renamed test would otherwise run nothing.
+            assert!(
+                String::from_utf8_lossy(&output.stdout).contains("running 1 test"),
+                "{mode}: the child ran no test of that name"
             );
         }
     }

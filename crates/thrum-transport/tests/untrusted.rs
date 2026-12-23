@@ -7,9 +7,6 @@ use thrum_transport::{
     wire::{self, Decoder, Frame, PREFIX_BYTES, WireError},
 };
 
-#[global_allocator]
-static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
-
 /// Run `work` and return its result with the largest single allocation it made on this thread.
 fn measured<T>(work: impl FnOnce() -> T) -> (T, usize) {
     let (result, counted) = thrum_test_support::allocations::count(work);

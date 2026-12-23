@@ -2,6 +2,7 @@
 readme = "README.md"
 name = "thrum-asset"
 version.workspace = true
+autotests = false
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
@@ -33,3 +34,18 @@ wasm-bindgen-futures = "0.4.79"
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]
 wasm-bindgen-test = "0.3.79"
+
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+# Apart: a wasm32 program for `wasm-bindgen-test-runner`, which gives a whole program to Node.
+# scripts/check_g5_wasm_dev_client.sh runs it.
+[[test]]
+name = "dev_server_wasm"
+
+# Apart: a wasm32 program that `wasm-bindgen-test-runner` runs whole in a browser page.
+# scripts/check_g5_browser_dev_client.sh runs it.
+[[test]]
+name = "dev_server_browser"

@@ -13,9 +13,7 @@ fn public_errors_implement_error() {
 }
 
 #[cfg(target_arch = "wasm32")]
-mod error_types {
-    mod browser;
-}
+mod browser;
 
 #[test]
 fn io_refusal_retains_its_source() {

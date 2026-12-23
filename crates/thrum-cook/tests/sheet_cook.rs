@@ -1,6 +1,6 @@
 //! Original-frame texels, deterministic pages and last-good sheet publication.
 
-mod sheet_support;
+use crate::sheet_support;
 use sheet_support as setup;
 
 use image::{Rgba, RgbaImage};

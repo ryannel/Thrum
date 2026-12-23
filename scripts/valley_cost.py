@@ -27,7 +27,7 @@ SOURCES = ("Cargo.lock", "Cargo.toml", "crates", "examples/water",
 SCENE = ("examples/water/src/shore/valley.rs", "examples/water/src/shore/valley",
          "examples/water/tests/valley_cost.rs", "examples/water/tests/valley_cost")
 BUILD = ["cargo", "test", "--locked", "--release", "--offline", "-p", "water-scene",
-         "--test", "proof_gpu", "--no-run", "--message-format=json"]
+         "--test", "it", "--no-run", "--message-format=json"]
 
 
 def git(*args, root=None):
@@ -61,11 +61,10 @@ def check_revision(manifest, root=None):
     return git("diff", "--name-only", rev, "--", *SOURCES, root=root).decode().splitlines()
 
 
-def build(target="proof_gpu"):
-    command = [target if item == "proof_gpu" else item for item in BUILD]
-    records = subprocess.check_output(command, cwd=ROOT)
+def build():
+    records = subprocess.check_output(BUILD, cwd=ROOT)
     executables = [item["executable"] for item in map(json.loads, records.splitlines())
-                   if item.get("target", {}).get("name") == target and item.get("executable")]
+                   if item.get("target", {}).get("name") == "it" and item.get("executable")]
     replay.require(len(executables) == 1, "expected the water proof driver")
     return Path(executables[0])
 
@@ -92,7 +91,7 @@ def environment(output):
 
 def launch(program, config, route, arm, run):
     env = dict(config, THRUM_VALLEY_ARM=arm, THRUM_VALLEY_TAKE=run, THRUM_WATER_WALK=route)
-    subprocess.run([program, "--nocapture"], cwd=ROOT / "examples/water", env=env, check=True)
+    subprocess.run([program, "--nocapture", "proof_gpu::"], cwd=ROOT / "examples/water", env=env, check=True)
 
 
 def warm():
@@ -150,7 +149,7 @@ def record(counting):
             write(target / "manifest.json", metadata)
     replay.require(source() == (rev, fingerprint), "changed during run")
     if counting:
-        metadata["guards"] = valley_depth.record(target, build("flow_bands_gpu"), config, ROOT)
+        metadata["guards"] = valley_depth.record(target, program, config, ROOT)
         replay.require(source() == (rev, fingerprint), "changed during device guards")
         write(target / "manifest.json", metadata)
         verify(parent, target)

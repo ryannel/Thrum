@@ -97,7 +97,7 @@ def record(options):
             command = scene_command(env, directory, plan | {'commit': commit}, target)
         elif target == 'metal':
             command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'water-scene',
-                       '--test', 'clouds_sea_gpu', '--', '--exact', 'capture_selected_water_weather']
+                       '--test', 'it', '--', '--exact', 'clouds_sea_gpu::capture_selected_water_weather']
         else:
             command = ['node', 'scripts/check_water_browser.mjs', '--case', 'passage']
         encode = ['ffmpeg', '-v', 'error', '-nostdin', '-f', 'rawvideo', '-pixel_format', 'rgba',

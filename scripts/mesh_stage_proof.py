@@ -366,7 +366,7 @@ def main():
     case = "publication_edit" if args.case == "edit" else args.case.replace("-", "_")
     subprocess.run([
         "cargo", "test", "--locked", "--offline", "-p", "v1-game", "--features", "draw-probe",
-        "--test", "mesh_stage_gpu", ("valley::" if valley else "metal::") + case,
+        "--test", "it", f"mesh_stage_gpu::{'valley' if valley else 'metal'}::{case}",
         "--", "--exact", "--nocapture", *(["--ignored"] if valley else []),
     ], cwd=ROOT, env=env, check=True)
     if args.case == "shadow-parity":

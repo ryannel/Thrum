@@ -1,8 +1,7 @@
 //! Follow a replacement publication through the real game and layer history.
-#![cfg(feature = "proving")]
 
 #[cfg(target_os = "macos")]
-mod fixture;
+use super::fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn a_changed_stack_stays_pending_through_capture() {

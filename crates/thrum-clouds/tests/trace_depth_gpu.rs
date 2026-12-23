@@ -1,7 +1,5 @@
 //! One real half-extent Metal ray behind three distances in one depth block.
-mod ground_support;
-#[expect(dead_code, reason = "the other cloud tests share this fixture")]
-mod scene_fixture;
+use crate::ground_support;
 
 use std::io::Write as _;
 use thrum_render::{

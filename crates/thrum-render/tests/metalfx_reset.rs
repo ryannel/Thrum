@@ -3,8 +3,6 @@
 mod metalfx_motion_fixture;
 #[cfg(target_os = "macos")]
 mod metalfx_reset_fixture;
-#[cfg(target_os = "macos")]
-mod support;
 
 thrum_test_support::macos_gpu_test! {
     fn acquisition_and_submission_reset_native_history() {

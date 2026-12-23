@@ -1,13 +1,13 @@
 //! Submitted rain film shades the opaque bed without writing depth or admitting a query.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn standing_film_is_an_optical_residual() {
     use thrum_app::sky::ContentStatus;
     use water_scene::island::{Wind, build_rain_ground};
 
-    let name = "standing_film_is_an_optical_residual";
+    let name = "standing_film_gpu::standing_film_is_an_optical_residual";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };
@@ -61,7 +61,7 @@ fn standing_film_admits_both_optics_profiles() {
     use thrum_water::{Optics, Water};
     use water_scene::island::{Wind, build_rain_ground};
 
-    let name = "standing_film_admits_both_optics_profiles";
+    let name = "standing_film_gpu::standing_film_admits_both_optics_profiles";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };

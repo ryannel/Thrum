@@ -1,10 +1,5 @@
 //! The production Sun-path producer preserves upper attenuation and slant shadows.
-mod ground_support;
-#[expect(
-    dead_code,
-    reason = "other clouds tests exercise the shared scene helpers"
-)]
-mod scene_fixture;
+use crate::ground_support;
 
 use thrum_cloud_model::{Density, Weather};
 use thrum_render::{atmosphere::EnvironmentProducts, binding, runtime::DeviceSite};

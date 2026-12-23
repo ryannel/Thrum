@@ -1,6 +1,6 @@
 //! An admitted dry provider preserves submitted pixels and the existing water readers.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 use water_scene::island::Wind;

@@ -1,6 +1,6 @@
 //! Submitted depth and continuous level proofs for the selected rain yard.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn submitted_yard_depth_matches_the_hollows_map() {
@@ -10,7 +10,7 @@ fn submitted_yard_depth_matches_the_hollows_map() {
     ) else {
         return;
     };
-    support::island::with_cooked_island("submitted_yard_depth_matches_the_hollows_map", || {
+    support::island::with_cooked_island("puddles_gpu::submitted_yard_depth_matches_the_hollows_map", || {
         check_yard_depth(&gpu);
         check_yard_transitions(&gpu);
     });

@@ -1,9 +1,7 @@
 //! The view volume’s terminal-pair composition on Metal.
-#![cfg(feature = "proving")]
 
-mod far_terminal;
-mod fixture;
-mod medium_fixture;
+use super::fixture;
+use super::medium_fixture;
 
 use fixture::{SCATTER_GAIN, STORAGE_EXPOSURE, SUN_LUX};
 use medium_fixture::render;

@@ -1,6 +1,6 @@
 //! CPU ray/box visibility classifies real receiver pixels. Small near casters
 //! need the view's cascades; distant casters need the shared height field.
-mod support;
+use crate::support;
 use glam::{Mat4, Vec3, Vec4};
 use support::*;
 use thrum_render::{

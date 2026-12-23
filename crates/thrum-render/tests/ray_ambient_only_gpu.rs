@@ -1,8 +1,8 @@
 //! A prepared ambient effect leaves direct Sun and lamp lighting byte-identical.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_shadow_support;
+use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};

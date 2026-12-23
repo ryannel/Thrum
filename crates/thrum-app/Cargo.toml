@@ -84,18 +84,7 @@ zstd = { version = "0.13.3", default-features = false, features = ["zstdmt"] }
 [lints]
 workspace = true
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# HOST M4 calls this target by name.
-[[test]]
-name = "game_contract"
-path = "tests/game_contract.rs"
-
-# HOST WP5 calls this target by name.
-[[test]]
-name = "error_types"
-path = "tests/error_types.rs"

@@ -4,7 +4,7 @@ mod clouds_mist;
 #[cfg(target_os = "macos")]
 mod clouds_sunlight;
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn sea_reads_the_overlaid_reflection_and_draws_before_cloud_transport() {

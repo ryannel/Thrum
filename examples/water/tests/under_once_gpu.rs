@@ -1,9 +1,7 @@
 //! Metal's submitted scene-linear light through the water to a matte panel.
-#[cfg(target_os = "macos")]
-mod support;
 
 #[cfg(target_os = "macos")]
-use support::optics::{EXTENT, Panel, Rig, attach, camera, sun, water_with_profile};
+use crate::support::optics::{EXTENT, Panel, Rig, attach, camera, sun, water_with_profile};
 
 #[cfg(target_os = "macos")]
 fn panel(

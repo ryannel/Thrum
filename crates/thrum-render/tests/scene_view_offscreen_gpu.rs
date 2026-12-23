@@ -1,5 +1,5 @@
 //! View visibility is independent of both the main frustum and its wall.
-mod support;
+use crate::support;
 use std::{sync::Arc, time::Duration};
 use support::*;
 use thrum_render::{

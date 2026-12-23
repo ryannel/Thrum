@@ -41,16 +41,10 @@ web-time = "=1.1.0"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 rayon = "=1.12.0"
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: its check is named by open item SWARM M5.6.
-[[test]]
-name = "prediction"
-path = "tests/prediction.rs"
 
 # The binary holds no test, so the test runner neither builds nor starts it as one.
 [[bin]]

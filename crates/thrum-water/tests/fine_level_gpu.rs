@@ -1,6 +1,6 @@
 //! Submitted Metal fine-level state, including the spectrum kept by each level.
 
-mod interaction_fixture;
+use crate::interaction_fixture;
 
 use interaction_fixture::{Fixture, terrain};
 use std::f64::consts::TAU;

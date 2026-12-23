@@ -1,6 +1,6 @@
 //! Calm river caustics come from the flow bands: moving net over the riffle, none under the pool.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn calm_river_caustics_move_over_the_riffle_and_stay_flat_under_the_pool() {

@@ -159,6 +159,16 @@ impl Inventory {
             .collect()
     }
 
+    /// The device cases of `binary` that some build runs without `--ignored`.
+    pub(crate) fn unignored_cases(&self, binary: &str) -> BTreeSet<TestCase> {
+        self.variants
+            .values()
+            .flatten()
+            .filter(|(case, ignored)| !**ignored && case.binary == binary)
+            .map(|(case, _)| case.clone())
+            .collect()
+    }
+
     /// Every listed case, whatever its build, optionally only those of `packages`.
     pub(crate) fn every_case(&self, packages: Option<&BTreeSet<String>>) -> BTreeSet<TestCase> {
         self.variants
@@ -754,7 +764,7 @@ fn prepare(
         let mut args: Vec<String> = ["-p", "v1-game", "--features", "draw-probe"]
             .map(Into::into)
             .into();
-        args.extend(["--test", "cooked_assets_gpu"].map(Into::into));
+        args.extend(["--test", "it"].map(Into::into));
         args.extend(nextest_filter_args(&manifest.draw_probe));
         args.push("--no-tests=fail".to_owned());
         runs.push(VariantRun {
@@ -1025,9 +1035,9 @@ mod tests {
             // A CPU row of the older form is ignored.
             "thrum-core\tclock::ticks\tcpu\tworkspace\tcrates/thrum-core/src/lib.rs\n",
             "thrum-asset-gpu::it\tdrawn_publication::reloads\tworkspace, feature:thrum-asset-gpu:draw-probe\n",
-            "water-scene::foam_scene_gpu\twind_sweep\tworkspace\n",
-            "water-scene::foam_scene_gpu\tten_minutes\tignored:workspace, long:water-scene:foam_scene_gpu:release\n",
-            "v1-game::cooked_assets_gpu\ta_fetched_edit\tworkspace, draw-probe\n",
+            "water-scene::it\tfoam_scene_gpu::wind_sweep\tworkspace\n",
+            "water-scene::it\tfoam_scene_gpu::ten_minutes\tignored:workspace, long:water-scene:it::foam_scene_gpu:release\n",
+            "v1-game::it\tcooked_assets_gpu::a_fetched_edit\tworkspace, draw-probe\n",
         ))
         .unwrap()
     }
@@ -1056,7 +1066,7 @@ mod tests {
             names,
             [
                 "thrum-asset-gpu::it drawn_publication::reloads",
-                "water-scene::foam_scene_gpu wind_sweep",
+                "water-scene::it foam_scene_gpu::wind_sweep",
             ]
         );
         assert_eq!(

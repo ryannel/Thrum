@@ -1,8 +1,7 @@
 //! Check game-directed placement against the submitted GPU map.
-#![cfg(feature = "proving")]
 
 #[cfg(target_os = "macos")]
-mod fixture;
+use super::fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn directed_weather_map_matches_the_games_query() {

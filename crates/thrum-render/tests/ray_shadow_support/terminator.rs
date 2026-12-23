@@ -63,7 +63,7 @@ fn prism(open_rim: bool) -> SyntheticMesh {
 
 #[derive(Clone, Copy, Debug)]
 /// An optional opaque sheet along the receiver's solar ray.
-pub struct Sheet {
+pub(crate) struct Sheet {
     /// Metres between receiver and sheet.
     pub distance: f32,
     /// Add the sheet to the receiving mesh itself.
@@ -76,7 +76,12 @@ pub struct Sheet {
 ///
 /// # Panics
 /// The proof geometry and camera must be admissible.
-pub fn scene(receiver: Vec3, sun: Vec3, sheet: Option<Sheet>, open_rim: bool) -> SyntheticScene {
+pub(crate) fn scene(
+    receiver: Vec3,
+    sun: Vec3,
+    sheet: Option<Sheet>,
+    open_rim: bool,
+) -> SyntheticScene {
     let mut meshes = vec![prism(open_rim)];
     if let Some(sheet) = sheet {
         let centre = receiver + sun * sheet.distance;

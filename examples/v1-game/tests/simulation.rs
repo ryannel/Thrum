@@ -1,9 +1,6 @@
 //! Running-game authority checks after the G2 boundary migration.
-#![allow(unsafe_code, reason = "test counting allocator delegates to System")]
 
 use std::{
-    alloc::{GlobalAlloc, Layout, System},
-    cell::Cell,
     hash::{Hash, Hasher},
     num::{NonZeroU32, NonZeroUsize},
 };
@@ -12,49 +9,12 @@ use thrum_core::{
     ActorId, Origin, PeerId, StableId, WorldEpoch,
     sim::{ExecutionMode, InputFrame, InputFrameError},
 };
+use thrum_test_support::allocations;
 use v1_game::simulation::{
     Command, ComponentEntity, Ownership, Position, PublishedPage, SimAction, SimConfig, SimError,
     Simulation, SimulationHistory, Velocity,
 };
 use v1_game::simulation_with_count;
-
-thread_local! {
-    static COUNTING: Cell<bool> = const { Cell::new(false) };
-    static ALLOCATIONS: Cell<u64> = const { Cell::new(0) };
-}
-
-struct CountingAllocator;
-
-#[global_allocator]
-static ALLOCATOR: CountingAllocator = CountingAllocator;
-
-// SAFETY: All operations forward their original arguments to System.
-unsafe impl GlobalAlloc for CountingAllocator {
-    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        COUNTING.with(|active| {
-            if active.get() {
-                ALLOCATIONS.with(|count| count.set(count.get() + 1));
-            }
-        });
-        // SAFETY: The same layout is forwarded to System.
-        unsafe { System.alloc(layout) }
-    }
-
-    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
-        // SAFETY: The original pointer and layout are forwarded to System.
-        unsafe { System.dealloc(ptr, layout) }
-    }
-
-    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
-        COUNTING.with(|active| {
-            if active.get() {
-                ALLOCATIONS.with(|count| count.set(count.get() + 1));
-            }
-        });
-        // SAFETY: The original pointer and layout are forwarded to System.
-        unsafe { System.realloc(ptr, layout, size) }
-    }
-}
 
 fn config(capacity: usize) -> SimConfig {
     SimConfig {
@@ -642,12 +602,12 @@ fn ten_thousand_running_game_ticks_reuse_allocations() {
     for _ in 0..60 {
         sim.step(&[]).expect("warmup");
     }
-    COUNTING.with(|active| active.set(true));
-    for _ in 0..100 {
-        sim.step(&[]).expect("steady tick");
-    }
-    COUNTING.with(|active| active.set(false));
-    assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+    let ((), counted) = allocations::count(|| {
+        for _ in 0..100 {
+            sim.step(&[]).expect("steady tick");
+        }
+    });
+    assert_eq!(counted.count, 0);
     assert_eq!(sim.tick(), 160);
     assert_eq!(sim.published_page().expect("page").len(), 10_000);
 }
@@ -661,15 +621,14 @@ fn warmed_spawn_churn_reuses_tick_storage() {
             .expect("warm churn");
         old = sim.handle(StableId(next_id)).expect("new handle");
     }
-    ALLOCATIONS.with(|count| count.set(0));
-    COUNTING.with(|active| active.set(true));
-    for next_id in 22..122 {
-        sim.step(&[Command::Despawn(old), Command::Spawn(entity(next_id, 1.0))])
-            .expect("steady churn");
-        old = sim.handle(StableId(next_id)).expect("new handle");
-    }
-    COUNTING.with(|active| active.set(false));
-    assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+    let ((), counted) = allocations::count(|| {
+        for next_id in 22..122 {
+            sim.step(&[Command::Despawn(old), Command::Spawn(entity(next_id, 1.0))])
+                .expect("steady churn");
+            old = sim.handle(StableId(next_id)).expect("new handle");
+        }
+    });
+    assert_eq!(counted.count, 0);
 }
 
 #[test]
@@ -680,7 +639,7 @@ fn ten_thousand_recorded_churn_ticks_reuse_undo_and_page_storage() {
         .expect("history");
     let mut id = StableId(9_995);
     let mut handle = sim.handle(id).expect("static churn target");
-    for iteration in 0..200_u128 {
+    let mut churn = |iteration: u128| {
         let replacement = ComponentEntity {
             id: StableId(10_001 + iteration),
             position: Position::default(),
@@ -689,10 +648,6 @@ fn ten_thousand_recorded_churn_ticks_reuse_undo_and_page_storage() {
             ownership: None,
             visual: Some(1),
         };
-        if iteration == 100 {
-            ALLOCATIONS.with(|count| count.set(0));
-            COUNTING.with(|active| active.set(true));
-        }
         history
             .step(
                 &mut sim,
@@ -701,9 +656,16 @@ fn ten_thousand_recorded_churn_ticks_reuse_undo_and_page_storage() {
             .expect("recorded churn tick");
         id = replacement.id;
         handle = sim.handle(id).expect("replacement handle");
+    };
+    for iteration in 0..100 {
+        churn(iteration);
     }
-    COUNTING.with(|active| active.set(false));
-    assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+    let ((), counted) = allocations::count(|| {
+        for iteration in 100..200 {
+            churn(iteration);
+        }
+    });
+    assert_eq!(counted.count, 0);
     assert_eq!(sim.published_page().expect("latest page").len(), 10_000);
 }
 
@@ -859,16 +821,15 @@ fn rewind_with_every_page_leased_keeps_authority_live_and_defers_view() {
         history.step(&mut sim, &[]).expect("tick");
         held.push(sim.published_page().expect("held page"));
     }
-    ALLOCATIONS.with(|count| count.set(0));
-    COUNTING.with(|active| active.set(true));
-    history
-        .rewind(
-            &mut sim,
-            usize::try_from(history.latest_tick() - 1).expect("retained count"),
-        )
-        .expect("authority rewind");
-    COUNTING.with(|active| active.set(false));
-    assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+    let ((), counted) = allocations::count(|| {
+        history
+            .rewind(
+                &mut sim,
+                usize::try_from(history.latest_tick() - 1).expect("retained count"),
+            )
+            .expect("authority rewind");
+    });
+    assert_eq!(counted.count, 0);
     assert!(!sim.has_current_page());
     assert!(matches!(
         sim.published_page(),
@@ -895,24 +856,22 @@ fn rolling_history_has_bounded_reused_storage_at_game_scales() {
         }
         let retained_bytes = history.reserved_bytes();
         assert!(retained_bytes < full_bytes * 6);
-        ALLOCATIONS.with(|count| count.set(0));
-        COUNTING.with(|active| active.set(true));
-        for _ in 0..100 {
-            history.step(&mut sim, &[]).expect("steady tick");
-        }
-        COUNTING.with(|active| active.set(false));
-        assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+        let ((), counted) = allocations::count(|| {
+            for _ in 0..100 {
+                history.step(&mut sim, &[]).expect("steady tick");
+            }
+        });
+        assert_eq!(counted.count, 0);
         let target = history.latest_tick() - 8;
-        ALLOCATIONS.with(|count| count.set(0));
-        COUNTING.with(|active| active.set(true));
-        history
-            .rewind(
-                &mut sim,
-                usize::try_from(history.latest_tick() - target).expect("retained count"),
-            )
-            .expect("eight retained ticks restore");
-        COUNTING.with(|active| active.set(false));
-        assert_eq!(ALLOCATIONS.with(Cell::get), 0);
+        let ((), counted) = allocations::count(|| {
+            history
+                .rewind(
+                    &mut sim,
+                    usize::try_from(history.latest_tick() - target).expect("retained count"),
+                )
+                .expect("eight retained ticks restore");
+        });
+        assert_eq!(counted.count, 0);
         assert_eq!(sim.tick(), target);
     }
 }

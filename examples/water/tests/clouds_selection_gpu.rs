@@ -1,6 +1,6 @@
 //! The sea's opt-in weather state and contribution on the ordinary Metal route.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[test]
 fn sea_front_uses_one_clock_and_the_trade_wind_in_both_shells() {

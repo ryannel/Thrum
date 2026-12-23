@@ -21,7 +21,7 @@ HEADER = """\
 # A CPU test is listed nowhere. A test that opens a device without a line here fails in ./dev check
 # with the exact line to add; ./dev check-docs refuses a line whose test is gone.
 # A build is workspace, draw-probe, or a line of long-tests.txt: feature:<package>:<features> or
-# long:<package>:<binary>:<profile>. ignored: before one marks a case that build holds and skips.
+# long:<package>:<binary>[::<module>]:<profile>. ignored: before one marks a case that build holds and skips.
 """
 
 # The project's spelled-out test attributes. This is a lint, not Rust expansion or cfg evaluation.

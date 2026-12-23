@@ -1,6 +1,6 @@
 //! Interface routing proof on the smallest usable tree.
 
-mod input_support;
+use crate::input_support;
 
 use std::collections::BTreeMap;
 use std::time::Duration;

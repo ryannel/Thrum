@@ -1,6 +1,6 @@
 //! Contended release measurements of the production structure recorder.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(feature = "creation-counters")]
 mod metal {

@@ -1,20 +1,13 @@
 //! Qualify indexed glyph drawing and transactional font residency on submitted Metal frames.
 
-mod font_gpu_fixture;
-use font_gpu_fixture as rig;
-
-#[expect(
-    dead_code,
-    reason = "reuse the small simulated world from the sheet publication fixture"
-)]
-mod sprite_sheet_fixture;
+use crate::font_gpu_fixture as rig;
 
 mod metal {
     use thrum_render::sprite::SpriteRow;
     use thrum_test_support::Scratch;
     use thrum_ui::TextRun;
 
-    use crate::rig::{self, EXTENT, Reference, Rig};
+    use super::rig::{self, EXTENT, Reference, Rig};
 
     #[test]
     #[cfg_attr(

@@ -1,6 +1,6 @@
 //! Exercise the real frame-boundary governor on Metal, with a reproducible load input.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn water_governor_steps_down_and_recovers_without_changing_queries() {

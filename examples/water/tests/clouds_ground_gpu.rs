@@ -1,12 +1,12 @@
 //! Island surface affinity and Ground render products.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 // One device case for both Ground weather island proofs, which share the cooked island.
 thrum_test_support::macos_gpu_test! {
 fn the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage() {
     support::island::with_cooked_island(
-        "the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage",
+        "clouds_ground_gpu::the_island_ground_keeps_its_shore_and_takes_each_accepted_lake_stage",
         || {
             the_advected_water_row_keeps_the_island_shore_in_world_space();
             accepted_lake_stage_updates_the_weather_surface_at_a_held_tick();

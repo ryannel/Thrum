@@ -1,6 +1,4 @@
-//! The package's integration tests, one module a file, built into one test binary (GATE-TIME
-//! mechanism 10). A new test file is declared here; a file runs as a target of its own only while
-//! something names its binary or it has to run apart, as `[[test]]` in Cargo.toml says.
+//! The package's integration tests, one module a file, built into one program. Declare a new test file here.
 
 pub mod ground_support;
 pub mod support;
@@ -19,6 +17,7 @@ mod ground_day;
 mod ground_place;
 mod ground_sun_path;
 mod haze;
+mod haze_kind;
 mod medium;
 mod optics;
 mod placed;

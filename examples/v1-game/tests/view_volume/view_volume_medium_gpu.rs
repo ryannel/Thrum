@@ -1,13 +1,7 @@
 //! Read the joint view-volume transmittance through a slab on Metal.
 
-#![cfg(feature = "proving")]
-
-#[expect(
-    dead_code,
-    reason = "the shared fixture also checks sky pixels in other binaries"
-)]
-mod fixture;
-mod medium_fixture;
+use super::fixture;
+use super::medium_fixture;
 
 use medium_fixture::{centre_layer, render};
 

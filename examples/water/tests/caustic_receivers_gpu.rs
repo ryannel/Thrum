@@ -1,6 +1,6 @@
 //! Compare opaque panel irradiance on Metal across the provider boundary.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn the_provider_moves_light_only_below_the_waterline() {

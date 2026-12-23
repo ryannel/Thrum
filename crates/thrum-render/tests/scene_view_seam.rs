@@ -1,5 +1,5 @@
 //! Slot declaration, admission and actual GPU reads through the public seam.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     capabilities::DeviceCapabilities,

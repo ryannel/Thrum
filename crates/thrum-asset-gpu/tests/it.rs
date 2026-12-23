@@ -1,6 +1,4 @@
-//! The package's integration tests, one module a file, built into one test binary (GATE-TIME
-//! mechanism 10). A new test file is declared here; a file runs as a target of its own only while
-//! something names its binary or it has to run apart, as `[[test]]` in Cargo.toml says.
+//! The package's integration tests, one module a file, built into one program. Declare a new test file here.
 
 mod await_drawn;
 mod cooked_view_gpu;
@@ -13,6 +11,10 @@ mod static_scene;
 mod texture_profiles;
 mod wgsl_records;
 
+#[cfg(feature = "fault-probe")]
+mod cooked_fault_gpu;
+mod cooked_texture_quality;
+mod error_types;
 mod skin_binding;
 mod skin_fixture;
 mod skinned_motion;

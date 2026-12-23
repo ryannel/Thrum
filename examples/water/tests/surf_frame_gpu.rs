@@ -1,6 +1,6 @@
 //! Compare submitted depth and motion against the forward f64 sheet.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn submitted_breaker_depth_motion_and_stage_history() {

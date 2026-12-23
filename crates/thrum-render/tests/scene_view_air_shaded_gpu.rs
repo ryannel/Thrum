@@ -1,6 +1,6 @@
 //! Shaded panels use the ordinary main view at the pixel's plane crossing as
 //! their reference. Stored aerial texels supply rounding, never an integrator.
-mod support;
+use crate::support;
 use glam::{Mat4, Vec3, Vec4};
 use std::sync::{Arc, Mutex};
 use support::*;

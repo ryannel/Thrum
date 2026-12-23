@@ -1,6 +1,6 @@
 //! The submerged surface uses the same temporal attachments as the upper surface.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn underside_writes_depth_motion_and_reactivity_without_a_cut() {

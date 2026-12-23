@@ -385,8 +385,35 @@ class RepositoryChecks(unittest.TestCase):
             self.assertEqual(len(mixed), 1)
             self.assertIn("ignored test timing is in core soak", mixed[0])
             malformed = check(root, metadata, "core soak fast\ncore gone debug\n")
-            self.assertTrue(any(e.startswith(".config/long-tests.txt:1: expected `<package> <test binary> release|debug`") for e in malformed))
+            self.assertTrue(any(e.startswith(".config/long-tests.txt:1: expected `<package> <test binary>[::<module>] release|debug`") for e in malformed))
             self.assertIn(".config/long-tests.txt: core has no test binary gone", malformed)
+
+    def test_a_long_test_line_may_name_one_module_of_a_binary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            tests = root / "crates" / "core" / "tests"
+            (tests / "soak").mkdir(parents=True)
+            it = tests / "it.rs"
+            it.write_text("mod soak;\nmod quick;\n")
+            (tests / "soak.rs").write_text("mod fly;\n")
+            long_test = "#[test]\n#[ignore = \"long: drift only an hour shows\"]\nfn hour() {}\n"
+            (tests / "soak" / "fly.rs").write_text(long_test)
+            # Another module's ignored test is no concern of the line.
+            (tests / "quick.rs").write_text("#[test]\n#[ignore = \"measurement\"]\nfn timing() {}\n")
+            metadata = {"workspace_members": ["core"], "packages": [{
+                "id": "core", "name": "core", "targets": [
+                    {"kind": ["test"], "name": "it", "src_path": str(it)}]}]}
+            check = repo_check.check_long_tests
+            self.assertEqual(check(root, metadata, "core it::soak release\n"), [])
+            self.assertEqual(check(root, metadata, "core it::soak release\ncore it::gone debug\n"),
+                             [".config/long-tests.txt: core has no module gone in its test binary it"])
+            (tests / "quick.rs").write_text(long_test)
+            errors = check(root, metadata, "core it::soak release\n")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertIn("crates/core/tests/quick.rs:2: long test hour", errors[0])
+            (tests / "soak.rs").write_text("#[test]\n#[ignore = \"measurement\"]\nfn timing() {}\n")
+            self.assertIn("ignored test timing is in core it::soak",
+                          "".join(check(root, metadata, "core it::soak release\n")))
 
     def test_test_file_no_target_compiles_fails_and_names_where_to_declare_it(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,5 +1,5 @@
 //! A sibling that does not opt in receives neither view surfaces nor view callbacks.
-mod support;
+use crate::support;
 
 use std::sync::{
     Arc,

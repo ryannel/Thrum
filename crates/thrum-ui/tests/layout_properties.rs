@@ -1,6 +1,6 @@
 //! Seeded layout and invalidation invariants, independent of the paint backend.
 
-mod layout_support;
+use crate::layout_support;
 
 use std::{fmt::Write as _, sync::Arc};
 

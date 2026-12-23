@@ -72,20 +72,24 @@ Adding a CPU test needs no registration: write it, and `./dev quick` runs it. [P
 says how to write a good one.
 
 - **Integration tests** go in the package's `it` target: `tests/<subject>.rs`, with `mod <subject>;` in `tests/it.rs`.
+  A second target gives its reason in `Cargo.toml`, as `# Apart: <reason>`.
 - **Ten seconds** is the limit on one test. Use the smallest world that shows the fault.
 - **A test that needs a GPU** has a line in [.config/device-tests.tsv](.config/device-tests.tsv). Without one it fails in
   `./dev quick` and `./dev check` with the line to add. After merging a branch that still lists CPU tests there, run
   `python3 scripts/device_tests.py tidy`.
-- **A long test** is `#[ignore = "long: <why this length>"]`, with its binary in `.config/long-tests.txt`.
+- **A long test** is `#[ignore = "long: <why this length>"]`, with its module in `.config/long-tests.txt`.
 - **A test that reads another package's files**, `docs/` or `tests/fixtures/` declares the edge in
   `tools/xtask/src/selection.rs`, so a change there reaches it. The guard names a missing one. A new script suite needs
   no entry. `./dev selection` shows what a change selects.
+- **A changed frame graph** fails the test that holds its record, `tests/records/*.txt`, with the difference and the
+  command that rewrites the record: `THRUM_UPDATE_RECORDS=1 ./dev gpu-tests --case '<binary> <case>'`. The record's own
+  diff is what gets reviewed. State a rule, such as an option that is off adding nothing, as an assertion beside it.
 - **A shape count that fell** is recorded with `python3 scripts/shape_rules.py tighten`.
 
 ```sh
 ./dev cargo nextest run --locked --offline -p thrum-core --test it -E 'test(/^clock::/)'   # one file
 CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
-  ./dev cargo test --locked --offline --release -p v1-game --test exit_scene -- --ignored --exact <test>   # one long test
+  ./dev cargo test --locked --offline --release -p v1-game --test it -- --ignored --exact exit_scene::<test>   # one long test
 ```
 
 The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves, one heavy run at a time. The

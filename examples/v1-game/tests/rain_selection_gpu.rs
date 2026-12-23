@@ -1,6 +1,6 @@
 //! The same cooked exit scene with default, explicit off and rain selected.
 
-mod rain_support;
+use crate::rain_support;
 
 use std::time::Duration;
 

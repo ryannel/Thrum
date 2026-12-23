@@ -1,12 +1,12 @@
 //! Live control edits change tick records while keeping the prepared water.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history() {
     use water_scene::island::{Wind, build_rain_all};
     use std::time::Duration;
-    let name = "rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history";
+    let name = "rain_controls_gpu::rain_controls_preserve_the_prepared_yard_and_elapsed_drop_history";
     let Some(gpu) = thrum_test_support::gpu(name, Some(wgpu::Backend::Metal)) else {
         return;
     };

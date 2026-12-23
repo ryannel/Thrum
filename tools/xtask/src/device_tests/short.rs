@@ -368,10 +368,10 @@ mod tests {
         // Sea flow shader specifically selects the water-scene flow pipeline check.
         let flow = shared.select(&["crates/thrum-sea/src/flow.wgsl".to_owned()]);
         assert_eq!(flow.workspace.len(), 1);
-        assert_eq!(flow.workspace[0].binary, "water-scene::flow_bands_gpu");
+        assert_eq!(flow.workspace[0].binary, "water-scene::it");
         assert_eq!(
             flow.workspace[0].name,
-            "submitted_depth_tracks_running_water_in_calm"
+            "flow_bands_gpu::submitted_depth_tracks_running_water_in_calm"
         );
 
         // Docs-only and thrum-core-only edits select zero cases.

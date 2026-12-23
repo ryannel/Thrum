@@ -1,5 +1,5 @@
 //! Lent far aerial: retained independent air paths, finite parity and continuity.
-mod support;
+use crate::support;
 use std::sync::{Arc, Mutex};
 use thrum_render::{
     atmosphere::{AtmosphereFrame, EnvironmentProducts, SunOpticalDepth},

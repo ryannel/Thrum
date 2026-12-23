@@ -26,35 +26,7 @@ half = { version = "2.7.1", default-features = false }
 pollster = "1.0.1"
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "metal"] }
 
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
-name = "stage_exact"
-
-[[test]]
-name = "stage_display_modes"
-
-[[test]]
-name = "stage_lifecycle"
-
-[[test]]
-name = "stage_rows"
-
-[[test]]
-name = "text_runs"
-
-[[test]]
-name = "layout"
-
-[[test]]
-name = "layout_properties"
-
-[[test]]
-name = "routing"
-
-[[test]]
-name = "controls"
-
-[[test]]
-name = "focus"
-
-[[test]]
-name = "drops"
+name = "it"
+path = "tests/it.rs"
