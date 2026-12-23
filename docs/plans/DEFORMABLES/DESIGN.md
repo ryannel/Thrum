@@ -1,6 +1,6 @@
 # DEFORMABLES: ropes, cloth and soft bodies that step with the world
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 the brief, whose labels
 H18 to H22 the work packages carry. C02, C03, C09 and C10 in [CONTRACTS](../../design/CONTRACTS.md) and

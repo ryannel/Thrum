@@ -1,7 +1,5 @@
-//! The three verdicts of a main-branch check (GATE-TIME WP37): `./dev gpu-tests`, the feature
-//! lines of `./dev long-tests` and `./dev check-all` run a case their time limit stopped once
-//! more, alone, after the others, under the same limit, measuring the Mac's load throughout that
-//! retry with WP35's measure. A retry that passes passes the run. A retry stopped again while the
+//! What a test stopped by its time limit means. Every test command runs such a case once more,
+//! alone, after the others, measuring the Mac's load throughout. A retry that passes passes the run. A retry stopped again while the
 //! Mac was busy leaves the run unjudged (exit 75), and one stopped again on a quiet Mac fails it.
 //! An assertion or runner error fails the run whatever else was unjudged.
 
@@ -14,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{device_tests::EXIT_UNJUDGED, merge_retry::Load, nextest};
+use crate::{device_tests::EXIT_UNJUDGED, load::Load, nextest};
 
 /// How often the retry samples the Mac's runnable threads.
 const SAMPLE_PERIOD: Duration = Duration::from_millis(250);
@@ -63,7 +61,7 @@ pub(crate) struct Retried {
     pub(crate) alone: Option<Attempt>,
     /// The limit both attempts ran under.
     pub(crate) limit: f64,
-    /// WP35's measure over the retry, or None when no sample could be taken.
+    /// The load over the retry, or None when no sample could be taken.
     pub(crate) load: Option<Load>,
 }
 
@@ -149,7 +147,7 @@ pub(crate) trait Alone {
     fn exited(&mut self) -> io::Result<bool>;
 }
 
-/// The clock and WP35's measure of the Mac's load.
+/// The clock and the measure of the Mac's load.
 pub(crate) trait Probe {
     fn now(&self) -> Duration;
     fn wait(&mut self, duration: Duration);
@@ -252,7 +250,7 @@ impl Probe for MacProbe {
     }
 
     fn runnable_outside(&mut self, retry: u32) -> Option<u64> {
-        crate::merge_retry::runnable_outside_retry(retry)
+        crate::load::runnable_outside_retry(retry)
     }
 }
 

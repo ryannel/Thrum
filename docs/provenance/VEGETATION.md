@@ -24,13 +24,13 @@ on both devices. The distant impostor family is not part of this fixture.
 WP9's white two-sided card row is generated, not authored art: the
 [card generator](../../examples/v1-game/assets/two-sided-card/make_card.py) writes the smooth, reversed and
 flat-normal cards and their plain textures with Python's standard library. The
-[two-sided proof tool](../../scripts/prove_vegetation_two_sided.py) stages those cards beside the WP1 stand,
+two-sided proof tool stages those cards beside the WP1 stand,
 cooks them, records the Metal orbit with its old-guard and sign-flip mutations, and captures the Mac and
 Chrome walking routes and capture-off costs.
 
 WP21's canopy proving ground is the seeded WP2 stand itself, with no new content: the eye stands on the
 trail beside its close spruce under a 22.7° Sun. The
-[canopy proof tool](../../scripts/prove_vegetation_canopy.py) captures fixed centimetre-step poses and
+canopy proof tool captures fixed centimetre-step poses and
 nudge, walk and look routes on Mac and Chrome for a build with the WP21 fix and one with it
 reverse-applied, measures the lit floor and staged Sun casters of every take, and compares capture-off
 look-around costs.

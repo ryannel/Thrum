@@ -1,6 +1,6 @@
 # PLAY-REVIEW: turns that are kept, markers that point into them, and comparisons a designer plays
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 the brief, whose labels R1 to R6,
 P9 and I12 the work packages carry. C02, C07, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) bind it.

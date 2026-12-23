@@ -2,7 +2,7 @@
 
 14 November 2026, revised 15 November after the first design review, and on 18 November for
 [the indirect-light query](#mechanisms) and after [its design review](../../../.orchestrate/evidence/REVIEW-RENDER/design-review.md).
-[done-when file](DONE.json) ·
+
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), slices S1 to S4 ·
 [patterns](../../../.agents/skills/thrum-engineering/references/patterns.md)

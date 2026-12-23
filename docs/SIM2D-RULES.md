@@ -152,10 +152,9 @@ whole batches using `thrum-network`'s public codec. The optional `control` table
 deliberately divergent run and its size; the crowd registers platform sine as the second
 consumer of the same target adapter. Engine crates name no crowd types or constants.
 
-These commands run the shipped reference. Set the installed build-loop path for your host:
+These commands run the shipped reference:
 
 ```sh
-export ORCHESTRATE_SCRIPT=/Users/ryannel/.claude/plugins/cache/ryannel-skills/orchestrate/2.3.7/skills/orchestration/build/scripts/agent_loop.py
 python3 scripts/sim2d_conformance.py run --package crowd-2d --target mac-metal
 python3 scripts/sim2d_conformance.py run --package crowd-2d --target chrome-webgpu
 python3 scripts/sim2d_conformance.py run --package crowd-2d --target ios-sim

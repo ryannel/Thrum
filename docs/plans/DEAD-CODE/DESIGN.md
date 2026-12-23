@@ -1,6 +1,6 @@
 # Dead code: engine code that nothing calls is gone, and small APIs stop asking for stubs
 
-20 November 2026. [done-when file](DONE.json) ·
+20 November 2026.
 [module list](../ARCHITECTURE.md#track-6-the-cleanup-of-20-november) ·
 [exact baselines](../ARCHITECTURE.md#exact-baselines) ·
 [patterns](../../../.agents/skills/thrum-engineering/references/patterns.md)

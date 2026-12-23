@@ -10,6 +10,8 @@ import subprocess
 import sys
 import time
 
+import device_lock
+
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "Thrum proof iPhone 18 Pro"
 DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro"
@@ -22,48 +24,18 @@ CANCEL_GRACE_SECONDS = 9
 SIGNALS = tuple(getattr(signal, name) for name in ("SIGTERM", "SIGINT", "SIGHUP") if hasattr(signal, name))
 
 
-def orchestration_script():
-    script = os.environ.get("ORCHESTRATE_SCRIPT")
-    if not script:
-        raise RuntimeError("Set ORCHESTRATE_SCRIPT to the installed agent_loop.py")
-    return script
-
-
-def ancestor_locks():
-    locks_command = [sys.executable, orchestration_script(), "locks", "--worktree", ROOT, "--json"]
-    try:
-        locks_output = subprocess.check_output(locks_command, text=True, timeout=15)
-    except subprocess.TimeoutExpired:
-        # Busy hosts can delay Python startup and lock inspection.
-        locks_output = subprocess.check_output(locks_command, text=True, timeout=30)
-    report = json.loads(locks_output)
-    command = ["ps", "-axo", "pid=,ppid="]
-    try:
-        processes = subprocess.check_output(command, encoding="utf-8", errors="replace", timeout=3)
-    except subprocess.TimeoutExpired:
-        # Simulator startup can delay a process-table walk on a busy host.
-        processes = subprocess.check_output(command, encoding="utf-8", errors="replace", timeout=12)
-    parents = {int(pid): int(parent) for pid, parent in (line.split() for line in processes.splitlines())}
-    ancestors = set()
-    parent = os.getppid()
-    while parent > 1 and parent not in ancestors:
-        ancestors.add(parent)
-        parent = parents.get(parent, 0)
-    held = {resource["lock"]: holder for resource in report["locks"]
-            for holder in resource["holders"] if holder["pid"] in ancestors}
-    return held, report.get("hold_limit_s") or HOLD_SECONDS
-
-
 def admission():
-    held, limit = ancestor_locks()
+    """The simulator turn a device lock around this process holds, and how long a turn may last."""
+    held = device_lock.held()
     if "gpu" in held:
         raise RuntimeError("Release the GPU lock before taking a simulator turn")
-    return held.get("simulator"), min(limit, HOLD_SECONDS)
+    if "simulator" not in held:
+        return None, HOLD_SECONDS
+    return {"pid": os.getppid(), "held_s": device_lock.held_seconds()}, HOLD_SECONDS
 
 
 def lock_command(argv):
-    return [sys.executable, orchestration_script(), "lock", "simulator", "--worktree", str(ROOT),
-            "--", *map(str, argv)]
+    return device_lock.wrap("simulator", argv)
 
 
 def exec_with_admission(argv, *, independent=False):

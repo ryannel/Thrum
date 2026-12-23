@@ -1,16 +1,13 @@
-//! Which steps of `./dev check` a change runs (GATE-TIME WP38), as the Rust tests and the script
-//! suites are chosen by what they read.
-//!
-//! The exact-baseline guard and the repository guards always run. rustfmt runs for a changed Rust
-//! file. The three Clippy steps, the scoped test build and the doc tests of its packages
-//! (GATE-TIME WP51) run for a change that reaches a package. The 2D and SDK guards follow package reads, script inputs and configuration.
-//! A shared input selects every merge step. An unknown path or an unavailable diff also
-//! selects every package for fast CPU tests and doc tests. Workspace-tests on main adds
-//! guard controls. A new read by a guard belongs in [`GUARDS`].
+//! Which steps of `./dev check` a change runs, as the Rust tests and the script suites are chosen by
+//! what they read. The exact-baseline guard and the repository guards always run. A new read by a
+//! guard belongs in [`GUARDS`].
 
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
-use super::{Change, Graph, PackageSpec, Selection as Rust, matches, suites::Dependencies, under};
+use super::{Change, Graph, PackageSpec, matches, suites::Dependencies, under};
 use crate::check_schedule::Step;
 
 /// A part of a step that the selection can leave out.
@@ -73,8 +70,7 @@ pub(crate) struct Guard {
     pub(crate) controls: Option<(Part, &'static [&'static str])>,
 }
 
-/// The guards of `./dev check`. Inputs found by reading each script and the scripts it reaches;
-/// see the GATE-TIME WP38 audit.
+/// The guards of `./dev check`. Inputs found by reading each script and the scripts it reaches.
 pub(crate) const GUARDS: &[Guard] = &[
     Guard {
         script: "scripts/sim2d_profile.py",
@@ -191,7 +187,7 @@ pub(crate) fn book_changed(change: &Result<Change, String>) -> Option<String> {
     }
 }
 
-/// Whether the Windows type-check runs (GATE-TIME WP49): on macOS, and only when the change
+/// Whether the Windows type-check runs: on macOS, and only when the change
 /// compiles Rust. Linux and Windows hosts already compile the workspace off Apple.
 pub(crate) fn windows_type_check_runs(on_macos: bool, compiles: bool) -> bool {
     on_macos && compiles
@@ -214,21 +210,19 @@ impl Selection {
         }
     }
 
-    /// Whether `step` runs at all (including main-tier guard controls).
+    /// Whether `step` runs at all, a guard's controls included.
     #[cfg_attr(not(test), expect(dead_code, reason = "used by step_selection tests"))]
     pub(crate) fn runs_step(&self, step: Step) -> bool {
         self.runs_step_for(step, true)
     }
 
     /// Whether `step` runs for the current tier (`run_controls == false` in `./dev check`,
-    /// `true` in `./dev check-all` on main).
+    /// `true` in `./dev check-all`).
     pub(crate) fn runs_step_for(&self, step: Step, run_controls: bool) -> bool {
         match step {
-            Step::ExactBaseline
-            | Step::RepoGuards
-            | Step::UndeclaredReads
-            | Step::ScriptSuites
-            | Step::DrawProbe => true,
+            Step::ExactBaseline | Step::RepoGuards | Step::UndeclaredReads | Step::ScriptSuites => {
+                true
+            }
             Step::GameRulesSuite => run_controls,
             Step::Format => self.runs(Part::Format),
             Step::CheckWindows => {
@@ -262,7 +256,7 @@ impl Selection {
                 ];
                 for part in Part::ALL {
                     if matches!(part, Part::Profile2dControls | Part::SdkSurfaceControls) {
-                        lines.push(format!("  {}: main only (./dev check-all)", part.name()));
+                        lines.push(format!("  {}: ./dev check-all only", part.name()));
                         continue;
                     }
                     lines.push(match parts.get(&part) {
@@ -387,17 +381,13 @@ fn path_touched(rules: &[&str], paths: &[String]) -> Option<String> {
         .map(|path| format!("{path} is one of its inputs"))
 }
 
-/// The steps for a change whose Rust selection is `rust`.
+/// The steps for a change of `paths`, which tests `packages`.
 pub(crate) fn select(
     graph: &Graph,
     paths: &[String],
-    rust: &Rust,
+    packages: Option<&BTreeSet<String>>,
     reads: &GuardReads,
 ) -> Selection {
-    let chosen = match rust {
-        Rust::Whole(why) => return Selection::All(why.clone()),
-        Rust::Packages(chosen) => chosen,
-    };
     let mut parts = BTreeMap::new();
     if let Some(path) = paths
         .iter()
@@ -414,10 +404,10 @@ pub(crate) fn select(
             Part::Compile,
             format!("{path} is in package {}", package.name),
         );
-    } else if let Some((name, why)) = chosen.iter().next() {
+    } else if let Some(name) = packages.and_then(BTreeSet::first) {
         parts.insert(
             Part::Compile,
-            format!("the change selects the tests of package {name}, which {why}"),
+            format!("a test of package {name} reads a changed path"),
         );
     }
     for guard in GUARDS {

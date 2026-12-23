@@ -32,7 +32,6 @@ import covered_window  # noqa: E402
 import display_host  # noqa: E402
 import pointer_guard  # noqa: E402
 import display_sleeper  # noqa: E402
-import night_report  # noqa: E402
 
 FAKE_ID = 4242
 KNOWN_UUID = "C3BD1722-E9CE-4CD4-9ACC-4115902043E2"
@@ -3176,7 +3175,7 @@ class DisplaySleeperTests(unittest.TestCase):
     def test_display_sleeper_documented(self):
         capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
         for phrase in ("scripts/display_sleeper.py", "sleep margin", "owner-away time", "wake gate",
-                       "scripts/night_report.py", "Its `display_sleeper` part says whether a display sleeper is running",
+                       "Its `display_sleeper` part says whether a display sleeper is running",
                        "whose leases start no display sleeper", "settings.json"):
             self.assertIn(phrase, capture)
 
@@ -3452,130 +3451,6 @@ class WakeGateTests(unittest.TestCase):
         capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
         for phrase in ("wakes nothing itself", "gather time", "gather_s", "leases_waiting"):
             self.assertIn(phrase, capture)
-
-
-NIGHT_BASE = datetime.datetime(2026, 12, 20, 1, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))
-LEASE_ROW = ("virtual-display", "NoDisplaySleepAssertion", "Thrum shared display lease")
-
-
-def night_log(rows):
-    """A power log in ``pmset -g log``'s own form from (second, text) rows; text is "on", "off" or an assertion
-    (pid, process, action, type, name, id, flags)."""
-    lines = []
-    for second, row in rows:
-        stamp = (NIGHT_BASE + datetime.timedelta(seconds=second)).strftime("%Y-%m-%d %H:%M:%S %z")
-        if row in ("on", "off"):
-            lines.append(f"{stamp} Notification        \tDisplay is turned {row}                    \t          ")
-        elif isinstance(row, str):
-            lines.append(f"{stamp} Assertions          \tSummary- [System: {row}] Using AC(Charge: 77)          ")
-        else:
-            pid, process, action, kind, name, ident, flags = row
-            lines.append(f"{stamp} Assertions          \tPID {pid}({process}) {action} {kind} \"{name}\" 00:00:00  "
-                         f"id:0x0x{ident} [System: {flags}]          ")
-    return "\n".join(lines) + "\n"
-
-
-class NightReportTests(unittest.TestCase):
-    """WP20.2: the night report, on made-up power logs and on the tracked extract of 18 December 2026."""
-
-    def report(self, rows, start=0, end=3600, margin=30.0):
-        directory = Path(tempfile.mkdtemp(prefix="wp20-night-"))
-        self.addCleanup(shutil.rmtree, directory, True)
-        log = directory / "pmset.log"
-        log.write_text(night_log(rows))
-        at = lambda second: (NIGHT_BASE + datetime.timedelta(seconds=second)).isoformat()
-        result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "night_report.py"), "--log", str(log), "--from",
-                                 at(start), "--to", at(end), "--margin", str(margin), "--json"], capture_output=True,
-                                text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        return json.loads(result.stdout)
-
-    @staticmethod
-    def lease(second, action, flags, ident="5001"):
-        return second, (51595, *LEASE_ROW[:1], action, LEASE_ROW[1], LEASE_ROW[2], ident, flags)
-
-    def test_night_report_1_lit_only_under_a_lease_and_asleep_30_seconds_after_holds(self):
-        row = self.report([(0, "PrevIdle"), (0, "off"), (600, "on"), self.lease(600, "Created", "PrevIdle PrevDisp"),
-                           self.lease(1800, "ClientDied", "PrevIdle"), (1830, "off")])
-        self.assertTrue(row["holds"], row)
-        self.assertEqual((row["on_s"], row["held_s"]), (1230, 1200))
-        self.assertEqual(row["held_by_h"], {"Thrum's leases": round(1200 / 3600, 3)})
-        self.assertEqual(row["by_name"], {"Thrum's leases": ["Thrum shared display lease"]})
-        self.assertEqual((row["turned_on"], row["lit_with_no_cause_s"], row["longest_no_cause_s"]), (1, 30, 30))
-
-    def test_night_report_2_ten_minutes_lit_after_a_lease_does_not_hold_and_is_named(self):
-        row = self.report([(0, "PrevIdle"), (0, "off"), (600, "on"), self.lease(600, "Created", "PrevIdle PrevDisp"),
-                           self.lease(1200, "ClientDied", "PrevIdle"), (1800, "off")])
-        self.assertFalse(row["holds"], row)
-        self.assertEqual(row["longest_no_cause_s"], 600)
-        self.assertEqual(row["longest_no_cause_began"], (NIGHT_BASE + datetime.timedelta(seconds=1200)).astimezone()
-                         .isoformat(timespec="seconds"))
-        self.assertEqual(row["stretches_over_limit"], 1)
-
-    def test_night_report_3_ten_minutes_lit_after_a_caffeinate_wake_does_not_hold(self):
-        wake = lambda second, action, flags: (second, (43292, "caffeinate", action, "UserIsActive",
-                                                       "caffeinate command-line tool", "9001", flags))
-        row = self.report([(0, "PrevIdle"), (0, "off"), wake(600, "Created", "PrevIdle DeclUser"), (600, "on"),
-                           wake(603, "TimedOut", "PrevIdle DeclUser"), (603, "PrevIdle"), (1203, "off")])
-        self.assertFalse(row["holds"], row)
-        self.assertEqual(row["held_by_h"], {"other tools": round(3 / 3600, 3)})
-        self.assertEqual(row["by_name"], {"other tools": ["caffeinate"]})
-        self.assertEqual(row["longest_no_cause_s"], 600)
-
-    def test_night_report_4_time_lit_under_the_owner_input_is_the_owners(self):
-        owner = lambda second, action, flags: (second, (652, "WindowServer", action, "UserIsActive",
-                                                        "com.apple.iohideventsystem.queue.tickle serviceID:1 product:"
-                                                        "Apple Internal Keyboard / Trackpad eventType:3", "9002", flags))
-        row = self.report([(0, "PrevIdle"), (0, "off"), owner(600, "Created", "PrevIdle DeclUser"), (600, "on"),
-                           owner(1800, "Summary", "PrevIdle DeclUser"), (2400, "PrevIdle"), (2420, "off")])
-        self.assertTrue(row["holds"], row)
-        self.assertEqual(row["held_by_h"], {"the owner's input": 0.5})
-        self.assertEqual(row["lit_with_no_cause_s"], 20)
-        self.assertEqual(row["by_name"], {}, "the owner's device is not named")
-
-    def test_night_report_5_a_listed_assertion_without_the_state_is_no_cause(self):
-        stale = lambda second, action, flags: (second, (661, "coreaudiod", action, "PreventUserIdleDisplaySleep",
-                                                        "com.apple.audio.context217.preventuseridledisplaysleep",
-                                                        "5002", flags))
-        row = self.report([(0, "PrevIdle"), (0, "on"), stale(10, "Created", "PrevIdle"),
-                           stale(10, "Summary", "PrevIdle"), (1000, "off")])
-        self.assertFalse(row["holds"], row)
-        self.assertEqual(row["held_s"], 0)
-        self.assertEqual(row["lit_with_no_cause_s"], 1000)
-
-    def test_night_report_6_a_display_on_at_either_edge_is_counted_from_and_to_the_edges(self):
-        rows = [(0, "PrevIdle"), (0, "on"), self.lease(10, "Created", "PrevIdle PrevDisp"),
-                self.lease(3000, "ClientDied", "PrevIdle"), (3020, "off"), (5000, "on"),
-                self.lease(5000, "Created", "PrevIdle PrevDisp", "5003")]
-        row = self.report(rows, start=1000, end=6000)
-        self.assertEqual(row["on_s"], 2020 + 1000)
-        self.assertEqual(row["held_s"], 2000 + 1000, row)
-        self.assertEqual((row["turned_on"], row["lit_with_no_cause_s"]), (1, 20))
-        self.assertTrue(row["holds"])
-        # With no notice before the window, the first notice inside it says what the display was at the start.
-        row = self.report(rows[2:], start=1000, end=6000)
-        self.assertEqual(row["on_s"], 3020)
-
-    def test_night_report_the_night_of_18_december_does_not_hold(self):
-        fixture = SCRIPTS_DIR.parent / "tests/fixtures/platform-runtime-mac/power-log-night-20261218.jsonl"
-        result = subprocess.run([sys.executable, str(SCRIPTS_DIR / "night_report.py"), "--log", str(fixture),
-                                 "--from", "2026-12-18T22:00:00+01:00", "--to", "2026-12-19T06:40:00+01:00",
-                                 "--margin", "30", "--json"], capture_output=True, text=True, timeout=60)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        row = json.loads(result.stdout)
-        self.assertFalse(row["holds"])
-        self.assertGreater(row["lit_with_no_cause_h"], 1.0)
-        self.assertGreater(row["longest_no_cause_s"], 240)
-        self.assertGreater(row["held_by_h"]["Thrum's leases"], 2.0)
-        events = [json.loads(line) for line in fixture.read_text().splitlines()]
-        self.assertTrue(all({"t", "kind"} <= set(event) for event in events))
-        self.assertTrue(all("system" in event for event in events if event["kind"] in ("state", "assertion")))
-        classes = {event["class"] for event in events if event["kind"] == "assertion"}
-        self.assertLessEqual(classes, {"lease", "sitting", "display hold", "thrum", "tool", "owner", "app"})
-        kept = {event.get("name") for event in events if event["kind"] == "assertion" and event.get("name")}
-        self.assertEqual(kept, {"Thrum shared display lease", "caffeinate"}, "no other app's name is kept")
-        self.assertTrue(all("name" not in event for event in events if event.get("class") in ("app", "owner")))
-        self.assertNotIn("Chrome", fixture.read_text())
 
 
 class SystemReportTests(unittest.TestCase):

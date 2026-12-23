@@ -26,7 +26,6 @@ import argparse
 from contextlib import ExitStack, contextmanager
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import secrets
@@ -38,11 +37,11 @@ import sys
 import tempfile
 import time
 
+import device_lock
 import background_launch
 import lease_build
 import match_hosting_linux as linux
 import sdk_export
-import simulator_lifecycle
 from sdk_export import copy_app, copy_site, game_away, has_text, mac_app, picture, served_requests, static_site, tools_on_path
 from sdk_invite_match import CODE, Browser, chrome_rows, compare, mac_rows, tap
 from sdk_outside_game import ROOT, capture_matching, edit, installed, key, read_json, run, wait_for, wake_display
@@ -720,8 +719,7 @@ def container_files(recipe, output):
 
 
 def lock(name, command):
-    return [sys.executable, simulator_lifecycle.orchestration_script(), "lock", name, "--worktree", str(ROOT), "--",
-            *map(str, command)]
+    return device_lock.wrap(name, command)
 
 
 def fresh(folder):

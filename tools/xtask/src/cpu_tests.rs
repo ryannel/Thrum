@@ -1,0 +1,515 @@
+//! Which test binaries a check builds and which of their cases it runs.
+//!
+//! Every test is a CPU test unless `.config/device-tests.tsv` lists it, so a new one needs no entry
+//! anywhere. A test that opens a device without being listed fails here, because these runs refuse
+//! one (`THRUM_FORBID_GPU=1`), and its message gives the line to add.
+//!
+//! A test binary that holds nothing but listed device cases is not built: linking the renderer's
+//! eighty of them would cost minutes. [`device_only`] counts the tests in its source, and any doubt
+//! builds it.
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+    io::Write,
+    path::Path,
+};
+
+use crate::{
+    TaskResult, cargo_command,
+    check::CheckRecord,
+    device_tests::{Inventory, TestCase},
+    long_tests::{FeatureTests, MainTierList},
+    selection::{DECLARED_EDGES, Graph, Package, Rule, SHARED_INPUTS, TestTarget, matches, rule},
+};
+
+/// Tells a test which build it is in, for the line it prints when it must be listed.
+const CONFIGURATION_ENV: &str = "THRUM_TEST_CONFIGURATION";
+
+/// How much of the CPU tests a run takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Depth {
+    /// `./dev quick`: the workspace build's fast cases.
+    Quick,
+    /// `./dev check`: those, and the feature lines' cases. Cases that build an SDK fixture wait
+    /// for `./dev check-all`.
+    Check,
+    /// `./dev check-all`: every case.
+    All,
+}
+
+/// The packages that own the changed paths, with the declared readers of those paths. `None` means
+/// the path rules cannot tell, and the whole workspace is tested.
+pub(crate) fn packages(graph: &Graph, paths: &[String]) -> Option<BTreeSet<String>> {
+    let mut names = BTreeSet::new();
+    for path in paths {
+        match rule(graph, path) {
+            Rule::Package(name) => {
+                names.insert(name);
+            }
+            Rule::NoTest(_) => {}
+            Rule::Whole(_) if SHARED_INPUTS.iter().any(|(input, _)| matches(path, input)) => {
+                // A shared input is linted and compiled everywhere; its tests are the runner's own.
+                names.insert("xtask".to_owned());
+            }
+            Rule::Whole(_) => return None,
+        }
+        for edge in DECLARED_EDGES {
+            if matches(path, edge.path) {
+                names.insert(edge.package.to_owned());
+            }
+        }
+    }
+    Some(names)
+}
+
+/// Each workspace package's features as the workspace build turns them on, from Cargo's own tree.
+/// Building one package with the same features reuses the workspace's output.
+fn workspace_features() -> Result<BTreeMap<String, BTreeSet<String>>, Box<dyn Error>> {
+    let output = cargo_command()
+        .args(["tree", "--locked", "--offline", "--workspace"])
+        .args(["--prefix", "none", "--depth", "0", "--format", "{p}\t{f}"])
+        .output()?;
+    if !output.status.success() {
+        return Err(format!(
+            "cargo tree failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        )
+        .into());
+    }
+    Ok(tree_features(std::str::from_utf8(&output.stdout)?)?)
+}
+
+fn tree_features(tree: &str) -> Result<BTreeMap<String, BTreeSet<String>>, String> {
+    let mut found = BTreeMap::new();
+    for row in tree.lines().filter(|row| !row.trim().is_empty()) {
+        let (package, features) = row
+            .rsplit_once('\t')
+            .ok_or_else(|| format!("unexpected Cargo tree row {row}"))?;
+        let name = package
+            .split_whitespace()
+            .next()
+            .ok_or("missing package name")?;
+        let features = features
+            .split(',')
+            .filter(|feature| !feature.is_empty())
+            .map(str::to_owned)
+            .collect();
+        if found.insert(name.to_owned(), features).is_some() {
+            return Err(format!("ambiguous Cargo tree row for {name}"));
+        }
+    }
+    Ok(found)
+}
+
+/// The `-p` and `--features` arguments that build `names` with the features the workspace gives them.
+fn package_args(
+    names: &BTreeSet<String>,
+    features: &BTreeMap<String, BTreeSet<String>>,
+) -> Result<Vec<String>, String> {
+    let mut args = Vec::new();
+    for name in names {
+        let on = features
+            .get(name)
+            .ok_or_else(|| format!("package {name} is absent from Cargo's tree"))?;
+        args.extend(["-p".to_owned(), name.clone()]);
+        if name == "xtask" {
+            // `./dev` itself runs without the creator tool. This flag reaches every selected
+            // package, so the others name their default feature below.
+            args.push("--no-default-features".to_owned());
+            continue;
+        }
+        for feature in on {
+            args.extend(["--features".to_owned(), format!("{name}/{feature}")]);
+        }
+    }
+    Ok(args)
+}
+
+/// Builds `names` with the features the workspace gives them, for a command other than a test run.
+pub(crate) fn package_selection(names: &BTreeSet<String>) -> Result<Vec<String>, Box<dyn Error>> {
+    Ok(package_args(names, &workspace_features()?)?)
+}
+
+/// The tests a target's source declares that run without `--ignored`, following its modules.
+/// `None` when a line it cannot count is in the way.
+fn declared_tests(file: &Path) -> Option<isize> {
+    let text = std::fs::read_to_string(file).ok()?;
+    if text.contains("macro_rules!") || text.contains("include!(") {
+        return None;
+    }
+    let folder = file.parent()?;
+    let stem = file.file_stem()?.to_str()?;
+    let nested = if matches!(stem, "main" | "mod" | "lib") {
+        folder.to_owned()
+    } else {
+        folder.join(stem)
+    };
+    let mut count = 0;
+    let mut path = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with("//") || line.starts_with("use ") {
+        } else if line.starts_with("#[test]") || line.contains("macos_gpu_test!") {
+            count += 1;
+        } else if line.starts_with("#[ignore") {
+            count -= 1;
+        } else if line.starts_with("#[cfg_attr") {
+            return None;
+        } else if let Some(rest) = line.strip_prefix("#[path = \"") {
+            path = Some(folder.join(rest.split('"').next()?));
+        } else if let Some(name) = line
+            .trim_start_matches("pub ")
+            .strip_prefix("mod ")
+            .and_then(|rest| rest.strip_suffix(';'))
+        {
+            let module = path.take().or_else(|| {
+                // A test target's root file finds its modules beside it.
+                [&nested, folder.to_owned().as_path()]
+                    .iter()
+                    .flat_map(|base| {
+                        [
+                            base.join(format!("{name}.rs")),
+                            base.join(name).join("mod.rs"),
+                        ]
+                    })
+                    .find(|candidate| candidate.is_file())
+            })?;
+            count += declared_tests(&module)?;
+        }
+    }
+    Some(count)
+}
+
+/// Whether every test of `target` is a listed device case of `variant`, so a CPU run has nothing
+/// to build it for.
+fn device_only(root: &Path, inventory: &Inventory, variant: &str, target: &TestTarget) -> bool {
+    let listed = inventory
+        .device_cases(variant, None)
+        .iter()
+        .filter(|case| case.binary == target.id)
+        .count();
+    target.kind == "test"
+        && listed > 0
+        && declared_tests(&root.join(&target.source)) == isize::try_from(listed).ok()
+}
+
+/// Cargo's selectors for the test targets of `packages` worth building, each once: Cargo applies a
+/// name to every package it is given.
+fn selectors<'a>(
+    root: &Path,
+    packages: impl Iterator<Item = &'a Package>,
+    features: &BTreeMap<String, BTreeSet<String>>,
+    inventory: &Inventory,
+) -> BTreeSet<Vec<String>> {
+    let mut found = BTreeSet::new();
+    for package in packages {
+        let on = features.get(&package.name);
+        for target in &package.test_targets {
+            let builds = target
+                .required_features
+                .iter()
+                .all(|feature| on.is_some_and(|on| on.contains(feature)));
+            if builds && !device_only(root, inventory, "workspace", target) {
+                found.insert(target.selector());
+            }
+        }
+    }
+    found
+}
+
+/// The nextest filter of the cases a CPU run leaves out: the listed device cases of `binaries`'
+/// packages and, short of [`Depth::All`], the cases that build an SDK fixture first.
+fn filter(
+    inventory: &Inventory,
+    names: Option<&BTreeSet<String>>,
+    depth: Depth,
+    also: &[TestCase],
+) -> Result<String, Box<dyn Error>> {
+    let mut left_out: Vec<String> = Vec::new();
+    let device = inventory.every_case(names);
+    left_out.extend(crate::device_tests::nextest_filters(
+        device.iter().chain(also),
+    ));
+    if depth != Depth::All {
+        let config = std::fs::read_to_string(".config/nextest.toml")?;
+        left_out.extend(
+            sdk_fixture_filters(&config)
+                .into_iter()
+                .map(|filter| format!("({filter})")),
+        );
+    }
+    Ok(if left_out.is_empty() {
+        "all()".to_owned()
+    } else {
+        format!("not ({})", left_out.join(" | "))
+    })
+}
+
+/// The filters of the cases for which cargo-nextest first runs a separate SDK build.
+fn sdk_fixture_filters(config: &str) -> Vec<String> {
+    let mut filters = Vec::new();
+    let mut last = None;
+    for line in config.lines() {
+        if let Some(filter) = line.strip_prefix("filter = '") {
+            last = filter.strip_suffix('\'');
+        } else if let Some(setup) = line.strip_prefix("setup = \"")
+            && setup.starts_with("sdk-")
+            && setup.contains("dev-fixture")
+        {
+            filters.extend(last.take().map(str::to_owned));
+        }
+    }
+    filters
+}
+
+/// Runs the CPU cases of `names`, or of the whole workspace, in the workspace's build.
+pub(crate) fn run(
+    record: &mut CheckRecord,
+    root: &Path,
+    graph: &Graph,
+    names: Option<&BTreeSet<String>>,
+    depth: Depth,
+) -> TaskResult {
+    let inventory = Inventory::read(root)?;
+    let features = workspace_features()?;
+    let mut args = match names {
+        Some(names) => package_args(names, &features)?,
+        None => vec!["--workspace".to_owned()],
+    };
+    let chosen = graph
+        .packages
+        .iter()
+        .filter(|package| names.is_none_or(|names| names.contains(&package.name)));
+    let targets = selectors(root, chosen, &features, &inventory);
+    if targets.is_empty() {
+        writeln!(
+            std::io::stdout().lock(),
+            "the selected packages have no CPU test"
+        )?;
+        return Ok(());
+    }
+    args.extend(targets.into_iter().flatten());
+    args.extend(["-E".into(), filter(&inventory, names, depth, &[])?]);
+    // A package may have test targets and no case in them.
+    args.push("--no-tests=pass".into());
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    record.nextest(root, &args, &[])
+}
+
+/// Runs the CPU cases that only a feature line's build has, for the lines of `names`' packages, or
+/// every line's.
+pub(crate) fn run_feature_lines(
+    record: &mut CheckRecord,
+    root: &Path,
+    graph: &Graph,
+    names: Option<&BTreeSet<String>>,
+    depth: Depth,
+) -> TaskResult {
+    let inventory = Inventory::read(root)?;
+    for line in &MainTierList::read(root)?.features {
+        if names.is_some_and(|names| !names.contains(&line.package))
+            || (line.cpu_later && depth != Depth::All)
+        {
+            continue;
+        }
+        let package = graph
+            .packages
+            .iter()
+            .find(|package| package.name == line.package)
+            .ok_or_else(|| format!("{} is not a workspace package", line.package))?;
+        let targets = cpu_targets(root, &inventory, line, package);
+        if targets.is_empty() {
+            continue;
+        }
+        let variant = line.variant();
+        // The workspace's build has already run these.
+        let ran: Vec<TestCase> = record
+            .tests
+            .iter()
+            .filter_map(|test| TestCase::from_full_name(&test.name))
+            .filter(|case| case.package() == line.package)
+            .collect();
+        let mut args = line.package_args();
+        args.extend(targets.into_iter().flatten());
+        let names = BTreeSet::from([line.package.clone()]);
+        args.extend(["-E".into(), filter(&inventory, Some(&names), depth, &ran)?]);
+        args.push("--no-tests=pass".into());
+        writeln!(
+            std::io::stdout().lock(),
+            "{variant}: the CPU cases only this build has"
+        )?;
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        record.nextest(root, &args, &[(CONFIGURATION_ENV, &variant)])?;
+    }
+    Ok(())
+}
+
+/// The selectors of a feature line's targets that hold more than device cases.
+fn cpu_targets(
+    root: &Path,
+    inventory: &Inventory,
+    line: &FeatureTests,
+    package: &Package,
+) -> BTreeSet<Vec<String>> {
+    let variant = line.variant();
+    package
+        .test_targets
+        .iter()
+        .filter(|target| line.covers(target))
+        .filter(|target| !device_only(root, inventory, &variant, target))
+        .map(TestTarget::selector)
+        .collect()
+}
+
+/// The doc tests of `names` with the features the workspace build gives them, or the whole
+/// workspace's.
+pub(crate) fn doc_tests(graph: &Graph, names: Option<&BTreeSet<String>>) -> TaskResult {
+    let mut args: Vec<String> = ["test", "--locked", "--offline", "--doc"]
+        .map(Into::into)
+        .into();
+    if let Some(names) = names {
+        let with_docs: BTreeSet<String> = graph
+            .packages
+            .iter()
+            .filter(|package| package.doc_tests && names.contains(&package.name))
+            .map(|package| package.name.clone())
+            .collect();
+        if with_docs.is_empty() {
+            writeln!(
+                std::io::stdout().lock(),
+                "the selected packages have no doc tests"
+            )?;
+            return Ok(());
+        }
+        args.extend(package_selection(&with_docs)?);
+    } else {
+        args.push("--workspace".into());
+    }
+    crate::cargo_cpu_only(&args.iter().map(String::as_str).collect::<Vec<_>>())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_tests_its_own_packages_and_declared_readers() {
+        let graph = Graph {
+            packages: vec![
+                Package::simple("thrum-core", "crates/thrum-core", &[]),
+                Package::simple("downstream", "crates/downstream", &["thrum-core"]),
+            ],
+        };
+        let of = |paths: &[&str]| {
+            packages(
+                &graph,
+                &paths
+                    .iter()
+                    .map(|path| (*path).to_owned())
+                    .collect::<Vec<_>>(),
+            )
+        };
+        let set = |names: &[&str]| Some(names.iter().map(|name| (*name).to_owned()).collect());
+        assert_eq!(of(&["crates/thrum-core/src/lib.rs"]), set(&["thrum-core"]));
+        assert_eq!(of(&["docs/sdk/guide.md"]), set(&["thrum-cli"]));
+        assert_eq!(
+            of(&["crates/thrum-core/src/lib.rs", "dev"]),
+            set(&["thrum-core", "xtask"])
+        );
+        assert_eq!(of(&["mystery/input"]), None);
+    }
+
+    #[test]
+    fn a_package_is_built_with_the_features_the_workspace_gives_it() {
+        let features =
+            tree_features("core v0.1.0 (a path)\tdev,extra\n\ncli v0.1.0\t\nxtask v1\tdefault\n")
+                .unwrap();
+        let args = |names: &[&str]| {
+            package_args(
+                &names.iter().map(|name| (*name).to_owned()).collect(),
+                &features,
+            )
+        };
+        assert_eq!(
+            args(&["core", "cli"]).unwrap(),
+            [
+                "-p",
+                "cli",
+                "-p",
+                "core",
+                "--features",
+                "core/dev",
+                "--features",
+                "core/extra"
+            ]
+        );
+        assert_eq!(
+            args(&["xtask"]).unwrap(),
+            ["-p", "xtask", "--no-default-features"]
+        );
+        assert!(args(&["gone"]).is_err());
+    }
+
+    #[test]
+    fn only_a_binary_whose_every_test_is_listed_is_left_unbuilt() {
+        let root = std::env::temp_dir().join(format!("thrum-device-only-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("tests/it")).unwrap();
+        let write = |path: &str, text: &str| std::fs::write(root.join(path), text).unwrap();
+        let target = |name: &str| TestTarget {
+            id: format!("sdk::{name}"),
+            kind: "test".into(),
+            name: name.into(),
+            source: format!("tests/{name}.rs"),
+            required_features: Vec::new(),
+        };
+        let inventory =
+            Inventory::parse("sdk::it\tgpu::draws\tworkspace\nsdk::it\tshows\tworkspace\n")
+                .unwrap();
+        let only = |name: &str| device_only(&root, &inventory, "workspace", &target(name));
+        write("tests/it.rs", "mod gpu;\n#[test]\nfn shows() {}\n");
+        write("tests/it/gpu.rs", "    #[test]\n    fn draws() {}\n");
+        assert!(only("it"));
+        // An ignored test does not run here either way. One more test is a CPU test, or a device
+        // test nobody listed: both have to run.
+        write(
+            "tests/it/gpu.rs",
+            "#[test]\nfn draws() {}\n#[test]\n#[ignore = \"long: x\"]\nfn soaks() {}\n",
+        );
+        assert!(only("it"));
+        write(
+            "tests/it/gpu.rs",
+            "#[test]\nfn draws() {}\n#[test]\nfn adds() {}\n",
+        );
+        assert!(!only("it"));
+        write("tests/it/gpu.rs", "macro_rules! case { () => {} }\n");
+        assert!(!only("it"));
+        write("tests/plain.rs", "#[test]\nfn adds() {}\n");
+        assert!(!only("plain"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_cpu_run_leaves_out_listed_device_cases_and_sdk_builds() {
+        let config = "filter = 'package(a) & test(/^x::/)'\nsetup = \"sdk-dev-fixtures\"\n\
+                      filter = 'package(b)'\nsetup = \"thrum-cli-warm-launch\"\n\
+                      filter = 'package(c)'\nsetup = \"sdk-match-dev-fixture\"\n";
+        assert_eq!(
+            sdk_fixture_filters(config),
+            ["package(a) & test(/^x::/)", "package(c)"]
+        );
+        let inventory = Inventory::parse(
+            "sdk::it\tdraws\tworkspace\nsdk\tnew\tfeature:sdk:dev\nother\tshows\tworkspace\n",
+        )
+        .unwrap();
+        let sdk = BTreeSet::from(["sdk".to_owned()]);
+        assert_eq!(
+            filter(&inventory, Some(&sdk), Depth::All, &[]).unwrap(),
+            "not ((binary_id(=sdk) & (test(=new))) | (binary_id(=sdk::it) & (test(=draws))))"
+        );
+        let none = BTreeSet::from(["plain".to_owned()]);
+        assert_eq!(
+            filter(&inventory, Some(&none), Depth::All, &[]).unwrap(),
+            "all()"
+        );
+    }
+}

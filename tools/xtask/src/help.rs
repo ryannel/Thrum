@@ -17,41 +17,41 @@ impl Entry {
 
 const COMMANDS: &[Entry] = &[
     Entry {
+        usage: "quick",
+        line: "While you work: format, lint and test what your edit reaches",
+        detail: "\
+quick                 What is not committed yet, or in a clean checkout what the branch changed
+quick --since <rev>   What differs from another revision
+
+Formats what changed, lints and tests the changed packages with incremental compilation, runs the
+guards that read a changed file, and says in one line what it left for ./dev check.",
+    },
+    Entry {
         usage: "check",
-        line: "Check a change before it merges, on the CPU alone",
+        line: "Once before you push: everything a change needs, on the CPU alone",
         detail: "\
 check
 check --replay <filterset>   Run just the workspace tests a nextest filterset matches
 
-Runs side by side the exact-image reference guard, repository guards, compiled SDK guide examples,
-rustfmt, Clippy (workspace, Wasm and feature lines), the Windows type-check on a Mac, the script
-suites the change selects, and the fast CPU tests, doc tests and feature lines of the packages it
-changes and of their declared readers. It prints what it selected and why, each step's time and the
-slowest tests. No test may open a GPU: run ./dev gpu-tests for those.
-
-A test stopped at 10 s runs once more alone. On the Mac that run has 30 s of wall time and 10 s of
-processor time for each thread it declares, elsewhere 10 s of wall time.
-
-Main runs the rest: tests of packages that depend on the changed ones (workspace-tests), device
-tests (gpu-tests) and exact images (exact-images). Ask about an image yourself with
-python3 scripts/exact_baselines.py verify. To refresh one, see CONTRIBUTING.md, \"Exact image
-baselines and the reference guard\".",
+Runs side by side every guard, rustfmt, Clippy on the workspace, Wasm and feature builds, the
+Windows type-check on a Mac, and the CPU tests, doc tests and script suites the branch can reach.
+It prints what it selected and why, each step's time and the slowest tests. No test may open a GPU:
+run ./dev gpu-tests for those. ./dev slow runs everything it leaves out.",
     },
     Entry {
         usage: "check-all",
-        line: "Check everything on the CPU, whatever changed",
+        line: "The same with every CPU test, script suite and guard control",
         detail: "\
 check-all
-check-all --whole              Run everything, whatever a failure record names
-check-all --replay <filterset> Run just the workspace tests a nextest filterset matches
-
-Everything ./dev check runs, with every workspace CPU test, every script suite and the guards'
-refusal controls. On a commit whose failure record names what failed, or an ancestor of it, only
-that runs.
-
-A test stopped at 10 s runs once more alone with 30 s while the Mac's load is measured. Exits 0 on
-a pass, 1 on a failure or a test stopped again on a quiet Mac, and 75 (unjudged) when the only
-problem is a test stopped again on a busy Mac.",
+check-all --replay <filterset> Run just the workspace tests a nextest filterset matches",
+    },
+    Entry {
+        usage: "slow [<tier>...]",
+        line: "The slower tiers that check leaves out, in one table",
+        detail: "\
+slow                        check-all, gpu-tests, long-tests, exact-images and cross-target
+slow <tier>...              Only these
+slow --continue [<tier>...] What did not pass the last time",
     },
     Entry {
         usage: "check-docs",
@@ -72,33 +72,19 @@ gpu-tests --changed            The packages this checkout changes
 gpu-tests -p <package>...      These packages
 gpu-tests --short              The shared render and GPU crates' cases, in under a minute
 gpu-tests --case '<binary-id> <case>'...   Exactly these cases
-gpu-tests --workspace [--whole]            Every device test
-gpu-tests --check-proof <path>             Whether a recorded proof still holds
+gpu-tests --workspace                      Every device test
 
-Options: --paths (read changed paths on standard input) or --path <p>..., --list,
---record <path> [--module <MOD>] [--item-proof <text>...] to write a proof that a review can reuse.
+Options: --paths (read changed paths on standard input) or --path <p>..., and --list.
 
-The cases are in .config/device-tests.tsv, and --short's in .config/shared-gpu-checks.tsv. Prints
-admission, build, setup and execution times and a verdict for each case. A case stopped at 60 s
-runs once more alone. Exits 1 on an assertion or a case stopped again on a quiet Mac, and 75
-(unjudged) for an unavailable device or a case stopped again on a busy one.
-
---workspace on a commit whose failure record names what failed, or an ancestor of it, runs only
-those cases, and --whole runs every one. With THRUM_GPU_SLOT=take it builds first and takes a gpu
-slot for the device pass alone, and exits 75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS.",
+The cases are in .config/device-tests.tsv, and --short's in .config/shared-gpu-checks.tsv.",
     },
     Entry {
         usage: "long-tests",
         line: "Run the long tests and the device tests behind a Cargo feature",
         detail: "\
 long-tests
-long-tests --whole   Run everything, whatever a failure record names
 
-Runs .config/long-tests.txt and needs a GPU: it exits 75 without one. A feature-line case stopped
-at 120 s runs once more alone. Stopped again, it exits 75 (unjudged) on a busy Mac or 1 on a quiet
-one. On a commit whose failure record names what failed, or an ancestor of it, only that runs. With
-THRUM_GPU_SLOT=take it builds first and takes a gpu slot for each binary or line with a device
-case, and exits 75 when none is granted within THRUM_GPU_SLOT_WAIT_SECS.",
+Runs .config/long-tests.txt and needs a GPU.",
     },
     Entry {
         usage: "selection",
@@ -179,16 +165,6 @@ cargo <command> [...]   For example: ./dev cargo test -p thrum-render
 Builds incrementally: an edit to the renderer takes a seventh of the work. Each ./dev start keeps
 that state within 8 GiB a checkout (THRUM_INCREMENTAL_CAP). A plain cargo can be another compiler,
 and then everything is built twice.",
-    },
-    Entry {
-        usage: "build-cache",
-        line: "Attach, report or release a module's build cache",
-        detail: "\
-build-cache attach    Link this checkout's target to its module's cache (./dev does so on start)
-build-cache report    List the module caches
-build-cache release   Remove this checkout's link
-
-See CONTRIBUTING.md, \"Tests and the check\".",
     },
 ];
 

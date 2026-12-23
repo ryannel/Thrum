@@ -14,11 +14,12 @@ Thrum is an AI-first, native-first Rust 2D and 3D game engine. These pages say w
 - **Read what you touch, not the library.** [thrum-engineering](.agents/skills/thrum-engineering/SKILL.md) holds the shapes
   the code has adopted, and [CONTRIBUTING](CONTRIBUTING.md) the commands and tests. A design explains why; correct it in
   place when your change makes it untrue. Use the words in [the glossary](docs/plans/GLOSSARY.md).
-- **Build with `./dev cargo`.** It is Cargo with the compiler the checks use, building incrementally: a plain `cargo` may
-  be another compiler, and then everything is built twice.
-- **Check before you push.** `./dev check` for code, `./dev check-docs` for documents, `./dev help` for the rest. After a
-  rendering change also run `./dev gpu-tests --changed`. The slower tiers run on `main`
-  ([what runs where](CONTRIBUTING.md#tests-and-the-check)).
+- **`./dev quick` while you work.** It formats, lints and tests what your edit changed and says what it left out. Run
+  `./dev check` once before you push, or `./dev check-docs` when you changed only documents. After a rendering change also
+  run `./dev gpu-tests --changed`; `./dev slow` runs every slower tier
+  ([the three commands](CONTRIBUTING.md#the-three-commands)).
+- **Run Cargo as `./dev cargo`.** It has the compiler the checks use and builds incrementally. A plain `cargo` may be another
+  compiler, and then everything is built twice.
 - **Commit working steps.** The owner authorises pushing verified checkpoints to `main`. Publish or deploy nothing else.
 - **Keep building.** Ask the owner only about the vision, spending, publishing, licensing, deploying or something that
   can't be undone, and carry on with other work meanwhile.

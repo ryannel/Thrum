@@ -31,7 +31,7 @@ For submitted Metal evidence, build the proof driver before taking the GPU lock:
 cargo test --release --locked --offline -p water-scene --test proof_gpu --no-run
 ```
 
-Under the orchestrate script's `lock gpu`, run `python3 scripts/capture_water.py --capture-only --mode fixed --output
+Under `python3 scripts/device_lock.py gpu --`, run `python3 scripts/capture_water.py --capture-only --mode fixed --output
 tmp/waters-M2/fixed` or its `--mode realtime` counterpart. Set `THRUM_ASSET_STORE` to this example's
 cooked store to include the float. Fixed mode submits six declared views at an explicit synthetic
 time. Then run the same command with `--package-only` outside the lock. Realtime mode pans the camera

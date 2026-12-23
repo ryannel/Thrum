@@ -1,6 +1,6 @@
 # RENDER-2D: thousands of crisp sprites, drawn without paying for anything 3D
 
-13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C01, C04, C05, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md) and
 [mechanism 2 of the module list](../ARCHITECTURE.md#mechanisms-settled-here) govern.
 

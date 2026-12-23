@@ -1,8 +1,8 @@
 """CPU tests for simulator ownership, bounded workers and verified cleanup."""
 import json
+import os
 import signal
 import subprocess
-import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -42,39 +42,15 @@ class SimulatedDevice:
         return self.invoke(list(argv), **kwargs)
 
 
-class SimulatorAdmission(unittest.TestCase):
-    def test_process_table_timeout_retries_and_verifies_the_ancestor(self):
-        command = ["ps", "-axo", "pid=,ppid="]
-        report = json.dumps({"locks": [{"lock": "simulator", "holders": [
-            {"pid": 55, "held_s": 100}, {"pid": 77, "held_s": 10}
-        ]}], "hold_limit_s": 1800})
-        with (patch.object(simulator, "orchestration_script", return_value="agent_loop.py"),
-              patch.object(simulator.os, "getppid", return_value=56),
-              patch.object(simulator.subprocess, "check_output", side_effect=[
-                  report, subprocess.TimeoutExpired(command, 3), "56 55\n55 1\n77 1\n"
-              ]) as check_output):
-            self.assertEqual(simulator.admission(), ({"pid": 55, "held_s": 100}, 1800))
-        self.assertEqual(check_output.call_count, 3)
-
-    def test_repeated_process_table_timeout_fails_closed(self):
-        command = ["ps", "-axo", "pid=,ppid="]
-        with (patch.object(simulator, "orchestration_script", return_value="agent_loop.py"),
-              patch.object(simulator.subprocess, "check_output", side_effect=[
-                  '{"locks": []}', subprocess.TimeoutExpired(command, 3),
-                  subprocess.TimeoutExpired(command, 12)
-              ]) as check_output):
-            with self.assertRaises(subprocess.TimeoutExpired):
-                simulator.admission()
-        self.assertEqual(check_output.call_count, 3)
-
-
 class SimulatorLifecycle(unittest.TestCase):
+    admission = staticmethod(simulator.admission)
+
     def setUp(self):
         self.device = SimulatedDevice()
         self.holder = {"pid": 55, "held_s": 100}
         self.now = 10
         for target, replacement in (
-            ("ancestor_locks", lambda: ({"simulator": self.holder}, 1800)),
+            ("admission", lambda: (self.holder, 1800)),
             ("subprocess.run", self.device.invoke),
             ("Turn.run", lambda turn, argv, **kwargs: self.device.run(turn, argv, **kwargs)),
             ("Turn.request_shutdown", lambda turn: self.shutdown_request(turn)),
@@ -106,7 +82,7 @@ class SimulatorLifecycle(unittest.TestCase):
         self.assertEqual(self.device.other, "Booted")
 
     def test_gpu_ancestor_refused_before_device_use(self):
-        with patch.object(simulator, "ancestor_locks", return_value=({"gpu": {}}, 1800)):
+        with patch.object(simulator, "admission", self.admission), patch.dict(os.environ, {"THRUM_LOCKS_HELD": "gpu"}):
             with self.assertRaisesRegex(RuntimeError, "GPU lock"):
                 with self.turn():
                     self.fail("device admitted from GPU lock")

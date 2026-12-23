@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
 """Rebuild and run the Mac, Chrome and iPhone simulator lifecycle checks.
-
-For direct Chrome or simulator runs, set ORCHESTRATE_SCRIPT to agent_loop.py.
 """
 
 import argparse
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,6 +11,7 @@ import sys
 import tarfile
 import tempfile
 
+import device_lock
 from cooked_draw_fixture import environment
 from host_overload import check_mac_overload
 import simulator_lifecycle as simulator
@@ -174,9 +172,9 @@ def main():
                 keep_awake.wait()
         if 'chrome-webgpu' in args.target:
             # Wake the display as well as holding it awake so Chrome can drive visible RAF.
-            run(sys.executable, simulator.orchestration_script(), 'lock', 'chrome', '--',
+            run(*device_lock.wrap('chrome', [
                 'caffeinate', '-d', '-i', '-u', sys.executable, __file__, 'run-target',
-                '--target', 'chrome-webgpu', '--output', output / 'chrome')
+                '--target', 'chrome-webgpu', '--output', output / 'chrome']))
         if 'ios-sim' in args.target:
             holder, _ = simulator.admission()
             if holder:

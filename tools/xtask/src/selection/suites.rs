@@ -9,29 +9,16 @@ use std::{
 };
 
 use super::{Graph, PackageSpec, git, matches, nul_paths};
-
-// Select the suite that actually reads the plans. When repo-check is
-// separately selected its load_tests hook already includes both shape suites.
-const SHAPE_RULE_INPUTS: &[&str] = &[
-    "docs/plans/*/DONE.json",
-    ".agents/skills/thrum-engineering/references/patterns.md",
-];
-
-const REPO_CHECK_INPUTS: &[&str] = &["scripts/module_build_cache.py", ".config/long-tests.txt"];
+use crate::script_suites::GAME_RULES;
 
 /// Inputs outside scripts/ of suites whose repository reads are established. A folder ends in '/'.
-/// Workspace packages name their folders and their transitive workspace dependencies. Other
-/// suites run on every merge. See the input audits in the GATE-TIME WP24 and WP38 evidence.
+/// Workspace packages name their folders and their transitive workspace dependencies. A suite with
+/// no entry here runs in every check, so a new one needs none.
 const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_exact_baselines.py",
         Inputs {
-            paths: &[
-                "ORCHESTRATE.md",
-                ".config/exact-baselines.json",
-                "tests/fixtures/baseline-guard/quiet-motion.py",
-                "tests/fixtures/baseline-guard/scheduled-verifier.py",
-            ],
+            paths: &[".config/exact-baselines.json"],
             packages: &[],
         },
     ),
@@ -59,34 +46,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
-        "test_gpu_tests_schedule.py",
-        Inputs {
-            paths: &[
-                "ORCHESTRATE.md",
-                ".gitattributes",
-                ".config/device-tests.tsv",
-                ".config/draw-probe-tests.txt",
-                ".config/shared-gpu-checks.tsv",
-                ".config/long-tests.txt",
-            ],
-            packages: &[],
-        },
-    ),
-    (
-        "test_module_build_cache.py",
-        Inputs {
-            paths: &["dev", ".gitignore"],
-            packages: &[],
-        },
-    ),
-    (
-        "test_merge_verify.py",
-        Inputs {
-            paths: &[".config/nextest.toml"],
-            packages: &[],
-        },
-    ),
-    (
         "test_capture_unjudged.py",
         Inputs {
             paths: &[],
@@ -96,19 +55,17 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     (
         "test_repo_check.py",
         Inputs {
-            // Its dev launcher input is already shared; `dev help` runs module_build_cache.py.
-            paths: REPO_CHECK_INPUTS,
+            paths: &["docs/design/maturity.json"],
             packages: &[],
         },
     ),
     (
         "test_shape_rules.py",
         Inputs {
-            paths: SHAPE_RULE_INPUTS,
+            paths: &[".agents/skills/thrum-engineering/references/patterns.md"],
             packages: &[],
         },
-    ), // GATE-TIME WP38: the suites that ran on every merge for lack of established inputs. Its
-    // audit gives each suite's reads and how they were found; `dev` is a shared input already.
+    ),
     (
         "test_apple_presentation.py",
         Inputs {
@@ -173,13 +130,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
-        "test_evidence_store.py",
-        Inputs {
-            paths: &[],
-            packages: &[],
-        },
-    ),
-    (
         "test_game_gate.py",
         Inputs {
             paths: &[],
@@ -202,13 +152,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
     ),
     (
         "test_mac_numbered_window_audit.py",
-        Inputs {
-            paths: &[],
-            packages: &[],
-        },
-    ),
-    (
-        "test_merge_window.py",
         Inputs {
             paths: &[],
             packages: &[],
@@ -346,13 +289,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
         },
     ),
     (
-        "test_verification_admission.py",
-        Inputs {
-            paths: &["ORCHESTRATE.md"],
-            packages: &[],
-        },
-    ),
-    (
         "test_wasm_receipt.mjs",
         Inputs {
             paths: &[],
@@ -387,14 +323,10 @@ struct Inputs {
 
 impl Inputs {
     fn touched(&self, graph: &Graph, paths: &[String]) -> bool {
-        if paths.iter().any(|path| {
-            self.paths.iter().any(|rule| match *rule {
-                "docs/plans/*/DONE.json" => {
-                    path.starts_with("docs/plans/") && path.ends_with("/DONE.json")
-                }
-                _ => matches(path, rule),
-            })
-        }) {
+        if paths
+            .iter()
+            .any(|path| self.paths.iter().any(|rule| matches(path, rule)))
+        {
             return true;
         }
         for spec in self.packages {
@@ -424,15 +356,7 @@ pub(crate) enum Selection {
 }
 
 pub(crate) fn main_only(name: &str) -> bool {
-    matches!(
-        name,
-        crate::GAME_RULES_SUITE
-            | "test_exact_baselines.py"
-            | "test_merge_verify.py"
-            | "test_verification_admission.py"
-            | "test_module_build_cache.py"
-            | "test_merge_window.py"
-    )
+    name == GAME_RULES
 }
 
 impl Selection {
@@ -478,8 +402,8 @@ pub(crate) fn select(
     paths: &[String],
     closures: &Result<Dependencies, String>,
 ) -> Selection {
-    let available = match crate::ScriptSuites::discover(dir) {
-        Ok(suites) => suites.runnable,
+    let available = match crate::script_suites::discover(dir) {
+        Ok(suites) => suites,
         Err(error) => {
             return Selection::All(format!("the script suites cannot be listed: {error}"));
         }
@@ -514,10 +438,46 @@ pub(crate) fn select(
     )
 }
 
+/// The suites that read one of `paths`, for `./dev quick`. A suite nobody declared inputs for runs
+/// when it, or a script it reaches by name, changed.
+pub(crate) fn select_read(dir: &Path, graph: &Graph, paths: &[String]) -> Selection {
+    let suites = match crate::script_suites::discover(dir) {
+        Ok(suites) => suites,
+        Err(error) => {
+            return Selection::All(format!("the script suites cannot be listed: {error}"));
+        }
+    };
+    let roots: Vec<String> = suites
+        .iter()
+        .map(|name| format!("scripts/{name}"))
+        .collect();
+    let reached = match script_closures(dir, paths, &roots) {
+        Ok(reached) => reached,
+        Err(error) => return Selection::All(format!("script inputs cannot be read: {error}")),
+    };
+    let declared = |suite: &str| {
+        DECLARED_INPUTS
+            .iter()
+            .any(|(name, inputs)| *name == suite && inputs.touched(graph, paths))
+    };
+    Selection::Suites(
+        suites
+            .into_iter()
+            .filter(|suite| {
+                declared(suite)
+                    || reached
+                        .get(&format!("scripts/{suite}"))
+                        .and_then(Option::as_ref)
+                        .is_some_and(|reads| reads.iter().any(|read| paths.contains(read)))
+            })
+            .collect(),
+    )
+}
+
 pub(crate) type Dependencies = BTreeMap<String, Option<Vec<String>>>;
 
 /// What each of `roots` reaches by name under `scripts/`, for a change of `paths`: the guards of
-/// `./dev check` are selected by their scripts' reach as the suites are (GATE-TIME WP38).
+/// `./dev check` are selected by their scripts' reach as the suites are.
 pub(crate) fn script_closures(
     dir: &Path,
     paths: &[String],

@@ -1,8 +1,8 @@
 """Count recurring code shapes and hold their first-parent historical low marks.
 
-check --rule NAME --zero PATH... ignores allowances within the named paths.
-tighten records current counts; it never grants an increase over Git history.
-inventory emits the same counts without requiring an existing baseline.
+    python3 scripts/shape_rules.py check       every rule, over the repository
+    python3 scripts/shape_rules.py tighten     record lower counts; it never grants a higher one
+    python3 scripts/shape_rules.py inventory   print the counts
 """
 import argparse
 from collections import Counter
@@ -14,11 +14,10 @@ import subprocess
 import sys
 import tomllib
 import device_tests
-import evidence_store
 
-from shape_matchers import (CODE, RULES, SOURCE_SUFFIXES, dependency_sites, evidence_path_lines, game_names,
-                            layering_sites, limit_exempt, main_tier_lines, mask, package_for, path_attributes,
-                            rust_sites, test_binary, test_edge_sites, uncalled_scripts, unrun_benches, LONG_TESTS)
+from shape_matchers import (CODE, NEXTEST, RULES, SOURCE_SUFFIXES, dependency_sites, extra_test_binaries, game_names,
+                            layering_sites, limit_exempt, mask, package_for, rust_sites, test_edge_sites,
+                            uncalled_scripts, unrun_benches)
 
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
@@ -44,32 +43,9 @@ def files_in(root):
                   if p.is_file() and not {".git", "target", "tmp", "__pycache__"} & set(p.relative_to(root).parts))
 
 
-def pinned_names(root, paths):
-    """Names pinned by executable checks, xtask and the baseline registry only."""
-    sources = []
-    for path in sorted((root / "docs/plans").glob("*/DONE.json")):
-        for work_package in json.loads(path.read_text()).get("work_packages", []):
-            if work_package.get("status") == "done":
-                continue
-            for item in work_package.get("items", []):
-                if item.get("check"):
-                    sources.append((f"{path.relative_to(root)}:{item['id']}", item["check"]))
-    for relative in paths:
-        if relative.startswith("tools/xtask/") or relative == ".config/exact-baselines.json":
-            sources.append((relative, (root / relative).read_text()))
-    pins = {}
-    for source, text in sources:
-        # Match full tokens, not a short code occurring by chance in prose.
-        for token in re.findall(r'[A-Za-z0-9_./-]+', text):
-            if CODE.search(token):
-                pins.setdefault(token, set()).add(source)
-                for part in Path(token).parts:
-                    if CODE.search(part):
-                        pins.setdefault(part, set()).add(source)
-    return pins
-
-
-def inventory(root, honor_pins=False):
+def inventory(root, only=None):
+    """The counts of every rule and their sites. `only` looks at those files alone, and leaves out the
+    rules that need the whole repository."""
     paths = files_in(root)
     manifests = {}
     for p in paths:
@@ -81,21 +57,23 @@ def inventory(root, honor_pins=False):
     registry = tomllib.loads(registry_path.read_text()) if registry_path.exists() else {}
     workspace_path = root / "Cargo.toml"
     workspace = tomllib.loads(workspace_path.read_text()).get("workspace", {}).get("dependencies", {}) if workspace_path.exists() else {}
-    pins = pinned_names(root, paths)
     game_pattern = game_names(root, registry, manifests)
     sites = {name: [] for name in RULES}
-    evidence_paths = evidence_store.tracked(root) if owns_history(root) else paths
-    sites["evidence-size"] = [(p, 1) for p in evidence_store.oversized(root, evidence_paths)]
-    sites["layering"] = list(layering_sites(root, paths))
-    sites["script-caller"] = [(p, 1) for p in uncalled_scripts(root, paths)]
-    sites["bench-runner"] = list(unrun_benches(root, paths, manifests))
-    sites["limit-exempt"], refused = limit_exempt(root, paths)
-    sites["main-tier"] = [(LONG_TESTS, line) for line, _ in main_tier_lines(root, paths)]
-    sites["test-binary"], unplanned = test_binary(root, paths, manifests)
-    sites[device_tests.RULE], unclassified = device_tests.guard(root, paths, manifests)
-    refusals = [(path, line, "limit-exempt", why) for path, line, why in refused]
-    refusals += [(path, line, "test-binary", why) for path, line, why in unplanned]
-    refusals += [(path, line, device_tests.RULE, why) for path, line, why in unclassified]
+    refusals = []
+    if only is None:
+        sites["layering"] = list(layering_sites(root, paths))
+        sites["script-caller"] = [(p, 1) for p in uncalled_scripts(root, paths)]
+        sites["bench-runner"] = list(unrun_benches(root, paths, manifests))
+        sites["test-binary"] = extra_test_binaries(root, paths, manifests)
+    else:
+        only = set(only)
+        paths = [path for path in paths if path in only]
+    if only is None or NEXTEST in only:
+        sites["limit-exempt"], refused = limit_exempt(root, paths)
+        refusals += [(path, line, "limit-exempt", why) for path, line, why in refused]
+    if only is None or device_tests.INVENTORY in only:
+        refusals += [(path, line, device_tests.RULE, why)
+                     for path, line, why in device_tests.guard(root, files_in(root), manifests)]
     for relative in paths:
         path = Path(relative)
         if not path.parts or path.parts[0] not in {"crates", "examples", "tools", "scripts"}:
@@ -106,16 +84,13 @@ def inventory(root, honor_pins=False):
                 if match := game_pattern.search(body):
                     sites["game-names"].append((relative, line))
                     refusals.append((relative, line, "game-names", f"game name {match[0]!r}"))
-        if path.suffix != ".rs":
-            sites["evidence-path"] += [(relative, line) for line in evidence_path_lines(relative, (root / path).read_text(errors="ignore"))]
         if path.suffix == ".rs":
             package = package_for(path, manifests)
             text = (root / path).read_text()
-            sites["evidence-path"] += [(relative, line) for line in evidence_path_lines(relative, text)]
             # Matchers resolve relative includes from the repository root.
             for rule, offset in rust_sites(root, relative, text, package, manifests.get(package), registry):
                 sites[rule].append((relative, text.count("\n", 0, offset) + 1))
-        if any(CODE.search(part) and (not honor_pins or part not in pins) for part in path.parts):
+        if any(CODE.search(part) for part in path.parts):
             sites["history-names"].append((relative, 1))
         if path.suffix in {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".toml", ".html", ".wgsl", ".metal",
                            ".swift", ".c", ".h", ".cpp", ".mm", ".ts", ".tsx", ".jsx", ".kt"}:
@@ -136,7 +111,7 @@ def inventory(root, honor_pins=False):
             for kind in ("bin", "test", "bench", "example"):
                 fields.extend(("name", target.get("name", "")) for target in manifest.get(kind, []))
             for key, value in fields:
-                if isinstance(value, str) and CODE.search(value) and (not honor_pins or value not in pins):
+                if isinstance(value, str) and CODE.search(value):
                     offset = text.find(value)
                     if offset < 0:
                         match = re.search(r'(?m)^\s*' + key + r'\s*=', text)
@@ -158,12 +133,7 @@ def inventory(root, honor_pins=False):
               for rule in RULES}
     # Refusals ride beside the sites: no count records them, and check() fails on any.
     sites["refused"] = refusals
-    return {"schema": 1, "rules": counts}, sites, pins
-
-
-def history_key(rule, version):
-    # This workspace ceiling never resets on a version change.
-    return rule, None if rule == device_tests.RULE else version
+    return {"schema": 1, "rules": counts}, sites
 
 
 def baseline_blobs(root, revisions):
@@ -202,13 +172,13 @@ def history_errors(root, baseline, sites=None):
     lows = {}
     for revision, past in baseline_blobs(root, revisions.stdout.splitlines()):
         for rule, entry in past["rules"].items():
-            key = history_key(rule, entry["version"])
+            key = rule, entry["version"]
             total = sum(entry["files"].values())
             if key not in lows or total <= lows[key][0]:
                 lows[key] = (total, entry["files"], revision)
     errors = []
     for rule, entry in baseline["rules"].items():
-        low = lows.get(history_key(rule, entry["version"]))
+        low = lows.get((rule, entry["version"]))
         total = sum(entry["files"].values())
         if low and total > low[0]:
             errors.append(f"{rule}: total {total} exceeds historical low {low[0]} at {low[2]}")
@@ -313,42 +283,21 @@ def save_baseline(path, value):
     path.write_text("\n".join(lines) + "\n")
 
 
-def explicit_rust_sources(root, paths):
-    """Follow explicit Rust module paths that leave the supplied check roots."""
-    indexed = {root / relative for relative in files_in(root) if relative.endswith(".rs")}
-    sources = {source for source in indexed if any(source.is_relative_to(path) for path in paths)}
-    pending = list(sources)
-    while pending:
-        source = pending.pop()
-        text = source.read_text()
-        for _, reference in path_attributes(mask(text), mask(text, strings=True)):
-            target = (source.parent / reference).resolve()
-            if target in indexed and target not in sources:
-                sources.add(target)
-                pending.append(target)
-    return sources
+def check_files(root, files):
+    """The faults in `files` alone: a refusal, or a rule with more sites in a file than its baseline."""
+    current, sites = inventory(root, files)
+    baseline = json.loads((root / BASELINE).read_text())["rules"]
+    errors = [f"{path}:{line}: {rule}: {why}; {guidance(rule)}" for path, line, rule, why in sites["refused"]]
+    for rule, entry in current["rules"].items():
+        allowed = baseline.get(rule, {}).get("files", {})
+        for path, count in entry["files"].items():
+            if count > allowed.get(path, 0):
+                errors += [f"{path}:{line}: {rule}: {guidance(rule)}" for file, line in sites[rule] if file == path]
+    return sorted(set(errors))
 
 
-def check(root, rule=None, zero=None, tighten=False):
-    current, sites, pins = inventory(root, honor_pins=zero is not None)
-    if zero is not None:
-        errors = []
-        for name, sources in sorted(pins.items()):
-            if rule == "history-names":
-                print(f"pinned {name}: {', '.join(sorted(sources))}")
-        paths = []
-        for value in zero:
-            path = (root / value).resolve()
-            if not path.exists() or not path.is_relative_to(root):
-                errors.append(f"{value}:1: {rule}: --zero path missing or outside repository")
-                continue
-            paths.append(path)
-        sources = explicit_rust_sources(root, paths) if rule == "device-request" else set()
-        for relative, line in sites[rule]:
-            candidate = root / relative
-            if candidate in sources or any(candidate.is_relative_to(path) for path in paths):
-                errors.append(f"{relative}:{line}: {rule}: {guidance(rule)}")
-        return errors
+def check(root, rule=None, tighten=False):
+    current, sites = inventory(root)
     # What a rule refuses outright, whatever the counts: a site it cannot count, or one outside its list.
     refused = [f"{relative}:{line}: {name}: {why}; {guidance(name)}"
                for relative, line, name, why in sites["refused"] if rule in (None, name)]
@@ -390,17 +339,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["check", "tighten", "inventory"])
     parser.add_argument("--rule", choices=sorted(RULES))
-    parser.add_argument("--zero", nargs="+")
     args = parser.parse_args()
-    if args.zero is not None and (not args.rule or args.command != "check"):
-        parser.error("--zero requires check --rule NAME")
     # Match include paths relative to ROOT, independent of the invoking directory.
     import os
     os.chdir(ROOT)
     if args.command == "inventory":
         print(json.dumps(inventory(ROOT)[0], indent=2))
         return 0
-    errors = check(ROOT, args.rule, args.zero, args.command == "tighten")
+    errors = check(ROOT, args.rule, args.command == "tighten")
     if errors:
         print("\n".join(errors), file=sys.stderr)
         return 1

@@ -128,7 +128,7 @@ In rough order, each when the item before it needs it or a builder is free.
 Nobody plans or builds these until something above needs them: split screen, hosted matches, cloth and soft bodies,
 vehicles and joints, more crowd behaviour, new water phenomena, full-screen 120 Hz qualification, and further look work on
 clouds, puddles and rivers beyond defects. The old queue of 222 work packages is closed. What was worth keeping is on this
-page, and the `DONE.json` files stay only because repository checks read them.
+page, and the rest is in Git history.
 
 ## Waiting for the owner
 

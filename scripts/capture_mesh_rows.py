@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Capture two live cooked-row edits in the moving valley through T2 realtime capture.
 
-Build first, then run this command under agent_loop.py lock gpu. All source edits
+Build first, then run this command under scripts/device_lock.py gpu. All source edits
 are in the new output directory. The engine capture remains the ordinary T2 path.
 """
 import argparse

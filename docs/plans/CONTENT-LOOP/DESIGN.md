@@ -1,6 +1,6 @@
 # Content loop: edited meshes, textures and volumes appear in the running game without a stall
 
-13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C05, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
 [the G5 decision](../../design/decisions/G5-CONTENT-ADDRESSED-LOOP.md),
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) and
