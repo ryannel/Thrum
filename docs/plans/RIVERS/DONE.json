@@ -787,7 +787,7 @@
     {
       "id": "WP18",
       "name": "Two valley walks show where mapped water and mist spend a frame, and a game can tell why its river isn't moving",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [],
       "quality_bar": "A matched replay isolates one variable per arm. Every measured submission has an identifiable camera, simulation time, workload and outcome. A game author can run one documented public SDK example with supplied survey data and identify a missing registration from the engine's own report.",
       "items": [
@@ -798,8 +798,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP18/guard.txt at 581291176",
           "check": "python3 scripts/valley_cost.py guard replay",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP18-review.md"
         },
         {
           "id": "WP18.2",
@@ -808,8 +808,8 @@
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP18/REPORT.md, take .orchestrate/evidence/RIVERS/WP18/e6bfd95446f24a00b07d4c7bf8db62d5 at 581291176, under load; second take .orchestrate/evidence/RIVERS/WP18/554b9c9316fd4e1aa4365e8ab8f7b98e",
           "check": "python3 scripts/valley_cost.py verify RIVERS WP18 mac-metal",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP18-review.md"
         },
         {
           "id": "WP18.3",
@@ -818,8 +818,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP18/example.txt at 581291176; examples/water/examples/surveyed_river.rs and docs/sdk/water.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP18-review.md"
         },
         {
           "id": "WP18.4",
@@ -828,8 +828,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/RIVERS/WP18/surveyed-flow.txt at 581291176",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/RIVERS/WP18-review.md"
         }
       ],
       "failed_reviews": 0,
