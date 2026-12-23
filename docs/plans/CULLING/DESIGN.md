@@ -409,9 +409,8 @@ On the branch, once each:
 - **Pins.** The [reference guard](../BASELINE-GUARD/DESIGN.md#the-reference-guard) in `./dev check` refuses a
   moved reference until the registry records it. A commit changes, in `.config/exact-baselines.json`, the
   `pin` and the `refresh` of each baseline whose reference moved, and nothing else.
-  `python3 scripts/exact_baselines.py guard` prints each pin from the committed files. The refresh names the
-  anchor `ruling-on-culling-m3`, the module `CULLING` and the work package `WP3`. Only the guard reads those two
-  fields, so this commit changes nothing that was drawn or compared.
+  `python3 scripts/exact_baselines.py guard` prints each pin from the committed files. The refresh says why
+  in one line. Only the guard reads those two fields, so this commit changes nothing that was drawn or compared.
 
 Then the builder runs `merge`, by itself. It rebases, runs `./dev check` with the reference guard, and pushes.
 The script's run on the merged tip is the proof of record, and WP3.10's check passes from the main-branch
