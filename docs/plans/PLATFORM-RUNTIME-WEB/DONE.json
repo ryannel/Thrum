@@ -150,7 +150,7 @@
     {
       "id": "WP5",
       "name": "A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run",
-      "status": "not_started",
+      "status": "ready_for_review",
       "depends_on": [],
       "quality_bar": "The web players of Unity and PlayCanvas and the product pages of a high-end game: a picture at once, honest progress, one clear choice, and never a blank rectangle.",
       "items": [
