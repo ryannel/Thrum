@@ -1,4 +1,8 @@
 use super::{ArenaError, ArenaLimits, INDEX_BYTES, MeshArena, MeshId, MeshVertex, VERTEX_BYTES};
+use crate::synthetic::mesh_route::admit_meshes;
+use crate::synthetic::mesh_rows::{LiveRows, MeshRows};
+use crate::synthetic::{SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene};
+use std::sync::Arc;
 
 impl MeshId {
     pub(in crate::synthetic) const fn for_test(row: u32) -> Self {
@@ -182,9 +186,9 @@ fn bounds_come_from_the_referenced_vertices() {
 }
 
 #[test]
-fn growth_keeps_every_row_and_its_offsets() {
+fn growth_keeps_every_row_and_live_reservation_follows_the_scene() {
     let Some(crate::test_device::Opened { device, queue, .. }) = crate::test_device::open(
-        "growth_keeps_every_row_and_its_offsets",
+        "growth_keeps_every_row_and_live_reservation_follows_the_scene",
         None,
         crate::capabilities::DeviceProfile::Portable,
         &crate::synthetic::tests::support::NO_FEATURES,
@@ -223,6 +227,57 @@ fn growth_keeps_every_row_and_its_offsets() {
             bytes: 0
         }
     );
+
+    check_live_reservation(&device, &queue);
+    // The default profile asks for the adapter's own limits, which only a device shows.
+    let Some(native) = crate::test_device::open(
+        "live reservation on the default profile",
+        None,
+        crate::capabilities::DeviceProfile::Native,
+        &crate::capabilities::DeviceRestriction::default(),
+    ) else {
+        return;
+    };
+    check_live_reservation(&native.device, &native.queue);
+}
+
+/// Admit and upload a scene of live rows as preparation does, then compare its
+/// report with the buffers created.
+fn check_live_reservation(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let binding = device.limits().max_storage_buffer_binding_size;
+    for declared in [None, Some(48 << 10)] {
+        let (vertices, indices) = fan(200, 1.0);
+        let meshes = vec![SyntheticMesh { vertices, indices }];
+        let updates = MeshRows::new(meshes.clone());
+        let updates = match declared {
+            Some(bytes) => updates.with_binding_limit(bytes),
+            None => updates,
+        };
+        let mut scene = SyntheticScene::grid(1).expect("scene");
+        scene.meshes = Some(Arc::new(SyntheticMeshes {
+            meshes,
+            slots: vec![SyntheticMeshChoice::Mesh(0); scene.instances.len()],
+            updates: Some(updates.clone()),
+        }));
+        let (mut arena, _) =
+            admit_meshes(&scene, ArenaLimits::for_binding(binding)).expect("admitted scene");
+        assert!(arena.upload(device, queue).reallocated);
+        LiveRows::new(updates.clone(), &mut arena).observe(&arena, std::time::Duration::ZERO);
+        let gpu = arena.buffers().expect("uploaded");
+        let created = [gpu.vertices.size(), gpu.indices.size()];
+        let reserved = updates.report().reserved_bytes;
+        eprintln!(
+            "binding limit {binding}, declared {declared:?}: created {created:?}, reported {reserved}"
+        );
+        assert_eq!(reserved, created.iter().sum::<u64>());
+        assert!(
+            reserved < 64 << 20,
+            "a small scene reserved {reserved} bytes"
+        );
+        if let Some(declared) = declared {
+            assert_eq!(created, [declared; 2]);
+        }
+    }
 }
 
 #[test]

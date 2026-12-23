@@ -1,5 +1,4 @@
 use super::*;
-use crate::capabilities::DeviceProfile;
 use crate::synthetic::{
     SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticVertex,
     mesh_rows::{MeshRowGeometry, MeshRowStatus, MeshRows},
@@ -28,13 +27,8 @@ async fn row_host(
     queue: &wgpu::Queue,
     extent: [u32; 2],
     mesh: SyntheticMesh,
-    declared: Option<u64>,
 ) -> (Host, MeshRows) {
     let updates = MeshRows::new(vec![mesh.clone()]);
-    let updates = match declared {
-        Some(bytes) => updates.with_binding_limit(bytes),
-        None => updates,
-    };
     let mut scene = SyntheticScene::grid(1).expect("scene");
     scene.sun_shadows = true;
     scene.camera_culling = CullMode::Occlusion;
@@ -72,56 +66,13 @@ async fn row_host(
 }
 
 #[test]
-fn live_reservation_follows_content_and_a_detached_extent_keeps_ready_rows() {
-    // Adapter limits are what the default profile asks for, so only a device shows them.
-    check_reservation(DeviceProfile::Native, None);
-    check_reservation(DeviceProfile::Portable, None);
-    check_reservation(DeviceProfile::Portable, Some(48 << 10));
-    detached_extent_keeps_ready_rows();
-}
-
-/// The reported reservation is the size of the buffers created, and follows the
-/// content or the declaration, never this profile's binding limit.
-fn check_reservation(profile: DeviceProfile, declared: Option<u64>) {
-    let Some(crate::test_device::Opened {
-        queue,
-        capabilities,
-        ..
-    }) = crate::test_device::open(
-        "live reservation",
-        Some(wgpu::Backend::Metal),
-        profile,
-        &crate::capabilities::DeviceRestriction::default(),
-    )
-    else {
-        return;
-    };
-    pollster::block_on(async {
-        let (mut live, rows) =
-            row_host(&capabilities, &queue, [64, 64], triangle(0.2), declared).await;
-        live.capture_pixels().expect("frame");
-        let created = live
-            .prepared
-            .three_d()
-            .and_then(crate::synthetic::PreparedSynthetic::mesh_buffer_bytes)
-            .expect("live arena");
-        let reserved = rows.report().reserved_bytes;
-        eprintln!("{profile:?}, declared {declared:?}: created {created:?}, reported {reserved}");
-        assert_eq!(reserved, created.iter().sum::<u64>());
-        assert!(reserved < 64 << 20, "{profile:?} reserved {reserved} bytes");
-        if let Some(declared) = declared {
-            assert_eq!(created, [declared; 2]);
-        }
-    });
-}
-
-fn detached_extent_keeps_ready_rows() {
+fn detached_extent_keeps_ready_rows_and_commits_after_candidate_preparation() {
     let Some(crate::test_device::Opened {
         gpu, device, queue, ..
     }) = crate::test_device::open(
         "extent row inheritance",
         Some(wgpu::Backend::Metal),
-        DeviceProfile::Portable,
+        crate::capabilities::DeviceProfile::Portable,
         &crate::capabilities::DeviceRestriction::default(),
     )
     else {
@@ -130,7 +81,7 @@ fn detached_extent_keeps_ready_rows() {
     let caps = DeviceCapabilities::capture(&gpu.adapter, &device, 1);
     pollster::block_on(async {
         for committed in [false, true] {
-            let (mut live, rows) = row_host(&caps, &queue, [64, 64], triangle(0.2), None).await;
+            let (mut live, rows) = row_host(&caps, &queue, [64, 64], triangle(0.2)).await;
             let old = live.capture_pixels().expect("old");
             // Prepare against the old geometry, then keep the active host usable.
             let mut candidate = live
@@ -163,7 +114,7 @@ fn detached_extent_keeps_ready_rows() {
             }
             let submitted = rows.report().submitted_bytes;
             assert!(live.publish_visual(&mut candidate).expect("publish extent"));
-            let (mut fresh, _) = row_host(&caps, &queue, [96, 48], triangle(0.8), None).await;
+            let (mut fresh, _) = row_host(&caps, &queue, [96, 48], triangle(0.8)).await;
             let expected = fresh.capture_pixels().expect("fresh extent");
             assert_eq!(live.capture_pixels().expect("inherited extent"), expected);
             assert_eq!(live.capture_pixels().expect("following extent"), expected);
