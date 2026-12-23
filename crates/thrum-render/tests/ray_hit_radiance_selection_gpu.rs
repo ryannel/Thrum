@@ -239,7 +239,7 @@ fn hit_radiance_selection_fallback_and_device_replacement() {
         SunShadowMethod::Maps,
         "Maps scene keeps Maps shadows when asking only for radiance at a hit"
     );
-    assert!(!sample.shadow_selection.lamps);
+    assert_eq!(sample.shadow_selection.lamps, None);
 
     // 3. Three unmet cases: MissingRayQuery, UnsupportedRecipe, UnsupportedContribution.
     // 3a. Device without ray-query

@@ -1,11 +1,13 @@
 //! Compiles and binds the prepared scene and capture graph.
 
+use super::lamp_shadows;
 use super::{
     AUX_BYTES, CaptureSource, DEPTH_FORMAT, DIRECTIONAL_BYTES, ExposureResolve,
     ForwardObservationMode, MOTION_FORMAT, PreToneInput, PreparedSynthetic, RenderError,
     SCENE_FORMAT, SceneFamily, SceneGraphs, TargetResources, VIEW_BYTES, air_shadow, exposure,
     history_gpu, shadow,
 };
+use crate::capabilities::LampShadowMethod;
 use crate::graph::PassBody;
 use crate::graph::{
     Access, AccessKind, CompiledGraph, FrameGraph, GraphError, PassKind, PassScope, PipelineKey,
@@ -511,16 +513,36 @@ impl super::SyntheticTargetInputs {
         let secondary_shared = self.secondary_inputs(&accesses, &route);
         if let Some(structure) = ray_structure.as_ref().filter(|_| self.uses_shadow_rays) {
             accesses.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
-            if self.lamp_maps {
-                super::raytrace::append_lamp_maps(
-                    &mut graph,
-                    &mut prepared_keys,
-                    self.key,
-                    structure,
-                    &mut accesses,
-                )?;
-            }
         }
+        let lamp_reads = match self.lamp_maps {
+            None => None,
+            Some(LampShadowMethod::Traced) => Some(lamp_shadows::Reads::Structure(
+                ray_structure
+                    .as_ref()
+                    .ok_or(RenderError::GraphPassMismatch)?,
+            )),
+            Some(LampShadowMethod::Drawn) => {
+                Some(lamp_shadows::Reads::Casters(lamp_shadows::DrawnReads {
+                    casters: self.lamp_caster_reads(
+                        &instance,
+                        &mesh,
+                        &mut graph,
+                        &contribution_reads,
+                    )?,
+                    after: &effect_resources.simulate_draws,
+                }))
+            }
+        };
+        let lamp_faces = match lamp_reads {
+            Some(reads) => lamp_shadows::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                reads,
+                &mut accesses,
+            )?,
+            None => None,
+        };
         let [depth, scene, motion, reactive] = self.forward_attachments(
             &mut graph,
             &mut accesses,
@@ -1140,6 +1162,7 @@ impl super::SyntheticTargetInputs {
                 bloom,
                 output,
                 shadow,
+                lamp_faces,
                 air_shadow,
                 prepass_depth: camera.prepass_depth,
             },
@@ -1450,6 +1473,38 @@ impl super::SyntheticTargetInputs {
             accesses.push(Access::new(texture, 0..1, AccessKind::SampledRead));
         }
         Ok(())
+    }
+
+    /// What draws the casters round the lamps reads: their rows, their meshes and the time they
+    /// are shown at.
+    fn lamp_caster_reads(
+        &self,
+        instance: &ResourceId,
+        mesh: &[Access],
+        graph: &mut FrameGraph,
+        contributed: &[Access],
+    ) -> Result<Vec<Access>, RenderError> {
+        let serials = graph.resource(
+            ResourceDescriptor::Buffer {
+                bytes: history_gpu::SERIAL_BYTES,
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+            ResourceScope::Imported { initialized: true },
+        )?;
+        let mut reads = vec![
+            Access::new(
+                instance.clone(),
+                0..self.instance_bytes,
+                AccessKind::StorageRead,
+            ),
+            Access::new(
+                serials,
+                0..history_gpu::SERIAL_BYTES,
+                AccessKind::UniformRead,
+            ),
+        ];
+        reads.extend(mesh.iter().chain(contributed).cloned());
+        Ok(reads)
     }
 
     fn append_shadow_passes(
@@ -2003,6 +2058,9 @@ impl super::SyntheticTargetInputs {
                 B::new(id, PassKind::Compute, |frame, pass| frame.camera_eye(pass))
             }
             PassKey::LampMaps => B::new(id, PassKind::Compute, |frame, pass| frame.lamp_maps(pass)),
+            PassKey::LampCasters => {
+                B::new(id, PassKind::Render, |frame, pass| frame.lamp_casters(pass))
+            }
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

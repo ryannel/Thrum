@@ -209,6 +209,8 @@ pub(crate) enum PipelineRole {
     CameraEye,
     /// The maps of what stands round each lamp.
     LampMaps,
+    /// What stands round the lamps, drawn where no ray is traced.
+    LampCasters,
     /// Kept colour and depth copy for screen-space reflections.
     ScreenReflectionCopy,
     /// Raster positions used by the ambient trace.
@@ -276,6 +278,7 @@ impl PipelineRole {
             Self::CameraBloom(stage) => 0x424c + stage,
             Self::CameraEye => 0x4559,
             Self::LampMaps => 0x4c4d,
+            Self::LampCasters => 0x4c43,
             Self::ScreenReflectionCopy => 0x5352,
             Self::AmbientReceiver => 0x4152,
             Self::RayReflectionView => 0x5256,
@@ -395,6 +398,8 @@ pub(crate) enum PassKey {
     CameraEye,
     /// The maps of what stands round each lamp.
     LampMaps,
+    /// What stands round the lamps, drawn where no ray is traced.
+    LampCasters,
     /// Kept colour and depth copy for screen-space reflections.
     ScreenReflectionCopy,
     /// The scene contribution's upload stage.
@@ -548,6 +553,7 @@ impl PassKey {
             Self::CameraBloom(stage) => stage.name(),
             Self::CameraEye => "camera eye",
             Self::LampMaps => "lamp maps",
+            Self::LampCasters => "lamp casters",
             Self::ScreenReflectionCopy => crate::synthetic::screen_reflection::COPY_PASS,
             Self::AmbientReceiver => "ambient receiver raster",
             Self::ContributionUpload => "contribution upload",
@@ -650,6 +656,7 @@ impl PassKey {
             | Self::CameraBloom(_)
             | Self::CameraEye
             | Self::LampMaps
+            | Self::LampCasters
             | Self::ScreenReflectionCopy
             | Self::AmbientReceiver
             | Self::CombinedVisibility
@@ -704,6 +711,7 @@ impl PassKey {
             Self::CameraBloom(stage) => PipelineRole::CameraBloom(stage.slot()),
             Self::CameraEye => PipelineRole::CameraEye,
             Self::LampMaps => PipelineRole::LampMaps,
+            Self::LampCasters => PipelineRole::LampCasters,
             Self::ScreenReflectionCopy => PipelineRole::ScreenReflectionCopy,
             Self::AmbientReceiver => PipelineRole::AmbientReceiver,
             Self::RayReflectionView => PipelineRole::RayReflectionView,

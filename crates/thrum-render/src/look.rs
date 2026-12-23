@@ -29,8 +29,8 @@ use crate::{
         AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
         CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
         GlobalIlluminationFallback, GlobalIlluminationMethod, GlobalIlluminationRequest,
-        GlobalIlluminationSelection, HardwareFeature, HardwareRequest, RayStructureSelection,
-        Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
+        GlobalIlluminationSelection, HardwareFeature, HardwareRequest, LampShadowMethod,
+        RayStructureSelection, Recipe, ReflectionsRequest, ReflectionsSelection, ShadowSelection,
     },
     error::RenderError,
     synthetic::{Reconstruction, SdrToneMap, SyntheticScene, SyntheticView},
@@ -399,7 +399,11 @@ impl ResolvedLook {
                 } else {
                     OFF
                 },
-                chosen: if lamps.lamps { "traced with rays" } else { OFF },
+                chosen: match lamps.lamps {
+                    Some(LampShadowMethod::Traced) => "traced with rays",
+                    Some(LampShadowMethod::Drawn) => "drawn round each lamp",
+                    None => OFF,
+                },
                 why: if look.lamp_shadows && !lamps.requested_lamps {
                     Some("the scene holds no lamp")
                 } else {
@@ -470,8 +474,10 @@ impl fmt::Display for ResolvedLook {
         } else {
             ", bloom off"
         })?;
-        if self.shadows.lamps {
-            f.write_str(", lamp shadows traced")?;
+        match self.shadows.lamps {
+            Some(LampShadowMethod::Traced) => f.write_str(", lamp shadows traced")?,
+            Some(LampShadowMethod::Drawn) => f.write_str(", lamp shadows drawn")?,
+            None => {}
         }
         match self.recipe {
             Some(recipe) => write!(f, "; {recipe:?} recipe"),

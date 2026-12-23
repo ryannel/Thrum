@@ -788,6 +788,11 @@ impl SceneContribution for SceneContributions {
             entry.draw_main_shadow(cascade, pass);
         }
     }
+    fn draw_lamp_shadow(&self, face: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        for entry in &self.entries {
+            entry.draw_lamp_shadow(face, pass);
+        }
+    }
     fn main_shadow_drew(&self) -> bool {
         self.entries.iter().any(|entry| entry.main_shadow_drew())
     }

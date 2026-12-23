@@ -680,6 +680,22 @@ impl SecondaryShadowCascade {
         }
     }
 
+    /// One face of the cube round a lamp that reaches `reach` metres.
+    pub(crate) fn for_lamp(matrix: glam::Mat4, reach: f32) -> Self {
+        let mut face = Self::for_layer(
+            matrix,
+            SunLayerKey::Cascade {
+                slot: None,
+                cascade: 0,
+                sample: 0,
+            },
+        );
+        // The projection has no far plane, and a lamp lights nothing past its reach.
+        let ahead = matrix.row(3);
+        face.planes[4] = glam::Vec4::new(-ahead.x, -ahead.y, -ahead.z, reach - ahead.w);
+        face
+    }
+
     /// World width of the cascade's narrower lateral clip axis. Meaningful for the orthographic
     /// fitted Sun layers, where a caster's size against this width sets its texel footprint.
     #[must_use]
@@ -1166,6 +1182,13 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     fn draw_main_shadow(&self, _cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_shadow(pass);
     }
+
+    /// Append the casters one face of the cube round a lamp may see, with its view bound at
+    /// group 0. Draw with the pipelines of [`Self::draw_main_shadow`]: the view is a
+    /// perspective, and `face` bounds what it sees. Only a device that traces no rays asks,
+    /// for some forty faces a picture, and a contribution that leaves this empty lets the
+    /// lamps shine through what it draws there.
+    fn draw_lamp_shadow(&self, _face: SecondaryShadowCascade, _pass: &mut wgpu::RenderPass<'_>) {}
 
     /// Whether the last [`Self::draw_main_shadow`] call encoded any draw. A Sun layer
     /// that received no draw is timed as cleared: tile-based GPUs write no valid

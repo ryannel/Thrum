@@ -2,7 +2,9 @@
 use std::borrow::Cow;
 
 use crate::{
-    capabilities::SunShadowMethod, runtime::PipelineInput, synthetic::scene_source::SunShadows,
+    capabilities::{LampShadowMethod, SunShadowMethod},
+    runtime::PipelineInput,
+    synthetic::scene_source::SunShadows,
 };
 
 pub(crate) const CLUSTER_PROBE_WORKGROUP: u32 = 64;
@@ -329,6 +331,16 @@ macro_rules! wgsl {
             $crate::shaders::wgsl!(@file "synthetic/shadow.wgsl"),
         )
     };
+    ("synthetic/lamp_shadows/casters.wgsl") => {
+        concat!(
+            $crate::shaders::wgsl!(@file "records/shadow_view.wgsl"),
+            $crate::shaders::wgsl!(@file "records/instance.wgsl"),
+            $crate::shaders::wgsl!(@file "records/serials.wgsl"),
+            $crate::shaders::wgsl!(@file "records/presented_instance.wgsl"),
+            $crate::shaders::wgsl!(@file "records/mesh_vertex.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/lamp_shadows/casters.wgsl"),
+        )
+    };
     ("synthetic/stars.wgsl") => {
         concat!(
             $crate::shaders::wgsl!(@lighting_constants),
@@ -535,7 +547,7 @@ pub(crate) struct SceneVariant {
     pub(crate) shadows: SunShadows,
     pub(crate) mapped_sun: crate::synthetic::scene_source::MappedSunFilter,
     pub(crate) sun: SunShadowMethod,
-    pub(crate) traced_lamps: bool,
+    pub(crate) lamps: Option<LampShadowMethod>,
     pub(crate) soft_sun: bool,
     pub(crate) occlusion: Option<crate::capabilities::AmbientOcclusionMethod>,
     /// LIGHTING's screen-space bounce, read by the light step.
@@ -623,9 +635,21 @@ shader_catalog! {
     LampMaps => format!(
         "{}\n{}\n{}\n{}",
         crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
-        wgsl!("synthetic/raytrace/lamp_body.wgsl"),
-        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
-        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
+        wgsl!("synthetic/lamp_shadows/body.wgsl"),
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/trace.wgsl"),
+    );
+    LampCasters => format!(
+        "const LAMP_CASTER_BITS: u32 = {bits}u;\nconst LAMP_CASTER_SLOT: u32 = {slot}u;\n{}\n{}\n{}",
+        wgsl!("synthetic/lamp_shadows/body.wgsl"),
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/casters.wgsl"),
+        bits = crate::synthetic::LAMP_CASTER_BITS,
+        slot = (1_u32 << crate::synthetic::LAMP_CASTER_BITS) - 1,
+    );
+    LampFold => concat!(
+        wgsl!("synthetic/lamp_shadows/map.wgsl"),
+        wgsl!("synthetic/lamp_shadows/fold.wgsl"),
     );
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
@@ -1041,7 +1065,7 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     shadows,
                     mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
                     sun: SunShadowMethod::Maps,
-                    traced_lamps: false,
+                    lamps: None,
                     soft_sun: false,
                     occlusion: None,
                     bounce: false,
@@ -1054,10 +1078,14 @@ pub fn composed_sources() -> Vec<(&'static str, Cow<'static, str>)> {
                     if sun == SunShadowMethod::Traced && shadows == SunShadows::Disabled {
                         continue;
                     }
-                    for traced_lamps in [false, true] {
+                    for lamps in [
+                        None,
+                        Some(LampShadowMethod::Traced),
+                        Some(LampShadowMethod::Drawn),
+                    ] {
                         let variant = SceneVariant {
                             sun,
-                            traced_lamps,
+                            lamps,
                             ..variant
                         };
                         for occlusion in [
@@ -1131,7 +1159,7 @@ pub(crate) fn light_variants() -> [SceneVariant; 5] {
         shadows: SunShadows::Enabled,
         mapped_sun: crate::synthetic::scene_source::MappedSunFilter::WideGather,
         sun: SunShadowMethod::Maps,
-        traced_lamps: false,
+        lamps: None,
         soft_sun: false,
         occlusion: None,
         bounce: false,

@@ -56,6 +56,15 @@ pub enum SunShadowMethod {
     Traced,
 }
 
+/// The method that finds what stands between a scene's lamps and its surfaces.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LampShadowMethod {
+    /// Rays from the lamp through the scene's ray structure.
+    Traced,
+    /// What stands round the lamp, drawn on the faces of a cube.
+    Drawn,
+}
+
 /// Preferred or resolved source of a scene's ambient occlusion.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AmbientOcclusionMethod {
@@ -472,8 +481,8 @@ pub struct ShadowSelection {
     pub sun: SunShadowMethod,
     /// Requested lamp shadows.
     pub requested_lamps: bool,
-    /// Whether the scene traces lamp shadows.
-    pub lamps: bool,
+    /// Resolved method for the lamps, or `None` where they shine through everything.
+    pub lamps: Option<LampShadowMethod>,
     /// Shared refusal reason for any requested traced methods.
     pub fallback: Option<RayStructureSelection>,
 }
@@ -489,7 +498,11 @@ impl ShadowSelection {
             requested_sun: sun,
             sun: if admitted { sun } else { SunShadowMethod::Maps },
             requested_lamps: lamps,
-            lamps: admitted && lamps,
+            lamps: lamps.then_some(if admitted {
+                LampShadowMethod::Traced
+            } else {
+                LampShadowMethod::Drawn
+            }),
             fallback: (!admitted && (sun == SunShadowMethod::Traced || lamps)).then_some(admission),
         }
     }

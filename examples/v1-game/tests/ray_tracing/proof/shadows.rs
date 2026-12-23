@@ -388,7 +388,10 @@ pub(crate) fn measure_shadows() {
             let sample = frame(&mut host, now, &surface);
             assert_eq!(sample.tick, route.origin_tick + tick);
             assert_eq!(sample.shadow_selection.sun, method);
-            assert_eq!(sample.shadow_selection.lamps, lamps);
+            assert_eq!(
+                sample.shadow_selection.lamps,
+                lamps.then_some(thrum_render::synthetic::LampShadowMethod::Traced)
+            );
             if profile_ambient {
                 assert_eq!(sample.ambient_occlusion.radius, Some(3.0));
             }

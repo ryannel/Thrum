@@ -1,15 +1,17 @@
-//! Lamp shadows: a small map round each lamp of how far its light gets, traced before the forward
+//! Lamp shadows: a small map round each lamp of how far its light gets, made before the forward
 //! pass, which reads it.
 //!
 //! A ray from each pixel to each lamp costs as much as the rest of the picture several times over,
 //! because a fragment shader that asks a ray query runs slowly whether or not it asks. A map costs
-//! the same rays at any picture size, and its edges are soft.
+//! the same rays at any picture size, and its edges are soft. A device that traces no rays draws
+//! what stands round the lamp instead and folds it into the same map ([`drawn`]).
 
 use bytemuck::Zeroable;
 use glam::Vec3;
 
-use super::super::{RenderError, SyntheticPointLight};
+use super::{RenderError, SyntheticPointLight};
 use crate::binding;
+use crate::capabilities::LampShadowMethod;
 use crate::contribution::{QualityInvalidation, QualityKnob, QualitySettings};
 use crate::graph::{
     Access, AccessKind, CompiledPass, FrameGraph, PassBody, PassScope, PipelineKey,
@@ -20,12 +22,18 @@ use crate::pass_key::{PassKey, PipelineRole};
 use crate::records::{LampMapRefresh, LampMaps};
 use crate::runtime::{DeviceSite, PipelineInput};
 
+mod drawn;
+pub(crate) use drawn::CASTER_BITS;
+pub(super) use drawn::{Caster, DrawnReads};
+
 /// The most lamps with a map. The rest shine through what is in their way.
-pub(in crate::synthetic) const MAPS: usize = 32;
+pub(super) const MAPS: usize = 32;
 /// Texels along a map's side, its gutter included.
 const SIDE: u32 = 256;
 /// The shader's workgroup side.
 const GROUP: u32 = 8;
+/// Names the images and buffers the maps keep between pictures.
+const FACES_OWNER: u64 = 0x4c4d_0002;
 /// How far a lamp may move between two pictures and still be the lamp its map was traced from.
 const SAME_LAMP: f32 = 1.0;
 
@@ -129,32 +137,32 @@ impl Plan {
     }
 }
 
-/// The maps, the pass that traces them and what the forward pass reads.
-pub(in crate::synthetic) struct LampShadows {
-    pub(in crate::synthetic) settings: QualitySettings,
+/// The maps, the passes that fill them and what the forward pass reads.
+pub(super) struct LampShadows {
+    pub(super) settings: QualitySettings,
     plan: Plan,
-    count: u32,
+    /// The maps to fill for this picture.
+    due: LampMapRefresh,
     lamps: wgpu::Buffer,
     refresh: wgpu::Buffer,
+    source: Source,
+}
+
+/// What fills the maps.
+enum Source {
+    Traced(Traced),
+    Drawn(Box<drawn::Drawn>),
+}
+
+struct Traced {
     distances: wgpu::TextureView,
     sampler: wgpu::Sampler,
     layout: PipelineInput<wgpu::BindGroupLayout>,
     trace: crate::runtime::ComputePipeline,
 }
 
-impl LampShadows {
-    pub(in crate::synthetic) const KNOB: &str = "lamp maps";
-
-    pub(in crate::synthetic) fn new(device: &DeviceSite) -> Self {
-        let settings = QualitySettings::new(vec![QualityKnob {
-            name: Self::KNOB.into(),
-            effect: "Lamp shadow maps traced again for each picture",
-            value: 8,
-            range: 1..=u32::try_from(MAPS).expect("a small count"),
-            invalidation: QualityInvalidation::None,
-            governor_steps: None,
-        }])
-        .expect("valid lamp shadow control");
+impl Traced {
+    fn new(device: &DeviceSite) -> Self {
         let stage = wgpu::ShaderStages::COMPUTE;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("lamp maps"),
@@ -183,14 +191,6 @@ impl LampShadows {
             compilation_options: wgpu::PipelineCompilationOptions::default(),
             cache: None,
         });
-        let uniform = |label, size| {
-            device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some(label),
-                size,
-                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            })
-        };
         let distances = device
             .create_texture(&wgpu::TextureDescriptor {
                 label: Some("lamp maps"),
@@ -211,11 +211,6 @@ impl LampShadows {
                 ..Default::default()
             });
         Self {
-            settings,
-            plan: Plan::default(),
-            count: 0,
-            lamps: uniform("lamp map places", size_of::<LampMaps>() as u64),
-            refresh: uniform("lamp map refresh", size_of::<LampMapRefresh>() as u64),
             distances,
             sampler: device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("lamp maps"),
@@ -225,33 +220,92 @@ impl LampShadows {
             trace,
         }
     }
+}
+
+impl LampShadows {
+    pub(super) const KNOB: &str = "lamp maps";
+
+    /// `instances` is the layout of the group that holds the casters' rows and meshes.
+    pub(super) fn new(
+        device: &DeviceSite,
+        queue: &wgpu::Queue,
+        method: LampShadowMethod,
+        instances: &wgpu::BindGroupLayout,
+    ) -> Self {
+        let settings = QualitySettings::new(vec![QualityKnob {
+            name: Self::KNOB.into(),
+            effect: "Lamp shadow maps made again for each picture",
+            value: 8,
+            range: 1..=u32::try_from(MAPS).expect("a small count"),
+            invalidation: QualityInvalidation::None,
+            governor_steps: None,
+        }])
+        .expect("valid lamp shadow control");
+        let uniform = |label, size| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let refresh = uniform("lamp map refresh", size_of::<LampMapRefresh>() as u64);
+        let source = match method {
+            LampShadowMethod::Traced => Source::Traced(Traced::new(device)),
+            LampShadowMethod::Drawn => Source::Drawn(Box::new(drawn::Drawn::new(
+                device, queue, &refresh, instances,
+            ))),
+        };
+        Self {
+            settings,
+            plan: Plan::default(),
+            due: LampMapRefresh::zeroed(),
+            lamps: uniform("lamp map places", size_of::<LampMaps>() as u64),
+            refresh,
+            source,
+        }
+    }
 
     /// Choose this picture's maps.
-    pub(in crate::synthetic) fn update(
+    pub(super) fn update(
         &mut self,
         queue: &wgpu::Queue,
         lights: &[SyntheticPointLight],
         eye: Vec3,
     ) {
         let most = self.settings.knobs()[0].value as usize;
-        let (maps, refresh) = self.plan.update(lights, eye, most);
-        self.count = refresh.count[0];
+        let maps;
+        (maps, self.due) = self.plan.update(lights, eye, most);
         queue.write_buffer(&self.lamps, 0, bytemuck::bytes_of(&maps));
-        queue.write_buffer(&self.refresh, 0, bytemuck::bytes_of(&refresh));
+        // Drawing decides later which of the maps would come out as they are.
+        if matches!(self.source, Source::Traced(_)) {
+            queue.write_buffer(&self.refresh, 0, bytemuck::bytes_of(&self.due));
+        }
     }
 
-    pub(in crate::synthetic) fn commit(&mut self) -> QualityInvalidation {
+    pub(super) fn commit(&mut self) -> QualityInvalidation {
         self.settings.commit()
     }
 
+    fn drawn(&self) -> Option<&drawn::Drawn> {
+        match &self.source {
+            Source::Traced(_) => None,
+            Source::Drawn(drawn) => Some(drawn),
+        }
+    }
+
+    /// What the trace reads, or `None` where the maps are drawn.
     pub(super) fn bind_structure(
         &self,
         device: &wgpu::Device,
         tlas: &wgpu::Tlas,
-    ) -> wgpu::BindGroup {
-        device.create_bind_group(&wgpu::BindGroupDescriptor {
+    ) -> Option<wgpu::BindGroup> {
+        let Source::Traced(traced) = &self.source else {
+            return None;
+        };
+        Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("lamp maps"),
-            layout: &self.layout,
+            layout: &traced.layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
@@ -263,56 +317,92 @@ impl LampShadows {
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
-                    resource: wgpu::BindingResource::TextureView(&self.distances),
+                    resource: wgpu::BindingResource::TextureView(&traced.distances),
                 },
             ],
-        })
+        }))
     }
 
-    pub(in crate::synthetic) fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 3] {
+    pub(super) fn layout_entries(method: LampShadowMethod) -> Vec<wgpu::BindGroupLayoutEntry> {
         let stage = wgpu::ShaderStages::FRAGMENT;
-        [
-            binding::uniform(slots::LAMP_MAPS, stage, size_of::<LampMaps>() as u64),
-            binding::texture(
-                slots::LAMP_MAP_DISTANCES,
-                stage,
-                wgpu::TextureSampleType::Float { filterable: false },
-                wgpu::TextureViewDimension::D2Array,
-            ),
-            binding::sampler(
-                slots::LAMP_MAP_SAMPLER,
-                stage,
-                wgpu::SamplerBindingType::NonFiltering,
-            ),
-        ]
+        let mut entries = vec![binding::uniform(
+            slots::LAMP_MAPS,
+            stage,
+            size_of::<LampMaps>() as u64,
+        )];
+        match method {
+            LampShadowMethod::Traced => entries.extend([
+                binding::texture(
+                    slots::LAMP_MAP_DISTANCES,
+                    stage,
+                    wgpu::TextureSampleType::Float { filterable: false },
+                    wgpu::TextureViewDimension::D2Array,
+                ),
+                binding::sampler(
+                    slots::LAMP_MAP_SAMPLER,
+                    stage,
+                    wgpu::SamplerBindingType::NonFiltering,
+                ),
+            ]),
+            LampShadowMethod::Drawn => {
+                entries.push(binding::storage(slots::LAMP_MAP_DISTANCES, stage, true, 4));
+            }
+        }
+        entries
     }
 
-    pub(in crate::synthetic) fn bindings(&self) -> [wgpu::BindGroupEntry<'_>; 3] {
-        [
-            wgpu::BindGroupEntry {
-                binding: slots::LAMP_MAPS,
-                resource: self.lamps.as_entire_binding(),
-            },
-            wgpu::BindGroupEntry {
+    pub(super) fn bindings(&self) -> Vec<wgpu::BindGroupEntry<'_>> {
+        let mut entries = vec![wgpu::BindGroupEntry {
+            binding: slots::LAMP_MAPS,
+            resource: self.lamps.as_entire_binding(),
+        }];
+        match &self.source {
+            Source::Traced(traced) => entries.extend([
+                wgpu::BindGroupEntry {
+                    binding: slots::LAMP_MAP_DISTANCES,
+                    resource: wgpu::BindingResource::TextureView(&traced.distances),
+                },
+                wgpu::BindGroupEntry {
+                    binding: slots::LAMP_MAP_SAMPLER,
+                    resource: wgpu::BindingResource::Sampler(&traced.sampler),
+                },
+            ]),
+            Source::Drawn(drawn) => entries.push(wgpu::BindGroupEntry {
                 binding: slots::LAMP_MAP_DISTANCES,
-                resource: wgpu::BindingResource::TextureView(&self.distances),
-            },
-            wgpu::BindGroupEntry {
-                binding: slots::LAMP_MAP_SAMPLER,
-                resource: wgpu::BindingResource::Sampler(&self.sampler),
-            },
-        ]
+                resource: drawn.distances.as_entire_binding(),
+            }),
+        }
+        entries
     }
 }
 
-/// Declare the pass that traces the maps, between the structure's build and the forward pass.
-pub(in crate::synthetic) fn append_graph(
+/// What the passes that fill the maps read.
+pub(super) enum Reads<'a> {
+    Structure(&'a ResourceId),
+    Casters(DrawnReads<'a>),
+}
+
+/// Declare the passes that fill the maps before the forward pass reads them. A device that draws
+/// them answers with the image of the faces, which its recorder names.
+pub(super) fn append_graph(
     graph: &mut FrameGraph,
     prepared_keys: &mut std::collections::BTreeSet<PipelineKey>,
     base_key: PipelineKey,
-    structure: &ResourceId,
+    reads: Reads<'_>,
     forward: &mut Vec<Access>,
-) -> Result<(), RenderError> {
+) -> Result<Option<ResourceId>, RenderError> {
+    let structure = match reads {
+        Reads::Structure(structure) => structure,
+        Reads::Casters(casters) => {
+            let (faces, maps) = drawn::append_graph(graph, prepared_keys, base_key, casters)?;
+            forward.push(Access::new(
+                maps,
+                0..drawn::DISTANCE_BYTES,
+                AccessKind::StorageRead,
+            ));
+            return Ok(Some(faces));
+        }
+    };
     let key = PipelineRole::LampMaps.key(base_key);
     prepared_keys.insert(key);
     let maps = graph.resource(
@@ -345,28 +435,34 @@ pub(in crate::synthetic) fn append_graph(
         },
     );
     forward.push(Access::new(maps, 0..1, AccessKind::SampledRead));
-    Ok(())
+    Ok(None)
 }
 
-impl super::super::SceneContext<'_> {
-    pub(in crate::synthetic) fn lamp_maps(
-        &mut self,
-        pass: &CompiledPass,
-    ) -> Result<(), RenderError> {
+impl super::SceneContext<'_> {
+    pub(super) fn lamp_maps(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
         let lamps = self
             .prepared
             .lamp_shadows
             .as_ref()
             .ok_or(RenderError::GraphPassMismatch)?;
-        let group = self.prepared.lamp_structure_group()?;
+        let group = match &lamps.source {
+            Source::Traced(_) => Some(self.prepared.lamp_structure_group()?),
+            Source::Drawn(_) => None,
+        };
         let mut pass = pass
             .begin_compute(self.encoder, self.generation, self.timings.as_deref_mut())?
             .ok_or(RenderError::GraphPassMismatch)?;
-        pass.set_pipeline(&lamps.trace);
-        pass.set_bind_group(0, &group, &[]);
-        // With no lamp lit, one group that finds nothing to do still gives the pass its time.
-        let side = if lamps.count == 0 { 1 } else { SIDE / GROUP };
-        pass.dispatch_workgroups(side, side, lamps.count.max(1));
+        match &lamps.source {
+            Source::Traced(traced) => {
+                let count = lamps.due.count[0];
+                pass.set_pipeline(&traced.trace);
+                pass.set_bind_group(0, group.as_ref(), &[]);
+                // With no lamp lit, one group that finds nothing to do still gives the pass its time.
+                let side = if count == 0 { 1 } else { SIDE / GROUP };
+                pass.dispatch_workgroups(side, side, count.max(1));
+            }
+            Source::Drawn(drawn) => drawn.fold(&mut pass),
+        }
         Ok(())
     }
 }

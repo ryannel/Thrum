@@ -2570,6 +2570,19 @@ impl SceneContribution for CookedAssets {
         self.draw_sun_casters(None, pass);
     }
 
+    fn draw_lamp_shadow(&self, face: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(live) = &self.live else { return };
+        let Some(bound) = live.drawn() else { return };
+        let pipelines = live.draw_pipelines();
+        pipelines.draw_lamp_shadow(bound, pass, face);
+        if let Some(skin) = &pipelines.skin {
+            skin.draw_shadow(&bound.skins, pass, None, Some(face));
+        }
+        if let Some(copies) = &bound.instances {
+            copies.draw_shadow(None, Some(face), pass);
+        }
+    }
+
     fn draw_main_shadow(&self, cascade: SecondaryShadowCascade, pass: &mut wgpu::RenderPass<'_>) {
         self.draw_sun_casters(Some(cascade), pass);
     }

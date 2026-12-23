@@ -1467,7 +1467,7 @@ mod tests {
                             shadows: SunShadows::Enabled,
                             mapped_sun: MappedSunFilter::WideGather,
                             sun: SunShadowMethod::Maps,
-                            traced_lamps: false,
+                            lamps: None,
                             soft_sun: false,
                             occlusion,
                             bounce: occlusion.is_some(),

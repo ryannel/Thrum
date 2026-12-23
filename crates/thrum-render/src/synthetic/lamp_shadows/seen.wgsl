@@ -1,6 +1,4 @@
 @group(1) @binding(16) var<uniform> lamp_maps: LampMaps;
-@group(1) @binding(17) var lamp_map_distances: texture_2d_array<f32>;
-@group(1) @binding(43) var lamp_map_sampler: sampler;
 
 // How much of a lamp's light reaches this point past what stands round the lamp, filtered over
 // three texels. Each texel is compared with the plane of the surface in that texel's own
@@ -25,12 +23,11 @@ fn lamp_seen(index: u32, point: vec3<f32>, normal: vec3<f32>, arrives: vec3<f32>
     let texel = LAMP_MAP_GUTTER+uv*LAMP_MAP_SIDE;
     let first = floor(texel-0.5)-1.0;
     let part = texel-0.5-floor(texel-0.5);
-    let layer = i32(map.w);
+    let layer = u32(map.w);
     var seen = 0.0;
     for (var block = 0u; block < 4u; block++) {
         let corner = first+2.0*vec2(f32(block & 1u),f32(block >> 1u));
-        let far = textureGather(0,lamp_map_distances,lamp_map_sampler,
-            (corner+1.0)/(LAMP_MAP_SIDE+2.0*LAMP_MAP_GUTTER),layer);
+        let far = lamp_map_block(corner,layer);
         // A gather answers in the order (0,1), (1,1), (1,0), (0,0).
         let x = corner.x+vec4(0.5,1.5,1.5,0.5)-texel.x;
         let y = corner.y+vec4(1.5,1.5,0.5,0.5)-texel.y;

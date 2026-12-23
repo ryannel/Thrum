@@ -1,6 +1,7 @@
 //! One preparation transaction for the primary scene's resources and pipelines.
 
 use super::forward::CameraDraw;
+use super::lamp_shadows::LampShadows;
 use super::live_materials::LiveMaterials;
 use super::mesh_route::drawn_mesh;
 use super::upload::Tables;
@@ -19,6 +20,7 @@ use super::{
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
 use crate::binding;
+use crate::capabilities::LampShadowMethod;
 use crate::light::{DIRECTIONAL_BYTES, ENVIRONMENT_BYTES};
 use crate::pass_key::PipelineRole;
 use crate::records::{CloudField, ClusterHead, LocalSource};
@@ -125,7 +127,7 @@ impl PreparedSynthetic {
         camera_chain.validate_effects(scene.view.camera_effects())?;
         let bounce = global_illumination.screen_bounce();
         let trace_sun = shadow_enabled && shadow_selection.sun == SunShadowMethod::Traced;
-        let trace_lights = trace_sun || shadow_selection.lamps;
+        let trace_lights = trace_sun || shadow_selection.lamps == Some(LampShadowMethod::Traced);
         let traced_forward = trace_lights || ambient_selection.traced_radius().is_some();
         let ambient_enabled = ambient_selection.method.is_some();
         let soft_sun_enabled = trace_sun && scene.sun_penumbra;
@@ -342,11 +344,6 @@ impl PreparedSynthetic {
             label: Some("synthetic directional and clustered sources"),
             entries: &light_entries[..mapped],
         });
-        let lamp_shadows = shadow_selection.lamps.then(|| {
-            let mut lamps = raytrace::LampShadows::new(device);
-            lamps.update(queue, &scene.local_lights, scene.view.eye());
-            lamps
-        });
         let ambient = ambient_selection
             .traced_radius()
             .map(|radius| raytrace::ambient::Ambient::new(device, radius));
@@ -373,8 +370,7 @@ impl PreparedSynthetic {
                 super::screen_reflection::Pipelines::new(device, false),
             )
         });
-        let extended_light_layout =
-            traced_forward || ambient_enabled || bounce || probes_enabled || reflections_enabled;
+        let extended_light_layout = light_entries.len() > mapped;
         let light_layout = if extended_light_layout {
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("synthetic forward light effects"),
@@ -551,6 +547,11 @@ impl PreparedSynthetic {
             &instance_layout,
             instance_count,
         );
+        let lamp_shadows = shadow_selection.lamps.map(|method| {
+            let mut lamps = LampShadows::new(device, queue, method, &instance_layout);
+            lamps.update(queue, &scene.local_lights, scene.view.eye());
+            lamps
+        });
         let shadow = if shadow_enabled {
             let direction = packed_light_direction(&light_data);
             Some(ShadowPrepared::new(
@@ -1117,6 +1118,7 @@ impl PreparedSynthetic {
             ray_structure_selection,
             shadow_selection,
             lamp_shadows,
+            lamp_light_groups: std::sync::OnceLock::new(),
             soft_sun,
             ambient,
             ambient_selection,
@@ -1312,7 +1314,7 @@ struct LightFeatures {
     trace_lights: bool,
     ambient_enabled: bool,
     soft_sun: bool,
-    lamp_shadows: bool,
+    lamp_shadows: Option<LampShadowMethod>,
     /// The bounce's bindings; `Some(true)` when its frame is bound apart.
     bounce: Option<bool>,
     /// LIGHTING's probe volume read bindings (slots 35..=39).
@@ -1505,8 +1507,8 @@ fn light_layout_entries(
     if soft_sun {
         light_entries.extend(raytrace::soft::SoftPipelines::light_entries());
     }
-    if lamp_shadows {
-        light_entries.extend(raytrace::LampShadows::layout_entries());
+    if let Some(method) = lamp_shadows {
+        light_entries.extend(LampShadows::layout_entries(method));
     }
     if let Some(frame) = bounce {
         light_entries.extend(super::screen_occlusion::bounce_light_entries(frame));
