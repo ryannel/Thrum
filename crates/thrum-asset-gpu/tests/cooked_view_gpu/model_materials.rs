@@ -1,0 +1,395 @@
+//! A model named and nothing else draws the materials its own glTF gives it: the relief of its
+//! normal map faces the way its image is turned, whether the mesh is rigid or a skin, its lit
+//! sign shines the same at any exposure, and its cut-out card has holes that Sunlight passes.
+
+use std::{
+    fs,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+
+use thrum_asset::{AssetStore, Profile};
+use thrum_asset_gpu::{
+    CookedAssets, CookedConfig, Drawn, MeshPlacement, SkinnedPlacement, await_drawn,
+};
+use thrum_cook::demo::{ModelWriter, Part, normal_texel};
+use thrum_cook::{CookConfig, Cooker, Durability, Quality};
+use thrum_render::{
+    capabilities::DeviceCapabilities,
+    contribution::{SecondaryViewRequest, ViewAir},
+    extract::{ExtractReport, RenderExtractor, SourceTick},
+    runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
+    synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
+};
+use thrum_test_support::{Opened, Scratch, target::SIZE};
+
+use super::support::{Fixture, Scene, Witness, World, camera};
+
+const EXPOSURE: f32 = 0.0001;
+const SUN_LUX: f32 = 12_000.0;
+/// The Sun stands to the right, above and in front of every panel.
+const SUN: [f64; 3] = [0.5, 0.5, 0.7];
+
+#[derive(Clone, Copy)]
+struct Shot(SyntheticView, FrameLighting);
+
+struct Lit(Arc<Mutex<Shot>>);
+
+impl SceneSource<SourceTick> for Lit {
+    fn extract(&self, into: &mut RenderExtractor, page: &SourceTick) -> ExtractReport {
+        into.extract(*page, [0.0; 3], |_| {})
+    }
+    fn frame(
+        &self,
+        _: SourceTick,
+        _: f32,
+        _: [u32; 2],
+        _: Option<FrameLighting>,
+    ) -> Result<SceneFrame, FrameError> {
+        let Shot(view, lighting) = *self.0.lock().expect("shot");
+        Ok(SceneFrame { view, lighting })
+    }
+}
+
+fn light(sun_lux: f64) -> FrameLighting {
+    FrameLighting::Photometric(PhotometricEnvironment {
+        toward_sun: SUN.map(|axis| axis / SUN.iter().map(|x| x * x).sum::<f64>().sqrt()),
+        sun_lux,
+        sun_colour: [1.0; 3],
+        ambient_lux: [sun_lux * 0.02; 3],
+        background_radiance: [0.0; 3],
+    })
+}
+
+/// A ridge down the middle of the image: its left half leans left and its right half right.
+/// `turned` turns the image a quarter turn, relief and all, so the ridge runs across and its
+/// upper half leans up.
+fn ridge(turned: bool) -> ModelWriter {
+    let mut model = ModelWriter::default();
+    let relief = model
+        .texture(8, 8, |x, y| {
+            if turned {
+                normal_texel(0.0, if y < 4 { 0.8 } else { -0.8 })
+            } else {
+                normal_texel(if x < 4 { -0.8 } else { 0.8 }, 0.0)
+            }
+        })
+        .expect("relief");
+    let plain = model
+        .material(&format!(
+            r#"{{"normalTexture":{{"index":{relief}}},"pbrMetallicRoughness":{{"metallicFactor":0}}}}"#
+        ))
+        .expect("material");
+    let panel = || Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    let beside = |x: f32| Part::panel([x, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    model.part(panel(), Some(plain));
+    model.part(beside(SPACING).mirrored_texture(), Some(plain));
+    model
+}
+
+/// Far enough apart that a camera looking at one panel sees none of the others.
+const SPACING: f32 = 16.0;
+const STAND: f32 = 10.0 * SPACING;
+
+/// A green card whose right half is cut away, in front of a wall, and a sign that shines orange.
+fn stand() -> ModelWriter {
+    let mut model = ModelWriter::default();
+    let half = model
+        .texture(8, 8, |x, _| [40, 180, 40, if x < 4 { 255 } else { 0 }])
+        .expect("card");
+    let glow = model
+        .texture(8, 8, |_, _| [255, 128, 0, 255])
+        .expect("sign");
+    let mut material = |json: String| model.material(&json).expect("material");
+    let card = material(format!(
+        r#"{{"alphaMode":"MASK","doubleSided":true,"pbrMetallicRoughness":{{"metallicFactor":0,"baseColorTexture":{{"index":{half}}}}}}}"#
+    ));
+    let sign = material(format!(
+        r#"{{"pbrMetallicRoughness":{{"baseColorFactor":[0,0,0,1]}},"emissiveFactor":[1,1,1],"emissiveTexture":{{"index":{glow}}}}}"#
+    ));
+    let (right, up) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    model.part(
+        Part::panel([0.0, 0.0, -1.0], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]),
+        None,
+    );
+    model.part(Part::panel([0.0; 3], right, up), Some(card));
+    model.part(Part::panel([SPACING, 0.0, 0.0], right, up), Some(sign));
+    model
+}
+
+fn cook(scratch: &Scratch) -> std::path::PathBuf {
+    let source = scratch.join("source");
+    fs::create_dir_all(&source).expect("source folder");
+    for (name, turned) in [("ridge", false), ("turned", true)] {
+        let model = ridge(turned);
+        model
+            .write_glb(&source.join(format!("{name}.glb")))
+            .expect("rigid");
+        model
+            .write_skinned(&source, &format!("{name}-skin"))
+            .expect("skin");
+    }
+    stand().write_glb(&source.join("stand.glb")).expect("stand");
+    // A head cooks no clip of its own, so this one-joint rig stands still for its skeleton.
+    fs::write(
+        source.join("still.thanim"),
+        r#"{"convention":"in_place","duration":1.0,
+            "joints":[{"name":"root","parent":null,"rest":[[0,0,0],[0,0,0,1],[1,1,1]]}],
+            "vertices":[{"position":[0,0,0],"normal":[0,0,1],"uv":[0,0],"joints":[0,0,0,0],"weights":[1,0,0,0]},
+                {"position":[1,0,0],"normal":[0,0,1],"uv":[0,0],"joints":[0,0,0,0],"weights":[1,0,0,0]},
+                {"position":[0,1,0],"normal":[0,0,1],"uv":[0,0],"joints":[0,0,0,0],"weights":[1,0,0,0]}],
+            "triangles":[[0,1,2]],
+            "poses":[[[[0,0,0],[0,0,0,1],[1,1,1]]],[[[0,0,0],[0,0,0,1],[1,1,1]]]]}"#,
+    )
+    .expect("clip");
+    let store = AssetStore::new(scratch.join("store"));
+    let mut cooker = Cooker::open(CookConfig {
+        source,
+        store: store.root().to_path_buf(),
+        profiles: vec![Profile::Portable],
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    })
+    .expect("cooker");
+    assert_eq!(cooker.cook_all().expect("cook").failed, []);
+    store.root().to_path_buf()
+}
+
+struct Models {
+    host: FrameHost<World, Lit>,
+    shot: Arc<Mutex<Shot>>,
+}
+
+impl Models {
+    fn new(
+        queue: &wgpu::Queue,
+        caps: &DeviceCapabilities,
+        store: &Path,
+        [exposure, sun_lux]: [f32; 2],
+        meshes: Vec<MeshPlacement>,
+        skinned: Vec<SkinnedPlacement>,
+    ) -> Self {
+        let view = camera([0.0, 0.0, 4.0], [0.0; 3])
+            .with_sun_shadow_profile(1, 32.0)
+            .expect("shadows");
+        let shot = Arc::new(Mutex::new(Shot(view, light(sun_lux.into()))));
+        let mut scene = SyntheticScene::grid(1).expect("scene");
+        scene.view = view;
+        scene.sun_shadows = true;
+        scene.instances[0].deactivate();
+        let mut host = pollster::block_on(FrameHost::new(
+            caps,
+            queue,
+            FrameConfig {
+                render_extent: [SIZE; 2],
+                surface: None,
+            },
+            World,
+            Lit(Arc::clone(&shot)),
+            scene,
+            exposure,
+        ))
+        .expect("host");
+        let mut config = CookedConfig::new(store.to_path_buf(), meshes);
+        config.skinned = skinned;
+        let assets = CookedAssets::new(config).expect("cooked");
+        let stats = assets.stats();
+        host.set_scene_contribution(Box::new(assets))
+            .expect("attach models");
+        await_drawn(&mut host, &stats, Drawn::Any).expect("resident models");
+        Self { host, shot }
+    }
+
+    /// The picture from `distance` in front of the point `at`, behind it when negative.
+    fn picture(&mut self, at: [f32; 3], distance: f32) -> Picture {
+        let view = camera([at[0], at[1], at[2] + distance], at)
+            .with_sun_shadow_profile(1, 32.0)
+            .expect("shadows");
+        self.shot.lock().expect("shot").0 = view;
+        let mut pixels = Vec::new();
+        for _ in 0..3 {
+            pixels = self.host.capture_pixels().expect("pixels");
+        }
+        Picture { view, pixels }
+    }
+}
+
+struct Picture {
+    view: SyntheticView,
+    pixels: Vec<u8>,
+}
+
+impl Picture {
+    /// The colour drawn where the camera sees `point`.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a point in view lies within the picture"
+    )]
+    fn at(&self, point: [f32; 3]) -> [f32; 3] {
+        let clip = glam::Mat4::from_cols_array_2d(&self.view.view_proj_columns())
+            .project_point3(point.into());
+        let texel = |clip: f32| ((clip * 0.5 + 0.5) * SIZE as f32) as usize;
+        let offset = (texel(-clip.y) * SIZE as usize + texel(clip.x)) * 4;
+        std::array::from_fn(|channel| f32::from(self.pixels[offset + channel]))
+    }
+
+    fn brightness(&self, point: [f32; 3]) -> f32 {
+        self.at(point).iter().sum::<f32>() / 3.0
+    }
+
+    /// Brightness right, left, above and below the middle of the panel at `x`.
+    fn sides(&self, x: f32) -> [f32; 4] {
+        [[0.5, 0.0], [-0.5, 0.0], [0.0, 0.5], [0.0, -0.5]]
+            .map(|[dx, dy]| self.brightness([x + dx, dy + 0.05, 0.0]))
+    }
+}
+
+#[test]
+fn a_model_draws_the_materials_in_its_own_file() {
+    let Some(Opened {
+        device,
+        queue,
+        capabilities,
+        ..
+    }) = thrum_test_support::open(
+        "cooked model materials",
+        Some(wgpu::Backend::Metal),
+        thrum_test_support::Profile::Portable,
+        &thrum_test_support::Restriction::default(),
+    )
+    else {
+        return;
+    };
+    let (queue, caps) = (&queue, &capabilities);
+    let scratch = Scratch::new("model-materials");
+    let store = cook(&scratch);
+    let model = |name: &str, x: f32| MeshPlacement::model(name).at([x, 0.0, 0.0]);
+    let skin = |name: &str, x: f32| {
+        SkinnedPlacement::new(
+            model(&format!("{name}/skin"), x),
+            format!("{name}/skeleton"),
+            "still/clip",
+        )
+    };
+    let mut models = Models::new(
+        queue,
+        caps,
+        &store,
+        [EXPOSURE, SUN_LUX],
+        vec![
+            model("ridge", 0.0),
+            model("turned", 2.0 * SPACING),
+            // The panel itself turned a quarter turn carries its relief round with it.
+            MeshPlacement::model("ridge")
+                .rotate_degrees([0.0, 0.0, 1.0], 90.0)
+                .at([4.0 * SPACING, 0.0, 0.0]),
+            model("stand", STAND),
+        ],
+        vec![
+            skin("ridge-skin", 5.0 * SPACING),
+            skin("turned-skin", 7.0 * SPACING),
+        ],
+    );
+    // The second panel of each model wears its image back to front, where the frame is
+    // left-handed: the half that leans right is then on the left, leaning left.
+    for (name, slot, across) in [
+        ("ridge", 0.0, true),
+        ("mirrored ridge", 1.0, true),
+        ("turned image", 2.0, false),
+        ("mirrored turned image", 3.0, false),
+        ("turned panel", 4.0, false),
+        ("skinned ridge", 5.0, true),
+        ("mirrored skinned ridge", 6.0, true),
+        ("skinned turned image", 7.0, false),
+        ("mirrored skinned turned image", 8.0, false),
+    ] {
+        let x = slot * SPACING;
+        let [right, left, above, below] = models.picture([x, 0.0, 0.0], 3.0).sides(x);
+        let (lit, unlit, even) = if across {
+            (right, left, above - below)
+        } else {
+            (above, below, right - left)
+        };
+        assert!(
+            lit > unlit * 1.5 && lit > 60.0,
+            "{name}: the half that leans to the Sun is brighter: {right} {left} {above} {below}"
+        );
+        if across {
+            assert!(even.abs() < 4.0, "{name}: the ridge is even along itself");
+        }
+    }
+
+    check_stand(&mut models, STAND);
+    // Eight times the exposure in an eighth of the light: the same picture, sign included.
+    let mut dusk = Models::new(
+        queue,
+        caps,
+        &store,
+        [EXPOSURE * 8.0, SUN_LUX / 8.0],
+        vec![model("stand", 0.0)],
+        Vec::new(),
+    );
+    check_stand(&mut dusk, 0.0);
+    a_second_view_draws_the_same_model(&Fixture {
+        caps,
+        device: &device,
+        queue,
+    });
+}
+
+/// A mirror or monitor draws a model as the main camera would from the same place, shadows
+/// included.
+fn a_second_view_draws_the_same_model(fixture: &Fixture<'_>) {
+    let eye = camera([0.4, 1.7, 5.0], [0.0, 0.75, 0.0]);
+    let away = camera([0.4, 3.7, 5.0], [2.0, 3.7, 8.0]);
+    let draw = |view: &SyntheticView, side, witness| {
+        let rock = MeshPlacement::model("meshes/rock").scale(1.3).on_ground();
+        let scene = Scene {
+            placements: vec![rock],
+            configure: &|_| {},
+            light: super::support::LIGHT,
+            settle: 0,
+        };
+        fixture.draw_with(view, side, witness, scene)
+    };
+    let shadowed = eye.with_sun_shadow_profile(1, 128.0).expect("shadows");
+    let expected = draw(&shadowed, 32, Witness::Main);
+    let request = SecondaryViewRequest::new(&eye, [32, 32], None, ViewAir::Camera)
+        .expect("request")
+        .with_shadows(1, 128.0)
+        .expect("shadows");
+    let actual = draw(&away, 64, Witness::View(Box::new(request)));
+    super::compare(&expected.pixels, &actual.pixels);
+}
+
+/// The stand placed at `x`: its sign shines, and its card is green where it is not cut away.
+fn check_stand(models: &mut Models, x: f32) {
+    let sign = models.picture([x + SPACING, 0.0, 0.0], 3.0);
+    let [red, green, blue] = sign.at([x + SPACING, 0.0, 0.0]);
+    assert!(
+        red > 180.0 && green > 80.0 && green < red - 40.0 && blue < 60.0,
+        "the sign shines orange: {red} {green} {blue}"
+    );
+    let card = models.picture([x, 0.0, 0.0], 4.0);
+    let leaf = card.at([x - 0.5, 0.0, 0.0]);
+    assert!(
+        leaf[1] > leaf[0] * 1.5,
+        "the card's left half is green: {leaf:?}"
+    );
+    let hole = card.at([x + 0.5, 0.6, 0.0]);
+    assert!(
+        (hole[0] - hole[1]).abs() < 8.0 && hole[0] > 60.0,
+        "the wall shows through the hole: {hole:?}"
+    );
+    // One metre behind, the Sun has moved every shadow 5/7 left and 5/7 down.
+    let behind = |dx: f32, y: f32| [x + dx - 5.0 / 7.0, y - 5.0 / 7.0, -1.0];
+    let shaded = card.brightness(behind(-0.7, -0.6));
+    let through = card.brightness(behind(0.5, -0.8));
+    assert!(
+        through > shaded * 2.0,
+        "Sunlight passes the hole and not the leaf: {through} {shaded}"
+    );
+    let back = models.picture([x, 0.0, -0.2], -0.7).at([x - 0.3, 0.0, 0.0]);
+    assert!(back[1] > back[0] * 1.2, "the card has a back: {back:?}");
+}

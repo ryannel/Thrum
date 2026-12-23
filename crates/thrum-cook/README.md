@@ -17,7 +17,7 @@ exit code as a failure. Without `--json` the command prints its text report.
 An unchanged successful cook exits 0.
 
 ```json
-{"version":1,"status":"success","failed":[],"refused":[],"published":null}
+{"version":1,"status":"success","failed":[],"refused":[],"notes":[],"published":null}
 ```
 
 A partial cook publishes an edit while keeping the last good product for a
@@ -33,6 +33,9 @@ two profiles while its portable product publishes.
     {"asset":"icon","profile":"desktop-bc","reason":"width below one block"},
     {"asset":"icon","profile":"apple-astc","reason":"width below one block"}
   ],
+  "notes": [
+    {"asset":"meshes/crate","note":"map #0.normal is left out: its image crate-normal.png is missing"}
+  ],
   "published": {
     "generation": 2,
     "manifest": "a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4a1b2c3d4"
@@ -43,6 +46,8 @@ two profiles while its portable product publishes.
 - `failed` and `refused` are arrays. Each entry names a logical asset and
   gives a human-readable reason. A refusal also names the profile and alone
   leaves the cook successful.
+- `notes` names what a cooked model asks for and Thrum leaves out, such as blended
+  alpha or a missing image. A note leaves the cook successful.
 - `published` identifies only this cycle's new generation (an unsigned integer)
   and manifest content hash (64 hexadecimal digits). It is null when the
   manifest did not change, even if the store has a HEAD.

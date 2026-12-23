@@ -108,14 +108,85 @@ fn golden_products(
 
 #[test]
 fn cooker_identity_golden_mesh() {
-    golden(
+    golden_products(
         ProductKind::Mesh,
-        "mesh",
+        &[(ProductKind::Mesh, "mesh"), (ProductKind::Mesh, "dressed")],
         |source| {
             demo::write_grid_gltf(source, "mesh", 1, 0.125).expect("one mesh quad");
+            let mut dressed = demo::ModelWriter::default();
+            let material = dressed
+                .material(r#"{"name":"enamel","doubleSided":true,"alphaMode":"MASK"}"#)
+                .expect("material");
+            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            dressed.part(panel.clone(), Some(material));
+            dressed.part(panel, None);
+            dressed
+                .write_glb(&source.join("dressed.glb"))
+                .expect("a material and the default one");
         },
-        &["66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45"],
+        &[
+            "66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45",
+            "e87ad7f36cedb2f2f327180fce2d7b408f43ccfd309d29265a267c9af7dff057",
+        ],
     );
+}
+
+#[test]
+fn cooker_identity_golden_model_maps() {
+    const RAMP: [u8; 4] = [0, 1, 2, 3];
+    use crate::demo::{ModelWriter, Part, normal_texel};
+    let pins = [
+        "6a3c52ed2d16d70cd5a2bd05b4948c149531defa973c705e47e36472acbe0b64",
+        "54ce2f85eec65d342494d97d317bf408bce108ea95ff3cd2ffb55d23e48ace0a",
+        "1403749bcf95d9aa59ccc3d89616efad767c1570cb2c114bc55706a97b04a6e2",
+        "5117e172536c454a118960baffed083291a8e542d89890809dd4d82cc911756e",
+    ];
+    assert_eq!(
+        crate::material::MAP_VERSION,
+        blake3::hash(pins.concat().as_bytes()).to_hex().as_str(),
+        "update the map version and pins together"
+    );
+    let scratch = Scratch::new("cooker-golden");
+    let mut model = ModelWriter::default();
+    let mut image = |texel: fn(u32, u32) -> [u8; 4]| model.texture(4, 4, texel).expect("image");
+    let leaf = image(|x, y| [60, 160, 40, if x > y { 255 } else { 0 }]);
+    let relief = image(|x, _| normal_texel(if x < 2 { -0.5 } else { 0.5 }, 0.25));
+    let shade = image(|x, y| [60 * RAMP[x as usize], 60 * RAMP[y as usize], 200, 255]);
+    let glow = image(|x, _| [80 * RAMP[x as usize], 90, 20, 255]);
+    let material = model
+        .material(&format!(
+            r#"{{"alphaMode":"MASK","alphaCutoff":0.25,"emissiveFactor":[1,1,1],
+                "pbrMetallicRoughness":{{"baseColorTexture":{{"index":{leaf}}},"metallicRoughnessTexture":{{"index":{shade}}}}},
+                "normalTexture":{{"index":{relief}}},"emissiveTexture":{{"index":{glow}}},
+                "occlusionTexture":{{"index":{shade},"strength":0.5}}}}"#
+        ))
+        .expect("material");
+    model.part(
+        Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Some(material),
+    );
+    fs::create_dir(scratch.join("source")).expect("fixture directory");
+    model
+        .write_glb(&scratch.join("source/model.glb"))
+        .expect("model");
+    let mut cooker = Cooker::open(CookConfig {
+        source: scratch.join("source"),
+        store: scratch.join("store"),
+        profiles: vec![Profile::Portable],
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    })
+    .expect("open cooker");
+    let head = cooker.cook_all().expect("cook").published.expect("head");
+    let manifest = cooker.store().load_manifest(&head).expect("manifest");
+    let actual = ["colour", "normal", "surface", "emissive"].map(|role| {
+        manifest
+            .resolve(&format!("model#0.{role}"), &[Profile::Portable])
+            .expect(role)
+            .product
+            .to_hex()
+    });
+    assert_eq!(actual, pins);
 }
 
 #[test]
@@ -336,8 +407,17 @@ fn cooker_identity_golden_face_rig() {
             (ProductKind::Skeleton, "rig/skeleton"),
             (ProductKind::Skin, "rig/skin"),
             (ProductKind::FaceRig, "rig/face"),
+            (ProductKind::Skin, "dressed/skin"),
         ],
         |source| {
+            let mut dressed = demo::ModelWriter::default();
+            let material = dressed.material(r#"{"name":"skin"}"#).expect("material");
+            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            dressed.part(panel.clone(), Some(material));
+            dressed.part(panel, None);
+            dressed
+                .write_skinned(source, "dressed")
+                .expect("a head with a material and the default one");
             // One triangle on one joint, with a shape, a corrective and a weight channel. The
             // buffer is three positions (offset 0, also the normals and the shapes), three
             // influences (36) and two keys: their times (96) and weights (104).
@@ -371,6 +451,7 @@ fn cooker_identity_golden_face_rig() {
             "52777b72eceac78620521965ec0a77bcc6c44750910edb8877f836fee8862b7b",
             "08de7539b7e44396d3e7223b8929d50abb9b49e27d1053673552cf3f7e70394e",
             "da5d25cc37cc6ea48b8377cc786eef4954bd0e0c697c0d8cb69b4a25461aa06e",
+            "b603c92ed8b0e1757ddec6d532dc74781929b3150b408aa20fc0908b005e7fbc",
         ],
     );
 }

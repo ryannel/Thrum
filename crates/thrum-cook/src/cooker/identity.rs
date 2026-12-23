@@ -57,7 +57,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
     container_format: CONTAINER_FORMAT,
     // Each recipe version is the BLAKE3 digest of its ordered golden hashes in hex.
     versions: KindVersions {
-        mesh: "ed95ba2f8a42f9b56622b3800acb2c2463932bec85d71c96e4705181e1dc22a5",
+        mesh: "5bf1e70e51570436df5ffd36133c976998680a695f4d5da904577f46a0b95c8f",
         texture: "227a403b0f28b94bcac17676af7a170e4b4362dc7d5c497c7b5b01e963bb7f6b",
         volume: "573cd485bf5de0f145293b46defd7abf20a171304614eaf7e724737a737894ad",
         sprite_sheet: "78c45321fbcf37bad3661039ced5c9ce3c55a2ff7d4a8078f03c051624cd08de",
@@ -69,7 +69,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         animation_clip: "7368b27f5eb8155b9556357b321c72e6e874b23068410895e0b2eb6e49f08a91",
         locomotion_set: "3c1dfd5965824c8f7e09c7dbe358b82cd371210c8f2b878a1dc85730d39f917e",
         ragdoll_rig: "1a2b708ee0da7b69baba7749a1ce53193c5d87f4a239fd096b2b4a11510dd484",
-        face_rig: "df21b72ad1168fc85c2a4ea69ae93419aebd5945cb937b7f5997cb7bd2258ae4",
+        face_rig: "78c1afeb78aed5f9d22ccd372ee9b989cf4651aab0a94223fbba5e8c2673f2b1",
     },
 };
 

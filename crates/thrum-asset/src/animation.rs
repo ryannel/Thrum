@@ -6,6 +6,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 
 use crate::container::Container;
+use crate::layout::{Submesh, mesh_tag};
 use crate::{AssetError, ContentHash, ProductBytes};
 
 /// Container magic for a skeleton.
@@ -224,6 +225,7 @@ pub struct Skin {
     bytes: ProductBytes,
     vertices: Range<usize>,
     indices: Range<usize>,
+    submeshes: Vec<Submesh>,
     binding: ContentHash,
 }
 
@@ -236,11 +238,20 @@ impl Skin {
         let c = Container::parse(&bytes, SKIN_MAGIC)?;
         let vertices = c.range::<SkinVertex>(*b"VERT")?;
         let indices = c.range::<u32>(*b"INDX")?;
+        let mut submeshes = c.slice_or_empty::<Submesh>(mesh_tag::SUBMESHES)?.to_vec();
+        if submeshes.is_empty() {
+            submeshes.push(Submesh {
+                index_count: u32::try_from(indices.len() / size_of::<u32>())
+                    .map_err(|_| AssetError::Malformed("skin triangle indices"))?,
+                ..Submesh::default()
+            });
+        }
         let binding = ContentHash::from_bytes(*c.one::<[u8; 32]>(*b"BIND")?);
         let skin = Self {
             bytes,
             vertices,
             indices,
+            submeshes,
             binding,
         };
         if skin.vertices().is_empty()
@@ -252,6 +263,16 @@ impl Skin {
                 .any(|&i| i as usize >= skin.vertices().len())
         {
             return Err(AssetError::Malformed("skin triangle indices"));
+        }
+        let mut covered = 0_usize;
+        for submesh in &skin.submeshes {
+            if submesh.index_offset as usize != covered || !submesh.index_count.is_multiple_of(3) {
+                return Err(AssetError::Malformed("skin submesh range"));
+            }
+            covered += submesh.index_count as usize;
+        }
+        if covered != skin.indices().len() {
+            return Err(AssetError::Malformed("skin submesh range"));
         }
         for v in skin.vertices() {
             if !v
@@ -285,6 +306,22 @@ impl Skin {
     #[must_use]
     pub fn indices(&self) -> &[u32] {
         bytemuck::cast_slice(&self.bytes[self.indices.clone()])
+    }
+
+    /// Index ranges, one per source primitive, covering every triangle in order. A skin has no
+    /// meshlets, so those fields are zero.
+    #[must_use]
+    pub fn submeshes(&self) -> &[Submesh] {
+        &self.submeshes
+    }
+
+    /// The model's own materials, as [`crate::MeshProduct::materials`].
+    ///
+    /// # Errors
+    /// Refuses a material table that does not cover the submeshes or holds invalid values.
+    pub fn materials(&self) -> Result<crate::ModelMaterials, AssetError> {
+        let c = Container::parse(&self.bytes, SKIN_MAGIC)?;
+        crate::ModelMaterials::read(&c, self.submeshes.len())
     }
 
     /// Require the declared binding and validate every palette reference.

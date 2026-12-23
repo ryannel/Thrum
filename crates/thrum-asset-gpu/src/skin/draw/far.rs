@@ -1,9 +1,10 @@
 //! One stable input slot per placement. Each submitted view compacts its own
 //! visible slots and carries its own previous sample on the device.
-use super::{Instance, LABEL, Pipelines};
+use super::{Instance, LABEL, Look, Pipelines, SkinPass};
+use crate::draw::DRAW_ARGS_BYTES;
 use crate::{AnimationStats, CookedDrawPath};
 use bytemuck::{Pod, Zeroable};
-use std::{cell::RefCell, sync::Arc};
+use std::{cell::RefCell, ops::Range, sync::Arc};
 use thrum_render::{
     binding,
     contribution::{ContributionFrame, SecondaryViewFrame, SunLayerKey},
@@ -154,6 +155,8 @@ pub(super) struct Batch {
     input: wgpu::Buffer,
     texture: wgpu::TextureView,
     lists: Vec<List>,
+    /// The indices of each draw: the whole skin, or each part of a model.
+    draws: Vec<Range<u32>>,
     indirect: bool,
 }
 
@@ -178,7 +181,11 @@ impl Batch {
     fn list(&self, device: &wgpu::Device, far: &Far, view: View) -> List {
         let pairs = buffer(device, 2 * self.input.size(), U::STORAGE);
         let history = buffer(device, self.input.size(), U::STORAGE);
-        let args = buffer(device, 20, args_usage(far.path));
+        let args = buffer(
+            device,
+            DRAW_ARGS_BYTES * self.draws.len() as u64,
+            args_usage(far.path),
+        );
         let params = buffer(
             device,
             size_of::<Selection>() as u64,
@@ -268,11 +275,12 @@ impl Batch {
             let params = Selection::new(index, self.indirect, view, frame, views, radius);
             queue.write_buffer(&list.params, 0, bytemuck::bytes_of(&params));
             if self.indirect {
-                queue.write_buffer(
-                    &list.args,
-                    0,
-                    bytemuck::cast_slice(&[instances[self.members[0]].resident.count, 0, 0, 0, 0]),
-                );
+                let args: Vec<[u32; 5]> = self
+                    .draws
+                    .iter()
+                    .map(|draw| [draw.end - draw.start, 0, draw.start, 0, 0])
+                    .collect();
+                queue.write_buffer(&list.args, 0, bytemuck::cast_slice(&args));
             }
         }
         self.records.clear();
@@ -321,6 +329,7 @@ pub(crate) fn bind(
             let other = &instances[group[0]];
             let h = &other.placement.geometry;
             Arc::ptr_eq(&item.resident, &other.resident)
+                && g.own_materials == h.own_materials
                 && g.texture == h.texture
                 && g.detail_normal == h.detail_normal
                 && g.occlusion_texture == h.occlusion_texture
@@ -375,12 +384,21 @@ pub(crate) fn bind(
             (members.len() * size_of::<Record>()) as u64,
             U::STORAGE | U::COPY_DST,
         );
+        let skin = &instances[first];
+        // An unworn skin still needs one argument record to bind.
+        let draws = match skin.look.model() {
+            Some(parts) if !parts.is_empty() => {
+                parts.iter().map(|part| part.indices.clone()).collect()
+            }
+            _ => std::iter::once(0..skin.resident.count).collect(),
+        };
         instances[first].batch = Some(RefCell::new(Batch {
             records: Vec::with_capacity(members.len()),
             members,
             input,
             texture: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             lists: Vec::new(),
+            draws,
             indirect: far.path == CookedDrawPath::Indirect,
         }));
     }
@@ -423,9 +441,9 @@ impl Pipelines {
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         view: View,
-        pipeline: impl FnOnce(&Pipelines) -> Option<&wgpu::RenderPipeline>,
+        drawer: impl FnOnce(&Pipelines) -> Option<SkinPass<'_>>,
     ) -> usize {
-        let Some(pipeline) = self.far.as_ref().and_then(|far| pipeline(&far.render)) else {
+        let Some(drawer) = self.far.as_ref().and_then(|far| drawer(&far.render)) else {
             return 0;
         };
         let mut draws = 0;
@@ -437,22 +455,33 @@ impl Pipelines {
             let Some(list) = batch.lists.iter().find(|l| l.active && l.view == view) else {
                 continue;
             };
-            pass.set_pipeline(pipeline);
-            if matches!(view, View::Camera(_)) {
-                pass.set_bind_group(2, &instance.material, &[]);
-                pass.set_bind_group(3, &list.draw, &[]);
-            } else {
-                pass.set_bind_group(1, &list.draw, &[]);
-            }
+            let camera = matches!(view, View::Camera(_));
+            pass.set_bind_group(if camera { 3 } else { 1 }, &list.draw, &[]);
             pass.set_vertex_buffer(0, instance.resident.vertices.slice(..));
             pass.set_index_buffer(
                 instance.resident.indices.slice(..),
                 wgpu::IndexFormat::Uint32,
             );
-            if batch.indirect {
-                pass.draw_indexed_indirect(&list.args, 0);
-            } else {
-                pass.draw_indexed(0..instance.resident.count, 0, 0..batch.count());
+            let draw = |pass: &mut wgpu::RenderPass<'_>, index: usize| {
+                if batch.indirect {
+                    pass.draw_indexed_indirect(&list.args, index as u64 * DRAW_ARGS_BYTES);
+                } else {
+                    pass.draw_indexed(batch.draws[index].clone(), 0, 0..batch.count());
+                }
+            };
+            match &instance.look {
+                Look::Named(material) => {
+                    pass.set_pipeline(drawer.named);
+                    if camera {
+                        pass.set_bind_group(2, material, &[]);
+                    }
+                    draw(pass, 0);
+                }
+                Look::Model(parts) => {
+                    if let Some(model) = drawer.model {
+                        model.draw(parts, pass, |pass, index, _| draw(pass, index));
+                    }
+                }
             }
             draws += 1;
         }

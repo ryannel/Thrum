@@ -1,0 +1,310 @@
+//! A glTF model keeps its own materials: every submesh's record, the maps published beside the
+//! model, and a named note for whatever is left out.
+use std::fs;
+
+use thrum_asset::{
+    AlphaMode, AssetStore, Ktx2, Ktx2Format, Manifest, MeshProduct, ModelMaterial, ModelMaterials,
+    Profile, animation::Skin,
+};
+use thrum_cook::demo::{ModelWriter, Part, normal_texel, write_material_samples};
+use thrum_cook::{CookConfig, CookReport, Cooker, Durability, Quality};
+use thrum_test_support::Scratch;
+
+struct Kitchen {
+    scratch: Scratch,
+    cooker: Cooker,
+}
+
+impl Kitchen {
+    fn new() -> Self {
+        let scratch = Scratch::new("model-materials");
+        fs::create_dir(scratch.join("src")).expect("source folder");
+        let cooker = Cooker::open(CookConfig {
+            source: scratch.join("src"),
+            store: scratch.join("store"),
+            profiles: vec![Profile::Portable],
+            quality: Quality::Fast,
+            durability: Durability::Process,
+        })
+        .expect("open cooker");
+        Self { scratch, cooker }
+    }
+
+    fn cook(&mut self) -> CookReport {
+        let report = self.cooker.cook_all().expect("cook cycle");
+        assert_eq!(report.failed, []);
+        report
+    }
+
+    fn manifest(&self) -> (AssetStore, Manifest) {
+        let store = AssetStore::new(self.scratch.join("store"));
+        let head = store.read_head().expect("read").expect("a publication");
+        let manifest = store.load_manifest(&head).expect("manifest");
+        (store, manifest)
+    }
+
+    fn names(&self) -> Vec<String> {
+        let (_, manifest) = self.manifest();
+        let mut names: Vec<_> = manifest.entries().map(|e| e.name.to_owned()).collect();
+        names.sort();
+        names
+    }
+
+    fn mesh(&self, name: &str) -> (usize, ModelMaterials) {
+        let (store, manifest) = self.manifest();
+        let entry = manifest.resolve(name, &[Profile::Portable]).expect(name);
+        let mesh = MeshProduct::open(store.map(&entry.product).expect("map")).expect("mesh");
+        (mesh.submeshes().len(), mesh.materials().expect("materials"))
+    }
+
+    fn map(&self, name: &str) -> Ktx2 {
+        let (store, manifest) = self.manifest();
+        let entry = manifest.resolve(name, &[Profile::Portable]).expect(name);
+        Ktx2::open(store.map(&entry.product).expect("map")).expect("texture")
+    }
+}
+
+#[test]
+fn every_submesh_keeps_the_material_its_author_gave_it() {
+    let mut kitchen = Kitchen::new();
+    write_material_samples(&kitchen.scratch.join("src/samples.glb")).expect("model");
+    let report = kitchen.cook();
+    assert_eq!(report.notes, []);
+
+    let (submeshes, table) = kitchen.mesh("samples");
+    assert_eq!(submeshes, 6);
+    let worn: Vec<_> = (0..submeshes)
+        .map(|index| table.of_submesh(index).expect("a material").clone())
+        .collect();
+    let map = |name: &str| Some(name.to_owned());
+    let plain = ModelMaterial::default();
+    let expected = [
+        plain.clone(),
+        ModelMaterial {
+            name: "boards".into(),
+            metalness: 0.0,
+            roughness: 0.8,
+            colour_map: map("#0.colour"),
+            ..plain.clone()
+        },
+        ModelMaterial {
+            name: "domes".into(),
+            base_colour: [0.55, 0.52, 0.48, 1.0],
+            metalness: 0.0,
+            roughness: 0.6,
+            occlusion_strength: 0.8,
+            normal_map: map("#1.normal"),
+            surface_map: map("#1.surface"),
+            ..plain.clone()
+        },
+        ModelMaterial {
+            name: "gold".into(),
+            base_colour: [1.0, 0.77, 0.34, 1.0],
+            surface_map: map("#2.surface"),
+            ..plain.clone()
+        },
+        ModelMaterial {
+            name: "sign".into(),
+            base_colour: [0.02, 0.02, 0.03, 1.0],
+            metalness: 0.0,
+            roughness: 0.4,
+            emissive: [1.0; 3],
+            emissive_map: map("#3.emissive"),
+            ..plain.clone()
+        },
+        ModelMaterial {
+            name: "leaf".into(),
+            metalness: 0.0,
+            roughness: 0.7,
+            alpha: AlphaMode::Mask { cutoff: 0.5 },
+            double_sided: true,
+            colour_map: map("#4.colour"),
+            ..plain
+        },
+    ];
+    assert_eq!(worn, expected);
+
+    // Colour is sRGB and everything else linear, each with its whole mip chain.
+    for (name, format, levels) in [
+        ("samples#0.colour", Ktx2Format::Rgba8Srgb, 7),
+        ("samples#1.normal", Ktx2Format::Rgba8Unorm, 8),
+        ("samples#1.surface", Ktx2Format::Rgba8Unorm, 8),
+        ("samples#2.surface", Ktx2Format::Rgba8Unorm, 7),
+        ("samples#3.emissive", Ktx2Format::Rgba8Srgb, 7),
+        ("samples#4.colour", Ktx2Format::Rgba8Srgb, 8),
+    ] {
+        let texture = kitchen.map(name);
+        assert_eq!(
+            (texture.format(), texture.levels().len()),
+            (format, levels),
+            "{name}"
+        );
+    }
+    // Occlusion at strength 0.8 lifts black to 0.2 and leaves roughness and metalness to factors.
+    let surface = kitchen.map("samples#1.surface");
+    let texels = surface.level_data(&surface.levels()[0]);
+    let darkest = texels.as_chunks::<4>().0.iter().map(|texel| texel[0]).min();
+    assert_eq!(darkest, Some(123), "0.35 occlusion at strength 0.8 is 0.48");
+    assert!(
+        texels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|texel| texel[1..] == [255; 3])
+    );
+}
+
+/// Two materials that share one normal map and one whose images are files of their own.
+fn tile(relief: f32) -> ModelWriter {
+    let mut model = ModelWriter::default();
+    let colour = model
+        .texture(8, 8, |x, _| [200, if x < 4 { 20 } else { 140 }, 0, 255])
+        .expect("colour");
+    let normal = model
+        .texture(8, 8, |_, _| normal_texel(0.5, 0.0))
+        .expect("normal");
+    for name in ["left", "right"] {
+        let material = model
+            .material(&format!(
+                r#"{{"name":"{name}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{colour}}}}},"normalTexture":{{"index":{normal},"scale":0.5}}}}"#
+            ))
+            .expect("material");
+        let part = Part::panel([0.0, 0.0, relief], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        model.part(part, Some(material));
+    }
+    model
+}
+
+#[test]
+fn a_missing_image_is_named_and_left_out_until_it_appears() {
+    let mut kitchen = Kitchen::new();
+    let source = kitchen.scratch.join("src");
+    tile(0.0).write_gltf(&source, "tile").expect("model");
+    let image = source.join("tile 1.png");
+    let bytes = fs::read(&image).expect("the normal image");
+    fs::remove_file(&image).expect("lose it");
+    let report = kitchen.cook();
+    assert_eq!(
+        report.notes,
+        [(
+            "tile".to_owned(),
+            "map #0.normal is left out: its image tile 1.png is missing".to_owned()
+        )]
+    );
+    let (_, table) = kitchen.mesh("tile");
+    assert!(
+        table
+            .materials()
+            .iter()
+            .all(|material| material.normal_map.is_none())
+    );
+
+    fs::write(&image, bytes).expect("restore it");
+    let report = kitchen.cook();
+    assert_eq!(report.notes, []);
+    let (_, table) = kitchen.mesh("tile");
+    // One image worn alike by two materials is one map.
+    assert_eq!(
+        table
+            .materials()
+            .iter()
+            .map(|m| m.normal_map.as_deref())
+            .collect::<Vec<_>>(),
+        [Some("#0.normal"); 2]
+    );
+    let maps: Vec<_> = kitchen
+        .names()
+        .into_iter()
+        .filter(|name| name.contains('#'))
+        .collect();
+    assert_eq!(maps, ["tile#0.colour", "tile#0.normal"]);
+
+    // A broken save keeps the whole model published, and moving geometry encodes no texture.
+    fs::write(source.join("tile.gltf"), "{").expect("interrupted save");
+    let broken = kitchen.cooker.cook_all().expect("cycle");
+    assert_eq!(broken.failed.len(), 1);
+    assert!(broken.published.is_none());
+    tile(0.25)
+        .write_glb(&source.join("tile.glb"))
+        .expect("embedded");
+    fs::remove_file(source.join("tile.gltf")).expect("replace the text file");
+    let embedded = kitchen.cook();
+    assert_eq!(
+        (embedded.cooked, embedded.reused),
+        (1, 4),
+        "the images are known, and still textures of their own"
+    );
+    tile(0.5)
+        .write_glb(&source.join("tile.glb"))
+        .expect("moved");
+    let report = kitchen.cook();
+    assert_eq!((report.cooked, report.texture_preparations), (1, 0));
+}
+
+#[test]
+fn what_thrum_does_not_draw_is_reported_by_name() {
+    let mut kitchen = Kitchen::new();
+    let mut model = ModelWriter::default();
+    let image = model.texture(4, 4, |_, _| [255; 4]).expect("image");
+    model.extension("KHR_materials_clearcoat");
+    model.extension("KHR_texture_transform");
+    let material = model
+        .material(&format!(
+            r#"{{"name":"glass","alphaMode":"BLEND","emissiveFactor":[1,0.5,0],
+                "extensions":{{"KHR_materials_emissive_strength":{{"emissiveStrength":4}}}},
+                "pbrMetallicRoughness":{{"baseColorTexture":{{"index":{image},"extensions":{{"KHR_texture_transform":{{"scale":[2,2]}}}}}}}},
+                "occlusionTexture":{{"index":{image},"texCoord":1}}}}"#
+        ))
+        .expect("material");
+    model.part(
+        Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Some(material),
+    );
+    model
+        .write_glb(&kitchen.scratch.join("src/window.glb"))
+        .expect("model");
+    let report = kitchen.cook();
+    let notes: Vec<_> = report.notes.iter().map(|(_, note)| note.as_str()).collect();
+    assert_eq!(
+        notes,
+        [
+            "KHR_materials_clearcoat is ignored",
+            "material 'glass' blends, which Thrum does not draw; it is cut out at half alpha \
+             instead",
+            "material 'glass': the base colour map ignores KHR_texture_transform; it is drawn \
+             untransformed",
+            "material 'glass': the occlusion map is left out: it uses texture coordinates 1 where \
+             the material's other maps use 0",
+        ]
+    );
+    let (_, table) = kitchen.mesh("window");
+    let glass = table.of_submesh(0).expect("a material");
+    assert_eq!(glass.alpha, AlphaMode::Blend);
+    assert_eq!(glass.emissive, [4.0, 2.0, 0.0]);
+    assert_eq!(glass.maps(), [Some("#0.colour"), None, None, None]);
+}
+
+#[test]
+fn a_head_carries_its_materials_in_its_skin() {
+    let mut kitchen = Kitchen::new();
+    tile(0.0)
+        .write_skinned(&kitchen.scratch.join("src"), "head")
+        .expect("model");
+    kitchen.cook();
+    let (store, manifest) = kitchen.manifest();
+    let entry = manifest
+        .resolve("head/skin", &[Profile::Portable])
+        .expect("skin");
+    let skin = Skin::open(store.map(&entry.product).expect("map")).expect("skin");
+    let ranges: Vec<_> = skin
+        .submeshes()
+        .iter()
+        .map(|part| (part.index_offset, part.index_count))
+        .collect();
+    assert_eq!(ranges, [(0, 6), (6, 6)]);
+    let table = skin.materials().expect("materials");
+    assert_eq!(table.submeshes(), [0, 1]);
+    assert_eq!(table.materials()[1].name, "right");
+    assert_eq!(table.materials()[1].normal_scale, 0.5);
+    assert!(kitchen.names().contains(&"head/skin#0.normal".to_owned()));
+}

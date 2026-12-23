@@ -212,6 +212,9 @@ fn describe(out: &mut impl Write, report: &CookReport) -> std::io::Result<()> {
     for (asset, profile, reason) in &report.refused {
         writeln!(out, "  refused {asset} ({}): {reason}", profile.name())?;
     }
+    for (asset, note) in &report.notes {
+        writeln!(out, "  note {asset}: {note}")?;
+    }
     Ok(())
 }
 
@@ -238,6 +241,11 @@ fn write_result(out: &mut impl Write, report: &CookReport, status: &str) -> std:
             })
         })
         .collect::<Vec<_>>();
+    let notes = report
+        .notes
+        .iter()
+        .map(|(asset, note)| json!({"asset": asset, "note": note}))
+        .collect::<Vec<_>>();
     let published = report
         .published
         .map(|head| json!({"generation": head.generation, "manifest": head.manifest.to_hex()}));
@@ -247,6 +255,7 @@ fn write_result(out: &mut impl Write, report: &CookReport, status: &str) -> std:
         "failed": failed,
         "refused": refused,
         "animations": animations,
+        "notes": notes,
         "published": published,
     });
     writeln!(out, "{result}")

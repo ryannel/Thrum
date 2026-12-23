@@ -1,8 +1,9 @@
 //! Resolve and stage the texture bindings of a cooked placement publication.
 
+use super::model::OpenedModel;
 use super::{
-    Confirmed, GpuTexture, Loader, OpenedTexture, ResidentDetail, ResidentPlacement, Source,
-    StagingPlan,
+    Confirmed, GpuTexture, Loader, OpenedTexture, ResidentDetail, ResidentLook, ResidentPlacement,
+    Source, StagingPlan,
 };
 use crate::PlacementProducts;
 use std::collections::{HashMap, hash_map::Entry};
@@ -12,8 +13,15 @@ use thrum_asset::{AssetError, ContentHash, Ktx2, Ktx2Format, MeshProduct, Produc
 pub(super) struct OpenedPlacement {
     pub(super) products: PlacementProducts,
     pub(super) mesh: Option<MeshProduct>,
-    pub(super) base_colour: Option<OpenedTexture>,
-    pub(super) base_colour_mean: Option<[f32; 3]>,
+    pub(super) look: OpenedLook,
+}
+
+/// What a placement wears, before upload.
+pub(super) enum OpenedLook {
+    /// The textures its caller named: the base colour unless it is already resident, and its mean.
+    Named(Option<OpenedTexture>, Option<[f32; 3]>),
+    /// The model's own materials.
+    Model(OpenedModel),
 }
 
 #[derive(Default)]
@@ -41,15 +49,17 @@ impl Loader {
         confirmed: &Confirmed,
         opened: &mut HashMap<ContentHash, Option<Ktx2>>,
     ) -> Result<(ContentHash, Profile), AssetError> {
-        self.open_linear(source, "detail normal", name, confirmed, opened)
+        self.open_map(source, "detail normal", false, name, confirmed, opened)
     }
 
-    /// Open a linear RGB 2D texture with a full mip chain bound beside the base colour, such
-    /// as a detail normal or an occlusion texture.
-    pub(super) fn open_linear(
+    /// Open a 2D RGB texture with a full mip chain that fills one slot of a material, such as a
+    /// detail normal, an occlusion texture or one of a model's own maps. `srgb` tells a colour
+    /// from linear data.
+    pub(super) fn open_map(
         &self,
         source: Source<'_>,
         role: &'static str,
+        srgb: bool,
         name: &str,
         confirmed: &Confirmed,
         opened: &mut HashMap<ContentHash, Option<Ktx2>>,
@@ -67,15 +77,21 @@ impl Loader {
                 let product = Ktx2::open(source.map(&entry.product)?)?;
                 self.check_texture(&product, false, false)?;
                 let base = product.levels()[0];
-                if product.array_layers() != 0
-                    || !matches!(
-                        product.format(),
-                        Ktx2Format::Rgba8Unorm | Ktx2Format::Bc7Unorm | Ktx2Format::Astc4x4Unorm
-                    )
-                {
-                    return Err(AssetError::UnsupportedTexture(
-                        "detail requires a linear RGB 2D texture",
-                    ));
+                let space = match product.format() {
+                    Ktx2Format::Rgba8Unorm | Ktx2Format::Bc7Unorm | Ktx2Format::Astc4x4Unorm => {
+                        Some(false)
+                    }
+                    Ktx2Format::Rgba8Srgb | Ktx2Format::Bc7Srgb | Ktx2Format::Astc4x4Srgb => {
+                        Some(true)
+                    }
+                    _ => None,
+                };
+                if product.array_layers() != 0 || space != Some(srgb) {
+                    return Err(AssetError::UnsupportedTexture(if srgb {
+                        "a model's colour map requires an sRGB 2D texture"
+                    } else {
+                        "detail requires a linear RGB 2D texture"
+                    }));
                 }
                 if product.levels().len() != (base.width.max(base.height).ilog2() + 1) as usize {
                     return Err(AssetError::UnsupportedTexture(
@@ -131,8 +147,7 @@ impl Loader {
                 let OpenedPlacement {
                     products,
                     mesh,
-                    base_colour,
-                    base_colour_mean,
+                    look,
                 } = opened;
                 let mesh = if let Some(mesh) = confirmed
                     .meshes
@@ -156,28 +171,36 @@ impl Loader {
                     }
                     gpu
                 };
-                let base_colour = self.resident_texture(
-                    plan,
-                    confirmed,
-                    textures,
-                    products.base_colour,
-                    base_colour,
-                    base_colour_mean,
-                )?;
-                let detail = products
-                    .detail_normal
-                    .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
-                    .transpose()?;
-                let occlusion = products
-                    .occlusion_texture
-                    .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
-                    .transpose()?;
+                let look = match look {
+                    OpenedLook::Model(model) => ResidentLook::Model(
+                        self.stage_model(plan, confirmed, textures, details, model)?,
+                    ),
+                    OpenedLook::Named(texture, mean) => {
+                        let base_colour = self.resident_texture(
+                            plan,
+                            confirmed,
+                            textures,
+                            products.base_colour,
+                            texture,
+                            mean,
+                        )?;
+                        let mut stage = |map: Option<(ContentHash, Profile)>| {
+                            map.map(|(hash, _)| {
+                                self.stage_detail(plan, confirmed, textures, details, hash)
+                            })
+                            .transpose()
+                        };
+                        ResidentLook::Named {
+                            base_colour,
+                            detail: stage(products.detail_normal)?,
+                            occlusion: stage(products.occlusion_texture)?,
+                        }
+                    }
+                };
                 Ok(ResidentPlacement {
                     products,
                     mesh,
-                    base_colour,
-                    detail,
-                    occlusion,
+                    look,
                 })
             })
             .collect()

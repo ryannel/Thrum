@@ -1,7 +1,8 @@
 //! The cook cycle: scan sources, plan assets, reuse or cook products, publish one manifest.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
 
 use rayon::prelude::*;
@@ -9,6 +10,7 @@ use thrum_asset::layout::{MANIFEST_MAGIC, ManifestMeta, ManifestRecord, manifest
 use thrum_asset::{ContentHash, Head, Manifest, ProductKind, Profile};
 
 use crate::cas::{Cas, Durability};
+use crate::material::Model;
 use crate::stat_cache::{ScanCounts, StatCache};
 use crate::texture::Quality;
 use crate::write::ContainerWriter;
@@ -16,6 +18,7 @@ use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, texture}
 
 mod identity;
 use identity::{action_key, action_key_sdk_sheet_group};
+mod models;
 
 const MESH_EXTENSIONS: &[&str] = &["gltf", "glb"];
 const TEXTURE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg"];
@@ -93,7 +96,11 @@ pub fn supported_sources() -> Vec<SourceSpec> {
         SourceSpec {
             kind: "mesh",
             patterns: &["*.gltf", "*.glb"],
-            produces: vec![product_spec(ProductKind::Mesh)],
+            // The textures are the images of the model's own materials.
+            produces: vec![
+                product_spec(ProductKind::Mesh),
+                product_spec(ProductKind::Texture),
+            ],
         },
         SourceSpec {
             kind: "texture",
@@ -148,7 +155,9 @@ pub fn supported_sources() -> Vec<SourceSpec> {
             patterns: &["*.face.gltf", "*.face.glb"],
             produces: crate::face::KINDS
                 .into_iter()
-                .map(|(kind, _)| product_spec(kind))
+                .map(|(kind, _)| kind)
+                .chain([ProductKind::Texture])
+                .map(product_spec)
                 .collect(),
         },
     ]
@@ -240,6 +249,9 @@ pub struct CookReport {
     /// them, withdrawing any earlier product for that profile, so loaders select its portable
     /// product.
     pub refused: Vec<(String, Profile, String)>,
+    /// What the models cooked this cycle ask for that Thrum leaves out or draws another way, such
+    /// as a blended material or a missing image, by asset.
+    pub notes: Vec<(String, String)>,
     /// Time spent cooking.
     pub cook_time: Duration,
     /// The new publication, when the manifest changed.
@@ -292,6 +304,26 @@ struct Job {
     source: PathBuf,
     /// Relative input paths and the hashes the key was built from.
     inputs: Vec<(PathBuf, ContentHash)>,
+    /// The glTF model behind a mesh, a head or one of a model's maps.
+    model: Option<ModelJob>,
+}
+
+/// What a job takes from a glTF model.
+#[derive(Clone)]
+struct ModelJob {
+    model: Arc<Model>,
+    /// Which of the model's maps to cook, or `None` for its geometry.
+    map: Option<usize>,
+}
+
+impl Job {
+    /// Jobs with one source and one map share a preparation.
+    fn preparation(&self) -> (&Path, Option<usize>) {
+        (
+            &self.source,
+            self.model.as_ref().and_then(|model| model.map),
+        )
+    }
 }
 
 enum PreparedSource {
@@ -313,7 +345,8 @@ pub struct Cooker {
     actions: HashMap<ContentHash, Product>,
     /// Action keys a profile refused, with the reason, so unchanged sources are not re-decoded.
     refusals: HashMap<ContentHash, String>,
-    gltf_buffers: HashMap<ContentHash, Vec<String>>,
+    /// What each glTF file's bytes say, by its path and their hash.
+    models: HashMap<(PathBuf, ContentHash), Arc<Model>>,
     published: Products,
     published_font_inputs: FontInputs,
     /// Possible private PNGs from the last legacy scan. None means no saved scan was available
@@ -347,7 +380,7 @@ impl Cooker {
             stat,
             actions: HashMap::new(),
             refusals: HashMap::new(),
-            gltf_buffers: HashMap::new(),
+            models: HashMap::new(),
             published: BTreeMap::new(),
             published_font_inputs: BTreeMap::new(),
             legacy_grid_candidates: HashMap::new(),
@@ -665,8 +698,10 @@ impl Cooker {
         }
         // Planning emits all profiles of a source together. Cache hits leave
         // that order intact, and only groups with misses need preparation.
-        misses.sort_by(|left, right| left.source.cmp(&right.source));
-        let groups: Vec<_> = misses.chunk_by(|a, b| a.source == b.source).collect();
+        misses.sort_by(|left, right| left.preparation().cmp(&right.preparation()));
+        let groups: Vec<_> = misses
+            .chunk_by(|a, b| a.preparation() == b.preparation())
+            .collect();
         let outcomes: Vec<_> = groups
             .into_par_iter()
             .map(|jobs| {
@@ -711,6 +746,12 @@ impl Cooker {
             if let Some(anim) = animation_report {
                 report.animations.push(anim);
             }
+            if let Some(ModelJob { model, map: None }) = &jobs[0].model {
+                let notes = model.notes.iter();
+                report
+                    .notes
+                    .extend(notes.map(|note| (jobs[0].name.clone(), note.clone())));
+            }
             report.texture_preparations += usize::from(jobs[0].kind == ProductKind::Texture);
             report.volume_preparations += usize::from(jobs[0].kind == ProductKind::Volume);
             for (job, outcome) in jobs.iter().zip(outcomes) {
@@ -744,12 +785,13 @@ impl Cooker {
         retain_animation_families(&animation_families, &mut products, &mut failed);
         let mut font_inputs = self.resolve_font_bindings(&mut products, fonts);
         // Keep serving the last good products of any asset that failed to plan or cook, except
-        // those its current source refuses.
+        // those its current source refuses. A model's maps are named after it.
         for (name, _) in &failed {
             for (binding, previous) in self
                 .published
                 .range((name.clone(), Profile::Portable)..)
-                .take_while(|((n, _), _)| n == name)
+                .take_while(|((n, _), _)| n.starts_with(name.as_str()))
+                .filter(|((n, _), _)| n.len() == name.len() || n[name.len()..].starts_with('#'))
             {
                 if !refused.contains_key(binding) {
                     products.entry(binding.clone()).or_insert(*previous);
@@ -785,6 +827,7 @@ impl Cooker {
         }
         report.publish_time = start.elapsed();
         report.animations.sort_by(|a, b| a.asset.cmp(&b.asset));
+        report.notes.sort();
         failed.sort();
         failed.dedup();
         report.failed = failed;
@@ -1038,26 +1081,20 @@ impl Cooker {
                     }
                 }
             }
+            let mut model = None;
             if kind == ProductKind::Mesh || crate::face::is_source(path) {
-                match self.mesh_buffers(path, hash) {
-                    Ok(buffers) => {
-                        let mut missing = None;
-                        for buffer in buffers {
-                            match files.get(&buffer) {
-                                Some(buffer_hash) => inputs.push((buffer, *buffer_hash)),
-                                None => missing = Some(buffer),
-                            }
-                        }
-                        if let Some(buffer) = missing {
-                            plan.failed
-                                .push((name, format!("missing glTF buffer {}", buffer.display())));
-                            continue;
-                        }
-                    }
+                match self.model(path, hash, &files, &mut inputs) {
+                    Ok(found) => model = Some(found),
                     Err(error) => {
+                        plan.retry |= matches!(error, CookError::SourceChanged);
                         plan.failed.push((name, error.to_string()));
                         continue;
                     }
+                }
+                if let Some(model) = &model
+                    && matches!(kind, ProductKind::Mesh | ProductKind::Skin)
+                {
+                    self.plan_maps(&name, path, model, &files, &inputs, &mut plan.jobs);
                 }
             }
             let profiles = if matches!(
@@ -1078,7 +1115,10 @@ impl Cooker {
                 self.config.profiles.clone()
             };
             for profile in profiles {
-                let key = action_key(kind, profile, self.config.quality, linear, &inputs);
+                let mut key = action_key(kind, profile, self.config.quality, linear, &inputs);
+                if let Some(model) = &model {
+                    key = model.geometry_key(key);
+                }
                 plan.jobs.push(Job {
                     name: name.clone(),
                     kind,
@@ -1086,6 +1126,7 @@ impl Cooker {
                     key,
                     source: self.config.source.join(path),
                     inputs: inputs.clone(),
+                    model: model.clone().map(|model| ModelJob { model, map: None }),
                 });
             }
         }
@@ -1141,6 +1182,7 @@ impl Cooker {
                     key,
                     source: self.config.source.join(&group.product),
                     inputs: inputs.clone(),
+                    model: None,
                 });
             }
         }
@@ -1208,35 +1250,6 @@ impl Cooker {
                 },
             ),
         }
-    }
-
-    fn mesh_buffers(&mut self, path: &Path, hash: ContentHash) -> Result<Vec<PathBuf>, CookError> {
-        if !self.gltf_buffers.contains_key(&hash) {
-            let is_glb = path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("glb"));
-            let buffers = if is_glb {
-                Vec::new()
-            } else {
-                mesh::external_buffers(&std::fs::read(self.config.source.join(path))?)?
-            };
-            self.gltf_buffers.insert(hash, buffers);
-        }
-        let directory = path.parent().unwrap_or(Path::new(""));
-        let mut resolved = Vec::new();
-        for uri in &self.gltf_buffers[&hash] {
-            let relative = directory.join(uri);
-            if relative
-                .components()
-                .any(|component| !matches!(component, Component::Normal(_)))
-            {
-                return Err(CookError::Source(format!(
-                    "glTF buffer outside the source tree: {uri}"
-                )));
-            }
-            resolved.push(relative);
-        }
-        Ok(resolved)
     }
 
     fn cached_action(&mut self, key: &ContentHash) -> Option<Product> {
@@ -1311,8 +1324,16 @@ impl Cooker {
             }
             prepared
         };
-        if crate::face::is_source(&job.source) {
-            return import(&|path| crate::face::cook(path).map(PreparedSource::Face));
+        if let Some(ModelJob { model, map }) = &job.model {
+            return match map {
+                Some(map) => {
+                    import(&|path| model.maps[*map].prepare(path).map(PreparedSource::Texture))
+                }
+                None if crate::face::is_source(&job.source) => {
+                    import(&|path| crate::face::cook(path, model).map(PreparedSource::Face))
+                }
+                None => import(&|path| mesh::cook(path, model).map(PreparedSource::Mesh)),
+            };
         }
         match job.kind {
             ProductKind::NavTile => Err(CookError::Source(
@@ -1339,10 +1360,9 @@ impl Cooker {
                 }
                 crate::ragdoll::cook(&source, &rig).map(PreparedSource::Mesh)
             }
-            ProductKind::FaceRig => Err(CookError::Source(
-                "a face rig is cooked from a `.face.gltf` or `.face.glb` source".into(),
+            ProductKind::FaceRig | ProductKind::Mesh => Err(CookError::Source(
+                "a mesh and a face rig are cooked from a glTF model".into(),
             )),
-            ProductKind::Mesh => import(&|path| mesh::cook(path).map(PreparedSource::Mesh)),
             ProductKind::Texture => {
                 let linear = classify(&job.source).is_some_and(|(_, _, linear)| linear);
                 texture::prepare_texture(&read_verified()?, linear, is_cutout(&job.source))
@@ -1566,7 +1586,7 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
             thrum_asset::animation::Skeleton::open(owned())?;
         }
         ProductKind::Skin => {
-            thrum_asset::animation::Skin::open(owned())?;
+            thrum_asset::animation::Skin::open(owned())?.materials()?;
         }
         ProductKind::AnimationClip => {
             thrum_asset::animation::Clip::open(owned())?;
@@ -1580,7 +1600,11 @@ fn validate(kind: ProductKind, bytes: &[u8]) -> Result<(), CookError> {
         ProductKind::FaceRig => {
             thrum_asset::animation::FaceRig::open(owned())?;
         }
-        ProductKind::Mesh => thrum_asset::MeshProduct::open(owned())?.validate_references()?,
+        ProductKind::Mesh => {
+            let mesh = thrum_asset::MeshProduct::open(owned())?;
+            mesh.validate_references()?;
+            mesh.materials()?;
+        }
         ProductKind::SpriteSheet => {
             thrum_asset::SheetProduct::open(owned())?;
         }

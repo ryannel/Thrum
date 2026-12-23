@@ -42,7 +42,7 @@ fn cutout_mips_keep_half_alpha_coverage_when_possible() {
         (2, 1, bytes(&[140, 110])),
         (1, 1, bytes(&[110])),
     ];
-    preserve_cutout_coverage(&mut mips);
+    preserve_cutout_coverage(&mut mips, 128);
     assert_eq!(
         mips[1]
             .2
@@ -55,4 +55,45 @@ fn cutout_mips_keep_half_alpha_coverage_when_possible() {
     );
     assert_eq!(mips[0].2[3], 255);
     assert_eq!(mips[0].2[7], 0);
+}
+
+/// Relief of every direction survives each ASTC quality, and mips record the tilt they lose.
+#[test]
+fn a_normal_map_keeps_its_directions_in_every_astc_quality() {
+    use astcenc_rs::{ConfigBuilder, Context, Extents, Image, Swizzle};
+    const SIDE: u32 = 64;
+    let dome = image::RgbaImage::from_fn(SIDE, SIDE, |x, y| {
+        let at = |texel: u32| (texel as f32 + 0.5) / 32.0 - 1.0;
+        let (right, down) = (at(x), at(y));
+        let height = (1.0 - right * right - down * down).max(0.4).sqrt();
+        image::Rgba(crate::demo::normal_texel(right / height, -down / height))
+    });
+    let mips = normal_mips(&dome).levels;
+    let (_, _, texels) = &mips[0];
+    for preset in [astcenc_rs::PRESET_FAST, astcenc_rs::PRESET_THOROUGH] {
+        let blocks = compress_astc(SIDE, SIDE, texels, true, preset).expect("encode");
+        let mut decoder = ConfigBuilder::new()
+            .with_profile(astcenc_rs::Profile::LdrRgba)
+            .with_block_size(Extents::new(4, 4))
+            .with_preset(preset)
+            .build()
+            .and_then(|config| Context::with_threads(1, config))
+            .expect("decoder");
+        let decoded: Image<Vec<Vec<u8>>> = decoder
+            .decompress(&blocks, Extents::new(SIDE, SIDE), Swizzle::rgba())
+            .expect("decode");
+        let worst = decoded.data[0]
+            .iter()
+            .zip(texels)
+            .map(|(decoded, texel)| decoded.abs_diff(*texel))
+            .max();
+        assert!(worst <= Some(16), "{preset:?} is off by {worst:?}");
+    }
+
+    let lost = |level: usize| 255 - mips[level].2[3];
+    assert_eq!(lost(0), 0, "the author's own texels lose nothing");
+    assert!(
+        lost(mips.len() - 1) > 100,
+        "a whole dome in one texel is rough"
+    );
 }

@@ -42,24 +42,120 @@ pub(crate) fn prepare_texture(
         .map_err(CookError::ImageImport)?
         .to_rgba8();
     let (width, height) = image.dimensions();
-    let mut mips = mip_chain(width, height, image.into_raw(), !linear);
+    let mut mips = mip_chain(width, height, image.into_raw(), !linear, false);
     if cutout {
-        preserve_cutout_coverage(&mut mips);
+        preserve_cutout_coverage(&mut mips, 128);
     }
-    let has_alpha = mips[0]
-        .2
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .any(|texel| texel[3] != 255);
-    Ok(TextureMips {
-        linear,
-        has_alpha,
-        levels: mips,
-    })
+    Ok(TextureMips::new(linear, mips))
+}
+
+/// An sRGB model map. Without a cutoff its alpha means nothing and is stored opaque; with one,
+/// smaller mips keep the share of texels at or above that alpha code, and invisible texels do not
+/// bleed their colour into visible ones.
+pub(crate) fn colour_mips(mut image: image::RgbaImage, cutoff: Option<u8>) -> TextureMips {
+    let (width, height) = image.dimensions();
+    if cutoff.is_none() {
+        for texel in image.pixels_mut() {
+            texel[3] = 255;
+        }
+    }
+    let mut mips = mip_chain(width, height, image.into_raw(), true, cutoff.is_some());
+    if let Some(cutoff) = cutoff {
+        preserve_cutout_coverage(&mut mips, cutoff);
+        // The ASTC encoder's slower presets lose the colour of a block with zero alpha throughout,
+        // which the edge of the next block would sample. One code is as absent as none.
+        if cutoff > 1 {
+            for texel in mips
+                .iter_mut()
+                .flat_map(|level| level.2.as_chunks_mut::<4>().0)
+            {
+                texel[3] = texel[3].max(1);
+            }
+        }
+    }
+    TextureMips::new(false, mips)
+}
+
+/// A linear model map whose channels are independent values.
+pub(crate) fn data_mips(image: image::RgbaImage) -> TextureMips {
+    let (width, height) = image.dimensions();
+    TextureMips::new(
+        true,
+        mip_chain(width, height, image.into_raw(), false, false),
+    )
+}
+
+/// A tangent-space normal map. Each mip stores the unit mean direction, and in alpha one less the
+/// widening of a GGX lobe that the averaged-away tilt amounts to.
+///
+/// The mean of unit normals shortens as they spread. Treating them as a von Mises–Fisher lobe of
+/// concentration `k = L(3 - L²)/(1 - L²)` for mean length `L` (Banerjee et al. 2005), the squared
+/// GGX width grows by `2/k`; alpha holds one less the square root of that, which a normal scale
+/// multiplies just as it multiplies the tilt. A texel that lost nothing is opaque: the ASTC encoder
+/// spends its precision on the direction then, and its slower presets fail on a direction under
+/// zero alpha.
+pub(crate) fn normal_mips(image: &image::RgbaImage) -> TextureMips {
+    let (width, height) = image.dimensions();
+    let store = |mean: &[glam::Vec3]| {
+        mean.iter()
+            .flat_map(|&mean| {
+                let length = mean.length().min(1.0);
+                let spread = 1.0 - length * length;
+                let widening = 2.0 * spread / (length * (3.0 - length * length)).max(1e-6);
+                let unit = mean.normalize_or(glam::Vec3::Z);
+                let code = |value: f32| to_u8((value * 127.0 + 128.0) / 255.0);
+                let lost = if spread < 1e-5 {
+                    0.0
+                } else {
+                    widening.min(1.0).sqrt()
+                };
+                [code(unit.x), code(unit.y), code(unit.z), to_u8(1.0 - lost)]
+            })
+            .collect::<Vec<u8>>()
+    };
+    let mut means: Vec<glam::Vec3> = image
+        .pixels()
+        .map(|texel| {
+            let axis = |code: u8| ((f32::from(code) - 128.0) / 127.0).max(-1.0);
+            glam::vec3(axis(texel[0]), axis(texel[1]), axis(texel[2])).normalize_or(glam::Vec3::Z)
+        })
+        .collect();
+    let mut levels = vec![(width, height, store(&means))];
+    let (mut w, mut h) = (width, height);
+    while w > 1 || h > 1 {
+        let (next_w, next_h) = ((w / 2).max(1), (h / 2).max(1));
+        means = (0..next_h)
+            .flat_map(|y| (0..next_w).map(move |x| (x, y)))
+            .map(|(x, y)| {
+                let texel = |dx: u32, dy: u32| {
+                    means[((2 * y + dy).min(h - 1) * w + (2 * x + dx).min(w - 1)) as usize]
+                };
+                (texel(0, 0) + texel(1, 0) + texel(0, 1) + texel(1, 1)) / 4.0
+            })
+            .collect();
+        levels.push((next_w, next_h, store(&means)));
+        (w, h) = (next_w, next_h);
+    }
+    TextureMips::new(true, levels)
 }
 
 impl TextureMips {
+    fn new(linear: bool, levels: Vec<(u32, u32, Vec<u8>)>) -> Self {
+        let has_alpha = levels.iter().any(|level| {
+            level
+                .2
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|texel| texel[3] != 255)
+        });
+        Self {
+            linear,
+            has_alpha,
+            levels,
+        }
+    }
+
     pub(crate) fn encode(&self, profile: Profile, quality: Quality) -> Result<Vec<u8>, CookError> {
         let Self {
             linear,
@@ -231,9 +327,10 @@ pub(crate) fn linear_to_srgb(value: f32) -> u8 {
     })
 }
 
-/// Keep the fraction of texels passing the runtime half-alpha test as the mip footprint grows.
-/// The filter chain itself remains unscaled, so threshold correction does not compound.
-fn preserve_cutout_coverage(levels: &mut [(u32, u32, Vec<u8>)]) {
+/// Keep the fraction of texels at or above the alpha code the runtime tests as the mip footprint
+/// grows. The filter chain itself remains unscaled, so threshold correction does not compound.
+fn preserve_cutout_coverage(levels: &mut [(u32, u32, Vec<u8>)], threshold: u8) {
+    let threshold = usize::from(threshold);
     let Some(((_, _, base), smaller)) = levels.split_first_mut() else {
         return;
     };
@@ -242,7 +339,7 @@ fn preserve_cutout_coverage(levels: &mut [(u32, u32, Vec<u8>)]) {
         .iter()
         .skip(3)
         .step_by(4)
-        .filter(|&&alpha| alpha >= 128)
+        .filter(|&&alpha| usize::from(alpha) >= threshold)
         .count();
     for (_, _, level) in smaller {
         let mut histogram = [0_usize; 256];
@@ -259,19 +356,26 @@ fn preserve_cutout_coverage(levels: &mut [(u32, u32, Vec<u8>)]) {
             covered += histogram[alpha];
             let error =
                 (u64::try_from(covered).unwrap_or_default() * denominator).abs_diff(desired);
-            if (error, alpha.abs_diff(128)) < (nearest.0, nearest.1.abs_diff(128)) {
+            if (error, alpha.abs_diff(threshold)) < (nearest.0, nearest.1.abs_diff(threshold)) {
                 nearest = (error, alpha);
             }
         }
         for alpha in level.iter_mut().skip(3).step_by(4) {
             let code = usize::from(*alpha);
-            *alpha = u8::try_from((code * 128 / nearest.1).min(255)).expect("clamped alpha");
+            *alpha = u8::try_from((code * threshold / nearest.1).min(255)).expect("clamped alpha");
         }
     }
 }
 
 /// Full chain largest first as `(width, height, rgba)`; 2×2 box filter with edge clamping.
-fn mip_chain(width: u32, height: u32, rgba: Vec<u8>, srgb: bool) -> Vec<(u32, u32, Vec<u8>)> {
+/// `weighted` averages colour in proportion to alpha.
+fn mip_chain(
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+    srgb: bool,
+    weighted: bool,
+) -> Vec<(u32, u32, Vec<u8>)> {
     let decode = |value: u8, channel: usize| {
         if srgb && channel < 3 {
             srgb_to_linear(value)
@@ -299,14 +403,27 @@ fn mip_chain(width: u32, height: u32, rgba: Vec<u8>, srgb: bool) -> Vec<(u32, u3
         let mut next = vec![0.0_f32; (next_w * next_h * 4) as usize];
         for y in 0..next_h {
             for x in 0..next_w {
+                let texels = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(dx, dy)| {
+                    let sx = (2 * x + dx).min(w - 1);
+                    let sy = (2 * y + dy).min(h - 1);
+                    ((sy * w + sx) * 4) as usize
+                });
+                let alpha: f32 = texels.iter().map(|&texel| linear[texel + 3]).sum();
                 for channel in 0..4 {
-                    let mut sum = 0.0;
-                    for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-                        let sx = (2 * x + dx).min(w - 1);
-                        let sy = (2 * y + dy).min(h - 1);
-                        sum += linear[((sy * w + sx) * 4) as usize + channel];
-                    }
-                    next[((y * next_w + x) * 4) as usize + channel] = sum / 4.0;
+                    let mean = if weighted && channel < 3 && alpha > 0.0 {
+                        let mut sum = 0.0;
+                        for texel in texels {
+                            sum += linear[texel + channel] * linear[texel + 3];
+                        }
+                        sum / alpha
+                    } else {
+                        let mut sum = 0.0;
+                        for texel in texels {
+                            sum += linear[texel + channel];
+                        }
+                        sum / 4.0
+                    };
+                    next[((y * next_w + x) * 4) as usize + channel] = mean;
                 }
             }
         }

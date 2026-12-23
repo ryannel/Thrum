@@ -1,0 +1,701 @@
+//! A glTF file's own materials: the table its mesh or skin product carries, and the images that
+//! become that model's maps.
+//!
+//! Only the materials its scene uses are read. Each distinct map becomes a texture product named
+//! after the model (`meshes/crate#0.colour`), cooked for every profile like any other texture. A
+//! map is keyed by its encoded image rather than by the whole file, so editing a model's geometry
+//! never encodes its textures again.
+//!
+//! What Thrum does not draw is reported by name and left out; it never refuses the model.
+
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Component, Path, PathBuf};
+
+use thrum_asset::{AlphaMode, ContentHash, ModelMaterial, ModelMaterials};
+
+use crate::CookError;
+use crate::texture::{self, TextureMips};
+
+/// Version of the recipes that turn an image into a map: the BLAKE3 digest of the pinned products
+/// `cooker_identity_golden_model_maps` cooks.
+pub(crate) const MAP_VERSION: &str =
+    "b911ecc8a14312ff29e2de186773aa8aca85e0e0c17526f27eef53fbb81e70bb";
+
+/// What a map means, which decides its colour space, channels and mip filter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Role {
+    /// sRGB colour. With a cutoff its alpha is kept and tested, against this code in 1–255.
+    Colour { cutoff: Option<u8> },
+    /// Linear tangent-space normal.
+    Normal,
+    /// Linear occlusion, roughness and metalness, packed from up to two images.
+    Surface { occlusion_strength: f32 },
+    /// sRGB emission.
+    Emissive,
+}
+
+impl Role {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Colour { .. } => "colour",
+            Self::Normal => "normal",
+            Self::Surface { .. } => "surface",
+            Self::Emissive => "emissive",
+        }
+    }
+
+    pub(crate) fn linear(self) -> bool {
+        matches!(self, Self::Normal | Self::Surface { .. })
+    }
+}
+
+/// Where an image's encoded bytes live, enough to tell when they change.
+#[derive(Clone, Debug, PartialEq)]
+enum Encoded {
+    /// A file beside the model, relative to the source root once resolved.
+    File(PathBuf),
+    /// Inside the model file, with the hash of its bytes.
+    Embedded(ContentHash),
+    /// A byte range of an external buffer.
+    Buffer(PathBuf, usize, usize),
+}
+
+/// One image of the glTF document.
+#[derive(Clone, Debug, PartialEq)]
+struct Image {
+    index: usize,
+    encoded: Encoded,
+}
+
+/// One map to cook.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Map {
+    /// Appended to the model's manifest name.
+    pub(crate) name: String,
+    pub(crate) role: Role,
+    /// The image, or for a surface map its occlusion then its roughness and metalness.
+    images: [Option<Image>; 2],
+}
+
+impl Map {
+    /// Everything the encoded map depends on besides the texture recipe, or `None` when a file
+    /// it reads is not in `files`.
+    pub(crate) fn identity(&self, files: &BTreeMap<PathBuf, ContentHash>) -> Option<ContentHash> {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(b"model map\0");
+        hasher.update(MAP_VERSION.as_bytes());
+        hasher.update(self.role.name().as_bytes());
+        match self.role {
+            Role::Colour { cutoff } => {
+                hasher.update(&[u8::from(cutoff.is_some()), cutoff.unwrap_or(0)])
+            }
+            Role::Surface { occlusion_strength } => {
+                hasher.update(&occlusion_strength.to_bits().to_le_bytes())
+            }
+            Role::Normal | Role::Emissive => &mut hasher,
+        };
+        for image in &self.images {
+            let Some(image) = image else {
+                hasher.update(b"-");
+                continue;
+            };
+            let hash = match &image.encoded {
+                Encoded::Embedded(hash) => *hash,
+                Encoded::File(path) => *files.get(path)?,
+                Encoded::Buffer(path, offset, length) => {
+                    hasher.update(&(*offset as u64).to_le_bytes());
+                    hasher.update(&(*length as u64).to_le_bytes());
+                    *files.get(path)?
+                }
+            };
+            hasher.update(hash.as_bytes());
+        }
+        Some(ContentHash::from_bytes(*hasher.finalize().as_bytes()))
+    }
+
+    /// Image files this map reads besides the model and its buffers.
+    pub(crate) fn files(&self) -> impl Iterator<Item = &PathBuf> {
+        self.images
+            .iter()
+            .flatten()
+            .filter_map(|image| match &image.encoded {
+                Encoded::File(path) => Some(path),
+                _ => None,
+            })
+    }
+
+    /// Decode and filter this map from the model at `path`.
+    pub(crate) fn prepare(&self, path: &Path) -> Result<TextureMips, CookError> {
+        let import = |source: gltf::Error| CookError::MeshImport {
+            path: Some(path.into()),
+            source,
+        };
+        let document = gltf::Gltf::open(path).map_err(import)?;
+        let decode = |image: &Option<Image>| {
+            image
+                .as_ref()
+                .map(|image| {
+                    let bytes =
+                        image_bytes(&document, image.index, path.parent()).map_err(import)?;
+                    image::load_from_memory(&bytes)
+                        .map(|image| image.to_rgba8())
+                        .map_err(CookError::ImageImport)
+                })
+                .transpose()
+        };
+        let [first, second] = &self.images;
+        let (first, second) = (decode(first)?, decode(second)?);
+        match (self.role, first, second) {
+            (Role::Surface { occlusion_strength }, occlusion, metal) => {
+                pack_surface(occlusion, metal, occlusion_strength)
+            }
+            (Role::Colour { cutoff }, Some(image), _) => Ok(texture::colour_mips(image, cutoff)),
+            (Role::Emissive, Some(image), _) => Ok(texture::colour_mips(image, None)),
+            (Role::Normal, Some(image), _) => Ok(texture::normal_mips(&image)),
+            (_, None, _) => Err(CookError::Source("a model map has no image".into())),
+        }
+    }
+}
+
+/// One texture holding occlusion, roughness and metalness, whichever images they came from.
+fn pack_surface(
+    occlusion: Option<image::RgbaImage>,
+    metal: Option<image::RgbaImage>,
+    strength: f32,
+) -> Result<TextureMips, CookError> {
+    let extent = |image: &Option<image::RgbaImage>| {
+        image.as_ref().map_or((0, 0), image::RgbaImage::dimensions)
+    };
+    let (a, b) = (extent(&occlusion), extent(&metal));
+    let (width, height) = (a.0.max(b.0), a.1.max(b.1));
+    if width == 0 || height == 0 {
+        return Err(CookError::Source("a model map has no image".into()));
+    }
+    let fit = |image: Option<image::RgbaImage>| {
+        image.map(|image| {
+            if image.dimensions() == (width, height) {
+                image
+            } else {
+                let filter = image::imageops::FilterType::Triangle;
+                image::imageops::resize(&image, width, height, filter)
+            }
+        })
+    };
+    let (occlusion, metal) = (fit(occlusion), fit(metal));
+    let packed = image::RgbaImage::from_fn(width, height, |x, y| {
+        let occluded = occlusion.as_ref().map_or(1.0, |image| {
+            1.0 + strength * (f32::from(image.get_pixel(x, y)[0]) / 255.0 - 1.0)
+        });
+        let [_, roughness, metalness, _] = metal
+            .as_ref()
+            .map_or([255; 4], |image| image.get_pixel(x, y).0);
+        image::Rgba([texture::to_u8(occluded), roughness, metalness, 255])
+    });
+    Ok(texture::data_mips(packed))
+}
+
+/// The encoded bytes of image `index`, from the model file, a buffer or a file beside it.
+fn image_bytes(
+    document: &gltf::Gltf,
+    index: usize,
+    base: Option<&Path>,
+) -> Result<Vec<u8>, gltf::Error> {
+    let image = document
+        .images()
+        .nth(index)
+        .ok_or(gltf::Error::MissingBlob)?;
+    match image.source() {
+        gltf::image::Source::Uri { uri, .. } => {
+            gltf::buffer::Data::from_source(gltf::buffer::Source::Uri(uri), base).map(|data| data.0)
+        }
+        gltf::image::Source::View { view, .. } => {
+            let range = view.offset()..view.offset() + view.length();
+            let short = gltf::Error::BufferLength {
+                buffer: view.buffer().index(),
+                expected: range.end,
+                actual: 0,
+            };
+            match view.buffer().source() {
+                gltf::buffer::Source::Bin => document
+                    .blob
+                    .as_ref()
+                    .and_then(|blob| blob.get(range))
+                    .map(<[u8]>::to_vec)
+                    .ok_or(short),
+                source @ gltf::buffer::Source::Uri(_) => {
+                    let data = gltf::buffer::Data::from_source(source, base)?;
+                    data.0.get(range).map(<[u8]>::to_vec).ok_or(short)
+                }
+            }
+        }
+    }
+}
+
+/// What a glTF file says about its materials, read once for each version of the file.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Model {
+    /// External buffers, relative to the source root.
+    pub(crate) buffers: Vec<PathBuf>,
+    /// Maps in table order.
+    pub(crate) maps: Vec<Map>,
+    /// What the file asks for that Thrum leaves out or draws another way, one sentence each.
+    pub(crate) notes: Vec<String>,
+    /// Names of maps left out because an image file is missing.
+    missing: Vec<String>,
+    materials: Vec<ModelMaterial>,
+    /// Table index and texture-coordinate set of each glTF material, `None` for the default one.
+    slots: HashMap<Option<usize>, (u32, u32)>,
+}
+
+impl Model {
+    /// Read the model in `bytes`, which came from `path` under the source root `root`.
+    pub(crate) fn read(root: &Path, path: &Path, bytes: &[u8]) -> Result<Self, CookError> {
+        let document = gltf::Gltf::from_slice(bytes)
+            .map_err(|source| CookError::MeshImport { path: None, source })?;
+        let directory = path.parent().unwrap_or(Path::new(""));
+        let mut model = Self::default();
+        for buffer in document.buffers() {
+            if let gltf::buffer::Source::Uri(uri) = buffer.source()
+                && !uri.starts_with("data:")
+            {
+                model.buffers.push(beside(directory, uri).ok_or_else(|| {
+                    CookError::Source(format!("glTF buffer outside the source tree: {uri}"))
+                })?);
+            }
+        }
+        let mut reader = Reader {
+            document: &document,
+            directory,
+            base: root.join(directory),
+            model: &mut model,
+        };
+        reader.scene();
+        reader.extensions();
+        Ok(model)
+    }
+
+    /// This model without the maps whose image files are absent from `files`, each reported.
+    pub(crate) fn available(&self, files: &BTreeMap<PathBuf, ContentHash>) -> Self {
+        let mut model = self.clone();
+        let Self {
+            maps,
+            notes,
+            missing,
+            materials,
+            ..
+        } = &mut model;
+        maps.retain(|map| {
+            let Some(file) = map.files().find(|file| !files.contains_key(*file)) else {
+                return true;
+            };
+            notes.push(format!(
+                "map {} is left out: its image {} is missing",
+                map.name,
+                file.display()
+            ));
+            missing.push(map.name.clone());
+            for material in &mut *materials {
+                for slot in [
+                    &mut material.colour_map,
+                    &mut material.normal_map,
+                    &mut material.surface_map,
+                    &mut material.emissive_map,
+                ] {
+                    slot.take_if(|name| *name == map.name);
+                }
+            }
+            false
+        });
+        model
+    }
+
+    /// The action key of the geometry product, whose table names only the maps that exist.
+    pub(crate) fn geometry_key(&self, key: ContentHash) -> ContentHash {
+        if self.missing.is_empty() {
+            return key;
+        }
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(key.as_bytes());
+        for name in &self.missing {
+            hasher.update(name.as_bytes());
+            hasher.update(b"\0");
+        }
+        ContentHash::from_bytes(*hasher.finalize().as_bytes())
+    }
+
+    /// The table index and texture-coordinate set of a primitive's material.
+    pub(crate) fn slot(&self, material: &gltf::Material<'_>) -> (u32, u32) {
+        self.slots
+            .get(&material.index())
+            .copied()
+            .unwrap_or_default()
+    }
+
+    /// Whether the back of a triangle wearing table entry `material` is visible.
+    pub(crate) fn double_sided(&self, material: u32) -> bool {
+        self.materials
+            .get(material as usize)
+            .is_some_and(|material| material.double_sided)
+    }
+
+    /// The table for a product whose submesh `i` wears material `submeshes[i]`, or `None` when
+    /// the file names no material: a product without a table wears glTF's default throughout.
+    pub(crate) fn table(&self, submeshes: Vec<u32>) -> Result<Option<ModelMaterials>, CookError> {
+        if self.slots.keys().all(Option::is_none) {
+            return Ok(None);
+        }
+        Ok(Some(ModelMaterials::new(
+            self.materials.clone(),
+            submeshes,
+        )?))
+    }
+}
+
+struct Reader<'a> {
+    document: &'a gltf::Gltf,
+    directory: &'a Path,
+    base: PathBuf,
+    model: &'a mut Model,
+}
+
+impl Reader<'_> {
+    fn note(&mut self, note: String) {
+        if !self.model.notes.contains(&note) {
+            self.model.notes.push(note);
+        }
+    }
+
+    /// Read every material the scene's triangles wear, in glTF order.
+    fn scene(&mut self) {
+        let document = self.document;
+        let scene = document
+            .default_scene()
+            .or_else(|| document.scenes().next());
+        let mut nodes: Vec<_> = scene.into_iter().flat_map(|scene| scene.nodes()).collect();
+        let mut used = BTreeMap::new();
+        while let Some(node) = nodes.pop() {
+            nodes.extend(node.children());
+            for primitive in node.mesh().into_iter().flat_map(|mesh| mesh.primitives()) {
+                if primitive.mode() != gltf::mesh::Mode::Triangles {
+                    continue;
+                }
+                if primitive.get(&gltf::Semantic::Colors(0)).is_some() {
+                    self.note("vertex colours are ignored".into());
+                }
+                let material = primitive.material();
+                // The unnamed default material sorts after every authored one.
+                used.insert(material.index().unwrap_or(usize::MAX), material);
+            }
+        }
+        for material in used.into_values() {
+            let slot = u32::try_from(self.model.materials.len()).unwrap_or(u32::MAX);
+            let index = material.index();
+            let (material, uv_set) = self.material(&material);
+            self.model.materials.push(material);
+            self.model.slots.insert(index, (slot, uv_set));
+        }
+    }
+
+    fn extensions(&mut self) {
+        let unsupported: Vec<_> = self
+            .document
+            .extensions_used()
+            .filter(|name| {
+                name.starts_with("KHR_materials_") && *name != "KHR_materials_emissive_strength"
+            })
+            .map(|name| format!("{name} is ignored"))
+            .collect();
+        for note in unsupported {
+            self.note(note);
+        }
+    }
+
+    fn material(&mut self, source: &gltf::Material<'_>) -> (ModelMaterial, u32) {
+        let pbr = source.pbr_metallic_roughness();
+        let label = source.name().map_or_else(
+            || {
+                source
+                    .index()
+                    .map_or_else(|| "default".into(), |index| index.to_string())
+            },
+            |name| format!("'{name}'"),
+        );
+        let unit = |value: f32| value.clamp(0.0, 1.0);
+        let base_colour = pbr.base_color_factor().map(unit);
+        let alpha = match source.alpha_mode() {
+            gltf::material::AlphaMode::Opaque => AlphaMode::Opaque,
+            gltf::material::AlphaMode::Mask => AlphaMode::Mask {
+                cutoff: source.alpha_cutoff().unwrap_or(0.5).max(0.0),
+            },
+            gltf::material::AlphaMode::Blend => {
+                self.note(format!(
+                    "material {label} blends, which Thrum does not draw; it is cut out at half \
+                     alpha instead"
+                ));
+                AlphaMode::Blend
+            }
+        };
+        let strength = source
+            .extension_value("KHR_materials_emissive_strength")
+            .and_then(|value| value.get("emissiveStrength"))
+            .and_then(serde_json::Value::as_f64)
+            .map_or(1.0, |value| narrow(value).max(0.0));
+        let emissive = source
+            .emissive_factor()
+            .map(|value| value.max(0.0) * strength);
+
+        let colour = pbr.base_color_texture();
+        let surface = pbr.metallic_roughness_texture();
+        let glow = source
+            .emissive_texture()
+            .filter(|_| emissive.iter().any(|channel| *channel > 0.0));
+        let normal = source.normal_texture().filter(|map| map.scale() != 0.0);
+        let occlusion = source
+            .occlusion_texture()
+            .filter(|map| map.strength() > 0.0);
+        let uv_set = colour
+            .as_ref()
+            .map(gltf::texture::Info::tex_coord)
+            .or_else(|| {
+                normal
+                    .as_ref()
+                    .map(gltf::material::NormalTexture::tex_coord)
+            })
+            .or_else(|| surface.as_ref().map(gltf::texture::Info::tex_coord))
+            .or_else(|| glow.as_ref().map(gltf::texture::Info::tex_coord))
+            .or_else(|| {
+                occlusion
+                    .as_ref()
+                    .map(gltf::material::OcclusionTexture::tex_coord)
+            })
+            .unwrap_or(0);
+
+        let place = Place {
+            label: &label,
+            uv_set,
+        };
+        let transformed =
+            |info: &gltf::texture::Info<'_>| info.extension_value(TRANSFORM).is_some();
+        let colour_image = colour.and_then(|map| {
+            self.image(
+                &place,
+                "base colour",
+                map.tex_coord(),
+                transformed(&map),
+                &map.texture(),
+            )
+        });
+        let normal_scale = normal
+            .as_ref()
+            .map_or(1.0, gltf::material::NormalTexture::scale);
+        let normal_image = normal.and_then(|map| {
+            let moved = map.extension_value(TRANSFORM).is_some();
+            self.image(&place, "normal", map.tex_coord(), moved, &map.texture())
+        });
+        let occlusion_strength = occlusion.as_ref().map_or(1.0, |map| unit(map.strength()));
+        let occlusion_image = occlusion.and_then(|map| {
+            let moved = map.extension_value(TRANSFORM).is_some();
+            self.image(&place, "occlusion", map.tex_coord(), moved, &map.texture())
+        });
+        let surface_image = surface.and_then(|map| {
+            self.image(
+                &place,
+                "metallic-roughness",
+                map.tex_coord(),
+                transformed(&map),
+                &map.texture(),
+            )
+        });
+        let emissive_image = glow.and_then(|map| {
+            self.image(
+                &place,
+                "emissive",
+                map.tex_coord(),
+                transformed(&map),
+                &map.texture(),
+            )
+        });
+
+        let number = source.index().unwrap_or_default();
+        let cutoff = alpha
+            .cutoff()
+            .map(|cutoff| texture::to_u8(cutoff / base_colour[3].max(1e-6)).max(1));
+        let material = ModelMaterial {
+            name: source.name().unwrap_or_default().to_owned(),
+            base_colour,
+            metalness: unit(pbr.metallic_factor()),
+            roughness: unit(pbr.roughness_factor()),
+            normal_scale,
+            occlusion_strength,
+            emissive,
+            alpha,
+            double_sided: source.double_sided(),
+            colour_map: self.map(number, Role::Colour { cutoff }, [colour_image, None]),
+            normal_map: self.map(number, Role::Normal, [normal_image, None]),
+            surface_map: self.map(
+                number,
+                Role::Surface {
+                    occlusion_strength: if occlusion_image.is_some() {
+                        occlusion_strength
+                    } else {
+                        1.0
+                    },
+                },
+                [occlusion_image, surface_image],
+            ),
+            emissive_map: self.map(number, Role::Emissive, [emissive_image, None]),
+        };
+        (material, uv_set)
+    }
+
+    /// The name of the map made from `images`, shared with an earlier material that wants the
+    /// same one.
+    fn map(&mut self, material: usize, role: Role, images: [Option<Image>; 2]) -> Option<String> {
+        if images.iter().all(Option::is_none) {
+            return None;
+        }
+        let maps = &mut self.model.maps;
+        let known = maps
+            .iter()
+            .find(|map| map.role == role && map.images == images)
+            .map(|map| map.name.clone());
+        Some(known.unwrap_or_else(|| {
+            let name = format!("#{material}.{}", role.name());
+            maps.push(Map {
+                name: name.clone(),
+                role,
+                images,
+            });
+            name
+        }))
+    }
+
+    /// The image of one texture reference, or `None` with a note when it cannot be drawn.
+    fn image(
+        &mut self,
+        place: &Place<'_>,
+        what: &str,
+        uv_set: u32,
+        transformed: bool,
+        texture: &gltf::Texture<'_>,
+    ) -> Option<Image> {
+        let Place {
+            label,
+            uv_set: chosen,
+        } = *place;
+        if uv_set != chosen {
+            self.note(format!(
+                "material {label}: the {what} map is left out: it uses texture coordinates \
+                 {uv_set} where the material's other maps use {chosen}"
+            ));
+            return None;
+        }
+        if transformed {
+            self.note(format!(
+                "material {label}: the {what} map ignores {TRANSFORM}; it is drawn untransformed"
+            ));
+        }
+        let mirrored = gltf::texture::WrappingMode::MirroredRepeat;
+        let sampler = texture.sampler();
+        if sampler.wrap_s() == mirrored || sampler.wrap_t() == mirrored {
+            self.note(format!(
+                "material {label}: the {what} map repeats without mirroring"
+            ));
+        }
+        let source = texture.source();
+        let encoded = match self.encoded(&source) {
+            Ok(encoded) => encoded,
+            Err(reason) => {
+                self.note(format!(
+                    "material {label}: the {what} map is left out: {reason}"
+                ));
+                return None;
+            }
+        };
+        Some(Image {
+            index: source.index(),
+            encoded,
+        })
+    }
+
+    fn encoded(&self, image: &gltf::Image<'_>) -> Result<Encoded, String> {
+        match image.source() {
+            gltf::image::Source::Uri { uri, .. } if !uri.starts_with("data:") => {
+                beside(self.directory, uri)
+                    .map(Encoded::File)
+                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+            }
+            gltf::image::Source::View { view, .. }
+                if let gltf::buffer::Source::Uri(uri) = view.buffer().source()
+                    && !uri.starts_with("data:") =>
+            {
+                beside(self.directory, uri)
+                    .map(|path| Encoded::Buffer(path, view.offset(), view.length()))
+                    .ok_or_else(|| format!("{uri} is outside the source tree"))
+            }
+            _ => {
+                let bytes = image_bytes(self.document, image.index(), Some(&self.base))
+                    .map_err(|error| error.to_string())?;
+                match image::guess_format(&bytes) {
+                    Ok(image::ImageFormat::Png | image::ImageFormat::Jpeg) => {
+                        Ok(Encoded::Embedded(ContentHash::of(&bytes)))
+                    }
+                    Ok(other) => Err(format!("{other:?} images are not supported")),
+                    Err(_) => Err("its image is neither PNG nor JPEG".into()),
+                }
+            }
+        }
+    }
+}
+
+/// The glTF extension that moves, turns or scales one map's texture coordinates.
+const TRANSFORM: &str = "KHR_texture_transform";
+
+/// The material a texture reference belongs to and the coordinates its maps share.
+struct Place<'a> {
+    label: &'a str,
+    uv_set: u32,
+}
+
+/// The file a glTF URI names from `directory`, relative to the source root, or `None` when it
+/// leaves the root.
+fn beside(directory: &Path, uri: &str) -> Option<PathBuf> {
+    let mut path = directory.to_path_buf();
+    for component in Path::new(&decoded(uri)).components() {
+        match component {
+            Component::Normal(name) => path.push(name),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !path.pop() {
+                    return None;
+                }
+            }
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(path)
+}
+
+/// `uri` with its `%xx` escapes decoded; a malformed escape stays as written.
+fn decoded(uri: &str) -> String {
+    let bytes = uri.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let code = (bytes[at] == b'%')
+            .then(|| uri.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|digits| u8::from_str_radix(digits, 16).ok());
+        out.push(code.unwrap_or(bytes[at]));
+        at += if code.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8(out).unwrap_or_else(|_| uri.to_owned())
+}
+
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "a strength is stored at the record's own precision"
+)]
+fn narrow(value: f64) -> f32 {
+    value as f32
+}

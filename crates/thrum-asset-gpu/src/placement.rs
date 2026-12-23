@@ -17,9 +17,19 @@ const SCALE_RANGE: std::ops::RangeInclusive<f32> = 1e-4..=1e4;
 /// a conservative range, since `f32` world positions lose precision with distance.
 const MAX_DISTANCE: f64 = 1e6;
 
-/// A cooked mesh, its textures and where it stands in the world.
+/// A cooked model and where it stands in the world.
 ///
-/// Build one with [`MeshPlacement::new`] and the placement transform methods, which only turn, scale
+/// [`MeshPlacement::model`] names a model and draws it as its author made it, with the materials
+/// and images in its own glTF file:
+///
+/// ```
+/// use thrum_asset_gpu::MeshPlacement;
+///
+/// let crate_by_the_door = MeshPlacement::model("meshes/crate").at([2.0, 0.0, 1.0]).on_ground();
+/// ```
+///
+/// [`MeshPlacement::new`] dresses a mesh in textures and factors the caller names instead. Place
+/// either with the placement transform methods, which only turn, scale
 /// uniformly and move. Finite inputs still have to pass the bounds and rigidity checks below, and
 /// a turn that names no rotation is refused by name:
 ///
@@ -46,7 +56,7 @@ pub struct MeshPlacement {
     /// extension, such as `meshes/rock` for `assets/meshes/rock.gltf`.
     pub mesh: String,
     /// Manifest name of its base-colour texture, such as `textures/white` for
-    /// `assets/textures/white.png`.
+    /// `assets/textures/white.png`. Empty on a [`MeshPlacement::model`], which wears its own.
     pub texture: String,
     /// Optional manifest name for the linear RGB detail normal in this mesh's publication.
     /// Supported on rigid placements only; [`crate::CookedAssets::new`] refuses a `detail_normal`
@@ -69,7 +79,8 @@ pub struct MeshPlacement {
     /// Column-major object-to-world transform: rotation, one uniform positive scale and
     /// translation, in metres.
     pub transform: [[f32; 4]; 4],
-    /// Material factors applied with the cooked texture.
+    /// Material factors applied with the cooked texture. On a [`MeshPlacement::model`] they
+    /// multiply the factors of each of its own materials, and start at one.
     pub material: CookedMaterial,
     /// Raise or lower the mesh so that its lowest point, after rotation and scale, sits at the
     /// transform's height (the ground when that is zero) instead of its origin. It uses the
@@ -78,6 +89,8 @@ pub struct MeshPlacement {
     pub rest_on_ground: bool,
     /// Whether this placement casts direct-light shadows.
     pub casts_shadows: bool,
+    /// The model's own materials draw it, rather than `texture` and `material` alone.
+    pub(crate) own_materials: bool,
     pub(crate) foliage: Option<crate::FoliageBatch>,
     pub(crate) foliage_detail: Option<crate::FoliageDetailBand>,
     pub(crate) foliage_crossover_px: Option<f32>,
@@ -88,6 +101,29 @@ pub struct MeshPlacement {
 }
 
 impl MeshPlacement {
+    /// The model called `name` as its author made it, at the world origin, unrotated, at scale 1.
+    ///
+    /// `name` is the glTF file's path under the cooked folder without the extension, such as
+    /// `meshes/crate` for `assets/meshes/crate.glb`. Every part of the model wears the material
+    /// its file gives it: base colour, metalness, roughness, normal, occlusion and emission with
+    /// their images, cut-out alpha and double-sided faces. No texture is named here.
+    ///
+    /// [`Self::material`], [`Self::occlusion`] and [`Self::transmission`] still apply, multiplying
+    /// what the model says, so one model can stand in several tints. A detail normal, an occlusion
+    /// texture and a [`crate::FoliageBatch`] belong to [`Self::new`];
+    /// [`crate::CookedAssets::new`] refuses them on a model.
+    pub fn model(name: impl Into<String>) -> Self {
+        Self {
+            own_materials: true,
+            material: CookedMaterial {
+                base_colour: [1.0; 4],
+                roughness: 1.0,
+                metalness: 1.0,
+            },
+            ..Self::new(name, "")
+        }
+    }
+
     /// The mesh and texture at the world origin, unrotated, at scale 1, with the default
     /// material.
     pub fn new(mesh: impl Into<String>, texture: impl Into<String>) -> Self {
@@ -105,6 +141,7 @@ impl MeshPlacement {
             material: CookedMaterial::default(),
             rest_on_ground: false,
             casts_shadows: true,
+            own_materials: false,
             foliage: None,
             foliage_detail: None,
             foliage_crossover_px: None,
@@ -300,6 +337,14 @@ impl MeshPlacement {
                 fault,
             })
         };
+        if self.own_materials
+            && (self.detail_normal.is_some()
+                || self.occlusion_texture.is_some()
+                || self.foliage.is_some()
+                || !self.texture.is_empty())
+        {
+            return refuse(PlacementFault::ModelTextures);
+        }
         if let Some(texture) = &self.detail_normal {
             if let Some(batch) = &self.foliage {
                 return refuse(PlacementFault::FoliageDetailNormal {
@@ -404,6 +449,9 @@ pub struct PlacementError {
 /// Correction required before a cooked mesh can be placed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlacementFault {
+    /// Name the mesh and its textures with [`MeshPlacement::new`], or let
+    /// [`MeshPlacement::model`] draw the model's own materials with no texture named.
+    ModelTextures,
     /// Supply disjoint, ordered levels and select the direct indexed path.
     InvalidLevels,
     /// Remove the `detail_normal` binding from this `FoliageBatch` placement (detail normals are
@@ -509,6 +557,13 @@ impl fmt::Display for PlacementError {
         let Self { index, mesh, fault } = self;
         write!(f, "mesh placement {index} ({mesh:?}) ")?;
         match fault {
+            PlacementFault::ModelTextures => {
+                return f.write_str(
+                    "is a model that wears its own materials, and also names a texture, a detail \
+                     normal, an occlusion texture or a foliage batch; remove that binding, or \
+                     place the mesh with MeshPlacement::new",
+                );
+            }
             PlacementFault::InvalidLevels => {
                 f.write_str("has invalid or overlapping direct mesh levels")
             }

@@ -6,15 +6,18 @@
 //! winding, so the importer swaps two corners of each triangle to keep them counter-clockwise from
 //! the front, and keeps normals on the same side. Vertices are welded, then each submesh is vertex-cache and overdraw optimized,
 //! vertex fetch is reordered, and meshoptimizer splits it into meshlets with culling bounds. The
-//! portable index buffer is emitted in meshlet order.
+//! portable index buffer is emitted in meshlet order. The model's own materials travel in the same
+//! product, one for each submesh ([`crate::material`]).
 
 use std::path::Path;
 
+use thrum_asset::ModelMaterials;
 use thrum_asset::layout::{
     MESH_MAGIC, MeshMeta, Meshlet, MeshletBounds, Submesh, VertexAttributes, mesh_tag,
 };
 
 use crate::CookError;
+use crate::material::Model;
 use crate::write::ContainerWriter;
 
 /// Meshlet vertex limit; 64 suits mesh-shader hardware and compute-expanded portable culling.
@@ -32,21 +35,15 @@ struct Vertex {
     uv: [f32; 2],
 }
 
-/// Source files a glTF reads besides itself (external buffers), relative to its directory.
-pub(crate) fn external_buffers(gltf_bytes: &[u8]) -> Result<Vec<String>, CookError> {
-    let document = gltf::Gltf::from_slice(gltf_bytes)
-        .map_err(|source| CookError::MeshImport { path: None, source })?;
-    Ok(document
-        .buffers()
-        .filter_map(|buffer| match buffer.source() {
-            gltf::buffer::Source::Uri(uri) if !uri.starts_with("data:") => Some(uri.to_owned()),
-            _ => None,
-        })
-        .collect())
+/// One triangle primitive in the scene's frame, and the table index of the material it wears.
+struct Primitive {
+    vertices: Vec<Vertex>,
+    indices: Vec<u32>,
+    material: u32,
 }
 
 /// Cook a glTF or GLB file into a meshlet mesh container.
-pub(crate) fn cook(path: &Path) -> Result<Vec<u8>, CookError> {
+pub(crate) fn cook(path: &Path, model: &Model) -> Result<Vec<u8>, CookError> {
     let source = |source: gltf::Error| CookError::MeshImport {
         path: Some(path.into()),
         source,
@@ -60,7 +57,7 @@ pub(crate) fn cook(path: &Path) -> Result<Vec<u8>, CookError> {
     let mut primitives = Vec::new();
     if let Some(scene) = scene {
         for node in scene.nodes() {
-            gather(&node, IDENTITY, &buffers, &mut primitives)?;
+            gather(&node, IDENTITY, &buffers, model, &mut primitives)?;
         }
     }
     if primitives.is_empty() {
@@ -69,7 +66,7 @@ pub(crate) fn cook(path: &Path) -> Result<Vec<u8>, CookError> {
             path.display()
         )));
     }
-    Ok(build(primitives))
+    build(primitives, model)
 }
 
 /// Inspect a glTF or GLB static model without writing any files.
@@ -133,6 +130,14 @@ pub(crate) fn inspect(
             }
         })?;
 
+    let invalid = |reason: String| InspectError::InvalidSource {
+        path: path.to_path_buf(),
+        reason,
+    };
+    let bytes = std::fs::read(path).map_err(|error| invalid(error.to_string()))?;
+    let model =
+        Model::read(Path::new(""), path, &bytes).map_err(|error| invalid(error.to_string()))?;
+
     let scene = document
         .default_scene()
         .or_else(|| document.scenes().next());
@@ -142,7 +147,7 @@ pub(crate) fn inspect(
     if let Some(scene) = scene {
         for node in scene.nodes() {
             count_nodes(&node, &mut node_count, &mut mesh_count);
-            gather(&node, IDENTITY, &buffers, &mut primitives).map_err(|error| {
+            gather(&node, IDENTITY, &buffers, &model, &mut primitives).map_err(|error| {
                 InspectError::InvalidSource {
                     path: path.to_path_buf(),
                     reason: error.to_string(),
@@ -159,15 +164,12 @@ pub(crate) fn inspect(
     }
 
     let primitive_count = primitives.len();
-    let vertex_count: usize = primitives.iter().map(|(verts, _)| verts.len()).sum();
-    let triangle_count: usize = primitives
-        .iter()
-        .map(|(_, indices)| indices.len() / 3)
-        .sum();
+    let vertex_count: usize = primitives.iter().map(|part| part.vertices.len()).sum();
+    let triangle_count: usize = primitives.iter().map(|part| part.indices.len() / 3).sum();
     let bounds = Bounds3::from_points(
         primitives
             .iter()
-            .flat_map(|(verts, _)| verts.iter().map(|v| v.position)),
+            .flat_map(|part| part.vertices.iter().map(|v| v.position)),
     )
     .ok_or_else(|| InspectError::InvalidSource {
         path: path.to_path_buf(),
@@ -224,6 +226,7 @@ pub(crate) fn inspect(
         bounds,
         material_count: materials.len(),
         materials,
+        notes: model.notes,
     })
 }
 
@@ -304,7 +307,8 @@ fn gather(
     node: &gltf::Node<'_>,
     parent: Matrix,
     buffers: &[gltf::buffer::Data],
-    out: &mut Vec<(Vec<Vertex>, Vec<u32>)>,
+    model: &Model,
+    out: &mut Vec<Primitive>,
 ) -> Result<(), CookError> {
     let world = multiply(&parent, &node.transform().matrix());
     if let Some(mesh) = node.mesh() {
@@ -338,7 +342,8 @@ fn gather(
                 Some(normals) => normals.map(|n| transform_normal(&world, n)).collect(),
                 None => smooth_normals(&positions, &indices),
             };
-            let uvs: Vec<[f32; 2]> = reader.read_tex_coords(0).map_or_else(
+            let (material, uv_set) = model.slot(&primitive.material());
+            let uvs: Vec<[f32; 2]> = reader.read_tex_coords(uv_set).map_or_else(
                 || vec![[0.0; 2]; positions.len()],
                 |uv| uv.into_f32().collect(),
             );
@@ -351,11 +356,15 @@ fn gather(
                     uv: uvs.get(index).copied().unwrap_or_default(),
                 })
                 .collect();
-            out.push((vertices, indices));
+            out.push(Primitive {
+                vertices,
+                indices,
+                material,
+            });
         }
     }
     for child in node.children() {
-        gather(&child, world, buffers, out)?;
+        gather(&child, world, buffers, model, out)?;
     }
     Ok(())
 }
@@ -408,16 +417,18 @@ struct Built {
     submeshes: Vec<Submesh>,
 }
 
-fn build(primitives: Vec<(Vec<Vertex>, Vec<u32>)>) -> Vec<u8> {
+fn build(primitives: Vec<Primitive>, model: &Model) -> Result<Vec<u8>, CookError> {
     // Concatenate, then weld identical vertices across the whole mesh.
     let mut vertices = Vec::new();
     let mut ranges = Vec::new();
     let mut indices = Vec::new();
-    for (primitive_vertices, primitive_indices) in primitives {
+    let mut worn = Vec::with_capacity(primitives.len());
+    for primitive in primitives {
         let base = u32::try_from(vertices.len()).unwrap_or(u32::MAX);
-        vertices.extend(primitive_vertices);
+        vertices.extend(primitive.vertices);
         let start = indices.len();
-        indices.extend(primitive_indices.into_iter().map(|index| index + base));
+        indices.extend(primitive.indices.into_iter().map(|index| index + base));
+        worn.push(primitive.material);
         ranges.push(start..indices.len());
     }
     let (unique, remap) = meshopt::generate_vertex_remap(&vertices, Some(&indices));
@@ -448,7 +459,8 @@ fn build(primitives: Vec<(Vec<Vertex>, Vec<u32>)>) -> Vec<u8> {
         submeshes: Vec::new(),
     };
     let adapter = adapter(&vertices);
-    for range in ranges {
+    for (range, &material) in ranges.into_iter().zip(&worn) {
+        let double_sided = model.double_sided(material);
         let meshlets = meshopt::build_meshlets(
             &indices[range],
             &adapter,
@@ -464,7 +476,8 @@ fn build(primitives: Vec<(Vec<Vertex>, Vec<u32>)>) -> Vec<u8> {
                 center: b.center,
                 radius: b.radius,
                 cone_apex: b.cone_apex,
-                cone_cutoff: b.cone_cutoff,
+                // The back of a double-sided triangle is visible, so no cone may cull it.
+                cone_cutoff: if double_sided { 1.0 } else { b.cone_cutoff },
                 cone_axis: b.cone_axis,
                 reserved: 0.0,
             });
@@ -490,7 +503,7 @@ fn build(primitives: Vec<(Vec<Vertex>, Vec<u32>)>) -> Vec<u8> {
             meshlet_count: u32::try_from(built.meshlets.len() - meshlet_offset).unwrap_or(u32::MAX),
         });
     }
-    encode(&built)
+    Ok(encode(&built, model.table(worn)?.as_ref()))
 }
 
 fn adapter(vertices: &[Vertex]) -> meshopt::VertexDataAdapter<'_> {
@@ -498,7 +511,7 @@ fn adapter(vertices: &[Vertex]) -> meshopt::VertexDataAdapter<'_> {
         .expect("Vertex stride and position offset are valid by construction")
 }
 
-fn encode(built: &Built) -> Vec<u8> {
+fn encode(built: &Built, materials: Option<&ModelMaterials>) -> Vec<u8> {
     let mut bounds_min = [f32::INFINITY; 3];
     let mut bounds_max = [f32::NEG_INFINITY; 3];
     for position in &built.positions {
@@ -528,6 +541,7 @@ fn encode(built: &Built) -> Vec<u8> {
         .section(mesh_tag::MESHLET_TRIANGLES, &built.meshlet_triangles)
         .section(mesh_tag::MESHLET_BOUNDS, &built.bounds)
         .section(mesh_tag::SUBMESHES, &built.submeshes)
+        .materials(materials)
         .finish()
 }
 
@@ -536,7 +550,8 @@ mod tests {
     #[test]
     fn mesh_imports_keep_the_original_parser_and_file_errors() {
         use std::error::Error;
-        let parse = super::external_buffers(b"{").expect_err("invalid glTF");
+        let parse =
+            Model::read(Path::new(""), Path::new("a.gltf"), b"{").expect_err("invalid glTF");
         assert!(matches!(
             parse,
             crate::CookError::MeshImport { path: None, .. }
@@ -545,7 +560,8 @@ mod tests {
 
         let root = thrum_test_support::Scratch::new("mesh-error");
         let path = root.join("absent.gltf");
-        let file = cook(&path).expect_err("missing glTF");
+        let model = Model::default();
+        let file = cook(&path, &model).expect_err("missing glTF");
         assert!(
             matches!(&file, crate::CookError::MeshImport { path: Some(actual), .. } if actual == &path)
         );
@@ -562,7 +578,7 @@ mod tests {
             r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"missing.bin","byteLength":4}]}"#,
         )
         .expect("glTF with missing external buffer");
-        let buffers = cook(&path).expect_err("external glTF buffer missing");
+        let buffers = cook(&path, &model).expect_err("external glTF buffer missing");
         let source = buffers
             .source()
             .expect("buffer importer source")
@@ -576,7 +592,7 @@ mod tests {
 
     use thrum_asset::{MeshProduct, ProductBytes};
 
-    use super::{cook, octahedral};
+    use super::{Model, cook, octahedral};
 
     /// One triangle, counter-clockwise from +Z in its own space, optionally with +Z normals,
     /// under `nodes` (a JSON node array whose first entry is the scene root and whose last
@@ -647,9 +663,10 @@ mod tests {
         for (case, nodes, positions) in cases {
             for normals in [true, false] {
                 let path = write_triangle(root.path(), nodes, positions, normals);
-                let product =
-                    MeshProduct::open(ProductBytes::copy_from(&cook(&path).expect("cook")))
-                        .expect("mesh product");
+                let product = MeshProduct::open(ProductBytes::copy_from(
+                    &cook(&path, &Model::default()).expect("cook"),
+                ))
+                .expect("mesh product");
                 assert_faces_plus_z(&product, &format!("{case}, normals {normals}"));
             }
         }
