@@ -84,7 +84,7 @@ pub(super) struct ReflectionPrepared {
     samples_pipeline: wgpu::ComputePipeline,
     samples_group: wgpu::BindGroup,
     samples: wgpu::Buffer,
-    chain: Option<chain::ReflectionChain>,
+    chain: Option<Box<chain::ReflectionChain>>,
 }
 
 impl ReflectionPrepared {
@@ -282,11 +282,15 @@ impl ReflectionPrepared {
         device: &crate::runtime::DeviceSite,
         tags: Option<&wgpu::Buffer>,
     ) {
-        self.chain = Some(chain::ReflectionChain::new(device, self, tags));
+        self.chain = Some(Box::new(chain::ReflectionChain::new(device, self, tags)));
     }
 
     pub(super) fn chain_texture(&self) -> Option<&wgpu::Texture> {
-        self.chain.as_ref().map(chain::ReflectionChain::texture)
+        self.chain.as_deref().map(chain::ReflectionChain::texture)
+    }
+
+    pub(super) fn chain_encoding(&self) -> Option<&wgpu::Buffer> {
+        self.chain.as_deref()?.encoding()
     }
 
     pub(super) fn sampled(&self) -> (&wgpu::TextureView, &wgpu::TextureView, &wgpu::Sampler) {

@@ -540,7 +540,7 @@ fn check_analytic_cube(
             }
         }
     }
-    println!("closed form governed={governed} {filter:?}: levels 0 and 6 differ by {worst:?}");
+    eprintln!("closed form governed={governed} {filter:?}: levels 0 and 6 differ by {worst:?}");
 }
 
 // Gauss-Legendre integration over incident NoL and azimuth. Reflection symmetry

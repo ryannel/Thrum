@@ -37,3 +37,12 @@ For Chrome, use the proving ground's web build and a pinned exit route with a he
 Run `python3 scripts/lighting_browser_cost.py --web WEB --exit-source SOURCE --exit-route ROUTE --output RUN`
 under the Chrome lock. Keep RUN/record.json as cost-chrome-webgpu.json with the investigations
 of any changes over 25% beside it. Both targets use the same check in scripts/lighting_cost.py.
+
+## Gloss row
+
+`THRUM_LIGHTING_JOURNEY=gloss` (`?journey=gloss` in Chrome) shows seven metal spheres from glossy to fully
+rough under the open sky, and `gloss-cloud` the same under broken cloud. Each sphere reads one level of the
+sky's reflection. `THRUM_GLOSS_INSPECT=RUN` captures it on the Mac and
+`node examples/lighting/gloss_chrome.mjs RUN` in Chrome, with both settings of the
+`atmosphere.reflection filter` quality control. `python3 examples/lighting/package_gloss.py RUN REVIEW` puts the
+original filter above the filtered chain in each still and movie.

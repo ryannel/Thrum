@@ -505,6 +505,23 @@ impl AtmospherePrepared {
                 )
             })
             .transpose()?;
+        let sky_tag = self
+            .reflection
+            .chain_encoding()
+            .map(|buffer| {
+                graph.resource(
+                    ResourceDescriptor::Buffer {
+                        bytes: buffer.size(),
+                        usage: wgpu::BufferUsages::STORAGE,
+                    },
+                    ResourceScope::Persistent {
+                        owner: REFLECTION_OWNER_BASE + 4,
+                        epoch: self.epoch,
+                        initialized: false,
+                    },
+                )
+            })
+            .transpose()?;
         let dfg = AtmosphereStage::Dfg;
         let accesses = chart_reads(dfg, charts)
             .chain([
@@ -537,16 +554,11 @@ impl AtmospherePrepared {
                                 0..CHART_LIGHTING_BYTES,
                                 AccessKind::UniformRead,
                             ),
-                            // A filtered level also reads the tag of level 0's sky.
-                            if mip == 0 {
-                                Access::new(tags.clone(), 0..4, AccessKind::StorageWrite)
-                            } else {
-                                Access::new(
-                                    tags.clone(),
-                                    0..u64::from(mip * 4 + 4),
-                                    AccessKind::StorageReadWrite,
-                                )
-                            },
+                            Access::new(
+                                tags.clone(),
+                                u64::from(mip * 4)..u64::from(mip * 4 + 4),
+                                AccessKind::StorageWrite,
+                            ),
                         ]
                     }),
             )
@@ -557,14 +569,23 @@ impl AtmospherePrepared {
             )])
             // Level 0's pass also builds the chain the other levels read.
             .chain(chain.iter().map(|chain| {
+                let kind = if mip == 0 {
+                    AccessKind::StorageWrite
+                } else {
+                    AccessKind::SampledRead
+                };
+                Access::new(chain.clone(), 0..u64::from(MIP_COUNT * 6), kind)
+            }))
+            .chain(sky_tag.iter().map(|tag| {
+                let kind = if mip == 0 {
+                    AccessKind::StorageWrite
+                } else {
+                    AccessKind::StorageRead
+                };
                 Access::new(
-                    chain.clone(),
-                    0..u64::from(MIP_COUNT * 6),
-                    if mip == 0 {
-                        AccessKind::StorageWrite
-                    } else {
-                        AccessKind::SampledRead
-                    },
+                    tag.clone(),
+                    0..super::reflection::chain::ENCODING_BYTES,
+                    kind,
                 )
             }))
             .collect();

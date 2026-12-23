@@ -6,10 +6,13 @@ use crate::error::RenderError;
 use crate::shaders::{Shader, wgsl};
 
 pub(super) const WORKGROUP_EDGE: u32 = 8;
+pub(in crate::atmosphere) const ENCODING_BYTES: u64 = 16;
 
 #[derive(Clone)]
 pub(super) struct ReflectionChain {
     texture: wgpu::Texture,
+    /// The encoding of the sky the chain holds, when the sky has an overlay.
+    encoding: Option<wgpu::Buffer>,
     build_pipeline: wgpu::ComputePipeline,
     build_groups: [wgpu::BindGroup; MIP_COUNT as usize],
     filter_pipeline: wgpu::ComputePipeline,
@@ -31,13 +34,25 @@ impl ReflectionChain {
                 ..Default::default()
             })
         };
+        let encoding = tags.map(|_| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("atmosphere sky mip chain encoding"),
+                size: ENCODING_BYTES,
+                usage: wgpu::BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            })
+        });
         let mips = || 0..MIP_COUNT;
         let (build_pipeline, build_layout) = pipeline(
             device,
             "atmosphere sky mip chain",
             "chain_main",
-            Shader::AtmosphereReflectionChain,
-            &build_bindings(),
+            if tags.is_some() {
+                Shader::AtmosphereOverlayReflectionChain
+            } else {
+                Shader::AtmosphereReflectionChain
+            },
+            &build_bindings(tags.is_some()),
         );
         let build_groups = groups(mips().map(|mip| {
             let input = if mip == 0 {
@@ -45,10 +60,15 @@ impl ReflectionChain {
             } else {
                 level(&chain, mip - 1)
             };
+            let output = level(&chain, mip);
+            let entries = [view(0, &input), view(1, &output)]
+                .into_iter()
+                .chain(encodings(tags, encoding.as_ref(), 2))
+                .collect::<Vec<_>>();
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("atmosphere sky mip chain level"),
                 layout: &build_layout,
-                entries: &[view(0, &input), view(1, &level(&chain, mip))],
+                entries: &entries,
             })
         }));
         let (filter_pipeline, filter_layout) = pipeline(
@@ -81,10 +101,7 @@ impl ReflectionChain {
                 },
             ]
             .into_iter()
-            .chain(tags.map(|tags| wgpu::BindGroupEntry {
-                binding: 4,
-                resource: tags.as_entire_binding(),
-            }))
+            .chain(encodings(tags, encoding.as_ref(), 4))
             .collect::<Vec<_>>();
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("atmosphere filtered specular mip"),
@@ -94,6 +111,7 @@ impl ReflectionChain {
         }));
         Self {
             texture: chain,
+            encoding: encoding.clone(),
             build_pipeline,
             build_groups,
             filter_pipeline,
@@ -103,6 +121,10 @@ impl ReflectionChain {
 
     pub(super) fn texture(&self) -> &wgpu::Texture {
         &self.texture
+    }
+
+    pub(super) fn encoding(&self) -> Option<&wgpu::Buffer> {
+        self.encoding.as_ref()
     }
 
     /// Reduce level 0 to the chain. Recorded in level 0's own pass, so the chain
@@ -130,6 +152,21 @@ impl ReflectionChain {
         dispatch(pass, mip);
         Ok(())
     }
+}
+
+/// Every level's tag, then the tag of the sky in the chain.
+fn encodings<'a>(
+    tags: Option<&'a wgpu::Buffer>,
+    encoding: Option<&'a wgpu::Buffer>,
+    first: u32,
+) -> impl Iterator<Item = wgpu::BindGroupEntry<'a>> {
+    tags.into_iter()
+        .chain(encoding)
+        .zip(first..)
+        .map(|(buffer, binding)| wgpu::BindGroupEntry {
+            binding,
+            resource: buffer.as_entire_binding(),
+        })
 }
 
 fn dispatch(pass: &mut wgpu::ComputePass<'_>, mip: u32) {
@@ -179,8 +216,8 @@ fn output(binding: u32) -> wgpu::BindGroupLayoutEntry {
     )
 }
 
-fn build_bindings() -> [wgpu::BindGroupLayoutEntry; 2] {
-    [
+fn build_bindings(overlay: bool) -> Vec<wgpu::BindGroupLayoutEntry> {
+    let mut entries = vec![
         binding::texture(
             0,
             wgpu::ShaderStages::COMPUTE,
@@ -188,7 +225,19 @@ fn build_bindings() -> [wgpu::BindGroupLayoutEntry; 2] {
             wgpu::TextureViewDimension::D2Array,
         ),
         output(1),
-    ]
+    ];
+    if overlay {
+        entries.extend(encoding_bindings(2));
+    }
+    entries
+}
+
+/// Layout entries for [`encodings`].
+fn encoding_bindings(first: u32) -> [wgpu::BindGroupLayoutEntry; 2] {
+    let tags = crate::atmosphere::overlay::REFLECTION_TAGS_BYTES;
+    [(first, tags), (first + 1, ENCODING_BYTES)].map(|(binding, bytes)| {
+        binding::storage(binding, wgpu::ShaderStages::COMPUTE, false, bytes)
+    })
 }
 
 fn filter_bindings(overlay: bool) -> Vec<wgpu::BindGroupLayoutEntry> {
@@ -205,39 +254,51 @@ fn filter_bindings(overlay: bool) -> Vec<wgpu::BindGroupLayoutEntry> {
         binding::storage(3, compute, true, SAMPLE_BYTES),
     ];
     if overlay {
-        entries.push(binding::storage(
-            4,
-            compute,
-            false,
-            crate::atmosphere::overlay::REFLECTION_TAGS_BYTES,
-        ));
+        entries.extend(encoding_bindings(4));
     }
     entries
 }
 
-pub(crate) fn build_source() -> String {
+fn encoding_source(overlay: bool, first: u32, level: &str, sky: &str) -> String {
+    if !overlay {
+        return format!("{level} {{}}\n");
+    }
     format!(
-        "{}{}",
+        "{}
+@group(0) @binding({first}) var<storage, read_write> reflection_tags: ReflectionTags;
+@group(0) @binding({}) var<storage, read_write> chain_encoding: vec4<u32>;
+{level} {{ {sky} }}
+",
+        wgsl!("atmosphere/chart_lighting.wgsl"),
+        first + 1,
+    )
+}
+
+pub(crate) fn build_source(overlay: bool) -> String {
+    format!(
+        "{}{}{}",
         super::chain_constants(),
+        encoding_source(
+            overlay,
+            2,
+            "fn keep_sky_encoding()",
+            "chain_encoding.x = reflection_tags.tags[0][0];",
+        ),
         wgsl!("atmosphere/reflection_chain.wgsl")
     )
 }
 
 pub(crate) fn filter_source(overlay: bool) -> String {
-    let encoding = if overlay {
-        concat!(
-            wgsl!("atmosphere/chart_lighting.wgsl"),
-            "\n@group(0) @binding(4) var<storage, read_write> reflection_tags: ReflectionTags;\n",
-            // A level holds the encoding of the sky it was filtered from.
-            "fn publish_chain_encoding(mip: u32) { reflection_tags.tags[mip / 4u][mip % 4u] = reflection_tags.tags[0][0]; }\n",
-        )
-    } else {
-        "fn publish_chain_encoding(mip: u32) {}\n"
-    };
     format!(
-        "{}{}{encoding}{}\n{}",
+        "{}{}{}{}\n{}",
         super::shader_constants(),
         super::chain_constants(),
+        encoding_source(
+            overlay,
+            4,
+            "fn publish_chain_encoding(mip: u32)",
+            "reflection_tags.tags[mip / 4u][mip % 4u] = chain_encoding.x;",
+        ),
         wgsl!("atmosphere/cube_direction.wgsl"),
         wgsl!("atmosphere/reflection_filter.wgsl"),
     )

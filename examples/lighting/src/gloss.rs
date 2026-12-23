@@ -13,7 +13,7 @@ const GLOSSIEST: f32 = 0.045;
 
 /// The row from the front, with the Sun's side of the sky behind the camera.
 fn front() -> Camera {
-    camera([0.0, 1.35, 6.6], 0.0, 5.0)
+    camera([0.0, 1.1, 4.8], 0.0, 2.0)
 }
 
 fn placements() -> Vec<MeshPlacement> {
@@ -50,11 +50,11 @@ pub fn build(clouds: bool) -> Result<SkyGame, Box<dyn Error>> {
         .add()?;
     let y = controls
         .slider("camera.y", "Eye height", 0.3..=30.0)
-        .default(1.35)
+        .default(1.1)
         .add()?;
     let z = controls
         .slider("camera.z", "Eye south", -20.0..=40.0)
-        .default(6.6)
+        .default(4.8)
         .add()?;
     let yaw = controls
         .slider("camera.yaw", "Turn right", -180.0..=180.0)
@@ -62,7 +62,7 @@ pub fn build(clouds: bool) -> Result<SkyGame, Box<dyn Error>> {
         .add()?;
     let pitch = controls
         .slider("camera.pitch", "Look down", -60.0..=89.0)
-        .default(5.0)
+        .default(2.0)
         .add()?;
     let elevation = controls
         .slider("sun.elevation", "Sun elevation", -18.0..=89.0)
@@ -80,6 +80,7 @@ pub fn build(clouds: bool) -> Result<SkyGame, Box<dyn Error>> {
     })
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
+    .with_recipe_temporal_sampling()
     .with_meshes(placements())?;
     if clouds { broken_cloud(game) } else { Ok(game) }
 }

@@ -57,26 +57,26 @@ fn filtered_chain_keeps_the_original_brightness_from_day_through_twilight() {
             });
             assert!(full == restored, "the original filter returns unchanged");
             // Sky, diffuse and level 0 do not depend on the filter.
-            assert!(chain[..3] == full[..3]);
+            for (chain, full) in chain.iter().zip(&full).take(3) {
+                assert!(chain == full, "a product the filter does not own changed");
+            }
             for level in 1..7 {
                 let [chain, full] = [&chain, &full].map(|products| texels(&products[2 + level]));
-                let count = full.len() as f32;
                 for band in 0..3 {
-                    let difference = chain
+                    let light =
+                        |texels: &[[f32; 4]]| texels.iter().map(|texel| texel[band]).sum::<f32>();
+                    let (filtered, original) = (light(&chain), light(&full));
+                    let local = chain
                         .iter()
                         .zip(&full)
                         .map(|(chain, full)| (chain[band] - full[band]).abs())
                         .sum::<f32>();
-                    let light = full.iter().map(|texel| texel[band]).sum::<f32>();
-                    println!(
-                        "{elevation} level {level} band {band}: mean difference {:.4}",
-                        difference / light
-                    );
+                    // The original taps set the allowance. Against a dense integral of
+                    // the sky they stray up to 8.5% locally and, with the Sun on a face
+                    // axis at the horizon, 4.8% in level 6's total. The chain is 0.7% there.
                     assert!(
-                        difference < 0.05 * light,
-                        "{elevation} level {level} band {band}: {} of {}",
-                        difference / count,
-                        light / count
+                        (filtered - original).abs() < 0.06 * original && local < 0.1 * original,
+                        "{elevation} level {level} band {band}: light {filtered} of {original}, local {local}"
                     );
                 }
             }
