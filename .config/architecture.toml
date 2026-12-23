@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -65,8 +65,9 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
 
 [packages.thrum-dynamics3d]
 manifest = "crates/thrum-dynamics3d/Cargo.toml"
-rule_package = true
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-sim3d"]
+profile_base = true
+profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity." }
 
 [packages.thrum-npc]
 manifest = "crates/thrum-npc/Cargo.toml"

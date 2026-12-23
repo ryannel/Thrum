@@ -34,6 +34,7 @@ play = ["dep:thrum-app", "thrum-app/gamepad", "dep:thrum-asset", "dep:thrum-asse
 thrum-controls = { version = "=0.1.0", path = "../thrum-controls", default-features = false }
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-derive = { version = "=0.1.0", path = "../thrum-derive" }
+thrum-dynamics3d = { version = "=0.1.0", path = "../thrum-dynamics3d" }
 thrum-network = { version = "=0.1.0", path = "../thrum-network", optional = true }
 thrum-transport = { version = "=0.1.0", path = "../thrum-transport", default-features = false, optional = true }
 sha2 = { version = "0.10.9", optional = true }

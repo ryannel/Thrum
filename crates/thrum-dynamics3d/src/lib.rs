@@ -18,7 +18,7 @@ mod inertia;
 mod step;
 mod turn;
 
-pub use body::{Body, BodyError, BodyKind, BodyShape, Mass};
+pub use body::{Body, BodyError, BodyKind, BodyShape, BodyState, Mass};
 pub use contacts::{
     ContactEntry, ContactEvent, ContactEventKind, ContactKey, ContactPartner, ContactPoint,
     ContactTarget, Contacts, SensorOverlap, event_id,
@@ -32,3 +32,6 @@ pub use thrum_sim3d::{
     MeshPlacement, MeshSource, PartShape, PartSlot, Piece, PieceBuilder, PlacedPart, ShapePart,
     UnitTurn, Vector3, contact_manifold,
 };
+
+#[doc(hidden)]
+pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");
