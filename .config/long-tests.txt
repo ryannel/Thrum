@@ -46,5 +46,7 @@ helm-course it release # sweep_scale::two_thousand_one_hundred_*: a 2,100-trial 
 thrum-render features=creation-counters cpu-later
 thrum-asset-gpu features=draw-probe,fault-probe it lib
 v1-game features=draw-probe,creation-counters lib it
+# Compares the named capabilities using the creation ledger.
+thrum-clouds features=thrum-render/creation-counters it
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 thrum-engine features=multiplayer,dev lib it
