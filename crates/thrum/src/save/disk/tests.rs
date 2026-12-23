@@ -2,7 +2,7 @@ use std::path::Path;
 
 use thrum_test_support::Scratch;
 
-use super::{Disk, free_name, replace};
+use super::{Disk, free_name, put_back, replace};
 
 fn text(path: &Path) -> String {
     std::fs::read_to_string(path).expect("test fixture")
@@ -73,6 +73,22 @@ fn a_write_that_fails_leaves_the_old_file_under_its_own_name() {
     std::fs::remove_dir(&next).unwrap();
     replace(&path, b"new", Some(&aside)).unwrap();
     assert_eq!((text(&path), text(&aside)), ("new".into(), "old".into()));
+}
+
+#[test]
+fn an_old_file_that_cannot_go_back_keeps_its_second_name() {
+    let folder = Scratch::new("put-back");
+    let (path, kept) = (folder.join("best.save"), folder.join("kept.save"));
+    std::fs::write(&kept, "old").unwrap();
+    put_back(&kept, &folder.join("gone/best.save"));
+    assert_eq!(text(&kept), "old");
+    // Linked, as `keep` leaves it, and moved, as on a volume without links.
+    std::fs::hard_link(&kept, &path).unwrap();
+    put_back(&kept, &path);
+    assert_eq!((text(&path).as_str(), kept.exists()), ("old", false));
+    std::fs::rename(&path, &kept).unwrap();
+    put_back(&kept, &path);
+    assert_eq!((text(&path).as_str(), kept.exists()), ("old", false));
 }
 
 /// A folder where the slot should be is as unreadable as a damaged file, and cannot be linked.
