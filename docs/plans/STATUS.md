@@ -4,7 +4,7 @@ The orchestrate script writes this page from the plan files and record files aft
 
 ## Overview
 
-14 of 60 modules done · 43 in progress · 3 to come
+15 of 60 modules done · 42 in progress · 3 to come
 
 ### Needs you now
 
@@ -690,7 +690,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 - Walk from shelter into wind-driven rain: slanted streaks, splashes, rings and darkening ground agree with the passing front, on the Mac and in Chrome (PUDDLES WP10): Not Started · [plan](PUDDLES/PLAN.md)
 - TERRAIN's design: Design Ready for Review · [design](TERRAIN/DESIGN.md) · [plan](TERRAIN/PLAN.md)
 - Plants in one batch keep individual colours across detail changes (VEGETATION WP13): Not Started · [plan](VEGETATION/PLAN.md)
-- See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light (FOREST-ASSETS WP6): Ready for Review · [plan](FOREST-ASSETS/PLAN.md) · [latest review](../../.orchestrate/evidence/FOREST-ASSETS/WP6-review.md)
+- A deer herd finds its own way to the river, takes turns at the bank, startles at the viewer and stands on the ground it walks, and a flock circles above (FAUNA WP3): Not Started · [plan](FAUNA/PLAN.md)
 - A visitor's page says how big it is, shows it loading, offers a quality and plays a film where the scene can't run (PLATFORM-RUNTIME-WEB WP5): In Progress · [plan](PLATFORM-RUNTIME-WEB/PLAN.md) · [latest review](../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5-review.md)
 - LIGHTING's design: Design Ready for Review · [design](LIGHTING/DESIGN.md) · [plan](LIGHTING/PLAN.md)
 - Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome (POST-PROCESS WP1): Ready for Review · [plan](POST-PROCESS/PLAN.md) · [latest review](../../.orchestrate/evidence/POST-PROCESS/WP1-review.md)
@@ -699,6 +699,7 @@ A planner or the lead chose each of these where your words left it open. Each st
 
 ### Recently done
 
+- See the herd's deer walk, trot, gallop, graze and bed down, and the hawk perch and land, under the valley light (FOREST-ASSETS WP6), 23 Dec · [review](../../.orchestrate/evidence/FOREST-ASSETS/WP6-review.md)
 - Foliage material and caster GPU checks build only the pipelines their claims need (VEGETATION WP23), 23 Dec · [review](../../.orchestrate/evidence/VEGETATION/WP23-review.md)
 - Two valley walks show where mapped water and mist spend a frame, and a game can tell why its river isn't moving (RIVERS WP18), 23 Dec · [review](../../.orchestrate/evidence/RIVERS/WP18-review.md)
 - A scene of cooked mesh rows reserves memory in proportion to its meshes, not the most the device allows (CONTENT-LOOP WP13), 23 Dec · [review](../../.orchestrate/evidence/CONTENT-LOOP/WP13-review.md)
@@ -869,8 +870,8 @@ A planner or the lead chose each of these where your words left it open. Each st
 | 42 | ENVIRONMENT | Watch the sky, rain, wind and light change together through a day | CLOUDS WP16 and ATMOSPHERE WP22 for the day, CLOUDS WP42 for the low-Sun bank, PUDDLES WP6 and WATERS WP9 for rain | Done 9 Dec |
 | 43 | TERRAIN | Walk from a mountain ridge down to a dressed riverbank | SIM-3D WP3, CONTENT-LOOP WP9 and COOKED-DRAW WP2 for the bare walk, then RIVERS WP5, WATERS WP9 and FOREST-ASSETS WP1; track 12 round one for WP5; T2-CAPTURE WP6 for WP6 | Design Ready for Review |
 | 44 | VEGETATION | Walk through windblown trees and ground cover and see the forest across the valley | CULLING WP3, CONTENT-LOOP WP9 and FOREST-ASSETS WP4 and WP5 for the walking stand, then FOREST-ASSETS WP2, TERRAIN WP2 and ENVIRONMENT WP1; TERRAIN WP5 for WP16–18; GATE-TIME WP47, TEST-SUPPORT WP9, PLATFORM-RUNTIME-MAC WP12, REPO-RULES WP6, SIM-2D WP4, GAME-SDK WP46, CONTENT-LOOP WP12, WATERS WP41, CLOUDS WP48, MESH-SHADING WP4 and MATCH-HOSTING WP8 for WP9, WP11, WP21, WP19 and WP12; T2-CAPTURE WP6 and TERRAIN WP6 for WP22 | WP13 of 22 · Not Started |
-| 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock | Waiting: On Dependency, FOREST-ASSETS:WP6 |
-| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | WP6 of 6 · Ready for Review |
+| 45 | FAUNA | A deer herd visits the river, takes turns to drink and bolts from a visitor, and hawks circle above | COOKED-DRAW WP1 and CONTENT-LOOP WP9, then FOREST-ASSETS WP3, ENVIRONMENT WP2 and TERRAIN WP2 for the first deer and hawk; NAVIGATION WP7, NPC WP5, ANIMATION WP8 and FOREST-ASSETS WP6 for WP3's herd and flock | WP3 of 4 · Not Started |
+| 46 | FOREST-ASSETS | Builders turn selected forest assets into licensed deliveries visible in the engine | CONTENT-LOOP WP9 for the walking crowns and bank kit, FAUNA WP1 for the animal audition; ANIMATION WP8 for WP6's gaits and activities | Done 23 Dec |
 | 47 | SPLIT-SCREEN | Two local players steer, see and hear their own craft in one full-screen 3D game on Mac and Chrome | SHOWCASE WP8 and WP17 for every package; GAME-SDK WP15 for input, GAME-SDK WP18 and AUDIO WP4 for sound, GAME-SDK WP4, WP16 and WP17, CONTENT-LOOP WP10 and SIM-3D WP6 for the SDK client, APPLE-PRESENTATION WP17 for full-screen qualification | Waiting: On Dependency, SHOWCASE:WP17 |
 | 48 | NAVIGATION | A game's characters find a way across the level, round what is in the way and through a gate that opens, the same on every device | SIM-3D WP5 to start; TERRAIN WP2 for the valley; CONTENT-LOOP WP10 for WP5 | Waiting: On Dependency, CONTENT-LOOP:WP10 |
 | 49 | NPC | Animals, enemies and rivals move as herds, flocks and crowds, take turns at the places they use, notice and remember what is near them, choose what to do and carry it out step by step | SIM-3D WP5 to start; NAVIGATION WP2 and WP7 for WP3's herd in the valley; SIM-3D WP6 for WP8's rivals on a course | Waiting: On Dependency, SIM-3D:WP6 |
