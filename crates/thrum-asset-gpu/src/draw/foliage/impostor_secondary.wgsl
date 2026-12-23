@@ -8,7 +8,7 @@
     let vout = impostor_vertex_output(input, surf);
     if outside_secondary_clip(vout) { discard; }
     let receiver = unshadowed_receiver(vout);
-    let colour = shade_material(vout, receiver, true, false, impostor_material(surf.albedo), surf.world_normal);
+    let colour = shade_material(vout, receiver, true, false, impostor_material(surf.albedo, input.view_weights.w), surf.world_normal);
     return secondary_fragment_output(colour);
 }
 
@@ -20,6 +20,6 @@
     let vout = impostor_vertex_output(input, surf);
     if outside_secondary_clip(vout) { discard; }
     let receiver = forward_shadow_receiver(vout);
-    let colour = shade_material(vout, receiver, true, true, impostor_material(surf.albedo), surf.world_normal);
+    let colour = shade_material(vout, receiver, true, true, impostor_material(surf.albedo, input.view_weights.w), surf.world_normal);
     return secondary_fragment_output(colour);
 }

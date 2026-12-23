@@ -54,6 +54,7 @@ const COOKED_DECLARATIONS: &[&str] = &[
     "plant_alpha_cutoff",
     "plant_rejected",
     "plant_vertex",
+    "plant_coloured",
     "CookedVertex",
     "cooked_octahedral",
     "cooked_vertex",
@@ -470,11 +471,9 @@ fn the_unhooked_source_never_declares_or_reads_the_clock() {
             assert!(!unhooked.contains("cooked_simulation_seconds"));
             assert!(!unhooked.contains("@group(2) @binding(12)"));
         }
-        let unhooked_foliage = format!(
-            "{scene}\n{}\n{}\n{}",
-            crate::draw::cooked_vertex_source(&scene),
-            crate::draw::foliage::WIND,
-            crate::draw::foliage::FORWARD,
+        let unhooked_foliage = crate::draw::foliage::forward_source(
+            &scene,
+            &crate::draw::cooked_vertex_source(&scene),
         );
         assert!(!unhooked_foliage.contains("cooked_clock"));
         assert!(!unhooked_foliage.contains("cooked_simulation_seconds"));

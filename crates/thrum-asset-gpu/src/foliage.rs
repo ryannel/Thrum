@@ -2,6 +2,7 @@
 //! together through the existing cook, draw and texture lease paths.
 
 mod atlas;
+mod colour;
 mod lod;
 mod placement;
 mod tiers;
@@ -9,6 +10,8 @@ mod tiers;
 pub use atlas::{
     CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
 };
+pub use colour::FoliageColourError;
+pub(crate) use colour::{PlantColours, WHITE};
 pub use lod::{
     CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageBatchDraws, FoliageDetailBand,
     FoliageViewDraws, FoliageWind, projected_height_px, select_detail,
@@ -124,6 +127,20 @@ pub struct FoliageStagingStats {
     pub instance_buffer_writes: u64,
     /// Total bytes written to foliage/impostor instance buffers this frame.
     pub instance_bytes_written: u64,
+    /// Of those writes, the ones to buffers the main view draws. A geometry batch keeps its
+    /// off-camera Sun casters behind its visible plants in the same buffer, so one write can
+    /// carry bytes for both; it counts here unless it holds Sun casters alone.
+    pub main_buffer_writes: u64,
+    /// Of those bytes, the main view's visible plants.
+    pub main_bytes_written: u64,
+    /// Of those writes, the ones holding Sun casters alone.
+    pub sun_buffer_writes: u64,
+    /// Of those bytes, plants staged for the Sun alone.
+    pub sun_bytes_written: u64,
+    /// Of those writes, the ones to secondary-view buffers.
+    pub secondary_buffer_writes: u64,
+    /// Of those bytes, the secondary views' plants.
+    pub secondary_bytes_written: u64,
     /// Elapsed CPU time spent in foliage and impostor staging this frame, in nanoseconds.
     pub staging_cpu_ns: u64,
     /// Spatial groups visited during candidate discovery this frame.
@@ -144,12 +161,35 @@ pub struct FoliageStagingStats {
     pub bind_cpu_ns: u64,
     /// Resident CPU bytes for prepared per-entry placement data.
     pub prepared_bytes: u64,
+    /// Resident CPU bytes for planting colours by ID.
+    pub colour_bytes: u64,
     /// Resident CPU bytes for spatial group indices.
     pub index_bytes: u64,
     /// Peak staging scratch buffer bytes retained/allocated.
     pub peak_scratch_bytes: u64,
     /// Total GPU instance buffer bytes allocated for foliage and impostor batches.
     pub gpu_instance_buffer_bytes: u64,
+}
+
+impl FoliageStagingStats {
+    /// Count one write of a buffer holding `main` bytes of visible plants, then `sun` bytes of
+    /// plants staged for the Sun alone.
+    pub(crate) fn wrote_main(&mut self, main: usize, sun: usize) {
+        self.instance_buffer_writes += 1;
+        self.instance_bytes_written += (main + sun) as u64;
+        self.main_buffer_writes += u64::from(main > 0);
+        self.sun_buffer_writes += u64::from(main == 0);
+        self.main_bytes_written += main as u64;
+        self.sun_bytes_written += sun as u64;
+    }
+
+    /// Count one write of a secondary view's buffer.
+    pub(crate) fn wrote_secondary(&mut self, bytes: usize) {
+        self.instance_buffer_writes += 1;
+        self.instance_bytes_written += bytes as u64;
+        self.secondary_buffer_writes += 1;
+        self.secondary_bytes_written += bytes as u64;
+    }
 }
 
 /// Rasterized sample counts from a diagnostic forward replay without depth rejection.

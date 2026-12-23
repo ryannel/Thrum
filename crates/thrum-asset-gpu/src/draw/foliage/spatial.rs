@@ -5,7 +5,7 @@ use glam::Vec3;
 use thrum_render::contribution::ShadowBounds;
 
 use crate::foliage::{
-    Cover, FoliageInstance, NEAR_RADIUS_M, PlantTier, RadialView, TierIndex, plant_phase,
+    Cover, FoliageInstance, NEAR_RADIUS_M, PlantTier, RadialView, TierIndex, WHITE, plant_phase,
 };
 
 use super::select::WHOLE_SHARE;
@@ -18,6 +18,8 @@ pub(super) const LEAF_SIZE: usize = 32;
 pub(in crate::draw) struct PreparedPlant {
     pub(in crate::draw) model: [[f32; 4]; 4],
     pub(in crate::draw) phase: f32,
+    /// The planting's packed colour ([`crate::foliage::PlantColours`]).
+    pub(in crate::draw) colour: u32,
     pub(in crate::draw) scale: f32,
     pub(in crate::draw) yaw_degrees: f32,
     /// World pivot for impostor eye-direction evaluation.
@@ -35,6 +37,7 @@ impl PreparedPlant {
         Self {
             model: plant.placement().transform,
             phase: plant_phase(plant.id),
+            colour: WHITE,
             scale: plant.scale,
             yaw_degrees: plant.yaw_degrees,
             pivot: plant.root,
@@ -51,6 +54,7 @@ impl PreparedPlant {
         Self {
             model: plant.placement().transform,
             phase: plant_phase(plant.id),
+            colour: WHITE,
             scale: plant.scale,
             yaw_degrees: plant.yaw_degrees,
             pivot: [
@@ -60,6 +64,11 @@ impl PreparedPlant {
             ],
             rest_box: Some(rest_box),
         }
+    }
+
+    /// The plant in its own colour. A new one is white.
+    pub(in crate::draw) fn coloured(self, colour: u32) -> Self {
+        Self { colour, ..self }
     }
 }
 

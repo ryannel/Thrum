@@ -3,6 +3,7 @@
 pub(crate) mod batch_material;
 pub(crate) mod canopy;
 pub(crate) mod ground_kit;
+pub(crate) mod planting_colour;
 pub(crate) mod ridge;
 pub(crate) mod staging_forest;
 pub(crate) mod two_sided;
@@ -411,6 +412,12 @@ fn staging_json(s: thrum_asset_gpu::FoliageStagingStats) -> serde_json::Value {
         "placements_derived": s.placements_derived,
         "instance_buffer_writes": s.instance_buffer_writes,
         "instance_bytes_written": s.instance_bytes_written,
+        "main_buffer_writes": s.main_buffer_writes,
+        "main_bytes_written": s.main_bytes_written,
+        "sun_buffer_writes": s.sun_buffer_writes,
+        "sun_bytes_written": s.sun_bytes_written,
+        "secondary_buffer_writes": s.secondary_buffer_writes,
+        "secondary_bytes_written": s.secondary_bytes_written,
         "staging_cpu_ns": s.staging_cpu_ns,
         "groups_visited": s.groups_visited,
         "distinct_entries_visited": s.distinct_entries_visited,
@@ -421,6 +428,7 @@ fn staging_json(s: thrum_asset_gpu::FoliageStagingStats) -> serde_json::Value {
         "comparison_entry_visits": s.comparison_entry_visits,
         "bind_cpu_ns": s.bind_cpu_ns,
         "prepared_bytes": s.prepared_bytes,
+        "colour_bytes": s.colour_bytes,
         "index_bytes": s.index_bytes,
         "peak_scratch_bytes": s.peak_scratch_bytes,
         "gpu_instance_buffer_bytes": s.gpu_instance_buffer_bytes,

@@ -960,6 +960,7 @@ impl Pipelines {
                         mesh,
                         &material,
                         [mask, &texture.view],
+                        &config.foliage_colours,
                     );
                     if let Some(bounds) = batch.caster_bounds() {
                         shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
@@ -1123,6 +1124,7 @@ impl Pipelines {
         let foliage_staging = Cell::new(crate::FoliageStagingStats {
             bind_cpu_ns: u64::try_from(bind_start.elapsed().as_nanos()).unwrap_or(u64::MAX),
             prepared_bytes,
+            colour_bytes: config.foliage_colours.bytes(),
             index_bytes,
             gpu_instance_buffer_bytes,
             ..Default::default()
@@ -1191,6 +1193,7 @@ impl Pipelines {
                 &set.leased[colour_lease].3.view,
                 &set.leased[data_lease].3.view,
                 &material,
+                &config.foliage_colours,
             );
             if let Some(bounds) = bound_impostor.caster_bounds() {
                 *shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
@@ -1425,6 +1428,7 @@ impl Pipelines {
         let mut stats = crate::FoliageStagingStats {
             bind_cpu_ns: prev.bind_cpu_ns,
             prepared_bytes: prev.prepared_bytes,
+            colour_bytes: prev.colour_bytes,
             index_bytes: prev.index_bytes,
             peak_scratch_bytes: prev.peak_scratch_bytes,
             gpu_instance_buffer_bytes: prev.gpu_instance_buffer_bytes,

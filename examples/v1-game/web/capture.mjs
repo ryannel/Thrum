@@ -841,7 +841,8 @@ async function captureCloudView(view, extent) {
       const veg = JSON.parse(game.vegetation_report() ?? 'null');
       const draws = veg?.draws;
       if (veg?.material_preload?.error) throw new Error(`vegetation material hook failed: ${veg.material_preload.error}`);
-      const hooked = record.foliage.startsWith('batch-material-') && record.foliage !== 'batch-material-default';
+      const hooked = record.foliage.startsWith('batch-material-') && record.foliage !== 'batch-material-default'
+        || /^colour-swap-(near|far)-hook-/.test(record.foliage);
       if (hooked && !veg?.material_preload?.accepted) return false;
       const secondary = (draws?.secondary_views ?? [])
         .reduce((sum, view) => sum + (view.geometry_draws ?? 0) + (view.impostor_draws ?? 0), 0);

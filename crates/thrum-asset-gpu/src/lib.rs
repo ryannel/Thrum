@@ -118,11 +118,12 @@ mod foliage;
 pub use foliage::{
     CrownDetail, CrownImpostorBatch, CrownView, CrownViewTable, CrownViewTableError,
     DEFAULT_CROSSOVER_FRACTION, DEFAULT_DISPERSION, DerivedPlant, DerivedStand, DetailThresholds,
-    ExclusionBand, FOLIAGE_REFERENCE_HEIGHT_PX, FoliageBatch, FoliageBatchDraws, FoliageCoverage,
-    FoliageDetailBand, FoliageDraws, FoliageInstance, FoliageStagingStats, FoliageViewDraws,
-    FoliageWind, MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS, MAX_WIND_SPEED_MPS, PlantKind,
-    PlantingSample, SeededStandConfig, TERMINAL_FADE, derive_placements, plant_phase,
-    projected_height_px, select_detail, select_octahedral_triangle, wind_displacement_bound,
+    ExclusionBand, FOLIAGE_REFERENCE_HEIGHT_PX, FoliageBatch, FoliageBatchDraws,
+    FoliageColourError, FoliageCoverage, FoliageDetailBand, FoliageDraws, FoliageInstance,
+    FoliageStagingStats, FoliageViewDraws, FoliageWind, MAX_CROWN_VIEWS, MAX_DISPLACEMENT_PER_MPS,
+    MAX_WIND_SPEED_MPS, PlantKind, PlantingSample, SeededStandConfig, TERMINAL_FADE,
+    derive_placements, plant_phase, projected_height_px, select_detail, select_octahedral_triangle,
+    wind_displacement_bound,
 };
 pub use placement::{MeshPlacement, PlacementError, PlacementFault};
 pub use staging::{COPY_UNIT, STAGING_CHUNKS};
@@ -410,6 +411,7 @@ pub struct CookedConfig {
     pub leased: Vec<LeaseRequest>,
     foliage_coverage: FoliageCoverageReplay,
     foliage_detail_scale: f32,
+    foliage_colours: foliage::PlantColours,
     /// Shared committed wind source for all foliage geometry and impostor batches.
     pub foliage_wind: Option<FoliageWind>,
     /// Diagnostic switch that bypasses foliage frustum and caster culling for boundary witnesses.
@@ -483,6 +485,7 @@ impl CookedConfig {
             leased: Vec::new(),
             foliage_coverage: FoliageCoverageReplay::Disabled,
             foliage_detail_scale: 1.0,
+            foliage_colours: foliage::PlantColours::default(),
             foliage_wind: None,
             foliage_culling: FoliageCulling::Enabled,
             rigid_culling: RigidCulling::Enabled,
@@ -525,6 +528,67 @@ impl CookedConfig {
     #[must_use]
     pub fn foliage_detail_scale(&self) -> f32 {
         self.foliage_detail_scale
+    }
+
+    /// Give plantings their own colours: a linear RGB factor within 0–1 for each planting ID,
+    /// multiplied once into the base colour of every representation of that plant, in every view.
+    /// Plants keep sharing their batch, and an ID with no colour keeps its material's.
+    ///
+    /// Channels round to eight bits. The factor multiplies whatever a [`MaterialHook`] returns for
+    /// a mesh, and a crown impostor's colour, which no hook sees. It leaves alpha, emission,
+    /// roughness, wind and shadows alone. Colours follow the ID, not the order or batch of the
+    /// plants, so a new configuration can recolour a stand without disturbing its wind.
+    ///
+    /// Calls add up, so each cell of a stand can assign its own plants. An ID that no batch plants
+    /// has no effect.
+    ///
+    /// # Errors
+    /// Refuses an ID that already has a colour and channels that are not finite within 0–1, naming
+    /// the planting. A refused call assigns nothing.
+    ///
+    /// # Examples
+    ///
+    /// A shaded grove, darker toward its middle, and a mixed-age stand:
+    ///
+    /// ```
+    /// use thrum_asset_gpu::{CookedConfig, FoliageBatch, FoliageColourError, FoliageInstance, MeshPlacement};
+    ///
+    /// fn plant(id: u64, x: f32, scale: f32) -> FoliageInstance {
+    ///     FoliageInstance { id, root: [x, 0.0, 0.0], scale, yaw_degrees: 0.0 }
+    /// }
+    ///
+    /// # fn main() -> Result<(), FoliageColourError> {
+    /// let ferns: Vec<_> = (0..8).map(|i| plant(i, i as f32 - 3.5, 1.0)).collect();
+    /// let trees = [plant(100, -6.0, 0.7), plant(101, 6.0, 1.2)];
+    /// let batch = |instances: &[FoliageInstance]| FoliageBatch {
+    ///     wind_mask: "textures/wind".into(),
+    ///     wind: [0.0, 0.0],
+    ///     cutout: true,
+    ///     instances: instances.to_vec(),
+    /// };
+    /// let mut config = CookedConfig::new(
+    ///     std::path::PathBuf::from("cooked"),
+    ///     vec![
+    ///         MeshPlacement::new("meshes/fern", "textures/fern").foliage(batch(&ferns)),
+    ///         MeshPlacement::new("meshes/fir", "textures/fir").foliage(batch(&trees)),
+    ///     ],
+    /// );
+    /// config.set_foliage_colours(ferns.iter().map(|fern| {
+    ///     let light = (fern.root[0].abs() / 4.0).min(1.0);
+    ///     (fern.id, [0.5 + 0.5 * light, 0.65 + 0.35 * light, 0.5 + 0.3 * light])
+    /// }))?;
+    /// config.set_foliage_colours(trees.iter().map(|tree| {
+    ///     let young = tree.scale < 1.0;
+    ///     (tree.id, if young { [1.0, 0.98, 0.6] } else { [0.55, 0.7, 0.65] })
+    /// }))?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn set_foliage_colours(
+        &mut self,
+        colours: impl IntoIterator<Item = (u64, [f32; 3])>,
+    ) -> Result<(), FoliageColourError> {
+        self.foliage_colours.assign(colours)
     }
 
     /// Vertical pixels of the reference view foliage detail is measured against.

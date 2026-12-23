@@ -9,6 +9,8 @@
 //! - A terminal tuft sinking into its root shrinks its covered pixels and shadow monotonically
 //!   to zero; it arrives with invalid C07 motion and then draws valid motion while rising and
 //!   sinking. The scene keeps its single material hook point.
+//! - Two neighbours in one batch keep their own colours (WP13) as solid and cutout geometry, as
+//!   impostors and where the two overlap, in the main and mirror views.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -173,6 +175,141 @@ pub(super) fn prove(caps: &DeviceCapabilities, device: &wgpu::Device, queue: &wg
     coarse_sun_on_the_impostor(&fixture);
     terminal_root_sink(&fixture);
     terminal_motion(caps, device, queue);
+    planting_colours(&fixture);
+}
+
+/// How each quarter of the WP13 view draws its two neighbours: left and right below, then above.
+const DRAWINGS: [&str; 4] = ["solid", "cutout", "overlap", "impostor"];
+
+/// The two neighbours of `drawing`'s batch, with their planting IDs.
+fn neighbours(drawing: usize) -> Vec<FoliageInstance> {
+    let quarter = if drawing.is_multiple_of(2) { -1.1 } else { 1.1 };
+    [-0.55, 0.55]
+        .into_iter()
+        .zip(2 * drawing as u64..)
+        .map(|(x, id)| FoliageInstance {
+            id,
+            root: [quarter + x, if drawing < 2 { 0.0 } else { 1.3 }, 0.0],
+            scale: 0.5,
+            yaw_degrees: 0.0,
+        })
+        .collect()
+}
+
+/// Assigning two colours in one batch draws each plant exactly as a batch whose material has that
+/// colour draws it, over the same depth, and swapping them exchanges only the two plants.
+#[expect(
+    clippy::print_stderr,
+    reason = "the measured lines are the WP13 evidence"
+)]
+fn planting_colours(fixture: &Fixture<'_>) {
+    // Channels an unorm8 holds exactly, so the material factor is the same number.
+    const FIRST: [f32; 3] = [1.0, 0.2, 0.0];
+    const SECOND: [f32; 3] = [0.2, 0.4, 0.8];
+    const WHITE: [f32; 3] = [1.0; 3];
+    let (eye, mirror_eye, ahead) = ([0.0, 1.5, 4.2], [0.0, 1.0, 4.2], [0.0, 0.95, 0.0]);
+    let (main_view, mirror_view) = (camera(eye, ahead), camera(mirror_eye, ahead));
+    let mirror = || {
+        Witness::View(Box::new(
+            SecondaryViewRequest::new(&mirror_view, [MIRROR; 2], None, ViewAir::Camera)
+                .expect("mirror request"),
+        ))
+    };
+    let main = || Witness::Main;
+    let views: [ViewArm<'_>; 2] = [
+        ("main", SIDE, &main, eye),
+        ("mirror", MIRROR, &mirror, mirror_eye),
+    ];
+    for (name, side, witness, eye) in views {
+        let side = side as usize;
+        let mut stage = fixture.stage(&main_view, SIDE, SIDE_SUN);
+        let p = projected_px(eye, 0.5);
+        let mut draw = |material: [f32; 3], [first, second]: [[f32; 3]; 2]| {
+            let factor = [material[0], material[1], material[2], 1.0];
+            let mut placements = vec![ground()];
+            for (drawing, cutout, least_px) in [(0, false, 0.0), (1, true, 0.0), (2, true, 0.5 * p)]
+            {
+                placements.push(
+                    MeshPlacement::new("meshes/rock", "textures/white")
+                        .material(coloured(factor))
+                        .foliage(FoliageBatch {
+                            instances: neighbours(drawing),
+                            ..plants(cutout)
+                        })
+                        .foliage_detail(band(least_px, f32::INFINITY)),
+                );
+            }
+            let configure = |config: &mut CookedConfig| {
+                for (drawing, transition) in [(2, (0.5 * p, 1.5 * p)), (3, (0.0, 0.0))] {
+                    config.crown_impostors.push(CrownImpostorBatch {
+                        instances: neighbours(drawing),
+                        colour_factor: factor,
+                        max_proj_px: 1.5 * p,
+                        ..crown_impostor(false, transition)
+                    });
+                }
+                config
+                    .set_foliage_colours(
+                        (0..8).map(|id| (id, if id % 2 == 0 { first } else { second })),
+                    )
+                    .expect("valid colours");
+            };
+            let scene = Scene {
+                placements,
+                configure: &configure,
+                light: SIDE_SUN,
+                settle: 2,
+            };
+            stage.observe(witness(), scene).pixels
+        };
+        let assigned = draw(WHITE, [FIRST, SECOND]);
+        let swapped = draw(WHITE, [SECOND, FIRST]);
+        let all_first = draw(FIRST, [WHITE; 2]);
+        let all_second = draw(SECOND, [WHITE; 2]);
+        let black = draw(WHITE, [[0.0; 3]; 2]);
+        // Each pixel belongs to one plant or to neither: its colour says which. Count each
+        // neighbour's pixels, and their columns, in every quarter of the view.
+        let mut quarters = [[(0_usize, 0_usize); 2]; 4];
+        for i in 0..assigned.len() {
+            let wears = |arm: &[[f32; 8]], uniform: &[[f32; 8]]| close(&arm[i], &uniform[i]);
+            let first = wears(&assigned, &all_first) && wears(&swapped, &all_second);
+            let second = wears(&assigned, &all_second) && wears(&swapped, &all_first);
+            assert!(
+                first || second,
+                "{name} pixel {i}: {:?} and {:?} against {:?} and {:?}",
+                assigned[i],
+                swapped[i],
+                all_first[i],
+                all_second[i]
+            );
+            assert_eq!(black[i][4], assigned[i][4], "{name} pixel {i}: depth moved");
+            if first != second {
+                assert!(
+                    luminance(&black[i]) < luminance(&assigned[i]),
+                    "{name} pixel {i}: a black plant is darker"
+                );
+                let (x, y) = (i % side, i / side);
+                let drawing = usize::from(x >= side / 2) + 2 * usize::from(y < side / 2);
+                let plant = &mut quarters[drawing][usize::from(second)];
+                *plant = (plant.0 + 1, plant.1 + x);
+            }
+        }
+        for (drawing, [(first, first_x), (second, second_x)]) in DRAWINGS.iter().zip(quarters) {
+            eprintln!("wp13 colours {name} {drawing}: {first} and {second} plant px");
+            let least = side * side / 256;
+            assert!(first > least && second > least, "{name} {drawing} is seen");
+            assert!(
+                first_x * second < second_x * first,
+                "{name} {drawing}: each planting keeps its own side"
+            );
+        }
+    }
+}
+
+/// Equal colour and depth, within float rounding of one extra multiply.
+fn close(a: &[f32; 8], b: &[f32; 8]) -> bool {
+    a[4].to_bits() == b[4].to_bits()
+        && (0..3).all(|c| (a[c] - b[c]).abs() <= 1e-3 * a[c].abs().max(b[c].abs()) + 1e-5)
 }
 
 /// A witnessed view: its name, side, witness and eye.

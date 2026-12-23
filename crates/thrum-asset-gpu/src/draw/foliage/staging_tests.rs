@@ -9,7 +9,7 @@ use thrum_render::contribution::{ShadowBounds, SunCasterVolume};
 use crate::FoliageStagingStats;
 use crate::foliage::{
     Cover, CrownView, CrownViewTable, DetailThresholds, FOLIAGE_REFERENCE_HEIGHT_PX,
-    FoliageDetailBand, FoliageInstance, PlantTier, RadialView, TierIndex, TierSource,
+    FoliageDetailBand, FoliageInstance, PlantTier, RadialView, TierIndex, TierSource, WHITE,
     foliage_cull_volume, plant_phase, select_octahedral_triangle, wind_displacement_bound,
 };
 
@@ -20,10 +20,10 @@ use super::spatial::PreparedPlant;
 use super::stage_state::{GeometryStageState, ImpostorStageState};
 use super::{Caster, Instance};
 
-const EXTENT: [f32; 2] = [1280.0, 720.0];
+pub(super) const EXTENT: [f32; 2] = [1280.0, 720.0];
 const REF_H: f32 = FOLIAGE_REFERENCE_HEIGHT_PX;
 
-fn camera_vp(eye: Vec3, yaw: f32, pitch: f32) -> [[f32; 4]; 4] {
+pub(super) fn camera_vp(eye: Vec3, yaw: f32, pitch: f32) -> [[f32; 4]; 4] {
     let forward = Vec3::new(
         yaw.sin() * pitch.cos(),
         pitch.sin(),
@@ -55,7 +55,7 @@ fn finite_camera_vp(eye: Vec3, yaw: f32, pitch: f32) -> [[f32; 4]; 4] {
 }
 
 /// Minimal valid 18-view octahedral crown table for device-free impostor staging tests.
-fn test_crown_table() -> Arc<CrownViewTable> {
+pub(super) fn test_crown_table() -> Arc<CrownViewTable> {
     let mut dirs = Vec::with_capacity(18);
     // 6 cardinal + 12 edge directions on the unit sphere (upper + equator + lower)
     let raw: [[f32; 3]; 18] = [
@@ -133,7 +133,7 @@ fn test_crown_table() -> Arc<CrownViewTable> {
     )
 }
 
-fn plant_box(plant: &FoliageInstance) -> ShadowBounds {
+pub(super) fn plant_box(plant: &FoliageInstance) -> ShadowBounds {
     let model = Mat4::from_cols_array_2d(&plant.placement().transform);
     crate::draw::world_caster_bounds(model, Vec3::new(-1.6, 0.0, -1.6), Vec3::new(1.6, 9.0, 1.6))
         .expect("finite box")
@@ -159,6 +159,13 @@ struct ReferenceOracle {
     imp_sec_pend: Vec<bool>,
     geom_cell: Option<ShadowBounds>,
     imp_cell: Option<ShadowBounds>,
+    /// The packed colour each planting ID must carry.
+    colour: fn(u64) -> u32,
+}
+
+/// A distinct colour for every ID of the nine-step stand.
+fn id_colour(id: u64) -> u32 {
+    u32::try_from(id * 0x0001_2345 % 0x00FF_FFFF).expect("24 bits")
 }
 
 impl ReferenceOracle {
@@ -201,6 +208,7 @@ impl ReferenceOracle {
             imp_sec_pend: vec![false; n],
             geom_cell,
             imp_cell,
+            colour: |_| WHITE,
         }
     }
 
@@ -210,6 +218,7 @@ impl ReferenceOracle {
         reason = "clamped to [0, 1] before rounding to unorm16"
     )]
     fn geom_instance(
+        &self,
         plant: &FoliageInstance,
         corresponds: bool,
         cover: Cover,
@@ -219,7 +228,7 @@ impl ReferenceOracle {
         Instance {
             model: plant.placement().transform,
             phase: plant_phase(plant.id),
-            history_flag: if corresponds { 1.0 } else { 0.0 },
+            colour_history: (self.colour)(plant.id) | u32::from(corresponds) << 24,
             cover: [u(cover.lo), u(cover.hi), u(cover.sink), u(previous_sink)],
         }
     }
@@ -252,7 +261,12 @@ impl ReferenceOracle {
                 plant.scale,
             ],
             view_indices: [tri[0], tri[1], tri[2], packed],
-            view_weights: [weights[0], weights[1], weights[2], 0.0],
+            view_weights: [
+                weights[0],
+                weights[1],
+                weights[2],
+                (self.colour)(plant.id) as f32,
+            ],
         }
     }
 
@@ -312,7 +326,7 @@ impl ReferenceOracle {
             } else {
                 cover.sink
             };
-            let inst = Self::geom_instance(plant, corr, cover, prev_sink);
+            let inst = self.geom_instance(plant, corr, cover, prev_sink);
             let caster = Caster::new(p_box, self.index.crown_m(self.geom_tiers[i]));
             if in_view {
                 self.geom_main_pend.draw(i, cover);
@@ -407,7 +421,7 @@ impl ReferenceOracle {
             self.geom_sec_pend[i] = true;
             let p_box = self.geom_boxes[i].and_then(|b| b.expanded([pad, 0.0, pad]));
             if geom_cell_vis && (bypass || p_box.is_none_or(|b| b.overlaps_clip(cull))) {
-                g_sec.push(Self::geom_instance(plant, false, cover, cover.sink));
+                g_sec.push(self.geom_instance(plant, false, cover, cover.sink));
             }
         }
 
@@ -514,14 +528,14 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
 
     let geom_prepared: Vec<PreparedPlant> = plants
         .iter()
-        .map(|p| PreparedPlant::geometry(p, Some(plant_box(p))))
+        .map(|p| PreparedPlant::geometry(p, Some(plant_box(p))).coloured(id_colour(p.id)))
         .collect();
     let half = table.max_half_extent_m();
     let imp_prepared: Vec<PreparedPlant> = plants
         .iter()
         .map(|p| {
             let b = impostor_rest_box(p, table.pivot_m, half).expect("box");
-            PreparedPlant::impostor(p, table.pivot_m, b)
+            PreparedPlant::impostor(p, table.pivot_m, b).coloured(id_colour(p.id))
         })
         .collect();
 
@@ -532,6 +546,7 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
 
     let mut oracle =
         ReferenceOracle::new(plants.clone(), table, index.clone(), geom_tiers, imp_tiers);
+    oracle.colour = id_colour;
     let geom_cell = oracle.geom_cell;
     let imp_cell = oracle.imp_cell;
 
@@ -565,7 +580,7 @@ fn foliage_staging_nine_step_sequence_matches_reference_with_zero_derived_placem
             history_reset: false,
             bypass: false,
         },
-        // (2a) Second identical frame (main history_flag flips 0 -> 1)
+        // (2a) Second identical frame (main correspondence flips 0 -> 1)
         Step {
             label: "2a-repeat",
             eye: base_eye,
