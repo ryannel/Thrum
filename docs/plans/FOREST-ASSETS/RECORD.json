@@ -603,7 +603,77 @@
     },
     "WP6": {
       "definitions": "4cc69080c2aac388e5dd67cf460b79aec985bf51461ff24011f25b64300b9993",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "63251ac591ad7e8081ee948acb8cfe7e0ec46f90",
+          "review": ".orchestrate/evidence/FOREST-ASSETS/WP6-review.md",
+          "items": {
+            "WP6.1": "fail",
+            "WP6.2": "fail",
+            "WP6.3": "pass"
+          },
+          "findings": [
+            {
+              "name": "Metal deer read as smooth clay models, not Red Dead Redemption 2's animals",
+              "item": "WP6.1",
+              "repeat": false
+            },
+            {
+              "name": "Metal deer forelegs buckle at the carpus while they carry weight",
+              "item": "WP6.1",
+              "repeat": false
+            },
+            {
+              "name": "Metal hooves slide along the ground at walk to trot and at a set-off",
+              "item": "WP6.1",
+              "repeat": false
+            },
+            {
+              "name": "Metal bedded hind leg cuts through the flank",
+              "item": "WP6.1",
+              "repeat": false
+            },
+            {
+              "name": "Chrome deer read as smooth clay models, not Red Dead Redemption 2's animals",
+              "item": "WP6.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome deer forelegs buckle at the carpus while they carry weight",
+              "item": "WP6.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome hooves slide along the ground at walk to trot and at a set-off",
+              "item": "WP6.2",
+              "repeat": false
+            },
+            {
+              "name": "Chrome bedded hind leg cuts through the flank",
+              "item": "WP6.2",
+              "repeat": false
+            }
+          ],
+          "summary": "WP6 fails. The delivery, rig and restores are sound (WP6.3 passes), and most of the motion is good: the gallop, bedding order, drinking and the hawk's flight all read. But the deer don't yet read as Red Dead Redemption 2's: their skin looks like smooth clay, their forelegs buckle while carrying weight, hooves slide up to 36 cm along the ground at a gait change and a set-off, and the bedded thigh cuts through the flank. All four faults show the same on the Mac and in Chrome, so WP6.1 and WP6.2 fail.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 287665,
+            "cached": 6679815,
+            "output": 41540,
+            "cost_usd": 4.467795,
+            "turns": 1
+          },
+          "at": "2026-12-23T02:29:57Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Plan the next work packages of module FAUNA, up to WP3: write their items in its done-when file. Its plan names them alr",
