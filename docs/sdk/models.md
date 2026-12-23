@@ -77,6 +77,10 @@ fn mill() -> impl Spawn {
 }
 ```
 
+`playing` counts from the start of the game and not from when the entity was made, so all mills turn
+together. For a clip that begins with its entity, such as `.once()` on a thing that appears later, use
+`play` below instead.
+
 A rule changes what a model plays with `play`. Say in every tick what should play: a clip that plays
 already goes on, and a new one blends out of the old.
 
@@ -110,12 +114,36 @@ fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
 | nothing | Plays over and over, after a blend of 0.2 seconds. |
 | `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
 | `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
+| `.restart()` | Plays from the start even if it plays already or holds its end. |
 | `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
 
 A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.
 `clip.length()` is a clip's own length, for a timer or a cooldown that lasts as long. `model.rest()`
 stops the model and stands it as its file has it. The clip and its moment are part of the world, so
 every player, save and replay sees the same pose.
+
+A clip played once holds its end for as long as a rule asks for it, however often. To play it again, as
+when a second hit lands, ask for it with `.restart()` in the tick where that happens and in no other:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::fox;
+
+#[derive(Event)]
+struct Hit {
+    who: Entity,
+}
+
+fn flinch(hits: Events<Hit>, mut foxes: Query<&mut Model>, tick: Tick) {
+    for hit in hits.read() {
+        if let Some(mut fox) = foxes.get_mut(hit.who) {
+            fox.play(fox::BITE.once().restart(), tick);
+        }
+    }
+}
+```
 
 A frame function plays a clip on one screen alone, in place of the world's:
 
@@ -166,11 +194,15 @@ props/fox: vertex colours are ignored; bake them into the base colour texture
 | Vertex colours | Leaves them out. Bake them into a texture. |
 | Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
 | Lights and cameras | Leaves them out. Place them in the scene. |
+| Animated materials and other properties | Leaves them out. Animate a node instead. |
+| Extensions Thrum does not know | Leaves them out, and names each. |
+| Images other than PNG and JPEG | Refuses a file whose textures are WebP, AVIF, Basis or DDS alone, with T0619. |
 | Points and lines | Leaves them out. |
 
-A file that cannot be read at all stops the tool with
-[T0619](errors.md), which names the file. A name with no file, or a clip of another model, is
+A file that cannot be read is refused with [T0619](errors.md), which names it and says what to do. A game
+that runs already keeps the last model that could be read. A name with no file, or a clip of another model, is
 [T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
 the tool's output, and the model stands at rest.
 
-A game with no models in `assets/` carries none of the code that draws them.
+Every model under `assets/` is loaded when the game starts, whether a scene shows it or not. A game with
+no models in `assets/` carries none of the code that draws them.
