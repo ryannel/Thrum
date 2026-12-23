@@ -256,22 +256,30 @@ impl Stage<'_> {
 
     #[cfg_attr(
         not(feature = "multiplayer"),
-        expect(clippy::unused_self, reason = "only a match predicts")
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
     )]
-    fn predicted2d(&self, _entity: Entity) -> Option<Pose2d> {
+    fn predicted2d(&self, entity: Entity) -> Option<Pose2d> {
         #[cfg(feature = "multiplayer")]
-        return self.prediction.pose2d(_entity);
+        return self.prediction.pose2d(entity);
         #[cfg(not(feature = "multiplayer"))]
         None
     }
 
     #[cfg_attr(
         not(feature = "multiplayer"),
-        expect(clippy::unused_self, reason = "only a match predicts")
+        expect(
+            unused_variables,
+            clippy::unused_self,
+            reason = "only a match predicts"
+        )
     )]
-    fn predicted3d(&self, _entity: Entity) -> Option<Pose3d> {
+    fn predicted3d(&self, entity: Entity) -> Option<Pose3d> {
         #[cfg(feature = "multiplayer")]
-        return self.prediction.pose3d(_entity);
+        return self.prediction.pose3d(entity);
         #[cfg(not(feature = "multiplayer"))]
         None
     }

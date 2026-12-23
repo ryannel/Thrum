@@ -264,7 +264,7 @@ impl Solids {
     }
 
     /// Whether these rows hold everything another build of the game can put in a level.
-    #[cfg(feature = "dev")]
+    #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
         self.retained.borrow().level.places() == LevelModels::places_in(game)
     }
