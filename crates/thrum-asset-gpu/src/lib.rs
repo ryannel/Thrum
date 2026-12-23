@@ -13,6 +13,9 @@
 //! Content identity survives device reconstruction: on a new device generation the loader is
 //! restarted against the same store and products are mapped and staged again.
 //!
+//! [`MeshPlacement::model`] draws a model named by its file, with the materials that file gives
+//! each part; [`MeshPlacement::new`] dresses a mesh in textures the caller names.
+//!
 //! A game may replace the meshes' material factors with one WGSL hook, reloaded explicitly through
 //! [`CookedAssets::material`]; see [`MaterialReload`]. Without a hook nothing changes.
 //!
@@ -717,12 +720,25 @@ impl CookedDrawPath {
 pub struct PlacementProducts {
     /// Content address of the cooked geometry.
     pub mesh: ContentHash,
-    /// Content address of the base-colour texture.
+    /// Content address of the base-colour texture. A [`MeshPlacement::model`] wears the materials
+    /// inside its mesh product, so this repeats [`Self::mesh`].
     pub base_colour: ContentHash,
     /// Content address and resolved profile of the detail normal. None uses the default slot.
     pub detail_normal: Option<(ContentHash, Profile)>,
     /// Content address and resolved profile of the occlusion texture. None uses the default slot.
     pub occlusion_texture: Option<(ContentHash, Profile)>,
+}
+
+impl PlacementProducts {
+    /// The products of a model that wears its own materials.
+    pub(crate) fn of_model(mesh: ContentHash) -> Self {
+        Self {
+            mesh,
+            base_colour: mesh,
+            detail_normal: None,
+            occlusion_texture: None,
+        }
+    }
 }
 
 /// Shared observations, readable while the contribution belongs to the frame host.

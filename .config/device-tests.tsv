@@ -4775,3 +4775,10 @@ thrum-cli	review::page::tests::the_page_reads_only_the_review_paths_and_says_why
 thrum-cli	review::tick_rate::tests::a_rate_comes_from_the_one_literal_and_is_never_guessed_between_two	cpu	workspace	tools/thrum-cli/src/review/tick_rate.rs
 thrum-cli	mcp::experiment::tests::a_repeated_offset_pictures_the_paused_tick_again_without_a_step	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
 thrum-animation::it	footing::no_foot_near_the_floor_slides_through_any_change_of_gait_held_or_not	cpu	workspace	crates/thrum-animation/tests/footing.rs
+thrum-cook	cooker::identity::tests::cooker_identity_golden_model_maps	cpu	workspace	crates/thrum-cook/src/cooker/identity/tests.rs
+thrum-cook::it	model_materials::every_submesh_keeps_the_material_its_author_gave_it	cpu	workspace	crates/thrum-cook/tests/model_materials.rs
+thrum-cook::it	model_materials::a_missing_image_is_named_and_left_out_until_it_appears	cpu	workspace	crates/thrum-cook/tests/model_materials.rs
+thrum-cook::it	model_materials::what_thrum_does_not_draw_is_reported_by_name	cpu	workspace	crates/thrum-cook/tests/model_materials.rs
+thrum-cook::it	model_materials::a_head_carries_its_materials_in_its_skin	cpu	workspace	crates/thrum-cook/tests/model_materials.rs
+thrum-asset-gpu	draw::model::tests::model_shaders_compile_on_every_vertex_stage	cpu	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/src/draw/model/tests.rs
+thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	device	feature:thrum-asset-gpu:draw-probe, workspace	crates/thrum-asset-gpu/tests/cooked_view_gpu/model_materials.rs

@@ -35,7 +35,7 @@ const LEGACY: &str =
     return out;
 }";
 
-/// Declarations introduced by `cooked.wgsl`, `detail_*.wgsl` and `material.wgsl` that must not
+/// Declarations introduced by `cooked.wgsl`, `detail_*.wgsl`, `model*.wgsl` and `material.wgsl` that must not
 /// collide with any unhooked composed scene source.
 const COOKED_DECLARATIONS: &[&str] = &[
     "@group(2) @binding(6)",
@@ -68,6 +68,15 @@ const COOKED_DECLARATIONS: &[&str] = &[
     "cooked_density_at",
     "cooked_box_exit",
     "cooked_volume_fragment",
+    "model_cutout",
+    "ModelSurface",
+    "model_mapped_normal",
+    "model_surface",
+    "shade_model",
+    "model_fragment",
+    "model_shadowed_fragment",
+    "model_secondary_fragment",
+    "model_secondary_shadowed_fragment",
     "cooked_detail_chart",
     "cooked_detail_normal",
     "shade_cooked_detail",
@@ -88,7 +97,7 @@ const COOKED_DECLARATIONS: &[&str] = &[
     "cooked_surface",
 ];
 
-/// Every struct in the composed scene shader that cooked/detail/hook WGSL references.
+/// Every struct in the composed scene shader that cooked/detail/hook/model WGSL references.
 const SEAM_STRUCTS: &[&str] = &[
     "struct VertexOutput",
     "struct MaterialRecord",
@@ -100,10 +109,14 @@ const SEAM_STRUCTS: &[&str] = &[
     "struct ShadowReceiver",
 ];
 
-/// The uniforms of the composed scene shader that cooked/detail/hook WGSL reads.
-const SEAM_GLOBALS: &[&str] = &["var<uniform> view:", "var<uniform> light:"];
+/// The uniforms of the composed scene shader that cooked/detail/hook/model WGSL reads.
+const SEAM_GLOBALS: &[&str] = &[
+    "var<uniform> view:",
+    "var<uniform> light:",
+    "var<uniform> scene_exposure:",
+];
 
-/// Every function in the composed scene shader that cooked/detail/hook WGSL calls.
+/// Every function in the composed scene shader that cooked/detail/hook/model WGSL calls.
 const SEAM_FUNCTIONS: &[&str] = &[
     "fn read_material(",
     "fn read_surface_material(",
@@ -286,9 +299,9 @@ fn scene_seam_key(secondary: bool, source: &str) -> SceneSeamKey {
 }
 
 fn assert_no_cooked_collisions(name: &str, source: &str) {
-    // Every cooked, detail and hook identifier holds one of these fragments, so a scene
+    // Every cooked, detail, model and hook identifier holds one of these fragments, so a scene
     // without them needs only its `@group(2)` bindings compared.
-    let maybe_ident = ["ooked", "COOKED_GLUE_", "lant"]
+    let maybe_ident = ["ooked", "COOKED_GLUE_", "lant", "model_", "ModelSurface"]
         .iter()
         .any(|fragment| source.contains(fragment));
     let taken = |symbol: &str| {
@@ -415,6 +428,8 @@ fn validate_class(
         let combined = combine_foliage(scene, source).expect("one foliage hook point");
         check(&label(&format!("foliage {hook_name}")), &combined.text);
     }
+    // A model's own materials have no hook point, so they never read the clock.
+    crate::draw::model::tests::validate_scene(&label("model"), scene, *secondary, class_index);
     validated
 }
 

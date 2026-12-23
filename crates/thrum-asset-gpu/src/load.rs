@@ -29,9 +29,11 @@ use crate::staging::Progress;
 use crate::staging::{Bytes, Filler, StagedUpload, StagingPlan, StagingRing};
 use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
 
+mod model;
 mod placement;
 
-use placement::{DetailUpload, OpenedPlacement};
+pub(crate) use model::ResidentModel;
+use placement::{DetailUpload, OpenedLook, OpenedPlacement};
 
 /// Product bytes from a mapped store or a fetched generation.
 #[derive(Clone, Copy)]
@@ -139,18 +141,91 @@ pub(crate) struct ResidentSkin {
     hashes: SkinHashes,
     products: PlacementProducts,
     pub(crate) skin: Arc<SkinResident>,
-    pub(crate) base_colour: Arc<GpuTexture>,
-    pub(crate) detail: Option<ResidentDetail>,
-    pub(crate) occlusion: Option<ResidentDetail>,
+    pub(crate) look: ResidentLook,
 }
 
 #[derive(Clone)]
 pub(crate) struct ResidentPlacement {
     products: PlacementProducts,
     pub(crate) mesh: Arc<GpuMesh>,
-    pub(crate) base_colour: Arc<GpuTexture>,
-    pub(crate) detail: Option<ResidentDetail>,
-    pub(crate) occlusion: Option<ResidentDetail>,
+    pub(crate) look: ResidentLook,
+}
+
+/// What a resident placement wears.
+#[derive(Clone)]
+pub(crate) enum ResidentLook {
+    /// The textures its caller named.
+    Named {
+        base_colour: Arc<GpuTexture>,
+        detail: Option<ResidentDetail>,
+        occlusion: Option<ResidentDetail>,
+    },
+    /// The model's own materials.
+    Model(ResidentModel),
+}
+
+impl ResidentLook {
+    /// Every texture this look samples.
+    pub(crate) fn textures(&self) -> impl Iterator<Item = &Arc<GpuTexture>> {
+        let base = match self {
+            Self::Named { base_colour, .. } => Some(base_colour),
+            Self::Model(_) => None,
+        };
+        base.into_iter().chain(self.maps())
+    }
+
+    /// Every texture besides a caller's base colour.
+    pub(crate) fn maps(&self) -> impl Iterator<Item = &Arc<GpuTexture>> {
+        let (details, model) = match self {
+            Self::Named {
+                detail, occlusion, ..
+            } => ([detail.as_ref(), occlusion.as_ref()], None),
+            Self::Model(model) => ([None, None], Some(model)),
+        };
+        details
+            .into_iter()
+            .flatten()
+            .map(|detail| &detail.texture)
+            .chain(model.into_iter().flat_map(ResidentModel::textures))
+    }
+
+    fn colour_format(&self) -> wgpu::TextureFormat {
+        match self {
+            Self::Named { base_colour, .. } => base_colour.texture.format(),
+            Self::Model(model) => model.colour_format(),
+        }
+    }
+
+    /// Keep these textures for a later publication that names the same `products`.
+    fn confirm(&self, products: &PlacementProducts, next: &mut Confirmed) {
+        let mut keep = |hash: ContentHash, detail: &ResidentDetail| {
+            next.textures.insert(hash, Arc::clone(&detail.texture));
+            next.details.insert(hash, detail.clone());
+        };
+        match self {
+            Self::Named {
+                base_colour,
+                detail,
+                occlusion,
+            } => {
+                for (product, detail) in [
+                    (products.detail_normal, detail),
+                    (products.occlusion_texture, occlusion),
+                ] {
+                    if let (Some((hash, _)), Some(detail)) = (product, detail) {
+                        keep(hash, detail);
+                    }
+                }
+                next.textures
+                    .insert(products.base_colour, Arc::clone(base_colour));
+            }
+            Self::Model(model) => {
+                for (hash, map) in model.products() {
+                    keep(*hash, map);
+                }
+            }
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -242,13 +317,7 @@ impl ResidentSet {
     /// Every resident mesh, texture, volume and lease originated in a file mapping.
     pub(crate) fn all_mapped(&self) -> bool {
         self.meshes.iter().all(|placed| {
-            placed.mesh.mapped
-                && placed.base_colour.mapped
-                && placed
-                    .detail
-                    .iter()
-                    .chain(&placed.occlusion)
-                    .all(|detail| detail.texture.mapped)
+            placed.mesh.mapped && placed.look.textures().all(|texture| texture.mapped)
         }) && self.volume.as_ref().is_none_or(|(_, volume)| volume.mapped)
             && self.leased.iter().all(|(_, _, _, texture)| texture.mapped)
             && self
@@ -260,11 +329,11 @@ impl ResidentSet {
 
     /// Resident format of each placement's base colour, rigid then skinned, in placement order.
     pub(crate) fn base_colour_formats(&self) -> Vec<wgpu::TextureFormat> {
-        let rigid = self.meshes.iter().map(|placed| &placed.base_colour);
-        let skinned = self.skins.iter().map(|skin| &skin.base_colour);
+        let rigid = self.meshes.iter().map(|placed| &placed.look);
+        let skinned = self.skins.iter().map(|skin| &skin.look);
         rigid
             .chain(skinned)
-            .map(|texture| texture.texture.format())
+            .map(ResidentLook::colour_format)
             .collect()
     }
 
@@ -285,15 +354,7 @@ impl ResidentSet {
         let mut counted = HashSet::new();
         self.meshes
             .iter()
-            .flat_map(|placed| {
-                std::iter::once(&placed.base_colour).chain(
-                    placed
-                        .detail
-                        .iter()
-                        .chain(&placed.occlusion)
-                        .map(|detail| &detail.texture),
-                )
-            })
+            .flat_map(|placed| placed.look.textures())
             .filter(|texture| counted.insert(Arc::as_ptr(texture)))
             .map(|texture| texture.bytes)
             .sum()
@@ -311,14 +372,10 @@ impl ResidentSet {
         stats.resident_detail_bytes = self
             .meshes
             .iter()
-            .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
-            .chain(
-                self.skins
-                    .iter()
-                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion)),
-            )
-            .filter(|detail| counted.insert(Arc::as_ptr(&detail.texture)))
-            .map(|detail| detail.texture.bytes)
+            .flat_map(|placed| placed.look.maps())
+            .chain(self.skins.iter().flat_map(|placed| placed.look.maps()))
+            .filter(|texture| counted.insert(Arc::as_ptr(texture)))
+            .map(|texture| texture.bytes)
             .sum();
     }
 }
@@ -700,17 +757,7 @@ impl Loader {
         for placed in &set.meshes {
             next.meshes
                 .insert(placed.products.mesh, Arc::clone(&placed.mesh));
-            next.textures
-                .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
-            for (product, detail) in [
-                (placed.products.detail_normal, &placed.detail),
-                (placed.products.occlusion_texture, &placed.occlusion),
-            ] {
-                if let (Some((hash, _)), Some(detail)) = (product, detail) {
-                    next.textures.insert(hash, Arc::clone(&detail.texture));
-                    next.details.insert(hash, detail.clone());
-                }
-            }
+            placed.look.confirm(&placed.products, &mut next);
         }
         if let Some((hash, volume)) = &set.volume {
             next.textures.insert(*hash, Arc::clone(volume));
@@ -718,17 +765,7 @@ impl Loader {
         for placed in &set.skins {
             next.skins
                 .insert(placed.hashes.clone(), Arc::clone(&placed.skin));
-            next.textures
-                .insert(placed.products.base_colour, Arc::clone(&placed.base_colour));
-            for (product, detail) in [
-                (placed.products.detail_normal, &placed.detail),
-                (placed.products.occlusion_texture, &placed.occlusion),
-            ] {
-                if let (Some((hash, _)), Some(detail)) = (product, detail) {
-                    next.textures.insert(hash, Arc::clone(&detail.texture));
-                    next.details.insert(hash, detail.clone());
-                }
-            }
+            placed.look.confirm(&placed.products, &mut next);
         }
         for binding in set.row_base_colours.iter().flatten() {
             next.textures
@@ -863,6 +900,29 @@ impl Loader {
                 .resolve(&placement.mesh, &[Profile::Portable])
                 .ok_or_else(|| self.unavailable("mesh", &placement.mesh, &[Profile::Portable]))?
                 .product;
+            if placement.own_materials {
+                let product = MeshProduct::open(source.map(&mesh)?)?;
+                let model = self
+                    .open_model(
+                        source,
+                        &placement.mesh,
+                        &product.materials()?,
+                        product.submeshes(),
+                        [product.indices().len(), product.meshlets().len()],
+                        confirmed,
+                        &mut opened.details,
+                    )
+                    .map_err(|error| named_failure("model", &placement.mesh, error))?;
+                texture_profile = model.profile.or(texture_profile);
+                let resident =
+                    confirmed.meshes.contains_key(&mesh) || (pinned && !seen_meshes.insert(mesh));
+                opened.meshes.push(OpenedPlacement {
+                    products: PlacementProducts::of_model(mesh),
+                    mesh: (!resident).then_some(product),
+                    look: OpenedLook::Model(model),
+                });
+                continue;
+            }
             let texture = source
                 .resolve(&placement.texture, self.choice.textures())
                 .ok_or_else(|| {
@@ -886,25 +946,16 @@ impl Loader {
                 .as_deref()
                 .map(|name| {
                     self.open_detail(source, name, confirmed, &mut opened.details)
-                        .map_err(|error| match error {
-                            AssetError::Unavailable(_) => error,
-                            error => AssetError::Io(std::io::Error::other(format!(
-                                "detail normal {name}: {error}"
-                            ))),
-                        })
+                        .map_err(|error| named_failure("detail normal", name, error))
                 })
                 .transpose()?;
             let occlusion_texture = placement
                 .occlusion_texture
                 .as_deref()
                 .map(|name| {
-                    self.open_linear(source, "occlusion", name, confirmed, &mut opened.details)
-                        .map_err(|error| match error {
-                            AssetError::Unavailable(_) => error,
-                            error => AssetError::Io(std::io::Error::other(format!(
-                                "occlusion texture {name}: {error}"
-                            ))),
-                        })
+                    let details = &mut opened.details;
+                    self.open_map(source, "occlusion", false, name, confirmed, details)
+                        .map_err(|error| named_failure("occlusion texture", name, error))
                 })
                 .transpose()?;
             let mean_rgb = if self.ray_hit_radiance_demand {
@@ -937,8 +988,7 @@ impl Loader {
                     occlusion_texture,
                 },
                 mesh: mesh_product,
-                base_colour: texture_product,
-                base_colour_mean: mean_rgb,
+                look: OpenedLook::Named(texture_product, mean_rgb),
             });
         }
         let mut volume_profile = None;
@@ -1230,60 +1280,123 @@ impl Loader {
                     locomotion,
                 )?)
             };
-            let texture_hash = hash(
-                &placement.geometry.texture,
-                ProductKind::Texture,
-                self.choice.textures(),
+            let (products, look) = self.prepare_skin_look(
+                source,
+                &placement.geometry,
+                hashes[1],
+                resident.product.skin(),
+                confirmed,
+                textures,
+                details,
+                plan,
             )?;
-            let opened = if textures.contains_key(&texture_hash) {
-                None
-            } else {
-                self.open_texture(source, confirmed, &texture_hash, ProductKind::Texture)
-                    .map_err(|error| error.to_string())?
-            };
-            let base_colour =
-                self.resident_texture(plan, confirmed, textures, texture_hash, opened, None)?;
-            let detail_normal = placement
-                .geometry
-                .detail_normal
-                .as_deref()
-                .map(|name| {
-                    self.open_detail(source, name, confirmed, &mut details.opened)
-                        .map_err(|error| format!("detail normal {name}: {error}"))
-                })
-                .transpose()?;
-            let detail = detail_normal
-                .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
-                .transpose()?;
-            let occlusion_texture = placement
-                .geometry
-                .occlusion_texture
-                .as_deref()
-                .map(|name| {
-                    self.open_linear(source, "occlusion", name, confirmed, &mut details.opened)
-                        .map_err(|error| format!("occlusion texture {name}: {error}"))
-                })
-                .transpose()?;
-            let occlusion = occlusion_texture
-                .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
-                .transpose()?;
             skins.insert(hashes.clone(), Arc::clone(&resident));
-            let mesh_hash = hashes[1];
             placements.push(ResidentSkin {
                 hashes,
-                products: PlacementProducts {
-                    mesh: mesh_hash,
-                    base_colour: texture_hash,
-                    detail_normal,
-                    occlusion_texture,
-                },
+                products,
                 skin: resident,
-                base_colour,
-                detail,
-                occlusion,
+                look,
             });
         }
         Ok(placements)
+    }
+
+    /// Resolve and stage what one skinned placement wears.
+    fn prepare_skin_look(
+        &self,
+        source: Source<'_>,
+        geometry: &crate::MeshPlacement,
+        mesh: ContentHash,
+        skin: &Skin,
+        confirmed: &Confirmed,
+        textures: &mut HashMap<ContentHash, Arc<GpuTexture>>,
+        details: &mut DetailUpload,
+        plan: &mut StagingPlan,
+    ) -> Result<(PlacementProducts, ResidentLook), String> {
+        if geometry.own_materials {
+            let model = skin
+                .materials()
+                .and_then(|table| {
+                    self.open_model(
+                        source,
+                        &geometry.mesh,
+                        &table,
+                        skin.submeshes(),
+                        [skin.indices().len(), 0],
+                        confirmed,
+                        &mut details.opened,
+                    )
+                })
+                .map_err(|error| named_failure("model", &geometry.mesh, error).to_string())?;
+            let model = self.stage_model(plan, confirmed, textures, details, model)?;
+            return Ok((
+                PlacementProducts::of_model(mesh),
+                ResidentLook::Model(model),
+            ));
+        }
+        let profiles = self.choice.textures();
+        let entry = source.resolve(&geometry.texture, profiles).ok_or_else(|| {
+            self.unavailable("cooked skin", &geometry.texture, profiles)
+                .to_string()
+        })?;
+        if entry.kind != ProductKind::Texture {
+            return Err(format!(
+                "cooked skin {}: expected {:?}, found {:?}",
+                geometry.texture,
+                ProductKind::Texture,
+                entry.kind
+            ));
+        }
+        let opened = if textures.contains_key(&entry.product) {
+            None
+        } else {
+            self.open_texture(source, confirmed, &entry.product, ProductKind::Texture)
+                .map_err(|error| error.to_string())?
+        };
+        let base_colour =
+            self.resident_texture(plan, confirmed, textures, entry.product, opened, None)?;
+        let detail_normal = geometry
+            .detail_normal
+            .as_deref()
+            .map(|name| {
+                self.open_detail(source, name, confirmed, &mut details.opened)
+                    .map_err(|error| format!("detail normal {name}: {error}"))
+            })
+            .transpose()?;
+        let detail = detail_normal
+            .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
+            .transpose()?;
+        let occlusion_texture = geometry
+            .occlusion_texture
+            .as_deref()
+            .map(|name| {
+                self.open_map(
+                    source,
+                    "occlusion",
+                    false,
+                    name,
+                    confirmed,
+                    &mut details.opened,
+                )
+                .map_err(|error| format!("occlusion texture {name}: {error}"))
+            })
+            .transpose()?;
+        let occlusion = occlusion_texture
+            .map(|(hash, _)| self.stage_detail(plan, confirmed, textures, details, hash))
+            .transpose()?;
+        Ok((
+            PlacementProducts {
+                mesh,
+                base_colour: entry.product,
+                detail_normal,
+                occlusion_texture,
+            },
+            ResidentLook::Named {
+                base_colour,
+                detail,
+                occlusion,
+            },
+        ))
     }
 
     fn row_base_colour(
@@ -1571,6 +1684,14 @@ impl Loader {
             bytes,
             mean_linear_rgb,
         }
+    }
+}
+
+/// `error` with the binding it belongs to; an unavailable name already carries its own.
+fn named_failure(what: &str, name: &str, error: AssetError) -> AssetError {
+    match error {
+        AssetError::Unavailable(_) => error,
+        error => AssetError::Io(std::io::Error::other(format!("{what} {name}: {error}"))),
     }
 }
 

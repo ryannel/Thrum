@@ -18,7 +18,8 @@ use crate::texture::{self, TextureMips};
 
 /// Version of the recipes that turn an image into a map: the BLAKE3 digest of the pinned products
 /// `cooker_identity_golden_model_maps` cooks.
-pub(crate) const MAP_VERSION: &str = "2620f939c3b300ad26dbe2107732234665c23e6dd28b2448bba9f5ad163f0930";
+pub(crate) const MAP_VERSION: &str =
+    "2620f939c3b300ad26dbe2107732234665c23e6dd28b2448bba9f5ad163f0930";
 
 /// What a map means, which decides its colour space, channels and mip filter.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -445,7 +446,9 @@ impl Reader<'_> {
 
         let colour = pbr.base_color_texture();
         let surface = pbr.metallic_roughness_texture();
-        let glow = source.emissive_texture().filter(|_| emissive.iter().any(|channel| *channel > 0.0));
+        let glow = source
+            .emissive_texture()
+            .filter(|_| emissive.iter().any(|channel| *channel > 0.0));
         let normal = source.normal_texture().filter(|map| map.scale() != 0.0);
         let occlusion = source
             .occlusion_texture()

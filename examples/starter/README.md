@@ -145,8 +145,14 @@ azimuth `a`. To face the Sun at the horizon, let `t = sky.toward_sun()` and aim 
 
 ## Place meshes
 
-A `MeshPlacement` names a cooked mesh and its base-colour texture by their paths under `assets/` without the
-extension, and says where the mesh stands:
+A `MeshPlacement` names a cooked model by its path under `assets/` without the extension, and says where it
+stands. `MeshPlacement::model` draws it as its author made it, with the materials and images in its own glTF file:
+
+```rust
+MeshPlacement::model("meshes/crate").at([2.0, 0.0, 1.0]).on_ground()
+```
+
+`MeshPlacement::new` dresses the mesh in one base-colour texture and factors that you name instead:
 
 ```rust
 MeshPlacement::new("meshes/rock", "textures/white")
@@ -159,9 +165,10 @@ MeshPlacement::new("meshes/rock", "textures/white")
 ```
 
 Turns apply in call order; `scale` and `at` can come anywhere. `on_ground` uses the cooked mesh's own vertices, so
-you need not know its bounds, and it follows edits to the asset. The glTF file's own material factors are not used:
-the default material is the texture's own colour, roughness 0.55 and metalness 0, and `.material(...)` or the hook
-replaces it. `base_colour` is linear RGB and alpha, each 0–1.
+you need not know its bounds, and it follows edits to the asset. A mesh placed with `new` starts from the texture's
+own colour, roughness 0.55 and metalness 0, and `.material(...)` or the hook replaces those. On a `model`,
+`.material(...)` multiplies the factors of each of its own materials, and the hook does not run.
+`base_colour` is linear RGB and alpha, each 0–1.
 
 **Placements are rigid with one uniform scale.** Normals and culling and shadow bounds are transformed by the
 placement, so a stretched, sheared or mirrored transform would draw wrongly. The builder only turns, scales
@@ -179,15 +186,20 @@ widest along X. `on_ground` rests it whichever way you turn it.
 
 ## Bring your own mesh
 
-Put a `.gltf` file (with its `.bin`) under `assets/meshes/` and place it by its path. The cooker reads:
+Put a `.glb` file, or a `.gltf` with its `.bin` and images, under `assets/meshes/` and place it by its path. The
+cooker reads:
 - triangle primitives, from every node, with each node's transform applied (other primitive modes are skipped);
 - `POSITION`, which is required, in metres with +Y up;
 - `NORMAL`, which is optional: without it, smooth normals are computed;
-- `TEXCOORD_0`, which is optional;
-- indices, which are optional, in any glTF index type.
+- `TEXCOORD_0`, or the other set a material's textures use, which is optional;
+- indices, which are optional, in any glTF index type;
+- each primitive's metallic-roughness material: base colour, metalness, roughness, normal map and scale, occlusion and
+  strength, emission, opaque or cut-out alpha and double-sidedness, with PNG or JPEG images. An emission of 1 shows as
+  white at any exposure.
 
-Triangles wind counter-clockwise seen from outside, as glTF specifies; back faces are not drawn. Materials, textures
-named in the file, skins and animations are ignored. The starter's rock was written by a standard-library Python
+The cook prints a note for each thing a material asks for that Thrum does not draw, such as blended alpha, and for an
+image it cannot find. Triangles wind counter-clockwise seen from outside, as glTF specifies; back faces are drawn only
+where the material is double-sided. Skins and animations are ignored. The starter's rock was written by a standard-library Python
 recipe, [generate.py](../v1-game/assets/showcase/generate.py), which is a usable template for generating your own.
 
 ## The ground

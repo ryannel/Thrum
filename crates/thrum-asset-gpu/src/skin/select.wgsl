@@ -7,7 +7,7 @@ struct FarArgs {
 }
 @group(0) @binding(0) var<storage, read> records: array<FarRecord>;
 @group(0) @binding(1) var<storage, read_write> pairs: array<FarPair>;
-@group(0) @binding(2) var<storage, read_write> args: FarArgs;
+@group(0) @binding(2) var<storage, read_write> args: array<FarArgs>;
 @group(0) @binding(3) var<storage, read_write> history: array<FarRecord>;
 struct FarSelection {
     options: vec4<u32>,
@@ -47,7 +47,11 @@ fn select_far(@builtin(global_invocation_id) id: vec3<u32>) {
     var slot = i;
     if selection.options.y != 0u {
         if !seen { return; }
-        slot = atomicAdd(&args.count, 1u);
+        slot = atomicAdd(&args[0].count, 1u);
+        // Every part of a model draws the same instances.
+        for (var part = 1u; part < arrayLength(&args); part++) {
+            atomicAdd(&args[part].count, 1u);
+        }
     }
     pairs[slot].current = now;
     pairs[slot].previous = then;

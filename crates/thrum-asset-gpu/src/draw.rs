@@ -11,7 +11,7 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
-use crate::load::ResidentSet;
+use crate::load::{ResidentLook, ResidentSet};
 use crate::material::{MeshPipelines, Target};
 use crate::{CookedDrawPath, CookedMaterial, MeshPlacement, VolumePlacement};
 
@@ -21,10 +21,12 @@ pub(crate) const DRAW_ARGS_BYTES: u64 = 20;
 
 pub(crate) mod foliage;
 mod main_view;
+pub(crate) mod model;
 mod scene_group;
 mod secondary;
 use main_view::MainView;
 pub(crate) use main_view::RigidMainView;
+use model::{Look, ModelPass, ModelPipelines};
 use secondary::SecondaryCull;
 
 /// Pipelines and fixed resources for one scene surface.
@@ -34,6 +36,8 @@ pub(crate) struct Pipelines {
     device: wgpu::Device,
     queue: wgpu::Queue,
     mesh: MeshPipelines,
+    /// Built only when the configuration places a model that wears its own materials.
+    models: Option<ModelPipelines>,
     pub(crate) skin: Option<crate::skin::draw::Pipelines>,
     #[cfg(target_os = "macos")]
     measure_skin: bool,
@@ -282,6 +286,8 @@ impl Bound {
                         "draw_mesh_tasks x={}",
                         crate::mesh_stages::groups(mesh.meshlets)
                     )
+                } else if let Some(parts) = mesh.look.model() {
+                    format!("{} model parts", parts.len())
                 } else if mesh.indirect.is_some() {
                     format!(
                         "multi_draw_indexed_indirect offset=0 count={}",
@@ -336,7 +342,7 @@ impl Bound {
             } else if mesh.indirect.is_some() {
                 counts.1 += mesh.meshlets as usize;
             } else {
-                counts.2 += 1;
+                counts.2 += mesh.look.model().map_or(1, <[_]>::len);
             }
         }
         counts
@@ -350,7 +356,7 @@ struct BoundMesh {
     ray_mask: u8,
     #[cfg(feature = "draw-probe")]
     probe: Option<crate::draw_probe::Bound>,
-    material: wgpu::BindGroup,
+    look: Look,
     material_bytes: u64,
     stage: Option<wgpu::BindGroup>,
     indirect: Option<IndirectMesh>,
@@ -726,17 +732,16 @@ impl Pipelines {
             device: wgpu::Device::clone(device),
             queue: surface.queue.clone(),
             mesh,
+            models: config
+                .meshes
+                .iter()
+                .any(|placement| placement.own_materials)
+                .then(|| model::rigid(surface, target)),
             skin: (!config.skinned.is_empty()).then(|| {
                 let selection = config
                     .skinning
                     .resolve(&crate::SkinningCapabilities::from_surface(surface));
-                crate::skin::draw::Pipelines::new(
-                    surface,
-                    target,
-                    config.skinned.iter().any(|s| s.tiers),
-                    config.skinned.iter().any(|s| s.geometry.transmission > 0.0),
-                    selection,
-                )
+                crate::skin::draw::Pipelines::new(surface, target, &config.skinned, selection)
             }),
             #[cfg(target_os = "macos")]
             measure_skin: config.isolate_skin_draw,
@@ -912,7 +917,9 @@ impl Pipelines {
                         let mesh = &placed.mesh;
                         placement.foliage.is_none()
                             && mesh.ranges.is_some()
-                            && (self.stage_layout.is_none() || mesh.mesh_stage_streams.is_none())
+                            && (self.stage_layout.is_none()
+                                || placement.own_materials
+                                || mesh.mesh_stage_streams.is_none())
                     })
             })
             .map(|_| {
@@ -940,47 +947,73 @@ impl Pipelines {
             .filter_map(|(placement_index, (placed, placement))| {
                 let level = membership[placement_index];
                 let mesh = &placed.mesh;
-                let texture = &placed.base_colour;
-                let (material_buffer, base) =
-                    self.material_resources(texture, &material_record(placement));
-                let normal = placed
-                    .detail
-                    .as_ref()
-                    .map_or(&self.defaults[0], |detail| &detail.array_view);
-                let orm = placed
-                    .occlusion
-                    .as_ref()
-                    .map(|occlusion| &occlusion.array_view);
-                let material = self.material_entries(&material_buffer, &base, normal, orm);
-                if let Some(lease) = self.foliage_leases[placement_index] {
-                    let mask = &set.leased[lease].3.view;
-                    let batch = self.foliage.as_ref().expect("foliage pipelines").bind(
-                        self,
-                        placement,
-                        mesh,
-                        &material,
-                        [mask, &texture.view],
-                        &config.foliage_colours,
-                    );
-                    if let Some(bounds) = batch.caster_bounds() {
-                        shadow_bounds = Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+                let (look, material_bytes, reflection_colour) = match &placed.look {
+                    ResidentLook::Model(resident) => {
+                        let (parts, bytes) = self.bind_model(
+                            placement,
+                            resident,
+                            &self.rigid_material_layout,
+                            Some(&self.clock.entry()),
+                        );
+                        if let Some(models) = &self.models {
+                            models.prepare(&parts);
+                        }
+                        let mean = model::reflection_colour(placement, resident);
+                        (Look::Model(parts), bytes, mean)
                     }
-                    foliage.push(batch.with_source(placement_index));
-                    return None;
-                }
-                let mut material = Vec::from(material);
-                material.push(self.clock.entry());
-                let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("cooked material"),
-                    layout: &self.rigid_material_layout,
-                    entries: &material,
-                });
+                    ResidentLook::Named {
+                        base_colour,
+                        detail,
+                        occlusion,
+                    } => {
+                        let (material_buffer, base) =
+                            self.material_resources(base_colour, &material_record(placement));
+                        let normal = detail
+                            .as_ref()
+                            .map_or(&self.defaults[0], |detail| &detail.array_view);
+                        let orm = occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                        let material = self.material_entries(&material_buffer, &base, normal, orm);
+                        if let Some(lease) = self.foliage_leases[placement_index] {
+                            let mask = &set.leased[lease].3.view;
+                            let batch = self.foliage.as_ref().expect("foliage pipelines").bind(
+                                self,
+                                placement,
+                                mesh,
+                                &material,
+                                [mask, &base_colour.view],
+                                &config.foliage_colours,
+                            );
+                            if let Some(bounds) = batch.caster_bounds() {
+                                shadow_bounds =
+                                    Some(shadow_bounds.map_or(bounds, |old| old.union(bounds)));
+                            }
+                            foliage.push(batch.with_source(placement_index));
+                            return None;
+                        }
+                        let mut material = Vec::from(material);
+                        material.push(self.clock.entry());
+                        let material = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                            label: Some("cooked material"),
+                            layout: &self.rigid_material_layout,
+                            entries: &material,
+                        });
+                        let mean =
+                            glam::Vec3::from(base_colour.mean_linear_rgb.unwrap_or([1.0; 3]));
+                        let [red, green, blue, _] = placement.material.base_colour;
+                        (
+                            Look::Named(material),
+                            material_buffer.size(),
+                            (glam::vec3(red, green, blue) * mean).to_array(),
+                        )
+                    }
+                };
                 let model = crate::placement::placed_model(placement, &mesh.rest_points);
                 let (scale, _, _) = model.to_scale_rotation_translation();
                 let max_scale = scale.abs().max_element();
                 let layout = self
                     .stage_layout
                     .as_ref()
+                    .filter(|_| !placement.own_materials)
                     .zip(mesh.mesh_stage_streams.as_ref());
                 let instance = self.buffer(
                     "cooked instance",
@@ -1055,16 +1088,6 @@ impl Pipelines {
                 };
                 slots[placement_index] = Some(bound_meshes);
                 bound_meshes += 1;
-                let tex_mean = placed
-                    .base_colour
-                    .mean_linear_rgb
-                    .unwrap_or([1.0, 1.0, 1.0]);
-                let base_factor = placement.material.base_colour;
-                let reflection_colour = [
-                    base_factor[0] * tex_mean[0],
-                    base_factor[1] * tex_mean[1],
-                    base_factor[2] * tex_mean[2],
-                ];
                 Some(BoundMesh {
                     ray_mesh: mesh.ray_mesh.as_ref().map(|mesh| mesh.blas.clone()),
                     ray_normals: mesh.ray_mesh.as_ref().and_then(|mesh| mesh.normals.clone()),
@@ -1074,8 +1097,8 @@ impl Pipelines {
                     probe: self.probe.as_ref().and_then(|probe| {
                         probe.bind(&self.device, &self.queue, placement_index, mesh.index_count)
                     }),
-                    material,
-                    material_bytes: material_buffer.size(),
+                    look,
+                    material_bytes,
                     stage,
                     indirect,
                     secondary,
@@ -1215,26 +1238,41 @@ impl Pipelines {
                 .iter()
                 .zip(skinned)
                 .map(|(placed, placement)| {
-                    let normal = placed
-                        .detail
-                        .as_ref()
-                        .map_or(&self.defaults[0], |detail| &detail.array_view);
-                    let orm = placed
-                        .occlusion
-                        .as_ref()
-                        .map(|occlusion| &occlusion.array_view);
-                    let (material, _) = self.bind_material_record(
-                        &placed.base_colour,
-                        normal,
-                        orm,
-                        &skin_material_record(placement),
-                    );
+                    let look = match &placed.look {
+                        ResidentLook::Model(resident) => {
+                            let (parts, _) = self.bind_model(
+                                &placement.geometry,
+                                resident,
+                                &self.material_layout,
+                                None,
+                            );
+                            pipelines.prepare_models(&parts, placement.tiers);
+                            Look::Model(parts)
+                        }
+                        ResidentLook::Named {
+                            base_colour,
+                            detail,
+                            occlusion,
+                        } => {
+                            let normal = detail
+                                .as_ref()
+                                .map_or(&self.defaults[0], |detail| &detail.array_view);
+                            let orm = occlusion.as_ref().map(|occlusion| &occlusion.array_view);
+                            let (material, _) = self.bind_material_record(
+                                base_colour,
+                                normal,
+                                orm,
+                                &skin_material_record(placement),
+                            );
+                            Look::Named(material)
+                        }
+                    };
                     crate::skin::draw::Instance::new(
                         &self.device,
                         pipelines,
                         std::sync::Arc::clone(&placed.skin),
                         placement.clone(),
-                        material,
+                        look,
                     )
                 })
                 .collect();
@@ -1629,12 +1667,11 @@ impl Pipelines {
             .defaults
             .iter()
             .map(wgpu::TextureView::texture)
-            .chain(set.meshes.iter().map(|placed| &placed.base_colour.texture))
             .chain(
                 set.meshes
                     .iter()
-                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
-                    .map(|detail| &detail.texture.texture),
+                    .flat_map(|placed| placed.look.textures())
+                    .map(|texture| &texture.texture),
             )
             .chain(
                 foliage_masks
@@ -1642,12 +1679,11 @@ impl Pipelines {
                     .map(|lease| &set.leased[lease].3.texture),
             )
             .chain(set.volume.iter().map(|(_, volume)| &volume.texture))
-            .chain(set.skins.iter().map(|placed| &placed.base_colour.texture))
             .chain(
                 set.skins
                     .iter()
-                    .flat_map(|placed| placed.detail.iter().chain(&placed.occlusion))
-                    .map(|detail| &detail.texture.texture),
+                    .flat_map(|placed| placed.look.textures())
+                    .map(|texture| &texture.texture),
             )
             .chain(
                 set.row_base_colours
@@ -1667,13 +1703,7 @@ impl Pipelines {
         pass: &mut wgpu::RenderPass<'_>,
         plant_view: Option<SecondaryShadowCascade>,
     ) -> usize {
-        let rigid = Self::draw_casters(
-            bound,
-            pass,
-            self.shadow.as_ref(),
-            self.stage_shadow.as_ref(),
-            None,
-        );
+        let rigid = self.draw_casters(bound, pass, None, None);
         rigid
             + self.foliage.as_ref().map_or(0, |pipeline| {
                 bound
@@ -1705,22 +1735,37 @@ impl Pipelines {
             })
     }
 
+    /// Draw rigid casters in the main scene's Sun pass, or in that of secondary view `index`.
     fn draw_casters(
+        &self,
         bound: &Bound,
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: Option<&wgpu::RenderPipeline>,
-        stage_pipeline: Option<&wgpu::RenderPipeline>,
+        index: Option<usize>,
         cascade: Option<SecondaryShadowCascade>,
     ) -> usize {
+        let (pipeline, stage_pipeline) = match index {
+            None => (self.shadow.as_ref(), self.stage_shadow.as_ref()),
+            Some(index) => (self.secondary_shadows[index].as_ref(), None),
+        };
         let Some(pipeline) = pipeline else { return 0 };
-        let mut stages = None;
-        let mut draws = 0;
-        for mesh in bound.meshes.iter().filter(|mesh| {
+        let casts = |mesh: &BoundMesh| {
             mesh.view.auxiliary
                 && mesh
                     .caster_bounds
                     .is_some_and(|bounds| cascade.is_none_or(|cascade| cascade.overlaps(bounds)))
-        }) {
+        };
+        // Camera meshlet culling cannot determine visibility from the Sun.
+        let view = self
+            .models
+            .as_ref()
+            .map(|models| models.caster(index, pipeline));
+        let mut draws = bound.draw_models(pass, view, casts, |_| None);
+        let mut stages = None;
+        for mesh in bound
+            .meshes
+            .iter()
+            .filter(|mesh| mesh.look.named().is_some() && casts(mesh))
+        {
             draws += 1;
             let stage = mesh.stage.as_ref().zip(stage_pipeline);
             if stages != Some(stage.is_some()) {
@@ -1734,7 +1779,6 @@ impl Pipelines {
             pass.set_vertex_buffer(0, mesh.vertex[0].slice(..));
             pass.set_vertex_buffer(1, mesh.instance.slice(..));
             pass.set_index_buffer(mesh.indices.slice(..), wgpu::IndexFormat::Uint32);
-            // Camera meshlet culling cannot determine visibility from the Sun.
             pass.draw_indexed(0..mesh.index_count, 0, 0..1);
         }
         draws
@@ -1759,6 +1803,7 @@ impl Pipelines {
                 (&dry.main, dry.stages.as_ref())
             });
         Self::draw_meshes(bound, pass, main, stages, view_offset);
+        self.draw_visible_models(bound, pass, |models| Some(models.forward(self.draws_dry())));
         let mut skin_draws = 0;
         if draw_skinned && let Some(skin) = &self.skin {
             skin_draws = skin.draw(&bound.skins, pass, self.draws_dry());
@@ -1802,6 +1847,20 @@ impl Pipelines {
                 view_offset,
             );
         }
+        self.draw_visible_models(bound, pass, ModelPipelines::receiver);
+    }
+
+    /// Draw the models the main view admits.
+    fn draw_visible_models<'a>(
+        &'a self,
+        bound: &Bound,
+        pass: &mut wgpu::RenderPass<'_>,
+        view: impl FnOnce(&'a ModelPipelines) -> Option<ModelPass<'a>>,
+    ) {
+        let visible = |mesh: &BoundMesh| mesh.view.visible.get();
+        bound.draw_models(pass, self.models.as_ref().and_then(view), visible, |mesh| {
+            mesh.indirect.as_ref()
+        });
     }
 
     fn draw_meshes(
@@ -1813,17 +1872,20 @@ impl Pipelines {
     ) {
         let mut stages = None;
         for mesh in bound.meshes.iter().filter(|mesh| mesh.view.visible.get()) {
+            let Some(material) = mesh.look.named() else {
+                continue;
+            };
             let stage = mesh.stage.as_ref().zip(stage_pipeline);
             if stages != Some(stage.is_some()) {
                 pass.set_pipeline(stage.map_or(pipeline, |(_, pipeline)| pipeline));
                 stages = Some(stage.is_some());
             }
             if let Some((group, _)) = stage {
-                pass.set_bind_group(2, &mesh.material, &[]);
+                pass.set_bind_group(2, material, &[]);
                 crate::mesh_stages::draw(pass, group, mesh.meshlets, view_offset);
                 continue;
             }
-            mesh.bind_draw(pass);
+            mesh.bind_draw(pass, material);
             #[cfg(feature = "draw-probe")]
             if let Some(probe) = &mesh.probe {
                 probe.draw(pass);
@@ -1835,8 +1897,8 @@ impl Pipelines {
 }
 
 impl BoundMesh {
-    fn bind_draw(&self, pass: &mut wgpu::RenderPass<'_>) {
-        pass.set_bind_group(2, &self.material, &[]);
+    fn bind_draw(&self, pass: &mut wgpu::RenderPass<'_>, material: &wgpu::BindGroup) {
+        pass.set_bind_group(2, material, &[]);
         pass.set_vertex_buffer(0, self.vertex[0].slice(..));
         pass.set_vertex_buffer(1, self.vertex[1].slice(..));
         pass.set_vertex_buffer(2, self.instance.slice(..));

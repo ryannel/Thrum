@@ -158,7 +158,7 @@ fn every_submesh_keeps_the_material_its_author_gave_it() {
 fn tile(relief: f32) -> ModelWriter {
     let mut model = ModelWriter::default();
     let colour = model
-        .texture(8, 8, |x, _| [200, 20 * x as u8, 0, 255])
+        .texture(8, 8, |x, _| [200, if x < 4 { 20 } else { 140 }, 0, 255])
         .expect("colour");
     let normal = model
         .texture(8, 8, |_, _| normal_texel(0.5, 0.0))

@@ -21,7 +21,8 @@
 //! pipelines changes. A plant's own colour ([`crate::CookedConfig::set_foliage_colours`]) multiplies
 //! the base colour the hook returns, so the hook sees the batch's material without it. Without a
 //! hook the cooked mesh and foliage pipelines compile exactly the
-//! source they always have.
+//! source they always have. A [`crate::MeshPlacement::model`] keeps the materials of its own
+//! file and never runs the hook.
 //!
 //! A hook reads world time through `fn cooked_simulation_seconds() -> f32`: the submitted
 //! world's committed source tick times its tick duration, rounded once to `f32`. It is zero at
@@ -346,6 +347,17 @@ pub(crate) struct MeshSurface {
 }
 
 impl MeshSurface {
+    /// This surface for pipelines with their own `layout`.
+    pub(crate) fn with_layout(
+        &self,
+        layout: thrum_render::runtime::PipelineInput<wgpu::PipelineLayout>,
+    ) -> Self {
+        Self {
+            layout,
+            ..self.clone()
+        }
+    }
+
     pub(crate) fn depth(&self) -> wgpu::DepthStencilState {
         wgpu::DepthStencilState {
             format: self.depth_format,

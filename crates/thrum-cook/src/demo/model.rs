@@ -171,8 +171,8 @@ impl ModelWriter {
         )
     }
 
-    /// Write `<name>.face.gltf`, the same model skinned to one still joint, with its buffer
-    /// `<name>.bin` and images beside it.
+    /// Write `<name>.face.gltf`, the same model skinned to one resting joint called `root`, with
+    /// its buffer `<name>.bin` and images beside it.
     ///
     /// # Errors
     /// I/O failure.
@@ -254,7 +254,11 @@ impl ModelWriter {
             document["meshes"][0]["extras"] = json!({"targetNames": ["still"]});
             document["scenes"][0]["nodes"] = json!([0, 1]);
             document["nodes"] = json!([{"mesh": 0, "skin": 0}, {"name": "root"}]);
-            document["skins"] = json!([{"joints": [1]}]);
+            // The bind matrix a `.thanim` rig with one resting joint cooks, down to the signs of its
+            // zeros, so a clip of such a rig named `root` binds this skeleton.
+            let bind = glam::Mat4::IDENTITY.inverse().to_cols_array();
+            let bind = store.accessor(&[bind], 5126, "MAT4");
+            document["skins"] = json!([{"joints": [1], "inverseBindMatrices": bind}]);
         }
         for (key, list) in [
             ("materials", &self.materials),

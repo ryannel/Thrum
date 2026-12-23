@@ -96,7 +96,11 @@ pub fn supported_sources() -> Vec<SourceSpec> {
         SourceSpec {
             kind: "mesh",
             patterns: &["*.gltf", "*.glb"],
-            produces: vec![product_spec(ProductKind::Mesh)],
+            // The textures are the images of the model's own materials.
+            produces: vec![
+                product_spec(ProductKind::Mesh),
+                product_spec(ProductKind::Texture),
+            ],
         },
         SourceSpec {
             kind: "texture",
@@ -151,7 +155,9 @@ pub fn supported_sources() -> Vec<SourceSpec> {
             patterns: &["*.face.gltf", "*.face.glb"],
             produces: crate::face::KINDS
                 .into_iter()
-                .map(|(kind, _)| product_spec(kind))
+                .map(|(kind, _)| kind)
+                .chain([ProductKind::Texture])
+                .map(product_spec)
                 .collect(),
         },
     ]

@@ -152,9 +152,19 @@ impl Pipelines {
         if bound.has_rigid_meshes() {
             pass.set_pipeline(&meshes.unwrap_or(&self.mesh).secondary[index]);
             for mesh in bound.meshes.iter().filter(|mesh| mesh.view.auxiliary) {
-                mesh.bind_draw(pass);
-                mesh.draw(pass, mesh.secondary.get(index));
+                if let Some(material) = mesh.look.named() {
+                    mesh.bind_draw(pass, material);
+                    mesh.draw(pass, mesh.secondary.get(index));
+                }
             }
+            bound.draw_models(
+                pass,
+                self.models
+                    .as_ref()
+                    .and_then(|models| models.secondary(index)),
+                |mesh| mesh.view.auxiliary,
+                |mesh| mesh.secondary.get(index),
+            );
         }
         if let Some(foliage) = &self.foliage {
             let foliage_override = meshes.and_then(|m| m.foliage.as_ref());
@@ -176,13 +186,7 @@ impl Pipelines {
         index: usize,
         cascade: SecondaryShadowCascade,
     ) {
-        Self::draw_casters(
-            bound,
-            pass,
-            self.secondary_shadows[index].as_ref(),
-            None,
-            Some(cascade),
-        );
+        self.draw_casters(bound, pass, Some(index), Some(cascade));
         if let Some(foliage) = &self.foliage {
             for batch in &bound.foliage {
                 foliage.secondary_shadow(batch, pass, index, cascade);

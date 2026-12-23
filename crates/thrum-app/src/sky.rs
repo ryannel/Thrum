@@ -1649,7 +1649,13 @@ impl SkyGame {
         );
         let names = meshes
             .iter()
-            .map(|mesh| format!("mesh {} with texture {}", mesh.mesh, mesh.texture))
+            .map(|mesh| {
+                if mesh.texture.is_empty() {
+                    format!("model {} with its own materials", mesh.mesh)
+                } else {
+                    format!("mesh {} with texture {}", mesh.mesh, mesh.texture)
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         let status_names = names.clone();

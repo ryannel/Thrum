@@ -69,7 +69,7 @@ const COOKER_IDENTITY: CookerIdentity<'static> = CookerIdentity {
         animation_clip: "7368b27f5eb8155b9556357b321c72e6e874b23068410895e0b2eb6e49f08a91",
         locomotion_set: "3c1dfd5965824c8f7e09c7dbe358b82cd371210c8f2b878a1dc85730d39f917e",
         ragdoll_rig: "1a2b708ee0da7b69baba7749a1ce53193c5d87f4a239fd096b2b4a11510dd484",
-        face_rig: "3a69af5755ef7addb1207bcacdf24db462c4397a0fa884f2eef2095026f9ed6d",
+        face_rig: "78c1afeb78aed5f9d22ccd372ee9b989cf4651aab0a94223fbba5e8c2673f2b1",
     },
 };
 

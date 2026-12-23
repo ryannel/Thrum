@@ -21,6 +21,10 @@ use super::{
     SkinningSelection, resident::Resident, selection::COMPUTE_WORKGROUP_SIZE,
 };
 
+use crate::draw::model::{
+    CasterVertices, Look, ModelPart, ModelPass, ModelPipelines, Source, Surfaces, Vertices,
+};
+
 const LABEL: &str = "cooked skin";
 pub(crate) const COST_PASS: &str = "skinned draw";
 const DEFORM: &str = include_str!("deform.wgsl");
@@ -95,6 +99,16 @@ pub(crate) struct Pipelines {
     secondary: Vec<wgpu::RenderPipeline>,
     shadow: Option<wgpu::RenderPipeline>,
     secondary_shadow: Vec<Option<wgpu::RenderPipeline>>,
+    /// Built only when the configuration places a skin that wears its own materials.
+    models: Option<ModelPipelines>,
+}
+
+/// What draws the skins of one pass: a pipeline for the textures a caller named, and one for
+/// each finish of a model's own materials.
+#[derive(Clone, Copy)]
+struct SkinPass<'a> {
+    named: &'a wgpu::RenderPipeline,
+    model: Option<ModelPass<'a>>,
 }
 
 fn maybe_translucent(source: &str, translucent: bool) -> std::borrow::Cow<'_, str> {
@@ -109,19 +123,32 @@ impl Pipelines {
     pub(crate) fn new(
         surface: &SceneSurface<'_>,
         targets: &crate::material::Target,
-        tiers: bool,
-        translucent: bool,
+        placements: &[SkinnedPlacement],
         selection: SkinningSelection,
     ) -> Self {
+        let tiers = placements.iter().any(|placement| placement.tiers);
+        let translucent = placements
+            .iter()
+            .any(|placement| placement.geometry.transmission > 0.0);
+        let models = placements
+            .iter()
+            .any(|placement| placement.geometry.own_materials);
+        let scene = SkinnedScene {
+            surface,
+            targets,
+            translucent,
+            models,
+            selection,
+        };
         let preskinned = selection.path == SkinningPath::ComputeOnce;
-        let mut result = Self::build(surface, targets, false, preskinned, translucent, selection);
+        let mut result = Self::build(&scene, false, preskinned);
         if preskinned {
             result.compute = Some(ComputeSkin::new(surface.device));
         }
         if tiers {
             result.far = Some(far::Far::new(
                 surface.device,
-                Self::build(surface, targets, true, false, translucent, selection),
+                Self::build(&scene, true, false),
                 surface.downlevel,
             ));
         }
@@ -169,14 +196,14 @@ impl Pipelines {
         dispatched
     }
 
-    fn build(
-        surface: &SceneSurface<'_>,
-        targets: &crate::material::Target,
-        textured: bool,
-        preskinned: bool,
-        translucent: bool,
-        selection: SkinningSelection,
-    ) -> Self {
+    fn build(scene: &SkinnedScene<'_>, textured: bool, preskinned: bool) -> Self {
+        let &SkinnedScene {
+            surface,
+            targets,
+            translucent,
+            models,
+            selection,
+        } = scene;
         let device = surface.device;
         let mut entries = vec![binding::storage(4, wgpu::ShaderStages::VERTEX, true, 0)];
         if textured {
@@ -214,15 +241,17 @@ impl Pipelines {
             &main_source,
             surface.fragment_entry,
         );
-        let dry = surface.dry_shader_source.map(|source| {
-            let dry_source = maybe_translucent(source, translucent);
+        let dry_source = surface
+            .dry_shader_source
+            .map(|source| maybe_translucent(source, translucent));
+        let dry = dry_source.as_ref().map(|dry_source| {
             forward(
                 textured,
                 preskinned,
                 device,
                 &main_layout,
                 &targets.main,
-                &dry_source,
+                dry_source,
                 surface.fragment_entry,
             )
         });
@@ -237,6 +266,7 @@ impl Pipelines {
                 target.fragment_entry,
             )
         });
+        let mut secondary_surfaces = Vec::new();
         let secondary = surface
             .secondary_surfaces
             .iter()
@@ -254,7 +284,7 @@ impl Pipelines {
                         ],
                         immediate_size: 0,
                     });
-                forward(
+                let pipeline = forward(
                     textured,
                     preskinned,
                     device,
@@ -262,7 +292,9 @@ impl Pipelines {
                     target,
                     &sec_source,
                     view.fragment_entry,
-                )
+                );
+                secondary_surfaces.push((sec_source, target.with_layout(pipeline_layout)));
+                pipeline
             })
             .collect();
         let shadow = surface
@@ -278,6 +310,57 @@ impl Pipelines {
                     .map(|view| caster(device, &layout, view, textured, preskinned))
             })
             .collect();
+        let models = models.then(|| {
+            let main = targets.main.with_layout(main_layout.clone());
+            let receiver = targets
+                .receiver
+                .as_ref()
+                .map(|receiver| receiver.with_layout(main_layout.clone()));
+            ModelPipelines::new(
+                device,
+                &Surfaces {
+                    main: Source {
+                        text: &main_source,
+                        surface: &main,
+                        fragment: surface.fragment_entry,
+                    },
+                    dry: dry_source.as_deref(),
+                    receiver: receiver.as_ref(),
+                    secondary: surface
+                        .secondary_surfaces
+                        .iter()
+                        .zip(&secondary_surfaces)
+                        .map(|(view, (text, surface))| Source {
+                            text,
+                            surface,
+                            fragment: view.fragment_entry,
+                        })
+                        .collect(),
+                    shadow: surface.shadow.as_ref(),
+                    secondary_shadows: surface
+                        .secondary_surfaces
+                        .iter()
+                        .map(|view| view.shadow.as_ref())
+                        .collect(),
+                    material: surface.material_layout,
+                },
+                &Vertices {
+                    source: &|scene| vertex_source(scene, textured, preskinned),
+                    entry: "skin_forward",
+                    buffers: vec![Some(vertex_buffer(preskinned))],
+                },
+                &CasterVertices {
+                    source: format!(
+                        "{}\n{}",
+                        caster_source(textured, preskinned),
+                        masked_caster_source(textured, preskinned)
+                    ),
+                    entry: "masked_vertex",
+                    buffers: vec![Some(vertex_buffer(preskinned))],
+                    palette: Some(layout.clone()),
+                },
+            )
+        });
         Self {
             selection,
             compute: None,
@@ -289,7 +372,57 @@ impl Pipelines {
             secondary,
             shadow,
             secondary_shadow,
+            models,
         }
+    }
+
+    /// Compile what `parts` need now, at the frame boundary that binds them.
+    pub(crate) fn prepare_models(&self, parts: &[ModelPart], tiers: bool) {
+        let far = self.far.as_ref().filter(|_| tiers);
+        for pipelines in std::iter::once(self).chain(far.map(|far| &*far.render)) {
+            if let Some(models) = &pipelines.models {
+                models.prepare(parts);
+            }
+        }
+    }
+
+    fn camera(&self, dry: bool) -> SkinPass<'_> {
+        SkinPass {
+            named: self.dry.as_ref().filter(|_| dry).unwrap_or(&self.main),
+            model: self.models.as_ref().map(|models| models.forward(dry)),
+        }
+    }
+
+    fn ambient_receiver(&self) -> Option<SkinPass<'_>> {
+        Some(SkinPass {
+            named: self.receiver.as_ref()?,
+            model: self.models.as_ref().and_then(ModelPipelines::receiver),
+        })
+    }
+
+    fn secondary_camera(&self, index: usize) -> Option<SkinPass<'_>> {
+        Some(SkinPass {
+            named: self.secondary.get(index)?,
+            model: self
+                .models
+                .as_ref()
+                .and_then(|models| models.secondary(index)),
+        })
+    }
+
+    /// The Sun pass of the main scene, or of secondary view `index`.
+    fn sun(&self, index: Option<usize>) -> Option<SkinPass<'_>> {
+        let named = match index {
+            None => self.shadow.as_ref(),
+            Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
+        }?;
+        Some(SkinPass {
+            named,
+            model: self
+                .models
+                .as_ref()
+                .map(|models| models.caster(index, named)),
+        })
     }
 
     pub(crate) fn draw(
@@ -298,20 +431,22 @@ impl Pipelines {
         pass: &mut wgpu::RenderPass<'_>,
         dry: bool,
     ) -> usize {
-        let pipeline = self.dry.as_ref().filter(|_| dry).unwrap_or(&self.main);
-        let near = Self::draw_colour(pipeline, instances, pass, None);
+        let near = Self::draw_colour(self.camera(dry), instances, pass, None);
         let _ = self.draw_far(instances, pass, far::View::Camera(None), |p| {
-            Some(p.dry.as_ref().filter(|_| dry).unwrap_or(&p.main))
+            Some(p.camera(dry))
         });
         near
     }
 
     pub(crate) fn draw_receiver(&self, instances: &[Instance], pass: &mut wgpu::RenderPass<'_>) {
-        if let Some(pipeline) = &self.receiver {
-            let _ = Self::draw_colour(pipeline, instances, pass, None);
-            let _ = self.draw_far(instances, pass, far::View::Camera(None), |p| {
-                p.receiver.as_ref()
-            });
+        if let Some(view) = self.ambient_receiver() {
+            let _ = Self::draw_colour(view, instances, pass, None);
+            let _ = self.draw_far(
+                instances,
+                pass,
+                far::View::Camera(None),
+                Self::ambient_receiver,
+            );
         }
     }
 
@@ -321,10 +456,10 @@ impl Pipelines {
         pass: &mut wgpu::RenderPass<'_>,
         index: usize,
     ) -> usize {
-        if let Some(pipeline) = self.secondary.get(index) {
-            let near = Self::draw_colour(pipeline, instances, pass, Some(index));
+        if let Some(view) = self.secondary_camera(index) {
+            let near = Self::draw_colour(view, instances, pass, Some(index));
             let _ = self.draw_far(instances, pass, far::View::Camera(Some(index)), |p| {
-                p.secondary.get(index)
+                p.secondary_camera(index)
             });
             near
         } else {
@@ -333,30 +468,15 @@ impl Pipelines {
     }
 
     fn draw_colour(
-        pipeline: &wgpu::RenderPipeline,
+        view: SkinPass<'_>,
         instances: &[Instance],
         pass: &mut wgpu::RenderPass<'_>,
         index: Option<usize>,
     ) -> usize {
-        let mut selected = instances
-            .iter()
-            .filter(|instance| instance.far.get().is_none())
-            .filter(|instance| {
-                let visible = instance.visible.get();
-                index.map_or(visible.main, |i| visible.in_view(i))
-            })
-            .peekable();
-        if selected.peek().is_none() {
-            return 0;
-        }
-        pass.set_pipeline(pipeline);
-        let mut count = 0;
-        for instance in selected {
-            pass.set_bind_group(2, &instance.material, &[]);
-            instance.draw(pass, 3);
-            count += 1;
-        }
-        count
+        view.draw(instances, pass, 3, |instance| {
+            let visible = instance.visible.get();
+            index.map_or(visible.main, |i| visible.in_view(i))
+        })
     }
 
     pub(crate) fn draw_shadow(
@@ -367,39 +487,71 @@ impl Pipelines {
         cascade: Option<SecondaryShadowCascade>,
     ) -> usize {
         let key = cascade.map_or(thrum_render::contribution::SunLayerKey::Height, |c| c.key);
-        let far = self.draw_far(instances, pass, far::View::Sun(key), |p| match secondary {
-            None => p.shadow.as_ref(),
-            Some(i) => p.secondary_shadow.get(i).and_then(Option::as_ref),
-        });
-        let pipeline = match secondary {
-            None => self.shadow.as_ref(),
-            Some(index) => self.secondary_shadow.get(index).and_then(Option::as_ref),
+        let far = self.draw_far(instances, pass, far::View::Sun(key), |p| p.sun(secondary));
+        let Some(view) = self.sun(secondary) else {
+            return 0;
         };
-        let Some(pipeline) = pipeline else { return 0 };
-        let mut selected = instances
-            .iter()
-            .filter(|instance| instance.far.get().is_none())
-            .filter(|instance| {
-                instance.caster.get().is_some_and(|bounds| {
-                    cascade.is_none_or(|view| {
-                        view.overlaps(bounds)
-                            && (!instance.placement.tiers
-                                || instance.requests.borrow().casts(view.key))
-                    })
+        far + view.draw(instances, pass, 1, |instance| {
+            instance.caster.get().is_some_and(|bounds| {
+                cascade.is_none_or(|view| {
+                    view.overlaps(bounds)
+                        && (!instance.placement.tiers || instance.requests.borrow().casts(view.key))
                 })
             })
-            .peekable();
-        if selected.peek().is_none() {
-            return far;
+        })
+    }
+}
+
+impl SkinPass<'_> {
+    /// Draw the near instances `admits`, binding their palettes at `palette_group`. A Sun pass
+    /// binds them at 1, and a camera at 3 with the material at 2.
+    fn draw(
+        self,
+        instances: &[Instance],
+        pass: &mut wgpu::RenderPass<'_>,
+        palette_group: u32,
+        admits: impl Fn(&Instance) -> bool,
+    ) -> usize {
+        let near = |instance: &&Instance| instance.far.get().is_none() && admits(instance);
+        let mut count = 0;
+        for instance in instances.iter().filter(near) {
+            let Some(material) = instance.look.named() else {
+                continue;
+            };
+            if count == 0 {
+                pass.set_pipeline(self.named);
+            }
+            if palette_group == 3 {
+                pass.set_bind_group(2, material, &[]);
+            }
+            instance.bind_draw(pass, palette_group);
+            pass.draw_indexed(0..instance.resident.count, 0, 0..1);
+            count += 1;
         }
-        pass.set_pipeline(pipeline);
-        let mut count = far;
-        for instance in selected {
-            instance.draw(pass, 1);
+        let Some(model) = self.model else {
+            return count;
+        };
+        for instance in instances.iter().filter(near) {
+            let Some(parts) = instance.look.model() else {
+                continue;
+            };
+            instance.bind_draw(pass, palette_group);
+            model.draw(parts, pass, |pass, _, part| {
+                pass.draw_indexed(part.indices.clone(), 0, 0..1);
+            });
             count += 1;
         }
         count
     }
+}
+
+/// What every skin pipeline of a scene is built from.
+struct SkinnedScene<'a> {
+    surface: &'a SceneSurface<'a>,
+    targets: &'a crate::material::Target,
+    translucent: bool,
+    models: bool,
+    selection: SkinningSelection,
 }
 
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2, 3 => Uint32x4, 4 => Float32x4];
@@ -428,6 +580,52 @@ fn deformed_vertex_layout(shadow: bool) -> wgpu::VertexBufferLayout<'static> {
     }
 }
 
+/// The deformed vertex and texture coordinates a shaded pass or masked caster reads.
+fn vertex_buffer(preskinned: bool) -> wgpu::VertexBufferLayout<'static> {
+    if preskinned {
+        deformed_vertex_layout(false)
+    } else {
+        vertex_layout()
+    }
+}
+
+/// The skinned vertex entry that follows a scene source.
+pub(crate) fn vertex_source(scene: &str, textured: bool, preskinned: bool) -> String {
+    let forward = if textured {
+        far::shader(false)
+    } else if preskinned {
+        PRESKINNED_FORWARD.to_owned()
+    } else {
+        FORWARD.to_owned()
+    };
+    format!(
+        "{}\n{DEFORM}\n{forward}",
+        crate::draw::cooked_vertex_source(scene)
+    )
+}
+
+pub(crate) fn caster_source(textured: bool, preskinned: bool) -> String {
+    let shadow = if textured {
+        far::shader(true)
+    } else if preskinned {
+        PRESKINNED_SHADOW.to_owned()
+    } else {
+        SHADOW.to_owned()
+    };
+    format!("{DEFORM}\n{shadow}")
+}
+
+/// The vertex entry of a masked model's caster, after [`caster_source`].
+pub(crate) fn masked_caster_source(textured: bool, preskinned: bool) -> &'static str {
+    if textured {
+        include_str!("far_masked_shadow.wgsl")
+    } else if preskinned {
+        include_str!("preskinned_masked_shadow.wgsl")
+    } else {
+        include_str!("masked_shadow.wgsl")
+    }
+}
+
 fn forward(
     textured: bool,
     preskinned: bool,
@@ -437,26 +635,12 @@ fn forward(
     source: &str,
     fragment_entry: &str,
 ) -> wgpu::RenderPipeline {
-    let forward = if textured {
-        far::shader(false)
-    } else if preskinned {
-        PRESKINNED_FORWARD.to_owned()
-    } else {
-        FORWARD.to_owned()
-    };
-    let source = format!(
-        "{source}\n{}\n{DEFORM}\n{forward}",
-        crate::draw::cooked_vertex_source(source)
-    );
+    let source = format!("{source}\n{}", vertex_source(source, textured, preskinned));
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(LABEL),
         source: wgpu::ShaderSource::Wgsl(source.into()),
     });
-    let buffer_layout = if preskinned {
-        deformed_vertex_layout(false)
-    } else {
-        vertex_layout()
-    };
+    let buffer_layout = vertex_buffer(preskinned);
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(LABEL),
         layout: Some(layout),
@@ -494,19 +678,7 @@ fn caster(
     });
     let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(LABEL),
-        source: wgpu::ShaderSource::Wgsl(
-            format!(
-                "{DEFORM}\n{}",
-                if textured {
-                    far::shader(true)
-                } else if preskinned {
-                    PRESKINNED_SHADOW.to_owned()
-                } else {
-                    SHADOW.to_owned()
-                }
-            )
-            .into(),
-        ),
+        source: wgpu::ShaderSource::Wgsl(caster_source(textured, preskinned).into()),
     });
     let buffer_layout = if preskinned {
         deformed_vertex_layout(true)
@@ -642,7 +814,7 @@ pub(crate) struct Instance {
     resident: Arc<Resident>,
     placement: SkinnedPlacement,
     base_model: Mat4,
-    material: wgpu::BindGroup,
+    look: Look,
     storage: wgpu::Buffer,
     group: wgpu::BindGroup,
     deformed: Option<wgpu::Buffer>,
@@ -663,7 +835,7 @@ impl Instance {
         pipelines: &Pipelines,
         resident: Arc<Resident>,
         placement: SkinnedPlacement,
-        material: wgpu::BindGroup,
+        look: Look,
     ) -> Self {
         let size = size_of::<Header>()
             + resident.product.skeleton().joints().len() * size_of::<PaletteJoint>();
@@ -727,7 +899,7 @@ impl Instance {
             resident,
             placement,
             base_model,
-            material,
+            look,
             storage,
             group,
             deformed,
@@ -757,12 +929,11 @@ impl Instance {
         visible.main || visible.secondary != 0 || self.caster.get().is_some()
     }
 
-    fn draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
+    fn bind_draw(&self, pass: &mut wgpu::RenderPass<'_>, palette_group: u32) {
         pass.set_bind_group(palette_group, &self.group, &[]);
         let vertices = self.deformed.as_ref().unwrap_or(&self.resident.vertices);
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(self.resident.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..self.resident.count, 0, 0..1);
     }
 
     fn admit(

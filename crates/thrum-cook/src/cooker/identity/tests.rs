@@ -133,6 +133,7 @@ fn cooker_identity_golden_mesh() {
 
 #[test]
 fn cooker_identity_golden_model_maps() {
+    const RAMP: [u8; 4] = [0, 1, 2, 3];
     use crate::demo::{ModelWriter, Part, normal_texel};
     let pins = [
         "c42d03890ddfc1b77bcb2c1cdf614968a5bfe7d3fc930c7daedcec210f14bc58",
@@ -150,8 +151,8 @@ fn cooker_identity_golden_model_maps() {
     let mut image = |texel: fn(u32, u32) -> [u8; 4]| model.texture(4, 4, texel).expect("image");
     let leaf = image(|x, y| [60, 160, 40, if x > y { 255 } else { 0 }]);
     let relief = image(|x, _| normal_texel(if x < 2 { -0.5 } else { 0.5 }, 0.25));
-    let shade = image(|x, y| [(x * 60) as u8, (y * 60) as u8, 200, 255]);
-    let glow = image(|x, _| [(x * 80) as u8, 90, 20, 255]);
+    let shade = image(|x, y| [60 * RAMP[x as usize], 60 * RAMP[y as usize], 200, 255]);
+    let glow = image(|x, _| [80 * RAMP[x as usize], 90, 20, 255]);
     let material = model
         .material(&format!(
             r#"{{"alphaMode":"MASK","alphaCutoff":0.25,"emissiveFactor":[1,1,1],
@@ -450,7 +451,7 @@ fn cooker_identity_golden_face_rig() {
             "52777b72eceac78620521965ec0a77bcc6c44750910edb8877f836fee8862b7b",
             "08de7539b7e44396d3e7223b8929d50abb9b49e27d1053673552cf3f7e70394e",
             "da5d25cc37cc6ea48b8377cc786eef4954bd0e0c697c0d8cb69b4a25461aa06e",
-            "ae6ca41c599e52c38831f36a3cccedd57f9ddff266cce6ef4531cc331840d20b",
+            "b603c92ed8b0e1757ddec6d532dc74781929b3150b408aa20fc0908b005e7fbc",
         ],
     );
 }
