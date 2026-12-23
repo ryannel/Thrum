@@ -78,7 +78,7 @@ pub(super) fn launch(game: Game) -> Result {
                 // as long as the page.
                 match crate::save::browser::Browser::open(module.package().into()).await {
                     Ok(browser) => bindings = Some(browser),
-                    Err(error) => crate::save::browser::warn(&format!(
+                    Err(error) => crate::notice::say(&format!(
                         "T0316: this browser keeps nothing for the game: {error}"
                     )),
                 }

@@ -1071,20 +1071,10 @@ impl TestGame {
 
     /// Say what became of the player's files, on standard error or the page's console of a game that runs, and
     /// on a test's screen.
-    #[cfg_attr(
-        not(all(feature = "play", target_arch = "wasm32")),
-        expect(
-            clippy::print_stderr,
-            reason = "publish the game-maker diagnostic in the hosted game"
-        )
-    )]
     pub(super) fn report_notices(&mut self) {
         for notice in self.storage.notices.drain(..) {
             if self.hosted || cfg!(not(feature = "play")) {
-                #[cfg(all(feature = "play", target_arch = "wasm32"))]
-                crate::save::browser::warn(&notice);
-                #[cfg(not(all(feature = "play", target_arch = "wasm32")))]
-                eprintln!("{notice}");
+                crate::notice::say(&notice);
             }
             self.screen.diagnostics.push(notice);
         }

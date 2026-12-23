@@ -61,20 +61,9 @@ impl Props {
     }
 
     /// Say once that something cannot be shown, and why.
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        expect(
-            clippy::print_stderr,
-            reason = "report a model a rule chose while the game runs to the tool output"
-        )
-    )]
     fn tell(&self, asset: u128, clip: u128, error: impl FnOnce() -> crate::Error) {
         if self.told.borrow_mut().insert((asset, clip)) {
-            let error = error().to_string();
-            #[cfg(not(target_arch = "wasm32"))]
-            eprintln!("{error}");
-            #[cfg(target_arch = "wasm32")]
-            crate::save::browser::warn(&error);
+            crate::notice::say(&error().to_string());
         }
     }
 }
