@@ -450,7 +450,8 @@ place in the order.
 A drawn sprite is drawn in the same draw as the world's sprites and ordered as they are: a lower
 `layer` under a higher one, and within a layer by its place, as entity sprites are. Its layer
 defaults to a `Sprite`'s. Put a ring or a decal on a layer under the bodies and a mark that must
-cover a body on a layer over them. Drawn sprites at one place and layer keep the order they were
+cover a body on a layer over them. A child of a sprite is drawn over its parent, wherever it hangs
+([families of parts](prefabs.md#build-a-thing-from-named-parts)). Drawn sprites at one place and layer keep the order they were
 drawn in.
 
 ### Past the scene's limit
@@ -2181,6 +2182,12 @@ Notice:
 - `Family` reads the hierarchy as it stood when the rule began: `parent`, `children` in attachment order,
   `part`, `alive` and `world2d`, the transform composed through every parent. `Entities` has the same
   reads for a rule that also changes things.
+- Everything a player sees and hears goes with the parent: a child's sprite or shape, a lamp or a sound on
+  it, a camera that follows it and a name tag read from its `Pose2d`. It turns and scales with the parent,
+  jumps when the parent teleports, and is moved, squashed or hidden by what a frame function does to the
+  parent through `Shown<Sprite>`. A tint, an `alpha` and a flip stay with the parent's own picture.
+- A child is drawn over the parent it is on, whichever way the two are turned, as long as both are on one
+  `layer`. Give it a lower `layer` to put it behind, such as a wheel or a cape.
 - `Query::under(parent)` walks the matching children of one entity.
 - `.part(name, ())` makes an empty socket: a named place to attach things later.
 - A spawn can add children of its own with `.child(...)`, and `.under(entity)` spawns it as a child of an
@@ -3070,8 +3077,21 @@ Every body meets every other body and the level's solid pieces, whatever their l
 is for `Space2d`, which finds a body as it finds any collider. A one-way piece of the level is a thin solid
 shelf to a body: a body lands on it from above.
 
-A collider on an entity with no body detects and never pushes, as before: `Space2d` finds it, the step
+A collider on an entity with no body detects and never pushes: `Space2d` finds it, the step
 does not move it and bodies pass through it. Use one for a trigger zone or a pickup.
+
+## Bodies and parts
+
+A collider on a child goes where its parent takes it, turned and scaled, and `Space2d` finds it there. It
+adds nothing to the parent's body: a body has the one shape on its own entity.
+
+A child can have a body of its own. The step moves it in the world, among the other bodies, and writes its
+`Transform2d` back relative to its parent. A kinematic body on a character's arm is a shield that shoves what
+the arm swings it into. A dynamic body on a moving parent is carried with it and falls and collides as it
+goes; nothing joins the two, so detach it to throw it.
+
+The step takes a body's place and turn and not its scale. Size a body with its collider, and keep the
+`scale` of a body and of what it is attached to at 1, so that `Space2d` and the picture agree with it.
 
 ## Sleep
 
@@ -27767,7 +27787,7 @@ assert_eq!(GRAVITY, Num::from(-30));
 ## `thrum::physics::step`
 
 ```rust
-pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick)
+pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, around: Around<'_>, tick: Tick)
 ```
 
 The rigid-body step, named once in a scene's rules: `scene.rules((forces,
