@@ -181,6 +181,13 @@ impl Solids {
     }
 
     /// The scene to prepare: row 0 is the ground, and every other row waits for an entity.
+    #[cfg_attr(
+        target_arch = "wasm32",
+        expect(
+            clippy::arc_with_non_send_sync,
+            reason = "the browser device is not Send; the browser host is single-threaded"
+        )
+    )]
     pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
         let rows = self.capacity * POOLS + 1;
         let mut scene = SyntheticScene::grid(1)?;
