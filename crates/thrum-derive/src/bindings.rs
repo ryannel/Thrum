@@ -119,6 +119,18 @@ const ALSO_CALLED: &[(&str, &str, &str)] = &[
     ("arrowdown", "Key", "Down"),
 ];
 
+/// The names a pad's face buttons, shoulders and triggers have on their own makers' pads.
+const PAD_ALSO_CALLED: &[(&[&str], &str)] = &[
+    (&["a", "cross"], "SOUTH"),
+    (&["b", "circle"], "EAST"),
+    (&["x", "square"], "WEST"),
+    (&["y", "triangle"], "NORTH"),
+    (&["lb", "l1"], "LEFT_SHOULDER"),
+    (&["rb", "r1"], "RIGHT_SHOULDER"),
+    (&["lt", "l2"], "LEFT_TRIGGER"),
+    (&["rt", "r2"], "RIGHT_TRIGGER"),
+];
+
 /// The source as the screen spells it, without the path its family was named through. A source the screen would
 /// not recognise is refused, naming the nearest one it would.
 pub(crate) fn spelled(binding: &Expr) -> syn::Result<String> {
@@ -223,6 +235,13 @@ fn nearest(family: &str, name: &str) -> Option<(&'static str, &'static str)> {
         name.replace('_', "").to_lowercase()
     };
     let wanted = plain(name);
+    if family == "Pad"
+        && let Some(&(_, name)) = PAD_ALSO_CALLED
+            .iter()
+            .find(|(others, _)| others.contains(&wanted.as_str()))
+    {
+        return Some(("Pad", name));
+    }
     if let Some(&(_, family, name)) = ALSO_CALLED.iter().find(|(other, ..)| *other == wanted) {
         return Some((family, name));
     }
@@ -282,7 +301,8 @@ mod tests {
             ("Keys::AD", "Keys::A_D?"),
             ("Keys::WSAD", "Keys::WASD?"),
             ("Pad::SUOTH", "Pad::SOUTH?"),
-            ("Pad::A", "Key::A?"),
+            ("Pad::A", "Pad::SOUTH?"),
+            ("Pad::R2", "Pad::RIGHT_TRIGGER?"),
             ("Mouse::Left", "Mouse::LEFT?"),
             ("Mouse::lok()", "Mouse::look()?"),
             ("Touch::stik()", "Touch::stick()?"),
