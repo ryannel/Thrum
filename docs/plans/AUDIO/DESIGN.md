@@ -214,10 +214,12 @@ It follows the tab from the start of setup, or a tab hidden during setup would p
 - **The picture's listener goes first**, then its plays, loops and music, so a play is judged from where the picture is
   seen (`Output::finish`). In 3D that is the camera's eye before any shake.
 - **A wall is one ray** from the eye to 0.3 m short of the sound, against the level's `.walls` layers
-  (`sound/acoustics.rs`). A piece that contains the sound is passed by. New plays get eight rays a picture and are clear
+  (`sound/acoustics.rs`). A ray that is stopped is cast once more to 5 cm above its end, or a foot that sinks into the
+  ground would go dull with distance. A piece that contains the sound is passed by. New plays get eight rays a picture and are clear
   after that; loops share eight more in turn and move to the answer over 0.15 s. `rooms.rs` is not used here: it needs a
   game to list its openings.
 - **A sound that travels** waits on the screen's clock and is judged when it arrives. It goes with the scene or a rewind.
+  One played at more than twice its radius is judged at once, so it takes no place from one that will be heard.
 - **Every play is answered.** `Speaker` keeps a play until the mix says it started or why not, says the first of each
   sound and reason, and counts the rest for `status`. `TestScreen::sounds` lists only what was not refused.
 - **A live reload keeps the output**, the handle and what sounds, and gives them the new game's names
@@ -286,5 +288,6 @@ would pass an output that ignored them. Set `THRUM_SOUND_TAP` for `thrum run` or
   (`MobileControls::on_screen`), which only the tests' stand-in device has shown.
 - **A code save in Chrome starts a new page**, so the music starts again.
 - **A fault in a pull ends the sound of that run.** The callback catches it (`apple/callback.rs`), the output closes
-  and says so, and the game plays on. In Chrome the page's module stops the same way (`#failure` in `audio.mjs`).
+  and says so, and the game plays on. In Chrome a trap in the page's module, met by any call, or a fault in the worklet
+  does the same (`fail` in `audio.mjs`). A page whose own module has trapped can't open another output.
 - **Tracks can't be removed.** Transitions on a beat, surround and a second listener are not built.

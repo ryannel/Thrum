@@ -243,6 +243,87 @@ fn a_sound_that_travels_arrives_when_it_would() -> Result {
     Ok(())
 }
 
+/// Arithmetic that went wrong gives a place that is nowhere, and the game plays on.
+#[test]
+fn a_place_that_is_no_number_is_out_of_range() {
+    let mut range = Range::new(|_| {});
+    for place in [[f32::NAN, 0.0, 0.0], [0.0, f32::INFINITY, 0.0]] {
+        for radius in [32.0, f32::INFINITY, f32::NAN] {
+            for travels in [false, true] {
+                range.say(move |audio| {
+                    let play = audio.play(BEEP).at(place).radius(radius);
+                    if travels {
+                        play.travels();
+                    }
+                });
+                let unheard = range.game.screen().unheard();
+                let why: Vec<_> = unheard.iter().map(|play| play.why).collect();
+                assert_eq!(why, [Unheard::OutOfRange], "{place:?} {radius} {travels}");
+                assert_eq!(range.game.screen().sounds(), []);
+            }
+        }
+    }
+}
+
+/// Sounds that could never be heard when they arrive do not keep out one that will be.
+#[test]
+fn a_sound_far_past_its_radius_takes_no_place_among_those_on_their_way() -> Result {
+    let mut range = Range::new(|_| {});
+    range.say(|audio| {
+        for _ in 0..128 {
+            let bang = audio.play(TICK).at([0.0, 0.0, -50_000.0]);
+            bang.radius(10.0).travels();
+        }
+        audio.play(TICK).at([0.0, 1.6, -3.0]).travels();
+    });
+    let unheard = range.game.screen().unheard();
+    assert_eq!(unheard.len(), 128);
+    assert!(unheard.iter().all(|play| play.why == Unheard::OutOfRange));
+    range.game.screen().advance(seconds(0.1))?;
+    assert_eq!(range.game.screen().sounds().len(), 1);
+    Ok(())
+}
+
+/// A foot that sinks a little into the ground is heard as far off as one on top of it, and so is
+/// a lamp on a ceiling.
+#[test]
+fn a_sound_just_inside_the_ground_is_not_behind_it() -> Result {
+    let mut range = Range::new(|scene| {
+        scene.ground(Ground::flat().on(Layer::new("ground")));
+        scene.on_enter(|mut level: LevelMut3d<'_>| {
+            level.add_box(vec3(0, 3.5, -50), vec3(20, 1, 100), ROCK);
+        });
+    });
+    range.game.step()?;
+    let mut muffle = |y: f32, away: f32| {
+        let play = move |audio: &mut Audio<'_>| {
+            let step = audio.play(TICK).at([0.3, y, -away]);
+            step.radius(f32::INFINITY);
+        };
+        range.played(play)[0].muffle
+    };
+    for away in [2.0, 10.0, 30.0, 90.0] {
+        for y in [0.01, 0.0, -0.02, 2.99, 3.0] {
+            assert_eq!(muffle(y, away), 0.0, "{y} m up, {away} m off");
+        }
+        assert_eq!(muffle(-1.0, away), 1.0, "under the ground, {away} m off");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_flat_place_in_a_3d_scene_is_said_once() {
+    let mut range = Range::new(|_| {});
+    for _ in 0..2 {
+        range.say(|audio| {
+            audio.play(TICK).at(vec2(1, 1));
+        });
+    }
+    let said = range.game.screen().diagnostics().to_vec();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("a 3D scene"), "{said:?}");
+}
+
 #[test]
 fn a_3d_scene_sounds_more_loops_than_a_flat_one() -> Result {
     let mut range = Range::new(|_| {});

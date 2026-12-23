@@ -17,6 +17,8 @@ pub(crate) struct WebMixer {
     sounds: Vec<JsValue>,
     tracks: Vec<JsValue>,
     emitters: Vec<Option<JsValue>>,
+    /// The plays the page's handle could not take, because its module has stopped.
+    lost: Vec<Answer>,
     tapped: bool,
 }
 
@@ -52,6 +54,7 @@ impl WebMixer {
             sounds: Vec::new(),
             tracks: Vec::new(),
             emitters: Vec::new(),
+            lost: Vec::new(),
             tapped,
         })
     }
@@ -138,7 +141,12 @@ impl Backend for WebMixer {
         let options = Self::voice(voice);
         set(&options, "event", &BigInt::from(event).into());
         set(&options, "limit", &limit.unwrap_or(0).into());
-        drop(self.call("play", &[&self.sounds[sound], &options.into()]));
+        if self
+            .call("play", &[&self.sounds[sound], &options.into()])
+            .is_err()
+        {
+            self.lost.push((event, Some(Unheard::NoDevice)));
+        }
     }
 
     fn start_emitter(&mut self, sound: usize, voice: Voice) -> Option<usize> {
@@ -212,8 +220,9 @@ impl Backend for WebMixer {
     }
 
     fn answers(&mut self) -> Vec<Answer> {
+        let mut answers = std::mem::take(&mut self.lost);
         let Ok(outcomes) = self.call("outcomes", &[]) else {
-            return Vec::new();
+            return answers;
         };
         let answer = |outcome: JsValue| {
             let event = Reflect::get(&outcome, &"event".into()).ok()?;
@@ -227,7 +236,8 @@ impl Backend for WebMixer {
             };
             Some((event, why))
         };
-        Array::from(&outcomes).iter().filter_map(answer).collect()
+        answers.extend(Array::from(&outcomes).iter().filter_map(answer));
+        answers
     }
 
     fn loops(&mut self) -> (usize, usize) {

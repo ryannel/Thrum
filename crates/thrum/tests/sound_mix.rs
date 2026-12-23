@@ -666,6 +666,64 @@ fn a_sound_that_did_not_play_says_why_once() -> Result {
     Ok(())
 }
 
+/// A place or a camera that arithmetic went wrong for is nowhere, and the game plays on.
+#[test]
+fn a_place_that_is_no_number_is_out_of_range_of_a_2d_camera() -> Result {
+    let (mut game, say) = stage(Vec2::ZERO)?;
+    *say.lock().unwrap() = Some(Box::new(|audio, _| {
+        audio.play(BEEP).at(vec2(f32::NAN, 0));
+    }));
+    drop(play_for(&mut game, 1));
+    assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+    *say.lock().unwrap() = Some(Box::new(|audio, camera| {
+        *camera = camera.centered_on(vec2(f32::NAN, 0));
+        audio.play(TICK).at(vec2(1, 0));
+    }));
+    drop(play_for(&mut game, 1));
+    assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+    assert_eq!(game.screen().sounds(), []);
+    Ok(())
+}
+
+/// A loop turned all the way down needs no voice, so it is no part of a crowd.
+#[test]
+fn only_loops_that_would_be_heard_make_a_crowd() -> Result {
+    let audible = Arc::new(Mutex::new(2_usize));
+    let wanted = Arc::clone(&audible);
+    let mut game = Game::new("Crowd")
+        .scene(move |scene: &mut Scene| {
+            let wanted = Arc::clone(&wanted);
+            scene.each_frame(
+                move |hums: Query<'_, (Entity, &Sound)>, mut shown: Shown<'_, Sound>| {
+                    let audible = *wanted.lock().expect("how many sound");
+                    for (entity, _) in hums.iter().skip(audible) {
+                        shown.of(entity).off();
+                    }
+                },
+            );
+        })
+        .test()?;
+    game.screen().__mix(products());
+    for index in 0..20 {
+        game.spawn((
+            Sound::looping(HUM).volume(0.01),
+            Transform2d::at(index % 10, 0),
+        ))?;
+    }
+    game.step()?;
+    assert_eq!(play_for(&mut game, 4).loops_in_range, 2);
+    assert_eq!(game.screen().diagnostics(), [""; 0]);
+    *audible.lock().unwrap() = 18;
+    assert_eq!(play_for(&mut game, 4).loops_in_range, 18);
+    let said = game.screen().diagnostics().to_vec();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(
+        said[0].contains("18 loops") && said[0].contains("16 loudest"),
+        "{said:?}"
+    );
+    Ok(())
+}
+
 /// A loop waits for its recording, which takes a moment as a game starts, before it says so.
 #[test]
 fn a_loop_whose_recording_never_loads_says_so() -> Result {

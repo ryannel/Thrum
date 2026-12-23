@@ -18,6 +18,34 @@ export class AudioHandleError extends Error {
     }
 }
 
+/** Says once in the page's console why the sound stopped by itself. */
+function report(error) {
+    const cause = error.cause === undefined ? '' : ` (${error.cause})`;
+    console.error(`${error.message}${cause}. The page plays on without sound.`);
+}
+
+/**
+ * The page module's exports, whose traps all reach `stopped`, whoever made the call. A module that has
+ * trapped is not entered again: Rust gives no state to go on from.
+ */
+function watched(exports, stopped) {
+    let fault;
+    const watch = call => (...values) => {
+        if (fault) throw fault;
+        try {
+            return call(...values);
+        } catch (error) {
+            // A value of the wrong type is refused before the module runs.
+            if (error instanceof TypeError) throw error;
+            fault = error;
+            stopped(error);
+            throw error;
+        }
+    };
+    return Object.fromEntries(Object.entries(exports).map(([name, value]) =>
+        [name, typeof value === 'function' ? watch(value) : value]));
+}
+
 /** The public game-side handle. The two Wasm instances do not share memory. */
 export class AudioHandle {
     static async create(moduleBytes, config = {}) {
@@ -58,11 +86,19 @@ export class AudioHandle {
     #nextSoundKey = 0;
     #music = new Map();
     #progressiveTracks = new Map();
+    #fault;
 
     constructor(wasm, bytes, config) {
-        this.#wasm = wasm;
+        this.#wasm = watched(wasm, error => this.#stopped(error));
         this.#moduleBytes = bytes;
         this.#config = config;
+    }
+
+    /** The page's module trapped in some call, so its output closes and no other can open. */
+    #stopped(cause) {
+        this.#fault = new AudioOutputError('page module stopped', cause);
+        if (this.#device) this.#device.fail(this.#fault);
+        else report(this.#fault);
     }
 
     get state() { return this.#device?.state ?? 'without a device'; }
@@ -70,6 +106,7 @@ export class AudioHandle {
 
     /** Open an audible output, or reserve a fixed tap in explicit silenced mode. */
     async open(options = {}) {
+        if (this.#fault) throw this.#fault;
         if (this.#device) throw new AudioOutputError('an output is already attached');
         const { mode = 'audible', tapFrames = 0, worklet = new URL('./worklet.mjs', import.meta.url),
             port = portSettings, trace, reference = false, followVisibility = false } = options;
@@ -462,7 +499,7 @@ class ChromeOutput {
 
     #visibilityChanged() {
         const operation = this.#hidden ? this.suspend() : this.resume();
-        operation.catch(error => this.#failure(error));
+        operation.catch(error => this.fail(error));
     }
 
     async setup() {
@@ -476,7 +513,7 @@ class ChromeOutput {
                 if (!event.isTrusted || this.#pressed) return;
                 this.#pressed = true;
                 this.#options.trace?.({ kind: 'press', type: event.type, trusted: event.isTrusted });
-                this.resume().catch(error => this.#failure(error));
+                this.resume().catch(error => this.fail(error));
             };
             addEventListener('pointerdown', press, { signal });
             addEventListener('keydown', press, { signal });
@@ -508,17 +545,18 @@ class ChromeOutput {
                 this.#node.connect(this.#context.destination);
             });
             await activation;
+            if (this.#closing) throw this.#fault ?? new AudioOutputError('output closed');
         } catch (cause) {
             if (cause instanceof AudioOutputError) throw cause;
             throw new AudioOutputError('worklet setup rejected', cause);
         }
 
-        this.#node.onprocessorerror = event => this.#failure(new AudioOutputError('worklet stopped', event));
+        this.#node.onprocessorerror = event => this.fail(new AudioOutputError('worklet stopped', event));
         this.#node.port.onmessage = ({ data }) => {
             try {
                 this.#reply(data);
             } catch (error) {
-                this.#failure(new AudioOutputError('page module stopped', error));
+                this.fail(new AudioOutputError('page module stopped', error));
             }
         };
         this.#setupReady = true;
@@ -630,21 +668,20 @@ class ChromeOutput {
         if (failure) throw failure;
     }
 
-    /**
-     * Runs a closing step in the page's module. A module that has trapped traps again at every
-     * call, and the output must still let go of the page's sound.
-     */
+    /** Runs a closing step in the page's module. If it has stopped, the output still lets go of the page's sound. */
     #orderly(step) {
         try {
             step();
         } catch (error) {
-            this.#fault ??= error;
-            this.#options.trace?.({ kind: 'error', error: String(error) });
+            this.fail(error);
         }
     }
 
-    #failure(error) {
+    /** Closes the output because of a fault, and says so. The first fault is the reason. */
+    fail(error) {
+        if (this.#fault || this.#closed) return;
         this.#options.trace?.({ kind: 'error', error: String(error), cause: String(error.cause) });
+        report(error);
         this.#fault = error;
         this.#finish?.reject(error);
         this.close().catch(() => {});
@@ -892,7 +929,7 @@ class ChromeOutput {
     #reply(data) {
         if (this.#closed) return;
         if (data.type === 'failed') {
-            this.#failure(new AudioOutputError('worklet operation rejected', data.message));
+            this.fail(new AudioOutputError('worklet operation rejected', data.message));
             return;
         }
         const pending = this.#pending.get(data.id);

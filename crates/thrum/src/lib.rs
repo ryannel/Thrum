@@ -16,6 +16,7 @@ mod level;
 mod level3d;
 mod library;
 mod list;
+mod notice;
 mod number;
 pub mod physics;
 pub mod physics3d;

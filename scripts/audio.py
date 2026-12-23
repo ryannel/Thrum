@@ -16,6 +16,7 @@ TARGET = ROOT / "target"
 WASM = TARGET / "wasm32-unknown-unknown/release/thrum_audio.wasm"
 NATIVE = TARGET / "release/examples/audio-proof"
 NODE = ROOT / "scripts/audio_module.mjs"
+PAGE = ROOT / "scripts/audio_page.mjs"
 FIXTURES = ROOT / "crates/thrum-audio/tests/fixtures/audio"
 # The runs both mixes make, each with its retained digest beside the tests.
 RUNS = ("reference", "turning")
@@ -80,6 +81,7 @@ def mismatch(name, frames, actual, expected):
 
 def module():
     build_module()
+    run("node", PAGE, WASM, FIXTURES, timeout=60)
     build_native()
     data = metadata()
     data.update(target="stand_in:chrome-webgpu", imports=[], runs={})

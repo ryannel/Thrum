@@ -1744,10 +1744,6 @@ fn settle_drawing(
 }
 
 /// Give the speaker what this picture's world and frame functions sound like.
-#[expect(
-    clippy::print_stderr,
-    reason = "publish the game-maker diagnostic in the hosted game"
-)]
 fn finish_sound(
     screen: &mut crate::frame::ScreenState,
     state: &crate::runtime::State,
@@ -1784,7 +1780,7 @@ fn finish_sound(
     speaker.finish(state, page, &music, around);
     for line in speaker.take_notices() {
         if hosted {
-            eprintln!("{line}");
+            crate::notice::say(&line);
         }
         screen.diagnostics.push(line);
     }

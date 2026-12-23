@@ -72,13 +72,6 @@ extern "C" {
     fn write_slot(game: &str, slot: &str, bytes: JsValue, aside: Option<String>) -> Promise;
 }
 
-#[wasm_bindgen]
-extern "C" {
-    /// Write a warning to the page's console.
-    #[wasm_bindgen(js_namespace = console)]
-    pub(crate) fn warn(message: &str);
-}
-
 #[derive(Clone)]
 pub(crate) struct Browser {
     game: String,

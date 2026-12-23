@@ -182,7 +182,7 @@ muffled while the level stands in between. The 48 loudest loops within reach sou
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
   door, a crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
-  they go with the scene.
+  they go with the scene. One played at more than twice its radius is out of range at once.
 - A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
   scene that says it runs.
 
@@ -240,8 +240,8 @@ A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs 
 
 ## Find out why a sound was not heard
 
-The first time a sound does not play for one of these reasons, the game says so in its output, once for each sound and
-reason:
+The first time a sound does not play for one of these reasons, the game says so in its output, or in the page's
+console in a browser, once for each sound and reason:
 
 | Reason | What to do |
 |---|---|
@@ -250,8 +250,8 @@ reason:
 | `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
 | `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
 
-`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
-reach and sounding. A test reads them with `screen.unheard()`:
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music, and how many loops would be
+heard if each had a voice and how many have one. A test reads them with `screen.unheard()`:
 
 ```rust
 use thrum::prelude::*;

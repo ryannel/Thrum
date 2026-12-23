@@ -55,11 +55,8 @@ impl Acoustics {
             reason = "the share of a line is between 0 and 1"
         )]
         let share = (1.0 - f64::from(CLOSE) / distance) as f32;
-        let to = |from: [f32; 3], to: [f32; 3], share: f32| {
-            let [x, y, z] =
-                std::array::from_fn(|axis| from[axis] + (to[axis] - from[axis]) * share);
-            vec3(x, y, z)
-        };
+        let end: [f32; 3] =
+            std::array::from_fn(|axis| ear.at[axis] + (place[axis] - ear.at[axis]) * share);
         #[expect(
             clippy::cast_possible_truncation,
             reason = "the line is longer than 0.3 metres"
@@ -70,12 +67,15 @@ impl Acoustics {
                 std::array::from_fn(|axis| ear.at[axis] + (place[axis] - ear.at[axis]) * beyond);
             [away[0], away[1] + 2.0 * FACE, away[2]]
         };
-        level.blocks(
-            to(ear.at, place, 0.0),
-            to(ear.at, place, share),
-            vec3(x, y, z),
-            self.walls.as_ref(),
-        )
+        let blocked = |lift: f32| {
+            level.blocks(
+                vec3(ear.at[0], ear.at[1], ear.at[2]),
+                vec3(end[0], end[1] + lift, end[2]),
+                vec3(x, y, z),
+                self.walls.as_ref(),
+            )
+        };
+        blocked(0.0) && blocked(SUNK)
     }
 }
 
@@ -88,7 +88,11 @@ const CLOSE: f32 = 0.3;
 /// machine is inside the machine.
 const FACE: f32 = 0.01;
 
-/// The lines cast in a picture for the sounds that start in it, and again for the loops.
+/// How far a sound may have sunk into the ground, as a foot does, and still be on top of it, in
+/// metres. A line that meets the level is cast once more to this far above its end.
+const SUNK: f32 = 0.05;
+
+/// The sounds judged in a picture of those that start in it, and again of the loops.
 const LINES: usize = 8;
 
 /// The time a wall takes to open or close between a loop and the listener, in seconds.

@@ -70,6 +70,7 @@ const output = await handle.open({ followVisibility: true });
 
 The sound starts at the first key or click, and with `followVisibility` it follows the tab. If `open` is refused, call it
 again on the same handle. `output.suspend()`, `resume()` and `close()` are there for a page that runs its own lifecycle.
+A fault in the sound closes the output with one line in the page's console, and `handle.state` is then `without a device`.
 
 ## Play
 
