@@ -521,5 +521,3 @@ difference matters beyond the tests: a second view or a tool beside the game wou
 Where it is the engine's, the fix is in the engine with a test of its own, and the owner of that code is
 named in the log. The binary then moves to a feature line of the main-tier list and runs in the scheduled
 `long-tests` check; the five ignored `valley::` cases stay measurements that a script runs.
-[`GATE-TIME` WP47](../GATE-TIME/DESIGN.md#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)
-makes a held-out line name its work package, and this is the one for that line.

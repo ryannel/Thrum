@@ -575,6 +575,4 @@ WP8 returns them to the merge tier by removing what the Mac's speed decides:
   and is then driven by the service's manual clock, which the bounds tests already use for rates.
 - No case fails because a port it chose was taken: two runs of the cases side by side both pass.
 
-Every case asserts what it asserted. The line `thrum-matches it release` leaves `.config/long-tests.txt`, and
-[`GATE-TIME` WP47](../GATE-TIME/DESIGN.md#a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47)
-names this work package as the one that removes it.
+Every case asserts what it asserted. The line `thrum-matches it release` leaves `.config/long-tests.txt`.

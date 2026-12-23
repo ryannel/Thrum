@@ -38,7 +38,6 @@ why, for whoever changes `tools/xtask`. The module's work packages and measureme
 fall; a package's integration tests build into one `it` target; `#[ignore]` needs a reason, and a long test needs a line
 in `.config/long-tests.txt`, which names the build that runs it; and every feature-gated test is in a build that runs.
 
-<a id="a-test-held-out-of-its-tier-names-the-work-that-returns-it-wp47"></a>
 <a id="the-sdks-chrome-code-is-linted-before-a-merge-wp44"></a>
 
 `./dev check` lints the SDK's Chrome code for `wasm32-unknown-unknown`, and type-checks the workspace for Windows, because
