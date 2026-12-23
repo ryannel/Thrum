@@ -521,7 +521,8 @@ impl PlaySound<'_> {
     }
 
     /// Let the sound take its time to arrive, as thunder does: 343 metres take a second. At most
-    /// 128 are on their way at once, and they end with their scene.
+    /// 128 are on their way at once, and they end with their scene. One played at more than twice
+    /// its radius is out of range at once.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -1041,6 +1042,16 @@ impl Speaker {
     }
 
     fn not_heard(&mut self, sound: SoundAsset, why: Unheard) {
+        self.say(sound, |tally, name| tally.unheard(sound, why, name));
+        self.unheard.push(UnheardSound { sound, why });
+    }
+
+    /// Says a line about a sound, if the tally has one, with the sound's name.
+    fn say(
+        &mut self,
+        sound: SoundAsset,
+        line: impl FnOnce(&mut unheard::Tally, &dyn Fn() -> String) -> Option<String>,
+    ) {
         #[cfg(feature = "sound")]
         let known = self
             .output
@@ -1050,8 +1061,7 @@ impl Speaker {
         let known: Option<&str> = None;
         // A sound read back from the world has only its identity.
         let name = || known.map_or_else(|| format!("{sound:?}"), str::to_owned);
-        self.notices.extend(self.tally.unheard(sound, why, name));
-        self.unheard.push(UnheardSound { sound, why });
+        self.notices.extend(line(&mut self.tally, &name));
     }
 
     /// Hear from the mix which plays started, and take back the ones that did not.
@@ -1236,13 +1246,20 @@ impl Speaker {
         starting.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut starting: Vec<_> = starting.into_iter().map(|(_, play)| play).collect();
         for play in std::mem::take(&mut self.queued) {
-            let away = play.sound.place().filter(|_| play.travels);
-            match away.map(|place| around.place.ear.distance(place) / SPEED) {
-                Some(_) if self.travelling.len() == TRAVELLING => {
-                    self.not_heard(play.sound.sound, Unheard::TooMany);
-                }
-                Some(delay) if delay > 0.0 => self.travelling.push((now + delay, play)),
-                _ => starting.push(play),
+            if play.sound.at.is_some() && around.place.level.is_some() {
+                self.say(play.sound.sound, |tally, name| tally.flat(name));
+            }
+            let place = play.sound.place().filter(|_| play.travels);
+            let away = place.map_or(0.0, |place| around.place.ear.distance(place));
+            // Past twice its radius only a listener half as fast as sound could meet it, so it is
+            // judged now and keeps no place.
+            let waits = away > 0.0 && away < 2.0 * f64::from(play.sound.radius);
+            if !waits {
+                starting.push(play);
+            } else if self.travelling.len() == TRAVELLING {
+                self.not_heard(play.sound.sound, Unheard::TooMany);
+            } else {
+                self.travelling.push((now + away / SPEED, play));
             }
         }
         for Queued {
@@ -1252,9 +1269,10 @@ impl Speaker {
         } in starting
         {
             let place = play.place();
-            // The mix judges a play against this same listener, but only when it next pulls.
-            if place.is_some_and(|place| around.place.ear.distance(place) >= f64::from(play.radius))
-            {
+            // The mix judges a play against this same listener, but only when it next pulls. A
+            // place that is no number is within reach of nothing.
+            let radius = f64::from(play.radius);
+            if !place.is_none_or(|place| around.place.ear.distance(place) < radius) {
                 self.not_heard(play.sound, Unheard::OutOfRange);
                 continue;
             }

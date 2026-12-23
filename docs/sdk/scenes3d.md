@@ -2,8 +2,8 @@
 
 A 3D game is a 2D game with a depth to it. Rules, players, input, interface, saves and the tool are
 the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at a `Transform3d`, and it
-shows a `Model` in place of a sprite. Sound plays too, but a [`Sound`](sound.md) on an entity has no
-place in a 3D scene yet: it is heard at its full volume from anywhere.
+shows a `Model` in place of a sprite. Sound has a place in it too, and
+[is heard from the camera](sound.md#hear-a-3d-scene).
 
 Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
 `-z`. An angle turns to the left.

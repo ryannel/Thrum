@@ -242,10 +242,13 @@ impl Emitters {
     ) {
         self.candidates.clear();
         self.holders.clear();
+        self.eligible = 0;
         // Step 1: release ineligible holders while collecting the ranks of eligible emitters.
         for (index, entry) in self.entries.iter_mut().enumerate() {
             let Some(entry) = entry else { continue };
             if let Some(loudness) = spatial::loudness(entry.settings, listener) {
+                // A loop turned all the way down keeps a voice nobody else wants, and asks for none.
+                self.eligible += usize::from(loudness > 0.0);
                 let rank = Ranked {
                     index,
                     priority: if crowd { entry.priority } else { 0 },
@@ -265,7 +268,6 @@ impl Emitters {
                 self.slots[slot] = None;
             }
         }
-        self.eligible = self.candidates.len() + self.holders.len();
         let count = self.candidates.len().min(self.limit);
         if count == 0 {
             return;

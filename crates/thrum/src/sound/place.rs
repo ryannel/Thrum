@@ -82,6 +82,14 @@ impl Ear {
     }
 
     #[cfg(feature = "sound")]
+    pub(super) fn is_finite(self) -> bool {
+        self.at
+            .iter()
+            .chain(&self.right)
+            .all(|part| part.is_finite())
+    }
+
+    #[cfg(feature = "sound")]
     pub(super) fn same_bits(self, other: Self) -> bool {
         let bits = |ear: Self| {
             let [x, y, z] = ear.at;

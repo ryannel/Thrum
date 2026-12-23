@@ -95,6 +95,7 @@ pub(crate) struct Tally {
     pub(crate) started: u64,
     unheard: BTreeMap<(u128, Unheard), (String, u64)>,
     no_device: bool,
+    flat: bool,
 }
 
 impl Tally {
@@ -115,6 +116,16 @@ impl Tally {
         let line = (!said).then(|| format!("sound {name} did not play: {why}"));
         self.unheard.insert((sound.id, why), (name, 1));
         line
+    }
+
+    /// The line that says, the first time, that a sound in a 3D scene has a place without depth.
+    pub(super) fn flat(&mut self, name: impl FnOnce() -> String) -> Option<String> {
+        (!std::mem::replace(&mut self.flat, true)).then(|| {
+            format!(
+                "sound {} was played at a Vec2 in a 3D scene, which is a place with z = 0. Give `at` a Vec3.",
+                name()
+            )
+        })
     }
 
     /// Each sound that was not heard, with the reason and how often.

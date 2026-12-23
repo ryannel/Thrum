@@ -170,7 +170,7 @@ pub(crate) trait Backend: Shared {
     /// What became of plays since the last call.
     fn answers(&mut self) -> Vec<Answer>;
     fn heard(&mut self) -> Heard;
-    /// Loops near enough to be heard at the last update, and those with a voice.
+    /// Loops that would be heard at the last update if each had a voice, and those with one.
     fn loops(&mut self) -> (usize, usize);
     /// Whether a proof reads the mix's record from outside the process.
     fn wants_record(&self) -> bool {
@@ -210,6 +210,8 @@ pub(crate) struct Output {
     unloaded: HashMap<u128, f64>,
     /// Lines for the screen to say, each given once.
     pub(crate) notices: Vec<String>,
+    /// The most loops that sound together in this scene.
+    loop_limit: usize,
     crowded: bool,
     pub(crate) findings: Vec<String>,
     timing: Timing,
@@ -349,6 +351,7 @@ impl Output {
             answers: Vec::new(),
             unloaded: HashMap::new(),
             notices: Vec::new(),
+            loop_limit: 0,
             crowded: false,
             findings: Vec::new(),
             timing: Timing::default(),
@@ -373,7 +376,8 @@ impl Output {
             .map(|(name, layers)| (schema_id(name, &[]), layers.clone()))
             .collect();
         self.products.watch(watched(sounds, tracks));
-        self.backend.loop_limit(LOOPS[usize::from(deep)]);
+        self.loop_limit = LOOPS[usize::from(deep)];
+        self.backend.loop_limit(self.loop_limit);
         let catalog = &self.catalog;
         let said = &mut self.said_music;
         self.tracks.retain(|id, track| {
@@ -401,13 +405,9 @@ impl Output {
         answers
     }
 
-    #[expect(
-        clippy::print_stderr,
-        reason = "a refused saved sound is the game maker's finding"
-    )]
     fn note(&mut self, finding: String) {
         if !self.findings.contains(&finding) {
-            eprintln!("{finding}");
+            crate::notice::say(&finding);
             self.findings.push(finding);
         }
     }
@@ -425,6 +425,8 @@ impl Output {
         for product in products {
             let id = schema_id(&product.name, &[]);
             self.names.insert(id, product.name.clone());
+            // This save takes the place of one that was refused.
+            self.refused.remove(&id);
             if product.music {
                 if let Some(track) = self.tracks.get(&id) {
                     // AUDIO refuses data whose layer names differ, and the old track plays on.
@@ -493,10 +495,12 @@ impl Output {
         {
             self.backend.volumes(said.volumes);
         }
-        if self.ear.is_none_or(|before| !before.same_bits(said.ear)) {
+        // A camera that is nowhere leaves the listener where it was.
+        if said.ear.is_finite() && self.ear.is_none_or(|before| !before.same_bits(said.ear)) {
             self.backend.listener(said.ear);
+            self.ear = Some(said.ear);
         }
-        (self.ear, self.volumes) = (Some(said.ear), Some(said.volumes));
+        self.volumes = Some(said.volumes);
         for (event, play) in said.plays {
             let Some(&sound) = self.sounds.get(&play.sound.id) else {
                 self.answers.push((*event, Some(Unheard::NotLoaded)));
@@ -542,7 +546,8 @@ impl Output {
 
     /// Say once that more loops are near than sound together.
     fn report_crowd(&mut self) {
-        if self.crowded {
+        // Asking the mix reads its whole record, and a few loops are never too many.
+        if self.crowded || self.emitters.len() <= self.loop_limit {
             return;
         }
         let (near, voiced) = self.backend.loops();
@@ -1069,6 +1074,39 @@ mod tests {
         assert!((timing.longest_gap() - 300.0).abs() < 0.01);
         assert!((timing.quiet_longest_gap() - 20.0).abs() < 0.01);
         assert!((timing.longest_receive - 0.5).abs() < 0.001);
+    }
+
+    /// A track saved with the game's own layers again leaves no refused one for the rebuilt game.
+    #[test]
+    fn a_track_saved_right_again_forgets_the_refused_one() {
+        let track = |file: &str| super::Product {
+            name: "music/fight".to_owned(),
+            music: true,
+            bytes: std::fs::read(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join("tests/fixtures/sound")
+                    .join(file),
+            )
+            .expect("a cooked fixture")
+            .into(),
+        };
+        let layers = ["calm", "hunt", "boss", "drums"]
+            .map(str::to_owned)
+            .to_vec();
+        let mut output = super::Output::new(
+            Box::new(super::Mixer::buffer().expect("a mix")),
+            Box::new(super::Given(vec![track("music-fight.music")])),
+            &[],
+            &[("music/fight".to_owned(), layers)],
+            false,
+        );
+        output.receive();
+        output.give(vec![track("music-night.music")]);
+        output.receive();
+        assert_eq!((output.refused.len(), output.findings.len()), (1, 1));
+        output.give(vec![track("music-fight.music")]);
+        output.receive();
+        assert_eq!((output.refused.len(), output.findings.len()), (0, 1));
     }
 
     /// The flag an iPhone's shell sets stops the output and starts it again.

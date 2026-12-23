@@ -366,7 +366,7 @@ pub struct Record {
     pub peak_voices: usize,
     /// Live emitter count.
     pub emitters: usize,
-    /// Eligible emitters from the last update.
+    /// Emitters that a voice would make heard, at the last update: in range, and not at zero volume.
     pub eligible_emitters: usize,
     /// Selected emitters from the last update.
     pub voiced_emitters: usize,

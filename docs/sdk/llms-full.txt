@@ -3354,8 +3354,8 @@ fn confirmed(scene: &mut Scene) {
 
 A 3D game is a 2D game with a depth to it. Rules, players, input, interface, saves and the tool are
 the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at a `Transform3d`, and it
-shows a `Model` in place of a sprite. Sound plays too, but a [`Sound`](sound.md) on an entity has no
-place in a 3D scene yet: it is heard at its full volume from anywhere.
+shows a `Model` in place of a sprite. Sound has a place in it too, and
+[is heard from the camera](sound.md#hear-a-3d-scene).
 
 Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
 `-z`. An angle turns to the left.
@@ -7990,9 +7990,6 @@ while the game is paused. `Shown<Sound>` turns one entity's sound up, down or of
 each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
 `pitch` and `off` take the place of the sound's own for this picture.
 
-**This places a sound in 2D scenes only**, by the entity's `Transform2d`. On an entity with a `Transform3d`
-a `Sound` is heard at its full volume from anywhere, and `radius` does nothing.
-
 ```rust
 use thrum::prelude::*;
 
@@ -8072,7 +8069,7 @@ muffled while the level stands in between. The 48 loudest loops within reach sou
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
   door, a crate or anything else that is an entity, which the level does not know.
 - `.travels()` makes a sound arrive late, as thunder does: 343 metres take a second. At most 128 wait at once, and
-  they go with the scene.
+  they go with the scene. One played at more than twice its radius is out of range at once.
 - A scene that does not say `scene.acoustics` is open, with every layer a wall. `Screen<Acoustics>` changes it while a
   scene that says it runs.
 
@@ -8130,8 +8127,8 @@ A rule can't take `Screen<Mix>`: the compiler refuses it, since the mix belongs 
 
 ## Find out why a sound was not heard
 
-The first time a sound does not play for one of these reasons, the game says so in its output, once for each sound and
-reason:
+The first time a sound does not play for one of these reasons, the game says so in its output, or in the page's
+console in a browser, once for each sound and reason:
 
 | Reason | What to do |
 |---|---|
@@ -8140,8 +8137,8 @@ reason:
 | `OutOfRange` | The camera is outside its radius. Usually that is what you want. |
 | `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
 
-`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
-reach and sounding. A test reads them with `screen.unheard()`:
+`thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music, and how many loops would be
+heard if each had a voice and how many have one. A test reads them with `screen.unheard()`:
 
 ```rust
 use thrum::prelude::*;
@@ -19588,7 +19585,8 @@ pub fn travels(self) -> Self
 ```
 
 Let the sound take its time to arrive, as thunder does: 343 metres take a second. At most
-128 are on their way at once, and they end with their scene.
+128 are on their way at once, and they end with their scene. One played at more than twice
+its radius is out of range at once.
 
 ```rust
 use thrum::prelude::*;
