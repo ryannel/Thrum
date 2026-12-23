@@ -4792,3 +4792,4 @@ thrum-engine	game::play::mac::host_dylib::memory::tests::a_placed_library_constr
 thrum-engine	game::play::mac::host_dylib::memory::tests::what_the_loader_cannot_place_is_refused_with_the_reason	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/play/mac/host_dylib/memory/tests.rs
 thrum-cli	direct::tests::a_kept_command_is_for_the_same_compiler_and_the_same_engine_sources	cpu	workspace	tools/thrum-cli/src/direct/tests.rs
 thrum-cli	metadata::tests::metadata_alone_names_the_backend_of_one_plain_dependency_only	cpu	workspace	tools/thrum-cli/src/metadata.rs
+thrum-cli	engine::tests::a_game_in_the_engines_own_workspace_keeps_the_workspaces_target_folder	cpu	workspace	tools/thrum-cli/src/engine/tests.rs

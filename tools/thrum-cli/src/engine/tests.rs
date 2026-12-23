@@ -8,7 +8,9 @@ use std::{
 
 use serde_json::{Value, json};
 
-use super::{ANY_GAME, MARKER, Settings, Shared, profiles, relock, setting, unit};
+use super::{
+    ANY_GAME, Cargo, MARKER, Settings, Shared, profiles, relock, setting, shared_folder, unit,
+};
 
 struct Folder(PathBuf);
 
@@ -322,4 +324,56 @@ fn only_a_manifests_profiles_change_its_engine() {
         profiles(manifest),
         "[profile.dev.package.png]\nopt-level = 1\n"
     );
+}
+
+#[test]
+fn a_game_in_the_engines_own_workspace_keeps_the_workspaces_target_folder() {
+    let root = Folder::new("workspace");
+    let folder = root.0.join("checkout/examples/game");
+    fs::create_dir_all(&folder).unwrap();
+    let assets =
+        crate::catalog::Assets::prepare(&folder, folder.join("target"), false, true, None, false)
+            .unwrap();
+    let vars = [(
+        "THRUM_ENGINE_CACHE".into(),
+        root.0.join("cache").into_os_string(),
+    )];
+    let shares = |workspace: &str, source: Value, target: &str| {
+        let sdk = env!("THRUM_SDK_PACKAGE");
+        let metadata = json!({
+            "packages": [
+                {"id": "game", "name": "game", "source": null, "dependencies":
+                    [{"name": sdk, "rename": "thrum", "kind": null}]},
+                {"id": "sdk", "name": sdk, "source": source,
+                    "manifest_path": root.0.join("checkout/crates/thrum/Cargo.toml")},
+            ],
+            "resolve": {"nodes": [
+                {"id": "game", "deps": [{"name": "thrum", "pkg": "sdk"}]},
+                {"id": "sdk", "deps": [], "features": []},
+            ]},
+            "workspace_root": root.0.join(workspace),
+            "target_directory": "/target",
+            "build_directory": target,
+        });
+        let cargo = Cargo {
+            directory: &folder,
+            game: &metadata["packages"][0],
+            metadata: &metadata,
+            assets: &assets,
+            legacy: None,
+            structured_findings: false,
+            launch_jobs: None,
+            web: None,
+            compiler: "rustc".into(),
+            path: None,
+            engine: Settings::from_vars(&vars, None),
+        };
+        shared_folder(&cargo).is_some()
+    };
+    let git = json!("git+https://example.test/thrum#0123456789");
+    assert!(!shares("checkout", Value::Null, "/target"));
+    assert!(shares("elsewhere", Value::Null, "/target"));
+    assert!(shares("elsewhere", git.clone(), "/target"));
+    // A person who told Cargo where units go keeps them there.
+    assert!(!shares("elsewhere", git, "/units"));
 }
