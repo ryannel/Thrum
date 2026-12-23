@@ -190,6 +190,51 @@ fn cooker_identity_golden_model_maps() {
 }
 
 #[test]
+fn cooker_identity_golden_model_rig() {
+    use crate::demo::{Keys, ModelWriter, Node, Part};
+    let pins = [
+        "c90f1edf47e9cab5fe487df69864ddecd491f0292d91c86cca043aad98089dc6",
+        "a05696f39f40ac31a1e05b9f033f09446d48e3676e1df39bb9c2f79f367c7aa1",
+        "a3a419966d7583e5321674969a31b6aeaf0c77412fe7c55c3573c9a5a84f00d6",
+    ];
+    assert_eq!(
+        crate::rig::VERSION,
+        blake3::hash(pins.concat().as_bytes()).to_hex().as_str(),
+        "update the rig version and pins together"
+    );
+    let mut model = ModelWriter::default();
+    let post = model.node(Node::new("post", None, [0.5, 0.0, 0.0]));
+    model.part(Part::cuboid([0.0; 3], [0.25, 1.0, 0.25]), None);
+    let arm = model.node(Node::new("arm", Some(post), [0.0, 1.0, 0.0]));
+    model.part(Part::cuboid([0.0; 3], [0.5, 0.125, 0.125]), None);
+    let rise = vec![[0.0, 1.0, 0.0], [0.0, 1.5, 0.0]];
+    model.animate("Rise", arm, &[0.0, 0.125], Keys::Move(rise));
+    let scratch = Scratch::new("cooker-golden");
+    fs::create_dir(scratch.join("source")).expect("fixture directory");
+    model
+        .write_glb(&scratch.join("source/model.glb"))
+        .expect("model");
+    let mut cooker = Cooker::open(CookConfig {
+        source: scratch.join("source"),
+        store: scratch.join("store"),
+        profiles: vec![Profile::Portable],
+        quality: Quality::Fast,
+        durability: Durability::Process,
+    })
+    .expect("open cooker");
+    let head = cooker.cook_all().expect("cook").published.expect("head");
+    let manifest = cooker.store().load_manifest(&head).expect("manifest");
+    let actual = ["skeleton", "skin", "clip.Rise"].map(|part| {
+        manifest
+            .resolve(&format!("model#{part}"), &[Profile::Portable])
+            .expect(part)
+            .product
+            .to_hex()
+    });
+    assert_eq!(actual, pins);
+}
+
+#[test]
 fn cooker_identity_golden_texture() {
     golden(
         ProductKind::Texture,

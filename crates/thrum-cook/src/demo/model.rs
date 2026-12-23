@@ -9,13 +9,67 @@ use serde_json::{Value, json};
 /// Builds one glTF model: textures, materials that use them, and flat parts that wear them.
 ///
 /// Every part becomes a triangle primitive of one mesh, so cooked submeshes keep the order of the
-/// parts. Images are PNG.
+/// parts. Images are PNG. A model of several nodes, which clips may move, has one mesh for each
+/// node with parts.
 #[derive(Default)]
 pub struct ModelWriter {
     images: Vec<Vec<u8>>,
     materials: Vec<Value>,
     parts: Vec<(Part, Option<usize>)>,
     extensions: Vec<&'static str>,
+    nodes: Vec<Node>,
+    /// The node that each part hangs from.
+    hung: Vec<usize>,
+    skins: Vec<(usize, Vec<usize>, Weigh)>,
+    clips: Vec<Clip>,
+}
+
+/// How much each vertex, by its position, follows the first four joints of its skin.
+type Weigh = fn([f32; 3]) -> [f32; 4];
+
+/// A named place in a model that parts hang from and clips move.
+#[derive(Clone, Debug)]
+pub struct Node {
+    /// The name in the file.
+    pub name: String,
+    /// The node it hangs from, an earlier one.
+    pub parent: Option<usize>,
+    /// Where it is below its parent.
+    pub at: [f32; 3],
+    /// Its turn, as a quaternion in XYZW order.
+    pub turn: [f32; 4],
+    /// Its scale. A negative one mirrors.
+    pub scale: [f32; 3],
+}
+
+impl Node {
+    /// A node at the origin of the model or of its parent.
+    #[must_use]
+    pub fn new(name: &str, parent: Option<usize>, at: [f32; 3]) -> Self {
+        Self {
+            name: name.to_owned(),
+            parent,
+            at,
+            turn: [0.0, 0.0, 0.0, 1.0],
+            scale: [1.0; 3],
+        }
+    }
+}
+
+/// One node's keys in a clip, one value for each time.
+#[derive(Clone, Debug)]
+pub enum Keys {
+    /// Places below the parent.
+    Move(Vec<[f32; 3]>),
+    /// Turns as quaternions in XYZW order.
+    Turn(Vec<[f32; 4]>),
+    /// Scales.
+    Stretch(Vec<[f32; 3]>),
+}
+
+struct Clip {
+    name: String,
+    tracks: Vec<(usize, Vec<f32>, Keys)>,
 }
 
 /// One part of a model: unshared vertices, normals facing out and counter-clockwise triangles.
@@ -127,6 +181,153 @@ impl ModelWriter {
     /// Add a part wearing `material`, or glTF's default material.
     pub fn part(&mut self, part: Part, material: Option<usize>) {
         self.parts.push((part, material));
+        self.hung.push(self.nodes.len().saturating_sub(1));
+    }
+
+    /// Add a node and return its index. The parts added next hang from it.
+    pub fn node(&mut self, node: Node) -> usize {
+        self.nodes.push(node);
+        self.nodes.len() - 1
+    }
+
+    /// Bend the parts of `node` by up to four `joints` in the pose the nodes rest in: `weigh`
+    /// gives how much a vertex at a position follows each.
+    pub fn skin(&mut self, node: usize, joints: Vec<usize>, weigh: Weigh) {
+        self.skins.push((node, joints, weigh));
+    }
+
+    /// Move `node` in the clip called `clip`: `keys` has one value for each of `times`, seconds.
+    pub fn animate(&mut self, clip: &str, node: usize, times: &[f32], keys: Keys) {
+        let index = self.clips.iter().position(|known| known.name == clip);
+        let index = index.unwrap_or_else(|| {
+            self.clips.push(Clip {
+                name: clip.to_owned(),
+                tracks: Vec::new(),
+            });
+            self.clips.len() - 1
+        });
+        self.clips[index].tracks.push((node, times.to_vec(), keys));
+    }
+
+    fn world(&self, node: usize) -> glam::Mat4 {
+        let Node {
+            parent,
+            at,
+            turn,
+            scale,
+            ..
+        } = &self.nodes[node];
+        let local = glam::Mat4::from_scale_rotation_translation(
+            (*scale).into(),
+            glam::Quat::from_array(*turn),
+            (*at).into(),
+        );
+        parent.map_or(glam::Mat4::IDENTITY, |parent| self.world(parent)) * local
+    }
+
+    /// Put the primitives on the nodes that hold them, with their skins and clips.
+    fn tree(&self, document: &mut Value, mut primitives: Vec<Value>, store: &mut Store) {
+        let mut nodes = Vec::new();
+        let mut meshes = Vec::new();
+        for (index, node) in self.nodes.iter().enumerate() {
+            let below: Vec<usize> = (0..self.nodes.len())
+                .filter(|child| self.nodes[*child].parent == Some(index))
+                .collect();
+            let mut value = json!({
+                "name": node.name, "translation": node.at, "rotation": node.turn,
+                "scale": node.scale,
+            });
+            if !below.is_empty() {
+                value["children"] = json!(below);
+            }
+            let skin = self
+                .skins
+                .iter()
+                .position(|(skinned, ..)| *skinned == index);
+            let mut held = Vec::new();
+            for (part, primitive) in primitives.iter_mut().enumerate() {
+                if self.hung[part] != index {
+                    continue;
+                }
+                if let Some(skin) = skin {
+                    let (_, joints, weigh) = &self.skins[skin];
+                    let positions = &self.parts[part].0.positions;
+                    let weights: Vec<[f32; 4]> = positions.iter().map(|at| weigh(*at)).collect();
+                    let slots = [0_u8, 1, 2, 3].map(|slot| {
+                        if usize::from(slot) < joints.len() {
+                            slot
+                        } else {
+                            0
+                        }
+                    });
+                    let slots = vec![slots; positions.len()];
+                    primitive["attributes"]["JOINTS_0"] =
+                        json!(store.accessor(&slots, 5121, "VEC4"));
+                    primitive["attributes"]["WEIGHTS_0"] =
+                        json!(store.accessor(&weights, 5126, "VEC4"));
+                }
+                held.push(primitive.take());
+            }
+            if !held.is_empty() {
+                value["mesh"] = json!(meshes.len());
+                meshes.push(json!({"primitives": held}));
+            }
+            if let Some(skin) = skin {
+                value["skin"] = json!(skin);
+            }
+            nodes.push(value);
+        }
+        let roots: Vec<usize> = (0..self.nodes.len())
+            .filter(|node| self.nodes[*node].parent.is_none())
+            .collect();
+        document["scenes"] = json!([{"nodes": roots}]);
+        document["nodes"] = json!(nodes);
+        document["meshes"] = json!(meshes);
+        let skins: Vec<Value> = self
+            .skins
+            .iter()
+            .map(|(node, joints, _)| {
+                // The mesh is modelled where its node stands.
+                let binds: Vec<[f32; 16]> = joints
+                    .iter()
+                    .map(|joint| self.world(*joint).inverse() * self.world(*node))
+                    .map(|bind| bind.to_cols_array())
+                    .collect();
+                json!({
+                    "joints": joints,
+                    "inverseBindMatrices": store.accessor(&binds, 5126, "MAT4"),
+                })
+            })
+            .collect();
+        if !skins.is_empty() {
+            document["skins"] = json!(skins);
+        }
+        let clips: Vec<Value> = self
+            .clips
+            .iter()
+            .map(|clip| {
+                let mut samplers = Vec::new();
+                let mut channels = Vec::new();
+                for (node, times, keys) in &clip.tracks {
+                    let input = store.accessor(times, 5126, "SCALAR");
+                    store.accessors[input]["min"] = json!([times.first()]);
+                    store.accessors[input]["max"] = json!([times.last()]);
+                    let (output, path) = match keys {
+                        Keys::Move(keys) => (store.accessor(keys, 5126, "VEC3"), "translation"),
+                        Keys::Turn(keys) => (store.accessor(keys, 5126, "VEC4"), "rotation"),
+                        Keys::Stretch(keys) => (store.accessor(keys, 5126, "VEC3"), "scale"),
+                    };
+                    channels.push(json!({
+                        "sampler": samplers.len(), "target": {"node": node, "path": path},
+                    }));
+                    samplers.push(json!({"input": input, "output": output}));
+                }
+                json!({"name": clip.name, "samplers": samplers, "channels": channels})
+            })
+            .collect();
+        if !clips.is_empty() {
+            document["animations"] = json!(clips);
+        }
     }
 
     /// Write `path` as one self-contained `.glb`.
@@ -248,8 +449,11 @@ impl ModelWriter {
             "scene": 0,
             "scenes": [{"nodes": [0]}],
             "nodes": [{"mesh": 0}],
-            "meshes": [{"primitives": primitives}],
+            "meshes": [{"primitives": if self.nodes.is_empty() { &primitives[..] } else { &[] }}],
         });
+        if !self.nodes.is_empty() {
+            self.tree(&mut document, primitives, &mut store);
+        }
         if skinned {
             document["meshes"][0]["extras"] = json!({"targetNames": ["still"]});
             document["scenes"][0]["nodes"] = json!([0, 1]);

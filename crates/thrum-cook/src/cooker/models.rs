@@ -4,12 +4,17 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use thrum_asset::{ContentHash, ProductKind};
+use thrum_asset::{ContentHash, ProductKind, Profile};
 
 use super::identity::action_key;
-use super::{Cooker, Job, ModelJob};
+use super::{Cooker, Job, ModelJob, ModelPart};
 use crate::CookError;
 use crate::material::Model;
+
+/// The name of the model whose rig or map is published as `name`.
+pub(super) fn plain_name(name: &str) -> String {
+    name.split('#').next().unwrap_or(name).to_owned()
+}
 
 impl Cooker {
     /// The model at `path`, whose bytes have `hash`, without the maps whose images are missing.
@@ -90,10 +95,66 @@ impl Cooker {
                     inputs: inputs.clone(),
                     model: Some(ModelJob {
                         model: Arc::clone(model),
-                        map: Some(index),
+                        part: ModelPart::Map(index),
                     }),
                 });
             }
         }
+    }
+
+    /// The jobs of a model that has clips: `<name>#skeleton`, `<name>#skin` and one
+    /// `<name>#clip.<clip>` for each. They publish together, so their names are returned.
+    pub(super) fn plan_rig(
+        &self,
+        name: &str,
+        path: &Path,
+        model: &Arc<Model>,
+        inputs: &[(PathBuf, ContentHash)],
+        jobs: &mut Vec<Job>,
+    ) -> Option<Vec<String>> {
+        if model.clips.is_empty() {
+            return None;
+        }
+        let parts = [
+            (
+                "#skeleton".to_owned(),
+                ProductKind::Skeleton,
+                ModelPart::Rig,
+            ),
+            ("#skin".to_owned(), ProductKind::Skin, ModelPart::Rig),
+        ]
+        .into_iter()
+        .chain(model.clips.iter().enumerate().map(|(index, clip)| {
+            (
+                format!("#clip.{}", clip.name),
+                ProductKind::AnimationClip,
+                ModelPart::Clip(index),
+            )
+        }));
+        let quality = self.config.quality;
+        let mut family = Vec::with_capacity(2 + model.clips.len());
+        for (suffix, kind, part) in parts {
+            let mut inputs = inputs.to_vec();
+            // Which clip this is decides the product as much as the file does.
+            let which = PathBuf::from(format!("rig {}{suffix}", crate::rig::VERSION));
+            inputs.push((which, inputs[0].1));
+            let key = action_key(kind, Profile::Portable, quality, false, &inputs);
+            inputs.pop();
+            let name = format!("{name}{suffix}");
+            family.push(name.clone());
+            jobs.push(Job {
+                name,
+                kind,
+                profile: Profile::Portable,
+                key: model.geometry_key(key),
+                source: self.config.source.join(path),
+                inputs,
+                model: Some(ModelJob {
+                    model: Arc::clone(model),
+                    part,
+                }),
+            });
+        }
+        Some(family)
     }
 }

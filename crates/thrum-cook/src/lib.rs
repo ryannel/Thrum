@@ -29,6 +29,7 @@ pub mod metallib;
 mod nav;
 mod ragdoll;
 mod release;
+mod rig;
 mod server;
 mod sheet;
 mod stat_cache;
@@ -145,6 +146,26 @@ impl From<thrum_asset::audio::AudioProductError> for CookError {
     fn from(error: thrum_asset::audio::AudioProductError) -> Self {
         Self::AudioProduct(error)
     }
+}
+
+/// Whether the game command lists a file as a model.
+#[doc(hidden)]
+#[must_use]
+pub fn is_sdk_model(path: &std::path::Path) -> bool {
+    sheet::sdk::model::is_model(path)
+}
+
+/// One model's record in the SDK inventory with its external buffers, or `None` when the file
+/// cannot be read as a model.
+///
+/// # Errors
+/// Reports a file outside `root`.
+#[doc(hidden)]
+pub fn sdk_model(
+    root: &std::path::Path,
+    path: &std::path::Path,
+) -> Result<Option<(String, Vec<std::path::PathBuf>)>, std::path::StripPrefixError> {
+    sheet::sdk::model::listed(root, path)
 }
 
 /// Render the typed SDK asset inventory as JSON for the game command.
