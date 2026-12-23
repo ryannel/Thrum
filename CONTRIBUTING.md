@@ -30,7 +30,8 @@ Run an unjudged tier again when the Mac is quieter.
 **Other checks:**
 - **In Chrome:** `sh examples/v1-game/web/build.sh`, then `node scripts/check_v1_browser.mjs --case all --output tmp/browser-check`.
 - **A game's rules crate:** `python3 scripts/game_rules.py /path/to/game`.
-- **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, `python3 scripts/sdk_match_build_identity.py`,
+- **The SDK:** `python3 scripts/sdk_mcp.py <offscreen|mac-metal|chrome-webgpu>`, the same for a 3D scene with
+  [sdk_scene3d.py](scripts/sdk_scene3d.py), `python3 scripts/sdk_match_build_identity.py`,
   [sdk_recording.py](scripts/sdk_recording.py), and `python3 scripts/sdk_release_name.py` after renaming the package.
 - **Shadows against a finite Sun:** `python3 scripts/atmosphere_finite_disk.py`.
 

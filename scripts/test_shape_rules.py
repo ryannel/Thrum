@@ -231,6 +231,12 @@ test_role="fixtures"
         self.assertTrue(self.sites("whole-file-gpu-gate"))
         self.pair("whole-file-gpu-gate", '#![cfg(unix)]\n#[cfg(test)]\nmod tests;', "#[cfg(test)]\nmod tests;",
                   "crates/engine/src/watch.rs")
+        # A helper module is not its parent's neighbour of the same name.
+        self.write("crates/engine/src/lib.rs", "mod solids;\n#[cfg(test)]\nmod draw_tests;")
+        self.write("crates/engine/src/solids.rs", "#[test] fn cpu() {}")
+        self.write("crates/engine/src/draw_tests.rs", '#[cfg(target_os = "macos")]\nmod solids;')
+        self.write("crates/engine/src/draw_tests/solids.rs", "pub fn check() {}")
+        self.assertEqual(self.sites("whole-file-gpu-gate"), [])
         # A Cargo target that only shares a directory is not part of the module.
         self.write("crates/engine/tests/support.rs", "pub fn device() {}")
         self.write("crates/engine/tests/support/field_gpu.rs", "#[test] fn gpu() {}")

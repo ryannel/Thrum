@@ -249,9 +249,12 @@ def child_dir(path):
 def module_files(path, name):
     """Files of `mod name;` declared in `path`, then their declared children."""
     found, pending = {}, []
-    # Crate roots under tests/, benches/ and src/bin/ resolve beside themselves; try both.
+    # Crate roots under tests/, benches/ and src/bin/ resolve beside themselves; look there second,
+    # so a module isn't taken for its parent's namesake.
     for base in dict.fromkeys((child_dir(path), path.parent)):
-        pending += [child for child in (base / f"{name}.rs", base / name / "mod.rs") if child.is_file()]
+        pending = [child for child in (base / f"{name}.rs", base / name / "mod.rs") if child.is_file()]
+        if pending:
+            break
     while pending:
         child = pending.pop()
         if child in found:

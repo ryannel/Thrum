@@ -63,7 +63,7 @@
       "version": 1,
       "files": {
         "crates/thrum-render/src/present.rs": 1,
-        "crates/thrum-render/src/runtime.rs": 27,
+        "crates/thrum-render/src/runtime.rs": 23,
         "crates/thrum-render/src/runtime/device.rs": 4,
         "crates/thrum-render/src/runtime/endpoint.rs": 2,
         "crates/thrum-render/src/runtime/extent.rs": 1,
