@@ -60,7 +60,7 @@ pub use frame::look::{
     BurstDraw, ClipAsset, Color, Draw2d, DrawnSprite, EffectAsset, Shape2d, Shown, ShownSprite,
     Sprite, SpriteAsset, SpriteDraw, SpriteLook, TileAsset, TilesAsset,
 };
-pub use frame::model::{Material, Model, ModelLook, ShownModel};
+pub use frame::model::{Material, Model, ModelAsset, ModelClip, ModelLook, Play, ShownModel};
 pub use frame::particle::{DrawnParticle, EmitDraw};
 pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
@@ -270,16 +270,17 @@ pub mod prelude {
         Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities, Entity, Error,
         Event, Events, Family, Frame, Game, Ground, Heading, Hit, Id, InputContext, Inputs, Joined,
         Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d, Lighting2d, List,
-        LocalActions, Mark, Material, Mix, Model, Music, MusicAsset, MusicLayer, MyInput, MyOffer,
-        Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel, Params, Part, Pause, Pending,
-        PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack,
-        PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d,
-        Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result,
-        Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput,
-        ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn,
-        Sprite, SpriteAsset, Stick, Style, Tally, Text, Tick, TickNumber, TileAsset, Tilemap,
-        TilesAsset, Tileset, Timer, Transform2d, Transform3d, Ui, Vec2, Vec3, With, WithDisabled,
-        Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2, vec3,
+        LocalActions, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset,
+        MusicLayer, MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, Panel,
+        Params, Part, Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed,
+        Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players,
+        PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Ray3d, Rect,
+        Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen,
+        Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single,
+        Size, Sky, Sound, SoundAsset, Space2d, Spawn, Sprite, SpriteAsset, Stick, Style, Tally,
+        Text, Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d,
+        Transform3d, Ui, Vec2, Vec3, With, WithDisabled, Without, ids, num, physics, prefabs,
+        rules_module, seconds, test_id, vec2, vec3,
     };
     pub use crate::{Bounds3d, Collider3d, Hit3d, Level3d, LevelMut3d, Space3d, Terrain};
     #[cfg(feature = "multiplayer")]
@@ -334,7 +335,7 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameTime,
         MakeValue,
     };
-    pub use crate::game::{FirstScene, GamePart, Steering};
+    pub use crate::game::{FirstScene, GamePart, Steering, link_models};
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{

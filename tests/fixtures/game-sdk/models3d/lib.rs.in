@@ -1,0 +1,28 @@
+mod art;
+mod rules;
+
+use art::props;
+use thrum::prelude::*;
+
+pub fn game() -> Game {
+    Game::new("Props").add(rules_module!(crate::rules)).tick_rate(30).max_entities(1500).scene((rules::yard, screen))
+}
+
+fn screen(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(42.0, 200.0));
+    scene.ground(Ground::flat().material(Color::hex(0x76805a)));
+    scene.camera(Camera3d::looking_at([0.0, 6.5, 9.0], [0.0, 0.3, 0.0]).fov(45.0));
+    scene.each_frame(dress);
+}
+
+/// The screen turns the vase, tints the snowman and plays the second door's clip.
+fn dress(places: Query<(Entity, &rules::Prop)>, mut shown: Shown<Model>, frame: Frame) {
+    for (entity, prop) in &places {
+        match prop.0 {
+            4 => shown.of(entity).turn_y(frame.seconds()),
+            9 => shown.of(entity).tint(Color::hex(0x9fc4ff)),
+            15 => shown.of(entity).play(props::door::OPEN.once()),
+            _ => {}
+        }
+    }
+}

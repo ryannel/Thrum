@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::BTreeMap,
     fs,
     hash::{DefaultHasher, Hash, Hasher},
@@ -25,7 +26,8 @@ enum Stamp {
         #[cfg(unix)]
         changed: (u64, i64, i64),
     },
-    Layers(u64),
+    /// What the catalog lists of a file: a track's layers, or a model's box and clips.
+    Listed(u64),
 }
 
 impl Stamp {
@@ -50,6 +52,7 @@ pub(super) struct Changes {
     rules: Option<(PathBuf, PathBuf)>,
     tried: Files,
     pending: Option<(Files, Instant)>,
+    models: RefCell<Models>,
 }
 
 impl Changes {
@@ -57,9 +60,11 @@ impl Changes {
         let base = cargo.directory;
         let workspace = workspace(cargo.metadata, base);
         let rules = local_rules(cargo)?;
+        let models = RefCell::default();
         Ok(Self {
             base: base.to_owned(),
-            tried: snapshot(base, &workspace, rules.as_ref())?,
+            tried: snapshot(base, &workspace, rules.as_ref(), &models)?,
+            models,
             workspace,
             rules,
             pending: None,
@@ -70,7 +75,7 @@ impl Changes {
         let workspace = workspace(cargo.metadata, &self.base);
         let rules = local_rules(cargo)?;
         if self.workspace != workspace || self.rules != rules {
-            let mut tried = snapshot(&self.base, &workspace, rules.as_ref())?;
+            let mut tried = snapshot(&self.base, &workspace, rules.as_ref(), &self.models)?;
             for (file, stamp) in &mut tried {
                 if let Some(previous) = self.tried.get(file) {
                     *stamp = *previous;
@@ -94,7 +99,12 @@ impl Changes {
     }
 
     pub(super) fn ready(&mut self) -> Result<bool> {
-        let current = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
+        let current = snapshot(
+            &self.base,
+            &self.workspace,
+            self.rules.as_ref(),
+            &self.models,
+        )?;
         if current == self.tried {
             self.pending = None;
             return Ok(false);
@@ -135,7 +145,13 @@ fn local_rules(cargo: &Cargo<'_>) -> Result<Option<(PathBuf, PathBuf)>> {
     Ok(Some((manifest, source.to_owned())))
 }
 
-fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -> Result<Files> {
+fn snapshot(
+    base: &Path,
+    workspace: &Path,
+    rules: Option<&(PathBuf, PathBuf)>,
+    models: &RefCell<Models>,
+) -> Result<Files> {
+    let mut models = models.borrow_mut();
     let mut source = catalog::files(&base.join("src"))?;
     let content = catalog::files(&base.join("assets/content"))?;
     let mut manifests = vec![base.join("Cargo.toml"), workspace.join("Cargo.lock")];
@@ -168,10 +184,19 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
     }
     // A track's list of layers is part of the catalog: a save that changes it builds and restarts
     // the game. Any other save of a `Music(..)` file is cooked and heard in the running game.
-    for path in catalog::files(&base.join("assets"))? {
+    let assets = base.join("assets");
+    for path in catalog::files(&assets)? {
         if catalog::is_shader(&path) || catalog::is_effect(&path) {
             let meta = fs::metadata(&path)?;
             files.insert(path, Stamp::file(&meta));
+            continue;
+        }
+        // So are a model's box and clips. A save that keeps both, such as one of a texture, is
+        // cooked and shown in the running game.
+        if catalog::is_model(&path) {
+            if let Some(stamp) = models.stamp(&assets, &path)? {
+                files.insert(path, stamp);
+            }
             continue;
         }
         if path
@@ -180,10 +205,46 @@ fn snapshot(base: &Path, workspace: &Path, rules: Option<&(PathBuf, PathBuf)>) -
             .is_some_and(|name| name.ends_with(".music.ron"))
             && let Ok(text) = fs::read_to_string(&path)
         {
-            files.insert(path, Stamp::Layers(layers_stamp(&text)));
+            files.insert(path, Stamp::Listed(layers_stamp(&text)));
         }
     }
     Ok(files)
+}
+
+/// What the catalog lists of each model, read again only when a file of the model changes.
+#[derive(Default)]
+struct Models(BTreeMap<PathBuf, Listed>);
+
+struct Listed {
+    /// The model's file and its external buffers as they were read.
+    files: Vec<(PathBuf, Option<Stamp>)>,
+    stamp: Option<Stamp>,
+}
+
+impl Models {
+    /// A model that cannot be read keeps what it had, for the cooker to report.
+    fn stamp(&mut self, assets: &Path, path: &Path) -> Result<Option<Stamp>> {
+        let now = |path: &Path| fs::metadata(path).ok().map(|meta| Stamp::file(&meta));
+        let earlier = self.0.get(path);
+        if let Some(listed) = earlier
+            && listed.files.iter().all(|(path, then)| now(path) == *then)
+        {
+            return Ok(listed.stamp);
+        }
+        let mut stamp = earlier.and_then(|listed| listed.stamp);
+        let mut files = vec![(path.to_owned(), now(path))];
+        if let Some((record, buffers)) = thrum_cook::sdk_model(assets, path)? {
+            files.extend(buffers.into_iter().map(|path| {
+                let stamp = now(&path);
+                (path, stamp)
+            }));
+            let mut hasher = DefaultHasher::new();
+            record.hash(&mut hasher);
+            stamp = Some(Stamp::Listed(hasher.finish()));
+        }
+        self.0.insert(path.to_owned(), Listed { files, stamp });
+        Ok(stamp)
+    }
 }
 
 fn layers_stamp(text: &str) -> u64 {
@@ -278,7 +339,12 @@ impl Changes {
 
     fn sample(&self, keep_records: bool) -> Result<(Files, Edition)> {
         use sha2::{Digest, Sha256};
-        let files = snapshot(&self.base, &self.workspace, self.rules.as_ref())?;
+        let files = snapshot(
+            &self.base,
+            &self.workspace,
+            self.rules.as_ref(),
+            &self.models,
+        )?;
         let root = self.base.join("assets/content");
         let (source, catalog) = (self.base.join("src"), self.base.join("src/art.rs"));
         let mut fixed = Sha256::new();
@@ -303,7 +369,7 @@ impl Changes {
             };
             digest.update(path.as_os_str().as_encoded_bytes());
             digest.update([0]);
-            if let Stamp::Layers(stamp) = stamp {
+            if let Stamp::Listed(stamp) = stamp {
                 digest.update(stamp.to_le_bytes());
                 fixed.update(stamp.to_le_bytes());
             } else {
@@ -357,5 +423,37 @@ impl Changes {
                 effects: effects.finalize().into(),
             },
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use thrum_cook::demo::{ModelWriter, Part};
+
+    #[test]
+    fn only_a_models_box_and_clips_ask_for_a_build() -> Result<()> {
+        let root = thrum_test_support::Scratch::new("model-changes");
+        let path = root.join("crate.glb");
+        let save = |colour: u8, tall: f32| -> Result<()> {
+            let mut model = ModelWriter::default();
+            let paint = model.texture(4, 4, |_, _| [colour, 0, 0, 255])?;
+            let paint = model.material(&format!(
+                r#"{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":{paint}}}}}}}"#
+            ))?;
+            model.part(Part::cuboid([0.0; 3], [1.0, tall, 1.0]), Some(paint));
+            Ok(model.write_glb(&path)?)
+        };
+        let mut models = Models::default();
+        save(10, 1.0)?;
+        let first = models.stamp(root.path(), &path)?;
+        assert!(first.is_some());
+        save(200, 1.0)?;
+        assert!(models.stamp(root.path(), &path)? == first, "a new image");
+        fs::write(&path, b"glTF")?;
+        assert!(models.stamp(root.path(), &path)? == first, "half a save");
+        save(200, 2.0)?;
+        assert!(models.stamp(root.path(), &path)? != first, "a taller box");
+        Ok(())
     }
 }

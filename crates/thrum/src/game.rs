@@ -137,6 +137,19 @@ pub struct Game {
 #[must_use]
 pub struct NewGame(Description);
 
+/// Keep the drawing of cooked models in this program. `__models!` calls it at startup.
+///
+/// ```
+/// thrum::__derive::link_models();
+/// ```
+pub fn link_models() {
+    #[cfg(all(
+        feature = "play",
+        any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
+    ))]
+    play::hosted::props::install();
+}
+
 /// A rules-module declaration or function supplying part of a game description.
 #[doc(hidden)]
 ///

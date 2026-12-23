@@ -175,7 +175,12 @@ pub(super) fn install_program(
         .checked_add(sprite_capacity)
         .and_then(|total| total.checked_add(tile_capacity))
         .ok_or_else(|| rejected("too many world sprite slots"))?;
-    let (reader, contribution) = AssetReader::prepare(new_assets, cooked, &mut scene)?;
+    let (reader, contribution) = AssetReader::prepare(
+        new_assets,
+        cooked,
+        &mut scene,
+        host.source().solids.is_some(),
+    )?;
     let stats = contribution
         .as_ref()
         .map(thrum_asset_gpu::CookedAssets::stats);

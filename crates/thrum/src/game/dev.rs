@@ -1096,6 +1096,10 @@ impl TestGame {
             let stats = stats.lock().expect("cooked asset stats");
             status["assets"] = json!({"generation":stats.drawn,"manifest":stats.drawn_manifest_hash.map(|hash|hash.to_string()),
                 "device_generation":stats.drawn_device_generation,"failures":stats.failures,"error":stats.errors.last()});
+            if let Some(models) = stats.instances {
+                status["assets"]["models"] = json!({"shown":models.shown,"in_view":models.in_view,"poses":models.poses,
+                    "main_draws":models.main_draws,"draws":models.draws});
+            }
         }
         if self.trace_live.is_some()
             && let Some(recording) = &self.recording

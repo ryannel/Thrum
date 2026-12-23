@@ -1,6 +1,8 @@
 //! What one picture shows of each entity's model, for the host's rows and for a test's readings.
 use crate::{
-    Entity, Model, Pose3d, TestGame, Transform3d, data::Stored, frame::model::ModelDressings,
+    Entity, Model, Pose3d, TestGame, Transform3d,
+    data::Stored,
+    frame::model::{ModelDressings, PlayedPose},
 };
 use thrum_core::{Handle, sim::PublicationPage};
 
@@ -12,6 +14,8 @@ pub(super) struct ShownAs {
     /// The scale on each of the model's own axes, the entity's own scale included.
     pub(super) scale: [f32; 3],
     pub(super) hidden: bool,
+    /// The clips an asset's model shows, or `None` at rest.
+    pub(super) played: Option<PlayedPose>,
 }
 
 impl TestGame {
@@ -47,6 +51,26 @@ impl TestGame {
             pose,
             scale,
             hidden: dressing.hides(),
+            played: self.played_pose(page.id().tick, dressings, entity, &model, alpha),
+        })
+    }
+
+    /// What an entity's model plays in a picture of `tick`: the screen's clip, or the world's.
+    fn played_pose(
+        &self,
+        tick: u64,
+        dressings: &ModelDressings,
+        entity: Entity,
+        model: &Model,
+        alpha: f32,
+    ) -> Option<PlayedPose> {
+        let screened = dressings
+            .get(entity)
+            .and_then(|dressing| dressing.pose(self.screen.seconds));
+        screened.or_else(|| {
+            let tick = self.authority.state.tick_number(tick);
+            let rate = self.authority.program.rate();
+            model.played.map(|played| played.pose(tick, alpha, rate))
         })
     }
 }
@@ -76,7 +100,13 @@ impl super::TestScreen<'_> {
     pub fn model_look(&self, entity: Entity) -> Option<crate::ModelLook> {
         let model = self.0.get::<Model>(entity).ok()?;
         let at = self.0.get::<Transform3d>(entity).ok()?;
-        Some(self.0.screen.looks.borrow().models.look(entity, model, at))
+        let looks = self.0.screen.looks.borrow();
+        let tick = self.0.runtime.latest()?.id().tick;
+        let alpha = self.0.screen.drawn_alpha.unwrap_or(1.0);
+        let played = self
+            .0
+            .played_pose(tick, &looks.models, entity, &model, alpha);
+        Some(looks.models.look(entity, model, at, played))
     }
 
     /// Read where an entity's model was drawn in the last picture, after prediction and anything

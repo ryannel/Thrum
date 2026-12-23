@@ -332,3 +332,81 @@ fn a_trace_tells_where_the_camera_and_each_model_were_seen() -> Result {
     assert!(edge(1) < 180.0 && edge(1) + edge(3) > 179.0, "{bounds:?}");
     Ok(())
 }
+
+const FOX: ModelAsset = ModelAsset::new("fox", [-1.0, 1.0, 0.0], [1.0, 2.0, 4.0]);
+const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
+const RUN: ModelClip = ModelClip::new("fox", "Run", 0.5);
+
+/// What the fox's picture plays, and how far into it.
+fn plays(game: &mut TestGame, fox: Entity, dt: f64) -> Result<Option<(ModelClip, f32)>> {
+    game.screen().advance(seconds(dt))?;
+    let clip = game.screen().model_look(fox).expect("a fox").clip;
+    Ok(clip.map(|(clip, at)| (clip, (at * 1_000.0).round() / 1_000.0)))
+}
+
+#[test]
+fn a_rule_and_then_a_screen_choose_the_clip_of_a_model() -> Result {
+    let waves = Arc::new(AtomicU32::new(0));
+    let asked = Arc::clone(&waves);
+    let mut game = Game::new("Fox")
+        .tick_rate(10)
+        .scene(move |scene: &mut Scene| {
+            let asked = Arc::clone(&asked);
+            scene.camera(Camera3d::default());
+            scene.each_frame(
+                move |foxes: Query<'_, Entity, With<Model>>, mut shown: Shown<'_, Model>| {
+                    for fox in &foxes {
+                        if asked.load(Ordering::Relaxed) == 1 {
+                            shown.of(fox).play(RUN.speed(0.5));
+                        }
+                    }
+                },
+            );
+            scene.rules(|mut foxes: Query<'_, &mut Model>, tick: Tick| {
+                for mut fox in &mut foxes {
+                    if tick.seconds() >= seconds(0.5) {
+                        fox.play(IDLE, tick);
+                    }
+                }
+            });
+        })
+        .test()?;
+    let fox = game.spawn((Transform3d::ORIGIN, Model::new(FOX)))?;
+    game.step()?;
+    assert_eq!(plays(&mut game, fox, DT)?, None, "a model stands still");
+    for _ in 0..5 {
+        game.step()?;
+    }
+    assert_eq!(plays(&mut game, fox, DT)?, Some((IDLE, 0.1)));
+    game.step()?;
+    assert_eq!(plays(&mut game, fox, DT / 2.0)?, Some((IDLE, 0.15)));
+    waves.store(1, Ordering::Relaxed);
+    assert_eq!(plays(&mut game, fox, 0.0)?, Some((RUN, 0.0)));
+    assert_eq!(plays(&mut game, fox, 0.04)?, Some((RUN, 0.02)));
+    waves.store(0, Ordering::Relaxed);
+    let after = plays(&mut game, fox, 0.0)?.expect("the world's clip");
+    assert_eq!(after.0, IDLE);
+    Ok(())
+}
+
+#[test]
+fn a_model_from_a_file_is_measured_as_it_is_drawn() {
+    let own = Model::new(FOX);
+    assert_eq!(FOX.size(), vec3(2, 1, 4));
+    assert_eq!(
+        own.collider(),
+        Collider3d::cuboid(2, 1, 4).offset(0, 1.5, 2)
+    );
+    assert_eq!(
+        own.height(3).collider(),
+        Collider3d::cuboid(6, 3, 12).offset(0, 4.5, 6)
+    );
+    assert_eq!(
+        own.standing().size(1, 1, 1).collider(),
+        Collider3d::cuboid(1, 1, 1).standing()
+    );
+    assert_eq!(
+        Model::sphere(2).standing().collider(),
+        Collider3d::sphere(2).standing()
+    );
+}

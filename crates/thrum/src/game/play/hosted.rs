@@ -34,6 +34,7 @@ use crate::{
 
 mod meshes;
 mod picture;
+pub(in crate::game) mod props;
 mod scene_state;
 mod shapes;
 mod solids;
@@ -494,6 +495,7 @@ impl Hosted {
             std::mem::take(&mut self.assets),
             self.cooked.take(),
             &mut scene,
+            game.borrow_mut().is_3d(),
         )?;
         #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
         if let Some(link) = &mut game.borrow_mut().dev_link {

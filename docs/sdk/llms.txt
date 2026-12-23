@@ -14,6 +14,7 @@
 - [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
 - [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
 - [Make a 3D scene](scenes3d.md): Shapes, materials, cameras and the Sun's light in a 3D game.
+- [Show models from files](models.md): glTF models with their materials and clips, by checked names.
 - [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
 - [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
 - [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.

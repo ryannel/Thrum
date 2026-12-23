@@ -12,24 +12,9 @@ use crate::{
 
 use super::{EventCursor, FrameArgument, FrameContext};
 
-macro_rules! assets {
-    ($($kind:ident, $meaning:literal);+ $(;)?) => {$(
-        #[doc = $meaning]
-        #[doc = concat!("```\nlet _asset = thrum::", stringify!($kind), "::new(\"hero/idle\");\n```")]
-        #[derive(Clone, Copy)]
-        pub struct $kind {
-            pub(crate) id: u128,
-            pub(crate) label: Option<&'static str>,
-        }
-
-        impl $kind {
-            /// Name a product of this kind in the asset catalog.
-            #[doc = concat!("```\nconst ITEM: thrum::", stringify!($kind), " = thrum::", stringify!($kind), "::new(\"hero/idle\");\n```")]
-            pub const fn new(name: &'static str) -> Self {
-                Self { id: schema_id(name, &[]), label: Some(name) }
-            }
-        }
-
+/// The printing, equality and encoding of a named asset, which is its identity.
+macro_rules! named {
+    ($kind:ident) => {
         impl std::fmt::Debug for $kind {
             fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 if let Some(label) = self.label {
@@ -66,9 +51,15 @@ macro_rules! assets {
 
             #[cfg(feature = "dev")]
             fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
-                let name = value.as_str().filter(|name| !name.is_empty()).ok_or_else(|| {
-                    crate::Error::invalid(Self::SCHEMA, "expected an asset name or hex identity")
-                })?;
+                let name = value
+                    .as_str()
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| {
+                        crate::Error::invalid(
+                            Self::SCHEMA,
+                            "expected an asset name or hex identity",
+                        )
+                    })?;
                 let id = if let Some(hex) = name.strip_prefix("0x") {
                     u128::from_str_radix(hex, 16).map_err(|_| {
                         crate::Error::invalid(Self::SCHEMA, "invalid asset identity")
@@ -80,9 +71,35 @@ macro_rules! assets {
             }
 
             fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
-                Ok(Self { id: u128::read(reader)?, label: None })
+                Ok(Self {
+                    id: u128::read(reader)?,
+                    label: None,
+                })
             }
         }
+    };
+}
+pub(crate) use named;
+
+macro_rules! assets {
+    ($($kind:ident, $meaning:literal);+ $(;)?) => {$(
+        #[doc = $meaning]
+        #[doc = concat!("```\nlet _asset = thrum::", stringify!($kind), "::new(\"hero/idle\");\n```")]
+        #[derive(Clone, Copy)]
+        pub struct $kind {
+            pub(crate) id: u128,
+            pub(crate) label: Option<&'static str>,
+        }
+
+        impl $kind {
+            /// Name a product of this kind in the asset catalog.
+            #[doc = concat!("```\nconst ITEM: thrum::", stringify!($kind), " = thrum::", stringify!($kind), "::new(\"hero/idle\");\n```")]
+            pub const fn new(name: &'static str) -> Self {
+                Self { id: schema_id(name, &[]), label: Some(name) }
+            }
+        }
+
+        named!($kind);
     )+};
 }
 
