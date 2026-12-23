@@ -263,6 +263,19 @@ test('5: a later file that does not arrive leaves the scene as it is, before and
   }
 });
 
+test('5: a start file still arriving when the picture shows ends nothing if it breaks off', async () => {
+  let body;
+  const page = await visit({ serve: path => (path === PLANTS ? new Response(new ReadableStream({ start(at) { body = at; } })) : undefined) });
+  await page.start();
+  const plants = page.fetch(PLANTS).then(read).catch(error => error.message);
+  await settle();
+  await page.picture();
+  body.error(TypeError('network error'));
+  assert.equal(await plants, 'network error');
+  await settle();
+  assert.equal(page.view().state, 'running');
+});
+
 test('6: the first quality is the address’s, the remembered one, then the recommended one', async () => {
   for (const [address, remembered, expected] of [
     ['?quality=low', 'high', 'low'],
