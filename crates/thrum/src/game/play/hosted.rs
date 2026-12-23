@@ -677,7 +677,7 @@ impl Game for Hosted {
 
     #[cfg(target_os = "macos")]
     fn mac_scene_kind(&self) -> thrum_render::runtime::SceneKind {
-        if self.game.as_ref().is_some_and(|game| game.is_3d()) {
+        if matches!(&self.game, Some(game) if game.is_3d()) {
             thrum_render::runtime::SceneKind::ThreeD
         } else {
             thrum_render::runtime::SceneKind::TwoD
