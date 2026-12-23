@@ -187,15 +187,8 @@ needs no GPU, which `whole-file-gpu-gate` covers for files and modules, and that
 first and asks for Metal where it needs Metal. A GPU test passing on another backend is not claimed anywhere,
 because nothing is qualified there.
 
-The check takes about a minute for both targets from cold, with no lock. It belongs to the main tier of
-[the test tiers](../../../ORCHESTRATE.md#test-tiers) all the same. The merge tier holds what would stop every
-builder, and a break here stops none: nobody builds for these platforms. The risk accepted is that a change which
-breaks the Linux or Windows build of a test reaches main and sits there for up to an hour and one run, until the
-lead gives its module the fix. WP2 adds this line under the settings' Rules, in these words:
-
-```text
-- **Main-branch check cross-target:** `bash scripts/check_cross_target.sh`; every 1h; timeout 15m  *(planner, 20 Nov 2026: the Linux and Windows type-check of the tests runs on main, not in a merge's check)*
-```
+It takes no lock. `./dev slow cross-target` runs it, and `./dev check` does not: nobody builds for these platforms,
+so a break there stops nobody, and it can wait for the next run of the slower tiers.
 
 <a id="shipped-configurations"></a>
 
