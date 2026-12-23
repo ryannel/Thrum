@@ -7,6 +7,7 @@ use proc_macro2::{Ident, TokenStream as Tokens};
 use quote::{format_ident, quote};
 use syn::{Data, DeriveInput, Fields, Member, parse_macro_input, spanned::Spanned};
 
+mod bindings;
 mod rules_dependency;
 mod rules_sources;
 mod save;
@@ -19,6 +20,16 @@ pub fn rules_dependency(input: TokenStream) -> TokenStream {
     rules_dependency::resolve(&alias)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
+}
+
+/// The input sources a binding can name, as `[(family, [name, ..]), ..]`, for the SDK's own check of them.
+#[doc(hidden)]
+#[proc_macro]
+pub fn input_sources(_: TokenStream) -> TokenStream {
+    let families = bindings::SOURCES
+        .iter()
+        .map(|(family, names)| quote!((#family, &[#(#names),*])));
+    quote!([#(#families),*]).into()
 }
 
 /// Fingerprint the local rules module in the compiled game.
@@ -166,10 +177,13 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
             )?;
             let arguments: Vec<_> = arguments.iter().collect();
-            mouse_look |= arguments.iter().any(|argument| {
-                let source = quote!(#argument).to_string().replace(' ', "");
-                source.starts_with("Mouse::look") || source == "Pointer::LOOK"
-            });
+            let sources = arguments
+                .iter()
+                .map(|argument| bindings::spelled(argument))
+                .collect::<syn::Result<Vec<_>>>()?;
+            mouse_look |= sources
+                .iter()
+                .any(|source| ["Mouse::look_x()", "Pointer::LOOK"].contains(&source.as_str()));
             for argument in &arguments {
                 if let Some(binding) = touch_binding_tokens(argument) {
                     touch_controls.push(binding);
@@ -182,7 +196,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                         input.restore_field::<Self, _>(
                             &mut self.#field_name,
                             stringify!(#field_name),
-                            &[#(stringify!(#arguments)),*],
+                            &[#(#sources),*],
                         );
                     }
                     Ok(edit)
@@ -192,14 +206,14 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 input.sample_field::<Self, _>(
                     &mut self.#field_name,
                     stringify!(#field_name),
-                    &[#(stringify!(#arguments)),*],
+                    &[#(#sources),*],
                 );
             });
             field_table.push(quote! {
                 ::thrum::__derive::FieldBinding {
                     name: stringify!(#field_name),
                     offset: ::core::mem::offset_of!(Self, #field_name),
-                    bindings: &[#(stringify!(#arguments)),*],
+                    bindings: &[#(#sources),*],
                 }
             });
         }
@@ -332,10 +346,13 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
         .iter()
         .map(|s| s.ident.to_string())
         .collect();
-    if segments.len() != 2 || segments[0] != "Touch" {
+    let [.., family, name] = segments.as_slice() else {
+        return None;
+    };
+    if family != "Touch" {
         return None;
     }
-    match segments[1].as_str() {
+    match name.as_str() {
         "stick" => Some(quote!(::thrum::__derive::TouchBinding::Stick)),
         "stick_x" => Some(quote!(::thrum::__derive::TouchBinding::StickX)),
         "drag_x" => Some(quote!(::thrum::__derive::TouchBinding::DragX)),

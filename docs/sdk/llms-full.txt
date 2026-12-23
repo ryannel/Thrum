@@ -1186,8 +1186,9 @@ The sources a binding can name:
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
-The tool reads a binding as written, so check its spelling against this table: a misspelt source
-compiles and never moves its action.
+A source that isn't in this table is the compile error T0242, which names the nearest one that is. The
+compiler doesn't check that a source fills its field's type, so check that against the table: `Keys::WASD`
+on a `Button` compiles and never presses it.
 
 ## Read every player's actions in a rule
 
@@ -7706,6 +7707,7 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0242 | A `#[bind(..)]` names an input source that doesn't exist. | Use the name the error suggests, or one from [the table](input.md). |
 | T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 

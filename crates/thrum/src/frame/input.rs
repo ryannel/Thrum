@@ -56,7 +56,7 @@ macro_rules! keys {
         }
 
         impl Key {
-            const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
+            pub(crate) const COUNT: usize = 0 $(+ { let _ = stringify!($name); 1 })+;
             const ALL: [Self; Self::COUNT] = [$(Self::$name),+];
 
             pub(crate) fn from_index(index: usize) -> Option<Self> {

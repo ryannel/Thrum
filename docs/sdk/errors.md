@@ -71,6 +71,7 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0242 | A `#[bind(..)]` names an input source that doesn't exist. | Use the name the error suggests, or one from [the table](input.md). |
 | T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 

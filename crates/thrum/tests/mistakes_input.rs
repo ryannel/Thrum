@@ -83,7 +83,11 @@ fn compile_time_input_mistakes_name_the_cause_and_repair() {
             ],
         ),
     ];
-    for (code, diagnostics) in cases {
+    let misspelt: &[(&str, &[&str])] = &[(
+        "#[derive(Actions)] struct Pilot { #[bind(Key::Spcae)] fire: Button }",
+        &["T0242", "Key::Spcae", "Did you mean Key::Space?"],
+    )];
+    for (code, diagnostics) in cases.iter().chain(misspelt) {
         let output = check_game(&format!("use thrum::prelude::*; {code} fn main() {{}}"));
         assert!(!output.status.success(), "{code}");
         let stderr = String::from_utf8_lossy(&output.stderr);

@@ -904,3 +904,46 @@ pub(crate) fn clear_pulses(remap: &RefCell<Remap>) {
 pub(crate) fn take_rumble(remap: &RefCell<Remap>) -> Vec<RumblePulse> {
     std::mem::take(&mut remap.borrow_mut().rumble)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Key, Pad};
+    use crate::frame::{
+        input::{axis_keys, stick_keys},
+        touch::{is_touch_call, parse_button_label},
+    };
+
+    /// The derive refuses a source that is not in its table, so the table holds what the screen reads: no
+    /// more, and for the keys and pad controls no less.
+    #[test]
+    fn the_sources_a_binding_can_name_are_the_ones_the_screen_reads() {
+        let families: &[(&str, &[&str])] = &thrum_derive::input_sources!();
+        for &(family, names) in families {
+            for &name in names {
+                let source = format!("{family}::{name}");
+                let known = match family {
+                    "Key" => Key::named(name).is_some(),
+                    "Pad" => Pad::parse(&source).is_some(),
+                    "Keys" => axis_keys(&source).is_some() || stick_keys(&source).is_some(),
+                    "Mouse" | "Pointer" => {
+                        ["LEFT", "RIGHT", "MIDDLE", "look_x()", "LOOK"].contains(&name)
+                    }
+                    "Touch" => {
+                        parse_button_label(&source).is_some()
+                            || name
+                                .split_once('(')
+                                .is_some_and(|(call, _)| is_touch_call(&source, call))
+                    }
+                    _ => false,
+                };
+                assert!(known, "{source}");
+            }
+            let count = names.len();
+            match family {
+                "Key" => assert_eq!(count, Key::COUNT),
+                "Pad" => assert_eq!(count, Pad::ALL.len()),
+                _ => {}
+            }
+        }
+    }
+}
