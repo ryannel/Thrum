@@ -7,13 +7,13 @@ use water_scene::island::Wind;
 
 thrum_test_support::macos_gpu_test! {
 fn dry_wetness_provider_is_pixel_exact() {
-    compare_dry("dry_wetness_provider_is_pixel_exact", Wind::Calm);
+    compare_dry("wet_provider_gpu::dry_wetness_provider_is_pixel_exact", Wind::Calm);
 }
 }
 
 thrum_test_support::macos_gpu_test! {
 fn dry_wetness_provider_is_pixel_exact_in_gale() {
-    compare_dry("dry_wetness_provider_is_pixel_exact_in_gale", Wind::Gale);
+    compare_dry("wet_provider_gpu::dry_wetness_provider_is_pixel_exact_in_gale", Wind::Gale);
 }
 }
 
