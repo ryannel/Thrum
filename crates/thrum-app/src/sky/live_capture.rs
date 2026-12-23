@@ -7,6 +7,7 @@
 //! and makes no presentation or timing claim.
 
 use std::{
+    ffi::OsStr,
     fmt::Write as _,
     path::{Path, PathBuf},
     time::{Duration, Instant},
@@ -32,8 +33,9 @@ pub(super) fn run(
     config: &Config,
     game: impl FnOnce() -> Result<SkyGame, super::SkyBuildError>,
     path: &Path,
+    seconds: &OsStr,
 ) {
-    if let Err(error) = live(config, game, path) {
+    if let Err(error) = live(config, game, path, seconds) {
         eprintln!(
             "{}: live capture to {}: {error}",
             config.name,
@@ -47,9 +49,10 @@ fn live(
     config: &Config,
     game: impl FnOnce() -> Result<SkyGame, super::SkyBuildError>,
     path: &Path,
+    seconds: &OsStr,
 ) -> Result<(), String> {
-    let seconds: f64 = std::env::var(LIVE_VARIABLE)
-        .ok()
+    let seconds: f64 = seconds
+        .to_str()
         .and_then(|value| value.parse().ok())
         .filter(|seconds: &f64| seconds.is_finite() && *seconds > 0.0 && *seconds <= 3600.0)
         .ok_or_else(|| format!("{LIVE_VARIABLE} must be a number of seconds up to 3600"))?;
