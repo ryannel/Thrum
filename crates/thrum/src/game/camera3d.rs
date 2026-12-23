@@ -1,0 +1,131 @@
+//! The one settle of a screen's 3D camera.
+//!
+//! Every picture of a 3D scene settles the camera here, as `camera` does for 2D: before the frame
+//! functions, so that they read this picture's view, and again after them when one changed the
+//! rig. Nothing here touches the world.
+use crate::{
+    Camera3d, Pose3d, Transform3d,
+    data::Stored,
+    frame::{ScreenState, camera::Target, camera3d::Followed},
+    input::frame::Maps,
+    runtime::{Authority, State},
+};
+use thrum_core::sim::{GameRuntime, PublicationPage};
+
+/// The world and clock one picture is drawn from.
+#[derive(Clone, Copy)]
+pub(super) struct Picture<'a> {
+    pub(super) state: &'a State,
+    pub(super) runtime: &'a GameRuntime<Authority>,
+    pub(super) page: &'a PublicationPage,
+    pub(super) maps: &'a Maps,
+    pub(super) alpha: f32,
+    pub(super) dt: f32,
+    pub(super) viewport: Option<[f32; 2]>,
+    /// The height of the scene's level ground.
+    pub(super) ground: Option<f32>,
+    /// The scene is new to this screen.
+    pub(super) entering: bool,
+    /// The picture stands alone, with nothing before it to ease from.
+    pub(super) snap: bool,
+}
+
+/// What the camera was before and after its first settle, for a frame function's edits.
+pub(super) struct Settled {
+    before: Camera3d,
+    after: Camera3d,
+    cut: bool,
+}
+
+impl Picture<'_> {
+    fn followed(self, camera: &Camera3d, screen: &mut ScreenState) -> Option<Followed> {
+        let player = screen.player.unwrap_or(crate::Player::FIRST);
+        let (entity, mine) = match camera.target {
+            Target::Point => return None,
+            Target::Entity(entity) => (entity, false),
+            Target::Character => (self.state.roster.get(player)?.character?, true),
+        };
+        if mine {
+            screen.drawn_camera_character = Some(entity);
+        }
+        let handle = self.runtime.handle(entity.stable())?;
+        let at = self.page.component::<Stored<Transform3d>>(handle)?.0;
+        let previous = self
+            .page
+            .previous_component::<Stored<Transform3d>>(handle)
+            .map(|at| at.0);
+        let cut = self.state.cuts.contains(&entity);
+        let pose = || Pose3d::sample(at, previous, self.alpha, cut, false);
+        #[cfg(feature = "multiplayer")]
+        let pose = screen.prediction.pose3d(entity).unwrap_or_else(pose);
+        #[cfg(not(feature = "multiplayer"))]
+        let pose = pose();
+        let replaced = mine && screen.submitted_camera_character != Some(entity);
+        Some(Followed {
+            pose,
+            snap: replaced || screen.pending_camera_cuts.contains(&entity),
+        })
+    }
+
+    fn settle(self, camera: &mut Camera3d, screen: &mut ScreenState, dt: f32) -> bool {
+        let player = screen.player.unwrap_or(crate::Player::FIRST);
+        camera.turn_to(
+            camera
+                .look
+                .and_then(|look| look.now(self.maps, player, &screen.input, screen.look_sample)),
+        );
+        let followed = self.followed(camera, screen);
+        camera.settle(followed, self.ground, self.snap, dt)
+    }
+}
+
+/// Settle the screen's unshaken 3D view before the frame functions run.
+pub(super) fn settle_before_frame(
+    screen: &mut ScreenState,
+    picture: Picture<'_>,
+) -> Option<Settled> {
+    let mut camera = screen.value::<Camera3d>()?;
+    if let Some(viewport) = picture.viewport {
+        camera.observe_viewport(viewport);
+    }
+    let before = camera;
+    let cut = picture.settle(&mut camera, screen, picture.dt) || picture.entering;
+    screen.set_value(camera);
+    Some(Settled {
+        before,
+        after: camera,
+        cut,
+    })
+}
+
+/// Settle again after the frame functions when one changed the camera, then lay on the shake and
+/// give the picture its view.
+pub(super) fn finish_after_frame(
+    settled: Option<Settled>,
+    screen: &mut ScreenState,
+    picture: Picture<'_>,
+) {
+    let (Some(settled), Some(mut camera)) = (settled, screen.value::<Camera3d>()) else {
+        return;
+    };
+    let mut cut = settled.cut;
+    let replaced = !camera.has_track();
+    if replaced {
+        if let Some(viewport) = picture.viewport {
+            camera.observe_viewport(viewport);
+        }
+        camera.carry_view(&settled.after);
+        cut |= picture.settle(&mut camera, screen, picture.dt);
+    } else if camera.has_cut() || camera.target != settled.after.target {
+        camera.cut();
+        cut |= picture.settle(&mut camera, screen, picture.dt);
+    } else if !camera.same_rig(&settled.after) {
+        camera.rewind(&settled.before);
+        cut |= picture.settle(&mut camera, screen, picture.dt);
+    }
+    camera.apply_shake(screen.seconds);
+    screen.view3d = Some(camera.view());
+    screen.view3d_cuts += u64::from(cut);
+    camera.advance(picture.dt);
+    screen.set_value(camera);
+}

@@ -631,7 +631,8 @@ impl Transform3d {
         self
     }
 
-    /// Move immediately to a different point.
+    /// Move immediately to a different point. The next picture shows the entity there at once: it
+    /// and a camera that follows it do not glide over the way between.
     /// ```
     /// use thrum::prelude::*;
     /// let mut at = Transform3d::ORIGIN;

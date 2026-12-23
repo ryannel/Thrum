@@ -93,6 +93,7 @@ use thrum_render::{
 #[cfg(not(target_arch = "wasm32"))]
 use crate::Config;
 use crate::GameError;
+use crate::device_picture::{self, DevicePicture, FALLBACK_EXPOSURE, FAR_M, SOLAR_LUX};
 #[cfg(any(target_os = "macos", target_arch = "wasm32"))]
 use crate::{Edits, Game, Gpu, Prepared};
 #[cfg(not(target_arch = "wasm32"))]
@@ -203,13 +204,8 @@ const GROUND_HALF_DEPTH_M: f32 = 0.5;
 #[cfg(any(test, target_os = "macos", target_arch = "wasm32"))]
 const GROUND_ROUGHNESS: f32 = 0.95;
 
-/// Near and far clip planes of every kit camera, in metres.
+/// The near clip plane of every kit camera, in metres.
 const NEAR_M: f32 = 0.1;
-const FAR_M: f32 = 30_000.0;
-/// The Sun above the atmosphere: perpendicular illuminance and neutral colour.
-const SOLAR_LUX: f32 = 127_000.0;
-/// Display exposure used when lighting is not the physical atmosphere.
-const FALLBACK_EXPOSURE: f32 = 1.0 / 16_000.0;
 /// The still world's one committed endpoint.
 const STILL: SourceTick = SourceTick {
     epoch: 1,
@@ -586,7 +582,7 @@ pub struct SkyScene {
     nightglow: bool,
     sky_overlay: Option<OverlayAir>,
     overcast: bool,
-    reconstruction: Reconstruction,
+    picture: DevicePicture,
     overlay: DisplayOverlay,
     tone_map: SdrToneMap,
     camera_effects: CameraEffects,
@@ -676,16 +672,12 @@ impl SceneSource<SourceTick> for SkyScene {
             .view(extent)?
             .with_sdr_tone_map(self.tone_map)
             .with_history_epoch(sky.camera_epoch)
-            .with_temporal_inputs(sky.temporal_inputs || self.reconstruction != Reconstruction::Off)
+            .with_temporal_inputs(
+                sky.temporal_inputs || self.picture.reconstruction != Reconstruction::Off,
+            )
             .with_camera_effects(self.camera_effects)
             .map_err(FrameError::Render)?;
-        let view = match self.reconstruction {
-            Reconstruction::MetalFx => view.with_metalfx().with_jitter_sequence(0, extent),
-            Reconstruction::Taau => view
-                .with_reconstruction(true)
-                .with_jitter_sequence(0, extent),
-            Reconstruction::Off | Reconstruction::Reference => view,
-        };
+        let view = self.picture.reconstruct(&view, extent);
         let lighting = match lighting {
             Some(published) => published,
             None => sky.lighting(self.nightglow)?,
@@ -693,25 +685,23 @@ impl SceneSource<SourceTick> for SkyScene {
         let lighting = self.air(lighting, source, alpha);
         let view = match lighting {
             // A flat incident-light meter, darkened below daylight so twilight reads dim.
-            FrameLighting::Atmosphere(_) => view
-                .with_incident_exposure(
-                    sky.exposure_compensation_ev,
-                    if self.nightglow { -12.0 } else { 0.0 },
-                    18.0,
-                )
-                .and_then(SyntheticView::with_low_light_adaptation)
-                .and_then(|view| {
-                    if self.overcast {
-                        view.with_overcast_adaptation()
-                    } else {
-                        Ok(view)
-                    }
+            FrameLighting::Atmosphere(_) => device_picture::meter_daylight(
+                &view,
+                sky.exposure_compensation_ev,
+                if self.nightglow { -12.0 } else { 0.0 },
+            )
+            .and_then(|view| {
+                if self.overcast {
+                    view.with_overcast_adaptation()
+                } else {
+                    Ok(view)
+                }
+            })
+            .and_then(|view| {
+                self.meter_medium.as_ref().map_or(Ok(view), |medium| {
+                    view.with_meter_medium_factor((medium.0)(camera, source, alpha))
                 })
-                .and_then(|view| {
-                    self.meter_medium.as_ref().map_or(Ok(view), |medium| {
-                        view.with_meter_medium_factor((medium.0)(camera, source, alpha))
-                    })
-                }),
+            }),
             FrameLighting::Diagnostic(_) | FrameLighting::Photometric(_) => {
                 view.with_exposure(FALLBACK_EXPOSURE)
             }
@@ -1974,12 +1964,20 @@ impl SkyGame {
         scene.sun_optical_depth.clone_from(&self.sun_optical_depth);
         scene.wetness.clone_from(&self.wetness);
         scene.sun_path = self.sun_path;
-        let apple = capabilities.recipe() == Ok(thrum_render::capabilities::Recipe::AppleTile);
-        let (reconstruction, governor) = match self.sampling {
-            SkySampling::Spatial => (Reconstruction::Off, false),
-            SkySampling::Recipe { .. } if !apple => (Reconstruction::Taau, false),
-            SkySampling::Taau => (Reconstruction::Taau, false),
-            SkySampling::Recipe { governor } => (Reconstruction::MetalFx, governor),
+        let fixed = |reconstruction| DevicePicture {
+            reconstruction,
+            governed: false,
+        };
+        let picture = match self.sampling {
+            SkySampling::Spatial => fixed(Reconstruction::Off),
+            SkySampling::Taau => fixed(Reconstruction::Taau),
+            SkySampling::Recipe { governor } => {
+                let best = DevicePicture::best(capabilities);
+                DevicePicture {
+                    governed: best.governed && governor,
+                    ..best
+                }
+            }
         };
         let mut host = FrameHost::new(
             capabilities,
@@ -1998,7 +1996,7 @@ impl SkyGame {
                 nightglow: self.nightglow,
                 sky_overlay: self.sky_overlay,
                 overcast: self.overcast,
-                reconstruction,
+                picture,
                 overlay: self.overlay,
                 tone_map: self.tone_map,
                 camera_effects: self.camera_effects,
@@ -2018,16 +2016,7 @@ impl SkyGame {
             .prepared(host.camera_chain_selection());
         self.reflections_observer
             .prepared(host.reflections_selection());
-        if governor
-            && !host.enable_governor(thrum_render::governor::DisplayRecord {
-                interval: Duration::from_secs_f64(1.0 / 60.0),
-                thermal: thrum_render::governor::ThermalState::Nominal,
-            })
-        {
-            return Err(GameError::InvalidScene(
-                "the Apple quality governor needs temporal render-scale support".into(),
-            ));
-        }
+        picture.govern(&mut host)?;
         Ok(host)
     }
 }

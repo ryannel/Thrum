@@ -33,6 +33,7 @@ mod queued_offers;
 mod replay;
 mod rules;
 mod scenes;
+mod scenes3d;
 mod screen_actions;
 mod screen_commands;
 mod screen_input;

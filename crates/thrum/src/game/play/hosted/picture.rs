@@ -1,0 +1,143 @@
+//! One picture of the running game: its frame functions, and the 3D scene it shows.
+//!
+//! The renderer asks for a view at times when no picture is drawn, such as a resize or a new
+//! device. Those answers come from the last picture, so the frame functions run exactly once for
+//! each picture the player sees.
+use std::sync::Arc;
+
+use thrum_app::{GameError, Gpu, device_picture};
+use thrum_core::sim::PublicationPage;
+use thrum_render::{
+    extract::SourceTick,
+    runtime::{FrameConfig, FrameError, FrameHost, SceneFrame, SceneSource},
+};
+
+use super::{RunningGame, Source, TestGame, World, solids::Solids};
+
+impl TestGame {
+    /// Whether this game's scenes show a 3D world.
+    pub(in crate::game::play) fn is_3d(&self) -> bool {
+        self.views.iter().any(|view| view.camera3d.is_some())
+    }
+}
+
+pub(super) const fn config(gpu: &Gpu<'_>) -> FrameConfig {
+    FrameConfig {
+        render_extent: gpu.surface.extent,
+        surface: Some(gpu.surface),
+    }
+}
+
+/// Prepare the window of a 3D game.
+pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
+    gpu: Gpu<'_>,
+    world: World,
+    source: Source,
+    map_source: impl FnOnce(Source) -> V,
+) -> Result<FrameHost<World, V>, GameError> {
+    let solids = source.solids()?;
+    let picture = solids.picture();
+    let scene = solids.scene().map_err(FrameError::Render)?;
+    let mut host = FrameHost::new_preparing(
+        gpu.capabilities,
+        gpu.queue,
+        config(&gpu),
+        world,
+        map_source(source),
+        scene,
+        device_picture::FALLBACK_EXPOSURE,
+    )
+    .await?;
+    picture.govern(&mut host)?;
+    Ok(host)
+}
+
+impl Source {
+    /// The page this picture shows, if it is still the published one.
+    pub(super) fn page(
+        game: &RunningGame,
+        source: SourceTick,
+    ) -> Result<Arc<PublicationPage>, String> {
+        game.runtime
+            .latest()
+            .filter(|page| {
+                let id = page.id();
+                id.epoch.0 == source.epoch
+                    && id.tick == source.tick
+                    && page.timeline() == source.timeline
+            })
+            .ok_or_else(|| "the published pair changed before the frame ran".to_owned())
+    }
+
+    /// Run the frame functions of one picture. A trace already evaluated its own, so its
+    /// picture shows what they left.
+    #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
+    pub(super) fn draw(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<(), String> {
+        let mut game = self.game.borrow_mut();
+        Self::page(&game, source)?;
+        let now = game.screen.observed;
+        let dt = now.saturating_sub(self.clock.replace(now)).as_secs_f32();
+        let extent = extent.map(|axis| axis as f32);
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+        if let Some(written) = self
+            .ticket_clipboard
+            .lock()
+            .expect("ticket clipboard")
+            .written
+            .take()
+        {
+            game.screen.session.ticket_copy_result = Some(written);
+        }
+        if !game.frozen_trace() {
+            #[cfg(all(feature = "dev", target_os = "macos"))]
+            let dt = game.picture_dt(dt);
+            game.draw_sample(dt, Some(alpha), Some(extent))
+                .map_err(|error| error.to_string())?;
+        }
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
+        if let Some(ticket) = game.screen.session.ticket_copy.get_mut().take() {
+            self.ticket_clipboard.lock().expect("ticket clipboard").copy = Some(ticket);
+        }
+        #[cfg(all(feature = "ui", feature = "multiplayer", target_arch = "wasm32"))]
+        {
+            if let Some(written) = super::super::web::take_copy_result() {
+                game.screen.session.ticket_copy_result = Some(written);
+            }
+            if let Some(text) = game.screen.session.ticket_copy.get_mut().take() {
+                super::super::web::copy_text(&text);
+            }
+        }
+        self.drawn.set(true);
+        Ok(())
+    }
+
+    fn solids(&self) -> Result<&Solids, FrameError> {
+        self.solids
+            .as_ref()
+            .ok_or(FrameError::InvalidState("the game has a 2D camera"))
+    }
+
+    /// Draw one picture of a 3D scene.
+    pub(super) fn frame3d(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+    ) -> Result<SceneFrame, FrameError> {
+        let solids = self.solids()?;
+        self.draw(source, alpha, extent)
+            .map_err(FrameError::Scene)?;
+        solids.frame(&self.game.borrow_mut(), extent)
+    }
+
+    /// The view of the last picture, or of a scene's first one, for a target that is being
+    /// prepared.
+    pub(super) fn view3d(&self, extent: [u32; 2]) -> Result<SceneFrame, FrameError> {
+        self.solids()?.frame(&self.game.borrow_mut(), extent)
+    }
+}

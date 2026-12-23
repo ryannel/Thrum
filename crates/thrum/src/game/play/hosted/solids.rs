@@ -1,70 +1,189 @@
-//! SPIKE: entities' models as rows of the 3D scene.
-use std::{cell::Cell, sync::Arc, time::Duration};
+//! Entities' models as rows of the prepared 3D scene, and the picture's camera and sky.
+//!
+//! The scene is prepared once for a world's capacity. World slot `s` owns the same slot in each
+//! mesh's pool of rows and one row of the material table, so an entity can appear, change shape
+//! or change colour at any tick without a limit to reach and without preparing again.
+use std::{cell::RefCell, sync::Arc};
 
+use glam::Vec3;
+use thrum_app::device_picture::{self, DevicePicture};
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
     atmosphere::AtmosphereFrame,
-    extract::{ExtractReport, RenderExtractor, SourceTick},
+    extract::{Basis, ExtractReport, RenderExtractor, RenderRow, SourceTick},
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, SdrToneMap, SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes,
-        SyntheticScene, SyntheticVertex, SyntheticView,
+        FrameLighting, PictureRows, SdrToneMap, SyntheticMeshChoice, SyntheticMeshes,
+        SyntheticScene, SyntheticView,
     },
 };
 
 use crate::{
-    Entity, Model, Player, Pose3d, TestGame, Transform3d,
+    Entity, Ground, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
     frame::model::{Material, Solid},
 };
 
-const SOLIDS: u32 = 4;
-const GROUND_HALF_WIDTH: f32 = 4_000.0;
+use super::meshes::Mesh;
+
+/// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
+const POOLS: u32 = FAR_DOME + 1;
+const FAR_DOME: u32 = 5;
+const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
+const GROUND_WIDTH: f32 = 8_000.0;
+/// The most rows one model draws.
+const PARTS: usize = 3;
+/// How much brighter than sunlit white a surface with a glow of one is.
+const GLOW: f32 = 2.5;
 
 pub(super) struct Solids {
     capacity: u32,
-    materials: Vec<Material>,
-    ground: Option<crate::Ground>,
-    clock: Cell<Duration>,
+    picture: DevicePicture,
+    retained: RefCell<Retained>,
 }
 
-fn rough(material: Material) -> MaterialRecord {
+/// What the renderer holds of the world, kept between pictures.
+struct Retained {
+    /// Each world slot's own material as the last extraction read it.
+    materials: Vec<Material>,
+    /// World slots whose row of the table must be written in the next picture.
+    changed: Vec<u32>,
+    /// World slots whose row holds this screen's colours instead of the world's.
+    dressed: Vec<u32>,
+    /// Counts each world slot's cuts, so that a cut row starts a new life in the renderer.
+    cuts: Vec<u32>,
+    source: Option<SourceTick>,
+    /// The daylight the glowing rows were written for.
+    light: f32,
+}
+
+/// One drawn piece of a model.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Part {
+    pool: u32,
+    position: [f32; 3],
+    basis: Basis,
+}
+
+fn record(material: Material, light: f32) -> MaterialRecord {
     let [r, g, b, _] = material.color.0.map(crate::Num::float);
+    let shine = material.glow.float() * GLOW * light;
     MaterialRecord {
-        base_rgba: [r, g, b, 1.0],
-        surface: [1.0, material.roughness.float(), material.metal.float(), 1.0],
+        base_rgba: [r, g, b, 1.0].map(|channel| channel.clamp(0.0, 1.0)),
+        surface: [
+            1.0,
+            material.roughness.float().clamp(0.0, 1.0),
+            f32::from(u8::from(material.metal)),
+            1.0,
+        ],
+        emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
         ..MaterialRecord::default()
     }
 }
 
+/// The luminance of a white surface lying in this sky's light, in steps of a quarter stop so
+/// that a slow sunset does not write every glowing row in every picture.
+fn white_in(sky: Sky) -> f32 {
+    let stops = (sky.daylight() / std::f32::consts::PI).log2();
+    ((stops * 4.0).round() / 4.0).exp2()
+}
+
+/// The pieces a model draws at a pose, with a scale on each of its own axes. A piece with no
+/// volume is left out.
+fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Part> {
+    let axis = |x, y, z| Vec3::from_array(pose.rotation.rotate(crate::vec3(x, y, z)).f32());
+    let axes = [axis(1, 0, 0), axis(0, 1, 0), axis(0, 0, 1)];
+    let size = model.size.f32();
+    let foot = if model.standing { size[1] / 2.0 } else { 0.0 };
+    let piece = |pool: u32, lift: f32, size: [f32; 3]| {
+        let columns: [Vec3; 3] =
+            std::array::from_fn(|column| axes[column] * (size[column] * scale[column]));
+        let volume = columns[0].dot(columns[1].cross(columns[2]));
+        let position = Vec3::from_array(pose.position) + axes[1] * ((foot + lift) * scale[1]);
+        (volume.is_finite() && volume.abs() > 1e-12 && position.is_finite()).then(|| Part {
+            pool,
+            position: position.to_array(),
+            basis: columns.map(|column| column.to_array()),
+        })
+    };
+    let pieces: [Option<Part>; PARTS] = match model.solid {
+        Solid::Capsule => {
+            let across = size[0];
+            let straight = (size[1] - across).max(0.0);
+            let ball = [across; 3];
+            // The far dome hangs upside down: turned half round its front-to-back axis.
+            let under = piece(FAR_DOME, -straight / 2.0, ball).map(|part| {
+                let [x, y, z] = part.basis;
+                Part {
+                    basis: [x.map(|v| -v), y.map(|v| -v), z],
+                    ..part
+                }
+            });
+            [
+                piece(Mesh::Dome as u32, straight / 2.0, ball),
+                under,
+                piece(Mesh::Tube as u32, 0.0, [across, straight, across]),
+            ]
+        }
+        solid => {
+            let mesh = match solid {
+                Solid::Cuboid => Mesh::Cuboid,
+                Solid::Sphere => Mesh::Ball,
+                Solid::Cylinder => Mesh::Tube,
+                Solid::Cone | Solid::Capsule => Mesh::Cone,
+            };
+            [piece(mesh as u32, 0.0, size), None, None]
+        }
+    };
+    pieces.into_iter().flatten()
+}
+
 impl Solids {
-    pub(super) fn new(game: &TestGame, capacity: u32) -> Self {
-        let mut materials: Vec<Material> = Vec::new();
+    pub(super) fn new(game: &TestGame, capacity: u32, picture: DevicePicture) -> Self {
+        let slots = capacity as usize;
+        let mut materials = vec![Material::matte(crate::Color::WHITE); slots];
         if let Some(page) = game.runtime.latest() {
             page.visit(|handle, _| {
                 if let Some(model) = page.component::<Stored<Model>>(handle)
-                    && !materials.contains(&model.0.material)
+                    && let Some(row) = materials.get_mut(handle.slot as usize)
                 {
-                    materials.push(model.0.material);
+                    *row = model.0.material;
                 }
             });
         }
         Self {
             capacity,
-            materials,
-            ground: game.views.iter().find_map(|view| view.ground),
-            clock: Cell::default(),
+            picture,
+            retained: RefCell::new(Retained {
+                materials,
+                changed: Vec::new(),
+                dressed: Vec::new(),
+                cuts: vec![0; slots],
+                source: None,
+                // No daylight matches it, so the first picture writes the whole table.
+                light: f32::NAN,
+            }),
         }
     }
 
-    pub(super) fn scene(&self) -> SyntheticScene {
-        let rows = self.capacity * SOLIDS + 1;
-        let mut scene = SyntheticScene::grid(1).expect("one row");
+    pub(super) const fn picture(&self) -> DevicePicture {
+        self.picture
+    }
+
+    fn slot(&self, pool: u32, slot: u32) -> u32 {
+        1 + pool * self.capacity + slot
+    }
+
+    /// The scene to prepare: row 0 is the ground, and every other row waits for an entity.
+    pub(super) fn scene(&self) -> Result<SyntheticScene, thrum_render::error::RenderError> {
+        let rows = self.capacity * POOLS + 1;
+        let mut scene = SyntheticScene::grid(1)?;
         scene.sun_shadows = true;
-        let ground = self.ground.unwrap_or_else(crate::Ground::flat);
-        scene.materials = std::iter::once(rough(ground.material))
-            .chain(self.materials.iter().copied().map(rough))
+        let materials = &self.retained.borrow().materials;
+        scene.materials = std::iter::once(Ground::flat().material)
+            .chain(materials.iter().copied())
+            .map(|material| record(material, 0.0))
             .collect();
         scene.instances = (0..rows)
             .map(|slot| {
@@ -74,30 +193,27 @@ impl Solids {
             })
             .collect();
         scene.meshes = Some(Arc::new(SyntheticMeshes {
-            meshes: vec![
-                cuboid(),
-                lathe(&ball(0.0)),
-                lathe(&capsule()),
-                lathe(&tube()),
-            ],
+            meshes: Mesh::ALL.map(Mesh::build).into(),
             slots: (0..rows)
                 .map(|slot| {
-                    SyntheticMeshChoice::Mesh(if slot == 0 {
-                        0
+                    let pool = slot.saturating_sub(1) / self.capacity.max(1);
+                    let mesh = if pool == FAR_DOME {
+                        Mesh::Dome as u32
                     } else {
-                        (slot - 1) / self.capacity
-                    })
+                        pool
+                    };
+                    SyntheticMeshChoice::Mesh(mesh)
                 })
                 .collect(),
             updates: None,
         }));
-        scene
+        Ok(scene)
     }
 
     pub(super) fn extract(
         &self,
         into: &mut RenderExtractor,
-        page: &Arc<PublicationPage>,
+        page: &PublicationPage,
         game: &TestGame,
     ) -> ExtractReport {
         let id = page.id();
@@ -106,227 +222,303 @@ impl Solids {
             tick: id.tick,
             timeline: page.timeline(),
         };
+        let state = &game.authority.state;
+        let mut retained = self.retained.borrow_mut();
+        let retained = &mut *retained;
+        let new_tick = retained.source.replace(source) != Some(source);
         into.extract(source, [0.0; 3], |sink| {
-            if self.ground.is_some() {
-                let wide = GROUND_HALF_WIDTH * 2.0;
-                let basis = [[wide, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, wide]];
-                sink.push_placed(0, 1, 1, [0.0, -0.5, 0.0], basis, 0);
+            if game.views[state.scene].ground.is_some() {
+                let wide = [
+                    [GROUND_WIDTH, 0.0, 0.0],
+                    [0.0, 1.0, 0.0],
+                    [0.0, 0.0, GROUND_WIDTH],
+                ];
+                sink.push_row(RenderRow::new(0, 1, 1, [0.0, -0.5, 0.0], 0).with_basis(wide));
             }
             page.visit(|handle, _| {
-                let Some(entity) = page.stable_id(handle.slot) else {
+                let (Some(id), Some(model), Some(at)) = (
+                    page.stable_id(handle.slot),
+                    page.component::<Stored<Model>>(handle),
+                    page.component::<Stored<Transform3d>>(handle),
+                ) else {
                     return;
                 };
-                let Some(model) = page.component::<Stored<Model>>(handle) else {
-                    return;
-                };
-                let Some(at) = page.component::<Stored<Transform3d>>(handle) else {
-                    return;
-                };
-                if game.authority.state.tree.is_disabled(Entity(entity.0)) {
+                let (model, at) = (model.0, at.0);
+                if state.tree.is_disabled(Entity(id.0)) {
                     return;
                 }
-                let (model, at) = (model.0, at.0);
-                let kind = match model.solid {
-                    Solid::Cuboid => 0,
-                    Solid::Sphere => 1,
-                    Solid::Capsule => 2,
-                    Solid::Cylinder => 3,
-                };
-                let axis = |axis: crate::Vec3, length: crate::Num| {
-                    let v = at.rotation.rotate(axis);
-                    let length = length.float() * at.scale.float();
-                    [
-                        v.x.float() * length,
-                        v.y.float() * length,
-                        v.z.float() * length,
-                    ]
-                };
-                let basis = [
-                    axis(crate::vec3(1, 0, 0), model.size.x),
-                    axis(crate::vec3(0, 1, 0), model.size.y),
-                    axis(crate::vec3(0, 0, 1), model.size.z),
-                ];
-                let material = self
-                    .materials
-                    .iter()
-                    .position(|known| *known == model.material)
-                    .map_or(0, |index| index as u64 + 1);
-                sink.push_placed(
-                    1 + kind * self.capacity + handle.slot,
-                    handle.generation,
-                    entity.0,
-                    [at.position.x, at.position.y, at.position.z].map(|v| f64::from(v.float())),
-                    basis,
-                    material,
-                );
+                let slot = handle.slot as usize;
+                if retained.materials[slot] != model.material {
+                    retained.materials[slot] = model.material;
+                    retained.changed.push(handle.slot);
+                }
+                let cut = state.cuts.contains(&Entity(id.0));
+                if cut && new_tick {
+                    retained.cuts[slot] = retained.cuts[slot].wrapping_add(1);
+                }
+                let life = life(handle.generation, retained.cuts[slot]);
+                let pose = Pose3d::sample(at, None, 1.0, cut, false);
+                for part in parts(model, pose, [at.scale.float(); 3]) {
+                    sink.push_row(
+                        RenderRow::new(
+                            self.slot(part.pool, handle.slot),
+                            life,
+                            id.0,
+                            part.position.map(f64::from),
+                            u64::from(handle.slot) + 1,
+                        )
+                        .with_basis(part.basis)
+                        .with_cut(cut),
+                    );
+                }
             });
         })
     }
 
-    pub(super) fn frame(
+    /// Write the table rows whose material or light changed: the world's, then this screen's.
+    pub(super) fn materials(&self, game: &TestGame, table: &mut [MaterialRecord]) {
+        let state = &game.authority.state;
+        let sky = game.screen.value::<Sky>().unwrap_or_default();
+        let light = white_in(sky);
+        let mut retained = self.retained.borrow_mut();
+        let retained = &mut *retained;
+        if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
+            *row = record(ground.material, light);
+        }
+        let mut write = |slot: u32, material: Material| {
+            if let Some(row) = table.get_mut(slot as usize + 1) {
+                *row = record(material, light);
+            }
+        };
+        let relit = retained.light.to_bits() != light.to_bits();
+        let first = retained.light.is_nan();
+        retained.light = light;
+        if relit {
+            for (slot, material) in (0..).zip(&retained.materials) {
+                if first || material.glow > crate::Num::ZERO {
+                    write(slot, *material);
+                }
+            }
+        }
+        for slot in retained.changed.drain(..).chain(retained.dressed.drain(..)) {
+            write(slot, retained.materials[slot as usize]);
+        }
+        for (entity, dressing) in game.screen.looks.borrow().models.iter() {
+            let Some(handle) = game.runtime.handle(entity.stable()) else {
+                continue;
+            };
+            let Some(own) = retained.materials.get(handle.slot as usize).copied() else {
+                continue;
+            };
+            let shown = dressing.material(own);
+            if shown != own {
+                write(handle.slot, shown);
+                retained.dressed.push(handle.slot);
+            }
+        }
+    }
+
+    /// Place the models this picture shows elsewhere than the tick has them: those a frame
+    /// function dressed, and the player's predicted character.
+    pub(super) fn rows(
         &self,
-        game: &mut TestGame,
+        game: &TestGame,
         source: SourceTick,
         alpha: f32,
-        extent: [u32; 2],
-    ) -> Result<SceneFrame, FrameError> {
-        let now = game.screen.observed;
-        let dt = now.saturating_sub(self.clock.replace(now)).as_secs_f32();
-        game.draw_sample(dt, Some(alpha), Some(extent.map(|axis| axis as f32)))
-            .map_err(|error| FrameError::Scene(error.to_string()))?;
-        let state = &game.authority.state;
-        let player = game.screen.player.unwrap_or(Player::FIRST);
-        let character = state.roster.get(player).and_then(|entry| entry.character);
-        let page = game
+        rows: &mut PictureRows<'_>,
+    ) {
+        let Some(page) = game
             .runtime
             .latest()
-            .filter(|page| page.id().tick == source.tick);
-        let pose = character.zip(page).and_then(|(entity, page)| {
-            let handle = game.runtime.handle(entity.stable())?;
-            let at = page.component::<Stored<Transform3d>>(handle)?.0;
-            let before = page
-                .previous_component::<Stored<Transform3d>>(handle)
-                .map(|at| at.0);
-            Some(Pose3d::sample(
-                at,
-                before,
-                alpha,
-                state.cuts.contains(&entity),
-                false,
-            ))
-        });
-        let mut camera = game.screen.value::<crate::Camera3d>().unwrap_or_default();
-        let sky = game.screen.value::<crate::Sky>().unwrap_or_default();
-        let [eye, target] = camera.settle(pose, dt);
-        game.screen.set_value(camera);
-        let (sin_height, cos_height) = sky.sun_height.to_radians().sin_cos();
-        let (sin_bearing, cos_bearing) = sky.sun_bearing.to_radians().sin_cos();
-        let toward_sun = [
-            cos_height * sin_bearing,
-            sin_height,
-            -cos_height * cos_bearing,
-        ];
-        let view = SyntheticView::perspective(
-            eye,
-            target,
-            [0.0, 1.0, 0.0],
-            camera.fov.to_radians(),
-            extent[0] as f32 / extent[1].max(1) as f32,
-            0.1,
-            30_000.0,
+            .filter(|page| page.id().tick == source.tick && page.timeline() == source.timeline)
+        else {
+            return;
+        };
+        let cuts = &self.retained.borrow().cuts;
+        let looks = game.screen.looks.borrow();
+        let place = |rows: &mut PictureRows<'_>, entity: Entity| {
+            let Some(shown) = game.shown_model(&page, &looks.models, entity, alpha) else {
+                return;
+            };
+            let slot = shown.handle.slot;
+            let life = life(shown.handle.generation, cuts[slot as usize]);
+            let mut drawn = [false; POOLS as usize];
+            let row = |pool: u32, position: [f32; 3], basis: Basis| {
+                RenderRow::new(
+                    self.slot(pool, slot),
+                    life,
+                    entity.0,
+                    position.map(f64::from),
+                    u64::from(slot) + 1,
+                )
+                .with_basis(basis)
+            };
+            if !shown.hidden {
+                for part in parts(shown.model, shown.pose, shown.scale) {
+                    drawn[part.pool as usize] = true;
+                    rows.place(row(part.pool, part.position, part.basis));
+                }
+            }
+            // The tick's own pieces that this picture does not show.
+            let own = Pose3d {
+                scale: 1.0,
+                ..Pose3d::default()
+            };
+            for part in parts(shown.model, own, [1.0; 3]) {
+                if !drawn[part.pool as usize] {
+                    rows.place(row(part.pool, [0.0; 3], [[0.0; 3]; 3]));
+                }
+            }
+        };
+        for (entity, dressing) in looks.models.iter() {
+            if dressing.moves() || dressing.hides() {
+                place(rows, entity);
+            }
+        }
+        #[cfg(feature = "multiplayer")]
+        if let Ok(entity) = game.my_character()
+            && game.screen.prediction.pose3d(entity).is_some()
+            && looks
+                .models
+                .get(entity)
+                .is_none_or(|dressing| !dressing.moves() && !dressing.hides())
+        {
+            place(rows, entity);
+        }
+    }
+
+    /// The view and light of the picture the game last drew, or those its scene starts with
+    /// before the first.
+    pub(super) fn frame(
+        &self,
+        game: &TestGame,
+        extent: [u32; 2],
+    ) -> Result<SceneFrame, FrameError> {
+        let state = &game.authority.state;
+        let shown = game.shown_scene == Some(state.scene_entry);
+        let start = &game.views[state.scene];
+        let view = game
+            .screen
+            .view3d
+            .filter(|_| shown)
+            .unwrap_or_else(|| start.camera3d.unwrap_or_default().view());
+        let sky = game
+            .screen
+            .value::<Sky>()
+            .filter(|_| shown)
+            .unwrap_or(start.sky);
+        let eye = Vec3::from_array(view.eye);
+        #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
+        let aspect = extent[0] as f32 / extent[1].max(1) as f32;
+        let seen = SyntheticView::perspective(
+            view.eye,
+            (eye + Vec3::from_array(view.forward())).to_array(),
+            view.up(),
+            view.fov.to_radians(),
+            aspect,
+            view.near,
+            device_picture::FAR_M,
         )?
         .with_sdr_tone_map(SdrToneMap::NeutralHighlights)
-        .with_temporal_inputs(true)
-        .with_reconstruction(true)
-        .with_jitter_sequence(0, extent)
-        .with_incident_exposure(0.0, 0.0, 18.0)?
-        .with_low_light_adaptation()?;
-        let air = AtmosphereFrame::new(toward_sun, 127_000.0, [1.0; 3], eye[1].max(0.0), 1)?;
+        .with_history_epoch(game.screen.view3d_cuts)
+        .with_temporal_inputs(true);
+        let seen = self.picture.reconstruct(&seen, extent);
+        let air = AtmosphereFrame::new(
+            sky.toward_sun(),
+            device_picture::SOLAR_LUX,
+            [1.0; 3],
+            eye.y.max(0.0),
+            1,
+        )?;
         Ok(SceneFrame {
-            view,
+            view: device_picture::meter_daylight(&seen, 0.0, 0.0)?,
             lighting: FrameLighting::Atmosphere(air),
         })
     }
 }
 
-fn vertex(position: [f32; 3], normal: [f32; 3], uv: [f32; 2]) -> SyntheticVertex {
-    let n = glam::Vec3::from_array(normal);
-    let axis = if n.z.abs() < 0.9 {
-        glam::Vec3::Z
-    } else {
-        glam::Vec3::Y
-    };
-    let t = axis.cross(n).normalize();
-    SyntheticVertex {
-        position,
-        normal,
-        uv,
-        tangent: [t.x, t.y, t.z, 1.0],
-    }
+/// A row's generation in the renderer: a new one for each entity in the slot and for each cut,
+/// so that neither blending nor motion runs across a jump.
+fn life(generation: u64, cuts: u32) -> u64 {
+    // An odd multiplier keeps a slot's lives apart for four thousand million cuts.
+    (generation ^ u64::from(cuts).wrapping_mul(0x9e37_79b9)).max(1)
 }
 
-fn cuboid() -> SyntheticMesh {
-    let (mut vertices, mut indices) = (Vec::new(), Vec::new());
-    for axis in 0..3 {
-        for sign in [-1.0_f32, 1.0] {
-            let mut n = glam::Vec3::ZERO;
-            n[axis] = sign;
-            let mut u = glam::Vec3::ZERO;
-            u[(axis + 1) % 3] = 1.0;
-            let v = n.cross(u);
-            let base = u32::try_from(vertices.len()).expect("a box has 24 corners");
-            for [a, b] in [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]] {
-                let p = n * 0.5 + u * a + v * b;
-                vertices.push(vertex(p.to_array(), n.to_array(), [a + 0.5, b + 0.5]));
-            }
-            indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pose(at: Transform3d) -> Pose3d {
+        Pose3d::sample(at, None, 1.0, false, false)
+    }
+
+    /// The lowest and highest points of the pieces of an upright model.
+    fn span(model: Model) -> [f32; 2] {
+        parts(model, pose(Transform3d::at(0, 2, 0)), [1.0; 3]).fold(
+            [f32::MAX, f32::MIN],
+            |[low, high], part| {
+                let (y, up) = (part.position[1], part.basis[1][1]);
+                // A dome is the half of its unit that its upright axis points at.
+                let ends = if part.pool == Mesh::Dome as u32 || part.pool == FAR_DOME {
+                    [0.0, up / 2.0]
+                } else {
+                    [-up / 2.0, up / 2.0]
+                };
+                ends.iter().fold([low, high], |[low, high], end| {
+                    [low.min(y + end), high.max(y + end)]
+                })
+            },
+        )
+    }
+
+    #[test]
+    fn a_model_is_as_tall_as_it_says_about_its_centre_or_on_its_foot() {
+        for model in [
+            Model::cuboid(1, 3, 1),
+            Model::cylinder(0.5, 3),
+            Model::cone(0.5, 3),
+            Model::capsule(0.5, 3),
+            Model::sphere(1.5),
+        ] {
+            let near = |got: [f32; 2], want: [f32; 2]| {
+                assert!(
+                    got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-5),
+                    "{model:?}: {got:?}"
+                );
+            };
+            near(span(model), [0.5, 3.5]);
+            near(span(model.standing()), [2.0, 5.0]);
         }
+        // Shorter than its own ends, a capsule is a ball.
+        assert!((span(Model::capsule(1, 0.5))[1] - 3.0).abs() < 1e-5);
+        assert_eq!(
+            parts(Model::cuboid(1, 0, 1), pose(Transform3d::ORIGIN), [1.0; 3]).count(),
+            0
+        );
     }
-    SyntheticMesh { vertices, indices }
-}
 
-type Ring = ([f32; 2], [f32; 2]);
+    #[test]
+    fn a_cut_starts_a_new_life_and_none_is_empty() {
+        assert_ne!(life(3, 0), life(3, 1));
+        assert_ne!(life(3, 1), life(4, 1));
+        assert_ne!(life(0, 0), 0);
+    }
 
-/// A half circle from the top down, stretched apart by `gap` at the middle.
-fn ball(gap: f32) -> Vec<Ring> {
-    let radius = 0.5 - gap / 2.0;
-    (0..=24)
-        .map(|step| {
-            let (sin, cos) = (std::f32::consts::PI * step as f32 / 24.0).sin_cos();
-            let sin = if step % 24 == 0 { 0.0 } else { sin };
-            let lift = if step <= 12 { gap / 2.0 } else { -gap / 2.0 };
-            ([0.5 * sin, radius * cos + lift], [sin * radius, cos * 0.5])
-        })
-        .collect()
-}
-
-fn capsule() -> Vec<Ring> {
-    ball(0.6)
-}
-
-fn tube() -> Vec<Ring> {
-    vec![
-        ([0.0, 0.5], [0.0, 1.0]),
-        ([0.5, 0.5], [0.0, 1.0]),
-        ([0.5, 0.5], [1.0, 0.0]),
-        ([0.5, -0.5], [1.0, 0.0]),
-        ([0.5, -0.5], [0.0, -1.0]),
-        ([0.0, -0.5], [0.0, -1.0]),
-    ]
-}
-
-/// Turn a profile, from the top down, about the upright axis.
-fn lathe(profile: &[Ring]) -> SyntheticMesh {
-    const TURNS: u32 = 48;
-    let (mut vertices, mut indices) = (Vec::new(), Vec::new());
-    for (row, ([radius, height], normal)) in profile.iter().enumerate() {
-        let normal = glam::Vec2::from_array(*normal).normalize();
-        for turn in 0..=TURNS {
-            let (sin, cos) =
-                (std::f32::consts::TAU * (turn % TURNS) as f32 / TURNS as f32).sin_cos();
-            vertices.push(vertex(
-                [radius * cos, *height, radius * sin],
-                [normal.x * cos, normal.y, normal.x * sin],
-                [
-                    turn as f32 / TURNS as f32,
-                    row as f32 / (profile.len() - 1) as f32,
-                ],
-            ));
+    #[test]
+    fn a_glow_outshines_a_white_surface_at_noon_and_at_night() {
+        let glow = Material::glowing(crate::Color::WHITE);
+        for height in [60.0, 5.0, -10.0] {
+            let sky = Sky::clear().sun(height, 0.0);
+            let white = sky.daylight() / std::f32::consts::PI;
+            let shine = record(glow, white_in(sky)).emissive_cutoff[0];
+            assert!(
+                shine > white * 2.0 && shine < white * 3.0,
+                "{height}: {shine} over {white}"
+            );
         }
+        assert_eq!(
+            record(Material::matte(crate::Color::WHITE), 9e4).emissive_cutoff,
+            [0.0; 4]
+        );
     }
-    for row in 1..u32::try_from(profile.len()).expect("a short profile") {
-        let row = row - 1;
-        for turn in 0..TURNS {
-            let a = row * (TURNS + 1) + turn;
-            let b = a + TURNS + 1;
-            for triangle in [[a, a + 1, b], [a + 1, b + 1, b]] {
-                let [p, q, r] =
-                    triangle.map(|i| glam::Vec3::from_array(vertices[i as usize].position));
-                if (q - p).cross(r - p).length_squared() > 1e-12 {
-                    indices.extend(triangle);
-                }
-            }
-        }
-    }
-    SyntheticMesh { vertices, indices }
 }

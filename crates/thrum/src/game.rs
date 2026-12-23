@@ -32,10 +32,12 @@ mod assets;
 pub use assets::__verify_cooked_music;
 mod bindings;
 mod camera;
+mod camera3d;
 mod checked;
 #[cfg(feature = "dev")]
 mod dev;
 mod input;
+mod models;
 #[cfg(feature = "multiplayer")]
 pub(crate) mod multiplayer;
 #[cfg(feature = "multiplayer")]
@@ -389,6 +391,7 @@ impl Game {
                 ));
             }
         }
+        check_dimensions(&scenes)?;
         let prefabs = Catalog::compile(prefabs, library_set)?;
         let initial_values = std::iter::once(value.as_ref()).chain(
             resources
@@ -464,12 +467,17 @@ impl Game {
             checkpoint.register(&mut decoders, &mut columns);
         }
         let global = state.resources.types();
+        let deep = scenes.iter().any(Definition::is_3d);
         let views: Vec<_> = scenes
             .iter()
             .map(|scene| screen::SceneView {
                 shader: scene.shader,
                 camera: scene.camera.unwrap_or_default(),
-                camera3d: scene.camera3d,
+                // Every scene of a 3D game has a view, so one with only an interface shows it
+                // over the sky.
+                camera3d: scene
+                    .camera3d
+                    .or_else(|| deep.then(crate::Camera3d::default)),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
                 music: scene.music,
@@ -483,11 +491,10 @@ impl Game {
                 label: scene.label,
             })
             .collect();
-        let visible = scenes.iter().any(|scene| {
-            scene.camera.is_some() || scene.camera3d.is_some() || !scene.frames.is_empty()
-        });
+        let visible = scenes
+            .iter()
+            .any(|scene| scene.camera.is_some() || scene.is_3d() || !scene.frames.is_empty());
         // A game of 2D scenes keeps the columns, and so the saves and recordings, it had.
-        let deep = scenes.iter().any(|scene| scene.camera3d.is_some());
         let models = deep.then(|| {
             [
                 Column::of::<crate::Transform3d>(),
@@ -874,6 +881,35 @@ impl Game {
         }
         Ok(game)
     }
+}
+
+/// A window is prepared for sprites or for models, so every scene of a game shows one of them.
+fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
+    let mut all = scenes.iter().map(|(_, scene)| scene);
+    let flat = all.clone().find(|scene| scene.camera.is_some());
+    let deep = all.find(|scene| scene.is_3d());
+    let (Some(flat), Some(deep)) = (flat, deep) else {
+        return Ok(());
+    };
+    let what = if deep.camera3d.is_some() {
+        "Camera3d"
+    } else {
+        "sky or ground, which only a 3D scene shows"
+    };
+    let problem = if std::ptr::eq(flat, deep) {
+        format!("the scene has a Camera2d and a {what}")
+    } else {
+        format!(
+            "the scene has a Camera2d and scene {} has a {what}; one game is 2D or 3D throughout",
+            deep.label
+        )
+    };
+    Err(Error::refused(
+        "T0215",
+        flat.label,
+        problem,
+        "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
+    ))
 }
 
 fn register_picture_columns(
@@ -1388,6 +1424,9 @@ impl TestGame {
         }
         #[cfg(feature = "dev")]
         self.sample_dev_actions(poll)?;
+        if poll && let Some(look) = self.screen.value::<crate::Camera3d>().and_then(|c| c.look) {
+            self.screen.look_sample = look.sample(&self.screen.input);
+        }
         *self.inputs.frames = self.sampler.frames(&self.input_roster());
         let screen_command = self
             .screen

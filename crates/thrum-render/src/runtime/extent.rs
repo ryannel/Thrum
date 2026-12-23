@@ -447,7 +447,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         let view = if self.scene_kind() == super::SceneKind::ThreeD {
             Some(
                 self.source
-                    .frame(
+                    .scene_view(
                         self.world.source(),
                         self.presentation_alpha(),
                         extent,

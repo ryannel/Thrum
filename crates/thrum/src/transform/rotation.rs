@@ -120,6 +120,28 @@ impl Rot3 {
         ))
     }
 
+    /// The rotation that turns by the angles in radians about the sideways, upward and front to
+    /// back axes: the turn first, then the tip, then the lean, each about the turned axes.
+    pub(crate) fn turned([tip, turn, lean]: [f32; 3]) -> Self {
+        let angle = |radians: f32| Angle::turns(radians / std::f32::consts::TAU);
+        let yaw = Self::about_y(angle(turn));
+        if tip == 0.0 && lean == 0.0 {
+            return yaw;
+        }
+        let about = |radians: f32, axis: Vec3| {
+            let half = angle(radians * 0.5).direction();
+            Quaternion {
+                vector: axis * half.y,
+                real: half.x,
+            }
+        };
+        Self(Orientation::Tilt(
+            yaw.quaternion()
+                .compose(about(tip, vec3(1, 0, 0)))
+                .compose(about(lean, vec3(0, 0, 1))),
+        ))
+    }
+
     /// The orientation's horizontal heading.
     ///
     /// ```

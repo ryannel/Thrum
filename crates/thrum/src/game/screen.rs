@@ -428,6 +428,19 @@ impl TestGame {
             .bounds(),
         );
         screen.pending_camera_cuts.extend(&screen.pending_pose_cuts);
+        let view = self.views[state.scene];
+        let picture3d = view.camera3d.map(|_| super::camera3d::Picture {
+            state,
+            runtime: &self.runtime,
+            page: &page,
+            maps: self.sampler.maps(),
+            alpha,
+            dt,
+            viewport: effective_viewport,
+            ground: view.ground.map(|_| 0.0),
+            entering,
+            snap: screen.snap_camera || entering || (dt <= 0.0 && !screen.keep_camera),
+        });
         let settled = super::camera::settle_before_frame(
             screen,
             state,
@@ -440,6 +453,8 @@ impl TestGame {
             effective_viewport,
             level_bounds,
         );
+        let settled3d =
+            picture3d.and_then(|picture| super::camera3d::settle_before_frame(screen, picture));
         screen.draw(
             &mut self.frames[frame_scene],
             state,
@@ -468,34 +483,23 @@ impl TestGame {
             effective_viewport,
             level_bounds,
         );
-        {
-            let screen = &mut self.screen;
-            let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
-            let view = crate::frame::shape::ShapeView::from_camera(camera, effective_viewport);
-            let max_particles = self.views[frame_scene].max_particles;
-            let amount = screen.with_value::<crate::frame::particle::Particles, _>(|p| {
-                p.map_or(1.0, |p| p.amount)
-            });
-            let now_f64 = screen.seconds_f64;
-            let looks = screen.looks.get_mut();
-            let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
-            looks.shapes.settle(view, remaining);
-            looks.settle_particles(now_f64, f64::from(dt), max_particles, amount, &self.effects);
+        if let Some(picture) = picture3d {
+            super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
+        let max_particles = self.views[frame_scene].max_particles;
+        settle_drawing(
+            &mut self.screen,
+            dt,
+            effective_viewport,
+            max_particles,
+            &self.effects,
+        );
         report_sprite_limit(&mut self.screen, self.hosted);
-        {
-            let screen = &mut self.screen;
-            let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
-            let surroundings = screen.with_value::<crate::Mix, _>(|mix| {
-                crate::sound::surroundings(camera, &mix.cloned().unwrap_or_default())
-            });
-            let music =
-                screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
-            screen
-                .speaker
-                .get_mut()
-                .finish(state, &page, &music, surroundings);
+        if picture3d.is_some() {
+            report_flat_drawing(&mut self.screen, self.hosted);
         }
+        self.screen.drawn_alpha = Some(alpha);
+        finish_sound(&mut self.screen, state, &page);
         self.gather_lights(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
@@ -1643,6 +1647,61 @@ impl TestGame {
             looks.entity_poses.insert(entity, pose);
         }
     }
+}
+
+/// Settle the shapes and particles a picture's frame functions drew.
+fn settle_drawing(
+    screen: &mut crate::frame::ScreenState,
+    dt: f32,
+    viewport: Option<[f32; 2]>,
+    max_particles: usize,
+    effects: &std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
+) {
+    let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
+    let view = crate::frame::shape::ShapeView::from_camera(camera, viewport);
+    let amount =
+        screen.with_value::<crate::frame::particle::Particles, _>(|p| p.map_or(1.0, |p| p.amount));
+    let now = screen.seconds_f64;
+    let looks = screen.looks.get_mut();
+    let remaining = looks.sprite_limit.saturating_sub(looks.sprites.len());
+    looks.shapes.settle(view, remaining);
+    looks.settle_particles(now, f64::from(dt), max_particles, amount, effects);
+}
+
+/// Give the speaker what this picture's world and frame functions sound like.
+fn finish_sound(
+    screen: &mut crate::frame::ScreenState,
+    state: &crate::runtime::State,
+    page: &thrum_core::sim::PublicationPage,
+) {
+    let camera = screen.value::<crate::Camera2d>().unwrap_or_default();
+    let surroundings = screen.with_value::<crate::Mix, _>(|mix| {
+        crate::sound::surroundings(camera, &mix.cloned().unwrap_or_default())
+    });
+    let music = screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
+    screen
+        .speaker
+        .get_mut()
+        .finish(state, page, &music, surroundings);
+}
+
+/// Say once that a 3D scene shows none of what `Draw2d` drew.
+#[expect(
+    clippy::print_stderr,
+    reason = "publish the game-maker diagnostic in the hosted game"
+)]
+fn report_flat_drawing(screen: &mut crate::frame::ScreenState, hosted: bool) {
+    const SAID: &str = "Draw2d: this is a 3D scene, which shows no 2D drawing. Give an entity a Model, or put it on the screen with Ui.";
+    let looks = screen.looks.get_mut();
+    let drew =
+        !looks.sprites.is_empty() || !looks.bursts.is_empty() || !looks.shapes.settled.is_empty();
+    if !drew || !screen.said_once.insert(SAID) {
+        return;
+    }
+    if hosted {
+        eprintln!("{SAID}");
+    }
+    screen.diagnostics.push(SAID.to_owned());
 }
 
 #[expect(

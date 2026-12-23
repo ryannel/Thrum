@@ -116,6 +116,11 @@ impl Definition {
         !self.tiles.is_empty() || self.level_limit.is_some()
     }
 
+    /// Whether the scene says it shows a 3D world: a `Camera3d`, a sky or a ground.
+    pub(crate) fn is_3d(&self) -> bool {
+        self.camera3d.is_some() || self.sky.is_some() || self.ground.is_some()
+    }
+
     pub(crate) fn level_limit(&self) -> usize {
         self.level_limit.unwrap_or(256)
     }
@@ -264,6 +269,42 @@ impl ShaderAsset {
     }
 }
 
+/// The camera `Scene::camera` takes: a `Camera2d` for a 2D scene or a `Camera3d` for a 3D one.
+///
+/// ```
+/// use thrum::prelude::*;
+/// fn stage(scene: &mut Scene, camera: impl Into<thrum::SceneCamera>) { scene.camera(camera); }
+/// fn table(scene: &mut Scene) { stage(scene, Camera2d::fit_height(14.0)); }
+/// fn valley(scene: &mut Scene) { stage(scene, Camera3d::orbiting_my_character()); }
+/// ```
+#[derive(Clone, Copy)]
+pub enum SceneCamera {
+    /// A camera on the 2D world.
+    ///
+    /// ```
+    /// let _: thrum::SceneCamera = thrum::Camera2d::fit_height(14.0).into();
+    /// ```
+    Flat(crate::Camera2d),
+    /// A camera in the 3D world.
+    ///
+    /// ```
+    /// let _: thrum::SceneCamera = thrum::Camera3d::default().into();
+    /// ```
+    Deep(crate::Camera3d),
+}
+
+impl From<crate::Camera2d> for SceneCamera {
+    fn from(camera: crate::Camera2d) -> Self {
+        Self::Flat(camera)
+    }
+}
+
+impl From<crate::Camera3d> for SceneCamera {
+    fn from(camera: crate::Camera3d) -> Self {
+        Self::Deep(camera)
+    }
+}
+
 #[doc = example!("Describe a scene with its own rules and phase blocks.", "fn play(scene: &mut Scene) { scene.rules(|| {}); }", "let _game = Game::new(\"Example\").scene(play);")]
 pub struct Scene<S: SceneType = ()> {
     definition: Definition,
@@ -339,7 +380,8 @@ impl<S: SceneType> Scene<S> {
     }
 
     /// Choose the camera this scene starts with. A `Camera2d` makes it a 2D scene and a
-    /// `Camera3d` a 3D one.
+    /// `Camera3d` a 3D one, and a game is one or the other in every scene that shows a world. A
+    /// scene with only an interface needs no camera.
     ///
     /// ```
     /// let mut scene = thrum::Scene::<()>::default();
@@ -347,18 +389,15 @@ impl<S: SceneType> Scene<S> {
     /// let mut valley = thrum::Scene::<()>::default();
     /// valley.camera(thrum::Camera3d::following_my_character());
     /// ```
-    pub fn camera(&mut self, camera: impl Into<crate::SceneCamera>) {
-        match camera.into().0 {
-            crate::frame::model::SceneCameraKind::Flat(camera) => {
-                self.definition.camera = Some(camera);
-            }
-            crate::frame::model::SceneCameraKind::Deep(camera) => {
-                self.definition.camera3d = Some(camera);
-            }
+    pub fn camera(&mut self, camera: impl Into<SceneCamera>) {
+        match camera.into() {
+            SceneCamera::Flat(camera) => self.definition.camera = Some(camera),
+            SceneCamera::Deep(camera) => self.definition.camera3d = Some(camera),
         }
     }
 
-    /// Choose the Sun and air this 3D scene starts with.
+    /// Choose the Sun and air this 3D scene starts with. The screen's `Screen<Sky>` changes them
+    /// while it runs.
     ///
     /// ```
     /// let mut scene = thrum::Scene::<()>::default();
