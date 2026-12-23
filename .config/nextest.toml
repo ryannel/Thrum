@@ -260,6 +260,11 @@ filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^cooked_view_gpu::(mate
 threads-required = 4
 
 [[profile.default.overrides]]
+# Its thousand scene sources and four shader classes are checked on four threads.
+filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
+threads-required = 4
+
+[[profile.default.overrides]]
 filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
 threads-required = 4
 
@@ -312,6 +317,10 @@ filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-first.overrides]]
+filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-first.overrides]]
 filter = 'package(thrum-cook) & binary(=it) & test(/^forest_skin::/)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
@@ -349,6 +358,10 @@ run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-rerun.overrides]]
 filter = 'package(thrum-asset-gpu) & binary(=it) & test(/^(skin_binding|skinned_motion)::/)'
+run-extra-args = ["--thrum-merge-weight=4"]
+
+[[profile.merge-rerun.overrides]]
+filter = 'package(thrum-asset-gpu) & kind(lib) & test(=material::clock_tests::the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant)'
 run-extra-args = ["--thrum-merge-weight=4"]
 
 [[profile.merge-rerun.overrides]]

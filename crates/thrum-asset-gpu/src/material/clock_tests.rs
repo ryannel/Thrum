@@ -99,6 +99,9 @@ const SEAM_STRUCTS: &[&str] = &[
     "struct ShadowReceiver",
 ];
 
+/// The uniforms of the composed scene shader that cooked/detail/hook WGSL reads.
+const SEAM_GLOBALS: &[&str] = &["var<uniform> view:", "var<uniform> light:"];
+
 /// Every function in the composed scene shader that cooked/detail/hook WGSL calls.
 const SEAM_FUNCTIONS: &[&str] = &[
     "fn read_material(",
@@ -155,15 +158,32 @@ fn scenes() -> Vec<(bool, &'static str, String)> {
     out
 }
 
-fn extract_block(source: &str, header: &str, end_char: char) -> String {
-    let Some(start) = source.find(header) else {
-        return String::new();
-    };
-    let rest = &source[start..];
-    let Some(end) = rest.find(end_char) else {
-        return String::new();
-    };
-    rest[..=end].trim().to_owned()
+/// Byte offsets of `binding`, which starts with `@`. The one-character search is several times
+/// faster than a substring search over the thousand-odd scene sources.
+fn bindings<'a>(source: &'a str, binding: &'a str) -> impl Iterator<Item = usize> + 'a {
+    assert!(binding.starts_with('@'));
+    source
+        .match_indices('@')
+        .map(|(at, _)| at)
+        .filter(move |at| source[*at..].starts_with(binding))
+}
+
+/// The declaration a line opens, after any attributes on the same line.
+fn declaration(line: &str) -> &str {
+    if line.starts_with('@') {
+        ["fn ", "var<"]
+            .iter()
+            .find_map(|keyword| line.find(keyword))
+            .map_or(line, |at| &line[at..])
+    } else {
+        line
+    }
+}
+
+/// `rest` up to its first `end_char`, or an empty string.
+fn block(rest: &str, end_char: char) -> String {
+    rest.find(end_char)
+        .map_or_else(String::new, |end| rest[..=end].trim().to_owned())
 }
 
 fn extract_hook_enclosing_fn(source: &str, hook_start: usize) -> String {
@@ -215,31 +235,43 @@ fn scene_seam_key(secondary: bool, source: &str) -> SceneSeamKey {
     let traced_vertex = source.contains("fn shadow_tangent_surface(");
     let mut enables = Vec::new();
     let mut group2_bindings = Vec::new();
-    let mut view_decl = String::new();
-    let mut light_decl = String::new();
-    for line in source.lines() {
-        let trimmed = line.trim();
-        if trimmed.starts_with("enable ") {
-            enables.push(trimmed.to_owned());
+    let mut globals = vec![String::new(); SEAM_GLOBALS.len()];
+    let mut structs = vec![String::new(); SEAM_STRUCTS.len()];
+    let mut fn_sigs = vec![String::new(); SEAM_FUNCTIONS.len()];
+    let mut start = 0;
+    // One pass over the lines finds everything the key holds.
+    for raw in source.split_inclusive('\n') {
+        let line = raw.trim();
+        let open = declaration(line);
+        let rest =
+            &source[start + (raw.len() - raw.trim_start().len()) + (line.len() - open.len())..];
+        start += raw.len();
+        if line.starts_with("enable ") {
+            enables.push(line.to_owned());
         }
-        if trimmed.contains("@group(2)") {
-            group2_bindings.push(trimmed.to_owned());
+        if line.starts_with('@') && line.contains("@group(2)") {
+            group2_bindings.push(line.to_owned());
         }
-        if view_decl.is_empty() && trimmed.contains("var<uniform> view:") {
-            view_decl = trimmed.to_owned();
-        }
-        if light_decl.is_empty() && trimmed.contains("var<uniform> light:") {
-            light_decl = trimmed.to_owned();
+        let slot = |headers: &[&str], found: &[String]| {
+            headers
+                .iter()
+                .position(|header| open.starts_with(header))
+                .filter(|index| found[*index].is_empty())
+        };
+        if open.starts_with("var<") {
+            if let Some(index) = slot(SEAM_GLOBALS, &globals) {
+                globals[index] = line.to_owned();
+            }
+        } else if open.starts_with("struct ") {
+            if let Some(index) = slot(SEAM_STRUCTS, &structs) {
+                structs[index] = block(rest, '}');
+            }
+        } else if open.starts_with("fn ")
+            && let Some(index) = slot(SEAM_FUNCTIONS, &fn_sigs)
+        {
+            fn_sigs[index] = block(rest, '{');
         }
     }
-    let structs = SEAM_STRUCTS
-        .iter()
-        .map(|header| extract_block(source, header, '}'))
-        .collect();
-    let fn_sigs = SEAM_FUNCTIONS
-        .iter()
-        .map(|header| extract_block(source, header, '{'))
-        .collect();
     SceneSeamKey {
         secondary,
         traced_vertex,
@@ -247,41 +279,34 @@ fn scene_seam_key(secondary: bool, source: &str) -> SceneSeamKey {
         group2_bindings,
         hook_enclosing_fn: extract_hook_enclosing_fn(source, point.start),
         structs,
-        globals: vec![view_decl, light_decl],
+        globals,
         fn_sigs,
     }
 }
 
 fn assert_no_cooked_collisions(name: &str, source: &str) {
-    // Fast pre-filter: every cooked/detail/hook identifier carries one of these prefixes,
-    // and @group(2) bindings 8..=10 and 12 are checked via the `@group(2) @binding(` check.
-    let maybe_ident = source.contains("cooked_")
-        || source.contains("Cooked")
-        || source.contains("COOKED_GLUE_")
-        || source.contains("plant_")
-        || source.contains("Plant");
-    if maybe_ident {
-        for symbol in COOKED_DECLARATIONS {
-            assert!(
-                !source.contains(symbol),
-                "unhooked composed scene `{name}` already contains `{symbol}`"
-            );
+    // Every cooked, detail and hook identifier holds one of these fragments, so a scene
+    // without them needs only its `@group(2)` bindings compared.
+    let maybe_ident = ["ooked", "COOKED_GLUE_", "lant"]
+        .iter()
+        .any(|fragment| source.contains(fragment));
+    let taken = |symbol: &str| {
+        if symbol.starts_with("@group(2)") {
+            bindings(source, symbol).next().is_some()
+        } else {
+            maybe_ident && source.contains(symbol)
         }
-    } else {
-        for binding in [
-            "@group(2) @binding(6)",
-            "@group(2) @binding(7)",
-            "@group(2) @binding(8)",
-            "@group(2) @binding(9)",
-            "@group(2) @binding(10)",
-            "@group(2) @binding(12)",
-        ] {
-            assert!(
-                !source.contains(binding),
-                "unhooked composed scene `{name}` already contains `{binding}`"
-            );
-        }
+    };
+    for symbol in COOKED_DECLARATIONS {
+        assert!(
+            !taken(symbol),
+            "unhooked composed scene `{name}` already contains `{symbol}`"
+        );
     }
+}
+
+fn clock_bindings(source: &str) -> usize {
+    bindings(source, "@group(2) @binding(12)").count()
 }
 
 struct SeamClass<'a> {
@@ -289,36 +314,54 @@ struct SeamClass<'a> {
     members: usize,
 }
 
+/// Threads the scene and validation work is spread over; `.config/nextest.toml` reserves them.
+const WORKERS: usize = 4;
+
+/// Check one scene source at the seam and return its key.
+///
+/// Every scene is combined once for each path. The detail text only adds to the plain text and
+/// each hook is appended whole, so the class loop's other combinations repeat this count.
+fn check_scene(
+    (secondary, name, scene): &(bool, &'static str, String),
+    hook: &str,
+) -> SceneSeamKey {
+    assert_no_cooked_collisions(name, scene);
+    let composed = cooked_scene(scene, true, *secondary, false);
+    for (path, combined) in [
+        ("rigid", combine(&composed, hook)),
+        ("foliage", combine_foliage(scene, hook)),
+    ] {
+        assert_eq!(
+            clock_bindings(&combined.expect("one hook point").text),
+            1,
+            "{path} scene `{name}` secondary {secondary}"
+        );
+    }
+    scene_seam_key(*secondary, scene)
+}
+
 /// Verify every hook-bearing composed scene source at the seam and group them into
 /// compiler-equivalent representatives for `naga` validation.
 fn seam_representatives<'a>(
     scenes: &'a [(bool, &'static str, String)],
-    hooks: &[(&str, &str)],
+    hook: &str,
 ) -> BTreeMap<SceneSeamKey, SeamClass<'a>> {
+    let keys: Vec<SceneSeamKey> = std::thread::scope(|scope| {
+        let workers: Vec<_> = scenes
+            .chunks(scenes.len().div_ceil(WORKERS).max(1))
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|scene| check_scene(scene, hook))
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers.into_iter().flat_map(joined).collect()
+    });
     let mut classes: BTreeMap<SceneSeamKey, SeamClass<'a>> = BTreeMap::new();
-    for entry in scenes {
-        let (secondary, name, scene) = entry;
-        assert_no_cooked_collisions(name, scene);
-        for detail in [false, true] {
-            let composed = cooked_scene(scene, detail, *secondary, false);
-            for (hook_name, source) in hooks {
-                let combined = combine(&composed, source).expect("one hook point");
-                assert_eq!(
-                    combined.text.matches("@group(2) @binding(12)").count(),
-                    1,
-                    "scene `{name}` secondary {secondary} detail {detail} {hook_name}"
-                );
-            }
-        }
-        for (hook_name, source) in hooks {
-            let combined = combine_foliage(scene, source).expect("one foliage hook point");
-            assert_eq!(
-                combined.text.matches("@group(2) @binding(12)").count(),
-                1,
-                "foliage scene `{name}` secondary {secondary} {hook_name}"
-            );
-        }
-        let key = scene_seam_key(*secondary, scene);
+    for (key, entry) in keys.into_iter().zip(scenes) {
         classes
             .entry(key)
             .and_modify(|class| class.members += 1)
@@ -330,6 +373,50 @@ fn seam_representatives<'a>(
     classes
 }
 
+/// A worker's result, or its own panic.
+fn joined<T>(worker: std::thread::ScopedJoinHandle<'_, T>) -> T {
+    worker
+        .join()
+        .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+
+/// Validate one class's representative with every hook, rigid (plain and detail) and foliage.
+fn validate_class(
+    class_index: usize,
+    key: &SceneSeamKey,
+    class: &SeamClass<'_>,
+    hooks: &[(&str, &str)],
+) -> usize {
+    let (secondary, scene_name, scene) = class.representative;
+    let label = |variant: &str| {
+        format!(
+            "class {class_index} ({scene_name}, {} members, traced {}) secondary {secondary} {variant}",
+            class.members, key.traced_vertex
+        )
+    };
+    let mut validated = 0;
+    let mut check = |label: &str, text: &str| {
+        assert_eq!(clock_bindings(text), 1, "{label}");
+        validate(label, text);
+        validated += 1;
+    };
+    for detail in [false, true] {
+        let composed = cooked_scene(scene, detail, *secondary, false);
+        for (hook_name, source) in hooks {
+            let combined = combine(&composed, source).expect("one hook point");
+            check(
+                &label(&format!("detail {detail} {hook_name}")),
+                &combined.text,
+            );
+        }
+    }
+    for (hook_name, source) in hooks {
+        let combined = combine_foliage(scene, source).expect("one foliage hook point");
+        check(&label(&format!("foliage {hook_name}")), &combined.text);
+    }
+    validated
+}
+
 #[test]
 fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
     let scroll = documented_scroll();
@@ -339,7 +426,7 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
     assert!(scenes.iter().any(|(secondary, _, _)| *secondary));
     assert!(scenes.iter().any(|(secondary, _, _)| !secondary));
 
-    let classes = seam_representatives(&scenes, &hooks);
+    let classes = seam_representatives(&scenes, &scroll);
     let mapped: usize = classes.values().map(|class| class.members).sum();
     assert_eq!(mapped, scenes.len());
     assert!(classes.keys().any(|key| key.secondary));
@@ -347,41 +434,21 @@ fn the_documented_scroll_and_a_legacy_hook_compile_in_every_hooked_variant() {
     assert!(classes.keys().any(|key| key.traced_vertex));
     assert!(classes.keys().any(|key| !key.traced_vertex));
 
-    let mut validated = 0usize;
-    for (class_index, (key, class)) in classes.iter().enumerate() {
-        let (secondary, scene_name, scene) = class.representative;
-        for detail in [false, true] {
-            let composed = cooked_scene(scene, detail, *secondary, false);
-            for (hook_name, source) in hooks {
-                let combined = combine(&composed, source).expect("one hook point");
-                let label = format!(
-                    "class {class_index} ({scene_name}, {} members, traced {}) secondary {secondary} detail {detail} {hook_name}",
-                    class.members, key.traced_vertex
-                );
-                assert_eq!(
-                    combined.text.matches("@group(2) @binding(12)").count(),
-                    1,
-                    "{label}"
-                );
-                validate(&label, &combined.text);
-                validated += 1;
-            }
-        }
-        for (hook_name, source) in hooks {
-            let combined = combine_foliage(scene, source).expect("one foliage hook point");
-            let label = format!(
-                "class {class_index} ({scene_name}, {} members, traced {}) secondary {secondary} foliage {hook_name}",
-                class.members, key.traced_vertex
-            );
-            assert_eq!(
-                combined.text.matches("@group(2) @binding(12)").count(),
-                1,
-                "{label}"
-            );
-            validate(&label, &combined.text);
-            validated += 1;
-        }
-    }
+    let classes: Vec<_> = classes.iter().enumerate().collect();
+    let validated: usize = std::thread::scope(|scope| {
+        let workers: Vec<_> = classes
+            .chunks(classes.len().div_ceil(WORKERS))
+            .map(|chunk| {
+                scope.spawn(move || {
+                    chunk
+                        .iter()
+                        .map(|(index, (key, class))| validate_class(*index, key, class, &hooks))
+                        .sum::<usize>()
+                })
+            })
+            .collect();
+        workers.into_iter().map(joined).sum()
+    });
     assert_eq!(validated, classes.len() * 6);
     eprintln!(
         "{validated} hooked variants validated across {} seam classes covering {} hook-bearing scene sources",
