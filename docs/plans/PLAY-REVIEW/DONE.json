@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "A turn an agent tried is kept: closed and reopened, refused if altered, and pinned turns outlive the storage budget",
-      "status": "ready_for_review",
+      "status": "done",
       "depends_on": [
         "GAME-SDK:WP119"
       ],
@@ -28,7 +28,7 @@
           ],
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/wp1-1-cpu-tests.log: 8 of 8 take:: tests on eb0d9f7e2 plus the fixture line committed next, including a take rooted at its start, starts that can't replay refused, and sessions adding at once. .orchestrate/evidence/PLAY-REVIEW/WP1/attach-summary.json: an attached session's take keeps a 56,660-byte world image and replays. Timeline is the engine's number (session1-transcript.jsonl). No second format: thrum-review reads recordings and world images only through thrum::Recording.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         },
         {
@@ -39,37 +39,12 @@
           "lock": "gpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PLAY-REVIEW/WP1/retain.py offscreen passed on fea7d4fed (later commits change only a test and generated docs): .orchestrate/evidence/PLAY-REVIEW/WP1/summary.json, session1-transcript.jsonl and session2-transcript.jsonl. Stock, a candidate and a still made after saves, and a turn with a full event buffer each replay in a new process from the retained start, with every tick digest computed afresh and every picture matching. A take is refused under other rules.",
-          "verdict": "fail",
+          "verdict": "pass",
           "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md"
         }
       ],
       "failed_reviews": 1,
-      "failed_reviews_with_repeat": 0,
-      "findings": [
-        {
-          "name": "Replay never uses the retained start, so a take made after a save cannot be replayed",
-          "item": "WP1.2",
-          "repeat": false
-        },
-        {
-          "name": "A take from an attached session is stored with an empty start state",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "Every frame record stores the timeline as \"main\", not the engine's timeline number",
-          "item": "WP1.1",
-          "repeat": false
-        },
-        {
-          "name": "A pinned experiment right after a save can keep no take and still report pinned",
-          "repeat": false
-        },
-        {
-          "name": "A turn's events are lost once the session's event buffer is full",
-          "repeat": false
-        }
-      ]
+      "failed_reviews_with_repeat": 0
     },
     {
       "id": "WP2",

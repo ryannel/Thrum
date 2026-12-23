@@ -27,7 +27,7 @@
         {
           "verdict": "fail",
           "commit": "8255f09ef8116b73cd3abff667eab08f113c6cc7",
-          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review-1.md",
           "items": {
             "WP1.1": "fail",
             "WP1.2": "fail"
@@ -74,6 +74,32 @@
             "turns": 1
           },
           "at": "2026-12-22T18:30:48Z"
+        },
+        {
+          "verdict": "pass",
+          "commit": "873517ace7b8848276a9a25390b187eed561955d",
+          "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md",
+          "items": {
+            "WP1.1": "pass",
+            "WP1.2": "pass"
+          },
+          "summary": "WP1 passes. A take now replays from the world its turn started in, so the turns that failed last time all replay from a new process with every digest and picture matching: after a save, from an attached session, and with the event buffer full. All five earlier Must Fix findings are resolved, and the tool says so when it can't keep a take. No Must Fix is left. Six Suggestions follow, and the first two matter to WP2 and WP3.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 243556,
+            "cached": 7396104,
+            "output": 32780,
+            "cost_usd": 4.082965,
+            "turns": 1
+          },
+          "at": "2026-12-23T01:16:37Z"
         }
       ],
       "authorised": {
@@ -107,6 +133,13 @@
           "cost_usd": 15.666761,
           "turns": 4
         }
+      },
+      "done": {
+        "by": "review",
+        "commit": "873517ace7b8848276a9a25390b187eed561955d",
+        "review": ".orchestrate/evidence/PLAY-REVIEW/WP1-review.md",
+        "checked": "d22bcdb81eccacf4bd0e85cff9fbcd8705d59a90",
+        "at": "2026-12-23T01:16:37Z"
       }
     },
     "WP2": {
