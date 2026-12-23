@@ -5612,9 +5612,12 @@ A successful reply lists `reloaded`, `world`, `tick`, `digest`, `compiled_units`
 `world` before using an entity ID from the previous request.
 
 On the Mac, `compiled_by` is `rustc` when a save changed only the game's own Rust and went straight to
-the compiler, or `cargo` when something else changed too. `handoff.loaded_by.way` is `memory` for a
-library the game placed in memory itself, or `dlopen` with the `reason` it needed the system's loader.
-Both ways run the same game. `start` also reports `step_ms`. Its parts can overlap.
+the compiler, or `cargo` when something else changed too. When the rules changed, `rules_checked_by` is
+`clippy` or `cargo` in the same way. `handoff.loaded_by.way` is `memory` for a library the game placed in
+memory itself, or `dlopen` with the `reason` it needed the system's loader. Both ways run the same game,
+but macOS scans a library before `dlopen` returns, which takes seconds beside other builds. A
+`thread_local!` anywhere in the game causes that on every save, so leave it out of a game you are editing.
+`start` also reports `step_ms`. Its parts can overlap.
 
 | World | What to expect |
 |---|---|

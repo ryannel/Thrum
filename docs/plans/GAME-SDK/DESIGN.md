@@ -178,10 +178,11 @@ constructors once. A library it cannot place, such as one with thread-local vari
 reply's `loaded_by` says which way was used.
 
 **A save of the game's own Rust does not start Cargo** (`direct.rs`). A wrapper records the exact compiler command that
-Cargo gives the game library and the isolated rules, and the tool runs it again. The entry function compiles from the
-library's metadata while its code is still being generated, and the system linker leaves every symbol for the host to
-find. A changed manifest, lockfile, configuration, toolchain, asset catalog or path dependency takes the Cargo path, as
-does a game with a build script.
+Cargo gives the game library and the isolated rules, and the tool runs it again. The rules' commands stay beside them on
+disk, so the first save after a game is reopened has them, as does the save after a refused one. The entry function
+compiles from the library's metadata while its code is still being generated, and the system linker leaves every symbol
+for the host to find. A changed manifest, lockfile, configuration, toolchain, asset catalog or path dependency takes the
+Cargo path, as does a game with a build script.
 
 **Games share one engine build** (`engine.rs`). The first game on an SDK revision, or on a checkout for a path
 dependency, copies the units it compiled that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the
