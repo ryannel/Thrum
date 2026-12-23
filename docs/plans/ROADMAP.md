@@ -76,9 +76,21 @@ Known by: through `thrum mcp` alone, an agent names the pass that holds the most
 
 ### 6. Give back frame time that buys nothing
 
-*Ambition 4.* Take only changes a paired measurement shows are faster with the same picture.
+*Ambition 4. Measured on 23 December 2026 with paired runs at 1280 by 720 on an M3 Max. A walk by the river costs 50 to
+60 ms of GPU time, looking up at its sky about 135 ms, and the forest walk about 29 ms.*
 
-Known by: `scripts/paired_timing.py` for each change, and the river, the forest walk and the starter before and after.
+| Change | What it gives back |
+|---|---|
+| The threads a picture waits for rank above compilers while the window is on show | A window that fell to 5 frames a second beside a build keeps its rate |
+| Opaque Metal surfaces stop writing a sample mask, which switches off hidden-surface removal | 3.8 ms on the river |
+| The shore film is drawn only where there can be a shore | Up to 5 ms on the river |
+| The cloud trace keeps its refresh stride when there is ground mist | About 70 ms when the river looks up |
+| Plant shadows use cheaper distant shapes and solid trunks, and skip surfaces facing away | 5 ms or more in the forest |
+| Cloud shapes are kept between frames instead of rebuilt | About half the river's processor time |
+| Browser builds use WebAssembly SIMD | To be measured |
+
+Known by: `scripts/paired_timing.py` for each change with the same picture before and after, read by walk segment, because a
+whole-walk median hid the largest cost here.
 
 ### 7. Let agents play a game thousands of times
 
