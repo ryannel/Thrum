@@ -4790,6 +4790,7 @@ thrum-cli	book::tests::the_book_splits_into_sections_items_and_codes	cpu	workspa
 thrum-cli	describe::tests::every_variable_the_tool_reads_is_described	cpu	workspace	tools/thrum-cli/src/describe.rs
 thrum-cli	describe::tests::the_index_names_everything_and_each_section_opens	cpu	workspace	tools/thrum-cli/src/describe.rs
 thrum-cli	describe::tests::what_a_game_cannot_reach_says_so	cpu	workspace	tools/thrum-cli/src/describe.rs
+thrum-cli	mcp::arguments::tests::a_null_is_an_argument_left_out_at_any_depth	cpu	workspace	tools/thrum-cli/src/mcp/arguments.rs
 thrum-cli	mcp::arguments::tests::a_wrong_argument_is_refused_by_name_with_what_is_allowed	cpu	workspace	tools/thrum-cli/src/mcp/arguments.rs
 thrum-cli	refusal::tests::every_refusal_has_one_shape	cpu	workspace	tools/thrum-cli/src/refusal.rs
 thrum-cli	refusal::tests::the_book_lists_every_code_and_ending_with_its_meaning	cpu	workspace	tools/thrum-cli/src/refusal.rs
