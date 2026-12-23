@@ -28,6 +28,14 @@ esac
 # Use rustup explicitly: some machines put a standalone Cargo ahead of its shims.
 thrum_rustc="$(rustup which --toolchain stable rustc)"
 export PATH="$(dirname -- "$thrum_rustc"):$PATH"
+# Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second
+# time. Builds are incremental here (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48), and
+# only here, because `dev-start` above bounds the space that takes.
+if [[ "${1:-}" == cargo ]]; then
+  shift
+  unset CARGO_INCREMENTAL
+  exec cargo --config build.incremental=true "$@"
+fi
 # Keep machine-wide Cargo wrappers opt-in for this reproducible launcher.
 # An explicitly supplied RUSTC_WRAPPER still takes precedence.
 export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
