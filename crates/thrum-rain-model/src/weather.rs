@@ -346,6 +346,15 @@ impl DropHistory {
         Some(self.before(end.max(first.next_up()))?.field.drift)
     }
 
+    pub(crate) fn fall_at(&self, release: f64) -> Option<f64> {
+        let page = if release >= self.end()? {
+            self.latest()?
+        } else {
+            &self.knot(release)?.field
+        };
+        Some(-page.cells()[0].velocity[1])
+    }
+
     /// Time of the previous bend.
     pub(crate) fn previous_change(&self, end: f64) -> Option<f64> {
         let knot = self.before(end)?;

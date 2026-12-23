@@ -1,14 +1,17 @@
 //! A rigid receiver keeps its stores, sampling patches and shelter grid in
 //! body coordinates. Motion changes the incident flux, never their addresses.
 use crate::{
-    DropHistory, GroundClass, Precipitation, RainError, RainField, RainInterval, RainRegion,
-    ShelterGrid, ShelterHit, Store, StreamCursor,
+    DropHistory, GroundClass, Precipitation, RainError, RainField, RainInterval, ShelterGrid,
+    ShelterHit, Store, StreamCursor,
     ground::step_store,
     interval::{FNV_OFFSET, fnv_update},
     relief_share,
 };
 use glam::{DQuat, DVec3};
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
+
+mod contacts;
+pub use contacts::MovingContact;
 
 /// World pose and twist of a rigid receiver at a committed tick.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,7 +119,7 @@ pub struct MovingReceiver {
     received: Vec<f64>,
     pending: Vec<(Store, f64)>,
     hits: Vec<ShelterHit>,
-    motion: Option<ReceiverMotion>,
+    poses: VecDeque<ReceiverMotion>,
     velocity: [f64; 3],
     history: DropHistory,
     cursor: StreamCursor,
@@ -157,6 +160,7 @@ impl MovingReceiver {
                 return Err(RainError::Ground("invalid moving patch"));
             }
         }
+        let history = DropHistory::new(dt)?;
         Ok(Self {
             prepared: Arc::new(Prepared {
                 grid,
@@ -167,9 +171,9 @@ impl MovingReceiver {
             received: vec![0.; count],
             pending: Vec::with_capacity(count),
             hits: Vec::with_capacity(2),
-            motion: None,
+            poses: VecDeque::with_capacity(history.capacity() + 1),
             velocity: [0.; 3],
-            history: DropHistory::new(dt)?,
+            history,
             cursor: StreamCursor::default(),
             products: [0; 2],
             receipt: MovingReceipt::default(),
@@ -202,7 +206,7 @@ impl MovingReceiver {
     }
     /// Current exposure of a world water point under the moving silhouette.
     pub fn water_exposure(&self, point: [f64; 3]) -> f64 {
-        let Some(pose) = self.motion else {
+        let Some(&pose) = self.poses.back() else {
             return 1.;
         };
         let local = pose.to_local(point);
@@ -251,12 +255,7 @@ impl MovingReceiver {
                 "moving receiver predecessor or products changed",
             ));
         }
-        let (origin, step, size) = self.grid().lattice();
-        let region = RainRegion {
-            origin,
-            spacing: step * (size[0].max(size[1]) as f64),
-            size: [1, 1],
-        };
+        let region = self.region();
         let local = motion.relative_velocity([0.; 3], velocity);
         let field = RainField::from_cells(
             region,
@@ -290,7 +289,13 @@ impl MovingReceiver {
             stream_digest: fnv_update(previous, &digest.to_le_bytes()),
         };
         self.products = interval.product_revisions;
-        self.motion = Some(motion);
+        // Keep both boundaries of even the oldest retained interval.
+        if self.poses.is_empty() {
+            self.poses.push_back(motion);
+        } else if self.poses.len() > self.history.capacity() {
+            self.poses.pop_front();
+        }
+        self.poses.push_back(motion);
         self.velocity = velocity;
         self.receipt = receipt;
         Ok(receipt)

@@ -33,7 +33,7 @@ pub use ground::{
 pub use impact::{DropPhases, DropScratch, DropSurface, FallingDrop, Impact, Receiver};
 pub use interval::{ApplyOutcome, RainExchange, RainInterval, RainReceipt, StreamCursor};
 pub use look::{FILM_REFLECTANCE, Material, porosity, wet_albedo, wet_look};
-pub use moving::{MovingPatch, MovingReceipt, MovingReceiver, ReceiverMotion};
+pub use moving::{MovingContact, MovingPatch, MovingReceipt, MovingReceiver, ReceiverMotion};
 pub use rings::{Raindrop, Ring, RingProfile, Water, Wavenumbers, drops_over, marshall_palmer};
 pub use schedule::{
     ImpactSchedule, RainImpacts, RainReceivers, RainWindow, ReceiverField, ScheduledImpact,

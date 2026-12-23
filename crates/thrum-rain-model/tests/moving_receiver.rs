@@ -3,7 +3,8 @@
 use glam::{DQuat, DVec3};
 use std::sync::Arc;
 use thrum_rain_model::{
-    GroundClass, MovingPatch, MovingReceiver, Profile, RainInterval, ReceiverMotion, Shelter,
+    DropHistory, DropScratch, DropSurface, FallingDrop, GroundClass, MovingPatch, MovingReceiver,
+    Precipitation, Profile, RainField, RainInterval, RainRegion, Receiver, ReceiverMotion, Shelter,
     ShelterGrid,
 };
 
@@ -188,4 +189,186 @@ fn the_deck_exports_runoff_once_and_rejects_bad_predecessors_atomically() {
     assert!(deck.apply(interval(601), run(), WIND).is_err());
     assert_eq!(cursor, deck.cursor());
     assert_eq!(before, deck.stores());
+}
+
+// From 0.3 to 0.5 seconds the boat turns under the shutter. A locked
+// world position on the deck or a locked body position on the lake
+// would both pass a straight, stationary take.
+fn moving(t: f64) -> ReceiverMotion {
+    ReceiverMotion {
+        position: [8. * t, 1., 0.],
+        velocity: [8., 0., 0.],
+        rotation: DQuat::from_rotation_y(1.6 * t).to_array(),
+        angular: [0., 1.6, 0.],
+    }
+}
+
+fn falling(start: [f64; 3], at: f64) -> FallingDrop {
+    FallingDrop {
+        start,
+        time: at,
+        fall: 7.,
+        class: 0,
+        birth: 0.,
+        shelter: 0.5,
+    }
+}
+
+fn close(a: [f64; 3], b: [f64; 3]) {
+    assert!(
+        DVec3::from_array(a).distance(DVec3::from_array(b)) < 1e-8,
+        "{a:?} vs {b:?}"
+    );
+}
+
+#[test]
+fn the_two_shutter_endpoints_and_the_live_splash_follow_different_poses() {
+    let mut deck = boat();
+    for tick in 0..48 {
+        deck.apply(
+            interval(tick),
+            moving((tick + 1) as f64 * DT),
+            [8., -7., 0.],
+        )
+        .unwrap();
+    }
+    let drop = falling([1.5, 1.4, 0.], 0.3);
+    let impact = drop
+        .trace(
+            deck.history(),
+            deck.grid(),
+            &mut DropScratch::default(),
+            |_, _| {
+                Some(DropSurface {
+                    height: -1.,
+                    normal: [0., 1., 0.],
+                    receiver: Receiver::Ground,
+                })
+            },
+        )
+        .unwrap();
+    assert_eq!(impact.receiver, Receiver::Shelter(0));
+    close(impact.point, [1.5, 0., 0.]);
+    let airborne = deck.contact(impact, 0.42, 0.05).unwrap();
+    let [head, tail] = airborne.phases.streak.unwrap();
+    close(head, moving(0.42).to_world([1.5, 0.56, 0.]));
+    close(tail, moving(0.37).to_world([1.5, 0.91, 0.]));
+    assert_eq!(airborne.phases.splash, None);
+    for now in [0.50, 0.54, 0.61] {
+        let live = deck.contact(impact, now, DT).unwrap();
+        assert!(live.phases.ring.is_none());
+        assert!((live.phases.splash.unwrap() - (now - 0.50)).abs() < 1e-10);
+        close(live.point, moving(now).to_world(impact.point));
+        close(live.normal, [0., 1., 0.]);
+    }
+    assert!(deck.contact(impact, 0.63, DT).is_none());
+}
+
+#[test]
+fn lake_interception_uses_the_pose_at_crossing_even_after_the_launch_has_moved() {
+    let mut deck = boat();
+    let mut world = DropHistory::new(DT).unwrap();
+    let domain = RainRegion {
+        origin: [-20., -20.],
+        spacing: 40.,
+        size: [1, 1],
+    };
+    for tick in 0..78 {
+        let v = [0., -7., 0.];
+        deck.apply(interval(tick), moving((tick + 1) as f64 * DT), v)
+            .unwrap();
+        world
+            .commit(
+                RainField::from_cells(
+                    domain,
+                    tick,
+                    vec![Precipitation {
+                        velocity: v,
+                        flux: 0.03,
+                    }],
+                )
+                .unwrap(),
+            )
+            .unwrap();
+    }
+    let mut scratch = DropScratch::default();
+    let empty = ShelterGrid::prepare([-1., -1.], [2, 2], &[], &Profile::default()).unwrap();
+    let lake = |x, z| {
+        falling([x, 3.8, z], 0.1)
+            .trace(&world, &empty, &mut DropScratch::default(), |_, _| {
+                Some(DropSurface {
+                    height: 0.,
+                    normal: [0., 1., 0.],
+                    receiver: Receiver::Water(3.),
+                })
+            })
+            .unwrap()
+    };
+    let [x, _, z] = moving(0.5).to_world([1.7, 0., 0.]);
+    let hidden = lake(x, z);
+    assert_eq!(
+        deck.water_exposure(hidden.point),
+        1.,
+        "already clear of the old contact"
+    );
+    assert!(deck.intercepts(hidden, &world, &mut scratch));
+    let clear = lake(10.4, 0.);
+    assert_eq!(deck.water_exposure(clear.point), 0., "now under the launch");
+    assert!(!deck.intercepts(clear, &world, &mut scratch));
+    close(clear.point, [10.4, 0., 0.]);
+    for now in [0.70, 0.90, 1.30] {
+        assert_eq!(clear.phases(&world, now, DT).ring, Some(now - clear.time));
+    }
+}
+
+#[test]
+fn heave_cannot_move_a_drop_that_landed_before_the_next_tick() {
+    use thrum_rain_model::{ImpactSchedule, RainImpacts, RainWindow, RingProfile};
+    use thrum_water_model::{RainBands, RainBandsProfile, RateHistory};
+    let mut deck = boat();
+    let mut rates = RateHistory::dry(DT, -1, 62);
+    for tick in 0..165 {
+        deck.apply(interval(tick), run(), WIND).unwrap();
+        rates.commit(interval(tick).flux);
+    }
+    let bands = RainBands::new(
+        RainBandsProfile::default(),
+        Arc::new(RingProfile::default().table()),
+        rates,
+        Arc::new(deck.grid().canopy().clone()),
+    )
+    .unwrap();
+    let view = RainWindow {
+        centre: [0., 0.],
+        top: 2.4,
+        bottom: -0.1,
+    };
+    let now = 165. * DT;
+    let mut schedule = ImpactSchedule::default();
+    let mut landed = |body: &MovingReceiver| {
+        schedule
+            .evaluate(body, &bands, RainImpacts::High, view, now, DT)
+            .iter()
+            .filter(|e| {
+                e.phases.splash.is_some() && matches!(e.impact.receiver, Receiver::Shelter(_))
+            })
+            .copied()
+            .collect::<Vec<_>>()
+    };
+    let before = landed(&deck);
+    assert!(before.len() > 4);
+    let mut wave = run();
+    wave.position[1] += DT;
+    wave.velocity[1] = 1.;
+    deck.apply(interval(165), wave, WIND).unwrap();
+    let after = landed(&deck);
+    let stable = before.iter().filter(|e| after.contains(e)).count();
+    assert_eq!(
+        stable,
+        before.len(),
+        "an already landed splash was re-timed"
+    );
+    assert_eq!(before.len(), after.len());
+    assert_eq!(deck.pose_at(0.), None);
+    close(deck.pose_at(now).unwrap().position, run().position);
 }

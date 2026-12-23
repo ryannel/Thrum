@@ -78,7 +78,12 @@ impl FallingDrop {
         self.point_from(history, history.drift(self.time)?, time)
     }
 
-    fn point_from(self, history: &DropHistory, a: [f64; 2], time: f64) -> Option<[f64; 3]> {
+    pub(crate) fn point_from(
+        self,
+        history: &DropHistory,
+        a: [f64; 2],
+        time: f64,
+    ) -> Option<[f64; 3]> {
         let b = history.drift(time)?;
         Some([
             self.start[0] + (b[0] - a[0]),
@@ -209,7 +214,7 @@ impl FallingDrop {
 /// Reusable scratch space, never a particle history.
 #[derive(Default)]
 pub struct DropScratch {
-    segment: Vec<ShelterHit>,
+    pub(crate) segment: Vec<ShelterHit>,
     path: Vec<(f64, ShelterHit)>,
 }
 

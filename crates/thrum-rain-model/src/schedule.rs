@@ -197,6 +197,7 @@ struct View<'a> {
     peak: f64,
     slots: u32,
     speeds: &'a [f64],
+    mean_speed: f64,
 }
 
 impl ImpactSchedule {
@@ -219,7 +220,7 @@ impl ImpactSchedule {
         self.visible.clear();
         let field = tiles.field();
         let history = field.history;
-        let (Some(first), Some(last)) = (history.start(), history.latest()) else {
+        let Some(first) = history.start() else {
             return &self.visible;
         };
         if quality == RainImpacts::Off
@@ -233,11 +234,12 @@ impl ImpactSchedule {
         {
             return &self.visible;
         }
-        let fall = -last.cells()[0].velocity[1];
-        // Retain the terminal speed differences among physical drop
-        // classes, normalised to the provider's committed mean fall speed.
+        // The slowest retained page bounds the release search. Only the
+        // page at release sets a class's fall speed. In particular, a
+        // heaving deck must not move any splash already on the planks.
         self.speeds.clear();
         let mut mean = 0.0;
+        let mut minimum = f64::INFINITY;
         for class in &bands.table().classes {
             let v = crate::Raindrop {
                 diameter: class.diameter,
@@ -247,13 +249,14 @@ impl ImpactSchedule {
                 return &self.visible;
             }
             self.speeds.push(v);
+            minimum = minimum.min(v);
             mean += class.share * v;
         }
-        let mut slowest = f64::INFINITY;
-        for v in &mut self.speeds {
-            *v *= fall / mean;
-            slowest = slowest.min(*v);
-        }
+        let fall = history
+            .pages()
+            .map(|p| -p.cells()[0].velocity[1])
+            .fold(f64::INFINITY, f64::min);
+        let slowest = minimum * (fall / mean);
         let flight = (window.top - window.bottom) / slowest;
         let peak = history
             .pages()
@@ -282,6 +285,7 @@ impl ImpactSchedule {
             now,
             shutter,
             speeds: &self.speeds,
+            mean_speed: mean,
             slots,
             peak,
         };
@@ -383,7 +387,7 @@ impl View<'_> {
                 pick < 0.0
             })
             .unwrap_or(table.classes.len() - 1);
-        let fall = self.speeds[class];
+        let fall = self.speeds[class] * (history.fall_at(time)? / self.mean_speed);
         if time + (self.window.top - self.window.bottom) / fall < self.now - LIFE {
             return None;
         }
