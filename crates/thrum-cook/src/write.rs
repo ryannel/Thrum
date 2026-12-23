@@ -32,13 +32,20 @@ impl ContainerWriter {
         self
     }
 
-    /// The sections of a model's own materials, or nothing for a model that names none.
-    pub(crate) fn materials(self, table: Option<&ModelMaterials>) -> Self {
+    /// The sections of a model's own materials, or nothing for a model that names none. `uvs` are
+    /// their maps' texture coordinates, or empty when those are the vertices' own.
+    pub(crate) fn materials(self, table: Option<&ModelMaterials>, uvs: &[[f32; 2]]) -> Self {
         let Some(table) = table else { return self };
         let table = table.sections();
-        self.section(material_tag::SUBMESH_MATERIALS, &table.submeshes)
+        let writer = self
+            .section(material_tag::SUBMESH_MATERIALS, &table.submeshes)
             .section(material_tag::MATERIALS, &table.materials)
-            .section(material_tag::NAMES, &table.names)
+            .section(material_tag::NAMES, &table.names);
+        if uvs.is_empty() {
+            writer
+        } else {
+            writer.section(material_tag::UV, uvs)
+        }
     }
 
     pub(crate) fn finish(self) -> Vec<u8> {

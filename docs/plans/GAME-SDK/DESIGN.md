@@ -304,12 +304,13 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 ## 3D scenes
 
 - **A 3D scene is the same game.** Rules, input, saves, replay and the interface do not know the difference. One scene
-  that names a `Camera3d` (`frame/camera3d.rs`) makes the whole game 3D: `is_3d` in `hosted/picture.rs` picks the
-  engine's 3D frame host instead of the sprite one when the game is prepared, and never again. A reload that would
+  that names a `Camera3d` (`frame/camera3d.rs`) makes the whole game 3D: `is_3d` in `game.rs` picks the engine's
+  3D frame host instead of the sprite one when the game is prepared, and never again. A reload that would
   change it is refused (`T0216`).
 - **The seam is the publication page.** Rules write `Transform3d`, and a rule may change a `Model`: a cuboid, sphere,
   capsule, cylinder or cone with a plain material. Both columns are published at commit, the transform with its previous
-  value. `game/play/hosted/solids.rs` is the only code that turns them into renderer rows, and the renderer never reads
+  value. `register_picture_columns` names them for both worlds a game can run: its own, and the one a match hands a
+  guest. `game/play/hosted/solids.rs` is the only code that turns them into renderer rows, and the renderer never reads
   the world.
 - **A row has a stable slot.** Row 0 is the ground. Each world slot owns one row in the pool of each mesh and one row of
   the material table, so an entity can change shape or colour at any tick with nothing prepared again. The renderer
@@ -328,8 +329,8 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
   from the recipe.
 
 Limits: a level's models and terrain are solid and are not drawn; a sound in a 3D scene has no place; every entity is
-visited for every page; and models from files are not drawn. [GAME-SDK-3D](../GAME-SDK-3D/DESIGN.md) covers what 3D
-games need next.
+visited for every page; and models from files are not drawn. [The roadmap](../ROADMAP.md#1-make-a-3d-game-with-the-public-sdk)
+says what 3D games need next.
 
 ## The tool
 

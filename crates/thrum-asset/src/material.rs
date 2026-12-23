@@ -8,7 +8,8 @@
 use crate::AssetError;
 use crate::container::Container;
 use crate::layout::{
-    MATERIAL_BLEND, MATERIAL_DOUBLE_SIDED, MATERIAL_MASK, MaterialLayout, material_tag,
+    MATERIAL_BLEND, MATERIAL_CLAMP, MATERIAL_DOUBLE_SIDED, MATERIAL_HARD_TEXELS, MATERIAL_MASK,
+    MATERIAL_MIRROR, MaterialLayout, material_tag,
 };
 
 /// How a material's alpha decides which parts of a surface exist.
@@ -39,6 +40,62 @@ impl AlphaMode {
     }
 }
 
+/// What a map shows beyond its own edge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Wrap {
+    /// The map again.
+    #[default]
+    Repeat,
+    /// The map again, every other time back to front.
+    Mirror,
+    /// Its last row or column of texels, stretched.
+    Clamp,
+}
+
+/// How every map of one material is sampled. Maps drawn smaller than their size are always
+/// smoothed, whatever the author's sampler says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sampling {
+    /// Wrapping across U, then V.
+    pub wrap: [Wrap; 2],
+    /// Magnified texels keep hard edges, as pixel art wants, rather than blending.
+    pub hard_texels: bool,
+}
+
+impl Sampling {
+    fn flags(self) -> u32 {
+        let mut flags = if self.hard_texels {
+            MATERIAL_HARD_TEXELS
+        } else {
+            0
+        };
+        for (axis, wrap) in self.wrap.into_iter().enumerate() {
+            flags |= match wrap {
+                Wrap::Repeat => 0,
+                Wrap::Mirror => MATERIAL_MIRROR[axis],
+                Wrap::Clamp => MATERIAL_CLAMP[axis],
+            };
+        }
+        flags
+    }
+
+    fn from_flags(flags: u32) -> Result<Self, AssetError> {
+        let wrap = |axis: usize| match (
+            flags & MATERIAL_MIRROR[axis] != 0,
+            flags & MATERIAL_CLAMP[axis] != 0,
+        ) {
+            (false, false) => Ok(Wrap::Repeat),
+            (true, false) => Ok(Wrap::Mirror),
+            (false, true) => Ok(Wrap::Clamp),
+            (true, true) => Err(AssetError::Malformed("material wrapping")),
+        };
+        Ok(Self {
+            wrap: [wrap(0)?, wrap(1)?],
+            hard_texels: flags & MATERIAL_HARD_TEXELS != 0,
+        })
+    }
+}
+
 /// One metallic-roughness material as its author wrote it.
 ///
 /// Each map is `None` or a name to append to the model's own manifest name. Maps multiply their
@@ -63,6 +120,8 @@ pub struct ModelMaterial {
     pub alpha: AlphaMode,
     /// Whether the back of each triangle is visible, lit with its normal turned round.
     pub double_sided: bool,
+    /// How its maps are sampled.
+    pub sampling: Sampling,
     /// Base colour and alpha.
     pub colour_map: Option<String>,
     /// Tangent-space normal, +X along +U and +Y towards smaller V; alpha falls from one by the tilt that
@@ -87,6 +146,7 @@ impl Default for ModelMaterial {
             emissive: [0.0; 3],
             alpha: AlphaMode::Opaque,
             double_sided: false,
+            sampling: Sampling::default(),
             colour_map: None,
             normal_map: None,
             surface_map: None,
@@ -212,7 +272,7 @@ impl ModelMaterials {
                     AlphaMode::Opaque => 0,
                     AlphaMode::Mask { .. } => MATERIAL_MASK,
                     AlphaMode::Blend => MATERIAL_BLEND,
-                },
+                } | material.sampling.flags(),
                 reserved: 0,
             })
             .collect();
@@ -274,6 +334,7 @@ fn from_record(record: &MaterialLayout, names: &[u8]) -> Result<ModelMaterial, A
             _ => return Err(AssetError::Malformed("material alpha mode")),
         },
         double_sided: record.flags & MATERIAL_DOUBLE_SIDED != 0,
+        sampling: Sampling::from_flags(record.flags)?,
         colour_map: map()?,
         normal_map: map()?,
         surface_map: map()?,

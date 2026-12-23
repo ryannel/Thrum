@@ -194,7 +194,6 @@ const DECLARED_INPUTS: &[(&str, Inputs)] = &[
                 "docs/SOUND.md",
                 "docs/SPRITE-SHEETS.md",
                 "docs/SPRITE-SCENES.md",
-                "docs/SIM3D.md",
                 "docs/SESSION.md",
                 "docs/SIM2D-RULES.md",
                 "docs/TRANSPORT.md",

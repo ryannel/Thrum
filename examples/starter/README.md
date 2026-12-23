@@ -216,7 +216,8 @@ axis, or a non-finite angle, say one computed from a bad input) are refused by n
 hand is refused the same way, naming the placement, the cause and the fix, for example `mesh placement 2 ("meshes/rock") scales its axes unevenly (X 1, Y 3, Z 1); ...`. To stretch a mesh,
 reshape it in its source file. The scale must lie within 0.0001–10000 and the origin within 1,000 km of the world
 origin on each axis. That is the kit's conservative supported range, not where `f32` overflows; a transform without a
-finite inverse is refused as well.
+finite inverse is refused as well. A model's own normal maps want it nearer: seen close up they are clean 20 km from
+the world origin and streaked at 100 km, so move the world to the player before that.
 
 The starter's rock spans X −1.54 to 1.36 m, Y −0.83 to 1.00 m and Z −1.06 to 0.94 m around its origin, so it is
 widest along X. `on_ground` rests it whichever way you turn it.
@@ -228,16 +229,20 @@ cooker reads:
 - triangle primitives, from every node, with each node's transform applied (other primitive modes are skipped);
 - `POSITION`, which is required, in metres with +Y up;
 - `NORMAL`, which is optional: without it, smooth normals are computed;
-- `TEXCOORD_0`, or the other set a material's textures use, which is optional;
+- `TEXCOORD_0`, which is optional and lays on every texture you name with `MeshPlacement::new`;
+- the one other set, if any, that a material's own textures use;
 - indices, which are optional, in any glTF index type;
 - each primitive's metallic-roughness material: base colour, metalness, roughness, normal map and scale, occlusion and
-  strength, emission, opaque or cut-out alpha and double-sidedness, with PNG or JPEG images. An emission of 1 shows as
-  white at any exposure.
+  strength, emission, opaque or cut-out alpha and double-sidedness, with PNG or JPEG images that repeat, mirror or clamp
+  and keep hard texels up close when their sampler asks. An emission of 1 shows as white at any exposure. A texture
+  drawn smaller than its size is always smoothed, whatever its sampler says.
 
 The cook prints a note for each thing a material asks for that Thrum does not draw, such as blended alpha, and for an
-image it cannot find. Triangles wind counter-clockwise seen from outside, as glTF specifies; back faces are drawn only
-where the material is double-sided. Skins and animations are ignored. The starter's wall, paving, earth, lamp and pot are
-written by [generate.py](generate.py), standard-library Python that is a usable template for generating your own.
+image it cannot find or read: the model then draws without that image. If the image has cooked before, a broken save of
+it counts as a failure instead, and the last good one keeps drawing. Triangles wind counter-clockwise seen from outside,
+as glTF specifies; back faces are drawn only where the material is double-sided. Skins and animations are ignored. The
+starter's wall, paving, earth, lamp and pot are written by [generate.py](generate.py), standard-library Python that is a
+usable template for generating your own.
 
 ## The ground
 

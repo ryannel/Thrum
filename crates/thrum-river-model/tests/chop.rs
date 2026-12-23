@@ -1,4 +1,4 @@
-//! M3.4, ruling 3's chop: the flow's chop is written as two flow gains in each sample. Its rms
+//! The flow's chop is written as two flow gains in each sample. Its rms
 //! height is `c d min(S, S_cap)` from the depth and the friction slope `S = n² u² / d^(4/3)`,
 //! with `c = 2` and `S_cap = 0.6 / (4c)` as the design gives them: none at rest; in the valley
 //! of M1.1 at least 20 times larger in the riffle than in the pool; never more than 0.15 of the

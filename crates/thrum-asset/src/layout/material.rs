@@ -11,6 +11,9 @@ pub mod material_tag {
     pub const MATERIALS: [u8; 4] = *b"MATL";
     /// UTF-8 material and map names, addressed by byte ranges.
     pub const NAMES: [u8; 4] = *b"MNAM";
+    /// `[f32; 2]` texture coordinates of the materials' maps, one per vertex, or no section when
+    /// they are the vertices' own.
+    pub const UV: [u8; 4] = *b"MTUV";
 }
 
 /// [`MaterialLayout::flags`] bit: both sides of each triangle are visible.
@@ -19,6 +22,12 @@ pub const MATERIAL_DOUBLE_SIDED: u32 = 1;
 pub const MATERIAL_MASK: u32 = 2;
 /// [`MaterialLayout::flags`] bit: the source asked for blending.
 pub const MATERIAL_BLEND: u32 = 4;
+/// [`MaterialLayout::flags`] bits, across U then V: maps stretch their edge beyond 0–1.
+pub const MATERIAL_CLAMP: [u32; 2] = [8, 16];
+/// [`MaterialLayout::flags`] bits, across U then V: maps repeat, every other time back to front.
+pub const MATERIAL_MIRROR: [u32; 2] = [32, 64];
+/// [`MaterialLayout::flags`] bit: magnified texels keep hard edges.
+pub const MATERIAL_HARD_TEXELS: u32 = 128;
 
 /// One stored metallic-roughness material.
 #[repr(C)]

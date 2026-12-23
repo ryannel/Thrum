@@ -106,6 +106,15 @@ fn golden_products(
     assert_eq!(actual, pins, "{kind:?} version {version}");
 }
 
+/// One texel that its sampler clamps across and mirrors down, with hard edges.
+fn second_set_texture(model: &mut demo::ModelWriter) -> usize {
+    let texture = model.texture(1, 1, |_, _| [200; 4]).expect("image");
+    model
+        .sampler(texture, r#"{"wrapS":33071,"wrapT":33648,"magFilter":9728}"#)
+        .expect("sampler");
+    texture
+}
+
 #[test]
 fn cooker_identity_golden_mesh() {
     golden_products(
@@ -114,10 +123,15 @@ fn cooker_identity_golden_mesh() {
         |source| {
             demo::write_grid_gltf(source, "mesh", 1, 0.125).expect("one mesh quad");
             let mut dressed = demo::ModelWriter::default();
+            let shade = second_set_texture(&mut dressed);
             let material = dressed
-                .material(r#"{"name":"enamel","doubleSided":true,"alphaMode":"MASK"}"#)
+                .material(&format!(
+                    r#"{{"name":"enamel","doubleSided":true,"alphaMode":"MASK",
+                        "occlusionTexture":{{"index":{shade},"texCoord":1}}}}"#
+                ))
                 .expect("material");
-            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                .second_texture(|[u, v]| [v, 2.0 * u]);
             dressed.part(panel.clone(), Some(material));
             dressed.part(panel, None);
             dressed
@@ -126,7 +140,7 @@ fn cooker_identity_golden_mesh() {
         },
         &[
             "66f19c80b4846f19d9e2d9fde75d021952c908c46a30bc852f5541ab415fdd45",
-            "e87ad7f36cedb2f2f327180fce2d7b408f43ccfd309d29265a267c9af7dff057",
+            "5615641c616ddaa12299cf36a378976c3fd4b5f641f2ca2ade089375ca98e358",
         ],
     );
 }
@@ -411,8 +425,14 @@ fn cooker_identity_golden_face_rig() {
         ],
         |source| {
             let mut dressed = demo::ModelWriter::default();
-            let material = dressed.material(r#"{"name":"skin"}"#).expect("material");
-            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            let shade = second_set_texture(&mut dressed);
+            let material = dressed
+                .material(&format!(
+                    r#"{{"name":"skin","occlusionTexture":{{"index":{shade},"texCoord":1}}}}"#
+                ))
+                .expect("material");
+            let panel = demo::Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0])
+                .second_texture(|[u, v]| [v, 2.0 * u]);
             dressed.part(panel.clone(), Some(material));
             dressed.part(panel, None);
             dressed
@@ -451,7 +471,7 @@ fn cooker_identity_golden_face_rig() {
             "52777b72eceac78620521965ec0a77bcc6c44750910edb8877f836fee8862b7b",
             "08de7539b7e44396d3e7223b8929d50abb9b49e27d1053673552cf3f7e70394e",
             "da5d25cc37cc6ea48b8377cc786eef4954bd0e0c697c0d8cb69b4a25461aa06e",
-            "b603c92ed8b0e1757ddec6d532dc74781929b3150b408aa20fc0908b005e7fbc",
+            "5879f5542dcb15d2f94710da5423968e5de8c7f3ba2bb10a0a2a867ed4a97cbb",
         ],
     );
 }

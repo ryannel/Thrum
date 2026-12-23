@@ -10,6 +10,7 @@ use std::time::Instant;
 #[cfg(target_arch = "wasm32")]
 use web_time::Instant;
 
+use thrum_asset::layout::VertexAttributes;
 use thrum_asset::{
     AssetError, ContentHash, FontProduct, Head, Ktx2, Ktx2Format, ManifestEntry, MeshProduct,
     ProductBytes, ProductKind, Profile, RemoteGeneration, SheetProduct,
@@ -26,7 +27,7 @@ use thrum_asset::animation::{Clip, LocomotionSet, Skeleton, Skin, SkinnedProduct
 type SkinHashes = Vec<ContentHash>;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::staging::Progress;
-use crate::staging::{Bytes, Filler, StagedUpload, StagingPlan, StagingRing};
+use crate::staging::{Bytes, Filler, Records, StagedUpload, StagingPlan, StagingRing};
 use crate::{CookedConfig, CookedStats, PlacementProducts, wgpu_format};
 
 mod model;
@@ -83,6 +84,9 @@ pub(crate) struct GpuMesh {
     pub(crate) mapped: bool,
     pub(crate) positions: wgpu::Buffer,
     pub(crate) attributes: wgpu::Buffer,
+    /// The attributes a placement of the model's own materials draws with, when their texture
+    /// coordinates are not those in `attributes`.
+    pub(crate) material_attributes: Option<wgpu::Buffer>,
     /// Meshlet triangles expanded to global vertex indices, meshlet after meshlet.
     pub(crate) indices: wgpu::Buffer,
     /// Per meshlet: first index and index count.
@@ -307,6 +311,10 @@ impl ResidentSet {
                 .count();
             stats.mesh_buffer_bytes += mesh.positions.size()
                 + mesh.attributes.size()
+                + mesh
+                    .material_attributes
+                    .as_ref()
+                    .map_or(0, wgpu::Buffer::size)
                 + mesh.indices.size()
                 + mesh.ranges.as_ref().map_or(0, wgpu::Buffer::size)
                 + mesh.bounds.as_ref().map_or(0, wgpu::Buffer::size)
@@ -1579,6 +1587,20 @@ impl Loader {
         } else {
             wgpu::BufferUsages::empty()
         };
+        let material_attributes = mesh.material_uvs().map(|uvs| {
+            let attributes = mesh.attributes().iter().zip(uvs);
+            let records: Vec<_> = attributes
+                .map(|(&attributes, &uv)| VertexAttributes { uv, ..attributes })
+                .collect();
+            let records = Records(records);
+            let buffer = self.buffer(
+                "cooked material attributes",
+                records.bytes().len(),
+                wgpu::BufferUsages::VERTEX,
+            );
+            plan.buffer(Arc::new(records), buffer.clone());
+            buffer
+        });
         let gpu = GpuMesh {
             ray_mesh,
             mapped: mesh.is_mapped(),
@@ -1590,6 +1612,7 @@ impl Loader {
                 vertex_usage | ray_usage,
             ),
             attributes: self.buffer("cooked attributes", attributes.bytes().len(), vertex_usage),
+            material_attributes,
             indices: self.buffer(
                 "cooked meshlet indices",
                 indices.bytes().len(),

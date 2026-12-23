@@ -1,4 +1,4 @@
-//! M3.8, ruling 2's wetting: between two samples a cell holds water only from its wetting gauge,
+//! Wetting: between two samples a cell holds water only from its wetting gauge,
 //! and wetting spreads from the lower sample's water and from where an inflow enters. In the
 //! lake's valley with its ridge and second way out, as parts 8 and 10 of the design proof judge
 //! them, at gauges either side of each wetting:

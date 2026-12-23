@@ -6,8 +6,8 @@ shade from things the camera cannot see, and the rays that feed
 [the probe volume](../LIGHTING/DESIGN.md#the-probe-volume). Each is asked for separately, and each has a stated fallback
 when the device or scene cannot trace.
 
-[The user's page](../../RAY-TRACING.md) holds the launch variables, the quality settings, the fallback table and the
-measured costs. General terms are in [the glossary](../GLOSSARY.md). Paths are inside `crates/thrum-render/src/`;
+[Turn ray tracing on](../../RAY-TRACING.md) holds the launch variables, the quality settings and the fallback table.
+General terms are in [the glossary](../GLOSSARY.md). Paths are inside `crates/thrum-render/src/`;
 `raytrace/` stands for `synthetic/raytrace/`.
 
 ## The shape

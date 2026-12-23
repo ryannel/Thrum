@@ -34,7 +34,7 @@ so an abandoned frame leaves the same work due.
 
 | State | Owner |
 |---|---|
-| Time of day and authored weather | The world; see [ENVIRONMENT](../ENVIRONMENT/DESIGN.md) |
+| Time of day and authored weather | The world. [CLOUDS](../CLOUDS/DESIGN.md#time-drift-at-the-displays-time-evolution-on-the-tick) describes the proving ground's record |
 | Charts, light products, aerial transport, the environment identity | This module |
 | Sun cascades, the caster height map and the choice between them | This module (`synthetic/shadow.rs`) |
 | The scene's ambient occlusion value and the screen-space method | This module; rays belong to [RAY-TRACING](../RAY-TRACING/DESIGN.md) |
