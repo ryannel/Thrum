@@ -2664,7 +2664,7 @@
     {
       "id": "WP100",
       "name": "A game uses as many sprite sheets as it needs, and thrum check says how its sheets fill a scene's slots before the game starts",
-      "status": "ready_for_review",
+      "status": "in_progress",
       "quality_bar": "Unity's Sprite Atlas: a game maker adds images and never counts textures, and the packing is the tool's. Where a real limit is left it is named before launch with what to change, as the Rust compiler names an error. The story game's ENGINE-FEEDBACK entry 1 says what one met.",
       "items": [
         {
@@ -2672,10 +2672,10 @@
           "statement": "With no device. A game with 24 sheets of one sampling kind and one unit, among them cells of 16\u00d716, 16\u00d732, 64\u00d764, 256\u00d732 and 320\u00d7180, three origins, clips and tile sheets, cooks to one sheet product. Its catalog is the catalog the same sheets gave before this work package, name for name. Every frame's packed rectangle holds its source texels with the gutter, pivot and tile mark that its sheet cooked alone gives it. The same sheets split across two kinds and two units cook to four products. Sheets whose pages pass the cooker's size limit cook to two products of one kind and unit. For a game whose sheets need more products than a scene has slots, thrum check fails before anything is launched with one message that names each group by kind, unit and sheets and gives the count against the slots, and thrum run, thrum shot and thrum export stop with the same message. For a game within the slots thrum check passes and says how many of the slots its sheets fill, in each of its message formats. A changed image recooks its group and leaves the catalog as it was. Guard: CPU tests of the cook and the tool.",
           "check": "cargo nextest run --locked --offline -p thrum-cook -E 'test(/sheet_groups/)' --no-tests=fail && cargo nextest run --locked --offline -p thrum-cli --test it -E 'test(/^sheet_groups_cli::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "pass",
-          "evidence": ".orchestrate/evidence/GAME-SDK/WP100/WP100.1.log",
-          "verdict": "",
-          "review": ""
+          "builder_result": "open",
+          "evidence": "",
+          "verdict": "fail",
+          "review": ".orchestrate/evidence/GAME-SDK/WP100-review.md"
         },
         {
           "id": "WP100.2",
@@ -2686,8 +2686,8 @@
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP100/README.md",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP100-review.md"
         },
         {
           "id": "WP100.3",
@@ -2697,12 +2697,19 @@
           "target": "chrome-webgpu",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/GAME-SDK/WP100/chrome-webgpu.json",
-          "verdict": "",
-          "review": ""
+          "verdict": "pass",
+          "review": ".orchestrate/evidence/GAME-SDK/WP100-review.md"
         }
       ],
-      "failed_reviews": 0,
-      "failed_reviews_with_repeat": 0
+      "failed_reviews": 1,
+      "failed_reviews_with_repeat": 0,
+      "findings": [
+        {
+          "name": "A game past the page size limit is refused instead of split when one sheet name extends another with a hyphen",
+          "item": "WP100.1",
+          "repeat": false
+        }
+      ]
     },
     {
       "id": "WP56",
