@@ -35,7 +35,8 @@ impl Program for Game {
             &stage.surface(),
             added_work(),
         ))
-        .map_err(|error| error.to_string())?;
+        // An edited shader that does not compile says more than the pipeline that wanted it.
+        .map_err(|error| shader_edits().err().unwrap_or(error.to_string()))?;
         let edited = shader_edits()?;
         walk.host
             .set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)

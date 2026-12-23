@@ -92,7 +92,8 @@ impl Program for River {
             },
             Box::new(|| {}),
         ))
-        .map_err(|error| error.to_string())?
+        // An edited shader that does not compile says more than the pipeline that wanted it.
+        .map_err(|error| shader_edits().err().unwrap_or(error.to_string()))?
         .host;
         host.set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
