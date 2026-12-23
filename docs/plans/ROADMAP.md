@@ -46,10 +46,10 @@ first picture, and 5 minutes or more to check an engine change.*
 
 - **A game:** a new one shares the engine build already on the machine, for a first picture in under 5 s. A rule edit goes
   straight to the compiler and loads from memory, in under 1 s with other builds running.
-- **An engine shader:** done for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
+- **An engine shader:** works for a Mac scene or game that runs from a checkout. A save shows in 0.2 to 0.7 s beside other
   builds, an error names its line and the last picture stays
   ([how](CONTENT-LOOP/DESIGN.md#saved-engine-shaders)). The two largest shaders, the starter's lit surfaces and the sea under
-  clouds, still take 1.3 s, nearly all of it in Apple's compiler.
+  clouds, still take 1.3 to 1.6 s, most of it in Apple's compiler. Tables made once, such as cloud noise, take 1 to 3 s.
 - **An engine change:** `./dev quick` formats, lints and tests what an edit can reach in under a minute. The full check runs
   once, before the push.
 - **Fewer moving parts:** the machinery built for an overnight fleet of builders goes, with the scripts nothing calls.
