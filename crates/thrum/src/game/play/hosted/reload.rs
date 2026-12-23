@@ -44,7 +44,8 @@ pub(super) fn apply_pending(host: &mut FrameHost<World, Source>) -> Result<(), G
             crate::Error::invalid("code reload", "rebuilt game has no rules module")
         })?;
         let assets = Assets::load(rules_module)?;
-        let (mut new_test_game, outcome) = new_game.start_for_reload(handoff)?;
+        let (mut new_test_game, outcome) =
+            content::start(&host.source().game.borrow_mut(), new_game, handoff)?;
         if new_test_game.is_3d() != host.source().solids.is_some() {
             return Err(crate::Error::refused(
                 "T0216",
@@ -140,6 +141,7 @@ pub(super) fn install_program(
         && source.assets.pending_shader.is_none()
         && source.assets.catalog.matches_prepared(&new_assets)
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
+        && new_test_game.max_particle_capacity() <= source.game.borrow_mut().max_particle_capacity()
     {
         content::install(host, new_test_game, Some(new_assets));
         return Ok(());

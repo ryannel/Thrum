@@ -88,14 +88,29 @@ impl TestGame {
     /// Keep this screen's local settings in a file, and take up what it holds.
     pub(crate) fn use_settings(&mut self, file: KeptFile) -> Result {
         self.settings_storage.file = file;
-        self.restore_settings()
+        let held = self.settings_storage.read();
+        self.restore_settings(held)
+    }
+
+    /// Take over the local settings of the build this one replaces, as they are now.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) fn carry_settings(&mut self, from: &mut Self) -> Result {
+        let panel = from.settings_panel(false)?;
+        let values = self
+            .settings_storage
+            .carry_on(&mut from.settings_storage, &panel);
+        self.restore_settings(Ok(values))
     }
 
     /// What cannot be read leaves its setting at the game's default, and never stops the game.
-    fn restore_settings(&mut self) -> Result {
+    fn restore_settings(&mut self, held: Result<serde_json::Map<String, Json>>) -> Result {
         let panel = self.settings_panel(false)?;
         let mut unread = Vec::new();
-        match self.settings_storage.read() {
+        match held {
             Ok(stored) => {
                 for (key, value) in stored {
                     let Some(Owner::Local(setting)) = panel.owner(&key) else {

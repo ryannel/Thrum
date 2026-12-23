@@ -37,6 +37,23 @@ impl TestGame {
         self.bindings_store = file;
     }
 
+    /// Take over the controls and local settings of the build this one replaces, as they are now, and the files
+    /// that keep them.
+    #[cfg(all(
+        feature = "dev",
+        feature = "play",
+        any(target_os = "macos", target_arch = "wasm32")
+    ))]
+    pub(super) fn carry_choices(&mut self, from: &mut Self) {
+        self.screen.input.remap = std::mem::take(&mut from.screen.input.remap);
+        self.bindings_store = std::mem::take(&mut from.bindings_store);
+        if let Err(error) = self.carry_settings(from) {
+            self.storage
+                .notices
+                .push(format!("T0316: settings could not be kept: {error}."));
+        }
+    }
+
     /// Write the bindings when a frame function changed them.
     pub(super) fn persist_bindings(&mut self) {
         let remap = self.screen.input.remap.get_mut();

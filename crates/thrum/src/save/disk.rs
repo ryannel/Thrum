@@ -18,7 +18,8 @@ use std::{
 /// Longer than any disk takes, so a stuck one cannot keep a closed game alive.
 const LONGEST: Duration = Duration::from_secs(10);
 
-#[derive(Default)]
+/// A clone writes to the same files in the same order.
+#[derive(Clone, Default)]
 pub(crate) struct Disk(Arc<Shared>);
 
 #[derive(Default)]

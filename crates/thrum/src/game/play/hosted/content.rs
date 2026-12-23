@@ -1,10 +1,20 @@
 //! Apply data-only edits at a frame boundary. Preparing a fresh game reruns
 //! every typed content validator. It uses the running module's registrations,
 //! compiled Rust and cooked assets, then installs the same WP30 handoff.
-use super::{FrameHost, Retained, RunningGame, Source, TestGame, World};
-use crate::game::reload::ReloadOutcome;
+use super::{FrameHost, RunningGame, Source, TestGame, World};
+use crate::game::reload::{ReloadHandoff, ReloadOutcome};
 use serde_json::{Value, json};
 use std::cell::RefCell;
+
+/// Start the next build on the running game's world and save slots.
+pub(super) fn start(
+    running: &TestGame,
+    mut next: crate::Game,
+    handoff: ReloadHandoff,
+) -> crate::Result<(TestGame, ReloadOutcome)> {
+    next.description.save_setup = running.storage.hand_on();
+    next.start_for_reload(handoff)
+}
 
 pub(super) fn ready(
     game: &mut TestGame,
@@ -51,6 +61,9 @@ pub(super) fn replace(current: &mut RunningGame, mut next: TestGame) {
     }
     next.dev_link = current.dev_link.take();
     next.screen.input.aims.carry_on(&current.screen.input.aims);
+    next.screen.input.touch.visible |= current.screen.input.touch.visible;
+    next.storage.carry_on(&mut current.storage);
+    next.carry_choices(current);
     #[cfg(feature = "multiplayer")]
     {
         *current = RunningGame::Solo(Box::new(next));
@@ -82,7 +95,7 @@ fn prepare(source: &Source) -> crate::Result<(TestGame, ReloadOutcome)> {
         .dev_entry
         .ok_or_else(|| crate::Error::invalid("content", "a development entry is required"))?;
     let candidate = crate::library::with_set(current.authority.program.library_set, entry);
-    let (mut game, outcome) = candidate.start_for_reload(handoff)?;
+    let (mut game, outcome) = start(&current, candidate, handoff)?;
     ready(&mut game, &current, &source.assets.catalog)?;
     Ok((game, outcome))
 }
@@ -128,27 +141,12 @@ pub(super) fn install(
     if let Some(assets) = assets {
         source.assets.catalog = assets;
     }
-    let sprites = if source.assets.catalog.frames.is_empty() {
-        0
-    } else {
-        capacity
-    };
-    let tiles = if source
-        .assets
-        .catalog
-        .tiles
-        .values()
-        .any(|tiles| !tiles.is_empty())
-    {
-        capacity.saturating_add(2048)
-    } else {
-        0
-    };
     replace(&mut source.game.borrow_mut(), next);
     if let Some(solids) = &mut source.solids {
         *solids = solids.reloaded(&source.game.borrow_mut(), capacity);
     }
-    source.retained = RefCell::new(Retained::new(capacity, sprites, tiles));
+    let retained = source.retained.get_mut().emptied();
+    source.retained = RefCell::new(retained);
     source.picture = None;
     source.rows.clear();
     source.changes.clear();
