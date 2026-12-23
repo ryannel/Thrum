@@ -42,6 +42,8 @@ WP4_WITNESS_KEYS = (
 def cargo_environment():
     env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
     env.setdefault("RUSTC_WRAPPER", "")
+    # An incremental build inlines nothing across crates, which triples the cost of a tick.
+    env["CARGO_INCREMENTAL"] = "0"
     return env
 
 

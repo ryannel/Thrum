@@ -35,9 +35,13 @@ fn metre_crate(at: Vector3) -> Body {
     block(v(0.5, 0.5, 0.5), at)
 }
 
+fn whole(value: u8) -> N {
+    N::from_i32(i32::from(value))
+}
+
 fn stack(count: u8, x: f32) -> Vec<Body> {
     (0..count)
-        .map(|at| metre_crate(v(x, 0.5 + f32::from(at), 0.2)))
+        .map(|at| metre_crate(Vector3::new(n(x), n(0.5) + whole(at), n(0.2))))
         .collect()
 }
 
@@ -45,8 +49,9 @@ fn pyramid(wide: u8) -> Vec<Body> {
     (0..wide)
         .flat_map(|row| (0..wide - row).map(move |column| (row, column)))
         .map(|(row, column)| {
-            let along = f32::from(column) + f32::from(row) * 0.5;
-            metre_crate(v(along * 1.05 - 4.7, 0.5 + f32::from(row), 0.2))
+            let along = whole(column) + whole(row) * n(0.5);
+            let x = along * n(1.05) - n(4.7);
+            metre_crate(Vector3::new(x, n(0.5) + whole(row), n(0.2)))
         })
         .collect()
 }
@@ -320,12 +325,11 @@ fn a_crate_that_rocks_in_place_sleeps() {
         .heightfield(0, field)
         .expect("piece");
     let level = FixedLevel::assemble(&[rough]);
-    let bodies = [17_i32, 182, 296].map(|at| {
-        let whole = N::from_i32;
-        let along = |cell: i32| whole(cell) * n(2.5) - n(24.0);
-        let x = along(at % 20) + whole(at * 37 % 11) * n(0.09);
-        let z = along(at / 20) + whole(at * 53 % 13) * n(0.07);
-        let q = whole(at * 29 % 17) / whole(17) - n(0.5);
+    let bodies = [17, 182, 296].map(|at| {
+        let along = |cell: i32| N::from_i32(cell) * n(2.5) - n(24.0);
+        let x = along(at % 20) + N::from_i32(at * 37 % 11) * n(0.09);
+        let z = along(at / 20) + N::from_i32(at * 53 % 13) * n(0.07);
+        let q = N::from_i32(at * 29 % 17) / n(17.0) - n(0.5);
         let turn = Turn::new(N::ONE, q * n(0.3), q, q * q).expect("turn");
         let shape = BodyShape::Cuboid {
             half_extents: v(0.4, 0.35, 0.45),
@@ -694,8 +698,8 @@ fn one_fast_body_widens_only_its_own_search() {
     let (level, ids) = (box_floor(), [FLOOR]);
     let grid = || {
         (0..100_u8).map(|at| {
-            let (x, z) = (f32::from(at % 10), f32::from(at / 10));
-            metre_crate(v(x * 2.0 - 9.0, 0.5, z * 2.0 - 9.0))
+            let along = |cell: u8| whole(cell) * n(2.0) - n(9.0);
+            metre_crate(Vector3::new(along(at % 10), n(0.5), along(at / 10)))
         })
     };
     let pairs = |bodies: Vec<Body>| {

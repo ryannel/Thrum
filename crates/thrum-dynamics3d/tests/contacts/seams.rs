@@ -758,7 +758,8 @@ fn boxes_side_by_side_carry_a_crate_as_one_floor() {
     let half = v(5.0, 0.5, 5.0);
     let slab = BodyShape::Cuboid { half_extents: half };
     let fixed = |x: f32, top: f32| {
-        Body::fixed(slab.clone(), v(x, top - 0.5, 0.0), Turn::IDENTITY).expect("slab")
+        let middle = Vector3::new(n(x), n(top) - n(0.5), N::ZERO);
+        Body::fixed(slab.clone(), middle, Turn::IDENTITY).expect("slab")
     };
     let part = |id, x: f32| ShapePart {
         id,
