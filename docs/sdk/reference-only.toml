@@ -2,9 +2,6 @@
 # The book guard (scripts/test_sdk_guides.py) refuses an entry that names nothing.
 
 [names]
-Vec3 = "3D: the book teaches no 3D until 3D games are built"
-vec3 = "3D: the book teaches no 3D until 3D games are built"
-Transform3d = "3D: the book teaches no 3D until 3D games are built"
 Pose3d = "3D: the book teaches no 3D until 3D games are built"
 Rot3 = "3D: the book teaches no 3D until 3D games are built"
 

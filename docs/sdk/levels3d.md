@@ -1,0 +1,243 @@
+# Levels and character moves in 3D
+
+A 3D level is the fixed part of a 3D scene: its ground, its terrain, and the boxes and models that do
+not move. Rules ask it where a moving character stops, what a ray meets and how high the ground is.
+Everything here is the 2D call with a 3 on it and a `Vec3` for a `Vec2`, so
+[levels in 2D](levels.md) is worth reading first. Lengths are in metres, `y` is up, and `-z` is ahead.
+
+All of it is portable: a rule may use it in a match, a replay finds the same answers, and a test runs it
+with no window.
+
+## Give the scene something to stand on
+
+`Ground::flat().on(layer)` is level ground at height zero, out to the horizon. `LevelMut3d` adds the
+rest, in `on_enter` or in any later rule.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const START: Mark = Mark::new("start");
+
+fn build(mut level: LevelMut3d) {
+    // Drawn, and solid by its own shape.
+    let crate_model = Model::cuboid(1, 1, 1).material(Color::GREY);
+    level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
+    level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
+    // Drawn only, and solid only.
+    level.place(Model::sphere(0.6).material(Color::GREEN), vec3(5, 0.4, 2));
+    level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
+    level.set_mark(START, vec3(0, 0, 6));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(build);
+}
+```
+
+A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
+corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
+
+Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
+rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
+pieces too.
+
+Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
+origin. `load` replaces the level with it, so load it first and add to it after.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn dunes(mut level: LevelMut3d) {
+    let wave = |at: i32| Angle::turns(Num::from(at) / 16).sin();
+    let heights = (0..65).map(|z| (0..65).map(move |x| wave(x) * wave(z) * 2));
+    level.load(&Terrain::from_heights(heights, 1), GROUND);
+}
+```
+
+A `Terrain` can also be a field of a content record, written as `Terrain(cell: 1, heights: [[0, 1], [1, 2]])`.
+
+## Move a character
+
+A character is an entity with a `Collider3d`. `capsule` takes a radius and a full height, and
+`.standing()` puts the entity's position at the foot. Each tick a rule works out a velocity, moves the
+shape that far, keeps what is left of the velocity and follows the move.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Actions)]
+struct Steer {
+    #[bind(Keys::WASD, Pad::LeftStick)]
+    go: Axis2,
+    #[bind(Key::Space, Pad::A)]
+    jump: Button,
+}
+
+#[derive(Component, Default)]
+struct Walker {
+    velocity: Vec3,
+    on_floor: bool,
+}
+
+fn hero(joined: Joined) -> impl Spawn {
+    (
+        Transform3d::at(joined.player.index(), 0, 6),
+        Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
+        Walker::default(),
+    )
+}
+
+fn walk(
+    at: &mut Transform3d,
+    walker: &mut Walker,
+    shape: &Collider3d,
+    steer: &Steer,
+    level: Level3d,
+    tick: Tick,
+) {
+    let mut velocity = vec3(steer.go.x * 5, walker.velocity.y, -steer.go.y * 5);
+    if steer.jump.pressed && walker.on_floor {
+        velocity.y = num(7.0);
+    }
+    velocity.y -= tick.dt() * 20;
+
+    let moved = level.move_shape(at.position, shape, velocity * tick.dt()).on(GROUND);
+
+    walker.velocity = moved.slide(velocity);
+    walker.on_floor = moved.on_floor();
+    at.follow(&moved);
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.players().spawn(hero).control(walk);
+}
+```
+
+That one chain slides along walls, stands on slopes, climbs stairs and stays down when it walks down
+them. Its defaults suit a person, and each can be set between `move_shape` and `on`:
+
+| Setting | Unless said | What it does |
+|---|---|---|
+| `.max_slope(angle)` | 45 degrees | The steepest ground that is a floor. Steeper ground is a wall. |
+| `.step_up(metres)` | 0.3 | The highest step climbed without a jump. Zero climbs none. |
+| `.snap_down(metres)` | 0.3 | The deepest drop walked down instead of fallen off. Zero follows none. |
+| `.up(direction)` | `Vec3::UP` | What counts as a floor and what as a ceiling. |
+
+A move that rises is never held down, so a jump leaves the ground. `Moved3d` says what the move met:
+`on_floor()`, `on_ceiling()`, `wall()` with the wall's normal, `blocked()`, and `contacts()` in the
+order they were met.
+
+`Space3d::move_shape` is the same move, stopped by other entities' colliders too. Name the mover with
+`except`. A moving deck carries whoever stands on it when the rule adds the deck's own motion:
+
+```rust
+use thrum::prelude::*;
+
+const SOLID: Layer = Layer::new("solid");
+
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    deck: Option<Entity>,
+}
+
+fn ride(
+    space: Space3d,
+    mut riders: Query<(Entity, &mut Transform3d, &mut Rider, &Collider3d)>,
+    tick: Tick,
+) {
+    for (me, at, rider, shape) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider.deck.map_or(Vec3::ZERO, |deck| space.motion_of(deck).delta());
+        let step = Vec3::UP * rider.fall * tick.dt() + carried;
+        let moved = space.move_shape(at.position, shape, step).except(me).on(SOLID);
+        rider.deck = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(Vec3::UP * rider.fall).y;
+        at.follow(&moved);
+    }
+}
+```
+
+`Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
+answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
+`sensor` makes a collider that is found and never stops a move. Only a single sphere, capsule or cuboid
+can be moved.
+
+## Ask what is near, in sight and underfoot
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Component)]
+struct Guard {
+    alarmed: bool,
+}
+
+fn watch(space: Space3d, mut guards: Query<(Entity, &Transform3d, &mut Guard)>) {
+    for (me, at, guard) in &mut guards {
+        let eye = at.position + Vec3::UP * num(1.6);
+        let seen = space.nearest(eye).on(PEOPLE).except(me).within(12).first();
+        guard.alarmed = seen.is_some_and(|person| {
+            let hidden = space.ray(eye, person.position + Vec3::UP).on(GROUND).first_hit();
+            hidden.is_none()
+        });
+    }
+}
+
+fn settle(level: Level3d, mut things: Query<&mut Transform3d, With<Guard>>) {
+    for at in &mut things {
+        if let Some(height) = level.ground_height(at.position.x, at.position.z) {
+            at.position.y = height;
+        }
+    }
+}
+```
+
+| Question | Call |
+|---|---|
+| Which entities overlap this one | `space.touching(entity)` |
+| Which are within a distance of a point | `space.within(point, radius)` |
+| Which is nearest | `space.nearest(point)` |
+| What a line of sight or a thrown ball meets | `space.ray(from, to)`, `space.sweep_sphere(from, to, radius)` |
+| What an entity ran into on its way this tick | `space.motion_of(entity).sweep()` |
+| Where things were as the tick began | `space.at_tick_start()` |
+| How high the ground is here | `level.ground_height(x, z)` |
+| Whether a point is inside something solid | `level.solid_at(point)` |
+| Whether a shape would stand here | `level.standing(at, &shape)` |
+
+Narrow an answer with `.on(layers)` and `.except(entity)`. Read it with `first()`, `any()`, `count()` or
+`iter()` for entities, and `first_hit()` or `hits()` along a path. A `Hit3d` has the point, the normal,
+the `surface` as `Surface::Floor`, `Surface::Wall` or `Surface::Ceiling`, and the entity, or none for the
+level.
+
+These are the types to name when a helper function takes an answer:
+
+| Type | What gives it |
+|---|---|
+| `Found3d`, `Near3d` | `within`, `touching` and `nearest`; each entity found, with its `position` and `distance` |
+| `Swept3d`, `Hit3d` | `ray` and `sweep_sphere`; each thing met on the way |
+| `Motion3d` | `motion_of`, with `delta()`, how far the entity moved this tick |
+| `Moved3d` | `move_shape` |
+| `FoundPieces3d`, `Touched3d` | `level.touching(at, &shape)`; each piece and its layer |
+| `Bounds3d` | `level.bounds()`, the box around everything solid, with `min` and `max` |
+
+Rays and moves meet exact shapes and are priced for characters, not for thousands of particles. A
+hundred walking characters are a few milliseconds of a tick on a Mac.
+
+## When something goes wrong
+
+A move or a question that makes no sense refuses the tick and names the argument at fault, such as
+`Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
+missing or repeated is T0608, and a shape with no size or outside the world is T0609.

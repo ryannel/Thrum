@@ -2688,6 +2688,250 @@ fn inside(game: &mut TestGame) -> Result<bool> {
 
 [Rigid bodies in 2D](bodies.md)
 
+# Levels and character moves in 3D
+
+A 3D level is the fixed part of a 3D scene: its ground, its terrain, and the boxes and models that do
+not move. Rules ask it where a moving character stops, what a ray meets and how high the ground is.
+Everything here is the 2D call with a 3 on it and a `Vec3` for a `Vec2`, so
+[levels in 2D](levels.md) is worth reading first. Lengths are in metres, `y` is up, and `-z` is ahead.
+
+All of it is portable: a rule may use it in a match, a replay finds the same answers, and a test runs it
+with no window.
+
+## Give the scene something to stand on
+
+`Ground::flat().on(layer)` is level ground at height zero, out to the horizon. `LevelMut3d` adds the
+rest, in `on_enter` or in any later rule.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const START: Mark = Mark::new("start");
+
+fn build(mut level: LevelMut3d) {
+    // Drawn, and solid by its own shape.
+    let crate_model = Model::cuboid(1, 1, 1).material(Color::GREY);
+    level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
+    level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
+    // Drawn only, and solid only.
+    level.place(Model::sphere(0.6).material(Color::GREEN), vec3(5, 0.4, 2));
+    level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
+    level.set_mark(START, vec3(0, 0, 6));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.on_enter(build);
+}
+```
+
+A box is solid exactly. A sphere, a capsule and a cylinder are solid by a mesh of flat sides whose
+corners lie on the round, from 12 sides for a small one to 64 for a large one. A ramp is a box that
+faces up its slope: `Transform3d::at(0, 1, -6).facing(vec3(0, 1, -2))`.
+
+Each call returns a `LevelPiece` for `remove`. A level is part of the world, so an edit is saved,
+rewound and sent to a late joiner like any other change. The scene's `level_shapes` limit counts 3D
+pieces too.
+
+Rolling ground is a `Terrain`: rows of heights in metres, a fixed distance apart, centred on the
+origin. `load` replaces the level with it, so load it first and add to it after.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+fn dunes(mut level: LevelMut3d) {
+    let wave = |at: i32| Angle::turns(Num::from(at) / 16).sin();
+    let heights = (0..65).map(|z| (0..65).map(move |x| wave(x) * wave(z) * 2));
+    level.load(&Terrain::from_heights(heights, 1), GROUND);
+}
+```
+
+A `Terrain` can also be a field of a content record, written as `Terrain(cell: 1, heights: [[0, 1], [1, 2]])`.
+
+## Move a character
+
+A character is an entity with a `Collider3d`. `capsule` takes a radius and a full height, and
+`.standing()` puts the entity's position at the foot. Each tick a rule works out a velocity, moves the
+shape that far, keeps what is left of the velocity and follows the move.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Actions)]
+struct Steer {
+    #[bind(Keys::WASD, Pad::LeftStick)]
+    go: Axis2,
+    #[bind(Key::Space, Pad::A)]
+    jump: Button,
+}
+
+#[derive(Component, Default)]
+struct Walker {
+    velocity: Vec3,
+    on_floor: bool,
+}
+
+fn hero(joined: Joined) -> impl Spawn {
+    (
+        Transform3d::at(joined.player.index(), 0, 6),
+        Collider3d::capsule(0.35, 1.8).standing().on(PEOPLE),
+        Walker::default(),
+    )
+}
+
+fn walk(
+    at: &mut Transform3d,
+    walker: &mut Walker,
+    shape: &Collider3d,
+    steer: &Steer,
+    level: Level3d,
+    tick: Tick,
+) {
+    let mut velocity = vec3(steer.go.x * 5, walker.velocity.y, -steer.go.y * 5);
+    if steer.jump.pressed && walker.on_floor {
+        velocity.y = num(7.0);
+    }
+    velocity.y -= tick.dt() * 20;
+
+    let moved = level.move_shape(at.position, shape, velocity * tick.dt()).on(GROUND);
+
+    walker.velocity = moved.slide(velocity);
+    walker.on_floor = moved.on_floor();
+    at.follow(&moved);
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.players().spawn(hero).control(walk);
+}
+```
+
+That one chain slides along walls, stands on slopes, climbs stairs and stays down when it walks down
+them. Its defaults suit a person, and each can be set between `move_shape` and `on`:
+
+| Setting | Unless said | What it does |
+|---|---|---|
+| `.max_slope(angle)` | 45 degrees | The steepest ground that is a floor. Steeper ground is a wall. |
+| `.step_up(metres)` | 0.3 | The highest step climbed without a jump. Zero climbs none. |
+| `.snap_down(metres)` | 0.3 | The deepest drop walked down instead of fallen off. Zero follows none. |
+| `.up(direction)` | `Vec3::UP` | What counts as a floor and what as a ceiling. |
+
+A move that rises is never held down, so a jump leaves the ground. `Moved3d` says what the move met:
+`on_floor()`, `on_ceiling()`, `wall()` with the wall's normal, `blocked()`, and `contacts()` in the
+order they were met.
+
+`Space3d::move_shape` is the same move, stopped by other entities' colliders too. Name the mover with
+`except`. A moving deck carries whoever stands on it when the rule adds the deck's own motion:
+
+```rust
+use thrum::prelude::*;
+
+const SOLID: Layer = Layer::new("solid");
+
+#[derive(Component, Default)]
+struct Rider {
+    fall: Num,
+    deck: Option<Entity>,
+}
+
+fn ride(
+    space: Space3d,
+    mut riders: Query<(Entity, &mut Transform3d, &mut Rider, &Collider3d)>,
+    tick: Tick,
+) {
+    for (me, at, rider, shape) in &mut riders {
+        rider.fall -= tick.dt() * 20;
+        let carried = rider.deck.map_or(Vec3::ZERO, |deck| space.motion_of(deck).delta());
+        let step = Vec3::UP * rider.fall * tick.dt() + carried;
+        let moved = space.move_shape(at.position, shape, step).except(me).on(SOLID);
+        rider.deck = moved.floor().and_then(|floor| floor.entity);
+        rider.fall = moved.slide(Vec3::UP * rider.fall).y;
+        at.follow(&moved);
+    }
+}
+```
+
+`Collider3d` has `sphere`, `capsule`, `cuboid` and `compound`, which joins up to eight of them into one
+answer. `offset` and `turned` place a shape about its entity and act in the order they are written.
+`sensor` makes a collider that is found and never stops a move. Only a single sphere, capsule or cuboid
+can be moved.
+
+## Ask what is near, in sight and underfoot
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+const PEOPLE: Layer = Layer::new("people");
+
+#[derive(Component)]
+struct Guard {
+    alarmed: bool,
+}
+
+fn watch(space: Space3d, mut guards: Query<(Entity, &Transform3d, &mut Guard)>) {
+    for (me, at, guard) in &mut guards {
+        let eye = at.position + Vec3::UP * num(1.6);
+        let seen = space.nearest(eye).on(PEOPLE).except(me).within(12).first();
+        guard.alarmed = seen.is_some_and(|person| {
+            let hidden = space.ray(eye, person.position + Vec3::UP).on(GROUND).first_hit();
+            hidden.is_none()
+        });
+    }
+}
+
+fn settle(level: Level3d, mut things: Query<&mut Transform3d, With<Guard>>) {
+    for at in &mut things {
+        if let Some(height) = level.ground_height(at.position.x, at.position.z) {
+            at.position.y = height;
+        }
+    }
+}
+```
+
+| Question | Call |
+|---|---|
+| Which entities overlap this one | `space.touching(entity)` |
+| Which are within a distance of a point | `space.within(point, radius)` |
+| Which is nearest | `space.nearest(point)` |
+| What a line of sight or a thrown ball meets | `space.ray(from, to)`, `space.sweep_sphere(from, to, radius)` |
+| What an entity ran into on its way this tick | `space.motion_of(entity).sweep()` |
+| Where things were as the tick began | `space.at_tick_start()` |
+| How high the ground is here | `level.ground_height(x, z)` |
+| Whether a point is inside something solid | `level.solid_at(point)` |
+| Whether a shape would stand here | `level.standing(at, &shape)` |
+
+Narrow an answer with `.on(layers)` and `.except(entity)`. Read it with `first()`, `any()`, `count()` or
+`iter()` for entities, and `first_hit()` or `hits()` along a path. A `Hit3d` has the point, the normal,
+the `surface` as `Surface::Floor`, `Surface::Wall` or `Surface::Ceiling`, and the entity, or none for the
+level.
+
+These are the types to name when a helper function takes an answer:
+
+| Type | What gives it |
+|---|---|
+| `Found3d`, `Near3d` | `within`, `touching` and `nearest`; each entity found, with its `position` and `distance` |
+| `Swept3d`, `Hit3d` | `ray` and `sweep_sphere`; each thing met on the way |
+| `Motion3d` | `motion_of`, with `delta()`, how far the entity moved this tick |
+| `Moved3d` | `move_shape` |
+| `FoundPieces3d`, `Touched3d` | `level.touching(at, &shape)`; each piece and its layer |
+| `Bounds3d` | `level.bounds()`, the box around everything solid, with `min` and `max` |
+
+Rays and moves meet exact shapes and are priced for characters, not for thousands of particles. A
+hundred walking characters are a few milliseconds of a tick on a Mac.
+
+## When something goes wrong
+
+A move or a question that makes no sense refuses the tick and names the argument at fault, such as
+`Space3d::move_shape, step`: [T0310](errors.md). A level with too many pieces is T0607, a mark that is
+missing or repeated is T0608, and a shape with no size or outside the world is T0609.
+
 # Rigid bodies in 2D
 
 A rigid body is a thing the engine moves for you: it falls, meets other bodies and the level, bounces,
@@ -7594,6 +7838,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Attach a thing to another | `Attach` and `Detach`; read the hierarchy with `Family` | [Make things from prefabs](prefabs.md) |
 | Build a level from a text map | A `Tilemap` in a content record | [Levels and character moves in 2D](levels.md) |
 | Move a character without passing through walls | `Move2d` and its `Moved2d` result | [Levels and character moves in 2D](levels.md) |
+| Walk, jump and climb stairs in 3D | `Move3d` and its `Moved3d` result | [Levels and character moves in 3D](levels3d.md) |
 | Find what is near a point or hit by a shot | `Near`, `Found` and `Swept` | [Levels and character moves in 2D](levels.md) |
 | Use numbers that agree on every machine | `Num`, `Vec2` and `Angle` | [Numbers, time and space](numbers.md) |
 | Wait a number of seconds in a rule | `Timer`, `Cooldown` and `Seconds` | [Numbers, time and space](numbers.md) |
@@ -7721,7 +7966,7 @@ command that built the game.
 | T0307 | A rule panicked. | Fix the rule; the tick is refused and the world kept. |
 | T0308 | A world value holds a non-finite `Num`. | Supply a finite value. |
 | T0309 | A part was asked of an entity whose prefab has no such part. | Declare it with `PrefabDef::part` ([prefabs](prefabs.md)). |
-| T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([levels](levels.md)). |
+| T0310 | Collision geometry is invalid. | Use finite positions and sizes that are not negative ([2D](levels.md), [3D](levels3d.md)). |
 | T0311 | Attaching while keeping the world pose would need an extreme parent scale. | Keep parent scales between 1/10,000 and 10,000. |
 | T0312 | Attaching while keeping the world pose cannot keep it exactly enough. | Attach without keeping the world pose, or change the parent. |
 | T0313 | An attachment names a despawned entity. | Use a live entity. |
@@ -7751,7 +7996,7 @@ command that built the game.
 | T0606 | A tile map has no identity in the game's content. | Keep the map in a content record. |
 | T0607 | A level has used all its piece slots. | Remove a piece or raise the scene's limit. |
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
-| T0609 | A level's collision shapes are invalid. | Use finite shapes inside the level. |
+| T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
@@ -8786,6 +9031,72 @@ fn jump(mut input: thrum::BotInputs<'_, Controls>, p: Player) {
 }
 ```
 
+## `thrum::Bounds3d`
+
+```rust
+pub struct Bounds3d {
+    pub min: Vec3,
+    pub max: Vec3,
+}
+```
+
+A closed, axis-aligned box in space.
+```rust
+use thrum::prelude::*;
+let room = Bounds3d::new(vec3(-2, 0, -2), vec3(2, 3, 2));
+assert!(room.contains(Vec3::UP));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
+
+### `Bounds3d::new`
+
+```rust
+pub const fn new(min: Vec3, max: Vec3) -> Self
+```
+
+Make a box from its two corners.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).center(), vec3(1, 1, 1));
+```
+
+### `Bounds3d::centered`
+
+```rust
+pub fn centered(centre: Vec3, size: Vec3) -> Self
+```
+
+Make a box of a full size about the given point.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::centered(vec3(1, 2, 3), vec3(4, 4, 4)).center(), vec3(1, 2, 3));
+```
+
+### `Bounds3d::center`
+
+```rust
+pub fn center(self) -> Vec3
+```
+
+The centre of the box.
+```rust
+use thrum::prelude::*;
+assert_eq!(Bounds3d::new(vec3(0, 2, 0), vec3(4, 4, 2)).center(), vec3(2, 3, 1));
+```
+
+### `Bounds3d::contains`
+
+```rust
+pub fn contains(self, point: Vec3) -> bool
+```
+
+Whether this point lies within the closed box.
+```rust
+use thrum::prelude::*;
+assert!(!Bounds3d::new(Vec3::ZERO, vec3(2, 2, 2)).contains(vec3(1, 3, 1)));
+```
+
 ## `thrum::Bundle`
 
 ```rust
@@ -9017,7 +9328,7 @@ A camera on the 2D world, with an optional following rig.
 let camera = thrum::Camera2d::fit(24.0, 18.0).following_my_character();
 ```
 
-Implements `Clone`, `Copy`, `Default`, `TrivialClone`.
+Implements `Clone`, `Copy`, `Default`, `From<Camera2d>`, `TrivialClone`.
 
 ### `Camera2d::fit`
 
@@ -9285,6 +9596,75 @@ fn watch(mut camera: thrum::Screen<thrum::Camera2d>, entity: thrum::Entity) {
 }
 ```
 
+## `thrum::Camera3d`
+
+```rust
+pub struct Camera3d {
+    pub fov: f32,
+    /* private fields */
+}
+```
+
+The view of a 3D scene.
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `From<Camera3d>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Camera3d::looking_at`
+
+```rust
+pub const fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self
+```
+
+Look from one point at another.
+
+### `Camera3d::following_my_character`
+
+```rust
+pub const fn following_my_character() -> Self
+```
+
+Keep a fixed offset from this screen's character.
+
+### `Camera3d::offset`
+
+```rust
+pub const fn offset(self, x: f32, y: f32, z: f32) -> Self
+```
+
+Place the camera this far from what it follows, in metres.
+
+### `Camera3d::behind_my_character`
+
+```rust
+pub const fn behind_my_character(distance: f32, height: f32) -> Self
+```
+
+Stay behind this screen's character.
+
+### `Camera3d::eyes_of_my_character`
+
+```rust
+pub const fn eyes_of_my_character(height: f32) -> Self
+```
+
+See through this screen's character's eyes.
+
+### `Camera3d::damping`
+
+```rust
+pub const fn damping(self, damping: Seconds) -> Self
+```
+
+Ease onto the target over about this long.
+
+### `Camera3d::fov`
+
+```rust
+pub const fn fov(self, degrees: f32) -> Self
+```
+
+Set the vertical field of view, in degrees.
+
 ## `thrum::Cell`
 
 ```rust
@@ -9449,6 +9829,140 @@ use thrum::prelude::*;
 let _coin = Collider2d::circle(0.25).on(Layer::new("coins"));
 ```
 
+## `thrum::Collider3d`
+
+```rust
+pub struct Collider3d {
+    /* private fields */
+}
+```
+
+A shape that detects contact in space.
+
+It is centred on its entity until a call places it otherwise. The calls that place it act in
+the order they are written, each on the shape as it then stands.
+```rust
+use thrum::prelude::*;
+let hero = Collider3d::capsule(0.35, 1.8).standing().on(Layer::new("heroes"));
+assert_eq!(hero, Collider3d::capsule(0.35, 1.8).offset(0, 0.9, 0).on(Layer::new("heroes")));
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Collider3d::sphere`
+
+```rust
+pub fn sphere(radius: impl Into<Num>) -> Self
+```
+
+A ball by its radius.
+```rust
+use thrum::prelude::*;
+let _ball = Collider3d::sphere(0.5);
+```
+
+### `Collider3d::capsule`
+
+```rust
+pub fn capsule(radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+An upright capsule by its radius and full height, including caps.
+```rust
+use thrum::prelude::*;
+let _walker = Collider3d::capsule(0.35, 1.8).standing();
+```
+
+### `Collider3d::cuboid`
+
+```rust
+pub fn cuboid(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+```
+
+A box by its full width, height and depth.
+```rust
+use thrum::prelude::*;
+let _crate = Collider3d::cuboid(1, 1, 1);
+```
+
+### `Collider3d::compound`
+
+```rust
+pub fn compound(parts: &[Self]) -> Self
+```
+
+One shape made of up to eight others, each placed about the entity. The whole is on one
+layer, named on the compound, whatever its parts say.
+```rust
+use thrum::prelude::*;
+let _table = Collider3d::compound(&[
+    Collider3d::cuboid(2, 0.1, 1).offset(0, 0.9, 0),
+    Collider3d::cuboid(0.2, 0.9, 0.2).standing(),
+]);
+```
+
+### `Collider3d::standing`
+
+```rust
+pub fn standing(self) -> Self
+```
+
+Raise the shape until its lowest point is at the entity's origin, so that the entity's
+position is where it stands.
+```rust
+use thrum::prelude::*;
+let feet = Collider3d::cuboid(1, 2, 1).standing();
+assert_eq!(feet, Collider3d::cuboid(1, 2, 1).offset(0, 1, 0));
+```
+
+### `Collider3d::offset`
+
+```rust
+pub fn offset(self, x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+```
+
+Shift the shape from where it now stands about its entity's origin.
+```rust
+use thrum::prelude::*;
+let _reach = Collider3d::sphere(0.25).offset(0, 1, -0.5);
+```
+
+### `Collider3d::turned`
+
+```rust
+pub fn turned(self, rotation: Rot3) -> Self
+```
+
+Turn the shape about its entity's origin.
+```rust
+use thrum::prelude::*;
+let _gate = Collider3d::cuboid(4, 3, 0.2).turned(Rot3::about_y(Angle::degrees(45)));
+```
+
+### `Collider3d::on`
+
+```rust
+pub const fn on(self, layer: Layer) -> Self
+```
+
+Put the shape on a named collision layer.
+```rust
+use thrum::prelude::*;
+let _coin = Collider3d::sphere(0.25).on(Layer::new("coins"));
+```
+
+### `Collider3d::sensor`
+
+```rust
+pub const fn sensor(self) -> Self
+```
+
+Let moves pass through the shape. Every query still finds it.
+```rust
+use thrum::prelude::*;
+let _doorway = Collider3d::cuboid(2, 3, 1).on(Layer::new("doors")).sensor();
+```
+
 ## `thrum::Color`
 
 ```rust
@@ -9466,7 +9980,7 @@ let _linear = thrum::Color::rgb(0.3, 0.4, 0.5);
 let _ = cream;
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
 
 ### `Color::WHITE`
 
@@ -11151,6 +11665,177 @@ use thrum::prelude::*;
 fn collect(space: Space2d) -> Vec<Entity> { space.within(Vec2::ZERO, 2).iter().map(|near| near.entity).collect() }
 ```
 
+## `thrum::Found3d`
+
+```rust
+pub struct Found3d<'t> {
+    /* private fields */
+}
+```
+
+A query for entities, with filters that can be added before it runs.
+```rust
+use thrum::prelude::*;
+fn query(space: Space3d) -> thrum::Found3d { space.nearest(Vec3::ZERO) }
+```
+
+Implements `IntoIterator`.
+
+### `Found3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search only the selected layers.
+```rust
+use thrum::prelude::*;
+const COINS: Layer = Layer::new("coins");
+fn any_coin(space: Space3d) -> bool { space.nearest(Vec3::ZERO).on(COINS).any() }
+```
+
+### `Found3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Exclude an entity from the results.
+```rust
+use thrum::prelude::*;
+fn another(space: Space3d, me: Entity) -> bool { space.nearest(Vec3::ZERO).except(me).any() }
+```
+
+### `Found3d::within`
+
+```rust
+pub fn within(self, radius: impl Into<Num>) -> Self
+```
+
+Limit the distance to result centres.
+```rust
+use thrum::prelude::*;
+fn near_enough(space: Space3d) -> bool { space.nearest(Vec3::ZERO).within(5).any() }
+```
+
+### `Found3d::first`
+
+```rust
+pub fn first(&self) -> Option<Near3d>
+```
+
+The closest result, with ties by spawn order.
+```rust
+use thrum::prelude::*;
+fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
+```
+
+### `Found3d::any`
+
+```rust
+pub fn any(&self) -> bool
+```
+
+Whether there is any result.
+```rust
+use thrum::prelude::*;
+fn occupied(space: Space3d) -> bool { space.within(Vec3::ZERO, 1).any() }
+```
+
+### `Found3d::count`
+
+```rust
+pub fn count(&self) -> usize
+```
+
+How many entities match the query.
+```rust
+use thrum::prelude::*;
+fn nearby(space: Space3d) -> usize { space.within(Vec3::ZERO, 3).count() }
+```
+
+### `Found3d::iter`
+
+```rust
+pub fn iter(&self) -> impl Iterator<Item = Near3d> + use<>
+```
+
+Visit the results in order of distance, with ties by spawn order.
+```rust
+use thrum::prelude::*;
+fn collect(space: Space3d) -> Vec<Entity> { space.within(Vec3::ZERO, 2).iter().map(|near| near.entity).collect() }
+```
+
+## `thrum::FoundPieces3d`
+
+```rust
+pub struct FoundPieces3d<'t> {
+    /* private fields */
+}
+```
+
+Pieces of the level covered by an overlap, optionally filtered by layer.
+
+```rust
+use thrum::prelude::*;
+fn count(found: thrum::FoundPieces3d) -> usize { found.iter().count() }
+```
+
+Implements `IntoIterator`.
+
+### `FoundPieces3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search the selected layers.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn danger(found: thrum::FoundPieces3d) -> bool { found.on(LAVA).any() }
+```
+
+### `FoundPieces3d::any`
+
+```rust
+pub fn any(&self) -> bool
+```
+
+Whether the shape touches any matching piece.
+
+```rust
+use thrum::prelude::*;
+fn blocked(found: thrum::FoundPieces3d) -> bool { found.any() }
+```
+
+### `FoundPieces3d::first`
+
+```rust
+pub fn first(&self) -> Option<Touched3d>
+```
+
+First matching piece in recipe order.
+
+```rust
+use thrum::prelude::*;
+fn first(found: thrum::FoundPieces3d) -> Option<thrum::Touched3d> { found.first() }
+```
+
+### `FoundPieces3d::iter`
+
+```rust
+pub fn iter(&self) -> impl Iterator<Item = Touched3d> + use<>
+```
+
+Visit matching pieces in recipe order, each once.
+
+```rust
+use thrum::prelude::*;
+fn count(found: thrum::FoundPieces3d) -> usize { found.iter().count() }
+```
+
 ## `thrum::FoundTiles`
 
 ```rust
@@ -11679,6 +12364,42 @@ Set the number of ticks per simulated second.
 let _builder = builder.tick_rate(30);
 ```
 
+## `thrum::Ground`
+
+```rust
+pub struct Ground {
+    /* private fields */
+}
+```
+
+The ground of a 3D scene.
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Ground::flat`
+
+```rust
+pub fn flat() -> Self
+```
+
+Level ground at height zero, out to the horizon.
+
+### `Ground::material`
+
+```rust
+pub fn material(self, material: impl Into<Material>) -> Self
+```
+
+Give the ground a material, or a colour for a matte one.
+
+### `Ground::on`
+
+```rust
+pub const fn on(self, layer: Layer) -> Self
+```
+
+Make the ground solid on this layer. Without a layer it is only drawn.
+
 ## `thrum::HEARD_WITHIN`
 
 ```rust
@@ -11778,6 +12499,31 @@ A contact produced by a sweep.
 ```rust
 use thrum::prelude::*;
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+## `thrum::Hit3d`
+
+```rust
+pub struct Hit3d {
+    pub entity: Option<Entity>,
+    pub layer: Layer,
+    pub surface: Surface,
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub fraction: Num,
+    pub mover_position: Vec3,
+    pub remaining_motion: Vec3,
+    pub depth: Num,
+    pub approach_speed: Num,
+}
+```
+
+A contact in space, from a sweep, a ray or a move.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
 ```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
@@ -12366,6 +13112,188 @@ use thrum::prelude::*;
 fn empty(tiles: Level2d) -> bool { tiles.piece_count() == 0 }
 ```
 
+## `thrum::Level3d`
+
+```rust
+pub struct Level3d<'t> {
+    /* private fields */
+}
+```
+
+Read-only queries of a scene's fixed 3D collision.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(level: Level3d, mover: Single<(&mut Transform3d, &Collider3d)>, tick: Tick) {
+    let (at, shape) = mover.into_inner();
+    let moved = level.move_shape(at.position, shape, vec3(0, -1, -4) * tick.dt()).on(GROUND);
+    at.follow(&moved);
+}
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `Level3d::move_shape`
+
+```rust
+pub fn move_shape(&self, from: Vec3, shape: &Collider3d, step: Vec3) -> Move3d<'t>
+```
+
+Advance a character's own collider against the level.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(level: Level3d, from: Vec3, shape: &Collider3d, step: Vec3) -> Vec3 {
+    level.move_shape(from, shape, step).on(GROUND).position
+}
+```
+
+### `Level3d::standing`
+
+```rust
+pub fn standing(&self, at: Vec3, shape: &Collider3d) -> bool
+```
+
+Whether a character stands on the level here: with a floor underfoot that its default
+move would walk on, on any layer.
+
+```rust
+use thrum::prelude::*;
+fn can_jump(level: Level3d, at: &Transform3d, shape: &Collider3d) -> bool {
+    level.standing(at.position, shape)
+}
+```
+
+### `Level3d::ray`
+
+```rust
+pub fn ray(&self, from: Vec3, to: Vec3) -> Swept3d<'t>
+```
+
+Cast a ray against the level.
+
+```rust
+use thrum::prelude::*;
+fn clear(level: Level3d, to: Vec3) -> bool { level.ray(Vec3::ZERO, to).first_hit().is_none() }
+```
+
+### `Level3d::sweep_sphere`
+
+```rust
+pub fn sweep_sphere(&self, from: Vec3, to: Vec3, radius: impl Into<Num>) -> Swept3d<'t>
+```
+
+Sweep a ball against the level.
+
+```rust
+use thrum::prelude::*;
+fn blocked(level: Level3d, to: Vec3) -> bool { level.sweep_sphere(Vec3::ZERO, to, 0.25).first_hit().is_some() }
+```
+
+### `Level3d::touching`
+
+```rust
+pub fn touching(&self, at: Vec3, shape: &Collider3d) -> FoundPieces3d<'t>
+```
+
+Find the pieces of the level touching the given shape.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn burns(level: Level3d, at: Vec3, shape: &Collider3d) -> bool {
+    level.touching(at, shape).on(LAVA).any()
+}
+```
+
+### `Level3d::solid_at`
+
+```rust
+pub fn solid_at(&self, point: Vec3) -> Option<Layer>
+```
+
+Find the first solid layer at a point in recipe order. Under a terrain is solid.
+
+```rust
+use thrum::prelude::*;
+fn buried(level: Level3d, at: Vec3) -> bool { level.solid_at(at).is_some() }
+```
+
+### `Level3d::ground_height`
+
+```rust
+pub fn ground_height(&self, x: impl Into<Num>, z: impl Into<Num>) -> Option<Num>
+```
+
+Height of the highest solid at these coordinates, on any layer. Nothing where there is no
+ground.
+
+```rust
+use thrum::prelude::*;
+fn drop_to_ground(level: Level3d, at: &mut Transform3d) {
+    if let Some(y) = level.ground_height(at.position.x, at.position.z) { at.position.y = y; }
+}
+```
+
+### `Level3d::mark`
+
+```rust
+pub fn mark(&self, mark: Mark) -> Vec3
+```
+
+Locate the only occurrence of a mark. If it is missing or repeated, the tick is refused.
+
+#### Panics
+A mark is missing or repeated when called outside a rule.
+
+```rust
+use thrum::prelude::*;
+const START: Mark = Mark::new("start");
+fn start(level: Level3d) -> Vec3 { level.mark(START) }
+```
+
+### `Level3d::marks`
+
+```rust
+pub fn marks(&self, mark: Mark) -> impl Iterator<Item = Vec3> + 't
+```
+
+Visit occurrences of a mark in the order they were set.
+
+```rust
+use thrum::prelude::*;
+const FLAG: Mark = Mark::new("flag");
+fn flags(level: Level3d) -> usize { level.marks(FLAG).count() }
+```
+
+### `Level3d::bounds`
+
+```rust
+pub const fn bounds(&self) -> Bounds3d
+```
+
+Bounds of the solid pieces a rule has added. The scene's own ground has none.
+
+```rust
+use thrum::prelude::*;
+fn far_edge(level: Level3d) -> Num { level.bounds().max.x }
+```
+
+### `Level3d::piece_count`
+
+```rust
+pub const fn piece_count(&self) -> usize
+```
+
+Number of pieces in the level, drawn or solid.
+
+```rust
+use thrum::prelude::*;
+fn empty(level: Level3d) -> bool { level.piece_count() == 0 }
+```
+
 ## `thrum::LevelMut2d`
 
 ```rust
@@ -12465,6 +13393,130 @@ Clear the maps, marks and fixed collision from the recipe.
 ```rust
 use thrum::prelude::*;
 fn empty(mut level: LevelMut2d) { level.clear(); }
+```
+
+## `thrum::LevelMut3d`
+
+```rust
+pub struct LevelMut3d<'t> {
+    /* private fields */
+}
+```
+
+Edit a scene's 3D level at the rule barrier.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn build(mut level: LevelMut3d) {
+    level.add(Model::cuboid(4, 1, 4), vec3(0, 0.5, -6), SOLID);
+    level.place(Model::sphere(0.5), vec3(3, 0.5, 0));
+    level.add_box(vec3(0, 2, 10), vec3(20, 4, 1), SOLID);
+}
+```
+
+### `LevelMut3d::add`
+
+```rust
+pub fn add(&mut self, model: Model, pose: impl Into<Transform3d>, layer: Layer) -> LevelPiece
+```
+
+Add a model that is drawn and solid, by its real shape.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn ramp(mut level: LevelMut3d) -> LevelPiece {
+    let slope = Transform3d::at(0, 1, -6).facing(vec3(0, 1, -3));
+    level.add(Model::cuboid(3, 0.2, 8).material(Color::GREY), slope, SOLID)
+}
+```
+
+### `LevelMut3d::place`
+
+```rust
+pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece
+```
+
+Add a model that is drawn and not solid.
+
+```rust
+use thrum::prelude::*;
+fn bush(mut level: LevelMut3d) -> LevelPiece {
+    level.place(Model::sphere(0.6).material(Color::GREEN), vec3(4, 0.4, 2))
+}
+```
+
+### `LevelMut3d::add_box`
+
+```rust
+pub fn add_box(&mut self, center: Vec3, size: Vec3, layer: Layer) -> LevelPiece
+```
+
+Add a box that is solid and not drawn, by its centre and full size.
+
+```rust
+use thrum::prelude::*;
+const EDGE: Layer = Layer::new("edge");
+fn fence(mut level: LevelMut3d) -> LevelPiece {
+    level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), EDGE)
+}
+```
+
+### `LevelMut3d::load`
+
+```rust
+pub fn load(&mut self, terrain: &Terrain, layer: Layer) -> LevelPiece
+```
+
+Replace the level with a terrain, drawn and solid.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn hill(mut level: LevelMut3d) {
+    level.load(&Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 8), GROUND);
+}
+```
+
+### `LevelMut3d::set_mark`
+
+```rust
+pub fn set_mark(&mut self, mark: Mark, point: Vec3)
+```
+
+Name a place. A mark can name several, and setting one where it already is does nothing.
+
+```rust
+use thrum::prelude::*;
+const SHRINE: Mark = Mark::new("shrine");
+fn site(mut level: LevelMut3d) { level.set_mark(SHRINE, vec3(12, 0, -4)); }
+```
+
+### `LevelMut3d::remove`
+
+```rust
+pub fn remove(&mut self, piece: LevelPiece) -> bool
+```
+
+Remove a live piece once. The recipe slot is immediately reusable.
+
+```rust
+use thrum::prelude::*;
+fn open(mut level: LevelMut3d, gate: LevelPiece) -> bool { level.remove(gate) }
+```
+
+### `LevelMut3d::clear`
+
+```rust
+pub fn clear(&mut self)
+```
+
+Clear the terrain, pieces and marks from the level. The scene's own ground stays.
+
+```rust
+use thrum::prelude::*;
+fn empty(mut level: LevelMut3d) { level.clear(); }
 ```
 
 ## `thrum::LevelPiece`
@@ -13249,6 +14301,42 @@ fn pose(game: &TestGame, hero: Entity) -> thrum::Result<Pose2d> {
 }
 ```
 
+## `thrum::Material`
+
+```rust
+pub struct Material {
+    /* private fields */
+}
+```
+
+How a surface takes light.
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
+
+### `Material::matte`
+
+```rust
+pub fn matte(color: Color) -> Self
+```
+
+A matte surface.
+
+### `Material::metal`
+
+```rust
+pub fn metal(color: Color) -> Self
+```
+
+A polished metal.
+
+### `Material::roughness`
+
+```rust
+pub fn roughness(self, roughness: impl Into<Num>) -> Self
+```
+
+Set how rough the surface is, from a mirror at 0 to chalk at 1.
+
 ## `thrum::Mix`
 
 ```rust
@@ -13295,6 +14383,58 @@ pausing: it would hold the pause it shows.
 fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
 ```
 
+## `thrum::Model`
+
+```rust
+pub struct Model {
+    /* private fields */
+}
+```
+
+A 3D shape an entity shows.
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Model::cuboid`
+
+```rust
+pub fn cuboid(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+```
+
+A box by its width, height and depth in metres.
+
+### `Model::sphere`
+
+```rust
+pub fn sphere(radius: impl Into<Num>) -> Self
+```
+
+A ball by its radius in metres.
+
+### `Model::capsule`
+
+```rust
+pub fn capsule(radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+An upright capsule by its radius and full height in metres.
+
+### `Model::cylinder`
+
+```rust
+pub fn cylinder(radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+An upright cylinder by its radius and height in metres.
+
+### `Model::material`
+
+```rust
+pub fn material(self, material: impl Into<Material>) -> Self
+```
+
+Give the model a material, or a colour for a matte one.
+
 ## `thrum::Motion`
 
 ```rust
@@ -13331,6 +14471,45 @@ Sweep the entity's collider against the motion of other colliders.
 ```rust
 use thrum::prelude::*;
 fn impact(space: Space2d, shot: Entity) -> Option<Hit> { space.motion_of(shot).sweep().first_hit() }
+```
+
+## `thrum::Motion3d`
+
+```rust
+pub struct Motion3d<'t> {
+    /* private fields */
+}
+```
+
+An entity's path between its tick start and its place at rule entry.
+```rust
+use thrum::prelude::*;
+fn travel(space: Space3d, shot: Entity) -> thrum::Motion3d { space.motion_of(shot) }
+```
+
+### `Motion3d::delta`
+
+```rust
+pub fn delta(&self) -> Vec3
+```
+
+The entity's displacement over its path this tick.
+```rust
+use thrum::prelude::*;
+fn displacement(space: Space3d, hero: Entity) -> Vec3 { space.motion_of(hero).delta() }
+```
+
+### `Motion3d::sweep`
+
+```rust
+pub fn sweep(&self) -> Swept3d<'t>
+```
+
+Sweep the entity's collider, turned as it now is, against the level and the motion of
+other colliders.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
 ```
 
 ## `thrum::Move2d`
@@ -13385,6 +14564,110 @@ Advance against these layers, sliding along contacts.
 ```rust
 use thrum::prelude::*;
 fn walk(moving: thrum::Move2d) -> thrum::Moved2d { moving.on(Layer::new("floor")) }
+```
+
+## `thrum::Move3d`
+
+```rust
+pub struct Move3d<'t> {
+    /* private fields */
+}
+```
+
+A character move awaiting its layer selection.
+
+It slides along what it meets, walks slopes up to 45 degrees, climbs steps of 0.3 m and
+stays on the ground over drops of 0.3 m. Each is a call to change where a character differs.
+The shape keeps its own turn and never takes the entity's.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn climb(moving: thrum::Move3d) -> thrum::Moved3d {
+    moving.max_slope(Angle::degrees(60)).step_up(0.5).on(GROUND)
+}
+```
+
+### `Move3d::up`
+
+```rust
+pub fn up(self, direction: Vec3) -> Self
+```
+
+The direction used to distinguish floors from ceilings.
+
+```rust
+use thrum::prelude::*;
+fn on_the_ceiling(moving: thrum::Move3d) -> thrum::Move3d { moving.up(vec3(0, -1, 0)) }
+```
+
+### `Move3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Skip the collider of the moving character.
+
+```rust
+use thrum::prelude::*;
+fn ignore_self(moving: thrum::Move3d, me: Entity) -> thrum::Move3d { moving.except(me) }
+```
+
+### `Move3d::max_slope`
+
+```rust
+pub const fn max_slope(self, slope: Angle) -> Self
+```
+
+The steepest ground that can be walked on, from 0 to 90 degrees. It is 45 degrees unless
+said. Steeper ground is a wall.
+
+```rust
+use thrum::prelude::*;
+fn goat(moving: thrum::Move3d) -> thrum::Move3d { moving.max_slope(Angle::degrees(65)) }
+```
+
+### `Move3d::step_up`
+
+```rust
+pub fn step_up(self, height: impl Into<Num>) -> Self
+```
+
+The highest step a character on the ground climbs without a jump. It is 0.3 m unless said,
+and zero climbs none.
+
+```rust
+use thrum::prelude::*;
+fn wheels(moving: thrum::Move3d) -> thrum::Move3d { moving.step_up(0) }
+```
+
+### `Move3d::snap_down`
+
+```rust
+pub fn snap_down(self, height: impl Into<Num>) -> Self
+```
+
+The deepest drop a character on the ground follows instead of leaving it. It is 0.3 m
+unless said, and zero follows none. A move that rises is never held down.
+
+```rust
+use thrum::prelude::*;
+fn ski(moving: thrum::Move3d) -> thrum::Move3d { moving.snap_down(0) }
+```
+
+### `Move3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Moved3d
+```
+
+Advance against these layers, sliding along contacts.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+fn walk(moving: thrum::Move3d) -> thrum::Moved3d { moving.on(GROUND) }
 ```
 
 ## `thrum::Moved2d`
@@ -13492,6 +14775,116 @@ Remove the components of velocity stopped during the move.
 ```rust
 use thrum::prelude::*;
 fn deflect(moved: &thrum::Moved2d, velocity: Vec2) -> Vec2 { moved.slide(velocity) }
+```
+
+## `thrum::Moved3d`
+
+```rust
+pub struct Moved3d {
+    pub position: Vec3,
+    /* private fields */
+}
+```
+
+The endpoint and contacts of a character move.
+
+```rust
+use thrum::prelude::*;
+fn end(moved: &thrum::Moved3d) -> Vec3 { moved.position }
+```
+
+### `Moved3d::contacts`
+
+```rust
+pub fn contacts(&self) -> &[Hit3d]
+```
+
+Contacts in time order.
+
+```rust
+use thrum::prelude::*;
+fn impact(moved: &thrum::Moved3d) -> Option<Hit3d> { moved.contacts().first().copied() }
+```
+
+### `Moved3d::floor`
+
+```rust
+pub const fn floor(&self) -> Option<Hit3d>
+```
+
+The surface supporting the mover at its endpoint, if present.
+
+```rust
+use thrum::prelude::*;
+fn ridden(moved: &thrum::Moved3d) -> Option<Entity> { moved.floor()?.entity }
+```
+
+### `Moved3d::on_floor`
+
+```rust
+pub const fn on_floor(&self) -> bool
+```
+
+Whether the mover ends on a floor.
+
+```rust
+use thrum::prelude::*;
+fn grounded(moved: &thrum::Moved3d) -> bool { moved.on_floor() }
+```
+
+### `Moved3d::on_ceiling`
+
+```rust
+pub const fn on_ceiling(&self) -> bool
+```
+
+Whether the mover ends against a ceiling.
+
+```rust
+use thrum::prelude::*;
+fn hit_head(moved: &thrum::Moved3d) -> bool { moved.on_ceiling() }
+```
+
+### `Moved3d::wall`
+
+```rust
+pub const fn wall(&self) -> Option<Hit3d>
+```
+
+The wall the mover ends against, if present. Its normal points at the mover.
+
+```rust
+use thrum::prelude::*;
+fn wall_jump(moved: &thrum::Moved3d) -> Option<Vec3> {
+    Some((moved.wall()?.normal + Vec3::UP) * 5)
+}
+```
+
+### `Moved3d::blocked`
+
+```rust
+pub fn blocked(&self) -> bool
+```
+
+Whether the mover ends in contact with a surface.
+
+```rust
+use thrum::prelude::*;
+fn resting_against_something(moved: &thrum::Moved3d) -> bool { moved.blocked() }
+```
+
+### `Moved3d::slide`
+
+```rust
+pub fn slide(&self, velocity: Vec3) -> Vec3
+```
+
+Remove the components of velocity stopped during the move. A floor ends a fall and never
+gives a rise, so a walker does not leave the ground at the top of a slope.
+
+```rust
+use thrum::prelude::*;
+fn deflect(moved: &thrum::Moved3d, velocity: Vec3) -> Vec3 { moved.slide(velocity) }
 ```
 
 ## `thrum::Multiplayer`
@@ -13830,6 +15223,25 @@ An entity found by a spatial query.
 ```rust
 use thrum::prelude::*;
 fn first_coin(space: Space2d) -> Option<thrum::Near> { space.nearest(Vec2::ZERO).on(Layer::new("coins")).first() }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::Near3d`
+
+```rust
+pub struct Near3d {
+    pub entity: Entity,
+    pub position: Vec3,
+    pub distance: Num,
+}
+```
+
+An entity found by a query in space.
+```rust
+use thrum::prelude::*;
+const COINS: Layer = Layer::new("coins");
+fn first_coin(space: Space3d, at: Vec3) -> Option<thrum::Near3d> { space.nearest(at).on(COINS).first() }
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
@@ -17881,14 +19293,44 @@ scene.shader(thrum::ShaderAsset::new("tint"));
 ### `Scene::camera`
 
 ```rust
-pub fn camera(&mut self, camera: Camera2d)
+pub fn camera(&mut self, camera: impl Into<SceneCamera>)
 ```
 
-Choose the 2D camera this scene starts with.
+Choose the camera this scene starts with. A `Camera2d` makes it a 2D scene and a
+`Camera3d` a 3D one.
 
 ```rust
 let mut scene = thrum::Scene::<()>::default();
 scene.camera(thrum::Camera2d::fit_height(14.0));
+let mut valley = thrum::Scene::<()>::default();
+valley.camera(thrum::Camera3d::following_my_character());
+```
+
+### `Scene::sky`
+
+```rust
+pub fn sky(&mut self, sky: Sky)
+```
+
+Choose the Sun and air this 3D scene starts with.
+
+```rust
+let mut scene = thrum::Scene::<()>::default();
+scene.sky(thrum::Sky::clear().sun(22.0, 235.0));
+```
+
+### `Scene::ground`
+
+```rust
+pub fn ground(&mut self, ground: Ground)
+```
+
+Lay the ground a 3D scene stands on.
+
+```rust
+use thrum::prelude::*;
+let mut scene = thrum::Scene::<()>::default();
+scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
 ```
 
 ### `Scene::music`
@@ -18138,6 +19580,16 @@ let game = thrum::Game::new("Example")
     .scene(|_: &mut thrum::Scene<Play>| {}).test().unwrap();
 assert!(game.in_scene::<Play>());
 ```
+
+## `thrum::SceneCamera`
+
+```rust
+pub struct SceneCamera(_);
+```
+
+The camera a scene starts with, which also says whether the scene is 2D or 3D.
+
+Implements `From<Camera2d>`, `From<Camera3d>`.
 
 ## `thrum::SceneRequest`
 
@@ -19240,6 +20692,35 @@ let heading = thrum::Style::new().size(thrum::Size::Title);
 
 Implements `Clone`, `Copy`, `Debug`, `Eq`, `Hash`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
+## `thrum::Sky`
+
+```rust
+pub struct Sky {
+    pub sun_height: f32,
+    pub sun_bearing: f32,
+}
+```
+
+The Sun and the air.
+
+Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Sky::clear`
+
+```rust
+pub const fn clear() -> Self
+```
+
+A clear day.
+
+### `Sky::sun`
+
+```rust
+pub const fn sun(self, height: f32, bearing: f32) -> Self
+```
+
+Put the Sun at a height and a bearing, in degrees.
+
 ## `thrum::Slot`
 
 ```rust
@@ -19552,6 +21033,128 @@ Query colliders as they stood when the tick began.
 ```rust
 use thrum::prelude::*;
 fn near_before_move(space: Space2d) -> bool { space.at_tick_start().within(Vec2::ZERO, 2).any() }
+```
+
+## `thrum::Space3d`
+
+```rust
+pub struct Space3d<'t> {
+    /* private fields */
+}
+```
+
+Read-only queries of the colliders in space and the 3D level, at a rule's entry.
+```rust
+use thrum::prelude::*;
+const ENEMIES: Layer = Layer::new("enemies");
+fn surrounded(space: Space3d, at: Vec3) -> bool { space.within(at, 4).on(ENEMIES).count() > 3 }
+```
+
+Implements `Clone`, `Copy`, `TrivialClone`.
+
+### `Space3d::move_shape`
+
+```rust
+pub fn move_shape(&self, from: Vec3, shape: &Collider3d, step: Vec3) -> Move3d<'t>
+```
+
+Move a character against the level and current colliders, passing through sensors.
+
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn walk(space: Space3d, mover: Single<(Entity, &mut Transform3d, &Collider3d)>, tick: Tick) {
+    let (me, at, shape) = mover.into_inner();
+    let moved = space.move_shape(at.position, shape, vec3(0, -1, -4) * tick.dt()).except(me).on(SOLID);
+    at.follow(&moved);
+}
+```
+
+### `Space3d::touching`
+
+```rust
+pub fn touching(&self, entity: Entity) -> Found3d<'t>
+```
+
+Find colliders touching the given entity's collider.
+```rust
+use thrum::prelude::*;
+fn taken(space: Space3d, coin: Entity) -> bool { space.touching(coin).any() }
+```
+
+### `Space3d::within`
+
+```rust
+pub fn within(&self, point: Vec3, radius: impl Into<Num>) -> Found3d<'t>
+```
+
+Find colliders touching or lying within the ball.
+```rust
+use thrum::prelude::*;
+fn near_spawn(space: Space3d) -> bool { space.within(Vec3::ZERO, 2).any() }
+```
+
+### `Space3d::nearest`
+
+```rust
+pub fn nearest(&self, point: Vec3) -> Found3d<'t>
+```
+
+Find collider centres by distance from this point.
+```rust
+use thrum::prelude::*;
+fn closest(space: Space3d) -> Option<thrum::Near3d> { space.nearest(Vec3::ZERO).first() }
+```
+
+### `Space3d::ray`
+
+```rust
+pub fn ray(&self, from: Vec3, to: Vec3) -> Swept3d<'t>
+```
+
+Cast a ray from start to end against the level and current colliders.
+```rust
+use thrum::prelude::*;
+const SOLID: Layer = Layer::new("solid");
+fn visible(space: Space3d, eye: Vec3, target: Vec3) -> bool {
+    space.ray(eye, target).on(SOLID).first_hit().is_none()
+}
+```
+
+### `Space3d::sweep_sphere`
+
+```rust
+pub fn sweep_sphere(&self, from: Vec3, to: Vec3, radius: impl Into<Num>) -> Swept3d<'t>
+```
+
+Sweep a ball from start to end against the level and current colliders.
+```rust
+use thrum::prelude::*;
+fn clear(space: Space3d, to: Vec3) -> bool { space.sweep_sphere(Vec3::ZERO, to, 0.25).first_hit().is_none() }
+```
+
+### `Space3d::motion_of`
+
+```rust
+pub const fn motion_of(&self, entity: Entity) -> Motion3d<'t>
+```
+
+Read an entity's path over the current tick.
+```rust
+use thrum::prelude::*;
+fn displacement(space: Space3d, hero: Entity) -> Vec3 { space.motion_of(hero).delta() }
+```
+
+### `Space3d::at_tick_start`
+
+```rust
+pub const fn at_tick_start(self) -> Self
+```
+
+Query colliders as they stood when the tick began.
+```rust
+use thrum::prelude::*;
+fn near_before_move(space: Space3d) -> bool { space.at_tick_start().within(Vec3::ZERO, 2).any() }
 ```
 
 ## `thrum::Spawn`
@@ -20188,6 +21791,25 @@ Draw this behind the text in place of the default dark panel.
 let bare = thrum::Style::new().panel(thrum::Panel::None);
 ```
 
+## `thrum::Surface`
+
+```rust
+pub enum Surface {
+    Floor,
+    Wall,
+    Ceiling,
+}
+```
+
+What a surface is to something standing upright on it.
+```rust
+use thrum::prelude::*;
+use thrum::Surface;
+fn landed_on(hit: Hit3d) -> bool { hit.surface == Surface::Floor }
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Surface>`, `PartialEq`.
+
 ## `thrum::Swept`
 
 ```rust
@@ -20248,6 +21870,71 @@ Contacts ordered by time, with ties by spawn order.
 ```rust
 use thrum::prelude::*;
 fn impacts(space: Space2d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
+```
+
+## `thrum::Swept3d`
+
+```rust
+pub struct Swept3d<'t> {
+    /* private fields */
+}
+```
+
+Contacts along a path, with optional layer and entity filters.
+
+A sweep gives one contact for each entity and each piece of the level it meets: the first.
+```rust
+use thrum::prelude::*;
+fn trajectory(space: Space3d, to: Vec3) -> thrum::Swept3d { space.sweep_sphere(Vec3::ZERO, to, 0.5) }
+```
+
+### `Swept3d::on`
+
+```rust
+pub fn on(self, layers: impl Into<Layers>) -> Self
+```
+
+Search only the selected layers.
+```rust
+use thrum::prelude::*;
+const WALLS: Layer = Layer::new("walls");
+fn blocked(space: Space3d, to: Vec3) -> bool { space.ray(Vec3::ZERO, to).on(WALLS).first_hit().is_some() }
+```
+
+### `Swept3d::except`
+
+```rust
+pub const fn except(self, entity: Entity) -> Self
+```
+
+Exclude an entity from the results.
+```rust
+use thrum::prelude::*;
+fn blocked(space: Space3d, to: Vec3, me: Entity) -> bool { space.ray(Vec3::ZERO, to).except(me).first_hit().is_some() }
+```
+
+### `Swept3d::first_hit`
+
+```rust
+pub fn first_hit(&self) -> Option<Hit3d>
+```
+
+The earliest contact, with ties to the level and then by spawn order.
+```rust
+use thrum::prelude::*;
+fn impact(space: Space3d, shot: Entity) -> Option<Hit3d> { space.motion_of(shot).sweep().first_hit() }
+```
+
+### `Swept3d::hits`
+
+```rust
+pub fn hits(&self) -> impl Iterator<Item = Hit3d> + use<>
+```
+
+Contacts ordered by time, with ties to the level and then by spawn order.
+```rust
+use thrum::prelude::*;
+fn impacts(space: Space3d, shot: Entity) -> usize { space.motion_of(shot).sweep().hits().count() }
 ```
 
 ## `thrum::Tally`
@@ -20322,6 +22009,47 @@ Whether all addressed players have answered.
 
 ```rust
 fn done(tally: &thrum::Tally<u32>) -> bool { tally.everyone_answered() }
+```
+
+## `thrum::Terrain`
+
+```rust
+pub struct Terrain(_);
+```
+
+The ground of a 3D level, as a grid of heights. What is drawn and what is stood on both come
+from it.
+
+A record holds one as `(cell: 1.0, heights: [[0.0, 0.0], [0.5, 1.0]])`.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+#[derive(Content)]
+struct Valley { terrain: Terrain }
+fn enter(valleys: Content<Valley>, mut level: LevelMut3d) {
+    for (_, valley) in valleys.iter() { level.load(&valley.terrain, GROUND); }
+}
+```
+
+Implements `Clone`, `Debug`, `PartialEq`.
+
+### `Terrain::from_heights`
+
+```rust
+pub fn from_heights<R>(rows: impl IntoIterator<Item = R>, cell: impl Into<Num>) -> Self where R: IntoIterator<Item: Into<Num>>
+```
+
+Make a terrain from rows of heights in metres, `cell` metres apart, centred on the origin.
+
+Heights in a row run east, along +X, and the rows run south, along +Z, so the rows read
+as a map with north at the top. A grid no level can stand on, such as one with rows of
+different lengths, is refused when it is loaded.
+
+```rust
+use thrum::prelude::*;
+// A hill 2 m high in the middle of a square 4 m across.
+let _hill = Terrain::from_heights([[0, 0, 0], [0, 2, 0], [0, 0, 0]], 2);
 ```
 
 ## `thrum::TestGame`
@@ -20710,6 +22438,23 @@ Read the fixed collision and marks of the committed scene.
 use thrum::prelude::*;
 let game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 assert_eq!(game.level2d().piece_count(), 0);
+```
+
+### `TestGame::level3d`
+
+```rust
+pub fn level3d(&self) -> Level3d<'_>
+```
+
+Read the fixed 3D collision and marks of the committed scene.
+
+```rust
+use thrum::prelude::*;
+const GROUND: Layer = Layer::new("ground");
+let game = Game::new("Field")
+    .scene(|scene: &mut Scene| { scene.ground(Ground::flat().on(GROUND)); })
+    .test().unwrap();
+assert_eq!(game.level3d().ground_height(3, 4), Some(Num::ZERO));
 ```
 
 ### `TestGame::level_builds`
@@ -23560,6 +25305,25 @@ use thrum::{Num, Tick, Timer};
 fn elapsed(tick: Tick) -> Num { Timer::IDLE.fraction(tick) }
 ```
 
+## `thrum::Touched3d`
+
+```rust
+pub struct Touched3d {
+    pub piece: Option<LevelPiece>,
+    pub layer: Layer,
+}
+```
+
+A piece of the level found by an overlap.
+
+```rust
+use thrum::prelude::*;
+const LAVA: Layer = Layer::new("lava");
+fn is_lava(found: thrum::Touched3d) -> bool { found.layer == LAVA }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::Transform2d`
 
 ```rust
@@ -23672,7 +25436,7 @@ let at = Transform3d::at(1, 2, 3).scaled(2);
 assert_eq!(at.position, vec3(1, 2, 3));
 ```
 
-Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `From<Transform3d>`, `PartialEq`.
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `From<Transform3d>`, `From<Vec3>`, `PartialEq`.
 
 ### `Transform3d::ORIGIN`
 
@@ -23764,6 +25528,46 @@ use thrum::prelude::*;
 let mut at = Transform3d::ORIGIN;
 at.teleport(vec3(3, 4, 5));
 assert_eq!(at.position, vec3(3, 4, 5));
+```
+
+### `Transform3d::follow`
+
+```rust
+pub fn follow(&mut self, moved: &Moved3d)
+```
+
+Stand at a move's endpoint and retain its timed path through this tick.
+
+```rust
+use thrum::prelude::*;
+fn step(at: &mut Transform3d, moved: &thrum::Moved3d) { at.follow(moved); }
+```
+
+### `Transform3d::turn_y`
+
+```rust
+pub fn turn_y(&mut self, angle: Angle)
+```
+
+Turn further about the upward axis, keeping any tilt. A positive angle turns left.
+```rust
+use thrum::prelude::*;
+let mut at = Transform3d::ORIGIN;
+at.turn_y(Angle::degrees(90));
+assert_eq!(at.rotation.forward(), vec3(-1, 0, 0));
+```
+
+### `Transform3d::moved`
+
+```rust
+pub fn moved(self, offset: Vec3) -> Self
+```
+
+Shift the position while building a transform, whatever way it is turned.
+```rust
+use thrum::prelude::*;
+let above = Transform3d::at(2, 0, 0).moved(Vec3::UP * 3);
+assert_eq!(above.position, vec3(2, 3, 0));
 ```
 
 ## `thrum::Ui`
@@ -24195,6 +25999,18 @@ use thrum::prelude::*;
 assert_eq!(Vec3::ZERO, vec3(0, 0, 0));
 ```
 
+### `Vec3::UP`
+
+```rust
+pub const UP: Self
+```
+
+The unit vector straight up.
+```rust
+use thrum::prelude::*;
+assert_eq!(Vec3::UP * 3, vec3(0, 3, 0));
+```
+
 ### `Vec3::lit`
 
 ```rust
@@ -24218,6 +26034,19 @@ Sum the component-wise products.
 ```rust
 use thrum::prelude::*;
 assert_eq!(vec3(2, 3, 4).dot(vec3(0, 1, 0)), num(3.0));
+```
+
+### `Vec3::cross`
+
+```rust
+pub fn cross(self, other: Self) -> Self
+```
+
+The vector at right angles to both, by the right-hand rule. It is zero for parallel vectors.
+```rust
+use thrum::prelude::*;
+let forward = vec3(0, 0, -1);
+assert_eq!(forward.cross(Vec3::UP), forward.right());
 ```
 
 ### `Vec3::length_squared`

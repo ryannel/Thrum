@@ -14,19 +14,20 @@ The installed tool prints this book as it stood when the tool was built:
 6. [Read the player's controls](input.md): Actions bound to keys, the pointer, game pads and touch, and how rules read them.
 7. [Make things from prefabs](prefabs.md): Prefabs, variants, families of parts, spawning, attaching and despawning.
 8. [Levels and character moves in 2D](levels.md): Tile levels, colliders and moving characters through a level.
-9. [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
-10. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
-11. [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
-12. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
-13. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
-14. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
-15. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
-16. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
-17. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
-18. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
-19. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
-20. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
-21. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
-22. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
-23. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
-24. [When something goes wrong](errors.md): What each refusal and error code means and what to do.
+9. [Levels and character moves in 3D](levels3d.md): Solid ground, terrain, colliders and characters that walk, climb and jump.
+10. [Rigid bodies in 2D](bodies.md): Bodies that fall, collide, rest and push, the step among a scene's rules, and contacts.
+11. [Run on the Mac, in Chrome and on the simulator](run.md): Run a game, pick a scene, record a run and replay it.
+12. [Test a game with no window](testing.md): Step a game in a Cargo test, press its controls and read its world.
+13. [Show a game's interface](interface.md): A status display, a pause menu, a choice of cards, and title and result pages.
+14. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
+15. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
+16. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
+17. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
+18. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.
+19. [Play the same game alone or together](multiplayer.md): Make a game multiplayer: seats, players, a lobby and the portable rules.
+20. [Invite friends to a match](invites.md): A match service, invite codes and links, and what the lobby says when it refuses.
+21. [Give a game sound](sound.md): Sounds, music that follows play, volume and hearing sound in a test.
+22. [Ship a game and host its matches](ship.md): Export for the Mac, the web and the iPhone, and host matches for players.
+23. [Numbers, time and space](numbers.md): The portable numbers rules use, vectors, angles, time and spatial queries.
+24. [How do I](howto.md): Short answers by task, each pointing at the chapter that teaches it.
+25. [When something goes wrong](errors.md): What each refusal and error code means and what to do.
