@@ -39,7 +39,7 @@ pub(crate) enum BloomStage {
     /// 13-tap downsample into mip `level` (`0..MAX_MIPS`). Level 0 reads the full picture and
     /// limits each texel's light first.
     Downsample(u32),
-    /// 9-tap tent upsample of the sum so far from `level + 1`, added to a weighted `level`.
+    /// 9-tap tent upsample of the sum so far from `level + 1`, added to `level`.
     Upsample(u32),
     /// Energy-preserving mix of `mip[0]` with the input scene-linear image.
     Composite,
@@ -102,18 +102,12 @@ pub(crate) fn mip_extents(output: [u32; 2]) -> Vec<[u32; 2]> {
     extents
 }
 
-/// Share of the glow that mip `level` of `levels` carries, relative to the coarsest. Wider
-/// levels carry more: the glow stays soft and wide, and the narrow levels, where a highlight a
-/// few pixels wide would pulse as it crosses the pixel grid, stay faint.
-fn level_weight(level: usize, levels: usize) -> f32 {
-    ((level + 1) as f32 / levels.max(1) as f32).powi(3)
-}
-
-/// Scale that makes the levels' weights sum to one.
+/// Scale that makes the levels' equal shares of the glow sum to one. Each level is twice as wide
+/// and a quarter as bright as the one before, so equal shares fall with about the square of the
+/// distance: strongest beside a highlight and faint across the picture. Shares that favour the
+/// wide levels lift every shadow by an even haze instead.
 fn inv_weight(levels: usize) -> f32 {
-    1.0 / (0..levels.max(1))
-        .map(|level| level_weight(level, levels))
-        .sum::<f32>()
+    1.0 / levels.max(1) as f32
 }
 
 /// Prepared device-lifetime pipelines and sampler for bloom.
@@ -205,7 +199,7 @@ impl BloomPipelines {
             Some(wgpu::BlendState {
                 color: wgpu::BlendComponent {
                     src_factor: wgpu::BlendFactor::One,
-                    dst_factor: wgpu::BlendFactor::Constant,
+                    dst_factor: wgpu::BlendFactor::One,
                     operation: wgpu::BlendOperation::Add,
                 },
                 alpha: wgpu::BlendComponent::REPLACE,
@@ -245,6 +239,8 @@ impl BloomPipelines {
 
 /// Graph resource IDs owned by one compiled bloom stage.
 pub(crate) struct BloomResources {
+    /// The image the chain reads, on which effects before tone are drawn.
+    pub input: ResourceId,
     pub mips: Vec<ResourceId>,
     pub output: ResourceId,
     pub composite_pass: usize,
@@ -375,6 +371,7 @@ impl BloomResources {
         graph.dependency(prev_pass, composite_pass)?;
 
         Ok(Self {
+            input: input.clone(),
             mips,
             output,
             composite_pass,
@@ -384,6 +381,7 @@ impl BloomResources {
 
 /// Extent-bound textures, bind groups and params buffer for bloom on one target.
 pub(crate) struct BloomTarget {
+    input_view: wgpu::TextureView,
     mip_views: Vec<wgpu::TextureView>,
     output_view: wgpu::TextureView,
     downsample_groups: Vec<wgpu::BindGroup>,
@@ -486,6 +484,7 @@ impl BloomTarget {
         });
 
         Ok(Self {
+            input_view: input_view.clone(),
             mip_views,
             output_view,
             downsample_groups,
@@ -584,18 +583,20 @@ impl BloomTarget {
             .ok_or(RenderError::GraphPassMismatch)?;
         rpass.set_pipeline(pipeline);
         rpass.set_bind_group(0, group, &[]);
-        if let BloomStage::Upsample(level) = stage {
-            // The pass scales the level it blends onto; the coarser sum it adds is weighted.
-            let weight = f64::from(level_weight(level as usize, self.levels));
-            rpass.set_blend_constant(wgpu::Color {
-                r: weight,
-                g: weight,
-                b: weight,
-                a: 1.0,
-            });
-        }
         rpass.draw(0..3, 0..1);
         Ok(())
+    }
+}
+
+/// The image before the camera chain's first stage: what effects drawn before tone land on, so
+/// that every stage treats them as part of the picture.
+pub(super) fn before_chain<'a>(
+    ids: &'a super::TargetResources,
+    target: &'a super::OffscreenTarget,
+) -> (&'a ResourceId, &'a wgpu::TextureView) {
+    match (&ids.bloom, &target.bloom) {
+        (Some(resources), Some(bloom)) => (&resources.input, &bloom.input_view),
+        _ => (&ids.pre_tone.colour, &target.display.colour),
     }
 }
 

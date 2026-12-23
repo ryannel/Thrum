@@ -406,13 +406,15 @@ impl TracedReflectionView {
             .group(frame.exposure_side)
             .ok_or(RenderError::GraphPassMismatch)?;
         let target = frame.target;
+        let (resource, view) =
+            crate::synthetic::camera_bloom::before_chain(frame.graph_ids, target);
         let mut pass = compiled
             .begin_render(
                 frame.encoder,
                 [Some(GraphColorAttachment {
-                    resource: &frame.graph_ids.pre_tone.colour,
+                    resource,
                     range: 0..1,
-                    view: &target.display.colour,
+                    view,
                     clear: wgpu::Color::BLACK,
                 })],
                 None,

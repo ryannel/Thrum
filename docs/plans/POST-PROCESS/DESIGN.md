@@ -144,7 +144,7 @@ picture.
 ### Bloom (WP1)
 
 The image is filtered down through a chain of halving levels and back up, each upsample adding the level
-below it, with the wider levels weighted more so the glow is broad and soft. Each pixel then trades the light the chain took from it for
+below it with an equal share, so the glow is strongest beside a highlight and falls off with distance. Each pixel then trades the light the chain took from it for
 the light the chain brings back, scaled by the intensity: an intensity of zero is the picture, and at every intensity the frame's summed
 light is the input's, so a uniform image comes through unchanged. What one texel can give the chain is rolled off toward a limit far above
 white before anything is averaged, so the Sun's disc does not become a solid plate and a highlight a few texels wide does not pulse. No
