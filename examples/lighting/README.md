@@ -42,7 +42,7 @@ of any changes over 25% beside it. Both targets use the same check in scripts/li
 
 `THRUM_LIGHTING_JOURNEY=gloss` (`?journey=gloss` in Chrome) shows seven metal spheres from glossy to fully
 rough under the open sky, and `gloss-cloud` the same under broken cloud. Each sphere reads one level of the
-sky's reflection. `THRUM_GLOSS_INSPECT=RUN` captures it on the Mac and
+sky's reflection. `THRUM_GLOSS_INSPECT=RUN` captures it on the Mac (`THRUM_GLOSS_SKY=clear` or `cloud` for one sky) and
 `node examples/lighting/gloss_chrome.mjs RUN` in Chrome, with both settings of the
 `atmosphere.reflection filter` quality control. `python3 examples/lighting/package_gloss.py RUN REVIEW` puts the
 original filter above the filtered chain in each still and movie.

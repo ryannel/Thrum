@@ -41,7 +41,11 @@ pub(super) fn run(output: &Path) -> Result<(), Failure> {
             caps.recipe().map_err(|error| format!("{error:?}"))?
         ),
     )?;
+    let only = std::env::var("THRUM_GLOSS_SKY").ok();
     for (sky, clouds) in [("clear", false), ("cloud", true)] {
+        if only.as_deref().is_some_and(|only| only != sky) {
+            continue;
+        }
         for (arm, filter) in ARMS {
             let mut game = lighting_scene::gloss::build(clouds)?;
             game.reload();
@@ -62,12 +66,14 @@ pub(super) fn run(output: &Path) -> Result<(), Failure> {
                 },
             )?;
             fixed(&mut scene, &device, &output.join(format!("{sky}-{arm}")))?;
-            for take in ["clock", "scrub"] {
+            // The cloud model runs too slowly offscreen for a realtime take.
+            let takes: &[&str] = if clouds { &[] } else { &["clock", "scrub"] };
+            for take in takes {
                 motion(
                     &mut scene,
                     &device,
                     &output.join(format!("{sky}-{take}-{arm}")),
-                    take == "scrub",
+                    *take == "scrub",
                 )?;
             }
             if scene.omissions() != 0 {

@@ -390,8 +390,10 @@ fn shader_constants() -> String {
 
 fn chain_constants() -> String {
     let mut source = format!(
-        "const REFLECTION_CHAIN_EDGE:u32={}u;\nconst CHAIN_LEVEL_BIAS:f32={CHAIN_LEVEL_BIAS:?};\nconst CHAIN_SPANS=array<vec2<u32>,{MIP_COUNT}>(\n",
+        "const REFLECTION_CHAIN_EDGE:u32={}u;\nconst REFLECTION_CHAIN_GROUP:u32={}u;\nconst CHAIN_LANES=array<u32,{MIP_COUNT}>({});\nconst CHAIN_LEVEL_BIAS:f32={CHAIN_LEVEL_BIAS:?};\nconst CHAIN_SPANS=array<vec2<u32>,{MIP_COUNT}>(\n",
         chain::WORKGROUP_EDGE,
+        chain::FILTER_GROUP,
+        chain::LANES.map(|lanes| format!("{lanes}u")).join(","),
     );
     push_spans(&mut source, sample_count(PREFILTER_COUNTS), CHAIN_COUNTS);
     source.push_str(");\n");

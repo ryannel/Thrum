@@ -6,6 +6,10 @@ use crate::error::RenderError;
 use crate::shaders::{Shader, wgsl};
 
 pub(super) const WORKGROUP_EDGE: u32 = 8;
+pub(super) const FILTER_GROUP: u32 = 64;
+/// Invocations that share a texel's taps, more where a level has fewer texels.
+/// Each count divides the workgroup and leaves whole workgroups of texels a face.
+pub(super) const LANES: [u32; MIP_COUNT as usize] = [64, 8, 8, 16, 64, 64, 64];
 pub(in crate::atmosphere) const ENCODING_BYTES: u64 = 16;
 
 #[derive(Clone)]
@@ -149,7 +153,7 @@ impl ReflectionChain {
             .ok_or(RenderError::GraphPassMismatch)?;
         pass.set_pipeline(&self.filter_pipeline);
         pass.set_bind_group(0, group, &[]);
-        dispatch(pass, mip);
+        pass.dispatch_workgroups(filter_groups(mip), 6, 1);
         Ok(())
     }
 }
@@ -168,6 +172,22 @@ fn encodings<'a>(
             resource: buffer.as_entire_binding(),
         })
 }
+
+/// Workgroups that cover one face of a filtered level.
+const fn filter_groups(mip: u32) -> u32 {
+    let edge = CUBE_SIZE >> mip;
+    let lanes = edge * edge * LANES[mip as usize];
+    assert!(lanes.is_multiple_of(FILTER_GROUP));
+    lanes / FILTER_GROUP
+}
+
+const _: () = {
+    let mut mip = 1;
+    while mip < MIP_COUNT {
+        assert!(filter_groups(mip) > 0);
+        mip += 1;
+    }
+};
 
 fn dispatch(pass: &mut wgpu::ComputePass<'_>, mip: u32) {
     let edge = (CUBE_SIZE >> mip).div_ceil(WORKGROUP_EDGE);
