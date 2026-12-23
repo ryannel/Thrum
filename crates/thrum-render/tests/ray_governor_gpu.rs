@@ -72,7 +72,7 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
         ("Sun penumbra settle length", 16),
         ("Sun penumbra dive limit", 30),
         ("Sun penumbra rim rays", 4),
-        ("lamp shadow rays", 32),
+        ("lamp maps", 8),
         ("Ambient occlusion extent", 1),
         ("Ambient occlusion settle length", 16),
     ];
@@ -155,7 +155,7 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
             ("Sun penumbra settle length", 16),
             ("Sun penumbra dive limit", 30),
             ("Sun penumbra rim rays", rim_rays),
-            ("lamp shadow rays", 32),
+            ("lamp maps", 8),
             ("Ambient occlusion extent", ao_extent),
             ("Ambient occlusion settle length", 16),
         ];
@@ -439,7 +439,7 @@ fn ray_effects_step_by_governor_tier_without_allocating() {
         "Sun penumbra settle length",
         "Sun penumbra dive limit",
         "Sun penumbra rim rays",
-        "lamp shadow rays",
+        "lamp maps",
         "Ambient occlusion extent",
         "Ambient occlusion settle length",
     ];

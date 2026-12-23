@@ -73,7 +73,7 @@ fn ray_quality_knobs_declare_and_respect_invalidation_without_allocating() {
         ),
         ("Sun penumbra dive limit", QualityInvalidation::EffectHistory),
         ("Sun penumbra rim rays", QualityInvalidation::None),
-        ("lamp shadow rays", QualityInvalidation::ViewHistory),
+        ("lamp maps", QualityInvalidation::None),
         (
             "Ambient occlusion extent",
             QualityInvalidation::EffectHistory,

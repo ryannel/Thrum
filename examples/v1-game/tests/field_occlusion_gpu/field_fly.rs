@@ -231,6 +231,41 @@ fn step_unseen(host: &mut FrameHost<GameWorld, GameScene>, tick: u64) {
     assert!(!report.submitted, "no view of tick {tick}");
 }
 
+/// The dense field at 640 by 360, drawn in one culling mode with nothing carried between frames.
+async fn field(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    capabilities: &DeviceCapabilities,
+    camera_culling: CullMode,
+    field_meshes: bool,
+) -> FrameHost<GameWorld, GameScene> {
+    GameSetup {
+        sprite_scale: None,
+        sprite_rows: None,
+        cooked_mesh_rows: v1_game::MeshRowSource::Code,
+        clouds: v1_game::CloudSelection::Off,
+        cloud_weather: v1_game::clouds::initial_state().parameters(),
+        reconstruction: thrum_render::synthetic::Reconstruction::Off,
+        display_overlay: thrum_render::synthetic::DisplayOverlay::Off,
+        diagnostic_clouds: false,
+        content: GameContent::Field,
+        exit_entities: v1_game::ExitEntities::Draw,
+        camera_culling,
+        valley_stars: false,
+        route_overlay: v1_game::RouteOverlay::Off,
+        field_meshes,
+        ..GameSetup::default()
+    }
+    .prepare(
+        device,
+        queue,
+        capabilities,
+        FrameConfig::offscreen([640, 360]),
+    )
+    .await
+    .expect("prepared field")
+}
+
 #[expect(
     clippy::print_stderr,
     reason = "the flythrough reports its culling counts"
@@ -278,33 +313,7 @@ fn fly_inner(
         let mut hosts = Vec::new();
         let modes = std::iter::once(CullMode::Direct).chain(culled.iter().map(|(mode, _)| *mode));
         for camera_culling in modes {
-            hosts.push(
-                GameSetup {
-                    sprite_scale: None,
-                    sprite_rows: None,
-                    cooked_mesh_rows: v1_game::MeshRowSource::Code,
-                    clouds: v1_game::CloudSelection::Off,
-                    cloud_weather: v1_game::clouds::initial_state().parameters(),
-                    reconstruction: thrum_render::synthetic::Reconstruction::Off,
-                    display_overlay: thrum_render::synthetic::DisplayOverlay::Off,
-                    diagnostic_clouds: false,
-                    content: GameContent::Field,
-                    exit_entities: v1_game::ExitEntities::Draw,
-                    camera_culling,
-                    valley_stars: false,
-                    route_overlay: v1_game::RouteOverlay::Off,
-                    field_meshes,
-                    ..GameSetup::default()
-                }
-                .prepare(
-                    &device,
-                    &queue,
-                    &capabilities,
-                    FrameConfig::offscreen([640, 360]),
-                )
-                .await
-                .expect("prepared field"),
-            );
+            hosts.push(field(&device, &queue, &capabilities, camera_culling, field_meshes).await);
             // The renderer itself, not the setup, must run the asked mode.
             assert_eq!(
                 hosts

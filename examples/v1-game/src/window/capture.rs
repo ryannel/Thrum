@@ -1750,7 +1750,7 @@ async fn record(
         "Sun penumbra settle length",
         "Sun penumbra dive limit",
         "Sun penumbra rim rays",
-        "lamp shadow rays",
+        "lamp maps",
         "Ambient occlusion extent",
         "Ambient occlusion settle length",
     ];

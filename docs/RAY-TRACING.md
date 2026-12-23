@@ -80,7 +80,7 @@ before the next frame.
 | `Sun penumbra settle length` | 1–31 | 16 | Frames remembered. Longer is smoother and slower to follow |
 | `Sun penumbra dive limit` | 1–89 | 30 | How many degrees below the surface a ray may dip |
 | `Sun penumbra rim rays` | 0–4 | 4 | Fresh rays along the edge of a moving shadow |
-| `lamp shadow rays` | 0–32 | 32 | Shadow rays per pixel, one a lamp |
+| `lamp maps` | 1–32 | 8 | Lamp shadow maps traced again for each picture |
 | `Ambient occlusion extent` | 0–2 | 1 | No rays, half resolution or full resolution |
 | `Ambient occlusion settle length` | 1–31 | 16 | As for the Sun |
 | `ray hit Sun shadow` | 0–1 | 1 | Whether light at a hit is shadowed by the Sun |
