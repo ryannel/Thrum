@@ -61,12 +61,17 @@ pub(super) fn run(
     path: &Path,
 ) {
     match capture(config, game, path) {
-        Ok(([width, height], settled)) => {
+        Ok(Captured {
+            extent: [width, height],
+            settled,
+            look,
+        }) => {
             println!(
-                "{}: wrote {} ({width}x{height}, {})",
+                "{}: wrote {} ({width}x{height}, {})\n{}: {look}",
                 config.name,
                 path.display(),
-                settled_frames(settled)
+                settled_frames(settled),
+                config.name,
             );
         }
         Err(error) => {
@@ -76,12 +81,20 @@ pub(super) fn run(
     }
 }
 
+/// What a capture wrote.
+#[cfg(target_os = "macos")]
+struct Captured {
+    extent: [u32; 2],
+    settled: u32,
+    look: super::ResolvedLook,
+}
+
 #[cfg(target_os = "macos")]
 fn capture(
     config: &Config,
     game: impl FnOnce() -> Result<SkyGame, super::SkyBuildError>,
     path: &Path,
-) -> Result<([u32; 2], u32), String> {
+) -> Result<Captured, String> {
     let mut game = game().map_err(|error| error.to_string())?;
     let settle = settle_frames(&mut game)?;
     apply_params(config.name, &mut game)?;
@@ -96,7 +109,11 @@ fn capture(
     let pixels = still.picture(&game, &mut host)?;
     drop(device);
     write_png(path, extent, &pixels)?;
-    Ok((extent, settle))
+    Ok(Captured {
+        extent,
+        settled: settle,
+        look: host.resolved_look(),
+    })
 }
 
 /// How many frames to settle `game` for: the override, or [`SETTLE_FRAMES`] when its picture
@@ -106,7 +123,7 @@ pub(super) fn settle_frames(game: &mut SkyGame) -> Result<u32, String> {
     let requested = std::env::var(SETTLE_VARIABLE).ok();
     let frames = settle_choice(requested.as_deref(), game.builds_up_over_frames())?;
     if frames == 0 {
-        game.sampling = super::SkySampling::Spatial;
+        game.look.sampling = super::Sampling::Spatial;
     }
     Ok(frames)
 }

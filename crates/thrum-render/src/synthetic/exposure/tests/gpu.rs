@@ -102,6 +102,7 @@ fn assert_night_policy(
         max_ev100: 18.0,
         low_light_key: true,
         overcast: false,
+        faces_sun: false,
         medium_factor: [1.0; 3],
     };
     for (lux, expected, flags) in [(0.0, -12.0, 3), (0.000_671, -6.757, 0)] {
@@ -285,6 +286,23 @@ fn gpu_meter_calibration_fixed_bits_bounds_zero_and_invalid_inputs() {
             assert_eq!(sample.flags, 4);
             assert_eq!(sample.serial, 17);
         }
+        // A meter that faces the Sun reads at least half of a low one, and is the ground meter
+        // above 30 degrees.
+        let facing = SyntheticView::default()
+            .with_incident_exposure(0.0, 0.0, 18.0)
+            .unwrap()
+            .with_sun_facing_meter(true);
+        for (sun_y, lux) in [(0.1, 6_000.0_f32), (0.5, 6_000.0), (0.8, 9_000.0)] {
+            let sample = resolve(
+                &device,
+                &queue,
+                &exposure,
+                light_buffers,
+                facing.exposure_policy(1.0 / 16_000.0, true),
+                light(sun_y, [10_000.0; 3], [1_000.0; 3]),
+            );
+            assert!((sample.values[3] / lux - 1.0).abs() < 1e-4, "{sample:?}");
+        }
         let policy = ExposurePolicy::incident(0.0, 0.0, 18.0).unwrap();
         for (values, expected_lux, expected_ev, flags) in [
             (
@@ -438,6 +456,7 @@ fn gpu_meter_calibration_fixed_bits_bounds_zero_and_invalid_inputs() {
             max_ev100,
             low_light_key: true,
             overcast: false,
+            faces_sun: false,
             medium_factor: [1.0; 3],
         };
         for (direct, stops) in [

@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
 use thrum_sea_model::{Cascade, Spectrum};
 use thrum_water::{Water, query::QueryLimits};
 use thrum_water_model::{
@@ -74,6 +74,7 @@ fn measure(gpu: &thrum_test_support::Gpu, mut map: Map, rate: f64) -> Value {
         Camera::look_at([3.0, 3.0, 4.0], [6.0, 1.0, 4.0], 60.0),
         |_, _| {},
     )
+    .with_look(Look::reference())
     .with_tick_duration(STEP)
     .expect("fleet tick duration")
     .with_contribution(Box::new(water), || ContentStatus::Drawn(1));

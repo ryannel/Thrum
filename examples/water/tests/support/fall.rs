@@ -3,7 +3,7 @@ use std::{
     time::Duration,
 };
 
-use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
 use thrum_water::{
     FallsProfile, Water, foam,
     interaction::{self, BodyPressure, Limits},
@@ -205,6 +205,7 @@ pub(crate) fn scene(gauge: f64, enabled: bool, interaction: bool, camera: Camera
         settings.temporal_inputs = true;
         settings.sun_elevation_degrees = 65.0;
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_tick_duration(STEP)
     .expect("test clock")

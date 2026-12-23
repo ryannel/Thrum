@@ -1,4 +1,6 @@
-use thrum_app::sky::{Camera, Controls, CookedMaterial, MeshPlacement, SkyBuildError, SkyGame};
+use thrum_app::sky::{
+    Camera, Controls, CookedMaterial, Look, MeshPlacement, SkyBuildError, SkyGame,
+};
 
 pub(super) const EXTENT: [u32; 2] = [1280, 720];
 pub(super) const WALK_SECONDS: f32 = 12.0;
@@ -115,7 +117,8 @@ pub(super) fn sky() -> Result<SkyGame, SkyBuildError> {
         sky.sun_azimuth_degrees = c.get(azimuth);
         sky.temporal_inputs = temporal;
         sky.camera = camera(c.get(travel));
-    });
+    })
+    .with_look(Look::reference());
     Ok(game
         .with_ground(Some([0.17, 0.15, 0.118]))
         .with_temporal_sampling(temporal))

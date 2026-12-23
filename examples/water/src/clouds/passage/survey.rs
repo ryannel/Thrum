@@ -140,7 +140,7 @@ impl Survey {
     /// # Errors
     /// Returns weather or renderer preparation failures.
     pub fn column(&self) -> Result<super::Scene, Box<dyn Error>> {
-        use thrum_app::sky::{Controls, SkyGame};
+        use thrum_app::sky::{Controls, Look, SkyGame};
 
         if self.passage.local_mist() {
             return Err("local mist needs the shore, use Passage::build".into());
@@ -148,6 +148,7 @@ impl Survey {
         let sky = self.sky(0, 0.);
         // The fixed clock publishes tick zero before the first frame.
         let game = SkyGame::new(Controls::new(), sky.camera, move |_, s| *s = sky)
+            .with_look(Look::reference())
             .with_ground(None)
             .with_temporal_sampling(true)
             .with_tick_duration(std::time::Duration::from_nanos(16_666_667))?;

@@ -32,6 +32,8 @@ pub(crate) const OVERLAY_UNDITHERED: u32 = 5;
 pub(crate) const OVERLAY_TEMPORAL_INPUTS: u32 = 3;
 pub(crate) const EXPOSURE_INCIDENT: u32 = 1;
 pub(crate) const EXPOSURE_LOW_LIGHT: u32 = 2;
+/// Added to a metered mode: the meter also reads a surface that faces the Sun.
+pub(crate) const EXPOSURE_FACES_SUN: u32 = 4;
 pub(crate) const CAMERA_EXPOSURE_NORMALIZATION: f64 = 1.2;
 pub(crate) const INCIDENT_METER_LUX_SCALE: f64 = 0.4;
 pub(crate) const ADAPTED_LUX: f32 = 1_000.0;

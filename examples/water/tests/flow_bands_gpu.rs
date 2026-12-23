@@ -9,7 +9,7 @@ mod flow {
         sync::{Arc, Mutex},
         time::Duration,
     };
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_water::quality::RiverDepth;
     use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
     use thrum_water_model::{
@@ -182,6 +182,7 @@ mod flow {
         let camera = Arc::new(Mutex::new(view));
         let view = Arc::clone(&camera);
         let game = SkyGame::new(Controls::new(), *camera.lock().expect("camera"), |_, _| {})
+            .with_look(Look::reference())
             .with_presentation_camera(move |_| *view.lock().expect("camera"))
             .with_tick_duration(STEP)
             .expect("step")

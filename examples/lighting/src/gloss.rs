@@ -1,6 +1,6 @@
 //! Seven metal spheres under the open sky, from glossy to fully rough. Each reads one
 //! level of the sky's reflection, and the last reads the roughest level alone.
-use super::{Camera, Controls, CookedMaterial, MeshPlacement, SkyGame, camera, paint};
+use super::{Camera, Controls, CookedMaterial, Look, MeshPlacement, SkyGame, camera, paint};
 use std::{error::Error, sync::Arc, time::Duration};
 use thrum_app::sky::ContentStatus;
 use thrum_cloud_model::{Parameters, Profile, State, Type};
@@ -78,6 +78,7 @@ pub fn build(clouds: bool) -> Result<SkyGame, Box<dyn Error>> {
         sky.sun_azimuth_degrees = c.get(azimuth);
         sky.temporal_inputs = true;
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_tick_duration(Duration::from_secs_f64(1.0 / 60.0))?
     .with_recipe_temporal_sampling()

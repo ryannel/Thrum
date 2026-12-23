@@ -280,6 +280,18 @@ the meter are the game's picture and have no quality level. No level changes wha
 display's. A replaced device rebuilds the chain and re-uploads the grade before the first ready frame. A
 discarded frame commits no adaptation. While a game is paused the meter holds.
 
+## The look of a new scene
+
+`thrum_render::look::Look` is every rendering choice of a 3D scene that is not content, as one value. `Look::standard()` is what
+`SkyGame::new` starts from, and any other host of a `SyntheticScene` uses the same value through `hardware_requests`, `request`,
+`dress` and `light`. `Look::reference()` is the bare picture that exact fixtures, registered scenes and cost harnesses name.
+`FrameHost::resolved_look` says what each request became on the device and why it fell back.
+
+**The standard's meter.** The incident meter reads flat ground. At 7 degrees of Sun a wall facing it receives several times more, and
+under the ground meter it clipped to white. With `SyntheticView::with_sun_facing_meter` the meter reads at least half of the Sun's
+light however low it is, so nothing changes above 30 degrees. The meter does not see a scene's own lamps, so nightglow, which opens
+the exposure to starlight, stays out of the standard: a lamplit scene went white with it.
+
 ## One curve for every display (WP7)
 
 `SdrToneMap::Standard` (`synthetic/display/standard.wgsl`) is the response of every new 3D scene. The measures it was built to were set

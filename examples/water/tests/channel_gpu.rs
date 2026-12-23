@@ -7,7 +7,7 @@ use water_scene::{channel, island::Wind};
 thrum_test_support::macos_gpu_test! {
 #[expect(clippy::cast_possible_truncation, reason = "log target measurements in GPU metres")]
 fn submitted_channel_depth_follows_the_chart_and_both_joins() {
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_water_model::BodyKind;
     const EPS_METRES: f64 = 0.000_04;
     let Some(gpu) = thrum_test_support::gpu(
@@ -54,7 +54,7 @@ fn submitted_channel_depth_follows_the_chart_and_both_joins() {
             ).expect("mapped outlet");
             let report = water.report();
             let tap = support::depth::DepthTap::default();
-            let game = SkyGame::new(Controls::new(),camera,|_,_|{}).with_ground(None)
+            let game = SkyGame::new(Controls::new(),camera,|_,_|{}).with_look(Look::reference()).with_ground(None)
                 .with_contribution(Box::new(water),|| ContentStatus::Drawn(1))
                 .with_contribution(Box::new(tap.contribution(extent)),|| ContentStatus::Drawn(1));
             let mut scene = support::Fixture::from_game(&gpu, extent, game, report);

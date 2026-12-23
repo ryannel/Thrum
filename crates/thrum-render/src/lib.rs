@@ -25,6 +25,7 @@ mod graph_record;
 pub mod history;
 mod light;
 mod light_group;
+pub mod look;
 mod pass_key;
 pub mod present;
 mod records;

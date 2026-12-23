@@ -6,7 +6,10 @@ use std::{
     path::Path,
     time::{Duration, Instant},
 };
-use thrum_app::{offscreen::Offscreen, sky::headless_device};
+use thrum_app::{
+    offscreen::Offscreen,
+    sky::{Look, headless_device},
+};
 use thrum_asset_gpu::SkinningRequest;
 
 pub(in crate::inspection) const COST_NAME: &str = "skinned draw";
@@ -56,7 +59,13 @@ pub(crate) fn run(output: &Path) -> Outcome {
         } else {
             crate::build_on(true, grounded, SkinningRequest::Auto)?
         };
-        let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
+        let mut scene = Offscreen::new(
+            game.with_look(Look::reference()),
+            &device,
+            &caps,
+            &queue,
+            EXTENT,
+        )?;
         scene.set_timing_requested(true);
         warm(&mut scene, &device, &stats)?;
         let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);
@@ -162,7 +171,13 @@ fn run_skinning_pair(output: &Path, herd: bool) -> Outcome {
         } else {
             crate::views::build(true, request)?
         };
-        let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
+        let mut scene = Offscreen::new(
+            game.with_look(Look::reference()),
+            &device,
+            &caps,
+            &queue,
+            EXTENT,
+        )?;
         scene.set_timing_requested(true);
         warm(&mut scene, &device, &stats)?;
         let mut out = BufWriter::new(File::create(output.join(format!("{name}.csv")))?);

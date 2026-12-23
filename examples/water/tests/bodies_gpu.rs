@@ -2,7 +2,7 @@
 use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
 use support::island;
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_water_model::Map;
 #[cfg(target_os = "macos")]
 mod support;
@@ -144,7 +144,7 @@ fn no_lower_sea_sheet_is_hidden_under_the_lake() {
         let game = SkyGame::new(Controls::new(), camera, |_, sky| {
             sky.temporal_inputs = true;
             sky.sun_elevation_degrees = 60.0;
-        })
+        }).with_look(Look::reference())
         .with_ground(None)
         .with_meshes(vec![MeshPlacement::new("meshes/island", "textures/white")])
         .expect("opaque island")

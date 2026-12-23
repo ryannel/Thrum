@@ -2,7 +2,7 @@
 //! X crosses the ridge and Z runs along its spine.
 use super::{ContentStatus, Error, Passage};
 use std::time::Duration;
-use thrum_app::sky::{Camera, Controls, SkyGame};
+use thrum_app::sky::{Camera, Controls, Look, SkyGame};
 
 pub(crate) const SUMMIT: [f32; 2] = [880.0, -1680.0];
 pub(crate) const HALF_WIDTH: f32 = 860.0;
@@ -72,6 +72,7 @@ pub(super) fn game(take: Passage) -> Result<SkyGame, Box<dyn Error>> {
         sky.exposure_compensation_ev = 0.0;
         sky.temporal_inputs = true;
     })
+    .with_look(Look::reference())
     .with_endpoint_sky(move |endpoint, phase, sky| {
         let elapsed = take.elapsed(endpoint.tick, phase);
         take.view(eye(elapsed as f32), elapsed, endpoint.tick, sky);

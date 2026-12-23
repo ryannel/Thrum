@@ -6,7 +6,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, MeshPlacement, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_render::synthetic::SyntheticView;
 use thrum_sea_model::{Cascade, Component, GRID_SIZE, LongWaves, Spectrum};
 use thrum_water::{Optics, Profile, Water};
@@ -775,6 +775,7 @@ pub fn browser_game(case: &Case, underwater: bool, dry: bool) -> Result<SkyGame,
     let game = SkyGame::new(Controls::new(), camera, |_, sky| {
         sky.sun_elevation_degrees = 75.0;
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_tick_duration(STEP)?;
     let panel = MeshPlacement::new("meshes/lens-panel", "textures/white").at([

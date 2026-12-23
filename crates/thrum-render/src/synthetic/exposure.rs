@@ -12,7 +12,7 @@ use crate::graph::{
 };
 use crate::light::{DIRECTIONAL_BYTES, ENVIRONMENT_BYTES};
 use crate::pass_key::PassKey;
-use crate::shader_constants::{EXPOSURE_INCIDENT, EXPOSURE_LOW_LIGHT};
+use crate::shader_constants::{EXPOSURE_FACES_SUN, EXPOSURE_INCIDENT, EXPOSURE_LOW_LIGHT};
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
 
@@ -75,6 +75,8 @@ pub(super) enum ExposurePolicy {
         /// Render dim scenes below mid-grey, as an incompletely adapted eye sees them.
         low_light_key: bool,
         overcast: bool,
+        /// Also read a surface that faces the Sun, which flat ground under-reads when it is low.
+        faces_sun: bool,
         medium_factor: [f32; 3],
     },
 }
@@ -101,6 +103,7 @@ impl ExposurePolicy {
             max_ev100,
             low_light_key: false,
             overcast: false,
+            faces_sun: false,
             medium_factor: [1.0; 3],
         })
     }
@@ -120,6 +123,7 @@ impl ExposurePolicy {
                 min_ev100,
                 max_ev100,
                 low_light_key,
+                faces_sun,
                 medium_factor,
                 ..
             } => (
@@ -127,11 +131,11 @@ impl ExposurePolicy {
                 compensation_ev,
                 min_ev100,
                 max_ev100,
-                if low_light_key {
+                (if low_light_key {
                     EXPOSURE_LOW_LIGHT
                 } else {
                     EXPOSURE_INCIDENT
-                },
+                }) | if faces_sun { EXPOSURE_FACES_SUN } else { 0 },
                 medium_factor,
                 METER_STORAGE_FLOOR,
             ),

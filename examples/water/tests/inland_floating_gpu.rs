@@ -7,7 +7,7 @@ use glam::DVec3;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 #[cfg(target_os = "macos")]
-use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
 use thrum_sea_model::{Cascade, LongWaves, Spectrum};
 #[cfg(target_os = "macos")]
 use thrum_water::{
@@ -84,6 +84,7 @@ fn query_scene(
         Camera::look_at([-4.0, 16.0, 6.0], [3.0, 10.0, 2.0], 60.0),
         |_, _| {},
     )
+    .with_look(Look::reference())
     .with_tick_duration(STEP)
     .expect("supported tick")
     .with_contribution(Box::new(contribution), || ContentStatus::Drawn(1));

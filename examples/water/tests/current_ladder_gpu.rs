@@ -8,7 +8,7 @@ mod current_ladder {
         sync::{Arc, Mutex},
         time::Duration,
     };
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_sea_model::{Cascade, Spectrum};
     use thrum_water::{
         Water,
@@ -129,6 +129,7 @@ mod current_ladder {
             Camera::look_at([0.0, 8.0, -0.1], [0.0, 0.0, 0.0], 48.0),
             |_, _| {},
         )
+        .with_look(Look::reference())
         .with_ground(None)
         .with_tick_duration(STEP)
         .expect("tick interval")

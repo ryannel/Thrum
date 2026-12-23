@@ -1,0 +1,424 @@
+//! How a 3D scene is rendered, as one value.
+//!
+//! A [`Look`] holds every rendering choice a scene makes that is not its content: reconstruction,
+//! occlusion, bounced light, reflections, camera effects, the display curve, the air and the land
+//! the sky sees. [`Look::standard`] is what a new scene gets. [`Look::reference`] is the bare
+//! picture, for tests that compare bytes and for costs measured one feature at a time.
+//!
+//! Whatever hosts a scene uses a look at four points: it opens the device with
+//! [`Look::hardware_requests`], fills the scene with [`Look::request`], and each frame passes the
+//! view through [`Look::dress`] and the atmosphere through [`Look::light`].
+//! [`FrameHost::resolved_look`](crate::runtime::FrameHost::resolved_look) then says what each
+//! request became on the device.
+//!
+//! ```
+//! use thrum_render::look::Look;
+//! use thrum_render::capabilities::ReflectionsRequest;
+//!
+//! // The standard look without reflections.
+//! let look = Look { reflections: ReflectionsRequest::Off, ..Look::standard() };
+//! assert!(look.builds_up_over_frames());
+//! assert!(!Look::reference().builds_up_over_frames());
+//! ```
+
+use std::fmt;
+
+use crate::{
+    atmosphere::{Aerosol, AtmosphereFrame, PLANET_GROUND},
+    capabilities::{
+        AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
+        CameraChainRequest, CameraChainSelection, CameraEffects, DeviceCapabilities,
+        GlobalIlluminationMethod, GlobalIlluminationRequest, GlobalIlluminationSelection,
+        HardwareFeature, HardwareRequest, Recipe, ReflectionsRequest, ReflectionsSelection,
+    },
+    error::RenderError,
+    synthetic::{Reconstruction, SdrToneMap, SyntheticScene, SyntheticView},
+};
+
+/// How a scene's pixels are sampled and reconstructed.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Sampling {
+    /// One sample a pixel, with no history and no anti-aliasing.
+    #[default]
+    Spatial,
+    /// Jittered samples reconstructed by the portable temporal resolve.
+    Taau,
+    /// Jittered samples reconstructed by the best provider the device's recipe has: MetalFX on
+    /// the Apple tile recipe and the portable resolve elsewhere.
+    Recipe,
+    /// [`Self::Recipe`], with the render scale governed to hold the display's rate on Apple.
+    Governed,
+}
+
+impl Sampling {
+    /// The reconstruction to prepare on `capabilities`' device.
+    #[must_use]
+    pub fn reconstruction(self, capabilities: &DeviceCapabilities) -> Reconstruction {
+        match self {
+            Self::Spatial => Reconstruction::Off,
+            Self::Taau => Reconstruction::Taau,
+            Self::Recipe | Self::Governed => {
+                if capabilities.recipe() == Ok(Recipe::AppleTile) {
+                    Reconstruction::MetalFx
+                } else {
+                    Reconstruction::Taau
+                }
+            }
+        }
+    }
+}
+
+/// Every rendering choice of a 3D scene. See the [module](self).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// How pixels are sampled and reconstructed.
+    pub sampling: Sampling,
+    /// Darkening where surfaces meet and light cannot reach.
+    pub ambient_occlusion: AmbientOcclusionRequest,
+    /// Light bounced from lit surfaces. Probes resolve to the screen-space bounce where the
+    /// device has no hardware rays.
+    pub global_illumination: GlobalIlluminationRequest,
+    /// Reflections of what the camera sees in smooth surfaces.
+    pub reflections: ReflectionsRequest,
+    /// Camera stages to prepare, such as bloom.
+    pub camera_chain: CameraChainRequest,
+    /// The strength of those stages.
+    pub camera_effects: CameraEffects,
+    /// The curve from scene light to the display.
+    pub tone_map: SdrToneMap,
+    /// Whether the exposure meter also reads surfaces facing a low Sun, which a ground meter
+    /// over-exposes. It needs the atmosphere's incident meter.
+    pub meters_sun_facing: bool,
+    /// The haze in the air. `None` keeps the atmosphere profile's own near-clean air, on its
+    /// fixed charts.
+    pub air: Option<Aerosol>,
+    /// Linear colour of the land the sky sees below the horizon, which lights the scene from
+    /// below. `None` keeps the planet's 10% grey.
+    pub ground: Option<[f32; 3]>,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Self::standard()
+    }
+}
+
+/// Dry, grassy earth: the land below the horizon until a scene names its own.
+pub const EARTH: [f32; 3] = [0.16, 0.15, 0.11];
+
+/// How far occlusion and the screen-space bounce search, in metres: about a doorway's depth.
+const REACH_M: f32 = 2.0;
+/// Bloom mixed into the standard picture: a glow beside a highlight, not a haze.
+const BLOOM: f32 = 0.05;
+
+/// Rays light the probe volume and trace occlusion where the device has them.
+const RAY_REQUEST: [HardwareRequest; 1] = [HardwareRequest {
+    feature: HardwareFeature::RayQuery,
+    required: false,
+}];
+const RAY_FEATURE: [HardwareFeature; 1] = [HardwareFeature::RayQuery];
+
+impl Look {
+    /// The look of a new scene.
+    #[must_use]
+    pub const fn standard() -> Self {
+        Self {
+            sampling: Sampling::Recipe,
+            ambient_occlusion: AmbientOcclusionRequest::Radius {
+                metres: REACH_M,
+                preferred: AmbientOcclusionMethod::ScreenSpace,
+            },
+            global_illumination: GlobalIlluminationRequest::Probes { reach: REACH_M },
+            reflections: ReflectionsRequest::Screen,
+            camera_chain: CameraChainRequest::NONE.with_bloom(),
+            camera_effects: CameraEffects {
+                bloom_intensity: BLOOM,
+            },
+            tone_map: SdrToneMap::Standard,
+            meters_sun_facing: true,
+            air: Some(Aerosol::ORDINARY),
+            ground: Some(EARTH),
+        }
+    }
+
+    /// The bare picture: one exact sample a pixel, the Sun, its shadows and the sky's light, the
+    /// neutral display curve, near-clean air and a grey planet. For exact comparisons, registered
+    /// reference scenes and cost harnesses, none of which should move when the standard does.
+    #[must_use]
+    pub const fn reference() -> Self {
+        Self {
+            sampling: Sampling::Spatial,
+            ambient_occlusion: AmbientOcclusionRequest::Off,
+            global_illumination: GlobalIlluminationRequest::Off,
+            reflections: ReflectionsRequest::Off,
+            camera_chain: CameraChainRequest::NONE,
+            camera_effects: CameraEffects {
+                bloom_intensity: 0.0,
+            },
+            tone_map: SdrToneMap::NeutralHighlights,
+            meters_sun_facing: false,
+            air: None,
+            ground: None,
+        }
+    }
+
+    fn uses_rays(&self) -> bool {
+        matches!(
+            self.ambient_occlusion,
+            AmbientOcclusionRequest::Radius {
+                preferred: AmbientOcclusionMethod::Traced,
+                ..
+            }
+        ) || matches!(
+            self.global_illumination,
+            GlobalIlluminationRequest::Probes { .. }
+        )
+    }
+
+    /// Hardware to ask for when opening the device. Nothing here is required: a device without
+    /// it draws the look by the named fallbacks.
+    #[must_use]
+    pub fn hardware_requests(&self) -> &'static [HardwareRequest] {
+        if self.uses_rays() { &RAY_REQUEST } else { &[] }
+    }
+
+    /// The hardware whose presence makes the Apple tile recipe the better host for this look.
+    #[must_use]
+    pub fn prefer_apple_tile_with(&self) -> &'static [HardwareFeature] {
+        if self.uses_rays() { &RAY_FEATURE } else { &[] }
+    }
+
+    /// Whether the picture builds up over submitted frames, so that one frame alone would not
+    /// show it.
+    #[must_use]
+    pub fn builds_up_over_frames(&self) -> bool {
+        self.sampling != Sampling::Spatial
+            || self.ambient_occlusion != AmbientOcclusionRequest::Off
+            || self.global_illumination != GlobalIlluminationRequest::Off
+            || self.reflections != ReflectionsRequest::Off
+    }
+
+    /// Ask `scene` for this look's features before it is prepared.
+    ///
+    /// # Errors
+    /// Refuses camera effects whose stage the look does not name.
+    pub fn request(&self, scene: &mut SyntheticScene) -> Result<(), RenderError> {
+        CameraChainSelection::resolve(self.camera_chain).validate_effects(self.camera_effects)?;
+        scene.ambient_occlusion = self.ambient_occlusion;
+        scene.global_illumination = self.global_illumination;
+        scene.reflections = self.reflections;
+        scene.camera_chain = self.camera_chain;
+        scene.view = scene.view.with_camera_effects(self.camera_effects)?;
+        Ok(())
+    }
+
+    /// Give a frame's view this look's display curve, camera effects and sample position. Set the
+    /// view's exposure first: the look also says how its meter reads.
+    /// `reconstruction` is what [`Sampling::reconstruction`] chose when the scene was prepared.
+    ///
+    /// # Errors
+    /// Refuses camera effects outside their range.
+    pub fn dress(
+        &self,
+        view: &SyntheticView,
+        reconstruction: Reconstruction,
+        extent: [u32; 2],
+    ) -> Result<SyntheticView, RenderError> {
+        let view = view
+            .with_sdr_tone_map(self.tone_map)
+            .with_sun_facing_meter(self.meters_sun_facing)
+            .with_camera_effects(self.camera_effects)?;
+        Ok(match reconstruction {
+            Reconstruction::MetalFx => view
+                .with_temporal_inputs(true)
+                .with_metalfx()
+                .with_jitter_sequence(0, extent),
+            Reconstruction::Taau => view
+                .with_temporal_inputs(true)
+                .with_reconstruction(true)
+                .with_jitter_sequence(0, extent),
+            Reconstruction::Off | Reconstruction::Reference => view,
+        })
+    }
+
+    /// Give a frame's atmosphere this look's air and the land below its horizon. A frame that
+    /// already names its air or its land keeps it.
+    ///
+    /// # Errors
+    /// Refuses a ground colour outside 0–1.
+    pub fn light(&self, frame: AtmosphereFrame) -> Result<AtmosphereFrame, RenderError> {
+        let frame = match self.air {
+            Some(air) if !frame.variable_aerosol() => frame.with_aerosol(air),
+            _ => frame,
+        };
+        match self.ground {
+            Some(colour) if frame.ground_colour() == PLANET_GROUND => {
+                frame.with_ground_colour(colour)
+            }
+            _ => Ok(frame),
+        }
+    }
+}
+
+/// What a prepared scene's rendering requests became on its device, with the reason for each
+/// fallback. Prints as one line.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ResolvedLook {
+    /// The recipe the scene was prepared for.
+    pub recipe: Option<Recipe>,
+    /// The reconstruction in use.
+    pub reconstruction: Reconstruction,
+    /// Ambient occlusion: request, method and fallback.
+    pub ambient_occlusion: AmbientOcclusionSelection,
+    /// Bounced light: request, method and fallback.
+    pub global_illumination: GlobalIlluminationSelection,
+    /// Reflections: request and method.
+    pub reflections: ReflectionsSelection,
+    /// Camera stages prepared.
+    pub camera_chain: CameraChainSelection,
+}
+
+impl fmt::Display for ResolvedLook {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "reconstruction {}",
+            match self.reconstruction {
+                Reconstruction::Off => "off",
+                Reconstruction::Taau => "TAAU",
+                Reconstruction::MetalFx => "MetalFX",
+                Reconstruction::Reference => "reference",
+            }
+        )?;
+        let occlusion = self.ambient_occlusion;
+        match occlusion.method {
+            None => f.write_str(", occlusion off")?,
+            Some(method) => {
+                f.write_str(match method {
+                    AmbientOcclusionMethod::ScreenSpace => ", occlusion screen-space",
+                    AmbientOcclusionMethod::Traced => ", occlusion traced",
+                })?;
+                if let Some(reason) = occlusion.fallback {
+                    write!(f, " (no traced occlusion: {reason:?})")?;
+                }
+            }
+        }
+        let bounce = self.global_illumination;
+        match bounce.method {
+            None => f.write_str(", bounced light off")?,
+            Some(method) => {
+                f.write_str(match method {
+                    GlobalIlluminationMethod::Screen => ", bounced light screen-space",
+                    GlobalIlluminationMethod::Probes => ", bounced light probes",
+                })?;
+                if let Some(reason) = bounce.fallback {
+                    write!(f, " (no probes: {reason:?})")?;
+                }
+            }
+        }
+        f.write_str(if self.reflections.method.is_some() {
+            ", reflections screen-space"
+        } else {
+            ", reflections off"
+        })?;
+        f.write_str(if self.camera_chain.bloom {
+            ", bloom on"
+        } else {
+            ", bloom off"
+        })?;
+        match self.recipe {
+            Some(recipe) => write!(f, "; {recipe:?} recipe"),
+            None => Ok(()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Each host asks a look the same four questions; the standard and the reference must answer
+    /// them as their descriptions say.
+    #[test]
+    fn a_look_states_its_scene_its_view_and_its_hardware() {
+        let standard = Look::default();
+        let mut scene = SyntheticScene::grid(1).expect("scene");
+        standard.request(&mut scene).expect("standard request");
+        assert_eq!(scene.reflections, ReflectionsRequest::Screen);
+        assert!(scene.camera_chain.bloom);
+        assert!(matches!(
+            scene.global_illumination,
+            GlobalIlluminationRequest::Probes { .. }
+        ));
+        assert_eq!(standard.hardware_requests(), &RAY_REQUEST);
+        assert!(!standard.hardware_requests()[0].required);
+
+        let bare = SyntheticScene::grid(1).expect("scene");
+        let mut scene = bare.clone();
+        let reference = Look::reference();
+        reference.request(&mut scene).expect("reference request");
+        assert_eq!(scene.ambient_occlusion, bare.ambient_occlusion);
+        assert_eq!(scene.global_illumination, bare.global_illumination);
+        assert_eq!(scene.reflections, bare.reflections);
+        assert_eq!(scene.camera_chain, bare.camera_chain);
+        assert_eq!(scene.view, bare.view);
+        assert_eq!(reference.hardware_requests(), &[]);
+        assert_eq!(reference.prefer_apple_tile_with(), &[]);
+
+        let dressed = reference
+            .dress(&bare.view, Reconstruction::Off, [64, 64])
+            .expect("reference view");
+        assert_eq!(
+            dressed,
+            bare.view.with_sdr_tone_map(SdrToneMap::NeutralHighlights)
+        );
+        let air = |look: Look| {
+            let frame = AtmosphereFrame::new([0.0, 1.0, 0.0], 127_000.0, [1.0; 3], 2.0, 1);
+            look.light(frame.expect("noon")).expect("light")
+        };
+        assert!(!air(reference).variable_aerosol());
+        assert_eq!(air(reference).ground_colour(), PLANET_GROUND);
+        assert!(air(standard).variable_aerosol());
+        assert_eq!(air(standard).ground_colour(), EARTH);
+
+        let unnamed = Look {
+            camera_chain: CameraChainRequest::NONE,
+            ..standard
+        };
+        assert!(
+            unnamed.request(&mut scene).is_err(),
+            "bloom without its stage"
+        );
+    }
+
+    /// The one line an agent reads names what ran and why a feature fell back.
+    #[test]
+    fn a_resolved_look_reads_as_one_line() {
+        use crate::capabilities::RayStructureSelection;
+
+        let look = Look::standard();
+        let mut resolved = ResolvedLook {
+            recipe: Some(Recipe::Portable),
+            reconstruction: Reconstruction::Taau,
+            ambient_occlusion: AmbientOcclusionSelection {
+                method: Some(AmbientOcclusionMethod::ScreenSpace),
+                ..Default::default()
+            },
+            global_illumination: GlobalIlluminationSelection::resolve(
+                look.global_illumination,
+                RayStructureSelection::MissingRayQuery,
+            )
+            .expect("bounce"),
+            reflections: ReflectionsSelection::resolve(look.reflections),
+            camera_chain: CameraChainSelection::resolve(look.camera_chain),
+        };
+        assert_eq!(
+            resolved.to_string(),
+            "reconstruction TAAU, occlusion screen-space, bounced light screen-space (no \
+             probes: RayStructure(MissingRayQuery)), reflections screen-space, bloom on; \
+             Portable recipe"
+        );
+        resolved.global_illumination = GlobalIlluminationSelection::default();
+        assert!(resolved.to_string().contains("bounced light off"));
+    }
+}

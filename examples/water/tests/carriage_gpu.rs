@@ -285,6 +285,7 @@ fn fixture(
     let mailbox = water.query_mailbox();
     let tap = support::depth::DepthTap::default();
     let game = thrum_app::sky::SkyGame::new(thrum_app::sky::Controls::new(), camera, |_, _| {})
+        .with_look(thrum_app::sky::Look::reference())
         .with_ground(None)
         .with_tick_duration(std::time::Duration::from_nanos(16_666_667))
         .expect("clock")

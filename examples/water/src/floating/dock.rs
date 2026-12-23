@@ -5,7 +5,7 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
 use thrum_water::query::{BodyQuery, QueryLimits, QueryPoint};
 use thrum_water_model::{Compartment, GRAVITY, Impulse, Opening, WATER_DENSITY};
 
@@ -363,6 +363,7 @@ pub fn build(boat: bool) -> Result<(SkyGame, crate::SharedReport), Box<dyn Error
         sky.temporal_inputs = true;
         sky.exposure_compensation_ev = 1.25;
     })
+    .with_look(Look::reference())
     .with_presentation_camera(move |alpha| {
         let cmd = *heading.lock().expect("camera controls");
         let s = inspection.lock().expect("dock").display(alpha);

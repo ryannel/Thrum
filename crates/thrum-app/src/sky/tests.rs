@@ -236,8 +236,7 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
         overcast: false,
         reconstruction: Reconstruction::Off,
         overlay: DisplayOverlay::Off,
-        tone_map: thrum_render::synthetic::SdrToneMap::NeutralHighlights,
-        camera_effects: super::CameraEffects::default(),
+        look: super::Look::reference(),
     };
     let endpoint = super::SourceTick { tick: 8, ..STILL };
     for phase in [0.25, 0.75] {
@@ -274,12 +273,11 @@ fn below_sea_level_view_preserves_eye_position_and_samples_valid_air() {
 #[test]
 fn driven_camera_effects_are_refused_with_the_stage_and_kept() {
     use super::{CameraChainRequest, CameraEffects};
-    let intensity = Arc::new(Mutex::new(0.05_f32));
+    let intensity = Arc::new(Mutex::new(0.08_f32));
     let game = |request| {
         let shared = Arc::clone(&intensity);
         SkyGame::new(Controls::new(), CAMERA, |_, _| {})
             .with_camera_chain(request)
-            .unwrap()
             .with_camera_effects_driver(move |_| CameraEffects {
                 bloom_intensity: *shared.lock().unwrap(),
             })
@@ -290,13 +288,13 @@ fn driven_camera_effects_are_refused_with_the_stage_and_kept() {
     assert!(refusal.contains("bloom"), "{refusal}");
 
     let mut named = game(CameraChainRequest::NONE.with_bloom());
-    assert_eq!(named.update().3.map(|e| e.bloom_intensity), Some(0.05));
+    assert_eq!(named.update().3.map(|e| e.bloom_intensity), Some(0.08));
     assert_eq!(named.refused_effects, None);
     *intensity.lock().unwrap() = 1.5;
     assert_eq!(named.update().3, None);
     let refusal = named.refused_effects.as_deref().unwrap();
     assert!(refusal.contains("bloom"), "{refusal}");
-    assert_eq!(named.camera_effects.bloom_intensity, 0.05);
+    assert_eq!(named.look().camera_effects.bloom_intensity, 0.08);
     *intensity.lock().unwrap() = 0.1;
     assert_eq!(named.update().3.map(|e| e.bloom_intensity), Some(0.1));
     assert_eq!(named.refused_effects, None);
@@ -537,7 +535,9 @@ fn the_sky_and_ground_render_through_every_pass() {
     };
     let bare = render(
         &gpu,
-        SkyGame::new(Controls::new(), CAMERA, sun).with_ground(None),
+        SkyGame::new(Controls::new(), CAMERA, sun)
+            .with_look(super::Look::reference())
+            .with_ground(None),
     );
     // The upper rows are daylit sky: bright and bluer than red.
     assert!(mean(&bare, 0..10, 2) > 60.0, "sky is lit");
@@ -548,14 +548,22 @@ fn the_sky_and_ground_render_through_every_pass() {
     // The grounded scene also asks for screen-space ambient occlusion, which the prepared
     // scene resolves and the completed frames report.
     let occluded = SkyGame::new(Controls::new(), CAMERA, sun)
+        .with_look(super::Look::reference())
         .with_ambient_occlusion(super::AmbientOcclusionRequest::Radius {
             metres: 0.5,
             preferred: super::AmbientOcclusionMethod::ScreenSpace,
         })
         .unwrap();
     let observer = occluded.observe_ambient_occlusion();
+    let look = occluded.observe_look();
+    assert_eq!(look.resolved(), None);
     let grounded = render(&gpu.fresh_adapter(), occluded);
     let report = observer.report();
+    let resolved = look.resolved().expect("a prepared scene").to_string();
+    assert!(
+        resolved.contains("occlusion screen-space, bounced light off"),
+        "{resolved}"
+    );
     assert!(report.prepared);
     assert_eq!(
         report.selection.method,
@@ -695,11 +703,51 @@ fn fixed_update_endpoint_tracks_every_committed_tick_and_preserves_the_old_hook(
 }
 
 #[test]
-fn ambient_occlusion_defaults_off_and_refuses_unusable_radii() {
+fn a_new_scene_has_the_standard_look_and_each_call_changes_one_field() {
+    use super::{Aerosol, CameraChainRequest, Look, ReflectionsRequest, Sampling};
+    let game = || SkyGame::new(Controls::new(), CAMERA, |_, _| {});
+    assert_eq!(game().look(), Look::standard());
+    assert!(game().sky.temporal_inputs, "edits keep the look's history");
+    let edited = game()
+        .with_reflections(ReflectionsRequest::Off)
+        .with_air(Aerosol::HAZY)
+        .with_land_colour([0.6, 0.5, 0.3])
+        .with_camera_chain(CameraChainRequest::NONE)
+        .with_temporal_sampling(false);
+    let mut expected = Look {
+        reflections: ReflectionsRequest::Off,
+        air: Some(Aerosol::HAZY),
+        ground: Some([0.6, 0.5, 0.3]),
+        camera_chain: CameraChainRequest::NONE,
+        sampling: Sampling::Spatial,
+        ..Look::standard()
+    };
+    expected.camera_effects.bloom_intensity = 0.0;
+    assert_eq!(edited.look(), expected, "leaving bloom out turns it off");
+    let bare = edited.with_look(Look::reference());
+    assert_eq!(bare.look(), Look::reference());
+    assert!(!bare.sky.temporal_inputs);
+}
+
+#[test]
+fn a_camera_jump_is_a_cut_and_ordinary_motion_is_not() {
+    let camera = |position, target| Camera::look_at(position, target, 50.0);
+    let from = camera([0.0, 2.0, 0.0], [0.0, 2.0, -10.0]);
+    assert!(!from.cuts_to(&from));
+    assert!(!from.cuts_to(&camera([5.0, 2.0, 0.0], [5.0, 2.0, -10.0])));
+    assert!(from.cuts_to(&camera([25.0, 2.0, 0.0], [25.0, 2.0, -10.0])));
+    assert!(
+        !from.cuts_to(&camera([0.0, 2.0, 0.0], [7.0, 2.0, -10.0])),
+        "35 degrees"
+    );
+    assert!(from.cuts_to(&camera([0.0, 2.0, 0.0], [10.0, 2.0, -1.0])));
+}
+
+#[test]
+fn ambient_occlusion_takes_any_request_and_refuses_unusable_radii() {
     use super::{AmbientOcclusionMethod, AmbientOcclusionRequest};
     use crate::GameError;
     let game = SkyGame::new(Controls::new(), CAMERA, |_, _| {});
-    assert_eq!(game.ambient_occlusion(), AmbientOcclusionRequest::Off);
     for metres in [0.0, -1.0, f32::NAN, f32::INFINITY] {
         let request = AmbientOcclusionRequest::Radius {
             metres,
@@ -733,6 +781,7 @@ fn ambient_occlusion_asks_for_ray_queries_and_apple_tile_only_when_traced() {
     use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
     let with = |request| {
         SkyGame::new(Controls::new(), CAMERA, |_, _| {})
+            .with_look(super::Look::reference())
             .with_ambient_occlusion(request)
             .unwrap()
     };

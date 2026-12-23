@@ -56,7 +56,7 @@ fn cloud_factor_is_linear_in_direct_sun_and_keeps_sky_light() {
 fn foam_capture(gpu: &thrum_test_support::Gpu, tau: f32, foam: bool) -> Vec<[f32; 3]> {
     use std::time::Duration;
     use support::Fixture;
-    use thrum_app::sky::{Camera, ContentStatus, Controls, SkyGame};
+    use thrum_app::sky::{Camera, ContentStatus, Controls, Look, SkyGame};
     use thrum_render::{runtime::CaptureLimits, synthetic::CaptureSource};
     use thrum_water::foam::Hull;
 
@@ -80,6 +80,7 @@ fn foam_capture(gpu: &thrum_test_support::Gpu, tau: f32, foam: bool) -> Vec<[f32
             sky.sun_azimuth_degrees = 90.0;
         },
     )
+    .with_look(Look::reference())
     .with_ground(None)
     .with_sun_optical_depth(field)
     .with_tick_duration(Duration::from_nanos(16_666_667))

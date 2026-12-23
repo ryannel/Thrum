@@ -16,7 +16,9 @@ use std::{
     },
     time::Duration,
 };
-use thrum_app::sky::{Camera, ContentStatus, Controls, CookedMaterial, MeshPlacement, SkyGame};
+use thrum_app::sky::{
+    Camera, ContentStatus, Controls, CookedMaterial, Look, MeshPlacement, SkyGame,
+};
 use thrum_sea_model::{Forcing, LongWaves, Spectrum};
 use thrum_water::{Optics, OverlaySelection, Water};
 use thrum_water_model::{Field, Stage};
@@ -548,6 +550,7 @@ fn dive_camera_game(
         solar_time(controls, sky);
         sky.temporal_inputs = true;
     })
+    .with_look(Look::reference())
     .with_ground(None)
     .with_temporal_sampling(cfg!(target_arch = "wasm32"))
     .with_tick_duration(step)?;

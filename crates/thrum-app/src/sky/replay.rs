@@ -104,6 +104,7 @@ fn record(
         File::create(directory.join("fixed.json"))?,
         &json!({"frames":frames,"omissions":scene.omissions(),"target":"mac-metal",
             "extent":extent,"game":name,"replay":plan,
+            "look":scene.host().resolved_look().to_string(),
             "reconstructor":format!("{:?}", scene.host().resolved_reconstructor())}),
     )?;
     Ok(())

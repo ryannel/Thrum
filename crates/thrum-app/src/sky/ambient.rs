@@ -6,8 +6,6 @@ use std::sync::{Arc, Mutex, PoisonError};
 use thrum_render::capabilities::{
     AmbientOcclusionMethod, AmbientOcclusionRequest, AmbientOcclusionSelection,
 };
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
 use thrum_render::runtime::FrameSample;
 
 use crate::GameError;
@@ -28,17 +26,6 @@ pub(super) const TRACED_PASSES: [&str; 3] = [
     "traced ambient visibility filter",
 ];
 
-/// Optional ray queries asked for when a game prefers traced ambient occlusion.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-pub(super) const TRACED_HARDWARE: [HardwareRequest; 1] = [HardwareRequest {
-    feature: HardwareFeature::RayQuery,
-    required: false,
-}];
-
-/// The feature whose presence states a preference for the Apple tile recipe.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-pub(super) const TRACED_APPLE_TILE: [HardwareFeature; 1] = [HardwareFeature::RayQuery];
-
 /// Refuse an enabled request whose radius is not a positive finite distance.
 pub(super) fn check(request: AmbientOcclusionRequest) -> Result<(), GameError> {
     match request {
@@ -49,18 +36,6 @@ pub(super) fn check(request: AmbientOcclusionRequest) -> Result<(), GameError> {
         }
         _ => Ok(()),
     }
-}
-
-/// Whether `request` prefers the traced method, which asks for ray queries on Metal.
-#[cfg(any(target_os = "macos", target_arch = "wasm32"))]
-pub(super) fn prefers_traced(request: AmbientOcclusionRequest) -> bool {
-    matches!(
-        request,
-        AmbientOcclusionRequest::Radius {
-            preferred: AmbientOcclusionMethod::Traced,
-            ..
-        }
-    )
 }
 
 /// The active method's AO GPU duration in nanoseconds, summed over its executed graph passes:

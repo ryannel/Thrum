@@ -14,7 +14,7 @@ use thrum_app::{
         Offscreen,
         clock::{OpportunityClock, Timebase},
     },
-    sky::{SkyGame, headless_device},
+    sky::{Look, SkyGame, headless_device},
 };
 use thrum_asset_gpu::{AnimationStats, CookedStats};
 use thrum_render::runtime::{CaptureLimits, SubmittedImage};
@@ -38,7 +38,13 @@ pub(super) fn run(output: &Path) -> Outcome {
         ),
     )?;
     let (game, stats) = super::build(false)?;
-    let mut scene = Offscreen::new(game, &device, &caps, &queue, EXTENT)?;
+    let mut scene = Offscreen::new(
+        game.with_look(Look::reference()),
+        &device,
+        &caps,
+        &queue,
+        EXTENT,
+    )?;
     warm(&mut scene, &device, &stats)?;
     if std::env::var_os("THRUM_HERD_REACH").is_some() {
         return shadow_reach(&mut scene, &device, &stats, output);
