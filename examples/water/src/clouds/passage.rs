@@ -51,6 +51,7 @@ enum Observer {
     Across,
     Follow,
     Pair,
+    Quarter,
 }
 
 /// A named passage, optionally followed by dot-separated replay options.
@@ -107,6 +108,9 @@ impl FromStr for Passage {
                 {
                     observer = Observer::Pair;
                 }
+                "quarter" if observer == Observer::Fixed && event == Event::Tower => {
+                    observer = Observer::Quarter;
+                }
                 "solar" if !solar => solar = true,
                 "broken" if matches!(event, Event::Hollow { broken: false }) => {
                     event = Event::Hollow { broken: true };
@@ -151,8 +155,10 @@ impl FromStr for Passage {
             seed: seed.unwrap_or(33),
             start: start.unwrap_or(0),
             rate: rate.unwrap_or(
-                if matches!(observer, Observer::Trail | Observer::Pair)
-                    || matches!(event, Event::Crossing { .. } | Event::Drift)
+                if matches!(
+                    observer,
+                    Observer::Trail | Observer::Pair | Observer::Quarter
+                ) || matches!(event, Event::Crossing { .. } | Event::Drift)
                 {
                     1
                 } else if event == Event::Mist {
@@ -279,11 +285,15 @@ impl Passage {
     }
 
     pub(crate) fn following(self) -> bool {
-        matches!(self.observer, Observer::Follow | Observer::Pair)
+        self.observer == Observer::Follow || self.paired_launches()
     }
 
     pub(crate) fn paired_launches(self) -> bool {
-        self.observer == Observer::Pair
+        matches!(self.observer, Observer::Pair | Observer::Quarter)
+    }
+
+    pub(crate) fn quartering(self) -> bool {
+        self.observer == Observer::Quarter
     }
 
     pub(crate) fn crossing(self) -> bool {
@@ -570,6 +580,7 @@ impl Passage {
 
     fn lookout(self) -> (f32, f32, f32, f32, f32) {
         match self.event {
+            Event::Tower if self.quartering() => (-53.7, -32., 31., 128., 15.),
             Event::Tower if self.paired_launches() => (-24., -8., 31., 128., 15.),
             Event::Tower => (51.0, 18.0, 31.0, 128.0, 15.0),
             Event::Squall => (53.0, 12.0, 23.0, 69.0, 17.65),
@@ -597,7 +608,9 @@ impl Passage {
             let t = ((elapsed - at) / over).clamp(0.0, 1.0) as f32;
             t * t * (3.0 - 2.0 * t)
         };
-        let (pan, tilt) = if self.paired_launches() && self.event == Event::Tower {
+        let (pan, tilt) = if self.quartering() {
+            (0., 0.)
+        } else if self.paired_launches() && self.event == Event::Tower {
             // Check the approaching boat, follow it aft, then look up into the rain.
             let deck = ease(0.7, 1.4) - ease(2.2, 1.6);
             (

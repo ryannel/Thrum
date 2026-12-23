@@ -97,14 +97,19 @@ impl Launch {
 
     // Mount a stabilised camera on the hull. Use the same two simulation
     // endpoints and the same interpolation as the draw contribution.
-    pub(crate) fn lookout(&self) -> impl Fn(f32) -> [f32; 3] + use<> {
+    pub(crate) fn lookout(&self, quarter: bool) -> impl Fn(f32) -> [f32; 3] + use<> {
         let fleet = std::sync::Arc::clone(&self.craft.fleet);
         move |alpha| {
             let fleet = fleet.lock().expect("launch");
-            let i = fleet.current.len() - 1;
+            let i = if quarter { 0 } else { fleet.current.len() - 1 };
             let (last, now) = (&fleet.previous[i], &fleet.current[i]);
             let t = f64::from(alpha);
             let position = last.position.lerp(now.position, t);
+            if quarter {
+                // Coast beside the turning lead boat. A constant world
+                // bearing reveals the lee crossing its deck in the turn.
+                return (position + DVec3::new(3.4, 3.8, 2.5)).as_vec3().to_array();
+            }
             let attitude = last.rotation.slerp(now.rotation, t);
             // The bracket is fixed 59 cm above the deck datum.
             let eye = f64::from(DECK) + 0.59;

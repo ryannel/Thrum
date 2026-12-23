@@ -944,7 +944,7 @@ fn from_map(
         let lookout = launch
             .as_ref()
             .filter(|_| pass.following())
-            .map(|(craft, _)| craft.lookout());
+            .map(|(craft, _)| craft.lookout(pass.quartering()));
         SkyGame::new(panel, initial, |_, sky| {
             sky.temporal_inputs = true;
             sky.exposure_compensation_ev = 0.0;

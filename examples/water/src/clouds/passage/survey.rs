@@ -59,7 +59,7 @@ impl Passage {
             return Ok(Survey {
                 passage: self,
                 eye: if let Some(ride) = &launch {
-                    let camera = ride.boat.lookout();
+                    let camera = ride.boat.lookout(self.quartering());
                     Box::new(move |_, alpha| camera(alpha))
                 } else if self.following() {
                     let camera = local
