@@ -159,8 +159,8 @@
           "statement": "The page's own script decides what a visitor sees, before and after the scene's Wasm is there. The check runs that same file with no browser, through these cases. (1) Ready states the start files' size from the size list, and the most that may follow when the list has later files. No listed file is requested before the visitor starts. (2) Progress adds up the start files' bytes as they arrive, never goes down within a load and stands at their stated size when the first picture is shown. A later file changes neither figure, whether it arrives before the first picture or after. (3) No WebGPU, no adapter, a software adapter and a refused device each lead to the film with their own sentence, no listed file requested and no offer to try again. (4) A start file that doesn't arrive before the first picture, a scene that throws and a device lost while running each lead to the film with their own sentence and a way to try again. (5) After the first picture, a listed file that doesn't arrive leaves the scene running. (6) The first quality is the address's, then the remembered one, then the recommended one, passing over a name the scene doesn't have, and a scene that names no quality control offers none.",
           "check": "node --test scripts/test_release_page.mjs",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.1-node.log (12 passed, fbb3397bc)",
           "verdict": "",
           "review": ""
         },
@@ -170,8 +170,8 @@
           "check": "cargo nextest run --locked --offline -p thrum-cook -E 'test(/release_folder/)' --no-tests=fail",
           "ask": "1. Does the page load the same script that WP5.1's check runs, with no second copy of its states, sizes or quality rule? 2. Do the names of the qualities and the current one come only from the scene's typed control, and does a change go through `edit_control`, with the description holding just the control's key and the recommended name? 3. Do the kit's entry for this page and the test scene's own entry read their store only through the shell's once-only read? 4. Do the starter and the water scene each open in the page with a description and no script of their own, and the test scene through its own `create_game_scene`, with nothing in the page that names a scene?",
           "target": "stand_in:chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.2-nextest.log (4 passed, fbb3397bc); the four questions are answered in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md",
           "verdict": "",
           "review": ""
         },
@@ -180,8 +180,8 @@
           "statement": "In hardware Chrome the starter scene and a water scene that has `water.quality` open in the page, each from its built release folder on a plain static server. Record: for each scene, a take from first load to first picture on a slowed connection, at a desktop's and at a phone's width. For the water scene, also a quality change at both widths, and at a desktop's width the seven refusals and failures of WP5.1's cases 3 and 4.",
           "inspect": "Watch each take as a visitor would. 1. Would the page pass as part of a finished product, and not a developer's tool? 2. Is there a picture within a second of the page opening, before the scene is ready? 3. Is it clear how much will download and how far it is? 4. On the water scene, can you find and change the quality without help, and does the scene stay on screen while it changes? 5. Does the starter scene show no quality choice, and no empty place where one would be? 6. When the scene can't run, do you still see what it looks like and why?",
           "target": "chrome-webgpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/takes/ (15 takes and takes.json, fbb3397bc); judged in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md; early quality changes were much slower, in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/cold-quality-5493017ed/",
           "verdict": "",
           "review": ""
         },
@@ -191,8 +191,8 @@
           "check": "node scripts/check_release_page.mjs",
           "target": "chrome-webgpu",
           "lock": "chrome",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/wp5.4-check.log (passed, fbb3397bc); the bytes are tabled in .orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP5/README.md",
           "verdict": "",
           "review": ""
         }
