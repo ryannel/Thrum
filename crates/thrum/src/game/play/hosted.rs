@@ -36,6 +36,8 @@ mod level_models;
 mod look;
 mod meshes;
 mod picture;
+#[cfg(all(feature = "dev", target_os = "macos"))]
+mod pixel;
 pub(in crate::game) mod props;
 mod scene_state;
 mod shapes;
@@ -1326,6 +1328,12 @@ impl World {
             link.wait_for_input(interval)?;
         }
         Ok(())
+    }
+
+    /// The pixel an agent asked about since the last look.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn asked_pixel(&self) -> Option<pixel::AskedPixel> {
+        pixel::AskedPixel::of(&self.game)
     }
 
     #[cfg(target_os = "macos")]

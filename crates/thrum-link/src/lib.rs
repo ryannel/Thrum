@@ -20,7 +20,9 @@ pub mod picture;
 /// The protocol both ends speak. A program reports it in its answer to `status`.
 pub const VERSION: u32 = 1;
 
-/// The environment variable that names the tools' socket to a program they launch.
+/// The environment variable that names the tools' socket to an engine scene they launch. A scene
+/// that finds it draws off-screen and opens no window. An SDK game is given its address as an
+/// argument, and may have one.
 pub const ADDRESS_VARIABLE: &str = "THRUM_DEV_LINK";
 
 const MAX_REQUEST: usize = 64 * 1024;

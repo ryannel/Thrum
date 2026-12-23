@@ -332,6 +332,8 @@ impl LinkedAction {
 
 pub use thrum_link::costs;
 mod wire;
+#[cfg(all(feature = "play", target_os = "macos"))]
+pub(crate) use wire::PixelAsk;
 pub(crate) use wire::VERSION;
 
 pub(crate) use wire::{

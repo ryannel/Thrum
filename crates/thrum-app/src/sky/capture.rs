@@ -37,7 +37,7 @@ pub(super) const SETTLE_VARIABLE: &str = "THRUM_CAPTURE_SETTLE";
 /// noon to dusk, 99.9% of the 16-pixel tiles of the starter with its wall in shade are then within
 /// 7 display codes of the same view after 624 frames, and no tile is more than 9 away. Holding it
 /// for twice as long gains almost nothing.
-pub(super) const SETTLE_FRAMES: u32 = 80;
+pub(crate) const SETTLE_FRAMES: u32 = 80;
 /// The most frames an override may ask for.
 const SETTLE_LIMIT: u32 = 10_000;
 /// Longest wait for one held frame to finish on the device.

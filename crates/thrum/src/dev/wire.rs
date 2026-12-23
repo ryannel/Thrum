@@ -47,6 +47,14 @@ pub(crate) enum Request {
         #[serde(default)]
         step: u32,
     },
+    /// Why one pixel of a 3D picture looks as it does.
+    Pixel {
+        x: u32,
+        y: u32,
+        /// Draw the game without one part of its picture at a time as well.
+        #[serde(default = "with_parts")]
+        parts: bool,
+    },
     FrameCosts {
         #[serde(default)]
         operation: CostOperation,
@@ -206,6 +214,19 @@ pub(crate) enum Request {
     },
 }
 
+fn with_parts() -> bool {
+    true
+}
+
+/// A pixel an agent asked about, until the host has drawn the answer.
+#[cfg(all(feature = "play", target_os = "macos"))]
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PixelAsk {
+    pub(crate) id: u64,
+    pub(crate) pixel: [u32; 2],
+    pub(crate) parts: bool,
+}
+
 #[derive(Clone, Copy, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum CostOperation {
@@ -250,6 +271,8 @@ pub(crate) struct Connection {
     pub(crate) offscreen_extent: Option<[u32; 2]>,
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) pending_screen_dt: f32,
+    #[cfg(all(feature = "play", target_os = "macos"))]
+    pub(crate) pixel: Option<PixelAsk>,
     /// Frame costs of pictured submissions, while an agent asks for them.
     pub(crate) costs: super::costs::Recorder,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -290,6 +313,8 @@ impl Connection {
             offscreen_extent: None,
             #[cfg(all(feature = "play", target_os = "macos"))]
             pending_screen_dt: 0.0,
+            #[cfg(all(feature = "play", target_os = "macos"))]
+            pixel: None,
             costs: super::costs::Recorder::default(),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             pending_content: None,

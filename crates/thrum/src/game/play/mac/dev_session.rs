@@ -19,6 +19,10 @@ pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::err
     while output.host().world().dev_attached() {
         output.step_at(elapsed)?;
         wait_frames(&mut output)?;
+        let asked = output.host().world().asked_pixel();
+        if let Some(asked) = asked {
+            asked.answer(&mut output, elapsed)?;
+        }
         if output.host().world().paused() {
             let waited = Instant::now();
             output

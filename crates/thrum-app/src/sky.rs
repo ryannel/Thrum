@@ -53,6 +53,8 @@ mod browser;
 mod capture;
 #[cfg(all(feature = "dev-link", target_os = "macos"))]
 mod linked;
+#[cfg(all(feature = "dev-link", target_os = "macos"))]
+pub(crate) use capture::SETTLE_FRAMES;
 #[cfg(target_os = "macos")]
 pub use capture::{HeadlessDeviceError, headless_device, headless_device_for};
 #[cfg(target_os = "macos")]

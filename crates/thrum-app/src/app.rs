@@ -2347,6 +2347,15 @@ fn run_with<G: WindowGame + 'static, E: std::error::Error>(
     display_options: Option<WindowDisplayOptions>,
     game: impl FnOnce() -> Result<G, E>,
 ) {
+    #[cfg(feature = "dev-link")]
+    if crate::link::address().is_some() {
+        eprintln!(
+            "{}: the tools asked for this program off-screen, and it only opens a window. A scene \
+             that runs through thrum_app::sky::run answers them.",
+            config.name
+        );
+        std::process::exit(1);
+    }
     #[cfg(live_shaders)]
     crate::engine_shaders::read();
     // This is the native shell process boundary. Read settings once before

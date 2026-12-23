@@ -9,6 +9,7 @@ use std::{error::Error, fmt, time::Duration};
 
 use serde_json::{Value, json};
 use thrum_render::{
+    look::Look,
     runtime::{
         CaptureLimits, FrameError, FrameSample, PicturePart, SceneKind, SubmittedExposure,
         SubmittedImage,
@@ -17,7 +18,7 @@ use thrum_render::{
 };
 
 use super::{Offscreen, OffscreenError};
-use crate::Game;
+use crate::{Game, sky::SETTLE_FRAMES};
 
 /// How long one frame may take to come back from the GPU.
 const FRAME_WAIT: Duration = Duration::from_secs(10);
@@ -25,6 +26,16 @@ const FRAME_WAIT: Duration = Duration::from_secs(10);
 const READINGS: u16 = 8;
 /// Capture sessions of this module, apart from the pictures a caller numbers from one.
 const SESSION: u64 = 1 << 32;
+
+/// Frames a still picture of `look` takes to settle after a change.
+#[must_use]
+pub fn settle_frames(look: &Look) -> u32 {
+    if look.builds_up_over_frames() {
+        SETTLE_FRAMES
+    } else {
+        0
+    }
+}
 
 /// Why a pixel has no answer.
 #[derive(Debug)]
@@ -147,8 +158,8 @@ impl ExplainedPixel {
 
     fn effect(&self, without: &Reading) -> (Option<f32>, &'static str) {
         let ratio = ratio(without.luminance(), self.whole.luminance());
-        // A display code is 0.4 percent, and a difference as small as the drift says nothing.
-        let floor = self.drift().max(0.005) * 1.5;
+        // Preparing the scene again moves a sampled pixel by about a hundredth, which says nothing.
+        let floor = (self.drift() * 1.5).max(0.02);
         let effect = match ratio {
             Some(ratio) if ratio > 1.0 + floor => "darkens",
             Some(ratio) if ratio < 1.0 - floor => "brightens",
