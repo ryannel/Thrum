@@ -559,7 +559,7 @@ mod tests {
             .expect("bounce"),
             reflections: ReflectionsSelection::resolve(look.reflections),
             shadows: ShadowSelection::resolve(
-                Default::default(),
+                crate::capabilities::SunShadowMethod::default(),
                 true,
                 RayStructureSelection::MissingRayQuery,
             ),

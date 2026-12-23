@@ -70,7 +70,7 @@ mod tests {
         );
         let plain = Look::plain().drawn();
         assert!(!plain.builds_up_over_frames());
-        assert!(plain.hardware_requests().is_empty());
+        assert_eq!(plain.hardware_requests(), []);
         assert_eq!(plain.camera_chain, CameraChainRequest::NONE.with_eye());
         // The curve, the eye and the air stay, so turning parts off does not change the light.
         assert_eq!(plain.tone_map, Drawn::standard().tone_map);

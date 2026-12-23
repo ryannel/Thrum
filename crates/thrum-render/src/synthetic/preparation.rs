@@ -37,7 +37,7 @@ impl PreparedSynthetic {
         capabilities.recipe().map_err(RenderError::Recipe)?;
         let mut admission = scene.ray_admission(capabilities);
         loop {
-            match Self::prepare_candidate(
+            match Box::pin(Self::prepare_candidate(
                 capabilities,
                 queue,
                 scene,
@@ -46,7 +46,7 @@ impl PreparedSynthetic {
                 internal.clone(),
                 retained_ray_meshes.take(),
                 admission,
-            )
+            ))
             .await
             {
                 Err(RenderError::RayPreparation | RenderError::Gpu(_))

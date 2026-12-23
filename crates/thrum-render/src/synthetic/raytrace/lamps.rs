@@ -58,17 +58,13 @@ impl Plan {
         let mut maps = LampMaps {
             lamps: [[0.0, 0.0, 0.0, -1.0]; 256],
         };
-        let matters = |light: &SyntheticPointLight| {
-            let away = (Vec3::from_array(light.position) - eye).length_squared();
-            Vec3::from_array(light.candela).max_element() / (1.0 + away)
-        };
         let mut lit: Vec<_> = lights
             .iter()
             .enumerate()
             .take(maps.lamps.len())
-            .filter(|(_, light)| light.radius > 0.0 && light.candela != [0.0; 3])
+            .filter(|(_, light)| light.is_lit())
             .collect();
-        lit.sort_by(|(_, a), (_, b)| matters(b).total_cmp(&matters(a)));
+        lit.sort_by(|(_, a), (_, b)| b.matters_from(eye).total_cmp(&a.matters_from(eye)));
         lit.truncate(MAPS);
         let mut claimed = [None; MAPS];
         let mut mapped = Vec::with_capacity(lit.len());

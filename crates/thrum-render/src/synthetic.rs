@@ -1097,7 +1097,8 @@ impl PreparedSynthetic {
         selection: RayStructureSelection,
     ) -> Result<Self, RenderError> {
         capabilities.recipe().map_err(RenderError::Recipe)?;
-        Self::prepare_candidate(
+        // Boxed, because every preparation holds this future and a browser page's stack is small.
+        Box::pin(Self::prepare_candidate(
             capabilities,
             queue,
             scene,
@@ -1106,7 +1107,7 @@ impl PreparedSynthetic {
             None,
             retained,
             selection,
-        )
+        ))
         .await
     }
 

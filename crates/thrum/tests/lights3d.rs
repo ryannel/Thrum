@@ -23,6 +23,10 @@ thread_local! {
     static PLAN: Cell<Plan> = Cell::default();
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are lent by value"
+)]
 fn dress(
     torches: Query<'_, Entity, With<Torch>>,
     mut lights: Shown<'_, Light3d>,

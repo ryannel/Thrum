@@ -35,7 +35,7 @@ pub fn game() -> Game {
 
 fn yard(scene: &mut Scene<Yard>) {
     scene.sky(Sky::clear().sun(52.0, 130.0));
-    scene.ground(Ground::flat().material(Color::hex(0x7d8a55)));
+    scene.ground(Ground::flat().material(Color::hex(0x7d_8a_55)));
     scene.camera(Camera3d::looking_at([7.0, 2.4, 9.0], [0.0, 1.0, 0.0]).fov(50.0));
     scene.on_enter(rules::build_yard);
     scene.rules((rules::walk, rules::lift));
@@ -54,7 +54,7 @@ fn yard(scene: &mut Scene<Yard>) {
 
 fn street(scene: &mut Scene<Street>) {
     scene.sky(Sky::dusk());
-    scene.ground(Ground::flat().material(Material::matte(Color::hex(0x2c2e31)).roughness(0.45)));
+    scene.ground(Ground::flat().material(Material::matte(Color::hex(0x2c_2e_31)).roughness(0.45)));
     scene.camera(Camera3d::looking_at([1.2, 1.7, 14.0], [0.0, 1.9, 0.0]).fov(55.0));
     scene.on_enter(rules::build_street);
     scene.rules(rules::walk);
@@ -73,7 +73,7 @@ fn street(scene: &mut Scene<Street>) {
 
 fn room(scene: &mut Scene<Room>) {
     scene.sky(Sky::night());
-    scene.ground(Ground::flat().material(Color::hex(0x4c5a3a)));
+    scene.ground(Ground::flat().material(Color::hex(0x4c_5a_3a)));
     scene.camera(Camera3d::looking_at([3.0, 1.6, 2.4], [-1.0, 1.0, -1.5]).fov(65.0));
     scene.on_enter(rules::build_room);
     scene.rules(rules::walk);
@@ -100,6 +100,10 @@ fn look(camera: &mut Camera3d, eye: [f32; 3], target: [f32; 3]) {
 }
 
 /// Flames waver, and a worn lamp cuts out now and then.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "frame parameters are lent by value"
+)]
 fn flicker(
     flames: Query<'_, Entity, With<Flame>>,
     worn: Query<'_, Entity, With<Worn>>,

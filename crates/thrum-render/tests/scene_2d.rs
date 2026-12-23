@@ -183,7 +183,7 @@ fn generation_prepares_only_the_sprite_and_output_resources() {
                 position: [0.0, 1.0, 3.0],
                 radius: 4.0,
                 candela: [100.0; 3],
-                ..SyntheticPointLight::DARK
+                ..thrum_render::synthetic::SyntheticPointLight::DARK
             });
         let extent = [64, 48];
         let control_config = thrum_render::runtime::FrameConfig {

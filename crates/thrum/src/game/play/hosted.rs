@@ -246,10 +246,11 @@ impl Hosted {
             thrum_app::profile::declare(&mut controls)
                 .map_err(|error| crate::Error::invalid("game panel", error.to_string()))?;
         }
-        let look = game
-            .is_3d()
-            .then(|| game.look.drawn())
-            .unwrap_or_else(thrum_render::look::Look::reference);
+        let look = if game.is_3d() {
+            game.look.drawn()
+        } else {
+            thrum_render::look::Look::reference()
+        };
         Ok(Self {
             hardware: hardware(&look),
             prefer_apple_tile_with: look.prefer_apple_tile_with(),

@@ -76,6 +76,17 @@ impl SyntheticPointLight {
         bulb: 0.0,
     };
 
+    /// Whether it gives any light.
+    pub(super) fn is_lit(&self) -> bool {
+        self.radius > 0.0 && self.candela.iter().any(|channel| *channel > 0.0)
+    }
+
+    /// How much its light matters to a picture taken from `eye`: brighter and nearer matters more.
+    pub(super) fn matters_from(&self, eye: Vec3) -> f32 {
+        let away = (Vec3::from_array(self.position) - eye).length_squared();
+        Vec3::from_array(self.candela).max_element() / (1.0 + away)
+    }
+
     /// The smallest sphere round everything the light reaches. A narrow cone's is much smaller
     /// than its whole radius, which keeps it out of the cells behind and beside it.
     fn reach(self) -> ([f32; 3], f32) {
@@ -414,27 +425,22 @@ fn validate(light: SyntheticPointLight) -> Result<(), RenderError> {
 /// The lamps that a ray's hit is lit by: the ones that matter most from `eye`, packed for the
 /// ray config, and how many there are.
 pub(super) fn hit_lamps(lights: &[SyntheticPointLight], eye: Vec3) -> ([[f32; 4]; 48], u32) {
-    let matters = |light: &SyntheticPointLight| {
-        let away = (Vec3::from_array(light.position) - eye).length_squared();
-        Vec3::from_array(light.candela).max_element() / (1.0 + away)
-    };
-    let mut lit: Vec<_> = lights
-        .iter()
-        .filter(|light| light.radius > 0.0 && light.candela != [0.0; 3])
-        .collect();
+    let mut lit: Vec<_> = lights.iter().filter(|light| light.is_lit()).collect();
     let mut packed = [[0.0; 4]; 48];
     let most = packed.len() / 3;
     if lit.len() > most {
-        lit.select_nth_unstable_by(most, |a, b| matters(b).total_cmp(&matters(a)));
+        lit.select_nth_unstable_by(most, |a, b| {
+            b.matters_from(eye).total_cmp(&a.matters_from(eye))
+        });
         lit.truncate(most);
     }
-    for (lanes, light) in packed.chunks_exact_mut(3).zip(&lit) {
+    for (lanes, light) in packed.as_chunks_mut::<3>().0.iter_mut().zip(&lit) {
         let LocalSource {
             position_radius,
             candela_bulb,
             cone,
         } = local_source(**light);
-        lanes.copy_from_slice(&[position_radius, candela_bulb, cone]);
+        *lanes = [position_radius, candela_bulb, cone];
     }
     (packed, u32::try_from(lit.len()).unwrap_or(u32::MAX))
 }
