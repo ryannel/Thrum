@@ -103,7 +103,7 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                 .collect();
             let resources = format!(
                 "storage={:?}\ntransients={slots:?}",
-                graph.attachment_storage
+                chart.attachments(&graph)
             );
             writeln!(records, "{}", chart.resource_indices(&resources))
                 .expect("write attachment storage and transient slots");

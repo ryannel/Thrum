@@ -1,4 +1,6 @@
 use std::fmt::Write as _;
+#[cfg(feature = "render-registry")]
+use thrum_render::graph::AttachmentStorage;
 use thrum_render::graph::{CompiledGraph, Lifetime, ResourceId};
 
 const RESOURCE: &str = "ResourceId { index: ";
@@ -100,35 +102,42 @@ fn without_resource_indices(record: &str, removed: &[usize]) -> String {
     historical
 }
 
-/// Projection for graph fixtures captured before the retained chart inputs.
+/// Projection for graph fixtures captured before the atmosphere kept its chart inputs and its
+/// reflection chain.
 #[cfg(feature = "render-registry")]
 pub struct BeforeChartSnapshot<'a> {
-    resource: Option<&'a ResourceId>,
+    later: Vec<&'a ResourceId>,
 }
 
 #[cfg(feature = "render-registry")]
 impl<'a> BeforeChartSnapshot<'a> {
-    /// Find the retained chart inputs by graph ownership.
+    /// Find those resources by graph ownership.
     pub fn new(graph: &'a CompiledGraph) -> Self {
         Self {
-            resource: thrum_render::registry_audit::atmosphere_chart_snapshot(graph),
+            later: thrum_render::registry_audit::atmosphere_later_resources(graph).collect(),
         }
     }
 
-    /// Exclude just the new uniform lifetime from a historical comparison.
+    /// Exclude just their lifetimes from a historical comparison.
     pub fn lifetimes(&self, lifetimes: Vec<Lifetime>) -> Vec<Lifetime> {
         lifetimes
             .into_iter()
-            .filter(|life| self.resource != Some(&life.resource))
+            .filter(|life| !self.later.contains(&&life.resource))
             .collect()
     }
 
-    /// Rebase resource indices after the retained input buffer.
+    /// Exclude just their textures from a historical comparison.
+    pub fn attachments(&self, graph: &'a CompiledGraph) -> Vec<&'a AttachmentStorage> {
+        graph
+            .attachment_storage
+            .iter()
+            .filter(|storage| !self.later.contains(&&storage.resource))
+            .collect()
+    }
+
+    /// Rebase the indices of the resources declared after them.
     pub fn resource_indices(&self, record: &str) -> String {
-        self.resource.map_or_else(
-            || record.to_owned(),
-            |resource| without_resource_indices(record, &[index(resource)]),
-        )
+        self.resource_indices_excluding(record, std::iter::empty())
     }
 
     /// Also project out additional buffers from the same unprojected graph.
@@ -140,8 +149,9 @@ impl<'a> BeforeChartSnapshot<'a> {
         additional: impl Iterator<Item = &'b ResourceId>,
     ) -> String {
         let mut removed: Vec<_> = self
-            .resource
-            .into_iter()
+            .later
+            .iter()
+            .copied()
             .map(index)
             .chain(additional.map(index))
             .collect();
@@ -150,8 +160,9 @@ impl<'a> BeforeChartSnapshot<'a> {
         without_resource_indices(record, &removed)
     }
 
-    /// Number of retained chart input buffers excluded from the comparison.
+    /// How many buffers a scene without an overlay holds that its record does not count: the
+    /// chart inputs.
     pub fn buffer_count(&self) -> usize {
-        usize::from(self.resource.is_some())
+        usize::from(!self.later.is_empty())
     }
 }

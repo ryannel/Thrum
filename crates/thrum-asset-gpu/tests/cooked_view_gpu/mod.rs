@@ -115,11 +115,11 @@ fn prove_path(
         no_slot
             .attachment_pipelines
             .map(|_| if path == CookedDrawPath::Indirect {
-                5
-            } else {
                 4
+            } else {
+                3
             }),
-        "ordinary mesh, shadow and volume, the readback observer and the indirect-only meshlet cull",
+        "ordinary mesh and shadow, the readback observer and the indirect-only meshlet cull",
     );
     let away =
         SecondaryViewRequest::new(&main, [32, 32], None, ViewAir::Camera).expect("away view");

@@ -54,14 +54,16 @@ pub fn pipeline_pass_count(graph: &CompiledGraph) -> usize {
     graph.pipeline_pass_count()
 }
 
-/// The retained chart input buffer, for comparing pre-cadence graph fixtures.
+/// What the atmosphere keeps that recorded graphs predate: the retained chart inputs, and the
+/// reflection chain with its encoding.
 #[cfg(feature = "test-support")]
-pub fn atmosphere_chart_snapshot(graph: &CompiledGraph) -> Option<&ResourceId> {
-    graph.lifetimes.iter().find_map(|life| {
+pub fn atmosphere_later_resources(graph: &CompiledGraph) -> impl Iterator<Item = &ResourceId> {
+    use crate::atmosphere::graph::{CHAIN_ENCODING_OWNER, CHAIN_OWNER, SNAPSHOT_OWNER};
+    graph.lifetimes.iter().filter_map(|life| {
         matches!(
             graph.resource_scope(&life.resource),
             Some(ResourceScope::Persistent {
-                owner: crate::atmosphere::graph::SNAPSHOT_OWNER,
+                owner: SNAPSHOT_OWNER | CHAIN_OWNER | CHAIN_ENCODING_OWNER,
                 ..
             })
         )

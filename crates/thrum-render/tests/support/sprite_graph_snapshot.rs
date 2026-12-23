@@ -153,7 +153,7 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                     let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
                     let resources = format!(
                         "storage={:?}\nlifetimes={:?}\n",
-                        graph.attachment_storage,
+                        chart.attachments(&graph),
                         chart.lifetimes(light.lifetimes(&graph))
                     );
                     records.push_str(&light.resource_indices(&chart.resource_indices(&resources)));

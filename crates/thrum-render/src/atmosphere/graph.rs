@@ -17,6 +17,10 @@ const LUT_OWNER_BASE: u64 = 0x4154_4d4f;
 pub(crate) const SNAPSHOT_OWNER: u64 = 0x4154_4d54;
 const AERIAL_OWNER_BASE: u64 = 0x4154_4d60;
 const REFLECTION_OWNER_BASE: u64 = 0x4154_4d70;
+/// The mip chain the rough reflection levels may be filtered from.
+pub(crate) const CHAIN_OWNER: u64 = REFLECTION_OWNER_BASE + 3;
+/// How each level of that chain is encoded beneath an overlay.
+pub(crate) const CHAIN_ENCODING_OWNER: u64 = REFLECTION_OWNER_BASE + 4;
 const _: () = assert!(AERIAL_OWNER_BASE >= LUT_OWNER_BASE + 4);
 
 /// The chart whose persistent graph resource has `owner`.
@@ -498,7 +502,7 @@ impl AtmospherePrepared {
                 graph.resource(
                     ResourceDescriptor::of_texture(texture),
                     ResourceScope::Persistent {
-                        owner: REFLECTION_OWNER_BASE + 3,
+                        owner: CHAIN_OWNER,
                         epoch: self.epoch,
                         initialized: false,
                     },
@@ -515,7 +519,7 @@ impl AtmospherePrepared {
                         usage: wgpu::BufferUsages::STORAGE,
                     },
                     ResourceScope::Persistent {
-                        owner: REFLECTION_OWNER_BASE + 4,
+                        owner: CHAIN_ENCODING_OWNER,
                         epoch: self.epoch,
                         initialized: false,
                     },

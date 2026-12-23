@@ -275,13 +275,13 @@ fn snapshot(
                 2 * graph.pass_names().filter(|name| is_near_path(name)).count(),
                 "{recipe} {label}"
             );
-            let attachments: Vec<_> = graph
-                .attachment_storage
-                .iter()
+            let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
+            let attachments: Vec<_> = chart
+                .attachments(&graph)
+                .into_iter()
                 .filter(|storage| !profile_textures.contains(&&storage.resource))
                 .collect();
             let storage = format!("storage={attachments:?}\ntransients={slots:?}\n");
-            let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
             let is_sun_path = |name: &str| {
                 name.split_once(": ").is_some_and(|(_, effect)| {
                     matches!(
