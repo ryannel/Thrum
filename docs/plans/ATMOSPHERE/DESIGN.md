@@ -4008,14 +4008,27 @@ off keeps 91% of its light, against 57 to 72% in ordinary air. The trial compare
 1.3, the value that would ship. The starting guess is 60 km. The named airs are built whatever the trial finds, because a game needs
 them to choose from. The trial decides only which one a new scene gets.
 
-**Which views the default reaches.** The lake and river bend walks without clouds ask for no air, so they show it. The forest and
-the weather passages, launch crossings included, set their own and keep it. The proving-ground valley builds its frame without
-`sky.rs`, and names today's air as a registered exact scene. The trial replaces the air in all
-five. The takes then judge distance only on the two walks, and only if the default changed. The battery's launch journey is in rain
-throughout, so the launch view is a crossing without rain.
+**Where distance is judged.** Air shows only over kilometres. The hills of the lake and river bend walks end under 800 m away and keep
+95% of their light even at 60 km, so neither walk judges distance. The weather passages draw a larger terrain, with peaks 3.4 km off
+behind a ridge at 0.7 km. With its weather switched off, which both targets can do today, a passage keeps that land and asks for no air,
+so it shows the default itself.
 
-**Which views the ground reaches.** All five. The valley and the forest build their frames in the proving ground, so WP33 gives them
-the new ground colour there. Only the valley's registered captures name the old grey.
+| View | Farthest land | Light it keeps today, at 100, 60 and 30 km | In the trial | In the takes |
+|---|---|---|---|---|
+| The proving-ground valley | 7 km | 89, 76, 63, 40% | Yes | Shade and distance |
+| The lake without weather: the `crossing` passage, weather off | 3.4 km | 95, 88, 80, 64% | Yes | Shade and distance |
+| The coast without weather: the `clear` passage, weather off | 3.4 km | 95, 88, 80, 64% | Yes | No |
+| A launch crossing in mist, without rain | 3.4 km | 95, 88, 80, 64% | Yes | Shade |
+| The forest, from its overlook | 2 km | 97, 92, 88, 77% | Yes | Shade |
+| The river bend walk | 0.8 km | 99, 97, 95, 91% | No | Shade |
+| The overcast coast: the `overcast` passage | 3.4 km | Sets its own air | No | Shade under solid cloud |
+
+The trial replaces the air in all five of its views. In the takes, the forest and the passages with weather keep the air they set. The
+valley here is the bare one, scene `valley`, which draws today's air. The populated one, scene `exit`, sets its own at 50 km and keeps
+it. The valley builds its frame without `sky.rs`, so its take asks for the chosen air by name, and its registered captures name today's.
+
+**Which views the ground reaches.** Every view in the takes. The valley and the forest build their frames in the proving ground, so
+WP33 gives them the new ground colour there. Only the valley's registered captures name the old grey.
 
 **Seams.** `sky.rs` in `thrum-app` holds the default for a new scene. `ENVIRONMENT` and a game set their own air as they do now. The
 registered exact scenes name the old ground and the old air.

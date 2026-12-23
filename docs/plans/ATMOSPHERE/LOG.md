@@ -1760,3 +1760,8 @@ helpers are unchanged, and the saved selection records the harness-only hash cha
   2. WP33.2 adds Metal cases for the ground's share of the light, the opaque overlay and the probe's miss.
   3. This design and `LIGHTING`'s both say that a missed ray returns the sky's radiance, with the ground colour below the horizon.
   Suggestions 1 to 5 and 7 are taken. Suggestion 6 waits on `CREATOR` WP7.
+- 2026-12-23 Planner: revised WP33 after [the next design review](../../../.orchestrate/evidence/ATMOSPHERE/design-review.md), which had one Must Fix finding: the two walks that judged distance have no land past 800 m.
+  Distance is now judged in the valley, with ridges at 7 km, and on the lake without weather, with peaks at 3.4 km. The second asks for no air, so it shows the default itself.
+  In the trial the lake and the coast without weather replace the two walks, so all five ranked views have land 2 to 7 km off. The river bend walk stays in the takes for the light in shade.
+  WP33.4 now also asks whether the farthest land is paler than in the parent. The larger terrain without weather is an existing switch (`--off` in `scripts/capture_weather.py`), so no scene is added.
+  Suggestions 1 to 3 are taken: the recorded ranking decides, the overcast coast is the view for solid cloud, and the valley is the bare one. Suggestion 4 waits on `CREATOR` WP7 and on WP27's and WP28's next change.

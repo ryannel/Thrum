@@ -1637,8 +1637,8 @@
       "items": [
         {
           "id": "WP33.1",
-          "statement": "The air trial comes first and picks the air a new scene gets. Five views, the proving-ground valley, the lake walk, the river bend walk, the forest and a launch crossing without rain, are each captured in four airs that replace whatever air the view sets: today's, at 244 km with an exponent of 0, and 100, 60 and 30 km with an exponent of 1.3. Nothing else changes. A reviewer who doesn't know which is which ranks each set for depth and natural distance. The air with the lowest sum of its five ranks becomes the default, and a tie goes to the longer range. If today's air wins, the default stays. The ground colour and the named airs are built either way.",
-          "inspect": "Rank each set of four whole pictures without their labels. 1. Which would pass as a clear day in Red Dead Redemption 2, and in what order? 2. Is each far ridge still separate from the sky in your first choice? 3. Was the order written down before the labels were read? 4. Is the default the air with the lowest sum of ranks, with a tie going to the longer range?",
+          "statement": "The air trial comes first and picks the air a new scene gets. Five views with land 2 to 7 km off, the design's trial views, are each captured in four airs that replace whatever air the view sets: today's, at 244 km with an exponent of 0, and 100, 60 and 30 km with an exponent of 1.3. Nothing else changes. Someone who doesn't know which is which ranks each set of four for depth and natural distance, and the order is written down before the labels are read. That recorded ranking decides: the air with the lowest sum of its five ranks becomes the default, and a tie goes to the longer range. If today's air wins, the default stays. The ground colour and the named airs are built either way. Record: the pictures, the ranking and the decision, in the log.",
+          "inspect": "Compare each set of four whole pictures unlabelled, before reading the recorded ranking. 1. Which would pass as a clear day in Red Dead Redemption 2? Does the ranking put no air above one that plainly looks better? 2. In the picture ranked first, is the farthest ridge still separate from the sky? 3. Does the default follow from the recorded ranking by the statement's rule?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1670,8 +1670,8 @@
         },
         {
           "id": "WP33.4",
-          "statement": "On the Mac the five views, each drawn with the ground colour a new scene gets, show warmer light from below in shade, from noon to low Sun, and shade no brighter than before under solid cloud. If the trial changed the default air, the lake and river bend walks, which ask for no air of their own, also show ridges that recede. Record: `realtime` takes at 2560 \u00d7 1440 beside the parent, with the frame time of each, the air each view draws and whether the view asked for it.",
-          "inspect": "Watch each take whole at 1x, then beside its parent. 1. Seen whole, would the light in the shade pass beside Red Dead Redemption 2? 2. Are shaded slopes over sunlit grass warmer than before, without looking like a colour filter? 3. Is shade beneath solid cloud no brighter than before? 4. Is the horizon over water free of a line or a band? Only if the default air changed, on the lake and the river bend: 5. Would the distance pass as a clear day beside Red Dead Redemption 2? 6. Does each ridge stand apart from the next and from the sky?",
+          "statement": "On the Mac the design's take views, each drawn with the ground colour a new scene gets, show warmer light from below in shade, from noon to low Sun, and shade no brighter than before under the solid cloud of the overcast coast. If the trial changed the default air, distant land recedes in ordinary air on the lake without weather, which asks for no air and so shows the default, and in the valley, whose take asks for the chosen air by name. Record: `realtime` takes at 2560 \u00d7 1440 beside the parent, with the frame time of each, the air each view draws and whether the view asked for it.",
+          "inspect": "Watch each take whole at 1x, then beside its parent. 1. Seen whole, would the light in the shade pass beside Red Dead Redemption 2? 2. Are shaded slopes over sunlit grass warmer than before, without looking like a colour filter? 3. On the overcast coast, is shade no brighter than before? 4. Is the horizon over water free of a line or a band? Only if the default air changed, on the lake without weather and in the valley: 5. Would the distance pass as a clear day beside Red Dead Redemption 2? 6. Is the farthest land paler than in the parent, and still separate from the sky? 7. On the lake, are the far peaks paler than the nearer ridge in front of them?",
           "target": "mac-metal",
           "builder_result": "open",
           "evidence": "",
@@ -1680,8 +1680,8 @@
         },
         {
           "id": "WP33.5",
-          "statement": "The five views show the same light in shade in hardware Chrome, and the same distance if the default air changed. Record: the same takes.",
-          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, is shade warmed by the ground, without looking like a colour filter? 2. Beside the Mac's takes, is it the same picture? Only if the default air changed, on the lake and the river bend: 3. Does the distance pass as a clear day?",
+          "statement": "The same views show the same light in shade in hardware Chrome, and the same distance if the default air changed. Record: the same takes.",
+          "inspect": "Watch the same takes in hardware Chrome. 1. Seen whole, is shade warmed by the ground, without looking like a colour filter? 2. Beside the Mac's takes, is it the same picture? Only if the default air changed, on the lake without weather and in the valley: 3. Does the distance pass as a clear day?",
           "target": "chrome-webgpu",
           "builder_result": "open",
           "evidence": "",
