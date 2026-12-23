@@ -30,5 +30,7 @@ Recent entries only; full history lives in Git (`git log -p -- docs/plans/PLATFO
   has finished pictures made with it. `scripts/record_release_page.mjs` records loads and quality changes with shaders the Mac has never compiled.
   - **Traced.** The water makes about ten pipelines in the first three frames of a change, and the GPU finished those frames 8 s later, which stops the
     page as well. Removing that wait is still for `WATERS`: Chrome needs its pipelines made beside the running ones.
+  - **The poster too.** On a first visit the picture froze for 2 to 5 s just after the poster lifted, because the GPU finishes some pipelines only when they are
+    first drawn with. The poster now stays until a picture made ten callbacks after the first is finished.
   - **Also changed.** A folder with a file its owner added is refused, not replaced. A reload during the download keeps the visitor's address. The
     browser check fails on a fetched file that the size list doesn't name.
