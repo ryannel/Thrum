@@ -2664,7 +2664,7 @@
     {
       "id": "WP100",
       "name": "A game uses as many sprite sheets as it needs, and thrum check says how its sheets fill a scene's slots before the game starts",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "quality_bar": "Unity's Sprite Atlas: a game maker adds images and never counts textures, and the packing is the tool's. Where a real limit is left it is named before launch with what to change, as the Rust compiler names an error. The story game's ENGINE-FEEDBACK entry 1 says what one met.",
       "items": [
         {
