@@ -1,5 +1,5 @@
 //! Real Metal completion and frame identity, plus deterministic counter refusals.
-mod support;
+use crate::support;
 
 use std::time::Duration;
 use thrum_render::{

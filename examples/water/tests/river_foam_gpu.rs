@@ -1,6 +1,6 @@
 //! The submitted foam parcel rates and endpoints on the prepared island valley.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 mod river_foam {

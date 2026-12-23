@@ -1,14 +1,6 @@
 //! Submitted SDR and scene-linear checks for the display-referred output half.
 
-#[expect(
-    dead_code,
-    reason = "each sprite proof uses a subset of the shared host fixture"
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-    pub(crate) mod sprite_lit_fixture;
-}
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 
 use thrum_render::{
     sprite::{EmbeddedSheet, SpriteRect, SpriteRow, SpriteScene},
@@ -290,7 +282,7 @@ fn half_pixel(bytes: [u8; 8]) -> [f64; 4] {
 /// pass composed in a submitted frame on the Mac. The readings run as one device case.
 #[cfg(test)]
 mod lit {
-    use crate::fixture;
+    use super::fixture;
     use crate::support::sprite_lit_fixture as lit;
     use lit::{
         AMBIENT, BACKGROUND, BLUE, BLUE_AT, CARD_AT, Codes, EXTENT, GLOW_AT, LIGHT_PIXEL, Lit, RED,

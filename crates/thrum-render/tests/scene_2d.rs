@@ -1,22 +1,6 @@
 //! Metal graph, resource, admission and unchanged 3D closure witnesses.
 
-#[cfg_attr(
-    not(feature = "creation-counters"),
-    expect(
-        dead_code,
-        reason = "only the counted generation inventory opens a later fixture generation"
-    )
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-    pub(crate) mod sprite_graph_snapshot;
-    #[expect(
-        dead_code,
-        reason = "the cost case uses a subset of the lit scene fixture"
-    )]
-    pub(crate) mod sprite_lit_fixture;
-}
-use support::{sprite_fixture as fixture, sprite_graph_snapshot as graph_snapshot};
+use crate::support::{sprite_fixture as fixture, sprite_graph_snapshot as graph_snapshot};
 
 use std::time::Duration;
 use thrum_render::{
@@ -653,16 +637,14 @@ impl SceneContribution for Contribution {
 }
 
 #[test]
-fn retained_3d_graphs_match_the_starting_commit() {
-    let Some(gpu) = thrum_test_support::gpu("3D graph baseline", Some(wgpu::Backend::Metal)) else {
+fn the_3d_graphs_match_their_record() {
+    let Some(gpu) = thrum_test_support::gpu("3D graph record", Some(wgpu::Backend::Metal)) else {
         return;
     };
-    let actual = graph_snapshot::snapshot(&gpu);
-    let baseline = include_str!("support/scene-3d-starting.txt");
-    assert_eq!(
-        actual, baseline,
-        "3D pass order, attachment residency or transient lifetimes changed"
-    );
+    graph_snapshot::record(&gpu).check(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/records/scene_3d.txt"
+    ));
 }
 
 #[test]
@@ -808,7 +790,7 @@ fn float_mode_retires_the_8_bit_attachment_and_only_runs_two_plain_passes() {
 /// pass lists, the resident storage and the submitted pixels. One device case.
 #[cfg(test)]
 mod lighting {
-    use crate::fixture;
+    use super::fixture;
     use crate::support::sprite_lit_fixture as lit;
     use std::fmt::Write as _;
     use thrum_render::{
@@ -817,8 +799,8 @@ mod lighting {
         synthetic::CaptureSource,
     };
 
-    /// The unlit 2D graph record of `interface_absent`'s snapshot: pass list, order,
-    /// storage, lifetimes and resident storage for each recipe, display mode and capture.
+    /// The pass list and resident storage for each recipe, display mode and capture, of the
+    /// scene whose unlit graphs `interface_absent` records.
     fn snapshot_2d(
         gpu: &thrum_test_support::Gpu,
         lighting: Option<SpriteLighting>,
@@ -856,20 +838,6 @@ mod lighting {
                         .scene_graph_variant(capture.is_some())
                         .expect("prepared 2D graph");
                     writeln!(record, "2D {recipe} {format:?} {capture:?}").expect("write");
-                    writeln!(
-                        record,
-                        "{:?} order={:?} slots={}",
-                        graph.pass_names().collect::<Vec<_>>(),
-                        graph.pass_order,
-                        graph.transient_slots
-                    )
-                    .expect("write");
-                    writeln!(
-                        record,
-                        "storage={:?}\nlifetimes={:?}",
-                        graph.attachment_storage, graph.lifetimes
-                    )
-                    .expect("write");
                     writeln!(record, "{}", host.storage_report()).expect("write");
                     passes.push(graph.pass_names().map(str::to_owned).collect());
                     #[cfg(feature = "creation-counters")]
@@ -895,19 +863,17 @@ mod lighting {
         else {
             return;
         };
-        let (revision, expected) = include_str!("fixtures/lighting_absent.txt")
-            .split_once('\n')
-            .expect("baseline revision and graph records");
-        // The commit before RENDER-2D WP12, in both display modes and every capture.
-        assert_eq!(revision, "1f83f22d3");
         let (unlit, unlit_passes) = snapshot_2d(&gpu, None);
-        for (line, (before, after)) in expected.lines().zip(unlit.lines()).enumerate() {
-            assert_eq!(before, after, "an unlit 2D scene's record, line {line}");
-        }
-        assert_eq!(expected.lines().count(), unlit.lines().count());
         assert!(
             !unlit.contains("light"),
             "no light buffer or storage unasked"
+        );
+        assert!(
+            unlit_passes
+                .iter()
+                .flatten()
+                .all(|pass| !pass.contains("light")),
+            "no light pass unasked"
         );
 
         let (lit_record, lit_passes) = snapshot_2d(&gpu, Some(SpriteLighting::default()));
@@ -927,9 +893,7 @@ mod lighting {
         // The 16 by 12 view's light buffer is half its extent on each axis.
         assert!(lit_record.contains("sprite light buffer Rgba16Float 8x6"));
         assert!(lit_record.contains("sprite lights bytes=12288"));
-        println!(
-            "an unlit scene's record equals the record at {revision}; a lit scene adds the light pass"
-        );
+        println!("an unlit scene has no light pass or storage; a lit scene adds the light pass");
     }
 
     fn lighting_costs_nothing_unasked_and_dithers_only_a_lit_scene() {

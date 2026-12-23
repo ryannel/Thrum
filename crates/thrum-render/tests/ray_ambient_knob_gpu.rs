@@ -1,8 +1,8 @@
 //! Metal checks for runtime extent, ray reach and explicit fallback.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_shadow_support;
+use crate::ray_shadow_support;
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub mod ray_support;
+use crate::ray_support;
 
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
 use thrum_render::capabilities::{AmbientOcclusionMethod, AmbientOcclusionRequest};
@@ -305,7 +305,7 @@ fn common_origin_sees_a_thin_sheet_at_one_hundred_metres() {
 }
 
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-mod support;
+use crate::support;
 
 #[cfg(feature = "creation-counters")]
 thrum_test_support::macos_gpu_test! {

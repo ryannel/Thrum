@@ -1,6 +1,6 @@
 //! Compare the lent direct-Sun samples at rain-water and film surface heights.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 mod witness {

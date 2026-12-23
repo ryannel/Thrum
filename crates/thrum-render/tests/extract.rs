@@ -5,9 +5,6 @@ use thrum_render::{
     synthetic::SyntheticScene,
 };
 
-#[global_allocator]
-static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
-
 fn source(epoch: u128, tick: u64) -> SourceTick {
     SourceTick {
         epoch,

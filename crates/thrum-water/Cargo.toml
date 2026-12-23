@@ -7,14 +7,6 @@ publish.workspace = true
 description = "Shared water surface on the scene effect graph"
 autotests = false
 
-# A target of its own: its check is named by open items PUDDLES M8.3, RIVERS M6.11, RIVERS M6.3.
-[[test]]
-name = "interaction_gpu"
-
-# PUDDLES WP8 reads submitted fine-level state on Metal.
-[[test]]
-name = "fine_level_gpu"
-
 [lints]
 workspace = true
 
@@ -36,16 +28,7 @@ pollster = "=1.0.1"
 thrum-core = { path = "../thrum-core" }
 thrum-test-support = { path = "../thrum-test-support", features = ["render"] }
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# PUDDLES WP3.3 runs the Metal map proof by name.
-[[test]]
-name = "hollows_gpu"
-
-# PUDDLES WP5 reads back the shared wetness evaluator on Metal.
-[[test]]
-name = "wetness_gpu"

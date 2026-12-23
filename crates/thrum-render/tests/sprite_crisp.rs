@@ -1,13 +1,6 @@
 //! Verify the submitted camera sweep, aligned texel bytes and smooth-sheet minification.
 
-#[expect(
-    dead_code,
-    reason = "the fixtures are shared with sprite lifecycle and ordering tests"
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-}
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 
 use serde_json::json;
 use thrum_render::{

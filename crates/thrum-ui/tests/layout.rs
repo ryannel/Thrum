@@ -1,6 +1,6 @@
 //! Readable hand calculations for point-space layout and cooked-text fitting.
 
-mod layout_support;
+use crate::layout_support;
 
 use layout_support::{fill, font, inputs, text, view};
 use thrum_ui::{Anchor, Axis, Box2, Node, NodeKind, Size, SizeRule, Tree, TreeError};

@@ -1,9 +1,5 @@
 //! Fixture correctness and zero-allocation assertion for the representative workload.
-mod v1_workload;
-use v1_workload as support;
-
-#[global_allocator]
-static ALLOCATOR: thrum_test_support::CountingAllocator = thrum_test_support::CountingAllocator;
+use super::v1_workload as support;
 
 #[test]
 fn representative_scaffold_is_deterministic_and_allocation_free_after_setup() {

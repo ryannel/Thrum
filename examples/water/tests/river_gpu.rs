@@ -2,7 +2,7 @@
 mod river_proof;
 
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn metal_map_samples_backwater_wetting_and_island_depths() {
@@ -17,7 +17,7 @@ fn submitted_queries_and_both_floats_follow_the_rivers() {
     let Some(gpu) = thrum_test_support::gpu(
         "submitted_queries_and_both_floats_follow_the_rivers", Some(wgpu::Backend::Metal),
     ) else { return };
-    support::island::with_cooked_island("submitted_queries_and_both_floats_follow_the_rivers", || {
+    support::island::with_cooked_island("river_gpu::submitted_queries_and_both_floats_follow_the_rivers", || {
         river_proof::transport::check(&gpu);
     });
 }

@@ -1,6 +1,6 @@
 //! Creation and draw witnesses for profiles without and with the surf capability.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn surf_products_and_pass_exist_only_when_enabled() {

@@ -1,10 +1,6 @@
 //! Capacity and upload-byte witnesses on the frame host.
 
-#[expect(
-    dead_code,
-    reason = "individual proof binaries select different fixture helpers"
-)]
-mod support;
+use crate::support;
 
 use support::SDR;
 use thrum_ui::{PaintListBuilder, SpriteRow};

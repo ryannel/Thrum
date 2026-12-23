@@ -1,7 +1,7 @@
 //! Haze scales only the solar part of the lent aerial decode.
 mod overcast;
-mod support;
-mod world_light_fixture;
+use crate::support;
+use crate::world_light_fixture;
 
 use std::time::Duration;
 use thrum_render::{

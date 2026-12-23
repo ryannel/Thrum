@@ -1,12 +1,6 @@
 //! Read the shared forward lookup and the real incident-light resolve on Metal.
 
-#![cfg(feature = "proving")]
-
-#[expect(
-    dead_code,
-    reason = "the shared fixture also reads cumulative view volumes"
-)]
-mod fixture;
+use super::fixture;
 
 use std::f32::consts::LN_2;
 use thrum_render::{

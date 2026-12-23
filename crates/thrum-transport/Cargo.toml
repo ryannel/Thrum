@@ -38,13 +38,7 @@ js-sys = { version = "0.3.106", optional = true }
 name = "host_and_client"
 required-features = ["native"]
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: it sets its binary's global allocator, so it runs apart.
-[[test]]
-name = "untrusted"
-path = "tests/untrusted.rs"

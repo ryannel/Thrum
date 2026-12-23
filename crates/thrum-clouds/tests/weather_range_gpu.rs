@@ -33,8 +33,4 @@ thrum_test_support::macos_gpu_test! {
 }
 
 #[cfg(target_os = "macos")]
-mod placed_fixture;
-#[cfg(target_os = "macos")]
-mod scene_fixture;
-#[cfg(target_os = "macos")]
 mod weather_range;

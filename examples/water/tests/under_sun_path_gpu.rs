@@ -1,6 +1,6 @@
 //! A low Sun casts one refracted shadow in the bed and the water above it.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 const STATIONS: [f32; 12] = [

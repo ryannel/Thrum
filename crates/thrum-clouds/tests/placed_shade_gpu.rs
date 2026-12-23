@@ -1,9 +1,7 @@
 //! A leaning, internally uneven volume exercises the same density in both GPU marches.
 
 #[cfg(target_os = "macos")]
-mod placed_fixture;
-#[cfg(target_os = "macos")]
-mod scene_fixture;
+use crate::placed_fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn a_twenty_degree_sun_sees_the_leaning_volume() {

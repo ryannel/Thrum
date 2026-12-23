@@ -1,10 +1,9 @@
-//! The package's integration tests, one module a file, built into one test binary (GATE-TIME
-//! mechanism 10). A new test file is declared here; a file runs as a target of its own only while
-//! something names its binary or it has to run apart, as `[[test]]` in Cargo.toml says.
+//! The package's integration tests, one module a file, built into one program. Declare a new test file here.
 
 mod cascade_loop;
 mod cascades;
 mod conformance;
+mod error_types;
 mod forward;
 mod long_waves;
 mod spectrum;

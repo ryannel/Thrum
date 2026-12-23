@@ -1,6 +1,6 @@
 //! Validate outline metrics through CoreText and pixel cells against authored texels.
 
-mod font_support;
+use crate::font_support;
 
 use thrum_asset::{FontProduct, FontStrike, SheetKind, layout::NO_OUTLINE};
 use thrum_test_support::Scratch;

@@ -1,6 +1,6 @@
 //! Submitted waterfall geometry, frame attachments and runtime spacing.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn sheet_draws_before_the_gather_and_writes_temporal_inputs() {

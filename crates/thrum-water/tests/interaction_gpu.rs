@@ -1,5 +1,5 @@
 //! Submitted Metal interaction endpoints and the public body query.
-mod interaction_fixture;
+use crate::interaction_fixture;
 mod source_sum;
 
 use interaction_fixture::{Fixture, TERRAIN_WIDTH, current, shore, terrain};

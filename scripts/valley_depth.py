@@ -26,7 +26,8 @@ def record(directory, program, config, root):
     digest = hashlib.sha256(Path(program).read_bytes()).hexdigest()
     for setting, water, actual in RECIPES:
         env = dict(config, THRUM_REQUIRE_GPU="1", THRUM_RECIPE=setting, THRUM_WATER_RECIPE=water)
-        result = subprocess.run([program, "--nocapture", "--exact", "--test-threads=1", *GUARDS],
+        result = subprocess.run([program, "--nocapture", "--exact", "--test-threads=1",
+                                 *(f"flow_bands_gpu::{name}" for name in GUARDS)],
                                 cwd=root / "examples/water", env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT)
         output = result.stdout

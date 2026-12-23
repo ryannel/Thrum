@@ -1,12 +1,7 @@
 //! Exercise the Mac panel's Ground controls through the game's prepared Metal scene.
-#![cfg(feature = "proving")]
 
 #[cfg(target_os = "macos")]
-#[expect(
-    dead_code,
-    reason = "the shared fixture supports the other placed-sky proofs"
-)]
-mod fixture;
+use super::fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn ground_presets_and_fields_edit_the_prepared_scene() {

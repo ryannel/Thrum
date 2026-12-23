@@ -1,6 +1,6 @@
 //! The signed march contributes zero to an unblocked calm.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 thrum_test_support::macos_gpu_test! {
 fn calm_water_stores_the_same_light_with_or_without_the_march() {

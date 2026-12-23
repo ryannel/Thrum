@@ -1,9 +1,8 @@
 //! Interface drops proof on the smallest usable tree.
 
-#[expect(dead_code, reason = "drop layout needs no button or contact press")]
-mod input_support;
+use crate::input_support;
 
-mod text_support;
+use crate::text_support;
 
 use input_support::{NOW, SCOPE, tree};
 use thrum_ui::{

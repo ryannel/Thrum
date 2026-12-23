@@ -1,9 +1,6 @@
 //! Pixel equality against fresh preparation after each real host transition.
 
-mod support {
-    pub(crate) mod sprite_fixture;
-}
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 
 use std::time::Duration;
 use thrum_render::{

@@ -14,13 +14,7 @@ workspace = true
 thrum-core = { path = "../../crates/thrum-core" }
 thrum-sim2d = { path = "../../crates/thrum-sim2d" }
 
-# Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10); a file is a
-# target of its own below only while something names its binary or it has to run apart.
+# The package's one test program. Each file of `tests/` is a module of `it.rs`.
 [[test]]
 name = "it"
 path = "tests/it.rs"
-
-# A target of its own: its check is named by open item SWARM M2.6.
-[[test]]
-name = "retained_slice"
-path = "tests/retained_slice.rs"

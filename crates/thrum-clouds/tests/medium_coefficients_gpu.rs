@@ -1,10 +1,5 @@
 //! Observe the scene's leased, jittered sample points and the provider's written coefficients.
-mod ground_support;
-#[expect(
-    dead_code,
-    reason = "other clouds tests exercise the shared scene helpers"
-)]
-mod scene_fixture;
+use crate::ground_support;
 
 use thrum_cloud_model::{Handover, Weather};
 use thrum_render::{atmosphere::ViewVolumeMediumTarget, binding, runtime::DeviceSite};

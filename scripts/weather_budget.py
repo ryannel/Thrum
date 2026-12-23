@@ -165,7 +165,7 @@ def measure(folder, target, settings, seconds, scale, recipe, height=1440):
             if target == 'metal':
                 name = mode
                 command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'water-scene',
-                           '--test', 'clouds_sea_gpu', '--', '--exact', 'capture_selected_water_weather']
+                           '--test', 'it', '--', '--exact', 'clouds_sea_gpu::capture_selected_water_weather']
             else:
                 name = 'run'
                 command = ['node', 'scripts/check_water_browser.mjs', '--case', 'passage']

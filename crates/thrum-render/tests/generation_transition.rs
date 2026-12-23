@@ -1,11 +1,7 @@
 //! Frame-boundary surface transition and restoration proofs.
 
 #[cfg(feature = "creation-counters")]
-mod generation_transition {
-    mod metal;
-}
-#[cfg(all(target_os = "macos", feature = "creation-counters"))]
-mod support;
+mod metal;
 
 use thrum_render::runtime::{SurfaceSwitch, SurfaceSwitchOutcome};
 

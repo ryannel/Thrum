@@ -1,5 +1,5 @@
 //! Two public slots keep independent targets, records and camera products.
-mod support;
+use crate::support;
 use support::*;
 use thrum_render::{
     capabilities::DeviceCapabilities,

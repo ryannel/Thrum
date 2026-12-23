@@ -3,7 +3,7 @@
 //! named buckets hold the passes the old name lists held, and the timing
 //! module knows nothing of the passes it times.
 
-mod registry_support;
+use crate::registry_support;
 
 use std::sync::Arc;
 use thrum_render::registry_audit;

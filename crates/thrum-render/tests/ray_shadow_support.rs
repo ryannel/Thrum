@@ -1,7 +1,7 @@
 //! A receiver, optional casters and a camera from which to sample the receiver.
 
 /// Coarse receiving geometry for Sun terminator tests.
-pub mod terminator;
+pub(crate) mod terminator;
 
 use glam::{Mat4, Vec3};
 use thrum_render::{
@@ -14,12 +14,12 @@ use thrum_render::{
 };
 
 /// Square witness extent.
-pub const EXTENT: u32 = 192;
+pub(crate) const EXTENT: u32 = 192;
 
 /// Camera above and to one side of the fixture.
 /// # Panics
 /// The position must fit the camera profile.
-pub fn view(centre: Vec3, side: f32) -> SyntheticView {
+pub(crate) fn view(centre: Vec3, side: f32) -> SyntheticView {
     SyntheticView::perspective(
         (centre + Vec3::new(side, 1.7, -3.0)).to_array(),
         centre.to_array(),
@@ -33,7 +33,7 @@ pub fn view(centre: Vec3, side: f32) -> SyntheticView {
 }
 
 /// Instance of the cube with the given world-space half-extents.
-pub fn box_at(slot: u32, centre: Vec3, half: Vec3) -> InstanceRecord {
+pub(crate) fn box_at(slot: u32, centre: Vec3, half: Vec3) -> InstanceRecord {
     let mut record = InstanceRecord::identity(slot, 0);
     for axis in 0..3 {
         record.current[axis][axis] = half[axis];
@@ -47,7 +47,7 @@ pub fn box_at(slot: u32, centre: Vec3, half: Vec3) -> InstanceRecord {
 /// Floor with its top at the fixture centre, plus the given casters.
 /// # Panics
 /// The scene and camera must be valid.
-pub fn scene(centre: Vec3, extra: &[InstanceRecord]) -> SyntheticScene {
+pub(crate) fn scene(centre: Vec3, extra: &[InstanceRecord]) -> SyntheticScene {
     let mut scene = SyntheticScene::grid(u32::try_from(extra.len() + 1).expect("fixture size"))
         .expect("fixture scene");
     scene.view = view(centre, 3.2);
@@ -57,7 +57,7 @@ pub fn scene(centre: Vec3, extra: &[InstanceRecord]) -> SyntheticScene {
 }
 
 /// Directional source with zero ambient and background light.
-pub fn sun(direction: Vec3, lux: f64) -> FrameLighting {
+pub(crate) fn sun(direction: Vec3, lux: f64) -> FrameLighting {
     FrameLighting::Photometric(PhotometricEnvironment {
         toward_sun: direction.to_array().map(f64::from),
         sun_lux: lux,
@@ -70,7 +70,7 @@ pub fn sun(direction: Vec3, lux: f64) -> FrameLighting {
 /// Prepare the fixture and a square offscreen target.
 /// # Panics
 /// The scene and target must prepare successfully.
-pub fn prepare(
+pub(crate) fn prepare(
     device: &wgpu::Device,
     caps: &DeviceCapabilities,
     queue: &wgpu::Queue,
@@ -93,7 +93,7 @@ pub fn prepare(
     clippy::cast_sign_loss,
     reason = "in-bounds projected coordinates select pixels"
 )]
-pub fn sample(view: &SyntheticView, pixels: &[u8], point: Vec3) -> [u8; 3] {
+pub(crate) fn sample(view: &SyntheticView, pixels: &[u8], point: Vec3) -> [u8; 3] {
     let clip = Mat4::from_cols_array_2d(&view.view_proj_columns()) * point.extend(1.0);
     let x = ((0.5 + 0.5 * clip.x / clip.w) * EXTENT as f32) as usize;
     let y = ((0.5 - 0.5 * clip.y / clip.w) * EXTENT as f32) as usize;
@@ -106,7 +106,7 @@ pub fn sample(view: &SyntheticView, pixels: &[u8], point: Vec3) -> [u8; 3] {
 /// # Panics
 /// The scene must prepare its structure and the probe must submit.
 #[cfg(all(target_os = "macos", feature = "creation-counters"))]
-pub fn probe_sun(
+pub(crate) fn probe_sun(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     prepared: &PreparedSynthetic,

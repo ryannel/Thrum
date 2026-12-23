@@ -28,7 +28,7 @@ committed assets. The water example's original cellular foam rank texture is gen
 For submitted Metal evidence, build the proof driver before taking the GPU lock:
 
 ```sh
-cargo test --release --locked --offline -p water-scene --test proof_gpu --no-run
+cargo test --release --locked --offline -p water-scene --test it --no-run
 ```
 
 Under `python3 scripts/device_lock.py gpu --`, run `python3 scripts/capture_water.py --capture-only --mode fixed --output
@@ -415,7 +415,7 @@ a separate witness.
 To check the submerged sea-mouth strip in the connected island, set
 `THRUM_WATER_PROOF=connected-shore-depth`, `THRUM_WATER_OUTPUT` to an output
 folder, and `THRUM_ASSET_STORE` to the cooked store. Run
-`cargo test --locked --offline --release -p water-scene --test proof_gpu`
+`cargo test --locked --offline --release -p water-scene --test it proof_gpu::`
 under the GPU lock. The MetalFX proof compares reverse-Z at six matching
 pixels in the wet and terrain-only submissions.
 

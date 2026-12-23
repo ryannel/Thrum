@@ -305,7 +305,7 @@ fn ordinary_map_keeps_its_shader_and_binding_set() {
     assert_eq!(map.source(3), map_gpu::declarations());
 }
 
-mod frame_fixture;
+use crate::frame_fixture;
 
 #[test]
 fn mapped_surface_submits_hollows_through_the_frame_host() {

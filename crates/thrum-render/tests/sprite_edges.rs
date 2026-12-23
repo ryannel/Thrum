@@ -1,13 +1,6 @@
 //! Verify premultiplied edges, frame isolation and shared tile edges in submitted pixels.
 
-#[expect(
-    dead_code,
-    reason = "the fixtures are shared with sprite lifecycle and ordering tests"
-)]
-mod support {
-    pub(crate) mod sprite_fixture;
-}
-use support::sprite_fixture as fixture;
+use crate::support::sprite_fixture as fixture;
 use thrum_fixtures::sprite_edges::{self, CYAN, WHITE, YELLOW};
 
 use thrum_render::{

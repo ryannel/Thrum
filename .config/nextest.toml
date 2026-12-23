@@ -1,7 +1,7 @@
 # The test runner's configuration for every command that runs Rust tests: `./dev quick`, `check`,
 # `check-all`, `gpu-tests` and `long-tests`. Each case runs in its own process, side by side.
 # A package's test files are modules of one test target, `it`, so a filter selects a file's tests by
-# their module, as `binary(=it) & test(/^<file>::/)`.
+# their module, as `binary(=it) & test(/^<file>::/)`. A second target says in Cargo.toml why it is apart.
 # A test relies on no other test having run and on no static it shares with one. One that needs a
 # device to itself joins a group below, and one that starts a thread pool is counted as heavy.
 # `./dev quick` and `./dev check` start each test process with Rayon's default pool one thread wide
@@ -138,7 +138,7 @@ store-failure-output = true
 [[profile.gpu-tests.overrides]]
 # At full width these large device fixtures contend for the same GPU. Budget
 # two slots for each and preserve the separate one-at-a-time lens and foam groups.
-filter = 'package(=water-scene) & binary(/^(governor|knobs|caustic_receivers|clouds_ground|standing_film|river|wet_shore|under_sun_path|lens|foam_scene)_gpu$/)'
+filter = 'package(=water-scene) & binary(=it) & test(/^(governor|knobs|caustic_receivers|clouds_ground|standing_film|river|wet_shore|under_sun_path|lens|foam_scene)_gpu::/)'
 threads-required = 2
 
 [test-groups]
@@ -164,12 +164,12 @@ threads-required = 8
 
 [[profile.default.overrides]]
 # Full scene targets, some fixtures keeping two devices alive.
-filter = 'package(v1-game) & binary(=cooked_assets_gpu)'
+filter = 'package(v1-game) & binary(=it) & test(/^cooked_assets_gpu::/)'
 test-group = 'cooked-assets'
 
 [[profile.default.overrides]]
 # Counts the main thread's allocations over 600 frames of a Metal host.
-filter = 'package(v1-game) & binary(=frame_alloc)'
+filter = 'package(v1-game) & binary(=it) & test(/^frame_alloc::/)'
 test-group = 'frame-alloc'
 
 [[profile.default.overrides]]
@@ -177,12 +177,12 @@ filter = 'package(v1-game) & binary(=it) & (test(/^cooked_rows_gpu::/) | test(/^
 test-group = 'game-cooked-content'
 
 [[profile.default.overrides]]
-filter = 'package(water-scene) & binary(=foam_scene_gpu)'
+filter = 'package(water-scene) & binary(=it) & test(/^foam_scene_gpu::/)'
 test-group = 'foam-scene'
 
 [[profile.default.overrides]]
 # Paired lens measurements retain two hosts and their Metal timestamp sets.
-filter = 'package(water-scene) & binary(=lens_gpu)'
+filter = 'package(water-scene) & binary(=it) & test(/^lens_gpu::/)'
 test-group = 'lens-scene'
 
 [[profile.default.overrides]]
@@ -192,7 +192,7 @@ test-group = 'chart-cadence'
 
 [[profile.default.overrides]]
 # One live interaction fixture at a time: a Metal device and several full-grid buffers each.
-filter = 'package(thrum-water) & (binary(=interaction_gpu) | binary(=fine_level_gpu) | (binary(=it) & test(/^(surf_)?foam_gpu::/)))'
+filter = 'package(thrum-water) & binary(=it) & test(/^(interaction_gpu|fine_level_gpu|(surf_)?foam_gpu)::/)'
 test-group = 'water-interaction'
 
 [[profile.default.overrides]]
@@ -205,7 +205,7 @@ threads-required = 4
 [[profile.default.overrides]]
 # The forced Rayon routes run on a pool of their own, four wide, to exercise chunks and systems
 # across threads.
-filter = 'package(=v1-game) & binary(=simulation) & test(/^(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
+filter = 'package(=v1-game) & binary(=it) & test(/^simulation::(thousand_randomized_world_ticks_replay_identically_in_serial_and_rayon|repeated_mover_preimages_restore_the_first_state_and_replay|ten_thousand_entity_retained_correction_matches_the_straight_complete_world|capture_after_churn_replays_input_and_structure_to_the_same_endpoint|four_peer_ten_thousand_entity_serial_and_rayon_replay_match|parallel_movers_match_the_straight_corrected_run_in_a_small_world|parallel_page_capture_publishes_identical_pages_in_every_mode)$/)'
 threads-required = 4
 
 [[profile.default.overrides]]
@@ -250,5 +250,5 @@ threads-required = 4
 
 [[profile.default.overrides]]
 # Validates every distinct composed renderer shader across a fixed 4-worker pool.
-filter = 'package(=thrum-render) & binary(=wgsl_records) & test(=all_production_buffer_structs_match_rust_records)'
+filter = 'package(=thrum-render) & binary(=it) & test(=wgsl_records::all_production_buffer_structs_match_rust_records)'
 threads-required = 4

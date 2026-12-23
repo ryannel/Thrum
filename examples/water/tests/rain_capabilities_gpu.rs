@@ -1,6 +1,6 @@
 //! Optional rain inputs produce only their selected Metal resources and passes.
 #[cfg(target_os = "macos")]
-mod support;
+use crate::support;
 
 #[cfg(target_os = "macos")]
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -18,7 +18,7 @@ enum Omit {
 // after the full profile is restored.
 thrum_test_support::macos_gpu_test! {
 fn a_wet_receiver_replaces_its_bands_fine_rings_and_film() {
-    let name = "a_wet_receiver_replaces_its_bands_fine_rings_and_film";
+    let name = "rain_capabilities_gpu::a_wet_receiver_replaces_its_bands_fine_rings_and_film";
     support::island::with_cooked_island(name, || {
         check_replacement(name, &[Omit::None, Omit::Bands, Omit::Fine, Omit::Film, Omit::None]);
     });

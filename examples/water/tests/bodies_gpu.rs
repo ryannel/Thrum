@@ -1,11 +1,11 @@
 //! Classify submitted pixels against the f64 map and the opaque arm.
-use std::sync::{Arc, Mutex};
 #[cfg(target_os = "macos")]
-use support::island;
+use crate::support;
+#[cfg(target_os = "macos")]
+use crate::support::island;
+use std::sync::{Arc, Mutex};
 use thrum_app::sky::{Camera, ContentStatus, Controls, Look, MeshPlacement, SkyGame};
 use thrum_water_model::Map;
-#[cfg(target_os = "macos")]
-mod support;
 
 thrum_test_support::macos_gpu_test! {
 fn submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge() {
@@ -16,7 +16,7 @@ fn submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge() {
         return;
     };
     island::with_cooked_island(
-        "submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge",
+        "bodies_gpu::submitted_island_has_the_maps_bodies_and_no_bridge_over_the_ridge",
         || {
             let (mut dry, _) = island::fixture(&test_gpu, false);
             dry.frame(0.5);
@@ -117,7 +117,7 @@ fn no_lower_sea_sheet_is_hidden_under_the_lake() {
     ) else {
         return;
     };
-    island::with_cooked_island("no_lower_sea_sheet_is_hidden_under_the_lake", || {
+    island::with_cooked_island("bodies_gpu::no_lower_sea_sheet_is_hidden_under_the_lake", || {
         let dry = water_scene::island::map(water_scene::island::Wind::Calm).expect("island map");
         let mut bodies = (0..3)
             .map(|id| dry.body(id).expect("island body").clone())

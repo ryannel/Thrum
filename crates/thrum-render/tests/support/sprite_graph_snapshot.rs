@@ -1,6 +1,5 @@
-// 3D graph closure witness. This source also runs against the untouched base.
+// The 3D scene variants whose compiled graphs are recorded.
 
-use std::fmt::Write as _;
 use thrum_render::{
     atmosphere::AtmosphereFrame,
     capabilities::DeviceCapabilities,
@@ -9,6 +8,7 @@ use thrum_render::{
         Reconstruction, SyntheticScene, SyntheticView,
     },
 };
+use thrum_test_support::record::GraphRecord;
 
 const RECIPES: [&str; 2] = ["portable", "apple-tile"];
 
@@ -52,8 +52,8 @@ pub(crate) fn scene(
     (scene, FrameLighting::Atmosphere(light))
 }
 
-pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
-    let mut records = String::new();
+pub(crate) fn record(gpu: &thrum_test_support::Gpu) -> GraphRecord {
+    let mut record = GraphRecord::default();
     for recipe in RECIPES {
         let (device, queue, caps) = gpu
             .device_with_hardware(
@@ -138,28 +138,14 @@ pub(crate) fn snapshot(gpu: &thrum_test_support::Gpu) -> String {
                     let graph = prepared
                         .graph(&target, capture)
                         .expect("compile the 3D graph variant");
-                    writeln!(records, "{recipe} {label} {source:?} copy={capture}")
-                        .expect("write the snapshot string");
-                    writeln!(
-                        records,
-                        "{:?} order={:?} slots={}",
-                        graph.pass_names().collect::<Vec<_>>(),
-                        graph.pass_order,
-                        graph.transient_slots
-                    )
-                    .expect("write the snapshot string");
-                    // ResourceId's graph-local index is stable; its owner is printed as unit.
-                    let light = thrum_test_support::BeforeLightSplit::new(&graph);
-                    let chart = thrum_test_support::BeforeChartSnapshot::new(&graph);
-                    let resources = format!(
-                        "storage={:?}\nlifetimes={:?}\n",
-                        chart.attachments(&graph),
-                        chart.lifetimes(light.lifetimes(&graph))
+                    record.add(
+                        &format!("{recipe} {label} {source:?} copy={capture}"),
+                        &graph,
+                        "",
                     );
-                    records.push_str(&light.resource_indices(&chart.resource_indices(&resources)));
                 }
             }
         }
     }
-    records
+    record
 }

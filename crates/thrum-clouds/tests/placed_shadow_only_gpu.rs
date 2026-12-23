@@ -1,9 +1,7 @@
 //! Placed shadow paths are independent of the visible layer.
 
 #[cfg(target_os = "macos")]
-mod placed_fixture;
-#[cfg(target_os = "macos")]
-mod scene_fixture;
+use crate::placed_fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn placed_ground_is_identical_with_and_without_visible_clouds() {

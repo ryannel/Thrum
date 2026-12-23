@@ -1,6 +1,4 @@
 //! Model-side columns and submitted Metal water composition for a split lens.
-#[cfg(target_os = "macos")]
-mod support;
 
 mod lens_review;
 

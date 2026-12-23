@@ -1,21 +1,14 @@
 //! Read submitted geometry and animation back from a 2D host on Metal.
 
-#[expect(
-    dead_code,
-    reason = "each sprite proof uses a subset of the shared host fixture"
-)]
-mod support {
-    #[cfg(target_os = "macos")]
-    pub(super) mod sprite_cooked_frame_rows;
-    pub(crate) mod sprite_fixture;
-    pub(super) mod sprite_picture_essentials;
-    pub(super) mod sprite_row_appearance;
-}
-use support::sprite_fixture as fixture;
+#[cfg(target_os = "macos")]
+mod sprite_cooked_frame_rows;
+mod sprite_picture_essentials;
+mod sprite_row_appearance;
+use crate::support::sprite_fixture as fixture;
 
 #[test]
 fn appearance_on_retained_world_row() {
-    support::sprite_row_appearance::check();
+    sprite_row_appearance::check();
 }
 
 /// One device case for the world-row proofs that no plan item names alone: interpolation and art
@@ -29,13 +22,13 @@ fn world_rows_interpolate_bridge_pairs_and_upload_only_changes() {
 
 #[test]
 fn picture_turn_mirror_alpha() {
-    support::sprite_picture_essentials::check();
+    sprite_picture_essentials::check();
 }
 
 #[cfg(target_os = "macos")]
 #[test]
 fn frame_row_cooked_pivot_turn_mirror_alpha() {
-    support::sprite_cooked_frame_rows::check();
+    sprite_cooked_frame_rows::check();
 }
 
 use thrum_render::{

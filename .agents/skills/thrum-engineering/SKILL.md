@@ -76,7 +76,7 @@ the matching section before you write code that does one of these jobs.
   shared render or GPU crate.
 - A case that fails under load and passes alone is too slow or waits on the clock: make it smaller.
 - [Step simulated time](references/patterns.md#simulated-time), never wait on the clock.
-- Add to [an existing test binary](references/patterns.md#an-existing-test-binary).
+- A test file is a module of the package's [one test program](references/patterns.md#an-existing-test-binary).
 - A full-size or long run is [a long test](references/patterns.md#a-long-test). Add one only when nothing smaller shows the fault.
 - When [starting child programs](references/patterns.md#starting-child-programs), pass a new script to an already-scanned interpreter or symlink/hard-link to a tracked or once-warmed executable; never write or copy a per-test executable to run directly.
 

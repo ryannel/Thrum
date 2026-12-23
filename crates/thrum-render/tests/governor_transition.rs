@@ -1,6 +1,6 @@
 //! The installed Metal generation keeps presenting after an asynchronous failure or cancellation.
 
-mod support;
+use crate::support;
 
 use std::{
     sync::{atomic::AtomicBool, mpsc},

@@ -1,12 +1,7 @@
 //! Exercise discoverable controls of the prepared cloud sky on Metal.
-#![cfg(feature = "proving")]
 
 #[cfg(target_os = "macos")]
-#[expect(
-    dead_code,
-    reason = "the common fixture also supports lease replacement and the plain sky"
-)]
-mod fixture;
+use super::fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn sky_knob_endpoints_only_change_presentation() {

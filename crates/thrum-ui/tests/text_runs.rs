@@ -1,6 +1,6 @@
 //! Pen positions calculated from the table, with separate cases for each fitting rule.
 
-mod text_support;
+use crate::text_support;
 
 use text_support::font;
 use thrum_ui::{Alignment, Elision, PaintListBuilder, TextOptions, TextRun};

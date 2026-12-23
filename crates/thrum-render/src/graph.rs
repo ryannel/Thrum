@@ -25,13 +25,6 @@ impl PartialEq for ResourceId {
     }
 }
 impl Eq for ResourceId {}
-#[cfg(feature = "test-support")]
-impl ResourceId {
-    /// The declaration index, for audits that compare declaration order.
-    pub(crate) fn declaration_index(&self) -> usize {
-        self.index
-    }
-}
 
 mod native;
 mod texture;

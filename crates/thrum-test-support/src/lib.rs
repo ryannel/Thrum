@@ -16,6 +16,7 @@ pub mod ppm;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod progress;
 pub mod readback;
+pub mod record;
 mod scratch;
 pub mod target;
 pub mod wait;
@@ -31,12 +32,6 @@ use thrum_render::capabilities::{
     DeviceCapabilities, DeviceRecipe, DeviceRestriction, HardwareLaunchError, HardwareRequest,
 };
 
-#[cfg(feature = "render")]
-mod light_graph;
-#[cfg(feature = "render-registry")]
-pub use light_graph::BeforeChartSnapshot;
-#[cfg(feature = "render")]
-pub use light_graph::BeforeLightSplit;
 // The record check reflects WGSL through naga, which wgpu exposes only on native targets.
 #[cfg(all(feature = "render", not(target_arch = "wasm32")))]
 pub mod records;

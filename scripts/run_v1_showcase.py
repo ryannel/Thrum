@@ -648,18 +648,18 @@ def culling(args):
             test_build = run / 'test-build.log'
             with test_build.open('w') as log:
                 command = ['cargo', 'test', '--locked', '--offline', '--release', '-p', 'v1-game',
-                           '--test', 'valley_culling_gpu', '--no-run', '--message-format=json']
+                           '--test', 'it', '--no-run', '--message-format=json']
                 if bounded(command, log, 1200, cwd=REPO):
                     raise Failure(f'valley test build failed: {test_build}')
             artifacts = (json.loads(line) for line in test_build.read_text().splitlines()
                          if line.startswith('{'))
             executable, = (REPO / row['executable'] for row in artifacts
                            if row['reason'] == 'compiler-artifact' and row.get('executable')
-                           and row['target']['name'] == 'valley_culling_gpu'
+                           and row['target']['name'] == 'it'
                            and row['target']['kind'] == ['test'])
             report['oracle_binaries'] = {str(executable.relative_to(REPO)): sha256(executable)}
             report['recipes'] = {}
-            command = [str(executable), '--ignored', '--nocapture']
+            command = [str(executable), '--ignored', '--nocapture', 'valley_culling_gpu::']
             for recipe in ('portable', 'apple-tile'):
                 output = run / recipe
                 env = dict(os.environ, THRUM_SCENE=scene, THRUM_ASSET_STORE=str(run / 'store'),

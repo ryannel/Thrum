@@ -1,12 +1,7 @@
 //! Ground cadence is a retained presentation setting on Metal.
-#![cfg(feature = "proving")]
 
 #[cfg(target_os = "macos")]
-#[expect(
-    dead_code,
-    reason = "the shared fixture supports the other placed-sky proofs"
-)]
-mod fixture;
+use super::fixture;
 
 thrum_test_support::macos_gpu_test! {
     fn ground_cadences_keep_weather_columns_and_queries() {

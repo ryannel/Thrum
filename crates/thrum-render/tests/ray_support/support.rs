@@ -9,14 +9,14 @@ use wgpu::util::DeviceExt;
 /// Admit the Metal adapter used by the proof.
 /// # Panics
 /// The proof cannot run without its target adapter.
-pub fn gate(test: &str) -> Option<Gpu> {
+pub(crate) fn gate(test: &str) -> Option<Gpu> {
     thrum_test_support::gpu(test, Some(wgpu::Backend::Metal))
 }
 
 /// Open a named Metal device and select the Apple tile recipe.
 /// # Panics
 /// The adapter and device must admit the named hardware and the recipe.
-pub fn device(
+pub(crate) fn device(
     gpu: &Gpu,
     launch: &str,
     generation: u64,
@@ -40,7 +40,7 @@ pub fn device(
 /// Prepare a small offscreen scene with the requested device generation.
 /// # Panics
 /// Preparation and target compilation must succeed.
-pub fn prepare(
+pub(crate) fn prepare(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     caps: &DeviceCapabilities,
@@ -61,7 +61,7 @@ pub fn prepare(
 /// Wait for a submitted GPU proof to finish.
 /// # Panics
 /// The timed GPU poll must complete.
-pub fn wait(device: &wgpu::Device) {
+pub(crate) fn wait(device: &wgpu::Device) {
     device
         .poll(wgpu::PollType::Wait {
             submission_index: None,
@@ -73,7 +73,7 @@ pub fn wait(device: &wgpu::Device) {
 /// Encode an offscreen frame and collect its submitted SDR bytes.
 /// # Panics
 /// Encoding and the GPU readback must succeed.
-pub fn submit_bytes(
+pub(crate) fn submit_bytes(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     prepared: &PreparedSynthetic,
@@ -94,7 +94,7 @@ pub fn submit_bytes(
 }
 
 /// The diagnostic compute pipeline and its bound scene structure.
-pub struct Probe {
+pub(crate) struct Probe {
     pipeline: wgpu::ComputePipeline,
     structure: wgpu::BindGroup,
 }
@@ -103,14 +103,14 @@ impl Probe {
     /// Bind the query pipeline to a prepared scene.
     /// # Panics
     /// The scene must provide its ray structure.
-    pub fn new(device: &wgpu::Device, scene: &PreparedSynthetic) -> Self {
+    pub(crate) fn new(device: &wgpu::Device, scene: &PreparedSynthetic) -> Self {
         Self::bind(device, |layout| scene.ray_structure_probe_group(layout))
     }
 
     /// Bind a diagnostic reader to a scene structure obtained from its host.
     /// # Panics
     /// The scene must provide its ray structure.
-    pub fn bind(
+    pub(crate) fn bind(
         device: &wgpu::Device,
         structure: impl FnOnce(&wgpu::BindGroupLayout) -> Option<wgpu::BindGroup>,
     ) -> Self {
@@ -134,7 +134,7 @@ impl Probe {
     }
 
     /// Rays point down the Z axis through separated bodies.
-    pub fn record(
+    pub(crate) fn record(
         &self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
@@ -146,7 +146,7 @@ impl Probe {
     /// Record rays inside the named Metal pass timestamps.
     /// # Panics
     /// The fixture's ray count must fit in a workgroup grid.
-    pub fn record_timed(
+    pub(crate) fn record_timed(
         &self,
         device: &wgpu::Device,
         encoder: &mut wgpu::CommandEncoder,
@@ -195,7 +195,7 @@ impl Probe {
 
 /// Read the returned logical slots (one-based, with zero for a miss) once `submission`,
 /// the one holding the probe, completes.
-pub fn answers(
+pub(crate) fn answers(
     device: &wgpu::Device,
     readback: Readback,
     submission: wgpu::SubmissionIndex,
@@ -211,7 +211,7 @@ pub fn answers(
 }
 
 /// A single triangle with an unambiguous interior at the given x.
-pub fn plane(center: f32) -> thrum_render::synthetic::SyntheticMesh {
+pub(crate) fn plane(center: f32) -> thrum_render::synthetic::SyntheticMesh {
     use thrum_render::synthetic::{SyntheticMesh, SyntheticVertex};
     SyntheticMesh {
         vertices: [
