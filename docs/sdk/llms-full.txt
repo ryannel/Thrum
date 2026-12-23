@@ -1301,15 +1301,21 @@ fn shoot(people: Query<'_, (&Player, &Transform3d)>, input: Inputs<'_, Walk>, mu
     for (player, at) in &people {
         let walk = input.of(*player);
         if walk.fire.pressed {
-            let eye = Transform3d { position: at.position + Vec3::UP * num(1.6), ..*at };
+            let eye = Transform3d { position: at.position + vec3(0, num(1.6), 0), ..*at };
             entities.spawn((eye, Shot { velocity: walk.look.direction() * 40 }));
         }
     }
 }
 
+fn fly(mut shots: Query<'_, (&mut Transform3d, &Shot)>, tick: Tick) {
+    for (mut at, shot) in &mut shots {
+        at.position += shot.velocity * tick.dt();
+    }
+}
+
 fn valley(scene: &mut Scene) {
     scene.players().spawn(|| (Transform3d::at(0, 0, 0),)).control(walk);
-    scene.rules(shoot);
+    scene.rules((shoot, fly));
 }
 
 #[test]
@@ -1322,6 +1328,21 @@ fn a_shot_follows_the_look() -> Result {
     assert!(game.get::<Shot>(shot)?.velocity.y > 19);
     Ok(())
 }
+
+#[test]
+fn the_mouse_and_the_stick_turn_the_look() -> Result {
+    let mut game = Game::new("Valley").scene(valley).test()?;
+    game.screen().pointer_captured(true);
+    game.screen().move_pointer(100.0, -50.0);
+    let look = game.screen().look(Walk::LOOK);
+    assert!(look.yaw.sin() < 0 && look.pitch.sin() > 0, "right and up");
+
+    game.screen().pad_connected(true);
+    game.screen().pad_stick(Pad::RIGHT_STICK, 0.0, -1.0);
+    game.screen().advance(seconds(1))?;
+    assert!(game.screen().look(Walk::LOOK).pitch.sin() < 0, "down");
+    Ok(())
+}
 ```
 
 Notice:
@@ -1329,22 +1350,37 @@ Notice:
 - `look.direction()` points where the player looks, for a shot. `look.direction_xz()` is level, for
   walking. `look.rotation()` faces along the look. `look.yaw` and `look.pitch` are the two angles: a
   positive yaw turns left and a positive pitch looks up.
+- A push to the right lowers an `Aim`'s yaw, but it raises a `Heading`'s angle. Check the signs when you
+  change a `Heading` into an `Aim`.
 - `#[aim(pitch = -80.0..=80.0)]` stops the pitch, in degrees. A hand that pushes past the limit and
   turns round moves the view back at once. Without the attribute the pitch stops at 89 degrees either
-  way. The yaw goes round for ever.
+  way. The yaw goes round for ever. The limits are written as numbers, because the attribute cannot read
+  a constant.
 - The mouse turns by the same amount for the same movement, with no pointer acceleration where the
   platform allows it. A stick has a dead zone and turns faster the further it is pushed, gently at
   first, so a small push makes a small correction. Neither depends on the picture rate.
 - The look holds still while its context is not active, such as while a menu is open.
 - A map that binds `Mouse::look()` captures the mouse while its context is active. Escape gives the
   pointer back, and a click takes it again; that click presses no button. An open modal, another input
-  context and losing focus give it back too.
+  context and losing focus give it back too. In Chrome the browser itself uses Escape to free the
+  pointer, so a menu bound to Escape may need a second press.
+- Give a title scene its own context with `scene.input_context(..)`. In `InputContext::PLAY` it would
+  hold the pointer, and after Escape its first click would only take the pointer back.
 - `game.steer(Walk::LOOK, (yaw, pitch))` sets it in a test and `Aim::of(yaw, pitch)` in a bot's map.
   Both stop at the limits.
+- To test the devices themselves, move them on `game.screen()`: `move_pointer(right, down)` in mouse
+  counts, once `pointer_captured(true)` says the platform gave the mouse, and `pad_stick(stick, x, y)`
+  with `advance` to let time pass.
+- The look belongs to the player's hand, so no rule sets it. To face a set way at a start or after a
+  teleport, or to add recoil, keep an offset in a component and add it to `look.yaw` or `look.pitch`
+  wherever rules and the camera read the look.
 - A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
   tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
 - One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
-  and a wrong `#[aim]` or source is T0242.
+  and a wrong `#[aim]` or source is T0242. Two maps active in one context share the hand, so a look in
+  each turns with the same mouse. A look in another context starts from its own zero.
+- Leave the look's stick out of a map's other actions. A `Stick` bound to it too compiles, and one push
+  then moves both.
 
 ## Keep menu keys on the screen
 
@@ -1633,7 +1669,8 @@ Notice:
   an `Aim`. `invert_y` and `inverted_y` do the same for an `Aim`'s pitch. A look starts at a
   sensitivity of 1 and is not inverted.
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
-  button for it, so a player cannot leave the look with nothing to turn it.
+  button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
+  offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
 - The bindings and look settings belong to this machine. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
@@ -3352,8 +3389,9 @@ fn each_second_counts_sixty() -> Result {
 ## Press the player's controls
 
 A test plays the first player's controls on the next tick. `press` taps a button for one tick,
-`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading: a number for an
-axis, `Stick::RIGHT` or any `Vec2` for a stick, and an `Angle` for a heading. Each field of
+`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a look: a number for an
+axis, `Stick::RIGHT` or any `Vec2` for a stick, an `Angle` for a `Heading`, and a `(yaw, pitch)` pair of
+angles or an `Aim` for an `Aim`. Each field of
 an action map has a constant named after it in capitals: the field `steer` of `Pilot` is
 `Pilot::STEER`.
 
@@ -3410,7 +3448,9 @@ The test's controls work whether or not it has used the screen ([Check what the 
 shows](#check-what-the-screen-shows)). They are one more device bound to every action, beside the keys
 and pad the screen offers, and they combine as a keyboard and a pad bound to one action do: a button is
 held while either holds it and each press counts, and an axis or a stick adds the two, held to its
-range. A heading the test steers stands in for the screen's.
+range. A heading or an aim the test steers stands in for the screen's. To test the mouse or a stick, with
+the player's sensitivity and inversion, move the device instead: see
+[Look up, down and around](input.md#look-up-down-and-around).
 
 To play a second player, admit one with `join` and take their controls with `player`, which returns a
 `TestPlayer` with the same `press`, `hold`, `release` and `steer`:
@@ -6126,7 +6166,8 @@ list of nested field names.
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
-`y`. A steering value for a heading is in turns. A timed hold or steer
+`y`. A steering value for a heading is in turns, and
+an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
 
@@ -7765,6 +7806,9 @@ command that built the game.
 
 | Code | Meaning | Remedy |
 |---|---|---|
+| T0101 | A component, resource, event or setting holds a type the world cannot carry, such as `f32` or a union. | Use a fixed-width integer, `Num` or a type that derives `Data` ([numbers](numbers.md)). |
+| T0102 | A rule takes something that is not a rule parameter, or `Params` is derived on the wrong shape. | Take `Ui` and other screen parameters in a `scene.each_frame` function. Give a `Params` struct one lifetime. |
+| T0103 | The first scene has no default value. | Derive `Default` on it, or register a scene that has one first. |
 | T0110 | A prefab spawn lacks components the prefab requires. | Supply them with `Prefab::with` or `.with` before spawning ([prefabs](prefabs.md)). |
 | T0200 | The tick rate is zero or too high. | Use a positive rate of at most a billion ticks a second. |
 | T0201 | A rule reads a resource the world does not have. | Register it with `Game::resource` or `scene.resource` ([rules](rules.md)). |
@@ -7781,7 +7825,9 @@ command that built the game.
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
 | T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
-| T0231 | A command is larger than the command size limit. | Send less in one command ([input](input.md)). |
+| T0230 | A rule reads an action map that does not derive `Actions`. | Derive `Actions` for shared input. Read a `LocalActions` map only in a frame function ([input](input.md)). |
+| T0231 | An action map field has no input source or the map is not a plain struct, or a command is larger than the command size limit. | Add `#[bind(..)]` or `#[sent]` to each named field, or send less in one command ([input](input.md)). |
+| T0232 | A rule writes a component only the SDK may write, such as `Player`. | Store the player's identity in a component of the game's own. |
 | T0233 | The action maps need more input than one input frame holds. | Use fewer or smaller actions. |
 | T0234 | A control function's character lacks a component it reads. | Spawn or possess a character that has it ([multiplayer](multiplayer.md)). |
 | T0235 | A parameter that needs a player's character is on an ordinary rule. | Use it on a `scene.players()` control or spawn line. |
@@ -7789,6 +7835,7 @@ command that built the game.
 | T0237 | A query reaches its own character's component and one access writes. | Change the query or the character parameter. |
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
+| T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |

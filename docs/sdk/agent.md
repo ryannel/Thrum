@@ -528,7 +528,8 @@ list of nested field names.
 `group` uses `by` of `prefab` or `component` with `name`, or
 `unassigned` without `name`. Input `edit` uses `kind` of `hold`,
 `release`, `press` or `steer`. Steering takes a numeric `x` and optional
-`y`. A steering value for a heading is in turns. A timed hold or steer
+`y`. A steering value for a heading is in turns, and
+an aim takes its yaw as `x` and its pitch as `y`, both in turns. A timed hold or steer
 lasts 1 to 120 eligible game ticks. A press takes one tick, and a release
 has no duration. A paused edit does not consume any of those ticks.
 

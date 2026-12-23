@@ -188,15 +188,21 @@ fn shoot(people: Query<'_, (&Player, &Transform3d)>, input: Inputs<'_, Walk>, mu
     for (player, at) in &people {
         let walk = input.of(*player);
         if walk.fire.pressed {
-            let eye = Transform3d { position: at.position + Vec3::UP * num(1.6), ..*at };
+            let eye = Transform3d { position: at.position + vec3(0, num(1.6), 0), ..*at };
             entities.spawn((eye, Shot { velocity: walk.look.direction() * 40 }));
         }
     }
 }
 
+fn fly(mut shots: Query<'_, (&mut Transform3d, &Shot)>, tick: Tick) {
+    for (mut at, shot) in &mut shots {
+        at.position += shot.velocity * tick.dt();
+    }
+}
+
 fn valley(scene: &mut Scene) {
     scene.players().spawn(|| (Transform3d::at(0, 0, 0),)).control(walk);
-    scene.rules(shoot);
+    scene.rules((shoot, fly));
 }
 
 #[test]
@@ -209,6 +215,21 @@ fn a_shot_follows_the_look() -> Result {
     assert!(game.get::<Shot>(shot)?.velocity.y > 19);
     Ok(())
 }
+
+#[test]
+fn the_mouse_and_the_stick_turn_the_look() -> Result {
+    let mut game = Game::new("Valley").scene(valley).test()?;
+    game.screen().pointer_captured(true);
+    game.screen().move_pointer(100.0, -50.0);
+    let look = game.screen().look(Walk::LOOK);
+    assert!(look.yaw.sin() < 0 && look.pitch.sin() > 0, "right and up");
+
+    game.screen().pad_connected(true);
+    game.screen().pad_stick(Pad::RIGHT_STICK, 0.0, -1.0);
+    game.screen().advance(seconds(1))?;
+    assert!(game.screen().look(Walk::LOOK).pitch.sin() < 0, "down");
+    Ok(())
+}
 ```
 
 Notice:
@@ -216,22 +237,37 @@ Notice:
 - `look.direction()` points where the player looks, for a shot. `look.direction_xz()` is level, for
   walking. `look.rotation()` faces along the look. `look.yaw` and `look.pitch` are the two angles: a
   positive yaw turns left and a positive pitch looks up.
+- A push to the right lowers an `Aim`'s yaw, but it raises a `Heading`'s angle. Check the signs when you
+  change a `Heading` into an `Aim`.
 - `#[aim(pitch = -80.0..=80.0)]` stops the pitch, in degrees. A hand that pushes past the limit and
   turns round moves the view back at once. Without the attribute the pitch stops at 89 degrees either
-  way. The yaw goes round for ever.
+  way. The yaw goes round for ever. The limits are written as numbers, because the attribute cannot read
+  a constant.
 - The mouse turns by the same amount for the same movement, with no pointer acceleration where the
   platform allows it. A stick has a dead zone and turns faster the further it is pushed, gently at
   first, so a small push makes a small correction. Neither depends on the picture rate.
 - The look holds still while its context is not active, such as while a menu is open.
 - A map that binds `Mouse::look()` captures the mouse while its context is active. Escape gives the
   pointer back, and a click takes it again; that click presses no button. An open modal, another input
-  context and losing focus give it back too.
+  context and losing focus give it back too. In Chrome the browser itself uses Escape to free the
+  pointer, so a menu bound to Escape may need a second press.
+- Give a title scene its own context with `scene.input_context(..)`. In `InputContext::PLAY` it would
+  hold the pointer, and after Escape its first click would only take the pointer back.
 - `game.steer(Walk::LOOK, (yaw, pitch))` sets it in a test and `Aim::of(yaw, pitch)` in a bot's map.
   Both stop at the limits.
+- To test the devices themselves, move them on `game.screen()`: `move_pointer(right, down)` in mouse
+  counts, once `pointer_captured(true)` says the platform gave the mouse, and `pad_stick(stick, x, y)`
+  with `advance` to let time pass.
+- The look belongs to the player's hand, so no rule sets it. To face a set way at a start or after a
+  teleport, or to add recoil, keep an offset in a component and add it to `look.yaw` or `look.pitch`
+  wherever rules and the camera read the look.
 - A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
   tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
 - One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
-  and a wrong `#[aim]` or source is T0242.
+  and a wrong `#[aim]` or source is T0242. Two maps active in one context share the hand, so a look in
+  each turns with the same mouse. A look in another context starts from its own zero.
+- Leave the look's stick out of a map's other actions. A `Stick` bound to it too compiles, and one push
+  then moves both.
 
 ## Keep menu keys on the screen
 
@@ -520,7 +556,8 @@ Notice:
   an `Aim`. `invert_y` and `inverted_y` do the same for an `Aim`'s pitch. A look starts at a
   sensitivity of 1 and is not inverted.
 - An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
-  button for it, so a player cannot leave the look with nothing to turn it.
+  button for it, so a player cannot leave the look with nothing to turn it. `listen` hears no stick, so
+  offer the two sticks as buttons. Move whatever uses the other stick as well, or one stick does both.
 - The bindings and look settings belong to this machine. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
