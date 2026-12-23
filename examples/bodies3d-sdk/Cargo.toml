@@ -7,6 +7,14 @@ publish.workspace = true
 description = "A yard of crates, a rain of loose things and a pile, on 3D rigid bodies, authored with the Thrum SDK"
 autotests = false
 
+[lib]
+test = false
+
+[[bin]]
+name = "bodies3d-sdk"
+path = "src/main.rs"
+test = false
+
 [features]
 # The window and capture, for `cargo play`; the conformance runner builds without them.
 default = ["play"]

@@ -21,9 +21,9 @@ dir = "target/nextest"
 # Every test runs and reports. Nextest itself never retries a failed test.
 fail-fast = false
 retries = 0
-# A test still running at ten seconds is stopped; `./dev check` runs it once more, alone, after the
-# others. The rule `limit-exempt` refuses a later default.
-slow-timeout = { period = "10s", terminate-after = 1 }
+# A test still running at thirty seconds is stopped; `./dev check` runs it once more, alone, after the
+# others, and names each test that took over ten. The rule `limit-exempt` refuses a later default.
+slow-timeout = { period = "30s", terminate-after = 1 }
 final-status-level = "slow"
 
 [profile.default.junit]
@@ -92,14 +92,6 @@ setup = "lightbake-worker-warm-launch"
 [[profile.default.scripts]]
 filter = 'package(thrum-engine) & test(/^sound_mix::a_predicted_/)'
 setup = "sdk-match-dev-fixture"
-
-[profile.quick]
-# `./dev quick` answers about an edit, so a busy Mac gets three times the limit. A stopped test still runs
-# once more by itself (tools/xtask/src/check.rs). The limit itself is `./dev check`'s to hold.
-slow-timeout = { period = "30s", terminate-after = 1 }
-
-[profile.quick.junit]
-path = "junit.xml"
 
 [profile.workspace-rerun]
 # The second run of a stopped case: alone, while the Mac's load is measured. Stopped again on a busy

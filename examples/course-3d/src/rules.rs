@@ -1,8 +1,9 @@
 //! The yard's rules: how a walker moves, what it can ask about, and what the run has seen.
 
-use thrum::prelude::*;
+mod yard;
 
-use crate::yard::{self, GROUND, HALF, STOP};
+use thrum::prelude::*;
+use yard::{GROUND, HALF, STOP};
 
 /// The player's walk.
 #[derive(Actions)]

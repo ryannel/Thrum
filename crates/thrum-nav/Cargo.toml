@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Deterministic navigation meshes and path queries over fixed 3D collision"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

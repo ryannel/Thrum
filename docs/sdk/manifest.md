@@ -53,7 +53,7 @@ and tests need none of them, so a headless test build stays small.
 | `sound` | Sounds and music. |
 | `multiplayer` | Matches: hosting, joining, the lobby and match services. |
 | `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
-| `pinned-metal` | The Mac's pinned Metal backend. Turns on `play` and needs the patches above. |
+| `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
 
 `default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
 names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,

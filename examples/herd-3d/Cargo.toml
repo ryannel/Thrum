@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Reference herd and flock stepped by the registered runtime in the portable rules profile"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

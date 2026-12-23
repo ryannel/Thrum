@@ -116,11 +116,10 @@ fn cases(xml: &str) -> impl Iterator<Item = (TestTime, &str)> {
     })
 }
 
-/// Above this a CPU test is reported as slow, and `.config/nextest.toml` stops it.
+/// Above this a CPU test is reported as slow. `.config/nextest.toml` stops it at three times this, which
+/// a busy Mac needs.
 pub(crate) const SLOW_TEST_SECONDS: f64 = Duration::from_secs(10).as_secs_f64();
 
-/// The first run of `./dev quick`.
-pub(crate) const QUICK_PROFILE: &str = "quick";
 /// The limit of a stopped CPU test's second run, alone: the `workspace-rerun` profile's.
 pub(crate) const RERUN_SECONDS: f64 = Duration::from_secs(30).as_secs_f64();
 pub(crate) const RERUN_PROFILE: &str = "workspace-rerun";

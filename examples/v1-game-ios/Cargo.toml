@@ -9,6 +9,7 @@ autotests = false
 
 [lib]
 crate-type = ["staticlib", "rlib"]
+test = false
 
 [lints]
 workspace = true

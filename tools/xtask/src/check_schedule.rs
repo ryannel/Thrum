@@ -1,8 +1,16 @@
-//! The order of the check's steps: the guards first, then lanes that run side by side.
+//! The check's steps, in lanes that run side by side.
 
-use std::{io::Write, sync::mpsc, thread};
+use std::{
+    io::Write,
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+};
 
-use crate::{TaskResult, check::CheckRecord};
+use crate::{
+    TaskResult,
+    check::CheckRecord,
+    lane::{self, JobSlots},
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Step {
@@ -45,32 +53,47 @@ impl Step {
     }
 }
 
-// The guards only read the checkout. One that fails makes the expensive lanes unnecessary.
-const PREFLIGHT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
+/// Steps that run one after another. The lanes run side by side.
+struct Lane {
+    steps: &'static [Step],
+    /// Its build folder under `target/lanes`; without one it builds in `target` itself.
+    folder: Option<&'static str>,
+}
 
-// rustfmt compiles nothing and fails often, so it is dispatched before any lane that compiles.
-const FORMAT: &[Step] = &[Step::Format];
+const fn lane(steps: &'static [Step]) -> Lane {
+    Lane {
+        steps,
+        folder: None,
+    }
+}
 
-// The suites use isolated fixtures.
-const SUITES: &[Step] = &[Step::ScriptSuites];
+const fn building_in(folder: &'static str, steps: &'static [Step]) -> Lane {
+    Lane {
+        steps,
+        folder: Some(folder),
+    }
+}
 
-// The external rules suite builds under target/game-rules-tests, with a lock of its own.
-const GAME_RULES: &[Step] = &[Step::GameRulesSuite];
-
-// One lane for everything that writes the workspace's target folder. The guards share it with the
-// SDK's rustdoc JSON and the test runner's reports. The two cross-target steps come first because
-// they fail most often and link nothing.
-const RUST: &[Step] = &[
-    Step::ClippyWasm,
-    Step::CheckWindows,
-    Step::ClippyWorkspace,
-    Step::ClippyFeatureTests,
-    Step::Profile2d,
-    Step::SdkSurface,
-    Step::SdkGuides,
-    Step::WorkspaceTests,
-    Step::DocTests,
+const LANES: &[Lane] = &[
+    lane(GUARDS),
+    lane(&[Step::Format]),
+    building_in("browser", &[Step::ClippyWasm]),
+    building_in("windows", &[Step::CheckWindows]),
+    building_in("lint", &[Step::ClippyWorkspace, Step::ClippyFeatureTests]),
+    building_in("sdk", &[Step::Profile2d, Step::SdkSurface, Step::SdkGuides]),
+    // The two share one build. The one that finds the folder locked waits, then runs beside the other.
+    lane(&[Step::WorkspaceTests]),
+    lane(&[Step::DocTests]),
+    // The suites use isolated fixtures, and the rules suite builds under target/game-rules-tests.
+    lane(&[Step::ScriptSuites]),
+    lane(&[Step::GameRulesSuite]),
 ];
+
+/// These build nothing. When one fails, no lane starts another step.
+const GUARDS: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
+
+/// The lanes that compile at the same time: those with a folder, and the two that share `target`.
+const COMPILING: usize = 6;
 
 /// The line of a step the change leaves out.
 pub(crate) const NOT_RUN: &str = "not run, because the change reaches none of its inputs";
@@ -82,62 +105,57 @@ pub(crate) fn run(
     selected: &(dyn Fn(Step) -> bool + Sync),
     dispatch: impl Fn(Step, &mut CheckRecord) -> TaskResult + Sync,
 ) -> TaskResult {
-    let lane = |record: &mut CheckRecord,
-                steps: &[Step],
-                mut dispatched: Option<mpsc::Sender<()>>|
-     -> Result<(), String> {
-        for &step in steps {
+    let guard_failed = AtomicBool::new(false);
+    let slots = JobSlots::share(COMPILING);
+    let run_lane = |lane: &Lane, mut record: CheckRecord| {
+        let _builds = match lane::Builds::here(lane.folder, slots.as_ref()) {
+            Ok(builds) => builds,
+            Err(error) => return (record, Some(error.to_string())),
+        };
+        for &step in lane.steps {
             if !selected(step) {
-                writeln!(std::io::stdout().lock(), "==> {}: {NOT_RUN}", step.name())
-                    .map_err(|error| error.to_string())?;
+                let mut out = std::io::stdout().lock();
+                drop(writeln!(out, "==> {}: {NOT_RUN}", step.name()));
                 continue;
             }
-            record
-                .step(step.name(), |record| {
-                    if let Some(dispatched) = dispatched.take() {
-                        let _ = dispatched.send(());
-                    }
-                    dispatch(step, record)
-                })
-                .map_err(|error| format!("{}: {error}", step.name()))?;
-        }
-        Ok(())
-    };
-    let lane = &lane;
-    lane(record, PREFLIGHT, None)?;
-    let errors = thread::scope(|scope| {
-        let background =
-            |name: &str, steps: &'static [Step], dispatched: Option<mpsc::Sender<()>>| {
-                thread::Builder::new()
-                    .name(name.into())
-                    .spawn_scoped(scope, move || {
-                        let mut record = CheckRecord::default();
-                        let result = lane(&mut record, steps, dispatched);
-                        (record.steps, result)
-                    })
+            if guard_failed.load(Ordering::Relaxed) {
+                break;
+            }
+            // The tests' output comes as it is written, and every other step's when it ends.
+            let result = if step == Step::WorkspaceTests {
+                record.step(step.name(), |record| dispatch(step, record))
+            } else {
+                record.captured_step(step.name(), |record| dispatch(step, record))
             };
-        let (format_dispatched, on_format_dispatch) = mpsc::channel();
-        let format = background("check-format", FORMAT, Some(format_dispatched))?;
-        // The lane drops its sender when it ends, so this also returns if it never dispatches.
-        let _ = on_format_dispatch.recv();
-        let suites = background("check-script-suites", SUITES, None)?;
-        let rules = background("check-external-game-rules", GAME_RULES, None)?;
-        let mut errors: Vec<String> = lane(record, RUST, None).err().into_iter().collect();
-        for (worker, name) in [
-            (format, "rustfmt"),
-            (suites, "script suite"),
-            (rules, "external game rules"),
-        ] {
-            match worker.join() {
-                Ok((steps, result)) => {
-                    record.steps.extend(steps);
-                    errors.extend(result.err());
+            if let Err(error) = result {
+                if GUARDS.contains(&step) {
+                    guard_failed.store(true, Ordering::Relaxed);
                 }
-                Err(_) => errors.push(format!("the {name} worker panicked")),
+                return (record, Some(format!("{}: {error}", step.name())));
             }
         }
-        Ok::<_, std::io::Error>(errors)
-    })?;
+        (record, None)
+    };
+    let mut errors = Vec::new();
+    thread::scope(|scope| {
+        let workers: Vec<_> = LANES
+            .iter()
+            .map(|lane| {
+                let record = record.beside();
+                let run_lane = &run_lane;
+                scope.spawn(move || run_lane(lane, record))
+            })
+            .collect();
+        for worker in workers {
+            match worker.join() {
+                Ok((lane, error)) => {
+                    record.add(lane);
+                    errors.extend(error);
+                }
+                Err(_) => errors.push("a lane of the check panicked".to_owned()),
+            }
+        }
+    });
     if errors.is_empty() {
         Ok(())
     } else {
@@ -176,7 +194,7 @@ mod tests {
     fn every_selected_step_runs_once_and_is_timed() {
         let (order, result, record) = dispatched(&[Step::SdkGuides], &[]);
         result.unwrap();
-        let all = [PREFLIGHT, FORMAT, SUITES, GAME_RULES, RUST].concat();
+        let all: Vec<Step> = LANES.iter().flat_map(|lane| lane.steps).copied().collect();
         assert_eq!(order.len(), all.len() - 1);
         for step in all {
             assert_eq!(
@@ -186,25 +204,19 @@ mod tests {
             );
         }
         assert_eq!(record.steps.len(), order.len());
-        let at = |step| order.iter().position(|ran| *ran == step).unwrap();
-        assert!(at(Step::Format) < at(Step::ClippyWasm), "{order:?}");
-    }
-
-    #[test]
-    fn a_failed_guard_starts_nothing_expensive() {
-        let (order, result, _) = dispatched(&[], &[Step::RepoGuards]);
-        assert_eq!(order, [Step::ExactBaseline, Step::RepoGuards]);
-        assert_eq!(result.unwrap_err(), "repository guards: planted");
     }
 
     #[test]
     fn a_failed_step_ends_its_lane_and_every_failure_is_named() {
         let (order, result, _) = dispatched(&[], &[Step::Format, Step::ClippyWorkspace]);
-        assert!(order.contains(&Step::ScriptSuites));
-        assert!(!order.contains(&Step::WorkspaceTests));
+        assert!(order.contains(&Step::WorkspaceTests));
+        assert!(!order.contains(&Step::ClippyFeatureTests));
         assert_eq!(
             result.unwrap_err(),
-            "Clippy, workspace: planted\nrustfmt: planted"
+            "rustfmt: planted\nClippy, workspace: planted"
         );
+        let (order, result, _) = dispatched(&[], &[Step::RepoGuards]);
+        assert!(!order.contains(&Step::UndeclaredReads));
+        assert_eq!(result.unwrap_err(), "repository guards: planted");
     }
 }

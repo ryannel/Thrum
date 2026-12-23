@@ -28,6 +28,10 @@ fn bank(mut records: ResMut<'_, Records>) {
     records.0 += 1;
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "rule parameters are lent by value"
+)]
 fn close(menu: MyInput<'_, Menu>, mut closed: Screen<'_, u32>) {
     *closed += u32::from(menu.close.pressed);
 }

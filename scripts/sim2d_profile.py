@@ -20,6 +20,8 @@ PROFILE_LINT_FLAGS = ["-F", "unsafe_code", *[
 ]]
 TARGETS = ("native", "wasm32-unknown-unknown", "aarch64-apple-ios-sim")
 PROFILES = ("dev", "release")
+# The builds a source can choose between, written as `cfg` writes them.
+BUILD_CONDITION = re.compile(r'\btarget_\w+\s*=\s*"\w*"|\b(?:debug_assertions|overflow_checks|unix|windows)\b')
 
 
 def packages(root=ROOT):
@@ -117,31 +119,71 @@ def clippy(manifest, target, profile, build_directory=None, *, members=()):
     return result.returncode, result.stdout
 
 
-def check(*, headless=False):
+def validated():
+    """The registered packages under the profile, each with a configuration that keeps to it."""
     registry = packages()
     if not any(entry.get("rule_package") for entry in registry.values()):
         raise RuntimeError("no registered rule packages")
     checked = profile_packages(registry)
     allowed = {"thrum-core", *checked}
-    # Ordinary rules have no features, no feature selection and identical
-    # clippy.toml files. Validate every member before sharing an invocation.
-    # A profile base has explicit build and dev dependencies that change the
-    # resolved graph. Keep it separate, as well as each SDK rules module.
-    members = []
     for name, entry in checked.items():
         errors = package_configuration_errors(entry, allowed)
         if errors:
             raise RuntimeError(f"{name}: " + "; ".join(errors))
-        if not entry.get("rules_module") and not entry.get("profile_base"):
-            members.append(name)
+    return checked
 
+
+def builds_that_differ(directory):
+    """This Mac's build, and those the package's own source can tell from it: the lints read the same code in the rest."""
+    asked = set()
+    for path in directory.rglob("*.rs"):
+        for line in path.read_text().splitlines():
+            if re.search(r"\bcfg(?:_attr)?\b", line):
+                asked.update(re.sub(r"\s", "", condition) for condition in BUILD_CONDITION.findall(line))
+    if not asked:
+        return [("native", "dev")]
+    if asked == {'target_arch="wasm32"'}:
+        return [("native", "dev"), ("wasm32-unknown-unknown", "dev")]
+    return list(product(TARGETS, PROFILES))
+
+
+def check_merge():
+    """The profile's lints as a landing runs them. `check` tries every build of every package, and builds each game to
+    compare the rules it declares with the ones that were linted."""
+    from game_rules import lint_module
+    checked = validated()
+    groups, results = {}, []
+    for name, entry in checked.items():
+        directory = (ROOT / entry["manifest"]).parent
+        if entry.get("rules_module"):  # Its source may hold no condition at all.
+            lint_module(directory)
+            results.append({"package": name, "target": "native", "profile": "dev", "result": "pass"})
+            continue
+        for build in builds_that_differ(directory):
+            groups.setdefault(build, []).append(name)
+    for (target, profile), members in groups.items():
+        code, output = clippy(ROOT / checked[members[0]]["manifest"], target, profile, members=members)
+        if code:
+            raise RuntimeError(f"{', '.join(members)} [{target}, {profile}]: profile Clippy failed\n{output}")
+        results += [{"package": name, "target": target, "profile": profile, "result": "pass"} for name in members]
+    return results
+
+
+def check():
+    checked = validated()
+    # Ordinary rules have no features, no feature selection and identical
+    # clippy.toml files, so they share an invocation. A profile base has explicit
+    # build and dev dependencies that change the resolved graph. Keep it separate,
+    # as well as each SDK rules module.
+    members = [name for name, entry in checked.items()
+               if not entry.get("rules_module") and not entry.get("profile_base")]
     results = []
     for name, entry in checked.items():
         manifest = ROOT / entry["manifest"]
         if entry.get("rules_module"):
             from game_rules import check as check_game_rules
             outcomes = []
-            check_game_rules(manifest.parent, outcomes=outcomes, headless=headless)
+            check_game_rules(manifest.parent, outcomes=outcomes)
             results.extend({"package": name, **row} for row in outcomes)
             continue
         if name in members and name != members[0]:
@@ -217,7 +259,7 @@ def main():
         for entry in profile_packages(packages()).values():
             (ROOT / entry["manifest"]).with_name("clippy.toml").write_bytes(PROFILE.read_bytes())
         return
-    rows = check(headless=True) if args.action == "check-merge" else globals()[args.action]()
+    rows = {"check": check, "check-merge": check_merge, "controls": controls}[args.action]()
     record = {"commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "target": "mac-metal", "action": args.action, "rows": rows}
     if args.output:

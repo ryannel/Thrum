@@ -7,6 +7,9 @@ publish.workspace = true
 description = "A crowd walks a yard of walls, slopes, stairs and hills, authored with the Thrum SDK"
 autotests = false
 
+[lib]
+test = false
+
 [dependencies]
 thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
 

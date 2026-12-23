@@ -9,6 +9,9 @@ repository = "https://github.com/ryannel/Thrum"
 exclude = ["/tests/"]
 autotests = false
 
+[lib]
+test = false
+
 [[test]]
 name = "it"
 path = "tests/it.rs"

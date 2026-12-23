@@ -17,7 +17,7 @@ import device_tests
 
 from shape_matchers import (CODE, NEXTEST, RULES, SOURCE_SUFFIXES, dependency_sites, extra_test_binaries, game_names,
                             layering_sites, limit_exempt, line_of, mask, package_for, read, rust_sites,
-                            test_edge_sites, text_of, uncalled_scripts, unrun_benches)
+                            test_edge_sites, text_of, uncalled_scripts, unit_test_programs, unrun_benches)
 
 BASELINE = ".config/shape-baseline.json"
 PATTERNS = ".agents/skills/thrum-engineering/references/patterns.md"
@@ -71,6 +71,7 @@ def inventory(root, only=None):
         sites["script-caller"] = [(p, 1) for p in uncalled_scripts(root, paths)]
         sites["bench-runner"] = list(unrun_benches(root, paths, manifests))
         sites["test-binary"] = extra_test_binaries(root, paths, manifests)
+        refusals += [(path, line, "unit-tests", why) for path, line, why in unit_test_programs(root, paths, manifests)]
     else:
         only = set(only)
         paths = [path for path in paths if path in only]

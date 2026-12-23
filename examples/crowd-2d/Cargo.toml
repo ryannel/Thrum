@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Reference portable crowd rules"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

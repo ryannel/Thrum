@@ -6,8 +6,16 @@ rust-version.workspace = true
 publish.workspace = true
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
+
+[[bin]]
+name = "thrum-bench"
+path = "src/main.rs"
+test = false
 
 [[test]]
 name = "it"

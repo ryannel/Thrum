@@ -51,11 +51,11 @@ built. Its first part is the book page, which moves to `docs/sdk/` as its slices
 
 ### 2. See every change in under a second
 
-*Ambition 3. Measured on 23 December 2026 with `scripts/iteration_bench.py`, on a 14-core Mac that other builds held at a
-load of 90, as medians: 3.5 s to a new game's first picture, 0.6 s from a saved rule or frame function to the picture and
-0.2 s from a saved look. With 12 more compilers running: 3.9 s, 0.8 to 0.9 s and 0.3 s. The first game on an engine
-revision builds the engine, in 3 to 4 minutes. A quiet Mac is not measured yet. An engine change takes 5 minutes or more to
-check.*
+*Ambition 3. Measured on 23 December 2026 with `scripts/iteration_bench.py`, on a 14-core Mac that other builds held at
+a load of 90, as medians: 3.5 s to a new game's first picture, 0.6 s from a saved rule or frame function to the picture
+and 0.2 s from a saved look. With 12 more compilers running: 3.9 s, 0.8 to 0.9 s and 0.3 s. The first game on an engine
+revision builds the engine, in 3 to 4 minutes. At a load of 11 a new game takes 2.1 s and a saved rule 0.3 s. At 130 to
+180 they take 5 to 7 s and 0.7 to 1.6 s. An engine change takes 5 minutes or more to check.*
 
 - **A game:** done for the Mac. New games share one engine build, and a saved rule goes straight to the compiler and loads
   from memory. Chrome still takes the slower path. The first `thrum check` on a revision builds the engine a second time.

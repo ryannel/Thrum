@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Reference portable rigid-body rules: circles and boxes poured, pushed and struck"
 autotests = false
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

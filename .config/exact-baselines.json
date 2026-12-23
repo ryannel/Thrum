@@ -35,7 +35,7 @@
         "scripts/compare_v1_pixels.py"
       ],
       "refresh": {"why": "the comparison script takes its own device locks and no longer asks the build queue; no reference changed"},
-      "pin": "b469388d4972872c1b78553ebe1088d6e7f6e07e5a03cdfaaa560f4052360df7"
+      "pin": "ba392cdfd92ec9781de07c4fa4ff5804b75bc541281deeb19aa90ba71a4b65aa"
     },
     {
       "id": "chrome-day-sdr",

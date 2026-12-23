@@ -6,6 +6,9 @@ rust-version.workspace = true
 publish.workspace = true
 description = "Crowd replay with a tick counter and a body count"
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

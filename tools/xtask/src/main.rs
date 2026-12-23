@@ -18,6 +18,7 @@ mod cross_target;
 mod device_tests;
 mod gpu_slot;
 mod help;
+mod lane;
 mod load;
 mod load_verdict;
 mod long_tests;
@@ -54,6 +55,7 @@ pub(crate) fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
         .env_remove("CARGO_PKG_VERSION_MINOR")
         .env_remove("CARGO_PKG_VERSION_PATCH")
         .env_remove("CARGO_PKG_VERSION_PRE");
+    lane::apply(&mut command);
     command
 }
 
@@ -63,7 +65,7 @@ pub(crate) fn cargo_command() -> Command {
 }
 
 pub(crate) fn run(program: &str, args: &[&str]) -> TaskResult {
-    let status = command(program).args(args).status()?;
+    let status = lane::status(command(program).args(args))?;
     if !status.success() {
         return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
     }
@@ -71,11 +73,12 @@ pub(crate) fn run(program: &str, args: &[&str]) -> TaskResult {
 }
 
 pub(crate) fn run_cpu_only(program: &str, args: &[&str]) -> TaskResult {
-    let status = command(program)
-        .args(args)
-        .env_remove("THRUM_REQUIRE_GPU")
-        .env("THRUM_FORBID_GPU", "1")
-        .status()?;
+    let status = lane::status(
+        command(program)
+            .args(args)
+            .env_remove("THRUM_REQUIRE_GPU")
+            .env("THRUM_FORBID_GPU", "1"),
+    )?;
     if !status.success() {
         return Err(format!("{program} {} failed ({status})", args.join(" ")).into());
     }

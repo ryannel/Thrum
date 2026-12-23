@@ -7,7 +7,6 @@
 
 pub mod rehearsal;
 mod rules;
-mod yard;
 
 use thrum::prelude::*;
 

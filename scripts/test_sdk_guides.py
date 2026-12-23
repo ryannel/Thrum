@@ -11,6 +11,7 @@ Llms: llms.txt and llms-full.txt are fresh, and each template's AGENTS.md sends 
 import argparse
 import copy
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -538,8 +539,9 @@ def compile_blocks(chapter_pages=None, run=False):
         (work / "src" / "lib.rs").write_text("#![allow(dead_code)]\n" + "\n".join(modules))
         command = (["cargo", "test", "--offline"] if run else
                    ["cargo", "check", "--tests", "--offline", "--message-format", "short"])
+        target = os.environ.get("CARGO_TARGET_DIR", ROOT / "target")
         result = subprocess.run(
-            command + ["--target-dir", ROOT / "target", "--manifest-path", work / "Cargo.toml"],
+            command + ["--target-dir", target, "--manifest-path", work / "Cargo.toml"],
             cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if run:
             print(result.stdout)

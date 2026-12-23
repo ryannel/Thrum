@@ -1,7 +1,8 @@
 # Rust build products. Keep Cargo.lock for reproducible engine builds.
 **/target/
-# A link in place of the build folder.
+# `target` is a link to this folder on a Mac (scripts/build_folder.py).
 /target
+/target.noindex/
 *.profraw
 *.profdata
 

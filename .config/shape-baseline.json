@@ -215,6 +215,11 @@
         "examples/v1-game/tests/surface_gpu.rs": 1
       }
     },
+    "unit-tests": {
+      "version": 1,
+      "files": {
+      }
+    },
     "whole-file-gpu-gate": {
       "version": 1,
       "files": {

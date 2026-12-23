@@ -7,21 +7,22 @@
 
 use crate::error::RenderError;
 
-/// While this is held, the pipelines its thread creates compile side by side. Where the backend
-/// compiles on its own, as in the browser, it does nothing.
+/// While this is held, the pipelines its thread creates compile side by side. It takes the pinned
+/// Metal backend; with the released one, or where the backend compiles on its own as a browser
+/// does, it does nothing.
 #[must_use = "pipelines compile side by side only while this is held"]
 #[derive(Debug)]
 pub struct CompileTogether {
-    #[cfg(any(target_os = "macos", target_os = "ios"))]
-    scope: wgpu::hal::metal::CompileTogether,
+    #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+    scope: wgpu_hal::metal::CompileTogether,
 }
 
 impl CompileTogether {
     /// Open a scope on the calling thread.
     pub fn begin() -> Self {
         Self {
-            #[cfg(any(target_os = "macos", target_os = "ios"))]
-            scope: wgpu::hal::metal::CompileTogether::begin(),
+            #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+            scope: wgpu_hal::metal::CompileTogether::begin(),
         }
     }
 
@@ -29,35 +30,38 @@ impl CompileTogether {
     ///
     /// # Errors
     /// Names each pipeline the driver could not build. Drawing with one of them panics.
-    #[cfg_attr(
-        not(any(target_os = "macos", target_os = "ios")),
-        expect(
-            clippy::unnecessary_wraps,
-            reason = "only Metal reports a failure here"
-        )
+    #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+    pub fn finish(self) -> Result<(), RenderError> {
+        let failures = self.scope.finish();
+        if failures.is_empty() {
+            return Ok(());
+        }
+        let description = failures
+            .iter()
+            .map(|failure| {
+                let label = failure.label.as_deref();
+                let label = label.unwrap_or("a pipeline with no label");
+                format!("{label}: {}", failure.message)
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        Err(RenderError::Gpu(wgpu::Error::Internal {
+            source: description.clone().into(),
+            description,
+        }))
+    }
+
+    /// Nothing was started side by side, so there is nothing to wait for.
+    ///
+    /// # Errors
+    /// None: the device reports a pipeline that fails here where it is made.
+    #[cfg(not(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios"))))]
+    #[expect(
+        clippy::unnecessary_wraps,
+        clippy::unused_self,
+        reason = "the pinned Metal backend waits here and may report a failure"
     )]
     pub fn finish(self) -> Result<(), RenderError> {
-        #[cfg(any(target_os = "macos", target_os = "ios"))]
-        {
-            let failures = self.scope.finish();
-            if !failures.is_empty() {
-                let description = failures
-                    .iter()
-                    .map(|failure| {
-                        let label = failure
-                            .label
-                            .as_deref()
-                            .unwrap_or("a pipeline with no label");
-                        format!("{label}: {}", failure.message)
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                return Err(RenderError::Gpu(wgpu::Error::Internal {
-                    source: description.clone().into(),
-                    description,
-                }));
-            }
-        }
         Ok(())
     }
 }

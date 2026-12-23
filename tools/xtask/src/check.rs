@@ -12,7 +12,7 @@ use crate::{
     check_schedule::{self, NOT_RUN, Step},
     check_web, check_windows,
     cpu_tests::{self, Depth},
-    device_tests,
+    device_tests, lane,
     load_verdict::{self, Verdict},
     long_tests::MainTierList,
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
@@ -70,8 +70,6 @@ pub(crate) struct CheckRecord {
     /// The cases the time limit stopped, after their second run alone.
     pub(crate) retried: Vec<load_verdict::Retried>,
     width: Option<PoolWidth>,
-    /// The nextest profile of the first run; the ordinary one when not named.
-    profile: Option<&'static str>,
 }
 
 impl CheckRecord {
@@ -82,12 +80,19 @@ impl CheckRecord {
         }
     }
 
-    /// For `./dev quick`, whose tests have longer than the limit on a busy Mac.
-    pub(crate) fn quick() -> Self {
+    /// An empty record for steps that run at the same time as this one's.
+    pub(crate) fn beside(&self) -> Self {
         Self {
-            profile: Some(nextest::QUICK_PROFILE),
-            ..Self::new(PoolWidth::One)
+            width: self.width,
+            ..Self::default()
         }
+    }
+
+    /// Adds what [`beside`](Self::beside)'s record gathered.
+    pub(crate) fn add(&mut self, other: Self) {
+        self.steps.extend(other.steps);
+        self.tests.extend(other.tests);
+        self.retried.extend(other.retried);
     }
 
     pub(crate) fn step(
@@ -103,9 +108,25 @@ impl CheckRecord {
         result
     }
 
+    /// A step beside others: what its commands write is printed in one piece when it ends.
+    pub(crate) fn captured_step(
+        &mut self,
+        name: &str,
+        work: impl FnOnce(&mut Self) -> TaskResult,
+    ) -> TaskResult {
+        let start = Instant::now();
+        let (result, output) = lane::captured(|| work(self))?;
+        let time = start.elapsed();
+        self.steps.push((name.to_owned(), time, result.is_ok()));
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "==> {name}, {:.1} s", time.as_secs_f64())?;
+        out.write_all(&output)?;
+        result
+    }
+
     /// Runs cargo-nextest with `args` after `cargo nextest run`, then judges its report. A case the
-    /// limit stopped runs once more after the others, alone, with the same build and three times
-    /// the limit, while the Mac's load is measured.
+    /// limit stopped runs once more after the others, alone, with the same build and limit, while
+    /// the Mac's load is measured.
     pub(crate) fn nextest(
         &mut self,
         root: &Path,
@@ -114,7 +135,7 @@ impl CheckRecord {
     ) -> TaskResult {
         let store = root.join(NEXTEST_STORE);
         let width = self.width.unwrap_or(PoolWidth::One);
-        let (ran, xml) = nextest::run(&store, self.profile.unwrap_or("default"), args, width, env)?;
+        let (ran, xml) = nextest::run(&store, "default", args, width, env)?;
         let mut rerun = load_verdict::NextestRerun {
             junit: store.join(nextest::RERUN_PROFILE).join("junit.xml"),
             command: |case: &load_verdict::Stopped| {
@@ -218,10 +239,13 @@ impl CheckRecord {
         }
         self.tests.sort_by(|a, b| b.seconds.total_cmp(&a.seconds));
         writeln!(out, "{} tests ran; the slowest:", self.tests.len())?;
-        for test in self.tests.iter().take(5) {
-            // Only a quick run's tests get this far past it.
-            let over = if test.seconds > SLOW_TEST_SECONDS && !test.timed_out {
-                "  (./dev check stops a test at 10 s)"
+        for (index, test) in self.tests.iter().enumerate() {
+            let slow = test.seconds > SLOW_TEST_SECONDS;
+            if index >= 5 && !slow {
+                break;
+            }
+            let over = if slow {
+                "  (over 10 s: make it fast)"
             } else {
                 ""
             };

@@ -20,7 +20,7 @@ class Ratchet(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.email", "fixture@example.invalid")
         self.git("config", "user.name", "Shape fixture")
-        self.write("crates/engine/Cargo.toml", '[package]\nname="engine"\n')
+        self.write("crates/engine/Cargo.toml", '[package]\nname="engine"\n[lib]\ntest=false\n')
         self.write("crates/engine/src/lib.rs", 'pub fn first() -> Result<(), String> { todo!() }')
         self.assertEqual(self.tighten(), [])
         self.commit()

@@ -254,7 +254,27 @@ reason:
 | `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
 
 `thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
-reach and sounding. A test reads them with `screen.unheard()`.
+reach and sounding. A test reads them with `screen.unheard()`:
+
+```rust
+use thrum::prelude::*;
+
+const HORN: SoundAsset = SoundAsset::new("sounds/horn");
+
+#[test]
+fn a_ship_900_metres_off_is_out_of_earshot() -> Result {
+    let mut game = Game::new("Sea")
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(|mut audio: Audio<'_>| {
+                audio.play(HORN).at(vec2(900, 0));
+            });
+        })
+        .test()?;
+    game.screen().advance(seconds(0.1))?;
+    assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+    Ok(())
+}
+```
 
 ## Hear sound in a test
 

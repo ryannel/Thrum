@@ -49,7 +49,7 @@ fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-python3 scripts/incremental_bound.py || exit 2
+python3 scripts/build_folder.py || exit 2
 case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
   */orchestrate/main-checks/cross-target/.checkout.attempt)
     export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-8}" CARGO_INCREMENTAL=0

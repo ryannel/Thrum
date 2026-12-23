@@ -28,6 +28,7 @@ RULES = {
     "shader-text-edit": (1, "shader-source", "make the variant a separate entry point or a generated constant prepended to the shader, not a .replace( of WGSL text"),
     "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the command ./dev quick prints when it runs, and remove its line when the test moves or goes; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
+    "unit-tests": (1, "an-existing-test-binary", "write `test = false` under [lib] or [[bin]] when the target holds no unit test, and take it out when it gets one"),
     "test-binary": (4, "an-existing-test-binary", "declare the test file as a module of the package's one test program, `mod <file>;` in tests/it.rs, with `#[cfg(feature = \"<feature>\")]` above it if it needs a Cargo feature; each further target links the whole package again after every edit. A target that cannot share a program says why on the line above its [[test]], as `# Apart: <what a module of `it` could not have>`"),
 }
 SOURCE_SUFFIXES = {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".swift", ".c", ".h", ".cpp", ".mm", ".ts",
@@ -649,7 +650,7 @@ def unrun_benches(root, paths, manifests):
 NEXTEST = ".config/nextest.toml"
 LONG_TESTS = ".config/long-tests.txt"
 # The longest one test may run in `./dev check`, which runs a stopped one once more, alone.
-TEST_LIMIT_SECONDS = 10
+TEST_LIMIT_SECONDS = 30
 EXEMPT_TERM = re.compile(r'\(\s*binary_id\(=([\w-]+)::([\w-]+)\)\s*&\s*test\(=(\w+(?:::\w+)*)\)\s*\)')
 EXEMPT_FILTER = re.compile(r'\s*' + EXEMPT_TERM.pattern + r'(?:\s*\|\s*' + EXEMPT_TERM.pattern + r')*\s*')
 DURATION = re.compile(r'(\d+(?:\.\d+)?)\s*(ms|s|m|h)')
@@ -794,3 +795,41 @@ def extra_test_binaries(root, paths, manifests):
              for target in APART.findall(read(root, (folder / "Cargo.toml").as_posix()))}
     return [(path, line) for package, name, _, path, line in test_targets(root, paths, manifests)
             if name != "it" and (package, name) not in apart]
+
+UNIT_TEST = re.compile(r"(?m)^\s*(?:#\[test\]|macos_gpu_test!)|_test!\s*[({]")
+
+
+def unit_test_programs(root, paths, manifests):
+    """[(manifest, line, why)] of each library and program whose `test` flag is not what its source holds.
+
+    `cargo test` builds a program from each library and binary that does not say `test = false`, and macOS
+    scans every new program once, one at a time, before it starts.
+    """
+    refused = []
+    for folder, manifest in sorted(manifests.items()):
+        if "package" not in manifest:
+            continue
+        relative = (folder / "Cargo.toml").as_posix()
+        source = f"{(folder / 'src').as_posix()}/"
+        files = {path for path in paths if path.startswith(source) and path.endswith(".rs")}
+        library = manifest.get("lib", {})
+        root_file = (folder / library.get("path", "src/lib.rs")).as_posix()
+        programs = {}
+        if root_file in files:
+            programs[root_file] = library, {path for path in files if path != f"{source}main.rs"
+                                            and not path.startswith(f"{source}bin/")}
+        tables = {(folder / table["path"]).as_posix(): table for table in manifest.get("bin", []) if "path" in table}
+        binaries = {path for path in files if path == f"{source}main.rs" or path.count("/") == source.count("/") + 1
+                    and path.startswith(f"{source}bin/")} | tables.keys() & files
+        for path in binaries:
+            own = {path} | {other for other in files if other.startswith(f"{path[:-3]}/")}
+            if path == f"{source}main.rs" and root_file not in files:
+                own = files - {other for other in files if other.startswith(f"{source}bin/")}
+            programs[path] = tables.get(path, {}), own
+        for path, (table, own) in sorted(programs.items()):
+            holds = any(UNIT_TEST.search(mask(text_of(root / file))) for file in own)
+            if holds and table.get("test") is False:
+                refused.append((relative, 1, f"{path} holds unit tests that `test = false` keeps from running"))
+            elif not holds and table.get("test", True):
+                refused.append((relative, 1, f"{path} holds no unit test, so its target says `test = false`"))
+    return refused

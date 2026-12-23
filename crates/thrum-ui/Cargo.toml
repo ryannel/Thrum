@@ -10,6 +10,9 @@ exclude = ["/tests/", "/benches/", "/examples/"]
 autotests = false
 description = "Paint lists for Thrum's in-frame game interface"
 
+[lib]
+test = false
+
 [lints]
 workspace = true
 

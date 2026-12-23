@@ -7,6 +7,9 @@ publish.workspace = true
 description = "A wind-swept steering course for headless playtest trials"
 autotests = false
 
+[lib]
+test = false
+
 [features]
 default = []
 play = ["thrum/play", "thrum/ui"]
@@ -19,6 +22,7 @@ thrum-playtest = { path = "../../crates/thrum-playtest" }
 [[bin]]
 name = "helm-course-worker"
 path = "src/bin/worker.rs"
+test = false
 
 [[test]]
 name = "it"

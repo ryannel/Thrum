@@ -146,7 +146,7 @@ and tests need none of them, so a headless test build stays small.
 | `sound` | Sounds and music. |
 | `multiplayer` | Matches: hosting, joining, the lobby and match services. |
 | `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
-| `pinned-metal` | The Mac's pinned Metal backend. Turns on `play` and needs the patches above. |
+| `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
 
 `default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
 names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
@@ -3387,8 +3387,8 @@ What stands still belongs in the scene's [level](levels3d.md) instead: a model t
 drawn and solid at once.
 
 A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
-works in both. In a 3D game it stands before the sky. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
-T0215.
+works in both. In a 3D game it stands before the sky. A game that has a `Camera2d` scene and a
+`Camera3d` scene is refused at startup with T0215.
 
 ## Shapes and materials
 
@@ -8185,7 +8185,27 @@ reason:
 | `NoDevice` | No device plays the mix: the Mac has none, the app is off the screen, or a browser's page has not had its first press. |
 
 `thrum mcp`'s `status` tool counts them under `sound`, with the output's state, the music and how many loops are within
-reach and sounding. A test reads them with `screen.unheard()`.
+reach and sounding. A test reads them with `screen.unheard()`:
+
+```rust
+use thrum::prelude::*;
+
+const HORN: SoundAsset = SoundAsset::new("sounds/horn");
+
+#[test]
+fn a_ship_900_metres_off_is_out_of_earshot() -> Result {
+    let mut game = Game::new("Sea")
+        .scene(|scene: &mut Scene| {
+            scene.each_frame(|mut audio: Audio<'_>| {
+                audio.play(HORN).at(vec2(900, 0));
+            });
+        })
+        .test()?;
+    game.screen().advance(seconds(0.1))?;
+    assert_eq!(game.screen().unheard()[0].why, Unheard::OutOfRange);
+    Ok(())
+}
+```
 
 ## Hear sound in a test
 
@@ -8982,10 +9002,12 @@ command that built the game.
 | T0608 | A level mark that must appear once appears more or less often. | Place exactly one. |
 | T0609 | A level's collision shapes are invalid. | Use finite shapes with a size, inside the level. |
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
+| T0611 | A sheet, sound or music file under `assets/` is wrong, or two files share one name. | Correct the line the message names. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
 | T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
+| T0616 | A music file names a recording its folder lacks. | Correct the name or add the recording ([sound](sound.md)). |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Export it again as a `.glb` with triangles and no mesh compression, or rename one ([models](models.md)). |
@@ -24884,7 +24906,7 @@ use thrum::Surface;
 fn landed_on(hit: Hit3d) -> bool { hit.surface == Surface::Floor }
 ```
 
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `From<Surface>`, `PartialEq`.
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Eq`, `PartialEq`.
 
 ## `thrum::Swept`
 

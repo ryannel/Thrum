@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Out-of-process optional lighting baker with isolated job management and atomic product publication"
 autotests = false
 
+[lib]
+test = false
+
 [[bin]]
 name = "thrum-lightbake-worker"
 path = "src/bin/thrum-lightbake-worker.rs"

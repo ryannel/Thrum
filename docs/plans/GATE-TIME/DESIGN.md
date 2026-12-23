@@ -43,11 +43,12 @@ in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
   for the dev link and matches. `check-all` does both, with each guard's own controls.
 - **One process a test.** cargo-nextest runs the tests (`.config/nextest.toml`), so one test that hangs or crashes takes
   nothing else with it.
-- **Ten seconds, then once more alone.** A test stopped at ten seconds runs again by itself with thirty, while xtask
+- **Thirty seconds, then once more alone.** A test stopped at thirty seconds runs again by itself, while xtask
   samples the Mac's load every 250 ms. If it is stopped again, the answer is 75, unjudged, when more threads outside the
   test were running or waiting to run than the Mac has processors, and a failure otherwise. A failed assertion is always a failure.
-  `quick` gives thirty seconds from the start. GPU tests have sixty and long tests two minutes, and a stopped one is
-  run again and judged in the same way.
+  GPU tests have sixty and long tests two minutes, and a stopped one is run again and judged in the same way. Ten seconds
+  is what a test should stay under, and the summary names each one that did not. Stopping there cost more than it
+  saved: builds running beside a check made it stop 14 tests that needed two to four, and run them again one by one.
 - **Three answers everywhere: 0 pass, 1 failure, 75 unjudged.** Load never becomes a failure or a pass.
 - **Only GPU tests are listed.** The CPU commands set `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
   panics with the line to add. The GPU commands set `THRUM_REQUIRE_GPU=1` on the Mac, so a missing adapter fails and is
@@ -56,7 +57,8 @@ in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
   `chrome` and `simulator`; `quiet` takes them all. They are always taken in one order, so two runs cannot wait for each
   other for ever. A run waits fifteen minutes and then answers 75. The exact images still build while they hold one.
 - **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
-  state after a checkout changes revision. `scripts/incremental_bound.py` holds that state under 8 GiB a checkout.
+  state after a checkout changes revision. `scripts/build_folder.py` holds that state under 8 GiB a checkout, and keeps
+  the build folder out of Spotlight's sight, which otherwise takes three of an M3 Max's cores while a checkout builds.
 - **Tests run one Rayon thread each in `quick` and `check`.** The runner already fills the processors. A test that
   proves work crosses threads asks for its own width.
 

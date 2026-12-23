@@ -16,7 +16,7 @@ class Fixture(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.root = Path(self.directory.name).resolve()
-        self.write("crates/engine/Cargo.toml", '[package]\nname = "engine"\nversion = "0.1.0"\n')
+        self.write("crates/engine/Cargo.toml", '[package]\nname = "engine"\nversion = "0.1.0"\n[lib]\ntest = false\n')
         self.write("crates/engine/src/lib.rs", "")
 
     def write(self, path, text):
@@ -302,7 +302,7 @@ test_role="fixtures"
         # An archive nested inside a checkout has no history of its own. Git's
         # parent discovery must not inventory the outer checkout or ratchet it.
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
-        self.write("archive/crates/engine/Cargo.toml", '[package]\nname="engine"\n')
+        self.write("archive/crates/engine/Cargo.toml", '[package]\nname="engine"\n[lib]\ntest=false\n')
         self.write("archive/crates/engine/src/lib.rs", 'pub fn fail() -> Result<(), String> { todo!() }')
         archive = self.root / "archive"
         output = io.StringIO()
@@ -636,14 +636,14 @@ slow-timeout = { period = "10s" }
         self.write(".config/nextest.toml", self.NEXTEST + "\n[[profile.default.overrides]]\nfilter = 'package(x)'\n"
                    "threads-required = 4\n")
         self.passes("limit-exempt")
-        for default in ('{ period = "10s", terminate-after = 2 }', '{ period = "11s", terminate-after = 1 }',
+        for default in ('{ period = "10s", terminate-after = 4 }', '{ period = "31s", terminate-after = 1 }',
                         '{ period = "10s", terminate-after = 6 }', '{ period = "10s" }', '"10s"',
                         '{ period = "2m", terminate-after = 1 }'):
             self.write(".config/nextest.toml", self.NEXTEST.replace(
                 'slow-timeout = { period = "10s", terminate-after = 1 }', f"slow-timeout = {default}"))
             errors = self.refused("limit-exempt")
             self.assertIn(".config/nextest.toml:2: limit-exempt: the default limit on one test is missing, later", errors)
-        self.write(".config/nextest.toml", self.NEXTEST.replace('"10s", terminate-after = 1', '"5s", terminate-after = 2'))
+        self.write(".config/nextest.toml", self.NEXTEST.replace('"10s", terminate-after = 1', '"15s", terminate-after = 2'))
         self.passes("limit-exempt")
         # A deleted default is cargo-nextest's own, which stops no test.
         self.write(".config/nextest.toml", self.NEXTEST.replace(
@@ -651,7 +651,7 @@ slow-timeout = { period = "10s" }
         self.assertIn(".config/nextest.toml:1: limit-exempt: the default limit on one test is missing",
                       self.refused("limit-exempt"))
         # A default written as a sub-table is read, and refused at its own header.
-        table = '[profile.default.slow-timeout]\nperiod = "5s"\nterminate-after = {after}\n'
+        table = '[profile.default.slow-timeout]\nperiod = "15s"\nterminate-after = {after}\n'
         config = self.NEXTEST.replace('slow-timeout = { period = "10s", terminate-after = 1 }\n', "")
         self.write(".config/nextest.toml", config + "\n" + table.format(after=4))
         self.assertIn(".config/nextest.toml:14: limit-exempt: the default limit", self.refused("limit-exempt"))
@@ -683,6 +683,26 @@ slow-timeout = { period = "10s" }
         self.assertIn("`mod <file>;` in tests/it.rs", errors)
         self.assertIn("`# Apart: ", errors)
         self.assertIn("patterns.md#an-existing-test-binary", errors)
+
+    def test_unit_tests_and_the_test_flag_agree(self):
+        manifest = '[package]\nname = "sums"\n{lib}\n[[bin]]\nname = "sum"\npath = "src/main.rs"\n{bin}'
+        off = "test = false\n"
+        self.write("crates/sums/src/lib.rs", "// #[test] in a comment\nmod add;\n")
+        self.write("crates/sums/src/main.rs", "fn main() {}\n")
+        self.write("crates/sums/src/add.rs", "")
+        self.write("crates/sums/Cargo.toml", manifest.format(lib="[lib]\n" + off, bin=off))
+        self.committed()
+        self.passes("unit-tests")
+        self.write("crates/sums/Cargo.toml", manifest.format(lib="", bin=""))
+        errors = self.refused("unit-tests")
+        self.assertIn("crates/sums/src/lib.rs holds no unit test", errors)
+        self.assertIn("crates/sums/src/main.rs holds no unit test", errors)
+        # A test in a module of the library is the library's, and does not run while the flag is off.
+        self.write("crates/sums/src/add.rs", "#[test]\nfn adds() {}\n")
+        self.write("crates/sums/Cargo.toml", manifest.format(lib="", bin=off))
+        self.passes("unit-tests")
+        self.write("crates/sums/Cargo.toml", manifest.format(lib="[lib]\n" + off, bin=off))
+        self.assertIn("`test = false` keeps from running", self.refused("unit-tests"))
 
     def test_a_refusal_does_not_hide_another_rules_errors(self):
         self.write(".config/nextest.toml", self.NEXTEST)
