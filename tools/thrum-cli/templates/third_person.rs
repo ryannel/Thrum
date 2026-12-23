@@ -1,4 +1,4 @@
-//! The game `thrum new --template 3d` writes, built where it lies so that its own tests run here.
+//! The game `thrum new my-game --template 3d` writes, built so that its own tests run.
 #![expect(
     missing_docs,
     unreachable_pub,

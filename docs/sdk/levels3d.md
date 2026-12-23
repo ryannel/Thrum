@@ -84,7 +84,7 @@ const PEOPLE: Layer = Layer::new("people");
 struct Steer {
     #[bind(Keys::WASD, Pad::LEFT_STICK)]
     go: Stick,
-    #[bind(Key::Space, Pad::A)]
+    #[bind(Key::Space, Pad::SOUTH)]
     jump: Button,
 }
 

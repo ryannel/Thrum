@@ -1,4 +1,4 @@
-//! The game `thrum new --template first-person` writes, built so that its own tests run here.
+//! The game `thrum new my-game --template first-person` writes, built so that its own tests run.
 #![expect(
     missing_docs,
     unreachable_pub,
