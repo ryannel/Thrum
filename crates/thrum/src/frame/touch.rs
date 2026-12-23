@@ -55,6 +55,12 @@ pub enum TouchBinding {
     /// let _ = thrum::__derive::TouchBinding::LookX;
     /// ```
     LookX,
+    /// Look drag in both directions on the half of the screen with no stick.
+    ///
+    /// ```
+    /// let _ = thrum::__derive::TouchBinding::Look;
+    /// ```
+    Look,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -102,7 +108,7 @@ pub(crate) struct TouchButtonDraw {
     pub(crate) pressed: bool,
 }
 
-/// Degrees turned per interface point dragged on `Touch::look_x()`.
+/// Degrees turned per interface point dragged on `Touch::look_x()` or `Touch::look()`.
 const LOOK_DEGREES_PER_POINT: f32 = 0.35;
 
 #[expect(
@@ -118,11 +124,12 @@ pub(crate) struct TouchState {
     pub(crate) has_stick: bool,
     pub(crate) has_drag_x: bool,
     pub(crate) has_look_x: bool,
+    pub(crate) has_look: bool,
     pub(crate) has_tap: bool,
     pub(crate) buttons: Vec<TouchButtonState>,
     pub(crate) tap: TouchButtonState,
     pub(crate) stick: Option<ActiveStick>,
-    look: Option<(u64, f32)>,
+    look: Option<(u64, [f32; 2])>,
     drag: Option<(u64, f32)>,
     pub(crate) drag_x: f32,
     button_contacts: Vec<(u64, usize)>,
@@ -138,6 +145,7 @@ impl Default for TouchState {
             has_stick: false,
             has_drag_x: false,
             has_look_x: false,
+            has_look: false,
             has_tap: false,
             buttons: Vec::new(),
             tap: TouchButtonState::default(),
@@ -165,7 +173,14 @@ impl TouchState {
         } else if self.drag.is_some_and(|(held, _)| held == id) {
             Some(("Touch::drag_x", None))
         } else if self.look.is_some_and(|(held, _)| held == id) {
-            Some(("Touch::look_x", None))
+            Some((
+                if self.has_look {
+                    "Touch::look"
+                } else {
+                    "Touch::look_x"
+                },
+                None,
+            ))
         } else if self.tap_contact == Some(id) {
             Some(("Touch::tap", None))
         } else {
@@ -227,6 +242,7 @@ impl TouchState {
         let mut has_stick = false;
         let mut has_drag_x = false;
         let mut has_look_x = false;
+        let mut has_look = false;
         let mut has_tap = false;
         let mut labels: Vec<&'static str> = Vec::new();
         for (context, list) in bindings {
@@ -238,6 +254,7 @@ impl TouchState {
                     TouchBinding::Stick | TouchBinding::StickX => has_stick = true,
                     TouchBinding::DragX => has_drag_x = true,
                     TouchBinding::LookX => has_look_x = true,
+                    TouchBinding::Look => has_look = true,
                     TouchBinding::Tap => has_tap = true,
                     TouchBinding::Button(label) => {
                         if !labels.contains(&label) {
@@ -250,11 +267,12 @@ impl TouchState {
         self.has_stick = has_stick;
         self.has_drag_x = has_drag_x;
         self.has_look_x = has_look_x;
+        self.has_look = has_look;
         self.has_tap = has_tap;
         if !has_stick {
             self.stick = None;
         }
-        if !has_look_x {
+        if !has_look_x && !has_look {
             self.look = None;
         }
         if !has_drag_x {
@@ -337,8 +355,11 @@ impl TouchState {
         }
         // 3. Look drag on the other half (or anywhere when no stick is bound).
         //    A second contact on the stick's own half never turns the heading.
-        if self.has_look_x && self.look.is_none() && (!self.has_stick || pos[0] >= midline) {
-            self.look = Some((id, pos[0]));
+        if (self.has_look_x || self.has_look)
+            && self.look.is_none()
+            && (!self.has_stick || pos[0] >= midline)
+        {
+            self.look = Some((id, pos));
             return;
         }
         // 4. Horizontal drag anywhere on the screen.
@@ -353,8 +374,8 @@ impl TouchState {
         }
     }
 
-    /// Returns heading delta in degrees if a look finger moved.
-    pub(crate) fn moved(&mut self, id: u64, pos: [f32; 2]) -> Option<f32> {
+    /// Returns the look's delta in degrees, right and down, if a look finger moved.
+    pub(crate) fn moved(&mut self, id: u64, pos: [f32; 2]) -> Option<[f32; 2]> {
         if self.button_contacts.iter().any(|(c, _)| *c == id) {
             return None;
         }
@@ -375,12 +396,12 @@ impl TouchState {
             }
             return None;
         }
-        if let Some((look_id, last_x)) = &mut self.look
+        if let Some((look_id, last)) = &mut self.look
             && *look_id == id
         {
-            let dx = pos[0] - *last_x;
-            *last_x = pos[0];
-            return Some(dx * LOOK_DEGREES_PER_POINT);
+            let delta = [pos[0] - last[0], pos[1] - last[1]];
+            *last = pos;
+            return Some(delta.map(|points| points * LOOK_DEGREES_PER_POINT));
         }
         if let Some((drag_id, origin_x)) = self.drag
             && drag_id == id

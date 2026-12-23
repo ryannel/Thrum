@@ -2,6 +2,7 @@
 
 use std::process::{Command, Output};
 
+mod aim;
 mod arrivals;
 mod bodies2d;
 #[cfg(feature = "multiplayer")]

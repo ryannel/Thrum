@@ -1,8 +1,11 @@
 use std::ops::Deref;
 
-use crate::{Angle, Axis, Button, Heading, Num, Stick};
+use crate::{Aim, Angle, Axis, Button, Heading, Num, Stick};
 
-use super::{EventCursor, FrameArgument, FrameContext, MakeValue};
+use super::{
+    EventCursor, FrameArgument, FrameContext, MakeValue,
+    aim::{AimMap, Aims, LookSource},
+};
 
 /// The action maps driven by a screen's devices.
 ///
@@ -162,6 +165,10 @@ pub enum PointerCapture {
     Release,
 }
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "pause, capture and the player's own release of the pointer change independently"
+)]
 pub(crate) struct ScreenInput {
     keys: [KeyState; Key::COUNT],
     pad_buttons: [KeyState; super::pad::BUTTONS.len()],
@@ -170,12 +177,15 @@ pub(crate) struct ScreenInput {
     pub(crate) remap: std::cell::RefCell<super::pad::Remap>,
     /// Mouse and touch look in degrees, unwrapped, for headings with their own settings.
     look_raw: f64,
+    pub(crate) aims: Aims,
     pub(crate) touch: super::touch::TouchState,
     pub(crate) physical: bool,
     pub(crate) context: InputContext,
     epoch: u64,
     paused: bool,
     captured: bool,
+    /// Whether Escape gave the pointer back while an aim held it, until a click takes it again.
+    freed: bool,
     heading: Angle,
     position: [f32; 2],
 }
@@ -189,12 +199,14 @@ impl Default for ScreenInput {
             device: super::pad::Device::Keys,
             remap: std::cell::RefCell::default(),
             look_raw: 0.0,
+            aims: Aims::default(),
             touch: super::touch::TouchState::default(),
             physical: false,
             context: InputContext::PLAY,
             epoch: 0,
             paused: false,
             captured: false,
+            freed: false,
             heading: Angle::ZERO,
             position: [0.0; 2],
         }
@@ -206,6 +218,16 @@ impl ScreenInput {
         self.physical = true;
         if pressed {
             self.device = super::pad::Device::Keys;
+            // The click that takes the pointer back is not also a shot. A browser frees and takes
+            // the pointer itself.
+            if self.freed && matches!(key, Key::MouseLeft | Key::MouseRight | Key::MouseMiddle) {
+                self.freed = false;
+                return false;
+            }
+            self.freed |= key == Key::Escape
+                && self.captured
+                && self.aim_holds_mouse()
+                && !cfg!(target_arch = "wasm32");
         }
         let accepts_press = self.accepts_play_presses();
         transition(
@@ -260,6 +282,17 @@ impl ScreenInput {
     /// Turn the look of each stick for the frame's elapsed time.
     pub(crate) fn turn_sticks(&mut self, dt: f32) {
         self.pad.turn(dt);
+        self.aims.turn_sticks(
+            &self.pad.reading.axes,
+            dt,
+            self.context,
+            &self.remap.borrow(),
+        );
+    }
+
+    /// Whether an aim in the active context turns with the mouse, from its raw movement.
+    pub(crate) fn aim_holds_mouse(&self) -> bool {
+        self.aims.holds_mouse(self.context, &self.remap.borrow())
     }
 
     /// The key or pad button newly pressed in this frame.
@@ -350,6 +383,8 @@ impl ScreenInput {
     pub(crate) fn context(&mut self, context: InputContext) {
         if self.context != context {
             self.epoch = self.epoch.wrapping_add(1);
+            // A menu that Escape opened gives the pointer back to the view when it closes.
+            self.freed = false;
             self.context = context;
             for key in self.keys.iter_mut().chain(&mut self.pad_buttons) {
                 key.context_frames = 0;
@@ -409,7 +444,13 @@ impl ScreenInput {
 
     pub(crate) fn touch_move(&mut self, id: u64, pos: [f32; 2]) {
         self.physical = true;
-        if let Some(delta_deg) = self.touch.moved(id, pos) {
+        if let Some([delta_deg, down_deg]) = self.touch.moved(id, pos) {
+            self.aims.turn(
+                LookSource::Touch,
+                [f64::from(delta_deg), -f64::from(down_deg)],
+                self.context,
+                &self.remap.borrow(),
+            );
             self.heading = self.heading + Angle::degrees(num_or_zero(delta_deg));
             if delta_deg.is_finite() {
                 self.look_raw += f64::from(delta_deg);
@@ -427,18 +468,27 @@ impl ScreenInput {
     }
 
     pub(crate) fn needs_capture(&self, maps: impl Iterator<Item = CaptureBinding>) -> bool {
-        maps.into_iter()
-            .any(|(context, wants)| wants && context.is_none_or(|context| context == self.context))
+        !self.freed
+            && maps.into_iter().any(|(context, wants)| {
+                wants && context.is_none_or(|context| context == self.context)
+            })
     }
 
     pub(crate) fn pointer(&mut self, position: [f32; 2], dx: f32) {
         self.position = position;
+        self.movement([dx, 0.0]);
+    }
+
+    /// Turn the looks by the captured pointer's movement, right and down.
+    pub(crate) fn movement(&mut self, [dx, dy]: [f32; 2]) {
         if self.captured {
+            self.aims
+                .turn_mouse([dx, dy], self.context, &self.remap.borrow());
             self.physical = true;
             self.heading = self.heading + Angle::degrees(num_or_zero(dx * 0.15));
             if dx.is_finite() {
                 self.look_raw += f64::from(dx * 0.15);
-                if dx != 0.0 {
+                if dx != 0.0 || (dy != 0.0 && self.aim_holds_mouse()) {
                     self.device = super::pad::Device::Keys;
                 }
             }
@@ -458,10 +508,6 @@ impl ScreenInput {
         self.pad_buttons.fill(KeyState::default());
         self.pad.reading.buttons = 0;
         self.touch.release_all();
-    }
-
-    pub(crate) fn movement(&mut self, delta: [f32; 2]) {
-        self.pointer(self.position, delta[0]);
     }
 
     pub(crate) fn captured(&mut self, captured: bool) {
@@ -532,7 +578,7 @@ fn look_degrees(look: &super::pad::LookSetting, raw: f64) -> f64 {
     clippy::cast_possible_truncation,
     reason = "a heading is kept as an f32 turn; the unwrapped degrees only feed its fraction"
 )]
-fn degrees_angle(degrees: f64) -> Angle {
+pub(super) fn degrees_angle(degrees: f64) -> Angle {
     Angle::degrees(num_or_zero(degrees.rem_euclid(360.0) as f32))
 }
 
@@ -714,7 +760,7 @@ impl<'a> DeviceInput<'a> {
     ///     input.sample_field::<Menu, _>(&mut menu.close, "close", &["Key::Escape"]);
     /// }
     /// ```
-    pub fn sample_field<A: 'static, F: BoundField>(
+    pub fn sample_field<A: ScreenActions, F: BoundField>(
         &self,
         value: &mut F,
         name: &'static str,
@@ -730,7 +776,7 @@ impl<'a> DeviceInput<'a> {
     /// ```
     /// fn restore(_: &thrum::__derive::DeviceInput<'_>) {}
     /// ```
-    pub fn restore_field<A: 'static, F: BoundField>(
+    pub fn restore_field<A: ScreenActions, F: BoundField>(
         &self,
         value: &mut F,
         name: &'static str,
@@ -739,16 +785,18 @@ impl<'a> DeviceInput<'a> {
         self.with_field::<A>(name, bindings, |field| value.restore_device(field, self));
     }
 
-    pub(crate) fn with_field<A: 'static>(
+    pub(crate) fn with_field<A: ScreenActions>(
         &self,
         name: &'static str,
         bindings: &[&str],
         sample: impl FnOnce(&Field<'_>),
     ) {
+        let map = std::any::type_name::<A>();
         let remap = self.screen.remap.borrow();
         if remap.is_plain() {
             drop(remap);
             sample(&Field {
+                map,
                 key: None,
                 name,
                 bindings,
@@ -761,6 +809,7 @@ impl<'a> DeviceInput<'a> {
             drop(remap);
             let sources: Vec<&str> = sources.iter().map(String::as_str).collect();
             sample(&Field {
+                map,
                 key: Some(&key),
                 name,
                 bindings: &sources,
@@ -768,11 +817,17 @@ impl<'a> DeviceInput<'a> {
         } else {
             drop(remap);
             sample(&Field {
+                map,
                 key: Some(&key),
                 name,
                 bindings,
             });
         }
+    }
+
+    /// Where the player has turned an aim to. It holds still while its context is not active.
+    fn aim(&self, field: &Field<'_>) -> Option<Aim> {
+        self.screen.aims.value(field.map, field.name)
     }
 
     fn heading(&self, field: &Field<'_>) -> Angle {
@@ -800,6 +855,7 @@ impl<'a> DeviceInput<'a> {
 /// ```
 #[doc(hidden)]
 pub struct Field<'a> {
+    map: &'static str,
     key: Option<&'a str>,
     /// The field's name in its map.
     ///
@@ -823,6 +879,7 @@ impl<'a> Field<'a> {
     /// ```
     pub const fn new(name: &'a str, bindings: &'a [&'a str]) -> Self {
         Self {
+            map: "",
             key: None,
             name,
             bindings,
@@ -886,6 +943,15 @@ pub trait ScreenActions: Default + Send + 'static {
     /// }
     /// ```
     fn sample(&mut self, input: &DeviceInput<'_>);
+
+    /// The map's `Heading` or `Aim` of this name, as an aim.
+    ///
+    /// ```
+    /// fn look<A: thrum::__derive::ScreenActions>(map: &A) -> Option<thrum::Aim> { map.look("look") }
+    /// ```
+    fn look(&self, _: &str) -> Option<Aim> {
+        None
+    }
 }
 
 /// Assign a typed action field from its authored bindings.
@@ -896,6 +962,32 @@ pub trait ScreenActions: Default + Send + 'static {
 /// ```
 #[doc(hidden)]
 pub trait BoundField {
+    /// Whether the action is a look that a device turns: a `Heading` or an `Aim`.
+    ///
+    /// ```
+    /// use thrum::__derive::BoundField;
+    /// assert!(<thrum::Heading as BoundField>::TURNS && !<thrum::Stick as BoundField>::TURNS);
+    /// ```
+    const TURNS: bool = false;
+
+    /// Whether the look also has a pitch.
+    ///
+    /// ```
+    /// use thrum::__derive::BoundField;
+    /// assert!(<thrum::Aim as BoundField>::AIMS && !<thrum::Heading as BoundField>::AIMS);
+    /// ```
+    const AIMS: bool = false;
+
+    /// This look as an aim, level for a `Heading`.
+    ///
+    /// ```
+    /// use thrum::__derive::BoundField;
+    /// assert_eq!(thrum::Heading::default().as_aim(), Some(thrum::Aim::default()));
+    /// ```
+    fn as_aim(&self) -> Option<Aim> {
+        None
+    }
+
     /// Apply one field's combined bindings.
     ///
     /// ```
@@ -1034,7 +1126,44 @@ impl BoundField for Stick {
     }
 }
 
+/// A look the player turns, whose sensitivity and direction are theirs to set.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` is not a look",
+    note = "Name a `Heading` or an `Aim` field of the action map."
+)]
+#[doc(hidden)]
+///
+/// ```
+/// fn look<T: thrum::__derive::Look>() {}
+/// look::<thrum::Aim>();
+/// ```
+pub trait Look: BoundField + Copy + 'static {}
+
+impl Look for Heading {}
+impl Look for Aim {}
+
+impl BoundField for Aim {
+    const TURNS: bool = true;
+    const AIMS: bool = true;
+
+    fn as_aim(&self) -> Option<Aim> {
+        Some(*self)
+    }
+
+    fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
+        if let Some(aim) = input.aim(field) {
+            *self = aim;
+        }
+    }
+}
+
 impl BoundField for Heading {
+    const TURNS: bool = true;
+
+    fn as_aim(&self) -> Option<Aim> {
+        Some(Aim::of(self.angle(), Angle::ZERO))
+    }
+
     fn sample(&mut self, field: &Field<'_>, input: &DeviceInput<'_>) {
         *self = if input.active() {
             Self::of(input.heading(field))
@@ -1097,6 +1226,10 @@ impl<A: ScreenActions> FrameArgument for MyInput<'_, A> {
         if !A::TOUCH_CONTROLS.is_empty() {
             bindings.push((A::CONTEXT, A::TOUCH_CONTROLS));
         }
+    }
+
+    fn aims(aims: &mut Vec<AimMap>) {
+        aims.extend(AimMap::of::<A>());
     }
 
     fn item<'a>(

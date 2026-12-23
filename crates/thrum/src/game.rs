@@ -853,6 +853,7 @@ impl Game {
             game.initialize_settings()?;
         }
         game.record_pose_cuts();
+        game.watch_aims();
         game.sync_input_state();
         if game.rules_digest.is_some() {
             game.initial_digest = Some(game.digest());

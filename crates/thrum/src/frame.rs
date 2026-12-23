@@ -1,3 +1,4 @@
+pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod input;
 pub(crate) mod light;
@@ -313,6 +314,7 @@ pub struct FrameCallback {
     pub(crate) columns: Vec<crate::rule::access::Column>,
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
+    pub(crate) aims: Vec<aim::AimMap>,
 }
 
 #[doc(hidden)]
@@ -484,6 +486,16 @@ pub trait FrameArgument {
     /// ```
     fn touch_bindings(_bindings: &mut Vec<(Option<InputContext>, &'static [touch::TouchBinding])>) {
     }
+
+    /// The parameter's action map, when it declares an `Aim`.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameArgument;
+    /// let mut aims = Vec::new();
+    /// <thrum::Frame as FrameArgument>::aims(&mut aims);
+    /// assert!(aims.is_empty());
+    /// ```
+    fn aims(_aims: &mut Vec<aim::AimMap>) {}
 
     /// Columns this argument reads from the published world.
     ///
@@ -732,6 +744,7 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
             columns: Vec::new(),
             capture: Vec::new(),
             touch: Vec::new(),
+            aims: Vec::new(),
         }
     }
 }
@@ -749,7 +762,8 @@ macro_rules! functions {
                 let mut screens = Vec::new();
                 let mut capture = Vec::new();
                 let mut touch = Vec::new();
-                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch);)+
+                let mut aims = Vec::new();
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims);)+
                 FrameCallback {
                     #[cfg(feature="dev")]
                     name:std::any::type_name::<F>(),
@@ -769,6 +783,7 @@ macro_rules! functions {
                     columns,
                     capture,
                     touch,
+                    aims,
                 }
             }
         }

@@ -463,6 +463,11 @@ fn publish(window: &web_sys::Window, page: PageGame<Hosted>) {
         state.borrow().shell.host().world().wants_pointer()
     });
     set(&api, "wantsPointer", &capture_request.into_js_value());
+    let state = Rc::clone(&page);
+    let raw_request = Closure::<dyn FnMut() -> bool>::new(move || {
+        state.borrow().shell.host().world().wants_raw_pointer()
+    });
+    set(&api, "wantsRawPointer", &raw_request.into_js_value());
     let pointer_button = |button| match button {
         0.0 => 0, // left
         2.0 => 1, // right

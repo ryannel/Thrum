@@ -110,13 +110,26 @@ impl Rot3 {
         }
         let run = vec2(direction.x, direction.z).length();
         let pitch = Angle::of(vec2(run, direction.y));
-        let half = Angle::turns(signed_turn(pitch) * 0.5).direction();
+        Self::tilted(heading, pitch)
+    }
+
+    /// Turn by a yaw about the upward axis and lift the front by a pitch, with no roll.
+    pub(crate) fn yaw_pitch(yaw: Angle, pitch: Angle) -> Self {
+        if pitch == Angle::ZERO {
+            Self::about_y(yaw)
+        } else {
+            Self::tilted(yaw, pitch)
+        }
+    }
+
+    fn tilted(yaw: Angle, pitch: Angle) -> Self {
+        let half = Angle::turns(pitch.signed_turns() * 0.5).direction();
         let pitch = Quaternion {
             vector: vec3(half.y, 0, 0),
             real: half.x,
         };
         Self(Orientation::Tilt(
-            Self::about_y(heading).quaternion().compose(pitch),
+            Self::about_y(yaw).quaternion().compose(pitch),
         ))
     }
 
@@ -189,7 +202,7 @@ impl Rot3 {
             return to;
         }
         if let (Orientation::Yaw(from), Orientation::Yaw(to)) = (self.0, to.0) {
-            return Self::about_y(Angle::turns(from.0 + signed_turn(to - from) * fraction));
+            return Self::about_y(Angle::turns(from.0 + (to - from).signed_turns() * fraction));
         }
         let a = self.quaternion();
         let mut b = to.quaternion();
@@ -219,7 +232,7 @@ impl Rot3 {
     fn quaternion(self) -> Quaternion {
         match self.0 {
             Orientation::Yaw(angle) => {
-                let half = Angle::turns(signed_turn(angle) * 0.5).direction();
+                let half = Angle::turns(angle.signed_turns() * 0.5).direction();
                 Quaternion {
                     vector: vec3(0, half.y, 0),
                     real: half.x,
@@ -260,14 +273,6 @@ impl Quaternion {
             vector: self.vector / length,
             real: self.real / length,
         }
-    }
-}
-
-fn signed_turn(angle: Angle) -> Num {
-    if angle.0 > 0.5 {
-        angle.0 - Num::ONE
-    } else {
-        angle.0
     }
 }
 

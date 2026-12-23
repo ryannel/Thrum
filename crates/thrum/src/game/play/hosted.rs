@@ -123,6 +123,10 @@ impl DevFrames {
 #[cfg(all(feature = "dev", target_os = "macos"))]
 struct FocusOnOpen;
 
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the window's last readings are independent of one another"
+)]
 pub(super) struct Hosted {
     game: Option<RunningGame>,
     assets: Assets,
@@ -143,6 +147,7 @@ pub(super) struct Hosted {
     #[cfg(feature = "ui")]
     has_interface: bool,
     capture: bool,
+    raw_pointer: bool,
     queue_pointer: bool,
     scene_entry: Option<super::scene_entry::Report>,
     #[cfg(target_os = "macos")]
@@ -285,6 +290,7 @@ impl Hosted {
             settings_count,
             seen_reload_generation: 0,
             capture: false,
+            raw_pointer: false,
             queue_pointer: true,
             scene_entry: None,
             #[cfg(target_os = "macos")]
@@ -758,6 +764,10 @@ impl Game for Hosted {
         self.queue_pointer.then_some(self.capture)
     }
 
+    fn raw_pointer(&self) -> bool {
+        self.raw_pointer
+    }
+
     fn pointer_event(&mut self, event: PointerEvent) {
         #[cfg(all(feature = "dev", target_os = "macos"))]
         if let PointerEvent::Button(button, pressed) = event
@@ -1067,6 +1077,7 @@ impl Game for Hosted {
         )]
         let submitted = source.commit_submission(&mut game, latest);
         let wants_pointer = game.wants_pointer();
+        let raw_pointer = game.wants_raw_pointer();
         let settings = game.has_settings().then(|| {
             game.settings_panel_clamping(true)
                 .map(|(panel, _)| panel.controls)
@@ -1099,6 +1110,7 @@ impl Game for Hosted {
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
             has_interface: source.interface.is_some(),
             wants_pointer,
+            raw_pointer,
             settings: settings.and_then(crate::Result::ok),
             reload_generation,
         }
@@ -1106,6 +1118,7 @@ impl Game for Hosted {
 
     fn observe(&mut self, readback: Readback) {
         self.capture = readback.wants_pointer;
+        self.raw_pointer = readback.raw_pointer;
         if readback.reload_generation != self.seen_reload_generation {
             self.seen_reload_generation = readback.reload_generation;
             #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
@@ -1143,6 +1156,7 @@ pub(super) struct Readback {
     #[cfg(all(feature = "dev", feature = "ui", target_os = "macos"))]
     has_interface: bool,
     wants_pointer: bool,
+    raw_pointer: bool,
     settings: Option<Controls>,
     reload_generation: u64,
 }
@@ -1304,6 +1318,11 @@ impl World {
     #[cfg(target_arch = "wasm32")]
     pub(super) fn wants_pointer(&self) -> bool {
         self.game.borrow_mut().wants_pointer()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub(super) fn wants_raw_pointer(&self) -> bool {
+        self.game.borrow_mut().wants_raw_pointer()
     }
 
     #[cfg(all(feature = "dev", target_arch = "wasm32"))]

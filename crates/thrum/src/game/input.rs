@@ -1,5 +1,7 @@
 use crate::{
-    Action, Actions, Angle, Axis, Button, Heading, Num, Player, Players, Stick, TestGame, Vec2,
+    Action, Actions, Aim, Angle, Axis, Button, Heading, Num, Player, Players, Stick, TestGame,
+    Vec2,
+    frame::aim::LiveLook,
     input::frame::{Maps, OfferedFrame},
     player::{Roster, SEAT_COUNT},
     vec2,
@@ -105,6 +107,13 @@ impl Sampler {
             .dev_control(player, action, &action.edit, None)
     }
 
+    /// Where the test's own controls steered a player's look, if they did.
+    fn steered(&self, player: Player, look: &LiveLook) -> Option<Aim> {
+        self.controls
+            .look(player, look.map, look.field)
+            .filter(|aim| *aim != Aim::default())
+    }
+
     pub(super) fn finish(&mut self) {
         for loss in &mut self.losses {
             if loss.remaining > 0 {
@@ -151,6 +160,40 @@ impl TestGame {
             };
         }
         self.player(Player::FIRST)
+    }
+
+    /// Where this screen's player looks now, ahead of the tick that will admit it. A camera reads
+    /// it to turn in the picture the hand moves in.
+    ///
+    /// The mouse, stick or finger turns it, unless a test or a linked tool steers the action. A
+    /// replay, whose screen has no device, shows the look its last tick admitted.
+    pub(crate) fn live_look(&self, look: &LiveLook) -> Aim {
+        #[cfg(feature = "multiplayer")]
+        let player = self.my_player().ok();
+        #[cfg(not(feature = "multiplayer"))]
+        let player = Some(self.screen.player.unwrap_or(Player::FIRST));
+        let on_device = || look.on_device(&self.screen.input);
+        let Some(player) = player else {
+            return on_device();
+        };
+        #[cfg(feature = "dev")]
+        let linked = self.linked_look(player, look);
+        #[cfg(not(feature = "dev"))]
+        let linked: Option<Aim> = None;
+        linked
+            .or_else(|| self.sampler.steered(player, look))
+            .or_else(|| {
+                (!self.screen.input.physical || self.playback.is_some())
+                    .then(|| {
+                        self.authority
+                            .state
+                            .input
+                            .look(player, look.map, look.field)
+                    })
+                    .flatten()
+            })
+            .unwrap_or_else(on_device)
+            .within(look.limits)
     }
 
     /// Supply input for one current or joining player. Input for a departed player is ignored.
@@ -230,10 +273,11 @@ impl TestGame {
         }
     }
 
-    /// Supply the first player's direction, axis or heading.
+    /// Supply the first player's direction, axis, heading or aim.
     ///
     /// An axis takes a number. A stick takes a `Stick` such as `Stick::RIGHT`, a `Vec2` or an
-    /// `(x, y)` pair. A heading takes a `Heading` or an `Angle`.
+    /// `(x, y)` pair. A heading takes a `Heading` or an `Angle`. An aim takes an `Aim` or a
+    /// `(yaw, pitch)` pair of angles, and stops at its pitch limits.
     ///
     /// ```
     /// # use thrum::prelude::*;
@@ -255,6 +299,16 @@ impl TestGame {
     /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
     /// game.steer(Pilot::WALK, Stick::RIGHT);
     /// game.steer(Pilot::WALK, vec2(0, 1));
+    /// ```
+    ///
+    /// ```
+    /// # use thrum::prelude::*;
+    /// # #[derive(Actions)] struct Walk {
+    /// #     #[bind(Mouse::look())] look: Aim,
+    /// # }
+    /// # fn read(_: Inputs<'_, Walk>) {}
+    /// # let mut game = Game::new("Arena").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
+    /// game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(-20)));
     /// ```
     pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V) {
         if self.accepts_match_action() {
@@ -375,7 +429,7 @@ impl TestPlayer<'_> {
         });
     }
 
-    /// Supply a direction, axis or heading.
+    /// Supply a direction, axis, heading or aim.
     ///
     /// ```
     /// # use thrum::prelude::*;
@@ -465,6 +519,18 @@ impl Steering<Angle> for Heading {
 }
 
 impl Steering<Self> for Heading {
+    fn steering(value: Self) -> Self {
+        value
+    }
+}
+
+impl Steering<(Angle, Angle)> for Aim {
+    fn steering((yaw, pitch): (Angle, Angle)) -> Self {
+        Self::of(yaw, pitch)
+    }
+}
+
+impl Steering<Self> for Aim {
     fn steering(value: Self) -> Self {
         value
     }
