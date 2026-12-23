@@ -11,7 +11,7 @@ use std::{
 use thrum_core::{
     Handle,
     profile::StateEncode,
-    sim::{EntityWriter, RegisteredWorldError, WorldRead},
+    sim::{EntityWriter, LiveSlot, RegisteredWorldError, WorldRead},
 };
 
 use super::Body2d;
@@ -208,9 +208,11 @@ fn colliders_written<B: Rigid>(
         let body = component::<B>(&world, context.bindings, handle);
         let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
         check_edited(context.name, body, Some(collider), at)?;
-        if let Some(body) = body
-            && !body.matches_collider(collider, at)
-        {
+        let Some(body) = body.filter(|body| !body.matches_collider(collider, at)) else {
+            continue;
+        };
+        let at = stands(context, &world, handle, at);
+        if !body.matches_collider(collider, at) {
             let old = component::<B::Collider>(&world, context.bindings, handle);
             bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
         }
@@ -243,6 +245,26 @@ fn write_bodies<B: Rigid>(
     })
 }
 
+/// Where an entity whose own transform is `at` stands in the world. The step places and sizes a
+/// body there, so one that differs only by its parents is as the step left it.
+fn stands<T: Transform>(
+    context: &Context<'_, '_>,
+    world: &WorldRead<'_>,
+    handle: Handle,
+    at: T,
+) -> T {
+    let tree = &context.candidate.state.tree;
+    let entity = world.live_at_slot(handle.slot).map(LiveSlot::stable_id);
+    let parent = entity.and_then(|entity| tree.parent(Entity(entity.0)));
+    parent.map_or(at, |parent| {
+        let own = |entity: Entity| {
+            let handle = world.handle(entity.stable())?;
+            component::<T>(world, context.bindings, handle)
+        };
+        tree.world(parent, own).compose(at)
+    })
+}
+
 fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut dyn Any) -> Result {
     let world = context.world.as_ref().expect("rule world").read();
     let body = body.downcast_mut::<B>().expect("a body row");
@@ -254,6 +276,10 @@ fn body_written<B: Rigid>(context: &Context<'_, '_>, handle: Handle, body: &mut 
     };
     let old = component::<B>(&world, context.bindings, handle);
     let replaced = old.is_none_or(|old| body.needs_shaping(&old, collider, at));
+    if !replaced && body.matches_collider(collider, at) {
+        return Ok(());
+    }
+    let at = stands(context, &world, handle, at);
     if replaced || !body.matches_collider(collider, at) {
         let mut shaped = body.shaped_by(collider, at);
         if old.is_some() {

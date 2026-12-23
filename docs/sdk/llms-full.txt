@@ -3218,6 +3218,9 @@ What differs in 3D:
   each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
   origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
   come from where its parts are. `Collider3d` has no polygon.
+- **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
+  [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
+  machine is as large to the step as it looks.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
@@ -30549,7 +30552,7 @@ assert_eq!(GRAVITY, Num::from(-30));
 ## `thrum::physics3d::step`
 
 ```rust
-pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, level: Level3d<'_>, tick: Tick) -> Result
+pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, level: Level3d<'_>, family: Family<'_>, tick: Tick) -> Result
 ```
 
 The rigid-body step, named once in a scene's rules: `scene.rules((forces,

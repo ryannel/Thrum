@@ -385,6 +385,9 @@ What differs in 3D:
   each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
   origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
   come from where its parts are. `Collider3d` has no polygon.
+- **Parts.** A child's body is stepped in the world and its `Transform3d` stays relative to its parent, as
+  [in 2D](#bodies-and-parts). Its shape takes its parents' scale as well as its own, so a part of a grown
+  machine is as large to the step as it looks.
 - **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
   turns a top half a turn a second.
 - **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is

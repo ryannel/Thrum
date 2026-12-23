@@ -677,3 +677,154 @@ fn a_pile_is_read_through_the_dev_link() -> Result {
     );
     Ok(())
 }
+
+#[derive(Component)]
+struct Arm;
+
+fn swing(mut arms: Query<'_, &mut Transform3d, With<Arm>>) {
+    for at in &mut arms {
+        at.position.x += num(0.05);
+    }
+}
+
+fn ball_at(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> impl Spawn {
+    (
+        Transform3d::at(x, y, z),
+        Body3d::dynamic(),
+        Collider3d::sphere(0.5),
+    )
+}
+
+fn hang(game: &mut TestGame, child: Entity, parent: Entity, local: Transform3d) {
+    game.run(move |mut entities: Entities<'_>| {
+        entities.attach(child).to(parent).keep_local(local);
+    })
+    .expect("attached");
+}
+
+/// Where a body is in the world, through what it is attached to.
+fn stands(game: &mut TestGame, entity: Entity) -> Transform3d {
+    game.run(move |family: Family<'_>| family.world3d(entity))
+        .expect("a place")
+}
+
+fn close(a: Num, b: impl Into<Num>, within: f32) -> bool {
+    (a - b.into()).abs() < num(within)
+}
+
+/// A shield on an arm shoves the ball in its way, and one put on a far arm, or let go of it,
+/// sweeps nothing on its way there.
+#[test]
+fn an_attached_shield_is_stepped_where_the_arm_has_it() -> Result {
+    let mut game = started(|scene| {
+        scene.physics3d(Physics3d::gravity(Vec3::ZERO));
+        scene.rules((swing, physics3d::step));
+    });
+    let arm = game.spawn((Transform3d::at(20, 0, 0), Arm))?;
+    let left_alone = game.spawn(ball_at(10, 0, 0))?;
+    let pushed = game.spawn(ball_at(24, 0, 0))?;
+    let shield = game.spawn((
+        Transform3d::ORIGIN,
+        Body3d::kinematic(),
+        Collider3d::cuboid(1, 1, 1),
+    ))?;
+    game.step()?;
+    hang(&mut game, shield, arm, Transform3d::at(2, 0, 0));
+    game.step_ticks(60)?;
+    assert_eq!(at(&game, shield), Transform3d::at(2, 0, 0));
+    let reached = stands(&mut game, shield).position.x;
+    assert!(close(reached, 25.05, 0.01), "{reached:?}");
+    assert_eq!(at(&game, left_alone), Transform3d::at(10, 0, 0));
+    let ahead = at(&game, pushed).position;
+    assert!(ahead.x > num(25.9), "{ahead:?}");
+    // Its own transform is its place in the world again, which is 23 m from where it was.
+    game.run(move |mut entities: Entities<'_>| entities.detach(shield).keep_local())?;
+    game.step_ticks(10)?;
+    assert_eq!(at(&game, left_alone), Transform3d::at(10, 0, 0));
+    assert_eq!(at(&game, shield), Transform3d::at(2, 0, 0));
+    Ok(())
+}
+
+/// A rock hung on a turned and grown arm falls straight down in the world as a free one of its
+/// size does, and an upright body on a turned arm keeps the turn a rule gave it.
+#[test]
+fn a_body_on_a_turned_and_grown_arm_falls_straight_down() -> Result {
+    let mut game = started(|scene| scene.rules(physics3d::step));
+    let leaning = Transform3d::at(5, 10, 0).facing(vec3(1, 1, 0)).scaled(2);
+    let arm = game.spawn((leaning,))?;
+    let rock = game.spawn(ball_at(0, 0, 0))?;
+    hang(&mut game, rock, arm, Transform3d::at(0, 0, -1));
+    let walker = game.spawn((
+        Transform3d::ORIGIN,
+        Body3d::dynamic().upright(),
+        Collider3d::capsule(0.3, 1.8).standing(),
+    ))?;
+    let turned = Transform3d::at(3, 0, 0).turned_y(Angle::degrees(40));
+    hang(&mut game, walker, arm, turned);
+    let from = stands(&mut game, rock).position;
+    let free = game.spawn((
+        Transform3d::at(-5, from.y, 0),
+        Body3d::dynamic(),
+        Collider3d::sphere(1),
+    ))?;
+    game.step_ticks(60)?;
+    let (hung, fell) = (stands(&mut game, rock), at(&game, free));
+    assert!(close(hung.position.x, from.x, 0.001), "{hung:?}");
+    assert!(close(hung.position.z, from.z, 0.001), "{hung:?}");
+    assert!(
+        close(hung.position.y, fell.position.y, 0.001),
+        "{hung:?} {fell:?}"
+    );
+    assert!(fell.position.y < from.y - 4);
+    assert_eq!(hung.scale, Num::from(2));
+    let mass = |game: &TestGame, entity| body(game, entity).mass_now();
+    assert!(close(mass(&game, rock), mass(&game, free), 0.01));
+    // A rule that calls it leaves it the size and in the place that the arm gives it.
+    game.run(move |mut bodies: Query<'_, &mut Body3d>| {
+        for rock in [rock, free] {
+            let rock = bodies.get_mut(rock).expect("a rock");
+            rock.impulse(vec3(0, 40, 0));
+        }
+    })?;
+    assert!(close(mass(&game, rock), mass(&game, free), 0.01));
+    let rising = |entity| body(&game, entity).velocity().y;
+    assert!(close(rising(rock), rising(free), 0.001));
+    assert_eq!(at(&game, walker).rotation, turned.rotation);
+    Ok(())
+}
+
+/// A body on a body goes where the step puts it, not there and its parent's way as well, and
+/// both fall asleep and are then left alone.
+#[test]
+fn a_body_on_a_moving_body_is_carried_once_and_sleeps() -> Result {
+    let mut game = yard();
+    let below = game.spawn(crate_at(0, 3, 0))?;
+    let rider = game.spawn(crate_at(0, 0, 0))?;
+    hang(&mut game, rider, below, Transform3d::at(3, 0, 0));
+    let free = game.spawn(crate_at(6, 3, 0))?;
+    game.step_ticks(20)?;
+    let (rides, falls) = (stands(&mut game, rider), at(&game, free));
+    assert!(falls.position.y < num(2.9));
+    assert!(
+        close(rides.position.y, falls.position.y, 0.001),
+        "{rides:?} {falls:?}"
+    );
+    game.step_ticks(240)?;
+    assert!(body(&game, rider).asleep() && body(&game, below).asleep());
+    let rests = stands(&mut game, rider);
+    assert!(close(rests.position.y, 0.5, 0.02), "{rests:?}");
+    let rested = at(&game, rider);
+    game.step_ticks(30)?;
+    assert_eq!(at(&game, rider), rested);
+    // Picked up with what it is on, it goes with it and falls from there.
+    game.run(move |mut bodies: Query<'_, &mut Transform3d>| {
+        let below = bodies.get_mut(below).expect("the lower crate");
+        below.position.y += num(2.0);
+    })?;
+    game.step()?;
+    let lifted = stands(&mut game, rider);
+    assert!(close(lifted.position.y, 2.5, 0.05), "{lifted:?}");
+    game.step_ticks(120)?;
+    assert!(close(stands(&mut game, rider).position.y, 0.5, 0.02));
+    Ok(())
+}

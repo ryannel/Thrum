@@ -586,6 +586,11 @@ impl Family<'_> {
         self.1.own2d(self.0, entity)
     }
 
+    /// As [`own2d`](Self::own2d), in 3D.
+    pub(crate) fn own3d(&self, entity: Entity) -> Option<Transform3d> {
+        self.1.own3d(self.0, entity)
+    }
+
     /// Compose the 3D transform through its parents.
     /// ```
     /// use thrum::prelude::*;

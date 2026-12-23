@@ -27,11 +27,13 @@ use thrum_dynamics3d::{
 };
 
 use crate::{
-    Angle, Collider3d, ContactKind, Data, Emit, Entity, Level3d, Num, Query, Res, ResMut, Rot3,
-    Tick, Transform3d, Vec3,
-    data::{DataReader, DataWriter, InvalidData},
+    Angle, Collider3d, ContactKind, Data, Emit, Entity, Family, Level3d, Num, Query, Res, ResMut,
+    Rot3, Tick, Transform3d, Vec3,
+    data::{DataReader, DataWriter, InvalidData, Stored},
+    entity::family::Climb,
     physics::{Hooks, MOVED, Rigid, SETTINGS, STEP3D_NAME, refused},
     space3d::{Solid, from_point, point},
+    transform::Transform as _,
     vec3,
 };
 
@@ -57,7 +59,7 @@ const GROUND_FRICTION: N = N::literal(0.6);
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Body3d {
-    /// The place and turn are the ones the step last gave the entity's `Transform3d`, so the
+    /// The place and turn are the ones the entity had in the world after the last step, so the
     /// step sees a rule's write as a place that differs from it.
     state: BodyState,
     /// Which collider, at which scale, the mass comes from. Zero until the body has met one.
@@ -67,6 +69,8 @@ pub struct Body3d {
     given_mass: Option<Num>,
     /// An acceleration a rule asked for, used and cleared by the next step.
     acceleration: Vec3,
+    /// What the entity was attached to when the step last placed the body in the world.
+    on: Option<Entity>,
 }
 
 impl Body3d {
@@ -84,6 +88,7 @@ impl Body3d {
             density: Num::ONE,
             given_mass: None,
             acceleration: Vec3::ZERO,
+            on: None,
         }
     }
 
@@ -476,6 +481,7 @@ impl Rigid for Body3d {
         let mut body = self.with_shape(&collider, at.scale).unwrap_or(self);
         body.state.position = point(at.position);
         body.state.turn = turn_of(at.rotation);
+        body.on = None;
         body
     }
 
@@ -505,7 +511,7 @@ impl Data for Body3d {
     }
 
     const SCHEMA: &'static str =
-        "thrum::physics3d::Body3d(thrum-dynamics3d state, shape, density, mass, acceleration)";
+        "thrum::physics3d::Body3d(thrum-dynamics3d state, shape, density, mass, acceleration, on)";
     const MAX_ENCODED_BYTES: usize = 512;
 
     fn same_encoding(&self, other: &Self) -> bool {
@@ -524,6 +530,7 @@ impl Data for Body3d {
         self.density.write(writer);
         self.given_mass.write(writer);
         self.acceleration.write(writer);
+        self.on.write(writer);
     }
 
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
@@ -533,6 +540,7 @@ impl Data for Body3d {
             density: reader.field("density")?,
             given_mass: reader.field("given_mass")?,
             acceleration: reader.field("acceleration")?,
+            on: reader.field("on")?,
         })
     }
 
@@ -860,6 +868,20 @@ struct Scratch {
     pieces: Vec<u64>,
     carried: Vec<Carried>,
     moved: Vec<usize>,
+    /// The bodies whose entities are attached to others, in entity order.
+    attached: Vec<Attached>,
+    places: Climb<Transform3d>,
+}
+
+/// A body whose entity is attached to another. The step moves it in the world, as it does every
+/// body, and its transform is relative to its parent.
+#[derive(Clone, Copy)]
+struct Attached {
+    rank: usize,
+    entity: Entity,
+    parent: Entity,
+    /// Where its parent stood when the step began.
+    onto: Transform3d,
 }
 
 /// A kinematic body a rule moved by writing its transform: the step carries it across
@@ -904,13 +926,15 @@ pub fn step(
     mut contacts: ResMut<'_, PhysicsContacts3d>,
     mut events: Emit<'_, Contact3d>,
     level: Level3d<'_>,
+    family: Family<'_>,
     tick: Tick,
 ) -> crate::Result {
     SCRATCH.with(|scratch| {
         let scratch = &mut *scratch.borrow_mut();
+        scratch.hang(&bodies, &family);
         scratch.gather(&bodies, tick.dt().0)?;
         scratch.run(&physics, &mut contacts, &level, tick)?;
-        scratch.write(&mut bodies);
+        scratch.write(&mut bodies, &family);
         for event in &scratch.events {
             events.send(report(event));
         }
@@ -923,12 +947,39 @@ type Rows<'t, 'a, 'b, 'c> =
     Query<'t, (Entity, &'a mut Body3d, &'b mut Transform3d, &'c Collider3d)>;
 
 impl Scratch {
+    /// Find the bodies that are attached to something, and where that stands.
+    fn hang(&mut self, bodies: &Rows<'_, '_, '_, '_>, family: &Family<'_>) {
+        self.attached.clear();
+        let tree = family.tree();
+        if !tree.attached() {
+            return;
+        }
+        self.places.clear();
+        for (rank, (entity, ..)) in bodies.iter().enumerate() {
+            if let Some(parent) = tree.parent(entity) {
+                let own = |entity| family.own3d(entity);
+                let onto = self.places.world(tree, parent, own);
+                self.attached.push(Attached {
+                    rank,
+                    entity,
+                    parent,
+                    onto,
+                });
+            }
+        }
+    }
+
     /// Join each body to its shape, with what the rules since the last step did to it.
     fn gather(&mut self, bodies: &Rows<'_, '_, '_, '_>, dt: N) -> crate::Result {
         self.carried.clear();
         let mut count = 0;
+        let mut attached = self.attached.iter().peekable();
         for (rank, (entity, body, at, collider)) in bodies.iter().enumerate() {
             count = rank + 1;
+            let hung = attached.next_if(|attached| attached.rank == rank);
+            let at = hung.map_or(*at, |hung| hung.onto.compose(*at));
+            // One attached or let go since its last step is put in its place, not moved there.
+            let taken = body.on != hung.map(|hung| hung.parent);
             let known = self.shapes.get(rank).filter(|(shape, scale, _)| {
                 scale.same_encoding(&at.scale) && shape.same_encoding(collider)
             });
@@ -944,7 +995,7 @@ impl Scratch {
             }
             let (position, turn) = (point(at.position), turn_of(at.rotation));
             if position != state.position || turn != state.turn {
-                if state.kind() == BodyKind::Kinematic {
+                if state.kind() == BodyKind::Kinematic && !taken {
                     self.carried.push(Carried {
                         rank,
                         position,
@@ -1043,32 +1094,95 @@ impl Scratch {
     }
 
     /// Give back what the step changed. A body that sleeps is not written.
-    fn write(&mut self, bodies: &mut Rows<'_, '_, '_, '_>) {
+    fn write(&mut self, bodies: &mut Rows<'_, '_, '_, '_>, family: &Family<'_>) {
         self.moved.clear();
+        let mut attached = self.attached.iter().peekable();
         for (rank, (_, body, _, _)) in bodies.iter().enumerate() {
+            let hung = attached.next_if(|attached| attached.rank == rank);
             let changed = body.state != self.entries[rank].body.state()
                 || body.shape != self.shapes[rank].2
-                || body.acceleration != Vec3::ZERO;
+                || body.acceleration != Vec3::ZERO
+                || body.on != hung.map(|hung| hung.parent);
             if changed {
                 self.moved.push(rank);
             }
         }
         for &rank in &self.moved {
             let entry = &self.entries[rank];
-            let (_, body, at, _) = bodies
-                .get_mut(Entity(entry.id.0))
-                .expect("a body the step was given");
+            let entity = Entity(entry.id.0);
+            let hung = self
+                .attached
+                .binary_search_by_key(&entity, |attached| attached.entity);
+            let (_, body, at, _) = bodies.get_mut(entity).expect("a body the step was given");
             let state = entry.body.state();
-            // An upright body and one a rule moved keep the very values the rule wrote.
-            if point(at.position) != state.position {
-                at.position = from_point(state.position);
-            }
-            if turn_of(at.rotation) != state.turn {
-                at.rotation = rotation_of(state.turn);
+            if hung.is_err() {
+                // An upright body and one a rule moved keep the very values the rule wrote.
+                if point(at.position) != state.position {
+                    at.position = from_point(state.position);
+                }
+                if turn_of(at.rotation) != state.turn {
+                    at.rotation = rotation_of(state.turn);
+                }
             }
             body.state = state;
             body.shape = self.shapes[rank].2;
             body.acceleration = Vec3::ZERO;
+            body.on = hung.ok().map(|hung| self.attached[hung].parent);
+        }
+        self.place_attached(bodies, family);
+    }
+
+    /// Write each attached body's place to its transform, which is relative to its parent as the
+    /// step left that. A body attached to another body so stands where the solver put it, and the
+    /// other's own motion in the step does not carry it a second time.
+    fn place_attached(&mut self, bodies: &mut Rows<'_, '_, '_, '_>, family: &Family<'_>) {
+        let (attached, moved) = (&self.attached, &self.moved);
+        self.places.clear();
+        let mut place = |entity: Entity, onto: Option<Transform3d>| {
+            let hung = attached.binary_search_by_key(&entity, |attached| attached.entity);
+            let hung = hung.ok().map(|hung| &attached[hung]);
+            let hung = hung.filter(|hung| moved.binary_search(&hung.rank).is_ok());
+            let (Some(onto), Some(hung)) = (onto, hung) else {
+                let own = bodies.get(entity).map(|(_, _, at, _)| *at);
+                let own = own.or_else(|| family.own3d(entity));
+                let own = own.unwrap_or(Transform3d::ORIGIN);
+                return onto.map_or(own, |onto| onto.compose(own));
+            };
+            let (_, body, at, _) = bodies.get_mut(entity).expect("a body the step was given");
+            let stood = hung.onto.compose(*at);
+            let world = onto.compose(*at);
+            // One at rest, or that a rule placed, keeps its transform and goes with its parent.
+            if point(stood.position) == body.state.position
+                && turn_of(stood.rotation) == body.state.turn
+            {
+                return world;
+            }
+            let local = onto.local(Transform3d {
+                position: from_point(body.state.position),
+                rotation: rotation_of(body.state.turn),
+                ..world
+            });
+            // Under a parent scaled to nothing a body has no place to write.
+            if Stored(local).is_finite() {
+                at.position = local.position;
+                if !body.state.is_upright() {
+                    at.rotation = local.rotation;
+                }
+            }
+            // The body is where its transform says, so that the next step sees no rule's write.
+            let world = onto.compose(*at);
+            body.state.position = point(world.position);
+            body.state.turn = turn_of(world.rotation);
+            world
+        };
+        for &rank in moved {
+            let entity = Entity(self.entries[rank].id.0);
+            if attached
+                .binary_search_by_key(&entity, |attached| attached.entity)
+                .is_ok()
+            {
+                self.places.answer(family.tree(), entity, &mut place);
+            }
         }
     }
 }
