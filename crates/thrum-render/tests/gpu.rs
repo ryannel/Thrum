@@ -294,7 +294,7 @@ fn prepared_scene_pixels_timestamps_and_disabled_path() {
         assert!(scope.pop().await.is_none());
         assert!(timings.try_collect(42).is_err());
         assert!(pixels.try_collect(42).is_err());
-        // Nonzero instance/material rows exercise both 192/80-byte GPU strides.
+        // Nonzero instance/material rows exercise both GPU strides.
         let indexed =
             PreparedSynthetic::prepare(&device, &queue, 41, &SyntheticScene::grid(2).unwrap())
                 .await

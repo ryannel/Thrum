@@ -1,4 +1,4 @@
-//! Sun shadow heights for terrain-shadowed aerial perspective. One compute pass
+//! Sun shadow heights for terrain-shadowed aerial perspective. One render pass
 //! reduces the top-down caster height map toward the Sun's azimuth into the
 //! height below which air is hidden from the Sun, sampled by the shadowed aerial
 //! perspective. Prepared with the shadow recipe when atmosphere lighting is on.
@@ -15,7 +15,7 @@ use crate::pass_key::PassKey;
 use crate::shaders::wgsl;
 use crate::timing::GpuTimings;
 
-/// Timed name of the Sun air shadow heights compute pass.
+/// Timed name of the Sun air shadow heights pass.
 pub(crate) const AIR_SHADOW_PASS: &str = PassKey::AirShadow.constant_name();
 /// Output columns per side: two caster height texels each, the same footprint.
 pub(super) use crate::shader_constants::AIR_SHADOW_SIZE as SIZE;

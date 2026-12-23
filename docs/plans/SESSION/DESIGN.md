@@ -676,8 +676,7 @@ replays the later inputs. GAME-SDK consumes the resulting endpoints and correcti
 
 C13 also governs authority, epochs, results and bounded peers. In particular a result is reported committed only
 after the host's step has committed, because no set is sent before it. A5's input batch is used byte for byte, so
-`SIM-2D`'s wire-route proofs stay valid. A5's state deltas, their acknowledgements and the three `StateGroup`
-modes are not used by a deterministic match and stay in `thrum-network` as they are. New message kinds join the
+`SIM-2D`'s wire-route proofs stay valid. New message kinds join the
 envelope.
 
 **For games using a session.**
