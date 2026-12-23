@@ -52,6 +52,13 @@ Before any work package, read [Proof and builder handoff](DESIGN.md#proof-and-bu
 
 Built by the owner's visual battery Codex session, not by orchestrate's builders; held by the lead for that session. Foundation link between `CLOUDS`'s `FrontFrame` (and authored rain), 2.5D slanted shelter, spatial ground tiles and unified streaks, splashes and water rings. Near the camera (including first and last drops at a wind-moving shelter edge), drive trackable falling streaks, `after_opaque` surface splashes and near-field `cascades` water rings from one stateless impact-anchored drop schedule `(p_hit, t_hit)`, handing over smoothly to rate-matched streaks and periodic `RainBands` farther away and in dense rain. Pack into `wetness_field` with zero added sampled textures, fit connected `CLOUDS` + `PUDDLES` forward, water-surface, standing-film and `after_opaque` bindings inside Chrome WebGPU's `16`-texture and `12`-uniform / `8`-storage ceiling (ruling 10), extend `wetness_gpu`, `rain_bands_gpu` and `rain_capabilities_gpu` without adding a `device` test function, and leave `PARTICLES` WP1, `WATERS`, `RIVERS` and running modules untouched.
 
+WP10.5 judges [the accepted take](../../../.orchestrate/evidence/PUDDLES/WP10/README.md#wp105-under-load)
+at `e6d6d2f7b`. Run the item’s read-only check from the engine root. It rebuilds the paired summaries
+from the saved frames and checks the answers beside that take. A later landing or a newer take leaves
+this proof unchanged. The live `water_cost.py check` command can replace the published measurement.
+If the published copies drift, restore the `measurement` object and matching dispositions from the
+[accepted take and its sidecar](../../../.orchestrate/evidence/PUDDLES/WP10/reproduce.md#wp105-cost-record).
+
 ## WP11 On a moving boat, wind-driven rain wets the deck, leaves a lee behind the cabin that shifts through a turn, and splashes and rings the lake, on the Mac and in Chrome
 
 Built by the owner's visual battery Codex session, not by orchestrate's builders; held by the lead for that session. Depends on `WP10` and proceeds independently of `WP12` to `WP14`: shade moving launches from their `MovingReceiver` slice (`v_rel = v_drop - v_body`), carry `WP10`'s coupled near-field drop events onto the craft's local lattice (plank-locked splashes, cabin roofs/bulkheads and turning cabin lee) and test the moving hull pose on near-field lake drops alongside the projected slanted hull shadow on periodic lake `RainBands`, extend `floating_gpu` with zero added `device` test functions, and leave open `WATERS` and `RIVERS` items untouched.

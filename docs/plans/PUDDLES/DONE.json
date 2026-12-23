@@ -1027,14 +1027,8 @@
         },
         {
           "id": "WP10.5",
-          "statement": "Paired CPU and Metal cost records at 2560x1440 under load cover the wind-driven front walk with rain impacts quality at `Off`, `Medium` and `Ultra`, alongside sampled-texture counts against the capability record. Each tripped wire has its investigation beside it, and no timing figure decides this item. Record: paired timings and binding counts under load.",
-          "check": "rg -q 'rain-slanted-shelter' scripts/water_cost.py && python3 scripts/water_cost.py check --scene rain-slanted-shelter",
-          "reads": [
-            "crates/thrum-water/",
-            "examples/water/",
-            "scripts/water_cost.py"
-          ],
-          "lock": "gpu",
+          "statement": "The wind-driven front walk at `e6d6d2f7b` has paired CPU and Metal samples under load at 2560x1440 for Off, Medium and Ultra rain impacts at the eave, peak, paving and lake, on tick and repeat frames. Forward and water-surface sampled texture counts fit both the recorded device limit and Portable's 16. Each tripwire from those samples has a finding and follow-up for that take. No timing figure decides the item. Record: verify the published measurement and investigations against accepted take `d16bbceb79464f9c8143843b9e7288c6` at its measured revision.",
+          "check": "PYTHONPATH=scripts python3 .orchestrate/evidence/PUDDLES/WP10/verify_cost.py",
           "target": "mac-metal",
           "builder_result": "pass",
           "evidence": ".orchestrate/evidence/PUDDLES/WP10/README.md",
