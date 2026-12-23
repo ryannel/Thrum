@@ -33,14 +33,14 @@ fn kinds() -> [Kind; 2] {
             appearance: Appearance {
                 radius: [0.044, 0.18],
                 radius_spread: 0.22,
-                opacity: [0.019, 0.0],
+                opacity: [0.0065, 0.0],
                 softness: 1.0,
                 stretch: 0.012,
-                forward: 0.78,
+                forward: 0.68,
             },
         },
         Kind {
-            capacity: 32768,
+            capacity: 45056,
             drag: Spread {
                 centre: 0.32,
                 radius: 0.17,
@@ -49,9 +49,9 @@ fn kinds() -> [Kind; 2] {
             wind: Spread::fixed(1.0),
             lifetime: Spread::fixed(1.85),
             appearance: Appearance {
-                radius: [0.0058, 0.0041],
+                radius: [0.0035, 0.0028],
                 radius_spread: 0.57,
-                opacity: [0.97, 0.78],
+                opacity: [0.77, 0.55],
                 softness: 0.58,
                 stretch: 0.005,
                 forward: 0.32,
@@ -88,7 +88,7 @@ impl Source for Fountain {
         let main = Birth {
             kind: DROPS,
             cause: 1,
-            count: 116,
+            count: 208,
             position: Vec3::new(0., NOZZLE + speed / 120., 0.),
             position_spread: Vec3::new(0.026, speed / 120., 0.026),
             velocity: Vec3::Y * speed,
@@ -108,7 +108,7 @@ impl Source for Fountain {
             let launch = dir * (0.87 + pressure * 0.36) + Vec3::Y * (speed * 0.63);
             out.post(Birth {
                 cause,
-                count: 32,
+                count: 44,
                 position: dir * 0.21 + Vec3::Y * (NOZZLE - 0.16) + launch / 120.,
                 position_spread: Vec3::new(0.016, launch.y / 120., 0.016),
                 velocity: launch,
