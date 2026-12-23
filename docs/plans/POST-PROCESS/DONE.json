@@ -4,7 +4,7 @@
     {
       "id": "WP1",
       "name": "Bright things glow: the Sun's glitter, a lamp at dusk and a hot highlight spread a soft bloom, on the Mac and in Chrome",
-      "status": "in_progress",
+      "status": "ready_for_review",
       "depends_on": [
         "LIGHTING:WP1"
       ],
