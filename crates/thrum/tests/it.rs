@@ -18,6 +18,8 @@ mod frame_state;
 mod held_answers;
 mod input;
 mod lights;
+#[cfg(feature = "multiplayer")]
+mod match3d;
 mod menu_requests;
 mod mistakes;
 mod mistakes_input;

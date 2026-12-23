@@ -153,6 +153,11 @@ fn a_level_edit_is_state_that_rewinds_records_and_replays() -> Result {
     let path = place.join("gate.run");
     run.write(&path)?;
     assert_eq!(gated().play_recording(&path)?.digest(), seen[4].2);
+    #[cfg(all(feature = "dev", feature = "ui"))]
+    {
+        let report = gated().trace_input(run, 2, None, [640, 480])?;
+        assert!(report.contains("\"kind\":\"level3d\""), "{report}");
+    }
     Ok(())
 }
 

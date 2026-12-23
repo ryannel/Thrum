@@ -7,6 +7,7 @@ bodies-2d::it	retained::the_bodies_match_the_retained_corrected_timeline	cpu	wor
 bodies-2d::it	retained::the_piles_match_the_retained_corrected_timeline	cpu	workspace	examples/bodies-2d/tests/retained.rs
 bodies-sdk::it	retained::retained_shatters_all_starting_rock_sizes	cpu	workspace	examples/bodies-sdk/tests/retained.rs
 bodies-sdk::it	retained::retained_slice_and_witnesses	cpu	workspace	examples/bodies-sdk/tests/retained.rs
+course-3d::it	retained_slice_is_reproduced_after_rewinds	cpu	workspace	examples/course-3d/tests/it.rs
 crowd-2d::it	swept_hit::crossing_whole_enemy_hits_while_endpoint_misses	cpu	workspace	examples/crowd-2d/tests/swept_hit.rs
 crowd-2d::retained_slice	the_crowd_matches_the_retained_corrected_timeline	cpu	workspace	examples/crowd-2d/tests/retained_slice.rs
 crowd-sdk::it	retained::trace_slice_and_witnesses	cpu	workspace	examples/crowd-sdk/tests/retained.rs
@@ -2803,6 +2804,7 @@ thrum-sim3d::it	move_surfaces::slide_crease_corner_and_velocity_use_the_supplied
 thrum-sim3d::it	move_surfaces::slope_limit_controls_uphill_travel_and_fall_only_ticks_hold_the_floor	cpu	workspace	crates/thrum-sim3d/tests/move_surfaces.rs
 thrum-sim3d::it	move_walk::slide_stops_velocity_at_contacts_and_never_lifts	cpu	workspace	crates/thrum-sim3d/tests/move_walk.rs
 thrum-sim3d::it	move_walk::walkers_climb_and_descend_stairs_without_a_hop	cpu	workspace	crates/thrum-sim3d/tests/move_walk.rs
+thrum-sim3d::it	move_walk::a_walker_on_a_hill_sets_off_up_and_down_it	cpu	workspace	crates/thrum-sim3d/tests/move_walk.rs
 thrum-sim3d::it	narrow::the_tree_narrows_all_six_queries_at_four_places	cpu	workspace	crates/thrum-sim3d/tests/narrow.rs
 thrum-sim3d::it	oracle::coincident	cpu	workspace	crates/thrum-sim3d/tests/oracle.rs
 thrum-sim3d::it	oracle::empty_one_and_two_coincident	cpu	workspace	crates/thrum-sim3d/tests/oracle.rs
@@ -4622,6 +4624,11 @@ thrum-engine::it	particle_effects::stream_rate_path_spacing_and_stop_behaviour	c
 thrum-engine::it	particle_effects::unused_particles_allocate_no_storage_and_world_digest_is_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
 thrum-engine	game::play::hosted::shapes::tests::empty_shapes_leave_frame_rows_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
 thrum-engine	game::play::hosted::shapes::tests::shape_sprite_scene_configures_centred_box_and_disc_frames	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
+thrum-engine	space3d::collider::tests::a_collider_writes_only_its_parts_and_reads_them_back	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space3d/collider.rs
+thrum-engine	space3d::collider::tests::placing_calls_act_in_the_order_written	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/space3d/collider.rs
+thrum-engine	level3d::shapes::tests::a_placed_model_is_solid_where_it_is_drawn	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/level3d/shapes.rs
+thrum-engine	level3d::shapes::tests::round_solids_take_more_sides_as_they_grow_and_faults_name_the_argument	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/level3d/shapes.rs
+thrum-engine	level3d::image::tests::a_level_image_carries_every_piece_and_builds_the_same_level	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/level3d/image.rs
 thrum-engine::it	draw_shapes::capacity_100_drops_101st_shape_whole_and_counts_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::dashed_line_counts_only_dashes_in_view	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::lasting_shape_runs_on_screen_clock_and_expires	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
@@ -4641,6 +4648,22 @@ thrum-engine::it	pause_holds::pause_holds_until_the_guest_chooses_two_seconds_la
 thrum-engine::it	pause_holds::pause_holds_until_the_host_chooses_two_seconds_later	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::pause_holds_until_the_third_of_three_chooses	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
 thrum-engine::it	pause_holds::pause_holds_while_both_choose_at_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/pause_holds.rs
+thrum-engine::it	space3d::overlaps_use_real_shapes_layers_and_spawn_order	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space3d.rs
+thrum-engine::it	space3d::a_shot_meets_what_crosses_its_path_when_it_crosses	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space3d.rs
+thrum-engine::it	space3d::rays_and_swept_balls_meet_the_level_then_the_nearest_collider	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space3d.rs
+thrum-engine::it	space3d::a_child_is_found_where_its_parent_carries_it_and_unchanged_layers_keep_their_index	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space3d.rs
+thrum-engine::it	space3d::a_collider_no_query_can_use_refuses_the_tick_by_name	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/space3d.rs
+thrum-engine::it	move3d::a_walk_rests_on_the_ground_climbs_a_stair_and_stays_down_on_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	move3d::a_gentle_slope_holds_and_a_steep_one_is_a_wall	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	move3d::a_wall_stops_the_way_in_and_leaves_the_way_along	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	move3d::a_jump_leaves_the_ground_and_a_ceiling_ends_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	move3d::a_moving_deck_carries_whoever_stands_on_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	move3d::a_move_that_cannot_be_made_names_what_is_wrong	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/move3d.rs
+thrum-engine::it	level3d::a_level_answers_for_terrain_models_boxes_and_marks	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level3d.rs
+thrum-engine::it	level3d::a_level_edit_is_state_that_rewinds_records_and_replays	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level3d.rs
+thrum-engine::it	level3d::a_recording_begun_with_the_wall_up_carries_the_level	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level3d.rs
+thrum-engine::it	level3d::an_edit_that_cannot_be_kept_is_refused_whole	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/level3d.rs
+thrum-engine::it	match3d::a_predicted_walk_over_a_hill_agrees_and_a_late_joiner_meets_the_raised_wall	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/tests/match3d.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_take_the_changed_package_alone_and_its_feature_cases	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_leave_a_dependant_to_main	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
 xtask::bin/xtask	touched_builds::tests::touched_package_builds_follow_a_declared_edge_to_its_reader	cpu	workspace	tools/xtask/src/touched_builds/tests.rs
