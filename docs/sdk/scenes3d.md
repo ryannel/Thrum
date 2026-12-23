@@ -130,9 +130,11 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 
 `look.walk(push)` is the level way that a push of the stick means to a player who looks that way.
 
-An orbiting camera never goes under the ground or into what the [level](levels3d.md) shows. While something
-is behind it, it stands closer, and it goes gently back once the way is clear. Entities do not stop it, and
-neither does a box from `level.add_box`, which nobody sees.
+An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
+and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
+`level.add_box`, which is only solid.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
 `distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that

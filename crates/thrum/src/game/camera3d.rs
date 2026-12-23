@@ -4,7 +4,7 @@
 //! functions, so that they read this picture's view, and again after them when one changed the
 //! rig. Nothing here touches the world.
 use crate::{
-    Camera3d, Pose3d, Transform3d,
+    Camera3d, Collider3d, Pose3d, Transform3d,
     data::Stored,
     frame::{
         ScreenState,
@@ -64,9 +64,15 @@ impl Picture<'_> {
         let pose = screen.prediction.pose3d(entity).unwrap_or_else(pose);
         #[cfg(not(feature = "multiplayer"))]
         let pose = pose();
+        let middle = self
+            .page
+            .component::<Stored<Collider3d>>(handle)
+            .and_then(|body| body.0.parts().first())
+            .map(|part| (part.centre(at) - at.position).f32());
         let replaced = mine && screen.submitted_camera_character != Some(entity);
         Some(Followed {
             pose,
+            middle,
             snap: replaced || screen.pending_camera_cuts.contains(&entity),
         })
     }

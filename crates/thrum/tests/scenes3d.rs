@@ -431,43 +431,137 @@ fn an_orbiting_camera_goes_gently_back_when_its_way_is_clear() -> Result {
     Ok(())
 }
 
+/// Where the camera and the middle of a character's body are, one picture later.
+fn seen(game: &mut TestGame) -> Result<(Vec3, Vec3)> {
+    game.step()?;
+    game.screen().advance(seconds(1.0 / 60.0))?;
+    let [x, y, z] = game.screen().camera3d().eye();
+    let hero = game.character(Player::FIRST)?;
+    let middle = game.get::<Transform3d>(hero)?.position + Vec3::UP * num(0.6);
+    Ok((vec3(x, y, z), middle))
+}
+
+/// A character 1.2 m high under a roof, seen from this far above its feet.
+fn under_a_roof(roof: f32, height: f32) -> Result<TestGame> {
+    let camera = Camera3d::orbiting_my_character()
+        .look(Walk::LOOK)
+        .height(height);
+    let hero = || {
+        (
+            Transform3d::ORIGIN,
+            Collider3d::capsule(0.3, 1.2).standing(),
+        )
+    };
+    let mut game = Game::new("Tunnel")
+        .scene(move |scene: &mut Scene| {
+            scene.camera(camera);
+            scene.ground(Ground::flat().on(WALL));
+            scene.on_enter(move |mut level: LevelMut3d<'_>| {
+                let slab = Model::cuboid(9, 3, 9);
+                level.add(slab, vec3(0, num(roof) + num(1.5), 0), WALL);
+            });
+            scene.players().spawn(hero).control(|_: &Walk| {});
+        })
+        .test()?;
+    game.step()?;
+    Ok(game)
+}
+
 #[test]
-fn a_part_is_shown_where_its_parent_is_shown() -> Result {
+fn an_orbiting_camera_under_a_low_roof_stays_out_of_it_and_out_of_the_character() -> Result {
+    for (roof, height) in [(1.3, 1.6), (1.3, 1.15), (1.3, 0.0), (2.3, 2.2), (9.0, 0.0)] {
+        let mut game = under_a_roof(roof, height)?;
+        for turn in 0..24 {
+            game.steer(Walk::LOOK, Angle::degrees(turn * 15));
+            let (eye, middle) = seen(&mut game)?;
+            assert!(
+                eye.y > num(0.19) && eye.y < num(roof - 0.19),
+                "in the roof at {roof} or the ground, from {height}: {eye:?}"
+            );
+            let away = eye.distance(middle).f32();
+            assert!(away > 1.0, "{away} m from it, under {roof} from {height}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn an_orbiting_camera_keeps_the_character_in_view_through_a_jump_under_a_roof() -> Result {
+    let mut game = under_a_roof(2.3, 1.6)?;
+    let hero = game.character(Player::FIRST)?;
+    let (mut last, _) = seen(&mut game)?;
+    for tick in 0..90 {
+        // Up to the roof and down again in half a second.
+        let up = (tick as f32 / 30.0 * std::f32::consts::PI).sin().max(0.0);
+        game.set(hero, Transform3d::at(0, up, 0))?;
+        let (eye, middle) = seen(&mut game)?;
+        let away = eye.distance(middle).f32();
+        assert!(
+            eye.y < num(2.11) && away > 1.0,
+            "tick {tick}: {away} m, {eye:?}"
+        );
+        let moved = eye.distance(last).f32();
+        assert!(moved < 0.3, "tick {tick}: the camera jumped {moved} m");
+        last = eye;
+    }
+    let (eye, middle) = seen(&mut game)?;
+    assert!(eye.distance(middle) > 2, "and it goes back: {eye:?}");
+    Ok(())
+}
+
+#[test]
+fn a_part_moves_and_grows_with_its_parent_on_the_screen() -> Result {
+    /// How far the picture stretches it.
     #[derive(Component)]
-    struct Figure;
+    struct Figure(Vec3);
 
     #[expect(
         clippy::needless_pass_by_value,
         reason = "a frame function takes its parameters by value"
     )]
-    fn bow(figures: Query<'_, Entity, With<Figure>>, mut shown: Shown<'_, Model>) {
-        for figure in &figures {
+    fn bow(figures: Query<'_, (Entity, &Figure)>, mut shown: Shown<'_, Model>) {
+        for (figure, Figure(scale)) in &figures {
+            let [x, y, z] = scale.f32();
             shown.of(figure).offset([0.0, 1.0, 0.0]);
-            shown.of(figure).scale_xyz(1.0, 0.5, 1.0);
+            shown.of(figure).scale_xyz(x, y, z);
         }
     }
 
-    let mut game = Game::new("Figure")
-        .component::<Figure>()
-        .scene(|scene: &mut Scene| {
-            scene.camera(Camera3d::default());
-            scene.each_frame(bow);
-        })
-        .test()?;
-    let body = Model::capsule(0.3, 1.8).standing();
-    // It faces -x, so what is ahead of it is there too.
-    let facing = Transform3d::at(4, 0, 2).turned_y(Angle::degrees(90));
-    let figure = game.spawn((facing, body, Figure))?;
-    let hat = game.run(move |mut entities: Entities<'_>| {
-        let hat = entities.spawn((Transform3d::ORIGIN, Model::cone(0.4, 0.5)));
-        let place = Transform3d::at(0, 2, -1);
-        entities.attach(hat).to(figure).keep_local(place);
-        hat
-    })?;
-    game.step()?;
-    game.screen().advance(seconds(0.02))?;
-    let screen = game.screen();
-    let hat = screen.model_pose(hat).expect("a hat");
-    assert!(close(hat.position, [3.0, 2.0, 2.0]), "{hat:?}");
+    let hat_of = |scale: Vec3, leaning: Transform3d| -> Result<([f32; 3], [f32; 3])> {
+        let mut game = Game::new("Figure")
+            .component::<Figure>()
+            .scene(|scene: &mut Scene| {
+                scene.camera(Camera3d::default());
+                scene.each_frame(bow);
+            })
+            .test()?;
+        let body = Model::capsule(0.3, 1.8).standing();
+        // It faces -x, so what is ahead of it is there too.
+        let facing = Transform3d::at(4, 0, 2).turned_y(Angle::degrees(90));
+        let figure = game.spawn((facing, body, Figure(scale)))?;
+        let hat = game.run(move |mut entities: Entities<'_>| {
+            let hat = entities.spawn((Transform3d::ORIGIN, Model::cone(0.4, 0.5)));
+            entities.attach(hat).to(figure).keep_local(leaning);
+            hat
+        })?;
+        game.step()?;
+        game.screen().advance(seconds(0.02))?;
+        let screen = game.screen();
+        let pose = screen.model_pose(hat).expect("a hat");
+        Ok((pose.position, screen.model_look(hat).expect("a hat").scale))
+    };
+
+    let ahead = Transform3d::at(0, 2, -1);
+    let (at, size) = hat_of(vec3(2, 2, 2), ahead)?;
+    assert!(close(at, [2.0, 5.0, 2.0]), "{at:?}");
+    assert!(close(size, [2.0; 3]), "{size:?}");
+
+    // Squashed, a part gets shorter as its parent does, on whichever of its sides is upright.
+    let (at, size) = hat_of(vec3(1, 0.5, 1), ahead)?;
+    assert!(close(at, [3.0, 2.0, 2.0]), "{at:?}");
+    assert!(close(size, [1.0, 0.5, 1.0]), "{size:?}");
+    let lying = ahead.facing(Vec3::UP);
+    let (_, size) = hat_of(vec3(1, 0.5, 1), lying)?;
+    assert!(close(size, [1.0, 1.0, 0.5]), "{size:?}");
     Ok(())
 }

@@ -881,10 +881,8 @@ impl<'t> Level3d<'t> {
         })
     }
 
-    /// Give each piece on these layers that a shape is near or whose inside holds its centre.
-    /// A piece can be given more than once.
-    /// How much of the way between two points a ball can go before it meets something the level
-    /// shows, from none to one. A box that is solid and not drawn stops nothing here.
+    /// How much of the way between two points a ball can go before it meets something that is both
+    /// solid and drawn, from none to one.
     pub(crate) fn clear_way(&self, from: Vec3, to: Vec3, radius: Num) -> Num {
         let shows = |piece: usize| {
             let source = &self.built.sources[piece];
@@ -905,6 +903,8 @@ impl<'t> Level3d<'t> {
         way
     }
 
+    /// Give each piece on these layers that a shape is near or whose inside holds its centre.
+    /// A piece can be given more than once.
     fn near(&self, shape: Shape, centre: Vec3, mask: u64, gap: Num, mut found: impl FnMut(usize)) {
         let index = &self.built.index;
         if let Err(error) = index.each_near(shape, gap.0, mask, |id| found(id.piece)) {

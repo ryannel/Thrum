@@ -1,6 +1,7 @@
 //! What one picture shows of each entity's model, for the host's rows and for a test's readings.
 use crate::{
-    Entity, Model, Pose3d, TestGame, Transform3d, data::Stored, frame::model::ModelDressings,
+    Entity, Model, Pose3d, Rot3, TestGame, Transform3d, data::Stored, frame::model::ModelDressings,
+    vec3,
 };
 use thrum_core::{Handle, sim::PublicationPage};
 
@@ -19,6 +20,22 @@ struct Stood {
     pose: Pose3d,
     scale: [f32; 3],
     hidden: bool,
+}
+
+impl Stood {
+    /// How much larger a part that is turned so within this entity is, on each of its own axes. A
+    /// part under an uneven scale stretches as far as its parent does that way, and is never skewed.
+    fn stretch(&self, turn: Rot3) -> [f32; 3] {
+        let [x, y, z] = self.scale;
+        if (x, x) == (y, z) {
+            return self.scale;
+        }
+        [vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1)].map(|axis| {
+            let along = turn.rotate(axis).f32();
+            let scaled = std::array::from_fn(|axis| along[axis] * self.scale[axis]);
+            glam::Vec3::from_array(scaled).length()
+        })
+    }
 }
 
 impl TestGame {
@@ -66,18 +83,21 @@ impl TestGame {
         if let Some(predicted) = self.screen.prediction.pose3d(entity) {
             pose = predicted;
         }
-        let mut hidden = false;
+        let dressing = dressings.get(entity).copied().unwrap_or_default();
+        let (mut hidden, mut within, mut stretch) = (false, 1.0, [1.0; 3]);
         if let Some(parent) = state.tree.parent(entity) {
             let parent = self.stood(page, dressings, parent, alpha);
             let [x, y, z] = std::array::from_fn(|axis| pose.position[axis] * parent.scale[axis]);
-            let away = parent.pose.rotation.rotate(crate::vec3(x, y, z)).f32();
+            let away = parent.pose.rotation.rotate(vec3(x, y, z)).f32();
             pose.position = std::array::from_fn(|axis| parent.pose.position[axis] + away[axis]);
+            stretch = parent.stretch(dressing.rotated(pose.rotation));
             pose.rotation = parent.pose.rotation * pose.rotation;
-            pose.scale *= parent.pose.scale;
+            within = parent.pose.scale;
             hidden = parent.hidden;
         }
-        let dressing = dressings.get(entity).copied().unwrap_or_default();
-        let (pose, scale) = dressing.place(pose);
+        let (mut pose, own) = dressing.place(pose);
+        pose.scale *= within;
+        let scale = std::array::from_fn(|axis| own[axis] * stretch[axis]);
         Stood {
             pose,
             scale,
@@ -129,7 +149,14 @@ impl super::TestScreen<'_> {
     pub fn model_look(&self, entity: Entity) -> Option<crate::ModelLook> {
         let model = self.0.get::<Model>(entity).ok()?;
         let at = self.0.get::<Transform3d>(entity).ok()?;
-        Some(self.0.screen.looks.borrow().models.look(entity, model, at))
+        let looks = self.0.screen.looks.borrow();
+        let mut look = looks.models.look(entity, model, at);
+        if let (Some(page), Some(alpha)) = (self.0.runtime.latest(), self.0.screen.drawn_alpha)
+            && let Some(shown) = self.0.shown_model(&page, &looks.models, entity, alpha)
+        {
+            look.scale = shown.scale;
+        }
+        Some(look)
     }
 
     /// Read where an entity's model was drawn in the last picture, after prediction and anything

@@ -150,6 +150,11 @@ struct Track {
     yaw_wish: f32,
     /// How many metres nearer than its rig says an orbiting camera stands, for what is behind it.
     drawn_in: f32,
+    /// The middle of the followed body, from its transform.
+    middle: Option<[f32; 3]>,
+    /// How far an orbiting camera's pivot is brought from its height toward the middle of the
+    /// body, in metres, for what is over or under it.
+    lowered: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -221,6 +226,8 @@ impl View {
 #[derive(Clone, Copy)]
 pub(crate) struct Followed {
     pub(crate) pose: crate::Pose3d,
+    /// The middle of its collider, from its transform. Nothing solid is there.
+    pub(crate) middle: Option<[f32; 3]>,
     /// Land on it with no ease: it was teleported, or it is a new character.
     pub(crate) snap: bool,
 }
@@ -234,21 +241,37 @@ pub(crate) struct Room<'t> {
 }
 
 impl Room<'_> {
-    /// How much of the way between two points a ball that starts clear can go, from none to one.
+    /// How much of the way between two points a ball can go, from none to one.
     fn clear_way(&self, from: Point, to: Point, radius: f32) -> f32 {
         let floor = self
             .ground
             .map_or(f32::NEG_INFINITY, |ground| ground + radius);
-        let over = if from.y > floor && to.y < floor {
+        let over = if to.y >= floor {
+            1.0
+        } else if from.y > floor {
             (floor - from.y) / (to.y - from.y)
         } else {
-            1.0
+            0.0
         };
         let in_level = |level: Level3d<'_>| {
             let [from, to] = [from, to].map(|at| vec3(at.x, at.y, at.z));
             level.clear_way(from, to, num(radius)).float()
         };
         self.level.map_or(1.0, in_level).min(over)
+    }
+
+    /// Where a ball can stand at the middle of a body, and how large it can be. In a tight place it
+    /// stands up from there by its radius, and is smaller where even that is not clear.
+    fn stand(&self, middle: Point, radius: f32, corner: f32) -> (Point, f32) {
+        let sizes = [radius, corner, corner / 2.0, corner / 4.0, corner / 8.0];
+        for size in sizes {
+            for at in [middle, middle + Point::Y * size] {
+                if self.clear_way(at, at, size + 2.0 * SPARE) >= 1.0 {
+                    return (at, size);
+                }
+            }
+        }
+        (middle, corner / 8.0)
     }
 }
 
@@ -257,6 +280,12 @@ const JUMP_METRES: f32 = 2.0;
 const JUMP_RADIANS: f32 = 0.5;
 /// An orbiting camera keeps at least this far from the ground and walls, in metres.
 const CLEARANCE: f32 = 0.2;
+/// How much wider the way to an orbiting camera's pivot is than the way back from it, in metres, so
+/// that the way back does not start against what stopped the pivot.
+const SPARE: f32 = 0.01;
+/// An orbiting camera that a ceiling brings closer than this part of its distance looks at the
+/// middle of the body instead of at its height, where there is more room.
+const CLOSE: f32 = 0.5;
 /// The time an orbiting camera takes to go most of the way back once nothing is behind it.
 const BACK_OUT: f32 = 0.3;
 /// The degrees a shake of one metre turns the view, so that far things shake too.
@@ -353,9 +382,11 @@ impl Camera3d {
     /// The player's look turns it, once [`look`](Self::look) names the action. Without one it
     /// stays behind the way the character faces, which suits a car or a plane.
     ///
-    /// It never goes under the ground or into what the level shows: it stands nearer the character
-    /// while something is behind it, and goes gently back. A box from
-    /// [`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn and does not stop it.
+    /// It never goes under the ground or into what the level both shows and makes solid: it stands
+    /// nearer the character while something is behind it, looks at the middle of the character's
+    /// [`Collider3d`](crate::Collider3d) under a low roof, and goes gently back. A piece from
+    /// [`LevelMut3d::place`](crate::LevelMut3d::place) is not solid and a box from
+    /// [`LevelMut3d::add_box`](crate::LevelMut3d::add_box) is not drawn, so neither stops it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -705,18 +736,12 @@ impl Camera3d {
         let point = Point::from_array(track.point);
         let mut view = self.view_from(point, track.yaw, body, 0.0);
         if self.rig == Rig::Orbit {
-            let short = self.shortfall(&mut track, view, room);
-            track.drawn_in = if fresh || snap || jumped {
-                short
+            let kept = if fresh || snap || jumped {
+                0.0
             } else {
-                short.max(track.drawn_in * (-dt.max(0.0) / BACK_OUT).exp())
+                (-dt.max(0.0) / BACK_OUT).exp()
             };
-            view = self.view_from(
-                Point::from_array(track.point),
-                track.yaw,
-                body,
-                track.drawn_in,
-            );
+            view = self.view_in(&mut track, view, body, room, kept);
             self.track = Some(track);
         }
         self.shown = self
@@ -725,33 +750,59 @@ impl Camera3d {
         self.ease.is_none() && (jumped || (fresh && before.jumps(view)))
     }
 
-    /// How many metres nearer than `view` an orbiting camera has to stand to have a clear way back
-    /// to its character. A followed point that trails through a wall is brought to this side of it.
-    fn shortfall(&self, track: &mut Track, view: View, room: Room<'_>) -> f32 {
+    /// An orbiting camera's view with everything between it and its character clear.
+    ///
+    /// The one place known to be clear is the middle of the body, so the pivot goes from there to
+    /// its height as far as it can, and the camera goes back from the pivot as far as it can. What
+    /// is in the way stops either at once; `kept` is how much of the last picture's hold remains
+    /// after it is gone.
+    fn view_in(
+        &self,
+        track: &mut Track,
+        free: View,
+        body: Option<crate::Rot3>,
+        room: Room<'_>,
+        kept: f32,
+    ) -> View {
         let lift = Point::Y * finite(self.height, 0.0);
         let [wide, high] = self.viewport.unwrap_or(DEFAULT_EXTENT);
-        let half = (view.fov.to_radians() * 0.5).tan();
+        let half = (free.fov.to_radians() * 0.5).tan();
         // No corner of the near plane is further from the eye than this.
-        let corner = view.near * (1.0 + half * half * (1.0 + (wide / high).powi(2))).sqrt();
-        let radius = CLEARANCE.max(corner);
-        let way = |from: Point, to: Point| {
-            let clear = room.clear_way(from, to, radius);
-            // Under a low ceiling the full clearance is not to be had at the character itself.
-            if clear > 0.0 {
-                clear
-            } else {
-                room.clear_way(from, to, corner)
+        let corner = free.near * (1.0 + half * half * (1.0 + (wide / high).powi(2))).sqrt();
+        let clearance = CLEARANCE.max(corner);
+        let feet = Point::from_array(track.wish);
+        let trailing = Point::from_array(track.point) + lift;
+        let arm = Point::from_array(free.eye) - trailing;
+
+        let middle = track.middle.map_or(Point::Y * clearance, Point::from_array);
+        let (middle, radius) = room.stand(feet + middle, clearance, corner);
+        let reach = |from: Point| arm.length() * room.clear_way(from, from + arm, radius);
+        let rise = feet + lift - middle;
+        let full = rise.length();
+        let top = room.clear_way(middle, middle + rise, radius + 2.0 * SPARE);
+        let mut lowered = full * (1.0 - top);
+        // Right under a ceiling there is no way back and up. Lower, there may be.
+        let short = CLOSE.mul_add(arm.length(), -reach(middle + rise * top));
+        if short > 0.0 {
+            let gain = reach(middle) - reach(middle + rise * top);
+            if gain > 0.0 {
+                lowered += (full - lowered) * (short / gain).min(gain / short);
             }
-        };
-        let own = Point::from_array(track.wish) + lift;
-        let mut pivot = Point::from_array(track.point) + lift;
-        let eye = Point::from_array(view.eye);
-        let arm = eye - pivot;
-        if pivot != own {
-            pivot = own.lerp(pivot, way(own, pivot));
-            track.point = (pivot - lift).to_array();
         }
-        arm.length() * (1.0 - way(pivot, pivot + arm))
+        track.lowered = lowered.max(track.lowered * kept).min(full);
+
+        let own = feet + lift - rise.normalize_or_zero() * track.lowered;
+        let shift = own - (feet + lift);
+        // A pivot that trails through a wall is brought to this side of it.
+        let trailing = trailing + shift;
+        let pivot = own.lerp(trailing, room.clear_way(own, trailing, radius + SPARE));
+        track.point = (pivot - lift - shift).to_array();
+        track.drawn_in = (arm.length() - reach(pivot)).max(track.drawn_in * kept);
+        let view = self.view_from(pivot - lift, track.yaw, body, track.drawn_in);
+        View {
+            near: view.near * (radius / corner).min(1.0),
+            ..view
+        }
     }
 
     /// Move the tracked point and heading toward what the camera follows.
@@ -759,13 +810,15 @@ impl Camera3d {
     /// The point trails by the exact answer for a target that runs in a straight line between two
     /// pictures, so it comes to the same place however many pictures the way is cut into.
     fn follow_on(&mut self, followed: Option<Followed>, snap: bool, dt: f32) -> Track {
-        let Some(Followed { pose, .. }) = followed else {
+        let Some(Followed { pose, middle, .. }) = followed else {
             let held = self.track.unwrap_or(Track {
                 point: [0.0; 3],
                 wish: [0.0; 3],
                 yaw: 0.0,
                 yaw_wish: 0.0,
                 drawn_in: 0.0,
+                middle: None,
+                lowered: 0.0,
             });
             self.track = Some(held);
             return held;
@@ -773,13 +826,19 @@ impl Camera3d {
         let wish = pose.position;
         let heading = pose.rotation.heading().turns_f32() * std::f32::consts::TAU;
         let damping = self.damping.num().float();
+        // What holds an orbiting camera is let go in its own time, with damping or without.
+        let (drawn_in, lowered) = self
+            .track
+            .map_or((0.0, 0.0), |last| (last.drawn_in, last.lowered));
         let track = match self.track.filter(|_| !snap && damping > 0.0) {
             None => Track {
                 point: wish,
                 wish,
                 yaw: heading,
                 yaw_wish: heading,
-                drawn_in: 0.0,
+                drawn_in,
+                middle,
+                lowered,
             },
             Some(last) => {
                 let yaw_wish = last.yaw_wish + shortest(heading - last.yaw_wish);
@@ -790,7 +849,9 @@ impl Camera3d {
                     wish,
                     yaw: trail(last.yaw, last.yaw_wish, yaw_wish, damping, dt),
                     yaw_wish,
-                    drawn_in: last.drawn_in,
+                    drawn_in,
+                    middle,
+                    lowered,
                 }
             }
         };
