@@ -1,0 +1,35 @@
+[package]
+name = "course-3d-run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Native and browser runner for the SDK's 3D walking course"
+autotests = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "course-3d-run"
+path = "src/main.rs"
+test = false
+
+[[example]]
+name = "course-3d-costs"
+path = "examples/course-3d-costs.rs"
+test = false
+
+[dependencies]
+course-3d = { path = "../course-3d" }
+serde_json = "=1.0.154"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.129"
+
+[dev-dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
+thrum-test-support = { path = "../../crates/thrum-test-support" }
+
+[lints]
+workspace = true
