@@ -114,6 +114,41 @@ fn poll_until(lane: &mut WorldLane<ScriptedWorld>, origin: Instant, tick: u64) -
     }
 }
 
+/// The threads that ran the hook, by name.
+static HOOKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+#[test]
+fn the_threads_a_picture_waits_for_run_the_hook_as_they_start_work() {
+    crate::sim::before_frame_work(|| {
+        let name = thread::current().name().unwrap_or_default().to_owned();
+        HOOKED.lock().expect("hooked").push(name);
+    });
+    let (steps, requests) = mpsc::channel();
+    let origin = Instant::now();
+    let task = ScriptedWorld {
+        steps: requests,
+        tick: 0,
+        clock: TickClock::new(ClockConfig::default(), Duration::ZERO).expect("clock"),
+        applied_control: Arc::new(AtomicU32::new(0)),
+    };
+    let (mut lane, _controls) = WorldLane::start(task, 1, origin, || {}).expect("world lane");
+    steps.send(Step::Publish(true)).expect("publication");
+    poll_until(&mut lane, origin, 1);
+    let mut rows = vec![0_u8; 4096];
+    crate::sim::runtime::scoped_workers::run(&mut rows, |row| *row += 1);
+
+    let hooked = HOOKED.lock().expect("hooked").clone();
+    assert!(
+        hooked.iter().any(|name| name == "thrum-world"),
+        "{hooked:?}"
+    );
+    assert!(
+        hooked.iter().any(|name| name.starts_with("thrum query")),
+        "{hooked:?}"
+    );
+    drop(steps);
+}
+
 #[test]
 fn stale_page_never_borrows_newer_tick_and_progress_is_consumed_once() {
     let (steps, requests) = mpsc::channel();

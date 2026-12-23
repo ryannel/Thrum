@@ -31,23 +31,44 @@ pub struct ThreadPolicyReport {
 /// OFF use the same class; capture I/O is never used to boost the baseline.
 /// # Errors
 /// Refuses a QoS request the operating system rejects.
+pub fn configure(policy: RenderThreadPolicy) -> std::io::Result<ThreadPolicyReport> {
+    let before = class();
+    if matches!(policy, RenderThreadPolicy::Interactive) {
+        set_class(INTERACTIVE)?;
+    }
+    Ok(ThreadPolicyReport {
+        before,
+        after: class(),
+    })
+}
+
+/// The class macOS gives the main thread of an app in use (`QOS_CLASS_USER_INTERACTIVE`).
+pub(crate) const INTERACTIVE: u32 = 0x21;
+
+/// The calling thread's requested class.
 #[expect(
     unsafe_code,
-    reason = "read/set only the calling thread QoS via documented Darwin value-only functions"
+    reason = "read only the calling thread's QoS through the documented value-only getter"
 )]
-pub fn configure(policy: RenderThreadPolicy) -> std::io::Result<ThreadPolicyReport> {
-    // SAFETY: Value-only getter for the calling thread; available on this macOS target.
-    let before = unsafe { qos_class_self() };
-    if matches!(policy, RenderThreadPolicy::Interactive) {
-        // SAFETY: 0x21 is QOS_CLASS_USER_INTERACTIVE, priority 0 is in the documented range.
-        let error = unsafe { pthread_set_qos_class_self_np(0x21, 0) };
-        if error != 0 {
-            return Err(std::io::Error::from_raw_os_error(error));
-        }
+pub(crate) fn class() -> u32 {
+    // SAFETY: value-only getter for the calling thread, with no borrowed state.
+    unsafe { qos_class_self() }
+}
+
+/// Ask for a class for the calling thread.
+///
+/// # Errors
+/// Reports a request macOS refuses, such as from a thread that left quality of service.
+#[expect(
+    unsafe_code,
+    reason = "set only the calling thread's QoS through the documented value-only function"
+)]
+pub(crate) fn set_class(class: u32) -> std::io::Result<()> {
+    // SAFETY: value-only call on the calling thread; 0 is in the documented priority range.
+    match unsafe { pthread_set_qos_class_self_np(class, 0) } {
+        0 => Ok(()),
+        error => Err(std::io::Error::from_raw_os_error(error)),
     }
-    // SAFETY: Same thread-local value-only getter, no borrowed state.
-    let after = unsafe { qos_class_self() };
-    Ok(ThreadPolicyReport { before, after })
 }
 
 #[expect(

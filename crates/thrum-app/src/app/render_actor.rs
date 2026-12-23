@@ -311,7 +311,10 @@ pub(super) fn start<G: Game<World: Send, Scene: Send> + 'static>(
     };
     FrameWorker::start(
         config.render_thread,
-        move |job| actor.work(job),
+        move |job| {
+            super::frame_class::follow();
+            actor.work(job)
+        },
         move || {
             let _ = signal.send_event(UserEvent::RenderDone);
         },
