@@ -14,17 +14,19 @@ the checks themselves: `tools/xtask`, the shape rules, the test kit and the exac
 |---|---|
 | `quick.rs` | `./dev quick`: format, lint and test the packages an edit touches, and say what is left |
 | `check.rs`, `check_schedule.rs` | `./dev check` and `check-all`: the steps, and which run side by side |
+| `lane.rs` | What the steps of one lane share: a build folder, the Mac's compiler slots, and output kept until a step ends |
 | `slow_tests.rs`, `long_tests.rs` | `./dev slow` and its tiers. Results stay in `target/slow-tests.json`, so `--continue` runs only what did not pass |
 | `selection.rs`, `selection/` | Which packages, script suites and guards a set of changed files can reach |
 | `nextest.rs`, `load_verdict.rs`, `load.rs` | The time limit, the second run and the measure of load |
 | `cpu_tests.rs`, `device_tests.rs` | Which tests need a device, from `.config/device-tests.tsv` |
 | `gpu_slot.rs` | The device locks, shared with `scripts/device_lock.py` |
 
-`./dev check` first runs three fast guards: the exact images' references, the repository rules, and reads of undeclared
-files. If one fails, nothing else starts. The rest runs in lanes side by side: `rustfmt`, the script suites, in
-`check-all` the suite for games' rules crates, and one lane for everything that writes `target/`. There a failed step
-ends its own lane only, so one run shows every kind of failure. A new step is a `Step` in `check_schedule.rs`, its work
-in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
+`./dev check` runs its steps in lanes, all side by side. One lane holds the three guards that build nothing: the exact
+images' references, the repository rules, and reads of undeclared files. If one fails, no lane starts another step.
+Any other failed step ends its own lane only, so one run shows every kind of failure. The other lanes are `rustfmt`, the
+script suites, the browser's lint, the Windows build, the workspace's lint, the SDK's guards and guide examples, the
+tests, the doc tests and the build of the tests behind a feature. A new step is a `Step` in `check_schedule.rs`, with
+its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
 
 ## Decisions that bind
 
@@ -53,6 +55,19 @@ in `run_step` in `check.rs`, and when it runs in `selection/steps.rs`.
 - **Only GPU tests are listed.** The CPU commands set `THRUM_FORBID_GPU=1`, so an unlisted test that opens a device
   panics with the line to add. The GPU commands set `THRUM_REQUIRE_GPU=1` on the Mac, so a missing adapter fails and is
   never a silent skip.
+- **Each lane that compiles has its own build folder,** under `target/lanes`. Cargo locks the folder it builds in, so
+  steps that shared one took turns while most of the Mac stood idle. The folders cost a few gigabytes and one cold build
+  a checkout. The lanes share one set of job slots, as GNU make's jobserver hands them out, so together they start one
+  compiler for each processor and not seven.
+- **The tests behind a feature are one build.** The lines of `.config/long-tests.txt` are compiled together, with every
+  line's features on, while the workspace's own tests run. Their cases run last, without those the workspace's build
+  has already run.
+- **Test programs are compiled for the compiler's speed.** The eight large crates that an edit compiles again are not
+  optimised, small crates lightly, and other people's fully (`[profile.test]` in `Cargo.toml`). A crate whose tests
+  compute for long belongs outside the list of eight.
+- **No empty test programs.** A library or program with no unit test says `test = false`, and a library with no doc
+  example `doctest = false`. Cargo otherwise builds a program for each, and macOS scans every new program before it first
+  starts, one at a time, at about a second for every 100 MB. The rule `test-flags` keeps the flags true.
 - **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, one each for `gpu`,
   `chrome` and `simulator`; `quiet` takes them all. They are always taken in one order, so two runs cannot wait for each
   other for ever. A run waits fifteen minutes and then answers 75. The exact images still build while they hold one.
@@ -162,6 +177,10 @@ not touched.
 
 ## What was tried and failed
 
+- **One lane for everything that builds.** Seven builds in one folder ran one after another, and most of a check was
+  spent waiting for a single compiler.
+- **Apple's `footprint`, `sample` or a debugger in a test or a tool.** macOS may hold them until somebody at the Mac
+  allows it, and an unattended run waits for ever. Read a process with a system call.
 - **Running every test on every change** made each check as slow as the slowest crate.
 - **Gating a whole test file on macOS** hid tests that need no GPU from Linux and Windows. `whole-file-gpu-gate` refuses
   it.
