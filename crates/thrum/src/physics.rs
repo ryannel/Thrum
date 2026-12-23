@@ -271,10 +271,10 @@ impl Body2d {
     /// fn heavy(body: &thrum::Body2d) -> bool { body.mass_now() > 10 }
     /// ```
     pub fn mass_now(&self) -> Num {
-        if self.kind != Kind::Dynamic {
-            Num::ZERO
-        } else {
+        if self.is_dynamic() {
             self.given_mass.unwrap_or(Num(self.body.mass()))
+        } else {
+            Num::ZERO
         }
     }
 

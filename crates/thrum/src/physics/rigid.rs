@@ -208,11 +208,11 @@ fn colliders_written<B: Rigid>(
         let body = component::<B>(&world, context.bindings, handle);
         let at = component(&world, context.bindings, handle).unwrap_or(B::Transform::ORIGIN);
         check_edited(context.name, body, Some(collider), at)?;
-        if let Some(body) = body {
-            if !body.matches_collider(collider, at) {
-                let old = component::<B::Collider>(&world, context.bindings, handle);
-                bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
-            }
+        if let Some(body) = body
+            && !body.matches_collider(collider, at)
+        {
+            let old = component::<B::Collider>(&world, context.bindings, handle);
+            bodies.push((handle, Stored(body.reshaped_by(old, collider, at))));
         }
     }
     Ok((!bodies.is_empty())
