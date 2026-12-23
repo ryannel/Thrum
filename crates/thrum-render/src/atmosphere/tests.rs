@@ -50,6 +50,10 @@ fn named_airs_hold_their_visual_range() {
             range(air)
         );
     }
+    let packed = |air: super::Aerosol| (air.scattered, air.asymmetry);
+    assert_eq!(packed(super::Aerosol::ORDINARY), (0.97, 0.65));
+    let named = super::Aerosol::new(5e-5, 1.3).expect("air");
+    assert_eq!(packed(named), packed(super::Aerosol::default()));
     let blue_over_red = |air: super::Aerosol| air.extinction_at(450.0) / air.extinction_at(650.0);
     assert!(blue_over_red(super::Aerosol::ORDINARY) > 1.5);
 }

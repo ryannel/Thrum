@@ -7,3 +7,4 @@ fn scattering_step(
     let single=(rayleigh*phase.x+mie*phase.y)*direct;
     return integrate_segment(single+(rayleigh+mie)*multiple,extinction(densities,bank),dt);
 }
+fn medium_phase(cosine: f32) -> vec2<f32> { return scattering_phase(cosine); }

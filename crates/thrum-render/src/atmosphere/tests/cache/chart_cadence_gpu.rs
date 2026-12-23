@@ -43,13 +43,13 @@ impl<'a> Probe<'a> {
         frame: AtmosphereFrame,
         scene: SyntheticScene,
     ) -> Self {
-        let prepared = PreparedSynthetic::prepare_with_capabilities(
+        let prepared = Box::pin(PreparedSynthetic::prepare_with_capabilities(
             caps,
             queue,
             &scene,
             FrameLighting::Atmosphere(frame),
             1.0,
-        )
+        ))
         .await
         .unwrap();
         let target = OffscreenTarget::new(caps.device(), &prepared, 16, 16).unwrap();

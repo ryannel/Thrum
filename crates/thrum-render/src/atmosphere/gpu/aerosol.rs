@@ -16,13 +16,14 @@ impl AerosolUniform {
         let scattering = if aerosol == Aerosol::default() {
             [EARTH.mie_scattering; 8]
         } else {
-            extinction.map(|sigma| sigma * (EARTH.mie_scattering / EARTH.mie_extinction))
+            extinction.map(|sigma| sigma * aerosol.scattered)
         };
         Self {
             extinction: bytemuck::cast(extinction),
             scattering: bytemuck::cast(scattering),
             surface_extinction: [680.0, 550.0, 440.0, 550.0]
                 .map(|wavelength| aerosol.extinction_at(wavelength)),
+            asymmetry: [aerosol.asymmetry; 4],
         }
     }
 }
@@ -130,6 +131,7 @@ mod tests {
                     std::mem::offset_of!(AerosolUniform, extinction),
                     std::mem::offset_of!(AerosolUniform, scattering),
                     std::mem::offset_of!(AerosolUniform, surface_extinction),
+                    std::mem::offset_of!(AerosolUniform, asymmetry),
                 ]
             );
         }

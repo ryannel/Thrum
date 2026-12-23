@@ -1,7 +1,7 @@
 // Shared unit-Sun volume transport. No terminal ground, disk or unscattered beam;
 // GroundE integrates this same body upward from h=0 without depending on Sky.
 fn sky_transport(h: f32, direction: vec3<f32>, sun: vec3<f32>, distance: f32) -> SpectralRay {
-    let phase=scattering_phase(dot(direction,sun));
+    let phase=medium_phase(dot(direction,sun));
     var ray=empty_ray();
     for(var step=0u;step<48u;step++) {
         let a=f32(step)/48.0;

@@ -35,8 +35,11 @@ fn ground_hemisphere_sample(index: u32, mu_samples: u32, azimuth_samples: u32) -
     return vec4(radial*cos(phi),mu,radial*sin(phi),mu*2.0*PI/f32(mu_samples*azimuth_samples));
 }
 fn scattering_phase(cosine: f32) -> vec2<f32> {
+    return scattering_phase_toward(cosine,0.8);
+}
+// Molecular and aerosol phase; `g` is the aerosol's mean scattering cosine.
+fn scattering_phase_toward(cosine: f32, g: f32) -> vec2<f32> {
     let rayleigh=3.0*(1.0+cosine*cosine)/(16.0*PI);
-    let g=0.8;
     let mie=(1.0-g*g)/(4.0*PI*pow(max(0.001,1.0+g*g-2.0*g*cosine),1.5));
     return vec2(rayleigh,mie);
 }

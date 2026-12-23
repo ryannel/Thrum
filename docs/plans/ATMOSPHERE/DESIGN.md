@@ -1287,7 +1287,8 @@ joint transport.
 ground: its **amount**, as the extinction at 550 nm, and its **kind**, as an Ångström exponent `α` from 0 to 2.
 In each of the eight bands the aerosol's extinction is `amount × (λ / 550 nm)^−α`, and its scattering is that
 extinction times `3.996 / 4.4`, today's single-scattering albedo. The albedo, the phase and the height profile
-are today's and do not change with either number. The
+are today's and do not change with either number; only [the named airs](#the-ground-below-the-horizon-and-ordinary-air-wp33)
+carry their own albedo and phase. The
 visual range is defined at 550 nm, so it depends on the amount alone. The defaults are today's values, about
 244 km and `α = 0`, the grey aerosol the shaders hold now. The charts that depend on the aerosol
 (transmittance, multiple scattering, the sky view, the night profile) follow a change of either number within a
@@ -4008,7 +4009,9 @@ it keeps the probes quiet. Any later ray provider returns the same light, as
 
 **The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 218 km with the profile's own molecules, and an
 Ångström exponent of 0. A ridge 5 km off keeps 91% of its light, against 57 to 72% in ordinary air. `Aerosol::CLEAR`, `ORDINARY` and
-`HAZY` are 100, 60 and 30 km at an exponent of 1.3. A new scene gets ordinary air.
+`HAZY` are 100, 60 and 30 km at an exponent of 1.3. A new scene gets ordinary air. The three are clean continental haze: they scatter
+0.97 of the light they intercept, with a mean scattering cosine of 0.65. With the profile's 0.91 and 0.8, which `Aerosol::default()`
+and `Aerosol::new` keep, a 60 km horizon away from the Sun went dull and purple in place of pale.
 
 **Where distance is judged.** Air shows only over kilometres. The hills of the lake and river bend walks end under 800 m away and keep
 95% of their light even at 60 km, so neither walk judges distance. The weather passages draw a larger terrain, with peaks 3.4 km off
