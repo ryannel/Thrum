@@ -36,6 +36,9 @@ impl Spread {
 pub struct Appearance {
     /// Radius at birth and at expiry, in metres.
     pub radius: [f32; 2],
+    /// Fractional half-range of the radius. Each particle keeps one
+    /// draw over its lifetime. Zero gives identical-sized drops.
+    pub radius_spread: f32,
     /// Central opacity at birth and at expiry, in the range zero to one.
     /// With increasing radius, the fading part of that coverage dilutes
     /// over the expanding disc. Constant and rising opacity stay linear.
@@ -76,6 +79,10 @@ impl Kind {
             && self.lifetime.centre > self.lifetime.radius
             && a.radius.iter().all(|r| r.is_finite() && *r >= 0.0)
             && a.radius.iter().any(|r| *r > 0.0)
+            && (0.0..1.0).contains(&a.radius_spread)
+            && a.radius
+                .iter()
+                .all(|r| (r * (1.0 + a.radius_spread)).is_finite())
             && a.opacity.iter().all(|v| (0.0..=1.0).contains(v))
             && a.softness > 0.0
             && a.softness <= 1.0
@@ -151,6 +158,7 @@ impl Birth {
             gravity: kind.gravity.sample(signed()),
             wind: Vec3::new(wind.x, 0.0, wind.y) * kind.wind.sample(signed()),
             lifetime: kind.lifetime.sample(signed()),
+            radius_scale: 1.0 + kind.appearance.radius_spread * signed(),
             level: self.level.unwrap_or(f32::MIN),
             seed,
         })
@@ -172,6 +180,8 @@ pub struct Particle {
     pub wind: Vec3,
     /// Age at expiry, in seconds.
     pub lifetime: f32,
+    /// Size relative to the radius curve for this kind.
+    pub radius_scale: f32,
     /// Lowest visible world height.
     pub level: f32,
     /// Stable order for taking subsets of a birth at lower quality.

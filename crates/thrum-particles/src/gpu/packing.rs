@@ -140,7 +140,7 @@ impl Upload {
                     k.lifetime.radius,
                 ],
                 curve: [a.radius[0], a.radius[1], a.opacity[0], a.opacity[1]],
-                shape: [a.softness, a.stretch, a.forward, 0.0],
+                shape: [a.softness, a.stretch, a.forward, a.radius_spread],
             });
             self.groups += num;
             self.instances += particles;

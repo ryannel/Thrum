@@ -91,13 +91,17 @@ fn a_dispersing_puff_spreads_its_fading_coverage_over_the_growing_area() {
     kind.gravity=Spread::fixed(0.);
     kind.appearance.radius=[0.1875,0.5625];
     kind.appearance.opacity=[0.75,0.];
+    kind.appearance.radius_spread=0.5;
+    let scale=super::launch(1).particle(&kind,1,0,glam::Vec2::ZERO).unwrap().radius_scale;
+    assert!((scale-1.).abs()>0.01);
     f.attach(Particles::new(&[kind],Pulse).unwrap(),None);
     let empty=f.draw(0);
     let expanded=f.draw(31);
     assert_ne!(expanded,empty);
     // Half the spray remains after half a second and the radius
     // has doubled. Four times the area means 1/8 the initial opacity.
-    kind.appearance.radius=[0.375;2];
+    kind.appearance.radius=[0.375*scale;2];
+    kind.appearance.radius_spread=0.;
     kind.appearance.opacity=[0.09375;2];
     let mut reference=Fixture::portable(&gpu);
     reference.attach(Particles::new(&[kind],Pulse).unwrap(),None);

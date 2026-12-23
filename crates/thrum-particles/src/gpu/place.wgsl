@@ -95,12 +95,16 @@ fn flight(kind: Kind, b: Batch, seed: u32, age: f32) -> Lit {
     if clip.w <= 0.0 || clip.z < 0.0 || clip.z > clip.w { return Lit(); }
 
     let life = age / lifetime;
-    let radius = mix(kind.curve.x,kind.curve.y,life);
+    // The eleventh draw belongs to the birth, so neither the display
+    // phase nor a budget change can reroll a particle's size.
+    let scale = 1.0 + kind.shape.w * signed_draw(seed,11u);
+    let curve_radius = mix(kind.curve.x,kind.curve.y,life);
+    let radius = scale * curve_radius;
     if radius <= 0.0 { return Lit(); }
     // The part that dissipates spreads over the growing cross-section.
     // Fading only at the centre would add spray as a puff expands. Keep
     // the authored residual, and never concentrate shrinking drops.
-    let ratio = min(1.0, kind.curve.x / radius);
+    let ratio = min(1.0, kind.curve.x / curve_radius);
     let residual = min(kind.curve.z,kind.curve.w);
     let start = residual + (kind.curve.z - residual) * ratio * ratio;
     let opacity = mix(start,kind.curve.w,life);

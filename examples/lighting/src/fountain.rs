@@ -16,7 +16,7 @@ const NOZZLE: f32 = 0.57;
 fn kinds() -> [Kind; 2] {
     [
         Kind {
-            capacity: 12288,
+            capacity: 15360,
             drag: Spread {
                 centre: 2.4,
                 radius: 0.9,
@@ -31,8 +31,9 @@ fn kinds() -> [Kind; 2] {
                 radius: 0.6,
             },
             appearance: Appearance {
-                radius: [0.024, 0.105],
-                opacity: [0.087, 0.0],
+                radius: [0.044, 0.18],
+                radius_spread: 0.22,
+                opacity: [0.019, 0.0],
                 softness: 1.0,
                 stretch: 0.012,
                 forward: 0.78,
@@ -48,9 +49,10 @@ fn kinds() -> [Kind; 2] {
             wind: Spread::fixed(1.0),
             lifetime: Spread::fixed(1.85),
             appearance: Appearance {
-                radius: [0.0062, 0.0044],
+                radius: [0.0058, 0.0041],
+                radius_spread: 0.57,
                 opacity: [0.97, 0.78],
-                softness: 0.43,
+                softness: 0.58,
                 stretch: 0.005,
                 forward: 0.32,
             },
@@ -97,7 +99,7 @@ impl Source for Fountain {
         out.post(Birth {
             kind: MIST,
             cause: 2,
-            count: 72,
+            count: 100,
             velocity: Vec3::Y * (0.63 * speed),
             velocity_spread: Vec3::new(1.38, 1.52, 1.38),
             ..main

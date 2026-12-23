@@ -27,6 +27,7 @@ fn kind(capacity: u32) -> Kind {
         lifetime: Spread::fixed(6.0),
         appearance: Appearance {
             radius: [0.02, 0.01],
+            radius_spread: 0.0,
             opacity: [0.85, 0.0],
             softness: 0.4,
             stretch: 0.01,

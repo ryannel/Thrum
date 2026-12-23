@@ -212,7 +212,7 @@ fn overflow_keeps_the_oldest_and_reuses_space_without_losing_the_previous_endpoi
 #[test]
 fn an_invalid_description_is_refused_before_any_birth() {
     let k = kind(4);
-    let mut broken = [k; 7];
+    let mut broken = [k; 11];
     broken[0].capacity = 0;
     broken[1].drag = Spread::fixed(f32::NAN);
     broken[2].lifetime = Spread {
@@ -226,6 +226,11 @@ fn an_invalid_description_is_refused_before_any_birth() {
     broken[4].appearance.radius = [0.0; 2];
     broken[5].appearance.opacity[0] = 1.01;
     broken[6].appearance.softness = 0.0;
+    broken[7].appearance.radius_spread = f32::NAN;
+    broken[8].appearance.radius_spread = 1.0;
+    broken[9].appearance.radius_spread = -0.1;
+    broken[10].appearance.radius_spread = 0.5;
+    broken[10].appearance.radius = [f32::MAX; 2];
     for invalid in broken {
         assert!(matches!(
             History::new(&[k, invalid]),
