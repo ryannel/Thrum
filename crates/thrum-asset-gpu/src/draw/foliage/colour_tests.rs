@@ -31,7 +31,7 @@ struct Lists([Vec<Staged>; 5]);
 
 fn plants() -> Vec<FoliageInstance> {
     // The first plant stands outside the view, so culling it shifts every later one's slot. The
-    // rest are near, in the crossover and far.
+    // next two stand in the crossover and the rest beyond it.
     [
         (11, -90.0, -20.0),
         (12, -3.0, -16.0),
@@ -225,7 +225,7 @@ fn foliage_colour_follows_the_id_through_order_culling_views_and_rebind() {
     };
     let drawn_by = |list: usize, id: u64| before.0[list].iter().any(|&(x, ..)| id_at(x) == id);
     assert!(
-        [14, 15]
+        [12, 13]
             .iter()
             .all(|&id| drawn_by(0, id) && drawn_by(2, id)),
         "the crossover pair draws as geometry and as impostors: {before:?}"
