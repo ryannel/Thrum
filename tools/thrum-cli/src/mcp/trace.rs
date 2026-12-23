@@ -2,7 +2,7 @@
 //! A separate replay owns its display, world, save backend and submissions.
 mod pixels;
 use super::{Mode, ProcessEnvironment, Session, Value, json};
-use crate::Result;
+use crate::{Result, refusal::Refusal};
 use std::{
     fs,
     io::{self, Write as _},
@@ -104,44 +104,14 @@ impl Session<'_> {
     }
 
     fn trace_run(&mut self, query: &Value) -> Result<Value> {
-        let Some(tick) = query["tick"].as_u64().filter(|n| *n > 0) else {
-            return Ok(refusal(
-                "T0901",
-                "Choose a positive committed tick after the recording root.",
-            ));
-        };
+        if let Some(refused) = misfit(query) {
+            return Ok(refused);
+        }
+        let tick = query["tick"].as_u64().unwrap_or_default();
         if query.get("ticks").is_some() {
             return self.trace_range(query, tick);
         }
-        let dimension = |axis: &str, default| {
-            query
-                .get(axis)
-                .map_or(Some(default), Value::as_u64)
-                .and_then(|n| u32::try_from(n).ok())
-                .filter(|n| (1..=16384).contains(n))
-        };
-        let (Some(width), Some(height)) = (dimension("width", 960), dimension("height", 540))
-        else {
-            return Ok(refusal(
-                "T0903",
-                "Use a viewport of 1 to 16384 pixels per side.",
-            ));
-        };
-        if query
-            .get("input")
-            .is_some_and(|s| !s.as_str().is_some_and(|s| valid_shape(s, [width, height])))
-        {
-            return Ok(refusal(
-                "T0903",
-                "Use key:Space, pad:South, click:420,260 or touch:180,640 and positive viewport dimensions.",
-            ));
-        }
-        if query.get("pictures").is_some_and(|v| !v.is_boolean()) {
-            return Ok(refusal("T0903", "pictures must be a boolean."));
-        }
-        if query.get("costs").is_some_and(|v| !v.is_boolean()) {
-            return Ok(refusal("T0903", "costs must be a boolean."));
-        }
+        let [width, height] = viewport(query).ok_or("a viewport of 1 to 16384 pixels")?;
         if query["live"] == true && self.running.is_none() {
             let attached = self.start(&json!({"target":"attach"}))?;
             if attached["status"].get("error").is_some() {
@@ -151,8 +121,7 @@ impl Session<'_> {
         let target = match query.get("target").map(Value::as_str) {
             Some(Some("chrome-webgpu")) => "chrome-webgpu",
             None if self.target == Mode::Web => "chrome-webgpu",
-            None | Some(Some("mac-metal" | "offscreen")) => "offscreen",
-            _ => return Ok(refusal("T0903", "Choose chrome-webgpu or offscreen.")),
+            _ => "offscreen",
         };
         let mut request = json!({"tick":tick,"viewport":[width,height]});
         if let Some(input) = query.get("input") {
@@ -177,6 +146,7 @@ impl Session<'_> {
             let Some(name) = source.as_str() else {
                 return Ok(refusal("T0902", "Choose a recording file."));
             };
+            crate::metadata::game_folder(self.game)?;
             self.game.join(name)
         } else {
             if self.running.is_none() {
@@ -260,6 +230,58 @@ fn checked_picture(mut reply: Value, tick: u64) -> Result<Value> {
     Ok(image)
 }
 
+fn viewport(query: &Value) -> Option<[u32; 2]> {
+    let side = |axis: &str, default| {
+        query
+            .get(axis)
+            .map_or(Some(default), Value::as_u64)
+            .and_then(|n| u32::try_from(n).ok())
+            .filter(|n| (1..=16384).contains(n))
+    };
+    Some([side("width", 960)?, side("height", 540)?])
+}
+
+/// Why a query cannot be asked of any recording, read before anything runs.
+fn misfit(query: &Value) -> Option<Value> {
+    if query["tick"].as_u64().is_none_or(|tick| tick == 0) {
+        return Some(refusal(
+            "T0901",
+            "Choose a positive committed tick after the recording root.",
+        ));
+    }
+    if query.get("ticks").is_some() {
+        // A range takes no viewport, input or picture, and says so itself.
+        return None;
+    }
+    let Some(extent) = viewport(query) else {
+        return Some(refusal(
+            "T0903",
+            "Use a viewport of 1 to 16384 pixels per side.",
+        ));
+    };
+    if query
+        .get("input")
+        .is_some_and(|s| !s.as_str().is_some_and(|s| valid_shape(s, extent)))
+    {
+        return Some(refusal(
+            "T0903",
+            "Use key:Space, pad:South, click:420,260 or touch:180,640 and positive viewport dimensions.",
+        ));
+    }
+    if query.get("target").is_some_and(|target| {
+        !matches!(
+            target.as_str(),
+            Some("chrome-webgpu" | "mac-metal" | "offscreen")
+        )
+    }) {
+        return Some(refusal("T0903", "Choose chrome-webgpu or offscreen."));
+    }
+    ["pictures", "costs"]
+        .into_iter()
+        .find(|field| query.get(field).is_some_and(|v| !v.is_boolean()))
+        .map(|field| refusal("T0903", format!("{field} must be a boolean.")))
+}
+
 fn valid_shape(s: &str, extent: [u32; 2]) -> bool {
     match s.split_once(':') {
         Some(("key" | "pad", name)) => {
@@ -318,9 +340,15 @@ fn options(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Val
     Ok((query, pictures))
 }
 
+/// The query a command line asks, once it can be asked of some recording.
+fn asked(args: &[String]) -> std::result::Result<(Value, Option<PathBuf>), Value> {
+    let (query, pictures) = options(args)?;
+    misfit(&query).map_or(Ok((query, pictures)), Err)
+}
+
 /// Why `thrum trace` refuses these options, read without a game.
 pub(crate) fn option_refusal(args: &[String]) -> Option<String> {
-    options(args).err().map(|error| error.to_string())
+    asked(args).err().map(|error| error.to_string())
 }
 
 pub(crate) fn cli(
@@ -331,27 +359,29 @@ pub(crate) fn cli(
     as_json: bool,
     out: &mut dyn io::Write,
 ) -> Result<()> {
-    let (result, pictures) = match options(args) {
-        Ok((query, pictures)) => (Session::new(table, game, env).query_trace(&query), pictures),
-        Err(error) => (error, None),
-    };
-    if result.get("error").is_some() {
-        return Err(if as_json {
-            result.to_string()
-        } else {
-            format!(
-                "{} {}",
-                result["error_code"].as_str().unwrap_or_default(),
-                result["error"].as_str().unwrap_or_default()
-            )
+    let refused = |mut document: Value| {
+        // In text, the book's code leads, since nothing else shows it.
+        if !as_json
+            && let (Some(code), Some(message)) =
+                (document["error_code"].as_str(), document["error"].as_str())
+            && code.starts_with('T')
+            && !message.starts_with(code)
+        {
+            document["error"] = format!("{code} {message}").into();
         }
-        .into());
+        Refusal::told(document)
+    };
+    let (query, pictures) = asked(args).map_err(|document| refused(document).misread())?;
+    let result = Session::new(table, game, env).query_trace(&query);
+    if result.get("error").is_some() {
+        return Err(refused(result).into());
     }
     let mut report = result["result"].clone();
     if let Some(directory) = pictures {
         pixels::write(&mut report["screen"]["pixels"], &directory)?;
     }
     if as_json {
+        report["success"] = true.into();
         writeln!(out, "{report}")?;
     } else {
         explain(out, &report)?;

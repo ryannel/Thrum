@@ -83,6 +83,15 @@ pub(crate) fn read(about: &str) -> Value {
     )
 }
 
+/// As `read`, for one thing or a list of them.
+pub(crate) fn reads(about: &str) -> Value {
+    let mut shape = read(about);
+    shape["type"] = json!(["object", "array"]);
+    shape["items"] = read("One thing to read.");
+    shape["maxItems"] = 8.into();
+    shape
+}
+
 fn edit() -> Value {
     object(
         "The change to the action.",
@@ -386,7 +395,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
         ),
         tool(
             "settings",
-            "List the game's settings with their ranges and owners, or set one.",
+            "List the game's settings with their ranges and owners, or set one. A value outside the range is moved to its end, and the reply gives what was stored.",
             vec![
                 (
                     "operation",
@@ -395,7 +404,7 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
                 ),
                 (
                     "key",
-                    text("A setting's key, such as `Handling.grip`."),
+                    text("A setting's key, such as `feel.run_speed`."),
                     false,
                 ),
                 (
@@ -417,7 +426,7 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
     vec![
         tool(
             "input",
-            "Queue one player's input. It takes effect on the next tick.",
+            "Queue one player's input for the next tick. A map whose context is not open, such as play under a menu, ignores it.",
             vec![
                 (
                     "seat",
@@ -430,14 +439,18 @@ fn change_tools() -> Vec<(&'static str, McpEntry)> {
                 (
                     "ticks",
                     whole(
-                        "How many ticks a hold or steer lasts. Without it, until release.",
+                        "How many ticks a hold or steer lasts, or 1 for a press. Needed while the game is paused. In a running game, a hold or steer without it lasts until release.",
                         1,
                         Some(120),
                     ),
                     false,
                 ),
             ],
-            &[],
+            &[Need {
+                field: "edit.kind",
+                value: "steer",
+                needs: &["x"],
+            }],
         ),
         tool(
             "time",

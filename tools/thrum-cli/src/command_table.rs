@@ -136,10 +136,17 @@ pub struct CliContext<'a> {
 }
 
 impl CliContext<'_> {
-    /// Report that the game, a file or a build was refused, in the format asked for.
-    pub fn refuse(&mut self, error: &str) -> ExitCode {
-        let error: Box<dyn std::error::Error> = error.into();
-        crate::fail_to(error.as_ref(), self.json, self.stdout, self.stderr)
+    /// Report a refusal in the format asked for. Its code settles the exit code.
+    pub fn refuse(&mut self, error: &(dyn std::error::Error + 'static)) -> ExitCode {
+        crate::fail_to(error, self.json, self.stdout, self.stderr)
+    }
+
+    /// Print what the command answers with, as one JSON document or as `text`.
+    pub fn answer(&mut self, document: &Value, text: &str) -> ExitCode {
+        match crate::answer(self.stdout, document, text, self.json) {
+            Ok(code) => code,
+            Err(error) => self.refuse(error.as_ref()),
+        }
     }
 
     /// Report that the command line was not understood.
@@ -163,8 +170,8 @@ pub struct McpContext<'a> {
     pub environment: &'a ProcessEnvironment,
 }
 
-/// Handler for a module-contributed MCP tool.
-pub type McpHandler = fn(&McpContext<'_>, &Value) -> Result<Value, String>;
+/// Handler for a module-contributed MCP tool. Its error keeps its code on the way out.
+pub type McpHandler = fn(&McpContext<'_>, &Value) -> Result<Value, Box<dyn std::error::Error>>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct HelpLine {

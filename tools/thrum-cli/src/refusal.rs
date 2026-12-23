@@ -1,7 +1,7 @@
 //! What the tool says when it does not do what it was asked: one message, one code and one shape,
 //! whether a person, a script or an MCP client reads it.
 
-use std::{error::Error, fmt, process::ExitCode};
+use std::{borrow::Cow, error::Error, fmt, process::ExitCode};
 
 use serde_json::{Map, Value, json};
 
@@ -31,6 +31,16 @@ impl Ending {
 
     pub(crate) fn code(self) -> u8 {
         self as u8
+    }
+
+    /// How a command that was refused with `code` ends.
+    fn of(code: &str) -> Self {
+        match code {
+            "invalid-command" | "unknown-name" => Self::CommandLine,
+            "no-game" | "no-running-game" => Self::NoGame,
+            "missing-tool" => Self::MissingTool,
+            _ => Self::Refused,
+        }
     }
 
     pub(crate) fn meaning(self) -> &'static str {
@@ -148,26 +158,44 @@ pub(crate) const CODES: [(&str, &str); 24] = [
 /// A refusal with a code, an exit code and any details a reader can act on.
 #[derive(Debug, Clone)]
 pub(crate) struct Refusal {
-    code: &'static str,
+    code: Cow<'static, str>,
     message: String,
     ending: Ending,
     details: Map<String, Value>,
 }
 
 impl Refusal {
-    pub(crate) fn new(code: &'static str, message: impl Into<String>) -> Self {
-        let ending = match code {
-            "invalid-command" | "unknown-name" => Ending::CommandLine,
-            "no-game" | "no-running-game" => Ending::NoGame,
-            "missing-tool" => Ending::MissingTool,
-            _ => Ending::Refused,
-        };
+    pub(crate) fn new(code: impl Into<Cow<'static, str>>, message: impl Into<String>) -> Self {
+        let code = code.into();
         Self {
+            ending: Ending::of(&code),
             code,
             message: message.into(),
-            ending,
             details: Map::new(),
         }
+    }
+
+    /// The refusal that another part told as a document.
+    pub(crate) fn told(document: Value) -> Self {
+        let mut document = shaped(document);
+        let fields = document.as_object_mut().expect("an object");
+        let mut text = |field| match fields.remove(field) {
+            Some(Value::String(text)) => text,
+            other => other.unwrap_or_default().to_string(),
+        };
+        let mut refusal = Self::new(text("error_code"), text("error"));
+        fields.remove("success");
+        refusal.details = std::mem::take(fields);
+        refusal
+    }
+
+    /// The same refusal of a command line, which ran nothing.
+    pub(crate) fn misread(mut self) -> Self {
+        if self.code == "invalid-arguments" {
+            self.code = "invalid-command".into();
+        }
+        self.ending = Ending::CommandLine;
+        self
     }
 
     pub(crate) fn with(mut self, field: &str, value: impl Into<Value>) -> Self {
@@ -186,9 +214,11 @@ impl Error for Refusal {}
 
 /// How the command ends for `error`.
 pub(crate) fn ending(error: &(dyn Error + 'static)) -> Ending {
-    error
-        .downcast_ref::<Refusal>()
-        .map_or(Ending::Refused, |refusal| refusal.ending)
+    if let Some(refusal) = error.downcast_ref::<Refusal>() {
+        return refusal.ending;
+    }
+    let told = document(error);
+    Ending::of(told["error_code"].as_str().unwrap_or_default())
 }
 
 /// The one document a refused command or tool answers with: `success` false, `error` and
@@ -273,27 +303,37 @@ fn book_code(message: &str) -> Option<&str> {
     })
 }
 
-/// The names closest to `asked`, those that contain it or are contained by it first.
+/// The names that contain `asked`, closest first, or when none does, those a slip or two away.
 pub(crate) fn nearest<'a>(
     asked: &str,
     known: impl IntoIterator<Item = &'a str>,
     most: usize,
 ) -> Vec<&'a str> {
     let asked = asked.to_lowercase();
+    // One spelling for a noun and its plural.
+    let stem = asked
+        .strip_suffix('s')
+        .filter(|stem| stem.len() > 2)
+        .unwrap_or(&asked);
     let mut rows: Vec<_> = known
         .into_iter()
         .filter_map(|name| {
             let candidate = name.to_lowercase();
             let short = candidate.rsplit("::").next().unwrap_or(&candidate);
-            let within = !asked.is_empty() && (short.contains(&asked) || asked.contains(short));
             let distance = edit_distance(&asked, short);
-            // A name that shares less than half its letters is no help.
-            (within || distance * 2 <= asked.chars().count().max(short.chars().count()))
+            // A short name that happens to sit inside a longer word, as `at` does in `water`, says
+            // nothing about it, and nor does one that shares only half its letters.
+            let within = !stem.is_empty() && short.contains(stem);
+            (within || distance * 2 < asked.chars().count().max(short.chars().count()))
                 .then_some((!within, distance, name))
         })
         .collect();
     // Equal distances keep the order the names came in, so a caller puts the likelier first.
     rows.sort_by_key(|row| (row.0, row.1));
+    let contained = rows.iter().filter(|row| !row.0).count();
+    if contained > 0 {
+        rows.truncate(contained);
+    }
     let mut names: Vec<&str> = Vec::new();
     for (_, _, name) in rows {
         if names.len() < most && !names.contains(&name) {
@@ -340,6 +380,15 @@ mod tests {
         assert_eq!(told("cargo failed")["error_code"], "refused");
         assert_eq!(told("T0305: Room: no")["error_code"], "T0305");
         assert_eq!(told("a.rs:2:1: T0617: bad")["error_code"], "T0617");
+        let relayed = Refusal::told(json!({"error": "gone", "error_code": "no-game", "tick": 7}));
+        assert_eq!(ending(&relayed), Ending::NoGame);
+        assert_eq!(ending(&relayed.clone().misread()), Ending::CommandLine);
+        assert_eq!(
+            told(relayed),
+            json!({"success": false, "error": "gone", "error_code": "no-game", "tick": 7})
+        );
+        let text: Box<dyn Error> = r#"{"error":"x","error_code":"no-running-game"}"#.into();
+        assert_eq!(ending(text.as_ref()), Ending::NoGame);
         assert_eq!(told("see T03055 or AT0305")["error_code"], "refused");
         let file =
             told(json!({"code": "T0617", "message": "bad", "file": "a", "line": 2}).to_string());
@@ -384,5 +433,15 @@ mod tests {
         assert_eq!(nearest("entit", known, 1), ["entity"]);
         assert_eq!(nearest("sprites", known, 1), ["thrum::Sprite"]);
         assert_eq!(nearest("zzzzzzzzzz", known, 3).len(), 0);
+        let known = [
+            "Detach::at",
+            "Angle::cos",
+            "open_sea",
+            "water_model",
+            "sun_clouds",
+        ];
+        assert_eq!(nearest("water", known, 5), ["water_model"]);
+        assert_eq!(nearest("cloud", known, 5), ["sun_clouds"]);
+        assert_eq!(nearest("weather", known, 5).len(), 0);
     }
 }

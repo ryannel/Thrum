@@ -54,7 +54,7 @@ fn undescribed(schema: &Value, path: &str, missing: &mut Vec<String>) {
             .is_none_or(|about| about.len() < 10)
             || (field["type"].is_null() && !any)
             || (field["type"] == "array" && field["items"]["type"].is_null())
-            || (field["type"] == "object"
+            || (field["type"].to_string().contains("\"object\"")
                 && field["properties"].is_null()
                 && field["additionalProperties"] != true)
         {
@@ -118,7 +118,17 @@ fn a_refused_tool_call_is_an_error_with_a_code_and_never_waits() {
         (
             "takes",
             json!({"operation": "open", "label": "x"}),
-            "refused",
+            "no-game",
+        ),
+        (
+            "takes",
+            json!({"operation": "record", "mode": "fixed", "ticks": 2}),
+            "no-game",
+        ),
+        (
+            "trace_input",
+            json!({"tick": 1, "recording": "x.thrum-rec"}),
+            "no-game",
         ),
     ];
     let asked: Vec<_> = calls
@@ -222,6 +232,64 @@ fn exit_codes_tell_a_missing_game_from_a_refused_one() {
     assert_eq!(code, ExitCode::from(3), "{told}");
     let told: Value = serde_json::from_str(&told).unwrap();
     assert_eq!(told["error_code"], "no-running-game");
+    let folder = thrum_test_support::Scratch::new("discovery-exit-codes");
+    let (_, commands, _) = thrum(&["describe", "commands", "--message-format=json"]);
+    let commands: Value = serde_json::from_str(&commands).unwrap();
+    let mut finishing: Vec<_> = commands["commands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|command| command["json"] == true)
+        .map(|command| command["name"].as_str().unwrap())
+        .collect();
+    // Each finishing command in an empty folder, with a recording that no game there made.
+    std::fs::write(folder.path().join("x.thrum-rec"), "{}").unwrap();
+    for (line, exit, code) in [
+        ("check", 3, "no-game"),
+        ("shot x.png", 3, "no-game"),
+        ("export --mac", 3, "no-game"),
+        ("tools", 3, "no-running-game"),
+        ("trace x.thrum-rec --tick 1", 3, "no-game"),
+        ("trace --live --tick 3", 3, "no-running-game"),
+        ("trace", 2, "T0902"),
+        ("trace --live --tick x", 2, "T0901"),
+        ("trace --live --tick 0", 2, "T0901"),
+        ("trace x.thrum-rec --tick 1 --input lmb", 2, "T0903"),
+        ("takes", 3, "no-game"),
+        ("takes --open x", 3, "no-game"),
+        ("takes --record fixed --ticks 2", 3, "no-game"),
+        ("takes --record fixed", 2, "invalid-command"),
+        ("takes --record fixed --ticks two", 2, "invalid-command"),
+        ("takes --target zz", 2, "invalid-command"),
+        ("takes --open x --replay y", 2, "invalid-command"),
+        ("takes --open x --pin", 2, "invalid-command"),
+        ("new", 2, "invalid-command"),
+        ("docs watr", 2, "unknown-name"),
+        ("describe nothing", 2, "unknown-name"),
+        ("inspect absent.glb", 1, "io-error"),
+        ("inspect", 0, ""),
+        ("help", 0, ""),
+    ] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_thrum"))
+            .args(line.split(' '))
+            .args(["--message-format", "json"])
+            .current_dir(folder.path())
+            .output()
+            .expect("run thrum");
+        let told: Value = serde_json::from_slice(&output.stdout).expect("one JSON document");
+        assert_eq!(output.status.code(), Some(exit), "{line}: {told}");
+        assert_eq!(told["success"], exit == 0, "{line}: {told}");
+        assert_eq!(
+            told["error_code"].as_str().unwrap_or_default(),
+            code,
+            "{line}: {told}"
+        );
+        finishing.retain(|name| !line.starts_with(name));
+    }
+    assert_eq!(finishing, Vec::<&str>::new(), "commands with no line above");
+    let left: Vec<_> = std::fs::read_dir(folder.path()).unwrap().collect();
+    assert_eq!(left.len(), 1, "a refused command made files: {left:?}");
+
     let (code, told, _) = thrum(&["docs", "Sprit", "--message-format", "json"]);
     assert_eq!(code, ExitCode::from(2));
     let told: Value = serde_json::from_str(&told).unwrap();

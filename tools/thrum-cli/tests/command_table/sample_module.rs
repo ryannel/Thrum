@@ -83,7 +83,7 @@ fn run_echo(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
     ExitCode::from(exit_code)
 }
 
-fn run_sum(_context: &McpContext<'_>, input: &Value) -> Result<Value, String> {
+fn run_sum(_context: &McpContext<'_>, input: &Value) -> Result<Value, Box<dyn std::error::Error>> {
     let a = input["a"]
         .as_i64()
         .ok_or_else(|| "a must be an integer".to_owned())?;
@@ -98,7 +98,10 @@ fn run_dual_cli(context: &mut CliContext<'_>, args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-fn run_dual_mcp(_context: &McpContext<'_>, input: &Value) -> Result<Value, String> {
+fn run_dual_mcp(
+    _context: &McpContext<'_>,
+    input: &Value,
+) -> Result<Value, Box<dyn std::error::Error>> {
     let label = input["label"]
         .as_str()
         .ok_or_else(|| "label must be a string".to_owned())?;
