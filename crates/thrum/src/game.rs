@@ -483,16 +483,15 @@ impl Game {
         }
         let global = state.resources.types();
         let deep = scenes.iter().any(Definition::is_3d);
+        let sky_alone = || crate::Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 8.0, -10.0]);
         let views: Vec<_> = scenes
             .iter()
             .map(|scene| screen::SceneView {
                 shader: scene.shader,
                 camera: scene.camera.unwrap_or_default(),
                 // Every scene of a 3D game has a view, so one with only an interface shows it
-                // over the sky.
-                camera3d: scene
-                    .camera3d
-                    .or_else(|| deep.then(crate::Camera3d::default)),
+                // over the sky, with no edge of the planet across it.
+                camera3d: scene.camera3d.or_else(|| deep.then(sky_alone)),
                 sky: scene.sky.unwrap_or_default(),
                 ground: scene.ground,
                 acoustics: scene.acoustics.clone().unwrap_or_default(),

@@ -598,11 +598,11 @@ impl Solids {
         let state = &game.authority.state;
         let shown = game.shown_scene == Some(state.scene_entry);
         let start = &game.views[state.scene];
-        let view = game.screen.view3d.filter(|_| shown).unwrap_or_else(|| {
-            // A menu stands before the sky alone, with no edge of the planet across it.
-            let sky = || crate::Camera3d::looking_at([0.0, 2.0, 0.0], [0.0, 8.0, -10.0]);
-            start.camera3d.unwrap_or_else(sky).view()
-        });
+        let view = game
+            .screen
+            .view3d
+            .filter(|_| shown)
+            .unwrap_or_else(|| start.camera3d.unwrap_or_default().view());
         let sky = game
             .screen
             .value::<Sky>()

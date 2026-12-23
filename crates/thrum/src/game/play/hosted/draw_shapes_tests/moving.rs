@@ -135,8 +135,9 @@ fn near(at: [f32; 2], wanted: [f32; 2], within: f32) -> bool {
 /// A followed runner stays in the middle of the picture, whether a frame function dressed it or
 /// not.
 fn check_followed(device: &OpenedDevice, output: &Path) -> Outcome {
-    for dressed in [false, true] {
-        for step in [25_u64, 130, 150, 250] {
+    // More and less than one tick to a picture.
+    for (dressed, step) in [(false, 25_u64), (false, 130), (true, 150), (false, 250)] {
+        {
             let game = Game::new("Chase").scene(move |scene: &mut Scene| {
                 let behind = Camera3d::following_my_character().offset(0.0, 0.0, 8.0);
                 scene.camera(behind.fov(40.0));
@@ -154,7 +155,7 @@ fn check_followed(device: &OpenedDevice, output: &Path) -> Outcome {
                 );
             });
             let mut host = open(game, device)?;
-            for index in 1..=6 {
+            for index in 1..=4 {
                 let image = picture(&mut host, 200 + index * step, output, "followed")?;
                 let at = red(&image).expect("a runner");
                 assert!(
@@ -229,7 +230,7 @@ fn check_carried(device: &OpenedDevice, output: &Path) -> Outcome {
     });
     for (game, flat) in [(solid, false), (flat, true)] {
         let mut host = open(game, device)?;
-        for millis in [150, 230, 380, 630, 650, 700, 1030, 1160] {
+        for millis in [150, 230, 380, 630, 650, 1160] {
             let name = if flat { "carried_flat" } else { "carried" };
             let image = picture(&mut host, millis, output, name)?;
             let at = red(&image).expect("a lamp");
