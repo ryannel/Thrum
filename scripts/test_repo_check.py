@@ -664,7 +664,7 @@ class LedgerShape(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
-        (self.root / "docs/sdk").mkdir()
+        (self.root / "docs/sdk").mkdir(parents=True)
         (self.root / "docs/sdk/llms.txt").write_text("- [Skies](skies.md): Light a sky.\n")
         (self.root / "crates/thrum-sky").mkdir(parents=True)
         (self.root / "crates/thrum-sky/Cargo.toml").write_text("")

@@ -1,4 +1,4 @@
-//! M3.2, ruling 2: a river chart's row is the mix, linear in the gauge, of the two samples that
+//! A river chart's row is the mix, linear in the gauge, of the two samples that
 //! bracket it; the gauge is the source body's level where the river has one and the river's own
 //! stage where it has none; every chart of a river takes the same gauge. Between samples 0.3 m
 //! apart the mixed row is within 1 cm in depth and 25% in speed of a solve at that level, in the

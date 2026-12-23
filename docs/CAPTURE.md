@@ -1,211 +1,98 @@
-# Engine-output capture and unattended windows
+# Seeing the engine
 
-This guide covers submitted-output capture on Mac, Chrome WebGPU, and the iOS simulator, unattended Mac virtual-display
-leases, the visual test battery, and weather/scene capture runners.
+This page is how you look at what Thrum draws, as pictures and as motion, with nobody at the screen. The capture takes
+its pictures from inside the renderer, so what you review is the frame the player would have been shown, and no window,
+screen recording permission or person is needed.
+
+| You want to see | Use |
+|---|---|
+| One picture of a game | `thrum shot frame.png`, or `thrum run --offscreen` ([the SDK's guide](sdk/run.md)) |
+| A turn of a game, kept and compared | `thrum takes` ([takes and markers](plans/PLAY-REVIEW/DESIGN.md)) |
+| Whether the whole engine looks right in motion | [The visual battery](#visual-battery) |
+| A storm, mist or front passing over the water scene | [Weather passages](#weather-passages) |
+| The proving ground in one exact case | [Mac](#mac-engine-capture), [Chrome](#chrome-webgpu) or [simulator](#ios-simulator) capture |
+| What weather costs at play speed | [Weather in play](#weather-in-play). For two versions of anything, use [paired timing](PAIRED-TIMING.md) |
+| A real Mac window | [Unattended AppKit windows](#unattended-appkit-windows) |
+
+Judge motion in motion. A still cannot show a flicker, a swim or a late shadow, and a capture that is technically
+complete says nothing about whether the scene looks good.
+
+## How a frame is taken
+
+1. A **driver** offers the renderer a chance to draw. On the Mac this is `Offscreen` in
+   `crates/thrum-app/src/offscreen.rs`, which stands in for the display and nothing else: the world thread, the frame
+   limits, interpolation and overload are the ones a player gets.
+2. The renderer draws, and the **tap** in `crates/thrum-render/src/runtime/submitted_capture.rs` copies the finished
+   image in the same submission. With the tap off it creates nothing.
+3. The copy arrives with its own record: its tick, how far it sits between ticks, when it was submitted, and which
+   device and presenter drew it.
+4. The **writer** (`crates/thrum-app/src/capture_writer.rs`) hashes each original frame, then compresses the difference
+   from the frame before, on threads of its own.
+5. A script checks that every frame arrived, in order and with the right hash, and packages pictures and a movie.
+
+The renderer owns the tap and its buffers, `thrum-app` the clock, the driver and the writer, the game its scenario, and
+the script the verdict. The Chrome and simulator captures read the same tap.
+
+## Decisions that bind
+
+- **Copy the submitted frame, never draw it again.** A second drawing has other histories, exposure and timing, so it
+  can look right when the player's frame did not.
+- **The tap never blocks the renderer.** When its buffers are full it submits the frame without a copy and counts an
+  **omission**. A sequence with an omission is incomplete, because the lost frame may be the faulty one. A larger buffer
+  only puts the loss off.
+- **`--admission wait` holds the next frame back instead**, until a buffer is free. Every submitted frame then has a
+  picture and load shows as wider gaps. Such a run can say nothing about frame rate, so `omit` stays the default.
+- **Time is real or declared, and labelled.** `realtime` runs on the clock and keeps every stall. `fixed` steps a
+  declared schedule and is smooth however slow the drawing was, so it proves how a frame looks and never how the game
+  runs.
+- **A captured run is not a timing.** Reading back 1920 × 1080 at 120 frames a second moves about a gigabyte a second.
+  Time with the capture off (`--observer-only`).
+- **An incomplete Mac capture answers 75 and is not tried again by itself.** A crash or a wrong hash is a failure. The
+  Chrome and simulator captures have no such answer: whatever stops them is a failure.
+- **No screen permission.** The Chrome and simulator captures refuse to run unless macOS denies them screen recording,
+  and the Mac capture records whether it was denied. This proves that the pixels came from the engine and not from the
+  desktop.
+- **The supervisor ends Chrome.** Chrome starts through a small launcher app, which gives it an identity macOS can deny
+  permission to. `scripts/browser_capture_shutdown.mjs` asks that launcher to stop it, because the exit of the command
+  that opened the app does not prove that Chrome has gone.
+
+What is captured is the engine's image. AppKit and UIKit controls, page elements, the compositor and the panel are not
+in it.
 
 ## Mac engine capture
 
-`scripts/capture_v1_runtime.py` records the V1 game through the renderer's submitted-output tap (requires a real Metal
-adapter, Python 3, Swift/CoreGraphics, FFmpeg/FFprobe, and `zstd`). It never requests Screen Recording permission or
-alters console lock; unavailable hardware or incomplete captures exit nonzero (`75` for incomplete/unjudged runtime
-records).
+Build first, then hold the GPU only for the capture. Compilers and cookers beside a capture slow its disk.
 
 ```sh
 rustup run stable cargo build --locked --offline --release -p v1-game
 rustup run stable cargo build --locked --offline -p thrum-cook
-target/debug/thrum-cook cook examples/v1-game/assets/showcase tmp/t2-capture-m0/valley
+target/debug/thrum-cook cook examples/v1-game/assets/showcase tmp/my-look/valley
 python3 scripts/device_lock.py gpu -- \
   python3 scripts/capture_v1_runtime.py --binary target/release/v1-game \
-    --store tmp/t2-capture-m0/valley --output tmp/t2-capture-m0/pan --case pan --mode realtime
+    --store tmp/my-look/valley --output tmp/my-look/pan --case pan --mode realtime
 ```
 
-Do not run compilers or cookers alongside qualification/cost runs (the GPU lock does not serialise disk traffic).
+It needs FFmpeg, `zstd` and Swift, and 16 GiB free. The output holds `manifest.json` (what was built, asked for and
+seen), `runtime.json` (one row a frame), `preview-1x.mp4`, `contact.png` and the lossless frames.
 
-## Unattended AppKit windows
+- `--mode realtime`, `fixed` or `still`, one settled frame.
+- `--case` chooses the scenario, and `--help` lists them. `pan`, `route --route FILE`, `checkpoint --params FILE` and
+  `clouds-inspect --cloud-take FILE` cover most looks. `render-stall`, `input-stall` and `writer-slow` are faults on
+  purpose.
+- `--source sdr` is the displayed image. `scene-linear` is the light before exposure and the display curve, as 16-bit
+  floats.
+- `--extent`, `--render-scale`, `--recipe` and `--reconstruction` choose the size and the drawing path.
+- `--defer` records several runs back to back. Finish each with `--finalize`, and add `--verify-only` to check the
+  hashes without writing pictures.
+- `--profile` samples the processor, in a run of its own. `THRUM_CAPTURE_PACING=active` spins between frames in place of
+  sleeping, for comparing capture on with capture off.
 
-A game run that does not test its window runs off-screen (MCP `start` defaults to `offscreen`, `thrum shot <file>`, T2
-engine capture, or `thrum-app`'s off-screen adapter) and needs no display. Use `scripts/background_launch.py` only when
-a run needs a real Mac window, surface presentation, or screen recording. Always build before taking a lease:
-
-```sh
-cargo build --locked -p v1-game
-python3 scripts/background_launch.py -- cargo run --locked -p v1-game
-# For `thrum run` or MCP `start`, prebuild before leasing:
-(cd /path/to/game && python3 /path/to/thrum/scripts/lease_build.py prebuild -- thrum run)
-python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum run'
-```
-
-Check scripts that lease around `thrum run` or MCP `start` use `lease_build.prebuild` before the lease and
-`lease_build.guard` inside it (failing if the first build compiles anything). Every script that leases a run area must
-be registered in `tests/fixtures/platform-runtime-mac/lease-sites.json`.
-
-### Shared virtual display, pointer guard, and display sleeper
-
-- **Shared display (`scripts/display_host.py`):** every unattended window shares one per-user virtual display
-  (`Thrum Shared Display`, 3456×2234 HiDPI split into four 1728×1117 run areas, state in
-  `~/Library/Application Support/Thrum/virtual-display/`). The wrapper sets `THRUM_DISPLAY=Thrum Shared Display#area=N:x,y,w,h`.
-  When all four areas are busy, a lease waits up to 5 minutes before exiting `75`. The display stays online until
-  logout, restart, or `display_host.py stop` (never removed between leases).
-- **Lease lifecycle & limits:** leases end when the launcher pipe closes, an ancestor process exits (`run_gone`), or
-  the limit expires (`limit`, default and max 30 minutes via `--limit SECONDS`; exit `124`). The helper holds a
-  display-sleep assertion because leased windows stop presenting if the built-in panel sleeps
-  (`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`). Ordering a game window behind the owner's
-  windows on the built-in screen does not work: WP18's measurement outcome is `keep` because AppKit marks occluded
-  windows non-presenting (`tests/fixtures/platform-runtime-mac/covered-window-measurement.json`).
-- **Creation budget & load gate:** a boot allows at most five display creations (`creations.json`) and refuses creation
-  when `colorsync.displayservices` is overloaded. Refusals exit `75` with JSON naming the reason; the remedy is a
-  restart (or logout/login), never a retry. A lease can tighten a running host: each lease passes its checkout's budget
-  and threshold, and the host keeps the lower value for the rest of the boot.
-- **Pointer guard (`scripts/pointer_guard.py`):** started automatically whenever the shared display is online. It places
-  the shared display so it meets the owner's displays at one corner point (never sharing an edge), and any pointer that
-  enters the shared display is moved to the nearest point of the owner's screens within a second; a pointer on an
-  owner's screen is never moved. Needs no OS grants.
-- **Display sleeper (`scripts/display_sleeper.py`) and wake gate:** started automatically by leases and `status`. It
-  calls `pmset displaysleepnow` once the built-in panel is lit, Screen Sharing is disconnected, nothing prevents display
-  sleep, owner input is older than the **owner-away time** (macOS's own display-sleep timer unless overridden), and the
-  **wake gate** is free for the **sleep margin** (30 s). Configure `margin_s`, `gather_s`, and optional `owner_away_s`
-  in `display-sleeper/settings.json` inside the host folder.
-- **Panel waking & gathering:** a run that needs a real window takes a lease and wakes nothing itself. A lease finding
-  the built-in panel asleep waits for the **gather time** (60 s, `gather_s` in `display-sleeper/settings.json`) so
-  concurrent leases start together on one wake inside the wake gate; callers should add `gather_s` to their timeouts.
-- **Waking the panel by hand:** only for work that shows on the built-in panel, or a run that stalled because the display
-  slept, and only for that run. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or
-  idles. Wake it with `caffeinate -u -t 3`. If the flag is still true, run `pmset displaysleepnow`, wait three seconds and
-  run `caffeinate -u -t 3` again. Never ask the owner to unlock it, and let it sleep afterwards.
-
-**Display host commands:**
-- `python3 scripts/display_host.py status` — shows creation count, budget/threshold, host/areas, `pointer_guard`, and
-  `display_sleeper`. Its `pointer_guard` part says whether a pointer guard is running, corner placement, and returns.
-  Its `display_sleeper` part says whether a display sleeper is running, margins/times, wait state, and `leases_waiting`.
-- `python3 scripts/display_host.py stop` — ends the host and removes the display (only when no lease is held).
-- `python3 scripts/display_host.py audit [PATH ...]` — flags checkouts using an older virtual-display protocol;
-  the audit compares each checkout's budget/threshold against the current checkout, names a checkout whose leases start
-  no pointer guard, and flags one whose leases start no display sleeper or wake gate (exits `1` if any found). Any named
-  builder checkout must rebase onto `main` before opening a window.
-
-**Explicit screens & attended sittings:**
-- To target an existing screen: `THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- <cmd>`
-  (`THRUM_DISPLAY=0` lists screens and exits). Background windows have no Dock icon and stay behind ordinary windows.
-- For attended built-in ProMotion cadence, fullscreen/Spaces, or 1× smoothness sittings, run outside a virtual-display
-  lease with `env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 …`
-  (the built-in panel must be awake and active; verify display ID with `scripts/qualify_mac_m2.py --preflight-display ID`).
-
-## Modes and controls
-
-- **Modes:** `--mode still` (one settled submission), `--mode fixed` (synthetic camera/timebase samples; never proves
-  live smoothness), `--mode realtime` (actual monotonic elapsed time, recording oversleep/stalls).
-- **Admission (Mac realtime):** defaults to `--admission omit` (required for cadence/observer-cost qualification).
-  `--admission wait` drains staging slots before admitting the next frame (retains every submitted frame; used by
-  exact-image realtime arms). Incomplete records (`complete: false`) exit `75` with no silent retry.
-- **Sources & params:** `--params PATH` loads a parameter file; `--source sdr` (default RGBA8) or `--source scene-linear`
-  (RGBA16Float, 8-byte exact). Both record the 8-word GPU exposure packet.
-- **Common `--case` values:** `pan` (120 Hz 1920×1080 yaw pan), `running`, `checkpoint --params FILE`, `route --route FILE`,
-  `exit-route --route FILE`, `exit-drift`, `off` (capture disabled), `variants`, diagnostic stalls (`render-stall`,
-  `input-stall`, `writer-slow`), and cloud cases (`clouds-still`, `clouds-drift`, `clouds-wind`, `clouds-cycle`,
-  `clouds-life`, `clouds-inspect --cloud-take PATH`, `clouds-route --route PATH`). Add `--observer-only` for capture-off
-  timing arms.
-- **Cloud & weather controls:** `THRUM_CLOUDS=shade|sky|front|world-light|off`, `THRUM_CLOUD_PRESET=clear|fair|broken|overcast`,
-  `THRUM_CLOUD_WIND`, `THRUM_CLOUD_TIME_SCALE` (1–60), `THRUM_CLOUD_FRONT_QUALITY` (0–2), `THRUM_CLOUD_INITIAL_TIME`,
-  `THRUM_PARAMS`, and `--cloud-store PATH`. Water scene equivalents: `THRUM_WATER_CLOUDS=front`, `THRUM_WATER_FRONT_TIME`,
-  `THRUM_WATER_WEATHER_SPEED` (1/8/60), `THRUM_WATER_FRONT_AIR=spatial|average`, `THRUM_WATER_WALK=lake|sea|river`,
-  `THRUM_WATER_QUALITY=low|medium|high|ultra`.
-- **UI & proving selections:**
-  - *Status / menu:* `THRUM_SCENE=interface` + `THRUM_INTERFACE_TEXT=status|menu` + `THRUM_FONT_STORE=...`; review via
-    `scripts/review_interface_status.py` and `scripts/review_interface_menu.py`.
-  - *Placed cloud library:* `python3 scripts/capture_cloud_library.py --help`.
-
-### Visual battery
-
-The visual battery tests Thrum across player journeys on Metal and hardware Chrome WebGPU to rank engine defects by
-player impact (`python3 scripts/visual_battery.py list`; suites: default 13-journey player round, `--suite transition`,
-`--suite engine` without external River Bend, `--suite classic`).
-
-```sh
-out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/player-03"
-export PATH="$PATH:${CARGO_HOME:-$HOME/.cargo}/bin"
-export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
-python3 scripts/river_bend.py prepare ../valley-showcase
-python3 scripts/device_lock.py gpu -- python3 scripts/visual_battery.py capture "$out" --suite transition --target metal
-python3 scripts/device_lock.py chrome -- python3 scripts/visual_battery.py capture "$out" --suite transition --target chrome
-python3 scripts/visual_battery.py build "$out" --suite transition --previous "$(dirname "$out")/player-02"
-```
-
-**Review & ranking workflow:**
-1. Open `watch.html` before reading any prior findings; give the same unlabelled movies to a second independent reviewer.
-   Watch every journey in motion at 1× (`B` switches backend, arrows step, `N` marks the moment).
-2. Save a unique `review-<agent>.json` in the round directory (`issues` entries with `key`, `view`, `tick`, `impact`
-   1–5, `seen`, `expect`; 5 = breaks illusion, 4 = immediately distracts, 3 = obvious on replay, 2 = local distraction,
-   1 = close inspection). Map synonym keys in `aliases.json` and confirmed asset/fixture issues in `fixture-notes.json`.
-3. Run `python3 scripts/visual_battery.py rank "$out" --shared` to update
-   [FINDINGS.md](../.orchestrate/evidence/CLOUDS/visual-rounds/FINDINGS.md) and open `ranked.html` to replay the top
-   engine issues. After fixes, recapture in a fresh round directory with `--previous "$out"`.
-
-### Weather passages
-
-Preview weather passages interactively with `THRUM_WEATHER_PASSAGE=<name> ./dev scene examples/water` (web:
-`?passage=<name>&quality=high`). Named passages include `tower`, `squall`, `veil`, `winds`, `closing`, `lifting`,
-`streets`, `ridge`, `clear`, `overcast`, plus local mist/lake cases (`mist`, `hollow`, `drift`, `crossing`). Suffixes
-adjust a passage: `.control`, `.seed39`, `.solar`, `.at<seconds>`, `.rate<1..60>`, `.walk`.
-
-Capture individual motion takes with `scripts/capture_weather.py` (default 960×540 @ 30 fps; `--full` for 2560×1440):
-
-```sh
-python3 scripts/capture_weather.py tower --target metal --seconds 50 --output tmp/weather/tower
-python3 scripts/capture_weather.py squall.at1270.walk --target chrome --seconds 20 --output tmp/weather/rain
-```
-
-### Weather comparison runner
-
-Use `scripts/weather_battery.py` (`--list` for all events/views) to capture paired Metal/Chrome weather passages,
-verify receipts against the independent CPU `survey.json` replay, and build a side-by-side `watch.html`:
-
-```sh
-python3 scripts/weather_battery.py --output tmp/sky --event ridge --target metal
-python3 scripts/weather_battery.py --output tmp/sky --event ridge --target chrome
-python3 scripts/weather_battery.py --output tmp/sky --event ridge --review   # or --verify
-```
-
-Print the headless CPU survey without a GPU via `cargo run --release -p water-scene --example weather_survey -- squall 1800 30`.
-See [the clouds design](plans/CLOUDS/DESIGN.md#a-storm-moving-across-the-valley) for how the weather is modelled.
-
-### Weather in play
-
-Measure capture-off live weather cost at 2560×1440 (1×, `--mode cadence` without GPU timestamps vs. `--mode passes`
-with GPU timestamps; never sum overlapping Apple GPU pass intervals) via `scripts/weather_budget.py`:
-
-```sh
-python3 scripts/weather_budget.py --target metal --output tmp/sky/live
-python3 scripts/weather_budget.py --target chrome --output tmp/sky/live
-```
-
-Use `--passage`, `--quality`, `--scale`, `--height`, and `--recipe apple-tile|portable` to isolate subsets; keep each
-configuration in its own output directory. For built-in panel cloud cadence on an unlocked Mac, use
-`python3 scripts/cloud_cost.py cadence --scene wind` and `hold --scene wind`.
-
-### Navigation selection
-
-Run the forest navigation overlay with `THRUM_SCENE=forest` and `THRUM_NAVIGATION=1` (or `routes` for the keeper/stray
-gate scenario; Chrome: `--navigation on`, `--navigation-from TICKS`). Generate bound valley routes with
-`python3 scripts/nav_valley_routes.py BINDING OUTPUT [--routes|--wildlife]` and capture with `--case forest-route`.
-Cook and verify navigation tile stores with `cargo run --release -p v1-game --example nav_valley_store -- cook BINDING STORE`
-and `python3 scripts/nav_conformance.py store --output RECORD`. For wildlife herd/flock scenes, use `THRUM_WILDLIFE=1`
-(`--wildlife on` in Chrome).
-
-## Artifacts, bounds, and retention
-
-- **`runtime.json` & `manifest.json`:** join opportunities, submissions, ticks, interpolation/lead metadata, device/presenter
-  generations, GPU/CPU timings, source/shader/cooked digests, and read-only permission/console witnesses.
-- **Lossless spool (`frames.zst`):** XOR-delta + Zstd level 1 with pre-encoding per-frame SHA-256 hashes (capped at
-  1,024 full-size records, 16 GiB free/output preflight; `THRUM_CAPTURE_ENCODING=raw` for raw diagnostic control). Use
-  `--defer` between back-to-back captures, then finalize:
-  ```sh
-  python3 scripts/capture_v1_runtime.py --output tmp/t2-capture-m0/pan --finalize --verify-only
-  ```
-  Omit `--verify-only` to generate PNGs, `timeline.ffconcat`, `preview-1x.mp4`, and `contact.png`.
-- **Diagnostic pacing/profiling:** use `--profile` for separate CPU-sampled arms, and `THRUM_CAPTURE_PACING=active` for
-  controlled OFF/ON observer-cost comparisons (never subtract noisy sleep-paced callback medians).
-- **Retention:** keep bulk archives local under `tmp/` through review ([ASSET-LIFECYCLE.md](ASSET-LIFECYCLE.md)), promote
-  only compact excerpts/hashes to `.orchestrate/evidence/`, and delete reconstructible expanded PNGs after verification.
+Scenes read their conditions from variables. In the proving ground these are `THRUM_CLOUDS`, `THRUM_CLOUD_PRESET`,
+`THRUM_CLOUD_WIND`, `THRUM_CLOUD_TIME_SCALE`, `THRUM_PARAMS` and the interface scene's
+`THRUM_INTERFACE_TEXT=status|menu` (`examples/v1-game/src/content.rs`). The water scene has `THRUM_WATER_CLOUDS`,
+`THRUM_WATER_WALK=lake|sea|river` and `THRUM_WATER_QUALITY` (`examples/water/src/settings.rs`). Three more runners build
+on this one: `scripts/capture_cloud_library.py` for placed clouds, and `scripts/review_interface_status.py` and
+`scripts/review_interface_menu.py` for the interface.
 
 ## Chrome WebGPU
 
@@ -213,25 +100,176 @@ and `python3 scripts/nav_conformance.py store --output RECORD`. For wildlife her
 sh examples/v1-game/web/build.sh
 rustup run stable cargo build --locked --offline -p thrum-cook
 python3 scripts/device_lock.py gpu -- \
-  node scripts/capture_v1_browser.mjs --mode realtime --output tmp/t2-capture-m1/my-route
-python3 scripts/package_v1_browser.py --output tmp/t2-capture-m1/my-route
+  node scripts/capture_v1_browser.mjs --mode realtime --output tmp/my-look/chrome
+python3 scripts/package_v1_browser.py --output tmp/my-look/chrome
 ```
 
-Requires Node 24+, real hardware WebGPU (software GPUs are refused), Chrome, and Xcode Swift for the local permission-isolated
-launcher app. Supports `--mode fixed|realtime`, `--scene exit`, `--clouds shade|sky|front|off`, `--cloud-view FILE`,
-and diagnostic controls (`--control stall|resize|saturation|slow|loss|off`, where negative controls pass when
-`complete: false` and `negative_control_pass: true`). Output is preflighted and capped at 16 GiB; DOM chrome and OS
-composition are excluded from captured pixels.
+It needs Node 24, Chrome, `wasm-bindgen` at the version in `Cargo.lock`, and a real GPU: a software one is refused.
+`--control stall|resize|saturation|slow|loss` breaks the run on purpose, and then passes when the capture reports itself
+incomplete.
 
-## iOS simulator submitted-output workflow
+## iOS simulator
 
 ```sh
 python3 scripts/device_lock.py simulator -- \
-  python3 scripts/capture_v1_simulator.py --case all --output tmp/t2-capture-m2/my-route
-python3 scripts/package_v1_simulator.py --session tmp/t2-capture-m2/my-route/01-pan
+  python3 scripts/capture_v1_simulator.py --case all --output tmp/my-look/simulator
+python3 scripts/package_v1_simulator.py --session tmp/my-look/simulator/01-pan
 ```
 
-Holds the exclusive `simulator` lock (keep within the 30-minute hold limit; pass `--no-build` to reuse a built app and
-cooker). Runs a clean app install via the [shared simulator lifecycle](../scripts/simulator_lifecycle.py)
-and records submitted foreground engine pixels (UIKit/OS composition excluded; preflights 20 GiB free, capped at 8 GiB /
-1,024 records). Simulator runs verify function, lifecycle, touch, and rotation — never physical iPhone performance.
+It installs the app fresh through [the shared simulator lifecycle](../scripts/simulator_lifecycle.py) and needs 20 GiB
+free. `--no-build` uses the app and cooker already built. The simulator shows that touch, rotation and going to the
+background work. It says nothing about an iPhone's speed.
+
+## Visual battery
+
+The battery walks a player through the engine's scenes on Metal and in Chrome, so that the faults a player would notice
+most are found and fixed first. `python3 scripts/visual_battery.py list` prints the visits. The default suite has 13
+journeys, `transition` adds two controls, `engine` leaves out the external River Bend, and `original` and `classic` are
+the older, shorter sets.
+
+```sh
+out="$(git rev-parse --path-format=absolute --git-common-dir)/orchestrate/evidence/CLOUDS/visual-rounds/<new round>"
+export THRUM_SCENE_OUTPUT="$PWD/tmp/visual-rounds/web"
+python3 scripts/river_bend.py prepare ../valley-showcase
+python3 scripts/device_lock.py gpu -- python3 scripts/visual_battery.py capture "$out" --target metal
+python3 scripts/device_lock.py chrome -- python3 scripts/visual_battery.py capture "$out" --target chrome
+python3 scripts/visual_battery.py build "$out" --previous "<the round before>"
+```
+
+`capture` refuses a checkout with uncommitted changes, so that the round can be drawn again.
+
+1. **Watch first.** Open `watch.html` before you read any earlier finding, and give the same unlabelled movies to
+   somebody who has not seen them. Watch every journey at normal speed. `B` changes the device, the arrows step, and `N`
+   marks the moment. Check a suspected fault at the same tick on both devices.
+2. **Write down what a player sees.** The page exports `review-<agent>.json` for you to save in the round. It holds
+   `reviewer`, `round` (the value in `round.json`), `watched` (views such as `bend/metal`) and a list `issues` of `key`,
+   `view`, `tick`, `impact`, `seen` and `expect`. `rank` refuses a review that did not watch every scene on at least one
+   device. An impact of 5 breaks the illusion, 4 distracts at once, 3 is plain on replay,
+   2 distracts in one place, and 1 takes a close look. Reuse the keys of earlier findings.
+3. **Rank.** `python3 scripts/visual_battery.py rank "$out" --shared` orders the faults by median impact, then by how
+   many reviewers saw them, then by how many scenes show them, and updates the shared `FINDINGS.md` beside the rounds.
+   `aliases.json` joins two names for one fault, and `fixture-notes.json` sets aside faults of the scene's own assets.
+4. **Fix the top three, if fixes were asked for.** Capture both devices into a fresh folder, compare with `--previous`,
+   and walk the whole battery again, because a fix can move the fault. Otherwise stop at the ranked list.
+
+Rank faults of the engine. Change a scene's assets only when that helps to show an engine fault.
+
+## Weather passages
+
+A passage is a named stretch of weather in the water scene that plays the same way each time. See one live with
+`THRUM_WEATHER_PASSAGE=squall ./dev scene examples/water`, or with `?passage=squall` in its page. The names are in
+`examples/water/src/clouds/passage.rs`: `tower`, `squall`, `veil`, `winds`, `closing`, `lifting`, `streets`, `ridge`,
+`clear`, `overcast`, `mist`, `hollow`, `drift` and `crossing`. Options follow with dots: `squall.at1270.rate8.walk`
+starts 1,270 seconds in, runs at eight times speed and follows somebody walking.
+
+```sh
+python3 scripts/device_lock.py gpu -- \
+  python3 scripts/capture_weather.py squall.at1270.walk --target metal --seconds 20 --output tmp/weather/rain
+python3 scripts/device_lock.py gpu -- \
+  python3 scripts/weather_battery.py --output tmp/sky --event ridge --target metal    # then --target chrome
+python3 scripts/weather_battery.py --output tmp/sky --event ridge --review
+```
+
+`capture_weather.py` records one passage, uncommitted edits included. `weather_battery.py` records a set on both devices,
+from a clean commit, and checks each picture's
+record against the same storm worked out on the processor. `--review` also builds a side-by-side `watch.html`. To print
+the storm alone, with no GPU, run `./dev cargo run --release -p water-scene --example weather_survey -- squall 1800 30`.
+[The clouds design](plans/CLOUDS/DESIGN.md) explains the weather.
+
+### Weather in play
+
+`python3 scripts/weather_budget.py --target metal --output tmp/sky/live` measures weather at play speed with the capture
+off. Start it with `python3 scripts/device_lock.py quiet --`, so that nothing else draws. `--mode cadence` gives the
+frame rate with no GPU timestamps, and `--mode passes` the cost of each pass. Never add the passes up: Apple's GPU runs
+them side by side, so their times overlap. Give each configuration a folder of its own.
+`python3 scripts/cloud_cost.py cadence --scene wind` measures on the built-in panel, which must be awake.
+
+## Navigation selection
+
+`THRUM_SCENE=forest THRUM_NAVIGATION=1` draws paths and walkers over the forest, `THRUM_NAVIGATION=routes` shows two
+walkers and a gate, and `THRUM_WILDLIFE=1` a herd and a flock. Chrome has `--navigation on` and `--wildlife on`.
+`python3 scripts/nav_valley_routes.py BINDING OUTPUT` writes the camera routes, for `--case forest-route`, and its
+`--help` says what happens at which tick. Cook the tile store with
+`./dev cargo run --release -p v1-game --example nav_valley_store -- cook BINDING STORE`, and check it with
+`python3 scripts/nav_conformance.py store --output RECORD`.
+
+## Unattended AppKit windows
+
+A run that does not test its window runs off-screen, and needs no display at all. One that needs a real Mac window takes
+a **lease** on a hidden display that every checkout shares, so that nothing opens in front of the owner. Build before
+the lease, never inside:
+
+```sh
+./dev cargo build --locked -p v1-game
+python3 scripts/background_launch.py -- target/debug/v1-game
+# `thrum run` and MCP's `start` build the game themselves, so build it for them first:
+(cd /path/to/game && python3 /path/to/thrum/scripts/lease_build.py prebuild -- thrum run)
+python3 scripts/background_launch.py -- sh -c 'cd /path/to/game && exec thrum run'
+```
+
+A script that leases calls `lease_build.prebuild` before and `lease_build.guard` inside, which stops a compile, and is
+listed in `tests/fixtures/platform-runtime-mac/lease-sites.json`. `scripts/test_background_launch.py` looks for
+sentences of this section, so run it after rewording one. [The Mac platform
+design](plans/PLATFORM-RUNTIME-MAC/DESIGN.md) says why there is a shared display and what was tried first.
+
+### Shared virtual display, pointer guard, and display sleeper
+
+**What a lease gives you.** One of four areas of 1728 × 1117 points on one display that stays until logout or restart.
+When all are taken, a lease waits five minutes and then exits 75. It ends with its command, when the program that
+started it exits, or after 30 minutes, with exit 124 (`--limit SECONDS` for less).
+
+**When a lease is refused.** Each creation of the display leaves work behind in macOS until the next restart. So a start
+of the Mac may create it five times, and none is made while the system's colour service is overloaded. The lease then
+exits 75 and names the reason. Restart the Mac: another try cannot help. Leases can only tighten a running host, never
+loosen its limits.
+
+**The pointer.** `scripts/pointer_guard.py` places the hidden display so that it meets the owner's displays at one
+corner point, and a pointer that still gets there is moved to the nearest point of the owner's screens within a second.
+In every other case a pointer on an owner's screen is never moved.
+
+**Sleep.** A window stops presenting when the built-in panel sleeps, so a lease holds the panel awake while it runs
+(`tests/fixtures/platform-runtime-mac/lease-sleep-measurement.json`). `scripts/display_sleeper.py` puts the panel back
+to sleep once nothing holds it, the owner's last input is older than the owner-away time, and both have held for the
+sleep margin of 30 seconds. The owner-away time is macOS's own sleep setting unless one is given.
+
+**Waking.** A run wakes nothing itself: its lease does. A lease that finds the panel asleep waits for the gather time,
+60 seconds, or until four are waiting, so that they start on one wake. Add that to your own deadline. The wake gate, a
+lock that leases and the sleeper share, keeps the panel from going dark under a lease that is starting. `margin_s`,
+`gather_s` and `owner_away_s` are in `display-sleeper/settings.json`, inside
+`~/Library/Application Support/Thrum/virtual-display/`.
+
+**By hand, only for work that shows on the built-in panel or a run that stalled because it slept:**
+`caffeinate -u -t 3`. The Mac never locks. `CGSSessionScreenIsLocked` reads true while the display sleeps; if it stays
+true, run `pmset displaysleepnow`, wait three seconds and wake it again. Let it sleep afterwards.
+
+**Asking the display host:**
+
+- `python3 scripts/display_host.py status` shows the areas and what is left of the creation budget. Its `pointer_guard`
+  part says whether a pointer guard is running. Its `display_sleeper` part says whether a display sleeper is running,
+  and lists `leases_waiting`.
+- `python3 scripts/display_host.py stop` ends the display, when no lease is held.
+- `python3 scripts/display_host.py audit` finds checkouts too old to share it: the audit compares each one's limits with
+  this checkout's, names a checkout whose leases start no pointer guard, and one whose leases start no display sleeper.
+  A checkout it names takes `main` before it opens a window.
+
+**On the owner's own screen.**
+`THRUM_BACKGROUND=1 THRUM_DISPLAY=2 python3 scripts/background_launch.py --existing -- <command>` uses a screen that
+exists; `THRUM_DISPLAY=0` lists them. Work on the panel's own cadence, or on full screen, runs outside a lease with
+somebody there:
+`env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 <command>`.
+`scripts/qualify_mac_m2.py --preflight-display ID` checks the panel first. A window kept behind the owner's windows is
+no way out: AppKit stops presenting a covered window, and the measurement's outcome is `keep`
+(`tests/fixtures/platform-runtime-mac/covered-window-measurement.json`).
+
+## Known limits
+
+- The tap gives colour and exposure only. The renderer can say [which surface won a
+  pixel](plans/APPLE-TILE/DESIGN.md#winning-depth-and-identity), but no capture asks it.
+- `wait` works in the Mac's real-time capture alone. Chrome and the simulator decide themselves when to draw.
+- `scripts/t2_writer_probe.py` is no spare probe: it holds the PNG packer that the captures import.
+- A capture holds a set number of frames: 1,024, or more for the long routes and weather (`record_limit` in
+  `scripts/capture_v1_runtime.py`).
+- A change that makes a capture incomplete every time shows as unjudged, not as a failure. Read the reason in the
+  manifest.
+
+Captures stay out of Git, in `tmp/`, and the bulky ones go once they have been judged ([storage](ASSET-LIFECYCLE.md)).

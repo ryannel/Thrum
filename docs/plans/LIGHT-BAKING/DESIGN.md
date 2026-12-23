@@ -1,180 +1,85 @@
-# LIGHT-BAKING: optional baked lighting, made apart from the game
+# Light baking: lightmaps made outside the game
 
-20 December 2026.
-[module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
-the brief, whose labels
-I1 to I16 the work packages carry. C04, C05, C07 and C08 in [CONTRACTS](../../design/CONTRACTS.md) and
-[the lighting decision](../../design/decisions/LIGHTING-AND-CAMERA.md) as amended bind it.
+Light that never changes can be worked out ahead of time and read back cheaply. `crates/thrum-lightbake` does that part: it
+takes a scene, runs a slow path tracer in another process, and writes **lightmaps**, textures that hold the light arriving at
+each point of a surface.
 
-## The request
+**Nothing uses it yet.** No renderer code reads a lightmap, no command starts a bake and no crate depends on this one. Live
+light is Thrum's default ([LIGHTING](../LIGHTING/DESIGN.md)). A bake is an optional saving for a scene that has been measured.
 
-The owner, in chat on 20 December 2026: "Yes, let's get baked and hybrid lighting into the plan as well.
-Dynamic by default and let the agents bake where it makes sense. I don't want baking to slow down the
-development experience at all." [Decision 12](../VISION.md#decisions): "Dynamic lighting by default. Support
-baked and hybrid lighting as optional optimisations. Agents may prepare them where they help. Starting,
-editing, reloading, testing, capturing and playing a game must never wait for lighting to bake. Foreground
-work takes priority over every bake."
+**A bake may never slow anybody down.** Editing, running, cooking, capturing and playing must not wait for one. Most of the
+design follows from that. Paths are inside `crates/thrum-lightbake/src/`.
 
-## Purpose and scope
+## The shape
 
-An agent that has profiled a scene with dynamic light may ask for a bake of the parts that do not change,
-compare it with the dynamic scene and keep it only where it wins. The designer keeps editing and playing
-the whole time. A game that never asks has none of this in its build, its cook or its frame.
-
-**Consumers.** `LIGHTING`, which samples the products at run time (its WP10 to WP13). `CONTENT-LOOP`, which
-lays out lightmap coordinates (its WP26) and later streams the products. Agents, through the tool (WP6).
-`BENCHMARKS`, which measures that iteration is no slower (its WP3 and WP7).
-
-**What exists.** `LIGHTING`'s dynamic methods, being built.
-`CONTENT-LOOP`'s cook store, where a product is keyed by everything that made it.
-
-**Commissioned.** A new crate, `thrum-lightbake`: a library and a worker program. Nothing depends on it.
-
-**Not built:**
-
-- **No bake that anything waits for.** No bake starts on save, build, cook, test, export, capture or a
-  headless run. Only an explicit request starts one.
-- **No baker in a game.** A shipped game has no baker and bakes nothing while it runs. A product that is
-  missing or does not match is replaced by the scene's prepared dynamic lighting.
-- **No upload and no paid job.** A worker on another machine is optional and provisioned by hand.
-- **No inference of what is static.** Only declared mobility makes a thing eligible. A thing that stood
-  still for a frame is not static, and a closed door that can open is a changing occluder.
-- **No baked specular.** What depends on the view stays live.
-
-## Mechanisms
-
-### 1. The worker is another process, and nothing joins it (WP1)
-
-A bake is a **bake job**: a worker process started for one immutable **scene snapshot**, with its own
-scratch folder and a byte allowance, at the lowest scheduling priority the platform has. The requester gets
-a job reference at once and reads status from the job's own record. It holds no handle it would wait on,
-no lock the worker could keep, and no pipe the worker could fill.
-
-- **Foreground progress after a request.** A status request reads the last available record once.
-  Edits, reloads and play proceed with the prepared dynamic answer wherever an activated, matching
-  product is unavailable. No foreground action polls, sleeps or waits even to a deadline for status,
-  publication, cancellation or exit. Reaping the worker and cleaning up run off the foreground path.
-- **The snapshot** is a copy by content hash of everything the bake reads: geometry, transforms, lightmap
-  coordinates, materials, lights, environment, settings and the solver's version. Its hash is the job's
-  **lighting revision**. An edit after the request does not reach the worker.
-- **Products go to their own store**, beside the cook store and never inside it, so the worker never takes
-  the cook store's lock. A product is published by one atomic rename, complete or not at all, under its
-  lighting revision.
-- **A late result is refused twice**: when it is published, if a newer request has replaced its revision,
-  and when it would be activated, if the scene's lighting revision is not the product's.
-- **The queue is one running and one pending for a scene.** A new request replaces the pending one. Cancel
-  marks the job and ends the worker, and the caller does not wait for it to end.
-- **Yielding.** The worker runs in bounded chunks and checks a foreground signal between them: input, a
-  save, a compile, a cook, a simulation, a capture or measured resource pressure pauses it. Where a device
-  cannot keep the worker from slowing the foreground, measured by `BENCHMARKS` WP3, local baking stays off
-  on that device.
-- **A crash, a stall or a full scratch folder** fails that job with its reason. Scratch is removed by the
-  next request or by the tool's own cleanup, never by a game or a cook.
-
-WP1 builds this with a controlled worker that does no light transport, so every failure can be forced.
-With the worker stopped by a signal, an ordinary cook, a headless run with a reload, a capture and the
-requester's exit all complete. WP1.3 traces those paths through the job service and its callers to catch
-even a bounded wait that would let the run finish. `BENCHMARKS` measures contention separately.
-
-### 2. What a bake may cover, and the coverage record (WP2)
-
-A **coverage record** travels with every product. It lists, for each receiver, which sources' direct
-diffuse and indirect diffuse terms the product holds, and which transport paths it followed. Eligibility
-is read from what the scene declares: a source's and a receiver's mobility, scripted and procedural change,
-whether a thing can break, emissive materials, and geometry that light passes on its way. An unknown is
-dynamic. The record is what lets [`LIGHTING`](../LIGHTING/DESIGN.md#baked-light)
-answer each contribution once: a covered term is read from the product and not gathered live, and where a
-receiver's terms cannot be split cleanly, the receiver stays wholly dynamic.
-
-WP2 also writes the reference: a small room with a fixed lamp, a moving lamp, a lamp turned off and two
-lamps that overlap, with each lamp's direct and indirect diffuse contribution at fixed sample points
-computed on the CPU. `LIGHTING`'s run-time composition is later tested against the same room: each lamp
-alone, both together, a moving occluder and all lights off.
-
-### 3. Lightmaps and probes (WP3 and WP4)
-
-Both products use the worker's own CPU path tracer. Once per snapshot it builds a bounding volume
-hierarchy over each distinct mesh's triangles and one over the transformed instances. It includes
-occluders outside the lightmap charts and the camera view. Missing geometry fails the job. A closest
-hit identifies the instance, triangle, face and barycentric coordinates, so the worker can recover the
-world position, normal, material UVs and material from the snapshot. A segment query against the same
-geometry tests visibility to a sampled source. Neither query depends on frame residency or live shading.
-
-From a texel's surface point or a probe, sample fixed lamps and emissive surfaces by source identity
-and test visibility. Continue along sampled directions for several diffuse bounces, weighting each
-by the hit material's diffuse reflectance and sampling the sources again at each bounce. Count emission
-only through those source samples, even when a continuation ray hits the panel. Credit each source's
-visible contribution as direct at the starting point and indirect after a bounce, retaining only terms
-eligible under WP2. The receiver's own material response stays with `LIGHTING`. With the Sun down in I4,
-the panel lights the coloured wall and the reflected colour reaches the corner under the panel's identity.
-No live indirect answer enters the product.
-
-Trace in bounded chunks with reusable scratch. Work scales with sample points, samples per point and
-bounces. The acceleration structures are shared across chunks and the game pays no tracing cost for them.
-
-- **Lightmaps** are directional: each texel holds irradiance as low-order spherical harmonics, so a normal
-  map still shades. The sample count is a setting. Denoising stays inside each chart.
-- **Baked probes** are irradiance probes placed in walkable space and refined where light changes, each
-  with a validity and how far it sees, so a moving thing reads light without leaking through a wall, as
-  Unity's adaptive probe volumes do. They are an alternative sample for the same term
-  [`LIGHTING`'s probe volume](../LIGHTING/DESIGN.md#the-probe-volume) answers live.
-
-Each is compared with a high-sample reference of the same scene as a diagnostic, and judged by a reviewer
-for seams, leaks and lost contact detail.
-
-### 4. Rebuilding what changed (WP5)
-
-The snapshot records which charts and probes each source, occluder and surface can reach, as a dependency
-graph. An edit invalidates every product its change can reach, through neighbouring rooms too. Where the
-bound is uncertain, more is discarded, up to the whole bake. An incremental rebuild is compared with a
-cold one of the same scene.
-
-### 5. Agents ask through the tool (WP6)
-
-The tool and MCP gain: eligibility with reasons, a plan with expected storage, request, status, cancel,
-inspection, and staged comparison, activation and rollback of a product. Request returns the job
-reference at once. The effective mode and why a bake was skipped are always readable. Activation is a
-separate, reversible act: a finished candidate never becomes the scene's lighting by finishing.
-
-## Range and proof
-
-The three scenes of [the vision](../VISION.md#lighting-without-waiting) are the range: a gallery edited
-while a bake is stalled, a tavern with fixed lamps and a carried torch, a streamed village where a wall
-breaks. WP1's forced failures are a stall, a crash, an exhausted allowance, a superseded request and a
-burst of five. Visual work is judged whole first, against the dynamic scene at the same views, ticks and
-exposure. Any wait on a bake is a failure, with no tolerance.
-
-## Interfaces
-
-**Provided.**
-
-| Interface | To | What it is |
+| Part | What it does | Where |
 |---|---|---|
-| **Bake jobs** | The tool (WP6), `BENCHMARKS` | Mechanism 1: request, job reference, status, cancel |
-| **Bake products and their coverage records** | `LIGHTING`, `CONTENT-LOOP` | Mechanisms 2 and 3: directional lightmaps and baked probes, each bound to a lighting revision |
-| **The reference room** | `LIGHTING` | Mechanism 2's per-lamp contributions, as test data |
+| `BakeService` | Requests, reads, cancels and activates bakes. No call waits for a bake | `job.rs` |
+| The worker | A separate program, `thrum-lightbake-worker`, that a small supervisor process starts and watches | `worker.rs`, `process.rs` |
+| The snapshot | A copy by content hash of everything the bake reads | `snapshot.rs` |
+| `CoverageRecord` | Says which light on which surface the bake holds, and why the rest was left out | `eligibility.rs`, `coverage.rs` |
+| The path tracer | Finds direct and bounced light at a point | `geometry.rs`, `transport.rs` |
+| `LightmapProduct` | The finished texture with its smaller versions, in the `THRLMP01` format | `lightmap.rs` |
 
-**Used.** `CONTENT-LOOP`'s content hashes and its lightmap layout.
-`LIGHTING`'s scene and light descriptions. `GAME-SDK`'s command table for WP6. C05 and C08 gain the lines
-that [track 15](../ARCHITECTURE.md#seam-rulings-for-track-15) records.
+A bake runs like this:
 
-## Risks
+1. `request` copies the inputs and names the copy by its hash, the **lighting revision**. It starts the supervisor and returns
+   a `JobRef`.
+2. The worker checks the copy, builds its ray structures once, and traces a bounded number of texels at a time.
+3. Between pieces of work it stops if the job was cancelled or replaced, and waits while any foreground signal is raised.
+4. It removes noise, builds the smaller versions, and publishes the result with one atomic rename.
+5. `activate` hands over the result only if its revision is the scene's current one.
 
-- **A worker slows the foreground through a shared device**, the GPU above all. That is why isolation is
-  measured before any local automatic schedule, and why off is the fallback.
-- **The split of contributions cannot be made for a receiver.** It stays dynamic, and the plan says so.
-- **Invalidation misses a path.** A stale product would light a changed room. The activation check and a
-  conservative bound guard it, and WP5 tests a wall that blocks bounce into a second room.
+Everything lives in files in a **bake store** of its own. The service, supervisor and worker share no lock and no pipe.
+`thrum-cook` owns the layout of lightmap coordinates (`crates/thrum-cook/src/lightmap.rs`), which a bake takes as input.
 
-## Proof and builder handoff
+## Decisions that bind
 
-Register the crate in `.config/architecture.toml` with no dependant. The guard that nothing depends on it
-stays in the tree from WP1. Write each landing's ledger line by
-[the five rules](../../design/MATURITY.md#what-a-landing-writes).
+**The baker is another process.** On a thread in the tool or the game it would share their locks, memory and faults. It runs
+at the lowest priority the system has.
 
-## Open questions
+**Status is read once and never waited for.** Even a short timeout in a save or a reload would be felt. A caller that exits
+leaves the worker running.
 
-Under [decision 98](../ARCHITECTURE.md#owner-decisions), only the owner can enable local automatic
-baking for a device. It stays off unless `BENCHMARKS` WP3 (I9, controlled worker) and WP7 (I13, real
-worker and product activation) show that editing there remains as fast as with baking disabled.
-Those results establish eligibility only. Saving never starts a bake.
+**The bake store is never inside the cook store.** `BakeConfig` refuses a folder that holds a cook store's files, so a bake can
+never hold the cook's lock.
+
+**One bake runs for a scene and one waits.** A newer request replaces the one that waits, and stops the one that runs. Otherwise
+a burst of saves would queue work nobody wants. A stale result is refused when it is published and again when it is activated.
+
+**Only what a scene declares fixed may be baked.** Something that stood still for a frame is not fixed, and a closed door can
+open. An unknown counts as changing. A lamp, a surface or anything the light passes on its way can each rule a term out, and the
+record gives the reason. Highlights and reflections are never baked, because they depend on the viewer.
+
+There are three modes, and the default covers nothing. `Hybrid` holds bounced light only. `Baked` holds direct light too, if the
+scene says that is safe. **A renderer that reads a bake must follow the record:** read a covered term from the bake and leave it
+out of the live light, or the same light counts twice.
+
+**A lightmap keeps direction.** Each texel holds four numbers a colour channel (first-order spherical harmonics), so a normal
+map still shades. A plain colour would look flat.
+
+**Light is counted only by aiming at sources.** A bounced ray that happens to hit a glowing panel adds nothing. Counting both
+ways would add the panel twice.
+
+**Charts never read each other.** Noise removal, padding and the smaller versions all stay inside one chart, or light bleeds
+between surfaces that only sit side by side in the texture. Noise removal fits a plane to nearby texels. A plain average
+leaned inwards at each chart's edge and left a seam where two charts meet. Texels near an edge get extra rays, because the fit
+leans on them.
+
+## Rules
+
+- No crate may depend on `thrum-lightbake`. `.config/architecture.toml` names it in no package's list.
+- `cancel` asks the worker to stop. The supervisor kills it if it does not (`CANCEL_ESCALATION_GRACE` in `worker.rs`).
+- A job has a limit on its scratch space and fails when it reaches it. The next request removes old scratch.
+- Missing geometry fails the bake. A dark patch would look like a real shadow.
+- `tests/fixtures/light-baking/reference-room.json` holds the light of each lamp at fixed points in a small room. `tests/room.rs`
+  works it out again and compares. Use it to check any renderer that mixes live and baked light.
+- **Only the owner may let bakes start by themselves.** Saving, cooking, testing and exporting start none.
+
+## Known limits
+
+- There are no baked probes, so a moving thing could not take light from a bake.
+- Every bake is a whole bake. Nothing works out which parts an edit can reach.
+- `request` reads, hashes and copies every input on the caller's thread before it returns. Call it off the frame and save paths.
+- The foreground signals are files that somebody has to raise and clear. No tool raises them yet.
+- `WorkerMode` mixes the real bake with modes that crash or stall on purpose for the tests.

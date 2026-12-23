@@ -1,4 +1,4 @@
-//! The flow bands (`RIVERS` ruling 3): two wave layers of the cascades' kind that the wind does
+//! The flow bands: two wave layers of the cascades' kind that the wind does
 //! not fill. Each is a band of an isotropic spectrum on a periodic 256-square patch, near 3 m and
 //! 13 m across, whose modes turn a whole number of times in the cascades' loop. Their power never
 //! changes; a river chart's row holds a gain for each, and every other body's is zero. The map adds

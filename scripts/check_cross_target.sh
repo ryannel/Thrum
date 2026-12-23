@@ -2,7 +2,7 @@
 # Type-check every target of every workspace package for Linux and Windows from this Mac, and lint the
 # configurations a player is given that no workspace-wide command compiles.
 #
-# TEST-SUPPORT mechanism 7 (docs/plans/TEST-SUPPORT/DESIGN.md#other-platforms): libraries, binaries,
+# Other platforms (docs/plans/GATE-TIME/DESIGN.md#other-platforms): libraries, binaries,
 # examples, tests and benches, default features, for x86_64-unknown-linux-gnu and x86_64-pc-windows-msvc.
 # Nothing is linked. The workspace's C and C++ build scripts cannot cross-compile from a Mac, so they get
 # stand-in compilers that write empty outputs, and bindgen gets the SDK's libc++ headers with Apple's
@@ -10,7 +10,7 @@
 # Every stand-in lives in one stable folder outside the checkout (./dev cross-target-env), so a run leaves
 # the checkout clean and a warm run reruns no C or C++ build script.
 #
-# TEST-SUPPORT mechanism 7a (docs/plans/TEST-SUPPORT/DESIGN.md#shipped-configurations): Clippy with
+# What ships (docs/plans/GATE-TIME/DESIGN.md#what-ships): Clippy with
 # warnings denied, each configuration in a Cargo invocation of its own so that no other package's
 # features (such as the renderer's `creation-counters` and `test-support`, which dev-dependencies turn
 # on) are unified in:
