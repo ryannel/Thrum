@@ -107,6 +107,7 @@ mod terrain {
                             position: [-3784.0, 3400.0, -1900.0],
                             radius: 100.0,
                             candela: [10_000.0, 1000.0, 100.0],
+                            ..SyntheticPointLight::DARK
                         }];
                         // Authored photometric sky irradiance keeps frame lighting
                         // exactly fixed as the observer moves. The atmosphere case

@@ -24,6 +24,7 @@ mod frame_state;
 mod held_answers;
 mod input;
 mod lights;
+mod lights3d;
 #[cfg(feature = "multiplayer")]
 mod match3d;
 mod menu_requests;

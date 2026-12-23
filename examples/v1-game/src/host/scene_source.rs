@@ -340,6 +340,7 @@ pub(crate) const ROUTE_OVERLAY_LIGHT: SyntheticPointLight = SyntheticPointLight 
     position: [0.0, 240.55, -3.2],
     radius: 4.0,
     candela: [8000.0, 6000.0, 4000.0],
+    ..SyntheticPointLight::DARK
 };
 
 /// Cold geometry for the moving-route overlay: valley-scale bases matching the
@@ -380,6 +381,7 @@ fn apply_route_overlay(scene: &mut SyntheticScene, overlay: scene::RouteOverlay)
                 position,
                 candela,
                 radius: 2.5,
+                ..SyntheticPointLight::DARK
             })
             .to_vec();
     }
@@ -1126,6 +1128,7 @@ impl GameScene {
             position,
             radius: 0.6,
             candela,
+            ..SyntheticPointLight::DARK
         })
         .to_vec();
         Ok(scene)

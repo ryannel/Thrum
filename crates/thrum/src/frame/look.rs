@@ -697,6 +697,8 @@ pub(crate) struct Looks {
     pub(crate) limit_reported: bool,
     /// The lights frame functions dressed and drew, and the picture's lights.
     pub(crate) lights: super::light::ScreenLights,
+    /// The 3D lamps frame functions dressed, and the picture's.
+    pub(crate) lamps: super::light3d::ScreenLights3d,
     /// The world pose each visible entity sprite or shape was drawn at in the last test
     /// picture (position, turn and scale, after prediction and frame dressing).
     pub(crate) entity_poses: std::collections::BTreeMap<Entity, crate::Pose2d>,
@@ -736,6 +738,7 @@ impl Looks {
         });
         self.dropped_sprites = 0;
         self.lights.begin(time);
+        self.lamps.begin();
         self.models.begin(time);
         self.shapes.begin(time);
         self.dressing.retain(|_, dressing| {

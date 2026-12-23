@@ -28,8 +28,8 @@ bindings! {
     CLOUD_OPTICAL_DEPTH = 13, "ATMOSPHERE cloud optical depth";
     CLOUD_FIELD = 14, "ATMOSPHERE cloud field";
     SCENE_STRUCTURE = 15, "RAY-TRACING scene structure";
-    LAMP_SHADOW_QUALITY = 16, "RAY-TRACING lamp shadow quality";
-    UNSHADOWED_LAMP_REFERENCES = 17, "RAY-TRACING unshadowed lamp references";
+    LAMP_MAPS = 16, "RAY-TRACING lamp maps";
+    LAMP_MAP_DISTANCES = 17, "RAY-TRACING lamp map distances";
     ENVIRONMENT_LIGHT = 18, "ATMOSPHERE environment light";
     SOFT_FRAME = 19, "RAY-TRACING soft frame";
     SOFT_VALUES = 20, "RAY-TRACING soft values";
@@ -55,4 +55,5 @@ bindings! {
     REFLECTION_FRAME = 40, "LIGHTING screen-space reflection frame";
     REFLECTION_IMAGE = 41, "LIGHTING screen-space reflection image";
     REFLECTION_EXPOSURE = 42, "LIGHTING screen-space reflection exposure";
+    LAMP_MAP_SAMPLER = 43, "RAY-TRACING lamp map sampler";
 }

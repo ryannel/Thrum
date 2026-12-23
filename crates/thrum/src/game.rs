@@ -107,6 +107,7 @@ struct Description {
     local_settings: Vec<crate::settings::Local>,
     shared_settings: Vec<crate::settings::Shared>,
     capacity: u32,
+    look: crate::Look,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -249,6 +250,7 @@ impl Game {
             local_settings: Vec::new(),
             shared_settings: Vec::new(),
             capacity: Self::DEFAULT_MAX_ENTITIES,
+            look: crate::Look::standard(),
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -347,6 +349,7 @@ impl Game {
             mut columns,
             resources,
             capacity,
+            look,
             rate,
             library_set,
             prefabs,
@@ -809,6 +812,7 @@ impl Game {
             history_ticks,
             frames,
             views,
+            look,
             effects,
             shown_scene: None,
             input_scene: None,
@@ -942,6 +946,7 @@ fn model_columns(deep: bool) -> impl Iterator<Item = Column> {
         [
             Column::of::<crate::Transform3d>(),
             Column::of::<crate::Model>(),
+            Column::of::<crate::Light3d>(),
         ]
     })
     .into_iter()
@@ -1078,6 +1083,12 @@ macro_rules! settings {
             #[doc = example!("Set the maximum number of live entities.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.max_entities(64);")]
             pub fn max_entities(mut self, capacity: u32) -> Self {
                 self.$description.capacity = capacity;
+                self
+            }
+
+            #[doc = example!("Choose how a 3D game's scenes are drawn. It has `Look::standard()` unless set, and a 2D game ignores it.", concat!("# let builder = ", $builder, ";"), "let _builder = builder.look(Look::standard().reflections(false));")]
+            pub fn look(mut self, look: crate::Look) -> Self {
+                self.$description.look = look;
                 self
             }
 
@@ -1251,6 +1262,8 @@ pub struct TestGame {
     history_ticks: NonZeroUsize,
     frames: Vec<Vec<crate::frame::FrameCallback>>,
     views: Vec<screen::SceneView>,
+    /// How a 3D game's pictures are drawn. A 2D game's are not.
+    look: crate::Look,
     pub(super) effects: std::collections::BTreeMap<u128, crate::frame::particle::EffectSpec>,
     shown_scene: Option<u64>,
     input_scene: Option<u64>,

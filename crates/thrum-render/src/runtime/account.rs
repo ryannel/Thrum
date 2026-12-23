@@ -11,7 +11,7 @@ use crate::{
     atmosphere::ViewVolumeStorage,
     capabilities::{
         AmbientOcclusionSelection, CameraChainSelection, GlobalIlluminationSelection,
-        HitRadianceSelection, RayStructureSelection, ReflectionsSelection,
+        HitRadianceSelection, RayStructureSelection, ReflectionsSelection, ShadowSelection,
     },
     graph::CompiledGraph,
     look::ResolvedLook,
@@ -66,6 +66,15 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         )
     }
 
+    /// Shadow methods of the Sun and of local lights in the live scene generation.
+    #[must_use]
+    pub fn shadow_selection(&self) -> ShadowSelection {
+        self.prepared.three_d().map_or_else(
+            ShadowSelection::default,
+            PreparedSynthetic::shadow_selection,
+        )
+    }
+
     /// What the live scene generation's rendering requests became on this device, with the
     /// reason for each fallback.
     #[must_use]
@@ -76,6 +85,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             ambient_occlusion: self.ambient_occlusion_selection(),
             global_illumination: self.global_illumination_selection(),
             reflections: self.reflections_selection(),
+            shadows: self.shadow_selection(),
             camera_chain: self.camera_chain_selection(),
         }
     }

@@ -4,8 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_app::offscreen::Offscreen;
-use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
+use thrum_app::offscreen::{Offscreen, open_device};
+use thrum_render::capabilities::OpenedDevice;
 
 use super::{Game, hosted::Hosted};
 
@@ -29,20 +29,22 @@ pub(super) fn measure(
 
     let invalid =
         |error: &dyn std::fmt::Display| Error::invalid("offscreen measurement", error.to_string());
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
+    let hosted = Hosted::new(game.test()?, super::super::assets::Assets::default(), None)?;
     let OpenedDevice {
         device,
         queue,
         capabilities,
         ..
-    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))
-        .map_err(|error| invalid(&error))?;
-    let hosted = Hosted::new(game.test()?, super::super::assets::Assets::default(), None)?;
+    } = pollster::block_on(open_device(&hosted)).map_err(|error| invalid(&error))?;
     let input = hosted.input();
-    let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, [480, 360])
-        .map_err(|error| invalid(&error))?;
+    let mut offscreen = Offscreen::new(
+        hosted.offscreen(),
+        &device,
+        &capabilities,
+        &queue,
+        [480, 360],
+    )
+    .map_err(|error| invalid(&error))?;
     let mut submit = |frame| -> Result {
         if let Some((key, other)) = keys(frame) {
             input
@@ -515,6 +517,9 @@ impl LaunchOptions {
     }
 }
 
+/// Pictures in which smooth edges, bounced light and the eye settle after a cut.
+const SETTLED: u64 = 32;
+
 fn shot(
     game: Hosted,
     file: &Path,
@@ -522,17 +527,14 @@ fn shot(
     extent: [u32; 2],
     density: Option<f64>,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
         capabilities,
         ..
-    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
-    let mut offscreen = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
     // A proof's display density: the interface lays out at it, as a window on such a display does.
     #[cfg(feature = "ui")]
     if let Some(density) = density {
@@ -544,13 +546,24 @@ fn shot(
     }
     #[cfg(not(feature = "ui"))]
     let _ = density;
+    // The camera takes its place for the shot. A 3D picture builds up over the frames after a cut.
+    let snap = if offscreen.host().world().is_3d() {
+        45 - SETTLED
+    } else {
+        45
+    };
     for picture in 0..45_u64 {
+        if picture == snap {
+            offscreen.host().world().snap_camera();
+        }
         let now = Duration::from_nanos((picture * 1_000_000_000).div_ceil(60));
         offscreen.step_at(now)?;
         wait_frames(&mut offscreen)?;
     }
     offscreen.enable_capture(1)?;
-    offscreen.host().world().snap_camera();
+    if snap == 45 {
+        offscreen.host().world().snap_camera();
+    }
     let report = offscreen.step_at(Duration::from_millis(750))?;
     if !report.submitted || (report.tick != target && !offscreen.host().world().paused()) {
         return Err(format!("shot was not submitted at tick {target}: {report:?}").into());

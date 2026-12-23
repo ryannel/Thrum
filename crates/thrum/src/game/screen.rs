@@ -519,6 +519,7 @@ impl TestGame {
             effective_viewport,
             level_bounds,
         );
+        let space = picture3d.is_some();
         if let Some(mut picture) = picture3d {
             // A frame function can name another look.
             picture.turn = self.camera_turn(self.screen.value().as_ref());
@@ -532,12 +533,15 @@ impl TestGame {
             &self.effects,
         );
         report_sprite_limit(&mut self.screen, self.hosted);
-        if picture3d.is_some() {
+        if space {
             report_flat_drawing(&mut self.screen, self.hosted);
         }
         self.screen.drawn_alpha = Some(alpha);
         finish_sound(&mut self.screen, state, &page, dt, self.hosted);
         self.gather_lights(&page, alpha);
+        if space {
+            self.gather_lamps(&page, alpha);
+        }
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
@@ -1286,6 +1290,27 @@ impl TestScreen<'_> {
         self.0.screen.looks.borrow().lights.lights.clone()
     }
 
+    /// Read every lamp the last 3D picture shows, where it shows it: each entity's
+    /// [`Light3d`](crate::Light3d) at its pose between ticks, as a frame function dressed it, up to
+    /// the count of the game's [`Look`](crate::Look).
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let mut game = Game::new("Street")
+    ///     .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    ///     .test()
+    ///     .unwrap();
+    /// let lamp = game
+    ///     .spawn((Transform3d::at(2, 4, 0), Light3d::point(Color::WHITE, 12).lumens(3000)))
+    ///     .unwrap();
+    /// game.screen().picture(true).unwrap();
+    /// let lamps = game.screen().lights3d();
+    /// assert_eq!((lamps[0].entity, lamps[0].at), (lamp, [2.0, 4.0, 0.0]));
+    /// ```
+    pub fn lights3d(&self) -> Vec<crate::LightLook3d> {
+        self.0.screen.looks.borrow().lamps.lights.clone()
+    }
+
     /// Read the picture-only tint and elapsed clip time for this entity.
     ///
     /// ```
@@ -1644,6 +1669,44 @@ impl TestGame {
             &mut diagnostics,
         );
         for message in diagnostics {
+            if self.hosted {
+                eprintln!("{message}");
+            }
+            screen.diagnostics.push(message);
+        }
+    }
+
+    /// Gather a 3D picture's lamps, as [`Self::gather_lights`] does a 2D one's.
+    #[expect(
+        clippy::print_stderr,
+        reason = "publish the game-maker diagnostic in the hosted game"
+    )]
+    fn gather_lamps(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
+        let state = &self.authority.state;
+        let screen = &mut self.screen;
+        #[cfg(feature = "multiplayer")]
+        let prediction = &screen.prediction;
+        let pose = |entity: crate::Entity, at, previous| {
+            if state.tree.is_disabled(entity) {
+                return None;
+            }
+            #[cfg(feature = "multiplayer")]
+            if let Some(pose) = prediction.pose3d(entity) {
+                return Some(pose);
+            }
+            let cut = state.cuts.contains(&entity);
+            Some(crate::Pose3d::sample(at, previous, alpha, cut, false))
+        };
+        let looks = screen.looks.get_mut();
+        let diagnostic = looks.lamps.gather(&crate::frame::light3d::LightScene3d {
+            label: self.views[state.scene].label,
+            page,
+            eye: screen.view3d.map_or([0.0; 3], |view| view.eye),
+            limit: self.look.lamps as usize,
+            models: &looks.models,
+            pose: &pose,
+        });
+        if let Some(message) = diagnostic {
             if self.hosted {
                 eprintln!("{message}");
             }

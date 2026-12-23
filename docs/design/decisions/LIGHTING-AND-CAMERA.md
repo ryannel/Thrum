@@ -5,7 +5,7 @@
 1. **The surface** says what a material is: colour, roughness, normal, glow, how much light a thin leaf passes.
 2. **The light** adds the Sun, the lamps and one evaluation of the indirect light.
 3. **Reconstruction** turns the drawn size into the output size.
-4. **The camera** does what a lens and a film do; only bloom is built. Then exposure, the tone curve and encoding.
+4. **The camera** does what a lens and a film do; bloom and an eye that adapts are built. Then exposure, the tone curve and encoding.
 
 [LIGHTING](../../plans/LIGHTING/DESIGN.md) and [POST-PROCESS](../../plans/POST-PROCESS/DESIGN.md) say how each is built. An
 effect that fits two steps gets built twice, and the two then disagree.

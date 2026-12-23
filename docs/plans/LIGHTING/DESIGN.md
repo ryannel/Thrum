@@ -162,15 +162,16 @@ The same march exists in Rust, and its tests run it against known scenes. Change
 
 ### Lamps
 
-A lamp is a point with a position, a radius and an intensity in candela (`SyntheticPointLight`). Its light falls with
-the square of the distance and fades smoothly to nothing at the radius, so a lamp costs nothing beyond it. There are no
-spot or area lamps.
+A lamp has a position, a radius, an intensity in candela, and may have a cone and the radius of the bulb it is drawn with
+(`SyntheticPointLight`). Its light falls with the square of the distance and fades smoothly to nothing at the radius, so a
+lamp costs nothing beyond it. There are no area lamps.
 
 The view is cut into 32 × 18 × 16 cells, and a fragment reads only the lamps of its own cell, 32 at most. When more
 reach a cell the strongest stay and the rest are counted as dropped. Up to 4 lamps are sorted on the GPU, more on the
 CPU, with a limit of 4,096 (`synthetic/cluster.rs`). `local_radiance` in `synthetic.wgsl` shades them, and the traced
-and translucent variants edit its text. Lamps cast shadows only [by ray](../RAY-TRACING/DESIGN.md#lamps-a-hard-ray-each),
-and no look asks for that, so in a `SkyGame` they shine through walls. Probe rays do not see lamplight.
+and translucent variants edit its text. Lamps cast shadows only [by ray](../RAY-TRACING/DESIGN.md#lamps-a-small-map-each),
+which the standard look asks for, so in Chrome and on a device with no rays they shine through walls. A probe's ray is lit
+by sixteen lamps at most. The screen bounce leaves out a lamp's own glowing body, whose light the lamp already gives.
 
 ### The thin translucent closure
 
@@ -228,8 +229,6 @@ moving block. It names each feature itself on top of the reference look.
 - **Some contributions turn probes off for the whole scene**, the navigation overlay among them
   ([why](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback)). Read the resolved look when a scene suddenly looks
   flat.
-- **The public SDK's 3D scenes use the reference look** with governed reconstruction
-  (`thrum/src/game/play/hosted/solids.rs`), so they have no bounce, reflections or bloom.
 - **Probes and reflections have no quality setting** and the governor cannot lower them.
 - **Indoors, with probes on and reflections off, contact occlusion is too weak.** The loss compares a dimmed sky
   reflection with one that was not dimmed (`raytrace/ambient_environment_result.wgsl`).

@@ -41,6 +41,7 @@ mod cluster_probe;
 #[cfg(feature = "creation-counters")]
 pub use cluster_probe::LightListProbe;
 pub(crate) mod camera_bloom;
+pub(crate) mod camera_eye;
 mod contributed;
 pub(crate) mod display;
 pub(crate) mod exposure;
@@ -123,7 +124,7 @@ pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
 use air_shadow::{AirShadowPrepared, AirShadowTarget};
 use cluster::ClusterTable;
-pub use cluster::SyntheticPointLight;
+pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
 use cluster_gpu::ClusterCompute;
 pub(crate) use contributed::CONTRIBUTION_COMPUTE;
 #[cfg(target_os = "macos")]
@@ -560,6 +561,7 @@ pub struct PreparedSynthetic {
     global_illumination: crate::capabilities::GlobalIlluminationSelection,
     camera_chain: crate::capabilities::CameraChainSelection,
     bloom: Option<camera_bloom::BloomPipelines>,
+    eye: Option<camera_eye::EyePipelines>,
     reflections: crate::capabilities::ReflectionsSelection,
     screen_occlusion: Option<screen_occlusion::ScreenOcclusion>,
     screen_reflection: Option<screen_reflection::ScreenReflection>,
@@ -1159,7 +1161,8 @@ impl PreparedSynthetic {
         selection: RayStructureSelection,
     ) -> Result<Self, RenderError> {
         capabilities.recipe().map_err(RenderError::Recipe)?;
-        Self::prepare_candidate(
+        // Boxed, because every preparation holds this future and a browser page's stack is small.
+        Box::pin(Self::prepare_candidate(
             capabilities,
             queue,
             scene,
@@ -1168,7 +1171,7 @@ impl PreparedSynthetic {
             None,
             retained,
             selection,
-        )
+        ))
         .await
     }
 
@@ -1392,10 +1395,10 @@ impl PreparedSynthetic {
             .map(|lamps| lamps.settings.set(name, value))
     }
 
-    pub(crate) fn commit_lamp_quality(&mut self, queue: &wgpu::Queue) -> bool {
-        self.lamp_shadows.as_mut().is_some_and(|lamps| {
-            lamps.commit(queue) == crate::contribution::QualityInvalidation::ViewHistory
-        })
+    pub(crate) fn commit_lamp_quality(&mut self) {
+        if let Some(lamps) = self.lamp_shadows.as_mut() {
+            let _ = lamps.commit();
+        }
     }
 
     pub(crate) fn hit_radiance_quality(&self) -> &[crate::contribution::QualityKnob] {
@@ -1419,16 +1422,6 @@ impl PreparedSynthetic {
         if let Some(hr) = self.hit_radiance.as_mut() {
             let _ = hr.commit();
         }
-    }
-
-    /// The counter written by the last encoded forward pass, or absent when
-    /// lamp shadows are off. A diagnostic consumer may copy it after encode.
-    #[cfg(feature = "creation-counters")]
-    #[must_use]
-    pub fn unshadowed_lamp_counter(&self) -> Option<&wgpu::Buffer> {
-        self.lamp_shadows
-            .as_ref()
-            .map(raytrace::LampShadows::unshadowed)
     }
 
     /// Report whether the last submitted frame retained view, soft-Sun and ambient histories.
@@ -1524,20 +1517,6 @@ impl PreparedSynthetic {
             .map(AtmospherePrepared::pending_aerial_age)
     }
 
-    /// Set and commit the production lamp quality knob for an offscreen probe.
-    /// # Errors
-    /// The scene must trace lamps and the limit must fit the cluster capacity.
-    #[cfg(feature = "creation-counters")]
-    pub fn set_lamp_ray_limit_for_probe(
-        &mut self,
-        queue: &wgpu::Queue,
-        limit: u32,
-    ) -> Result<(), crate::contribution::QualityError> {
-        self.set_lamp_quality(raytrace::LampShadows::KNOB, limit)
-            .ok_or(crate::contribution::QualityError::NoContribution)??;
-        self.commit_lamp_quality(queue);
-        Ok(())
-    }
     /// Whether this prepared scene builds selective local-light lists on GPU.
     pub fn gpu_clustered(&self) -> bool {
         self.cluster_compute.is_some()
@@ -1758,8 +1737,17 @@ impl PreparedSynthetic {
                 self.atmosphere.is_some(),
             ),
         );
+        if let Some(lamps) = &mut self.lamp_shadows {
+            lamps.update(queue, &scene.local_lights, view.eye());
+        }
+        if let Some(hits) = &mut self.hit_radiance {
+            hits.lamps = cluster::hit_lamps(&scene.local_lights, view.eye());
+        }
         if !self.secondary.is_empty() {
             self.secondary_sources.clone_from(&scene.local_lights);
+        }
+        if let Some(eye) = &self.eye {
+            eye.update(queue, view.picture_seconds(), view.history_reset());
         }
         if let Some(bloom) = &target.bloom {
             bloom.update(queue, view.camera_effects().bloom_intensity);
@@ -2241,6 +2229,7 @@ pub struct OffscreenTarget {
     ambient: Option<raytrace::ambient::Target>,
     screen_occlusion: Option<screen_occlusion::Target>,
     bloom: Option<camera_bloom::BloomTarget>,
+    eye: Option<camera_eye::EyeTarget>,
     screen_reflection: Option<screen_reflection::Target>,
     capture_source: CaptureSource,
     device: wgpu::Device,
@@ -2516,6 +2505,15 @@ impl OffscreenTarget {
             native.as_deref(),
             taau.as_ref(),
         )?;
+        let eye = prepared.prepare_eye_target(
+            device,
+            [
+                bloom.as_ref().map(camera_bloom::BloomTarget::input_view),
+                native.as_deref().map(NativeBinding::output_view),
+                taau.as_ref().map(|taau| &taau.output),
+            ],
+            &scene_view,
+        );
         let display = prepared.prepare_target_display(
             device,
             &ids,
@@ -2636,6 +2634,7 @@ impl OffscreenTarget {
             ambient,
             screen_occlusion,
             bloom,
+            eye,
             screen_reflection,
             device: device.clone(),
             prepared_owner: Arc::clone(&prepared.owner),

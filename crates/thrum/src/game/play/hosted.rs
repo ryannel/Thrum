@@ -20,7 +20,7 @@ use thrum_render::{
         SpriteAppearanceChange, SpriteFrame, SpriteLight, SpritePicture, SpritePose, SpriteRow,
         SpriteSink, SpriteView,
     },
-    synthetic::{FrameLighting, PictureRows},
+    synthetic::{FrameLighting, PictureRows, SyntheticPointLight},
 };
 
 use super::{
@@ -33,6 +33,7 @@ use crate::{
 };
 
 mod level_models;
+mod look;
 mod meshes;
 mod picture;
 pub(in crate::game) mod props;
@@ -104,6 +105,12 @@ struct FocusOnOpen;
 )]
 pub(super) struct Hosted {
     game: Option<RunningGame>,
+    /// Optional hardware a 3D game's look draws with, asked for when its device opens.
+    hardware: Vec<thrum_render::capabilities::HardwareRequest>,
+    /// Draw at the picture's own size whatever it costs, where nobody plays to feel the rate.
+    #[cfg(target_os = "macos")]
+    offscreen: bool,
+    prefer_apple_tile_with: &'static [thrum_render::capabilities::HardwareFeature],
     assets: Assets,
     cooked: Option<CookedSource>,
     input: SharedInput,
@@ -202,6 +209,14 @@ impl Hosted {
         Self::with_game(game, assets, cooked)
     }
 
+    /// Draw for a file or an agent rather than a window. A 3D game's picture then keeps its size:
+    /// other work on the machine would otherwise shrink it, and nobody plays to feel the rate.
+    #[cfg(target_os = "macos")]
+    pub(super) fn offscreen(mut self) -> Self {
+        self.offscreen = true;
+        self
+    }
+
     pub(super) fn with_game(
         mut game: RunningGame,
         assets: Assets,
@@ -248,7 +263,16 @@ impl Hosted {
             thrum_app::profile::declare(&mut controls)
                 .map_err(|error| crate::Error::invalid("game panel", error.to_string()))?;
         }
+        let look = if game.is_3d() {
+            game.look.drawn()
+        } else {
+            thrum_render::look::Look::reference()
+        };
         Ok(Self {
+            hardware: hardware(&look),
+            prefer_apple_tile_with: look.prefer_apple_tile_with(),
+            #[cfg(target_os = "macos")]
+            offscreen: false,
             #[cfg(feature = "ui")]
             has_interface: game.frames.iter().flatten().any(|frame| frame.uses_ui)
                 || game.has_touch_bindings(),
@@ -571,8 +595,12 @@ impl Hosted {
             });
             writeln!(file, "capabilities {record}").map_err(rejected)?;
         }
+        #[cfg(target_os = "macos")]
+        let governed = !self.offscreen;
+        #[cfg(not(target_os = "macos"))]
+        let governed = true;
         let mut host = if source.solids.is_some() {
-            Box::pin(picture::prepare3d(gpu, world, source, map_source)).await?
+            Box::pin(picture::prepare3d(gpu, world, source, governed, map_source)).await?
         } else {
             FrameHost::new_2d_preparing(
                 gpu.capabilities,
@@ -615,6 +643,30 @@ impl Hosted {
     }
 }
 
+/// The optional hardware to open a game's device with.
+fn hardware(look: &thrum_render::look::Look) -> Vec<thrum_render::capabilities::HardwareRequest> {
+    #[cfg_attr(
+        not(native_pinned_metal),
+        expect(unused_mut, reason = "only pinned Metal asks for more")
+    )]
+    let mut requests = look.hardware_requests().to_vec();
+    #[cfg(native_pinned_metal)]
+    {
+        use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
+        requests.extend(
+            [
+                HardwareFeature::MetalShaderPassthrough,
+                HardwareFeature::MetalPipelineArchive,
+            ]
+            .map(|feature| HardwareRequest {
+                feature,
+                required: false,
+            }),
+        );
+    }
+    requests
+}
+
 #[derive(Clone, Default)]
 pub(super) struct ScreenEdits {
     settings: Vec<(String, serde_json::Value)>,
@@ -651,20 +703,12 @@ impl Game for Hosted {
     type Edits = ScreenEdits;
     type Readback = Readback;
 
-    #[cfg(native_pinned_metal)]
     fn hardware_requests(&self) -> &[thrum_render::capabilities::HardwareRequest] {
-        use thrum_render::capabilities::{HardwareFeature, HardwareRequest};
-        const REQUESTS: [HardwareRequest; 2] = [
-            HardwareRequest {
-                feature: HardwareFeature::MetalShaderPassthrough,
-                required: false,
-            },
-            HardwareRequest {
-                feature: HardwareFeature::MetalPipelineArchive,
-                required: false,
-            },
-        ];
-        &REQUESTS
+        &self.hardware
+    }
+
+    fn prefer_apple_tile_with(&self) -> &[thrum_render::capabilities::HardwareFeature] {
+        self.prefer_apple_tile_with
     }
 
     #[cfg(target_os = "macos")]
@@ -997,6 +1041,8 @@ impl Game for Hosted {
         shaders::apply(host);
         #[cfg(all(feature = "dev", target_os = "macos"))]
         reload::apply_pending(host)?;
+        #[cfg(feature = "dev")]
+        picture::report_look(host);
         let prior = host.last_submission();
         let source = host.continuous_source_mut();
         source.begin_frame(prior);
@@ -1321,6 +1367,12 @@ impl World {
         if visible {
             self.game.borrow_mut().screen.input.touch.visible = true;
         }
+    }
+
+    /// Whether the game draws 3D scenes.
+    #[cfg(target_os = "macos")]
+    pub(super) fn is_3d(&self) -> bool {
+        self.game.borrow_mut().is_3d()
     }
 
     /// Land the next picture on the camera's target with no ease: a shot's
@@ -2039,6 +2091,12 @@ impl SceneSource<Arc<PublicationPage>> for Source {
     fn sample_materials(&self, _: SourceTick, _: f32, table: &mut [MaterialRecord]) {
         if let Some(solids) = &self.solids {
             solids.materials(&self.game.borrow_mut(), table);
+        }
+    }
+
+    fn sample_local_lights(&self, _: SourceTick, _: f32, lights: &mut [SyntheticPointLight]) {
+        if self.solids.is_some() {
+            solids::Solids::lamps(&self.game.borrow_mut(), lights);
         }
     }
 

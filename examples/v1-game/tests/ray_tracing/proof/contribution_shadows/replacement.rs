@@ -51,6 +51,7 @@ fn prove_phase(metal: &Metal, replacement: &Metal, fixture: &mut Fixture, phase:
             position: [0.0, 1.1, -2.0],
             radius: 5.0,
             candela: [950.0; 3],
+            ..SyntheticPointLight::DARK
         }];
         let profile = SurfaceProfile {
             format: wgpu::TextureFormat::Rgba8Unorm,

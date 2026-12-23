@@ -106,9 +106,6 @@ impl PreparedSynthetic {
         observing_depth: bool,
         defer_contribution_to_identity: bool,
     ) -> Result<(), RenderError> {
-        if let Some(lamps) = &self.lamp_shadows {
-            encoder.clear_buffer(lamps.unshadowed(), 0, None);
-        }
         let owners = timings.as_ref().map(|_| {
             self.contribution_owners.resolve_fused(
                 crate::timing::FusedPassRole::Opaque,

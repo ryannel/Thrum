@@ -1,4 +1,4 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, pin::Pin, rc::Rc};
 
 use js_sys::{Object, Reflect, Uint8Array};
 use thrum_app::{
@@ -12,6 +12,9 @@ use web_sys::HtmlCanvasElement;
 
 use super::{Game, hosted::Hosted};
 use crate::{Error, Result};
+
+/// A page's game on its way to its first picture.
+type Starting<'a> = Pin<Box<dyn Future<Output = std::result::Result<Box<Hosted>, JsValue>> + 'a>>;
 
 #[cfg(feature = "dev")]
 pub(in crate::game) fn dev_string(key: &str) -> Option<String> {
@@ -68,7 +71,9 @@ pub(super) fn launch(game: Game) -> Result {
         .ok()
         .and_then(|value| value.dyn_into::<Uint8Array>().ok());
     wasm_bindgen_futures::spawn_local(async move {
-        let result = Box::pin(async {
+        // Starting the game takes hundreds of kilobytes of stack, and so does preparing its picture.
+        // The first is a call of its own, so that they never lie on a page's small stack together.
+        let start: Starting<'_> = Box::pin(async {
             let mut game = game;
             // The browser's saves keep the player's bindings for every game, and its save slots
             // for a game that persists them. A replay keeps nothing.
@@ -233,17 +238,21 @@ pub(super) fn launch(game: Game) -> Result {
                     );
                 })));
             }
-            Box::pin(PageGame::new(
+            Ok(Box::new(hosted))
+        });
+        let started = start.await;
+        let page = match started {
+            Ok(hosted) => Box::pin(PageGame::new(
                 canvas,
                 1,
-                hosted,
+                *hosted,
                 ControlTiming::FrameSnapshot,
             ))
             .await
-            .map_err(js)
-        })
-        .await;
-        match result {
+            .map_err(js),
+            Err(error) => Err(error),
+        };
+        match page {
             Ok(page) => publish(&window, page),
             Err(error) => set(&window, "thrumError", &error),
         }

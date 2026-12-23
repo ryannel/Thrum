@@ -19,7 +19,7 @@ use crate::timing::GpuTimings;
 const METER_STORAGE_FLOOR: f32 = 1.0 / 32768.0;
 
 pub(super) const SAMPLE_BYTES: u64 = size_of::<crate::records::ExposureSample>() as u64;
-const POLICY_BYTES: u64 = size_of::<crate::records::Policy>() as u64;
+pub(super) const POLICY_BYTES: u64 = size_of::<crate::records::Policy>() as u64;
 macro_rules! exposure_source {
     ($body:expr) => {
         concat!(
@@ -158,11 +158,13 @@ impl ExposurePolicy {
 }
 
 pub(super) struct ExposureResolve {
-    policy: wgpu::Buffer,
+    pub(super) policy: wgpu::Buffer,
     pub(super) samples: [wgpu::Buffer; 2],
     groups: [wgpu::BindGroup; 2],
     pipeline: crate::runtime::ComputePipeline,
     sun_path: Option<wgpu::BindGroup>,
+    /// The camera's eye, which moves nothing until a scene prepares its meter.
+    pub(super) eye: wgpu::Buffer,
 }
 
 impl ExposureResolve {
@@ -220,6 +222,7 @@ impl ExposureResolve {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let eye = super::camera_eye::allocate_state(device);
         let visibility = wgpu::ShaderStages::COMPUTE;
         let adapt = atmosphere
             .is_some_and(crate::atmosphere::AtmospherePrepared::uses_overlay_exposure_adaptation);
@@ -229,6 +232,7 @@ impl ExposureResolve {
             binding::uniform(4, visibility, ENVIRONMENT_BYTES),
             binding::uniform(2, visibility, history_gpu::SERIAL_BYTES),
             binding::storage(3, visibility, false, SAMPLE_BYTES),
+            binding::uniform(6, visibility, super::camera_eye::STATE_BYTES),
         ];
         let mut entries = Vec::from(entries);
         if adapt {
@@ -259,6 +263,10 @@ impl ExposureResolve {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: environment_light.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: eye.as_entire_binding(),
                 },
             ];
             if adapt {
@@ -365,6 +373,7 @@ impl ExposureResolve {
             groups,
             pipeline,
             sun_path: sun_path.map(|(_, group, _)| group),
+            eye,
         }
     }
 

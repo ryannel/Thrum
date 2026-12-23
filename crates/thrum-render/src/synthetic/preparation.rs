@@ -37,7 +37,7 @@ impl PreparedSynthetic {
         capabilities.recipe().map_err(RenderError::Recipe)?;
         let mut admission = scene.ray_admission(capabilities);
         loop {
-            match Self::prepare_candidate(
+            match Box::pin(Self::prepare_candidate(
                 capabilities,
                 queue,
                 scene,
@@ -46,7 +46,7 @@ impl PreparedSynthetic {
                 internal.clone(),
                 retained_ray_meshes.take(),
                 admission,
-            )
+            ))
             .await
             {
                 Err(RenderError::RayPreparation | RenderError::Gpu(_))
@@ -342,9 +342,11 @@ impl PreparedSynthetic {
             label: Some("synthetic directional and clustered sources"),
             entries: &light_entries[..mapped],
         });
-        let lamp_shadows = shadow_selection
-            .lamps
-            .then(|| raytrace::LampShadows::new(device, queue));
+        let lamp_shadows = shadow_selection.lamps.then(|| {
+            let mut lamps = raytrace::LampShadows::new(device);
+            lamps.update(queue, &scene.local_lights, scene.view.eye());
+            lamps
+        });
         let ambient = ambient_selection
             .traced_radius()
             .map(|radius| raytrace::ambient::Ambient::new(device, radius));
@@ -1045,6 +1047,9 @@ impl PreparedSynthetic {
         let bloom = camera_chain
             .bloom
             .then(|| super::camera_bloom::BloomPipelines::new(capabilities.site()));
+        let eye = camera_chain
+            .eye
+            .then(|| super::camera_eye::EyePipelines::new(capabilities.site(), &exposure_resolve));
         let mut pipeline_error = None;
         for scope in [Some(validation_scope), memory_scope, internal_scope]
             .into_iter()
@@ -1118,6 +1123,7 @@ impl PreparedSynthetic {
             global_illumination,
             camera_chain,
             bloom,
+            eye,
             reflections,
             screen_occlusion,
             screen_reflection,

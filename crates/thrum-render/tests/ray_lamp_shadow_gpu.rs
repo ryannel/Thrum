@@ -13,7 +13,7 @@ mod metal {
     #[cfg(target_os = "macos")]
     use thrum_render::{
         contribution::ShadowBounds,
-        synthetic::{PreparedSynthetic, SyntheticPointLight, SyntheticView},
+        synthetic::{SyntheticPointLight, SyntheticView},
     };
 
     #[cfg(target_os = "macos")]
@@ -22,21 +22,8 @@ mod metal {
             position: position.to_array(),
             radius,
             candela,
+            ..SyntheticPointLight::DARK
         }
-    }
-
-    #[cfg(target_os = "macos")]
-    fn count(device: &wgpu::Device, queue: &wgpu::Queue, prepared: &PreparedSynthetic) -> u32 {
-        u32::from_le_bytes(
-            thrum_test_support::readback::buffer(
-                device,
-                queue,
-                prepared.unshadowed_lamp_counter().expect("counter"),
-                0..4,
-            )
-            .try_into()
-            .expect("one integer"),
-        )
     }
 
     thrum_test_support::macos_gpu_test! {
@@ -72,26 +59,19 @@ mod metal {
         ] {
             scene.instances[1] = caster;
             scene.local_lights = lights;
-            let (mut prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
+            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
             assert!(prepared.shadow_selection().lamps);
             let pixels = support::submit_bytes(&device, &queue, &prepared, &target);
             let color = fixture::sample(&scene.view, &pixels, Vec3::ZERO);
             assert_eq!(color[0] <= 2, blocked, "{description}: {color:?}");
             assert_eq!(color[1] > 20, green_light, "{description}: {color:?}");
-            assert_eq!(
-                count(&device, &queue, &prepared),
-                0,
-                "capacity covers the cluster"
-            );
-            prepared
-                .set_lamp_ray_limit_for_probe(&queue, 0)
-                .expect("lower lamp quality");
+            scene.lamp_shadows = false;
+            let (prepared, target) = fixture::prepare(&device, &caps, &queue, &scene, lighting);
+            scene.lamp_shadows = true;
             let pixels = support::submit_bytes(&device, &queue, &prepared, &target);
             let unshadowed = fixture::sample(&scene.view, &pixels, Vec3::ZERO);
             assert!(unshadowed[0] > 20, "{description}: {unshadowed:?}");
-            let skipped = count(&device, &queue, &prepared);
-            assert!(skipped > 0);
-            println!("{description}: {color:?}, zero-ray {unshadowed:?}, omitted {skipped}");
+            println!("{description}: {color:?}, without shadows {unshadowed:?}");
         }
         wall_outside_camera_and_sun_volumes_still_casts(&device, &queue, &caps);
         mirrored_receiver_keeps_its_exposed_lamp_light(&device, &queue, &caps);

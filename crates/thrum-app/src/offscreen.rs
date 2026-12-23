@@ -26,6 +26,45 @@ pub mod clock;
 pub mod thread_policy;
 pub use crate::capture_writer as writer;
 
+/// Open the Metal device that `game`'s window would open, with no window: its optional hardware
+/// where the device offers it, and the Apple tile recipe when the game prefers it with that.
+///
+/// # Errors
+/// Returns the adapter's or the device's failure, or names required hardware it lacks.
+#[cfg(target_os = "macos")]
+pub async fn open_device<G: Game>(
+    game: &G,
+) -> Result<thrum_render::capabilities::OpenedDevice, thrum_render::capabilities::HardwareLaunchError>
+{
+    open_metal(game.hardware_requests(), game.prefer_apple_tile_with()).await
+}
+
+#[cfg(target_os = "macos")]
+pub(crate) async fn open_metal(
+    hardware: &[thrum_render::capabilities::HardwareRequest],
+    prefer_apple_tile_with: &[thrum_render::capabilities::HardwareFeature],
+) -> Result<thrum_render::capabilities::OpenedDevice, thrum_render::capabilities::HardwareLaunchError>
+{
+    use thrum_render::capabilities::{DeviceRecipe, Recipe};
+
+    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+    descriptor.backends = wgpu::Backends::METAL;
+    let instance = wgpu::Instance::new(descriptor);
+    let mut opened = DeviceRecipe {
+        hardware,
+        ..DeviceRecipe::default()
+    }
+    .open(&instance, None)
+    .await?;
+    if prefer_apple_tile_with
+        .iter()
+        .any(|&feature| opened.capabilities.hardware_enabled(feature))
+    {
+        opened.capabilities = opened.capabilities.with_preferred_recipe(Recipe::AppleTile);
+    }
+    Ok(opened)
+}
+
 /// Failure to prepare or drive an offscreen game.
 #[derive(Debug)]
 pub enum OffscreenError {

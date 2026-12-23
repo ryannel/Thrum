@@ -13,9 +13,9 @@ const COUNT: usize = X * Y * Z;
 pub(super) const CAPACITY: usize = 32;
 pub(super) const GPU_MAX_SOURCES: usize = 4;
 
-/// One finite-radius local source in the synthetic fixture. Position is in
-/// the fixture's world coordinates and intensity is linear RGB candela.
-#[derive(Clone, Copy, Debug)]
+/// One finite-radius local source. Position is in world coordinates and intensity is linear
+/// RGB candela.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SyntheticPointLight {
     /// World-space position.
     pub position: [f32; 3],
@@ -23,6 +23,83 @@ pub struct SyntheticPointLight {
     pub radius: f32,
     /// Finite nonnegative RGB intensity.
     pub candela: [f32; 3],
+    /// The cone the light leaves in. `None` shines all round.
+    pub cone: Option<LightCone>,
+    /// The radius of the glowing body round the position, in world units. Nothing inside it
+    /// shades the light, so a lamp shines out of the bulb it is drawn with.
+    pub bulb: f32,
+}
+
+/// The spread of a light that shines one way.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LightCone {
+    /// Unit world direction the light travels along the middle of its cone.
+    pub direction: [f32; 3],
+    /// Angle from the middle to where the light starts to fall, in radians.
+    pub inner: f32,
+    /// Angle from the middle to where no light is left, in radians, above `inner` and at most π.
+    pub outer: f32,
+}
+
+impl LightCone {
+    /// The lane the shader multiplies by the direction from the light: an axis scaled so that the
+    /// product runs from zero at the outer angle to one at the inner.
+    fn lane(self) -> [f32; 4] {
+        let (outer, inner) = (self.outer.cos(), self.inner.cos());
+        let scale = 1.0 / (inner - outer);
+        (Vec3::from_array(self.direction) * scale)
+            .extend(-outer * scale)
+            .to_array()
+    }
+
+    fn valid(self) -> bool {
+        (Vec3::from_array(self.direction).length_squared() - 1.0).abs() < 1e-3
+            && self.inner >= 0.0
+            && self.outer <= std::f32::consts::PI
+            && self.inner.cos() - self.outer.cos() > 1e-4
+    }
+}
+
+/// The largest intensity a light may have in one channel, in candela: a stadium floodlight's.
+pub const MAX_CANDELA: f32 = 100_000.0;
+/// The largest reach a light may have, in world units.
+pub const MAX_LIGHT_RADIUS: f32 = 128.0;
+
+impl SyntheticPointLight {
+    /// A light that is off, all round and with no bulb: what an unused place holds, and what a
+    /// light names only its own values over.
+    pub const DARK: Self = Self {
+        position: [0.0; 3],
+        radius: 1.0,
+        candela: [0.0; 3],
+        cone: None,
+        bulb: 0.0,
+    };
+
+    /// Whether it gives any light.
+    pub(super) fn is_lit(&self) -> bool {
+        self.radius > 0.0 && self.candela.iter().any(|channel| *channel > 0.0)
+    }
+
+    /// How much its light matters to a picture taken from `eye`: brighter and nearer matters more.
+    pub(super) fn matters_from(&self, eye: Vec3) -> f32 {
+        let away = (Vec3::from_array(self.position) - eye).length_squared();
+        Vec3::from_array(self.candela).max_element() / (1.0 + away)
+    }
+
+    /// The smallest sphere round everything the light reaches. A narrow cone's is much smaller
+    /// than its whole radius, which keeps it out of the cells behind and beside it.
+    fn reach(self) -> ([f32; 3], f32) {
+        match self.cone {
+            Some(cone) if cone.outer < std::f32::consts::FRAC_PI_4 => {
+                let half = self.radius / (2.0 * cone.outer.cos());
+                let centre =
+                    Vec3::from_array(self.position) + Vec3::from_array(cone.direction) * half;
+                (centre.to_array(), half)
+            }
+            _ => (self.position, self.radius),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Default)]
@@ -331,27 +408,57 @@ impl ClusterTable {
 
 fn validate(light: SyntheticPointLight) -> Result<(), RenderError> {
     if !light.position.iter().all(|v| v.is_finite())
-        || !light.radius.is_finite()
-        || !(0.0..=128.0).contains(&light.radius)
+        || !(0.0..=MAX_LIGHT_RADIUS).contains(&light.radius)
         || light.radius == 0.0
+        || !(0.0..=MAX_LIGHT_RADIUS).contains(&light.bulb)
+        || !light.cone.is_none_or(LightCone::valid)
         || !light
             .candela
             .iter()
-            .all(|v| v.is_finite() && (0.0..=10_000.0).contains(v))
+            .all(|v| v.is_finite() && (0.0..=MAX_CANDELA).contains(v))
     {
         return Err(RenderError::InvalidLighting);
     }
     Ok(())
 }
 
+/// The lamps that a ray's hit is lit by: the ones that matter most from `eye`, packed for the
+/// ray config, and how many there are.
+pub(super) fn hit_lamps(lights: &[SyntheticPointLight], eye: Vec3) -> ([[f32; 4]; 48], u32) {
+    let mut lit: Vec<_> = lights.iter().filter(|light| light.is_lit()).collect();
+    let mut packed = [[0.0; 4]; 48];
+    let most = packed.len() / 3;
+    if lit.len() > most {
+        lit.select_nth_unstable_by(most, |a, b| {
+            b.matters_from(eye).total_cmp(&a.matters_from(eye))
+        });
+        lit.truncate(most);
+    }
+    for (lanes, light) in packed.as_chunks_mut::<3>().0.iter_mut().zip(&lit) {
+        let LocalSource {
+            position_radius,
+            candela_bulb,
+            cone,
+        } = local_source(**light);
+        *lanes = [position_radius, candela_bulb, cone];
+    }
+    (packed, u32::try_from(lit.len()).unwrap_or(u32::MAX))
+}
+
 fn pack_light(light: SyntheticPointLight, out: &mut Vec<u8>) {
-    let record = LocalSource {
+    out.extend_from_slice(bytes_of(&local_source(light)));
+}
+
+fn local_source(light: SyntheticPointLight) -> LocalSource {
+    LocalSource {
         position_radius: Vec3::from_array(light.position)
             .extend(light.radius)
             .to_array(),
-        candela: Vec3::from_array(light.candela).extend(0.0).to_array(),
-    };
-    out.extend_from_slice(bytes_of(&record));
+        candela_bulb: Vec3::from_array(light.candela)
+            .extend(light.bulb)
+            .to_array(),
+        cone: light.cone.map_or([0.0, 0.0, 0.0, 1.0], LightCone::lane),
+    }
 }
 
 fn pack_bounds(bounds: Option<([usize; 3], [usize; 3])>, out: &mut Vec<u8>) {
@@ -428,10 +535,11 @@ fn bounds_perspective(
     near: f32,
     far: f32,
 ) -> Option<([usize; 3], [usize; 3])> {
-    let p = view.transform_point3(Vec3::from_array(light.position));
+    let (centre, radius) = light.reach();
+    let p = view.transform_point3(Vec3::from_array(centre));
     let depth = -p.z;
-    let near_depth = depth - light.radius;
-    let far_depth = depth + light.radius;
+    let near_depth = depth - radius;
+    let far_depth = depth + radius;
     if far_depth < near || near_depth > far {
         return None;
     }
@@ -440,8 +548,8 @@ fn bounds_perspective(
     if near_depth <= near {
         return Some(([0, 0, z_lo], [X - 1, Y - 1, z_hi]));
     }
-    let (x_lo, x_hi) = projected_axis(p.x, light.radius, near_depth, far_depth, fx);
-    let (y_lo, y_hi) = projected_axis(p.y, light.radius, near_depth, far_depth, fy);
+    let (x_lo, x_hi) = projected_axis(p.x, radius, near_depth, far_depth, fx);
+    let (y_lo, y_hi) = projected_axis(p.y, radius, near_depth, far_depth, fy);
     if x_hi < -1.0 || x_lo > 1.0 || y_hi < -1.0 || y_lo > 1.0 {
         return None;
     }
@@ -539,6 +647,66 @@ fn score(
 mod tests {
     use super::*;
 
+    /// A narrow cone takes its cells from the sphere round the cone, not from its whole reach.
+    #[test]
+    fn a_cone_lights_the_cells_in_front_of_it() {
+        let view = SyntheticView::perspective(
+            [0.0; 3],
+            [0.0, 0.0, -1.0],
+            [0.0, 1.0, 0.0],
+            1.0,
+            1.0,
+            0.1,
+            100.0,
+        )
+        .expect("view");
+        let lamp = SyntheticPointLight {
+            position: [0.0, 0.0, -10.0],
+            radius: 8.0,
+            candela: [100.0; 3],
+            ..SyntheticPointLight::DARK
+        };
+        let ahead = SyntheticPointLight {
+            cone: Some(LightCone {
+                direction: [0.0, 0.0, -1.0],
+                inner: 0.2,
+                outer: 0.4,
+            }),
+            ..lamp
+        };
+        let ([.., near], _) = bounds(lamp, &view).expect("in view");
+        let ([.., start], _) = bounds(ahead, &view).expect("in view");
+        assert!(start > near, "{start} past {near}");
+        let lane = ahead.cone.expect("cone").lane();
+        let beam = |angle: f32| {
+            let from_light = [angle.sin(), 0.0, -angle.cos()];
+            lane[3]
+                + (0..3)
+                    .map(|axis| lane[axis] * from_light[axis])
+                    .sum::<f32>()
+        };
+        assert!((beam(0.2) - 1.0).abs() < 1e-4 && beam(0.4).abs() < 1e-4 && beam(1.0) < 0.0);
+        let mut table = ClusterTable::build(&[ahead], &view).expect("table");
+        for cone in [
+            LightCone {
+                direction: [0.0; 3],
+                inner: 0.2,
+                outer: 0.4,
+            },
+            LightCone {
+                direction: [0.0, 1.0, 0.0],
+                inner: 0.4,
+                outer: 0.4,
+            },
+        ] {
+            let refused = SyntheticPointLight {
+                cone: Some(cone),
+                ..lamp
+            };
+            assert!(table.rebuild(&[refused], &view).is_err());
+        }
+    }
+
     #[test]
     fn empty_table_has_no_references() {
         let view = SyntheticView::default();
@@ -551,6 +719,7 @@ mod tests {
                 position: [0.0, 0.0, 0.5],
                 radius: 1.0,
                 candela: [0.0; 3],
+                ..SyntheticPointLight::DARK
             }],
             &view,
         )
@@ -562,6 +731,7 @@ mod tests {
                 position: [4.0, 4.0, 4.0],
                 radius: 0.5,
                 candela: [10.0; 3],
+                ..SyntheticPointLight::DARK
             }],
             &view,
         )
@@ -577,6 +747,7 @@ mod tests {
                 position: [0.0, 0.0, 0.5],
                 radius: 0.5,
                 candela: [1.0; 3],
+                ..SyntheticPointLight::DARK
             };
             CAPACITY + 1
         ];
@@ -606,6 +777,7 @@ mod tests {
                 position: [0.0, 0.0, 0.5],
                 radius: 0.5,
                 candela: [1.0; 3],
+                ..SyntheticPointLight::DARK
             };
             CAPACITY + 1
         ];
@@ -627,6 +799,7 @@ mod tests {
             position: [0.0, 0.0, 0.5],
             radius: 0.5,
             candela: [0.0; 3],
+            ..SyntheticPointLight::DARK
         };
         let view = SyntheticView::default();
         let mut table = ClusterTable::build(&[light], &view).expect("dark prepare");
@@ -657,6 +830,7 @@ mod tests {
             position: [0.0, 0.0, 0.5],
             radius: 0.5,
             candela: [0.0; 3],
+            ..SyntheticPointLight::DARK
         };
         let mut table = ClusterTable::build_gpu(&[light], &view).expect("GPU source");
         assert!(table.slots.is_empty());
@@ -668,7 +842,7 @@ mod tests {
             .expect("bounded frame");
         assert_eq!(table.dropped_sources, 1);
         assert!(table.active);
-        assert_eq!(table.lights.len(), 32);
+        assert_eq!(table.lights.len(), size_of::<LocalSource>());
         assert_eq!(table.bounds.len(), 32);
         assert_ne!(table.bounds[..4], u32::MAX.to_le_bytes());
     }
@@ -680,6 +854,7 @@ mod tests {
             position: [0.0, 0.0, 0.5],
             radius: 0.5,
             candela: [2.0; 3],
+            ..SyntheticPointLight::DARK
         };
         let mut table = ClusterTable::build_gpu(&[light, light], &view).expect("two sources");
         table.repack_gpu(&[light], &view).expect("one source");
@@ -695,11 +870,32 @@ mod tests {
     }
 
     #[test]
+    fn a_hit_is_lit_by_the_lamps_that_matter_most_from_the_camera() {
+        let lamp = |z: u8| SyntheticPointLight {
+            position: [0.0, 0.0, f32::from(z)],
+            radius: 5.0,
+            candela: [10.0; 3],
+            bulb: 0.1,
+            ..SyntheticPointLight::DARK
+        };
+        let mut lights: Vec<_> = (0..20).rev().map(lamp).collect();
+        lights.push(SyntheticPointLight::DARK);
+        let (packed, count) = hit_lamps(&lights, Vec3::ZERO);
+        assert_eq!(count, 16);
+        let mut away: Vec<_> = packed.iter().step_by(3).map(|lane| lane[2]).collect();
+        away.sort_by(f32::total_cmp);
+        assert_eq!(away, (0..16_u8).map(f32::from).collect::<Vec<_>>());
+        assert_eq!(packed[1], [10.0, 10.0, 10.0, 0.1]);
+        assert_eq!(hit_lamps(&[SyntheticPointLight::DARK], Vec3::ZERO).1, 0);
+    }
+
+    #[test]
     fn malformed_light_refuses_before_gpu_preparation() {
         let light = SyntheticPointLight {
             position: [f32::NAN, 0.0, 0.5],
             radius: 1.0,
             candela: [1.0; 3],
+            ..SyntheticPointLight::DARK
         };
         assert!(matches!(
             ClusterTable::build(&[light], &SyntheticView::default()),
@@ -724,6 +920,7 @@ mod tests {
                 position: [0.0, 0.0, 1.0],
                 radius: 128.0,
                 candela: [1.0; 3],
+                ..SyntheticPointLight::DARK
             };
             CAPACITY
         ];
@@ -731,6 +928,7 @@ mod tests {
             position: [100.0, 0.0, 1.0],
             radius: 1.0,
             candela: [100.0; 3],
+            ..SyntheticPointLight::DARK
         });
         let table = ClusterTable::build(&lights, &view).expect("valid clustered view");
         assert!(table.dropped_references > 0);
@@ -764,6 +962,7 @@ mod tests {
                 position,
                 radius,
                 candela: [1.0; 3],
+                ..SyntheticPointLight::DARK
             };
             let (lo, hi) = bounds(light, &camera).expect("visible sphere");
             let Projection::Perspective {

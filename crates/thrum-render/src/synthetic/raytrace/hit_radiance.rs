@@ -104,6 +104,8 @@ pub(in crate::synthetic) struct HitRadianceState {
     pub(super) layout: wgpu::BindGroupLayout,
     entries: Vec<wgpu::BindGroupLayoutEntry>,
     pub(super) config: wgpu::Buffer,
+    /// The lamps that light a hit, packed, and how many there are.
+    pub(in crate::synthetic) lamps: ([[f32; 4]; 48], u32),
     sun_optical_depth: bool,
     pub(super) group_handle: std::sync::Arc<std::sync::Mutex<Option<wgpu::BindGroup>>>,
 }
@@ -147,6 +149,7 @@ impl HitRadianceState {
         let initial = RayHitConfig {
             view_proj: glam::Mat4::IDENTITY.to_cols_array_2d(),
             flags: [1, 0, 0, 0],
+            lamps: [[0.0; 4]; 48],
         };
         queue.write_buffer(&config, 0, bytemuck::bytes_of(&initial));
         Self {
@@ -154,6 +157,7 @@ impl HitRadianceState {
             layout,
             entries,
             config,
+            lamps: ([[0.0; 4]; 48], 0),
             sun_optical_depth,
             group_handle: std::sync::Arc::new(std::sync::Mutex::new(None)),
         }
@@ -282,7 +286,8 @@ impl HitTable {
         }
         let config = RayHitConfig {
             view_proj,
-            flags: [u32::from(state.trace_sun_shadow()), 0, 0, 0],
+            flags: [u32::from(state.trace_sun_shadow()), state.lamps.1, 0, 0],
+            lamps: state.lamps.0,
         };
         queue.write_buffer(&state.config, 0, bytemuck::bytes_of(&config));
         if self.group.is_none() {
@@ -500,6 +505,7 @@ mod layout_tests {
             &[
                 ("view_proj", offset_of!(RayHitConfig, view_proj)),
                 ("flags", offset_of!(RayHitConfig, flags)),
+                ("lamps", offset_of!(RayHitConfig, lamps)),
             ],
         );
 

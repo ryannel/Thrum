@@ -225,6 +225,7 @@ impl Fixture<'_> {
             position: [-2.0, 1.0, 0.8],
             radius: 5.0,
             candela: [180.0, 22.0, 5.0],
+            ..SyntheticPointLight::DARK
         });
         let light = Arc::new(Mutex::new(light));
         let host = pollster::block_on(FrameHost::new(

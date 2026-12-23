@@ -511,6 +511,15 @@ impl super::SyntheticTargetInputs {
         let secondary_shared = self.secondary_inputs(&accesses, &route);
         if let Some(structure) = ray_structure.as_ref().filter(|_| self.uses_shadow_rays) {
             accesses.push(Access::new(structure.clone(), 0..1, AccessKind::RayQuery));
+            if self.lamp_maps {
+                super::raytrace::append_lamp_maps(
+                    &mut graph,
+                    &mut prepared_keys,
+                    self.key,
+                    structure,
+                    &mut accesses,
+                )?;
+            }
         }
         let [depth, scene, motion, reactive] = self.forward_attachments(
             &mut graph,
@@ -909,6 +918,16 @@ impl super::SyntheticTargetInputs {
             graph.dependency(pre_tone_last, reflection_pass)?;
             pre_tone_last = reflection_pass;
         }
+        let mut eye = None;
+        if self.eye.is_some() {
+            eye = Some(super::camera_eye::append_graph(
+                &mut graph,
+                &mut prepared_keys,
+                self.key,
+                (&pre_tone.colour, pre_tone_last),
+                &exposure_sample,
+            )?);
+        }
         let mut pre_tone = pre_tone;
         let bloom = if self.bloom.is_some() {
             let bloom = super::camera_bloom::BloomResources::append_graph(
@@ -934,6 +953,9 @@ impl super::SyntheticTargetInputs {
             ray_structure.filter(|_| self.traced_view),
             !edr_surface,
         )?;
+        if let Some(eye) = eye {
+            graph.dependency(eye, display_pass)?;
+        }
         if pre_tone_last != colour_producer {
             graph.select_producer(pre_tone_last, display_pass, &pre_tone.colour)?;
         }
@@ -1977,6 +1999,10 @@ impl super::SyntheticTargetInputs {
             PassKey::CameraBloom(stage) => B::new(id, PassKind::Render, move |frame, pass| {
                 frame.camera_bloom(stage, pass)
             }),
+            PassKey::CameraEye => {
+                B::new(id, PassKind::Compute, |frame, pass| frame.camera_eye(pass))
+            }
+            PassKey::LampMaps => B::new(id, PassKind::Compute, |frame, pass| frame.lamp_maps(pass)),
             PassKey::ScreenReflectionCopy => B::new(id, PassKind::Compute, |frame, pass| {
                 frame.screen_reflection_copy(pass)
             }),

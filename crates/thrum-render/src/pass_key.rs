@@ -205,6 +205,10 @@ pub(crate) enum PipelineRole {
     ProbeVolume(u32),
     /// One stage of camera chain bloom.
     CameraBloom(u32),
+    /// The camera's eye.
+    CameraEye,
+    /// The maps of what stands round each lamp.
+    LampMaps,
     /// Kept colour and depth copy for screen-space reflections.
     ScreenReflectionCopy,
     /// Raster positions used by the ambient trace.
@@ -270,6 +274,8 @@ impl PipelineRole {
             Self::ScreenOcclusion(stage) => 0x4143 + stage,
             Self::ProbeVolume(stage) => 0x5056 + stage,
             Self::CameraBloom(stage) => 0x424c + stage,
+            Self::CameraEye => 0x4559,
+            Self::LampMaps => 0x4c4d,
             Self::ScreenReflectionCopy => 0x5352,
             Self::AmbientReceiver => 0x4152,
             Self::RayReflectionView => 0x5256,
@@ -385,6 +391,10 @@ pub(crate) enum PassKey {
     ScreenOcclusion(crate::synthetic::ScreenOcclusionStage),
     ProbeVolume(crate::synthetic::ProbeVolumeStage),
     CameraBloom(crate::synthetic::BloomStage),
+    /// The reading of the picture that the next exposure follows.
+    CameraEye,
+    /// The maps of what stands round each lamp.
+    LampMaps,
     /// Kept colour and depth copy for screen-space reflections.
     ScreenReflectionCopy,
     /// The scene contribution's upload stage.
@@ -536,6 +546,8 @@ impl PassKey {
             Self::ScreenOcclusion(stage) => stage.name(),
             Self::ProbeVolume(stage) => stage.name(),
             Self::CameraBloom(stage) => stage.name(),
+            Self::CameraEye => "camera eye",
+            Self::LampMaps => "lamp maps",
             Self::ScreenReflectionCopy => crate::synthetic::screen_reflection::COPY_PASS,
             Self::AmbientReceiver => "ambient receiver raster",
             Self::ContributionUpload => "contribution upload",
@@ -636,6 +648,8 @@ impl PassKey {
             | Self::ScreenOcclusion(_)
             | Self::ProbeVolume(_)
             | Self::CameraBloom(_)
+            | Self::CameraEye
+            | Self::LampMaps
             | Self::ScreenReflectionCopy
             | Self::AmbientReceiver
             | Self::CombinedVisibility
@@ -688,6 +702,8 @@ impl PassKey {
             Self::ScreenOcclusion(stage) => PipelineRole::ScreenOcclusion(stage.slot()),
             Self::ProbeVolume(stage) => PipelineRole::ProbeVolume(stage.slot()),
             Self::CameraBloom(stage) => PipelineRole::CameraBloom(stage.slot()),
+            Self::CameraEye => PipelineRole::CameraEye,
+            Self::LampMaps => PipelineRole::LampMaps,
             Self::ScreenReflectionCopy => PipelineRole::ScreenReflectionCopy,
             Self::AmbientReceiver => PipelineRole::AmbientReceiver,
             Self::RayReflectionView => PipelineRole::RayReflectionView,

@@ -1,0 +1,27 @@
+[package]
+name = "lamplight"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A yard at noon, a street at dusk and a lit room at night, drawn with the Thrum SDK's standard look, sky and lamps"
+autotests = false
+
+[lib]
+test = false
+doctest = false
+
+[[bin]]
+name = "lamplight"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum" }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

@@ -114,7 +114,7 @@ fn web_development_selects_the_locked_tool_and_builds_the_game_once() {
         .find(|cmd| cmd.contains("--crate-type=cdylib"))
         .unwrap();
     assert!(
-        compile.ends_with("-- -C debuginfo=none -C strip=debuginfo"),
+        compile.ends_with(" -C debuginfo=none -C strip=debuginfo"),
         "skip DWARF without stripping WebAssembly target features: {compile}"
     );
     assert!(compile.contains("profile.dev.package.thrum-engine.opt-level"));

@@ -46,6 +46,7 @@ fn scene(
             position: [0.0, 1.0, 0.0],
             radius: 1.0,
             candela: [100.0; 3],
+            ..SyntheticPointLight::DARK
         }];
     }
     if matches!(light, Light::Stars) {

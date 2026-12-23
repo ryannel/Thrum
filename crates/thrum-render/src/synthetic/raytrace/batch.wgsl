@@ -30,7 +30,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let req = ray_batch_requests[idx];
     let dir = normalize(req.direction);
-    let sample = ray_hit_radiance_raw(req.origin, dir, req.reach);
+    let sample = ray_hit_radiance_raw(req.origin, dir, req.reach, false);
     if !sample.hit {
         // Miss: the sky, or the land below its horizon, in the ray's own direction. The caller's
         // cosine integration then recovers environment_diffuse. A slightly blurred sky keeps a

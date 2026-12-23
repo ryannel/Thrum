@@ -365,7 +365,8 @@ impl Material {
         }
     }
 
-    /// A surface that shines with its own colour by day and by night. It lights nothing else.
+    /// A surface that shines with its own colour by day and by night. Give its entity a
+    /// [`Light3d::glow`](crate::Light3d::glow) to light what is round it.
     ///
     /// ```
     /// let _lamp = thrum::Material::glowing(thrum::Color::hex(0xffd58a));

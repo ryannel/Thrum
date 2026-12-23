@@ -4,8 +4,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_app::{Game as _, offscreen::Offscreen};
-use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
+use thrum_app::{
+    Game as _,
+    offscreen::{Offscreen, open_device},
+};
+use thrum_render::capabilities::OpenedDevice;
 
 use crate::Key;
 
@@ -159,17 +162,14 @@ pub(super) fn record(
     extent: [u32; 2],
 ) -> Result<(), Failure> {
     fs::create_dir_all(output)?;
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
         capabilities,
         ..
-    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    } = pollster::block_on(open_device(&hosted))?;
     let arm = hosted.input();
-    let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
     // Six readbacks in flight, as the engine's other Mac realtime captures keep, so a loaded
     // machine that is late with one readback does not lose a picture.
     offscreen.enable_capture_with_limits(

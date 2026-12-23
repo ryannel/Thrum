@@ -173,16 +173,6 @@ their code when it is dropped, so each reload keeps one more in memory. Each lib
 load into their own set (`library.rs`), so a deleted prefab does not live on. In Chrome a hidden document in the same
 tab runs the candidate's startup checks with no canvas or device, and only then does the tab reload into it.
 
-**A save of the game's own Rust does not start Cargo** (`direct.rs`). The tool keeps the compiler commands Cargo last
-gave the game library and its isolated rules and runs them again. The host finds every symbol as it loads the game, so
-the link reads no engine library. A changed manifest, lockfile, configuration, toolchain, catalogue or path dependency
-takes Cargo, as does a game with a build script.
-
-**Games share one engine build** (`engine.rs`). The first game on an SDK revision copies the units that are not its own
-to `~/Library/Caches/thrum/engine`, and later games start from them. Cargo's fingerprints still judge each unit, and a
-second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it off. A game
-inside the engine's workspace keeps the workspace's target folder.
-
 **The host places a library in memory itself, as a JIT does** (`host_dylib/memory.rs`). `dlopen` makes macOS scan each
 new file, one at a time for the whole computer, which takes seconds beside other builds. The loader reads the file's
 bytes, binds its symbols, registers its unwind tables so that a panic in a rule is still caught, and runs its
@@ -199,8 +189,8 @@ Cargo path, as does a game with a build script.
 **Games share one engine build** (`engine.rs`). The first game on an SDK revision, or on a checkout for a path
 dependency, copies the units it compiled that are not its own to `~/Library/Caches/thrum/engine`. Later builds with the
 same compiler, features and profile receive them before Cargo runs, and Cargo's fingerprints still decide whether each
-one fits. A second game that starts during a first build waits for it. A game in the engine's own workspace keeps the
-workspace's target folder.
+one fits. A second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it
+off. A game in the engine's own workspace keeps the workspace's target folder.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
 capacity, prefabs, components, resources, then scenes, phases and whether a scene holds 3D space. If they match, the whole image is read, and entity

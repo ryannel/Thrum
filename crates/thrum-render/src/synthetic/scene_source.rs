@@ -116,9 +116,6 @@ fn traced(
     soft_sun: bool,
 ) -> String {
     let sun = shadowed == SunShadows::Enabled && selection.sun == SunShadowMethod::Traced;
-    if !sun && !selection.lamps {
-        return source;
-    }
     if sun {
         let start = source.find("fn sun_visibility(").expect("Sun operation");
         let end = start
@@ -153,18 +150,10 @@ fn traced(
     }
     if selection.lamps {
         source = source
-            .replace("    var sum = vec3(0.0);\n    for", "    var sum = vec3(0.0);\n    var lamp_rays = 0u;\n    for")
             .replace(
-                "        let hv = l+v;",
-                "        if dot(n,l) > 0.0 && distance_squared > 1e-12 {
-            if lamp_rays < lamp_shadow_quality.ray_limit {
-                lamp_rays += 1u;
-                if lamp_blocked(world_position, geometric_normal, source.position_radius.xyz) { continue; }
-            } else {
-                atomicAdd(&unshadowed_lamp_references, 1u);
-            }
-        }
-        let hv = l+v;",
+                "        let irradiance = local_irradiance(source,displacement,distance_squared);",
+                "        let arrives = local_irradiance(source,displacement,distance_squared);
+        let irradiance = arrives*lamp_seen(cluster_indices[head.offset+i],world_position,geometric_normal,arrives);",
             )
             .replace(
                 "n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>)",
@@ -174,12 +163,16 @@ fn traced(
                 "n,v,input.world_position,input.position)",
                 "n,v,input.world_position,input.position,normalize(input.normal))",
             );
+        source.push_str(wgsl!("synthetic/raytrace/lamp_map.wgsl"));
         source.push_str(wgsl!("synthetic/raytrace/lamps.wgsl"));
     }
-    format!(
-        "enable wgpu_ray_query;\n{source}\n{}",
-        wgsl!("synthetic/raytrace/shadows.wgsl"),
-    )
+    if sun {
+        source = format!(
+            "enable wgpu_ray_query;\n{source}\n{}",
+            wgsl!("synthetic/raytrace/shadows.wgsl"),
+        );
+    }
+    source
 }
 
 /// Both main and secondary views consume the provider's selected mapping layout.

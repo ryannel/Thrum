@@ -660,12 +660,14 @@ fn live_frame_matches_fresh_preparation_without_recreating_the_target() {
             position: [-0.4, 0.1, 1.0],
             radius: 1.2,
             candela: [3.0, 1.0, 0.3],
+            ..SyntheticPointLight::DARK
         });
         scene.local_lights.extend(
             [SyntheticPointLight {
                 position: [0.0; 3],
                 radius: 1.0,
                 candela: [0.0; 3],
+                ..SyntheticPointLight::DARK
             }; 3],
         );
         let light = SyntheticLight {
@@ -708,6 +710,7 @@ fn live_frame_matches_fresh_preparation_without_recreating_the_target() {
                 position: [0.0; 3],
                 radius: 1.0,
                 candela: [0.0; 3],
+                ..SyntheticPointLight::DARK
             }; 1],
         );
         let fresh =
@@ -872,6 +875,7 @@ fn clustered_local_light_changes_only_its_receiver_region() {
             position: [0.0, 0.0, 0.0],
             radius: 0.9,
             candela: [4.0, 0.2, 0.1],
+            ..SyntheticPointLight::DARK
         });
         let lit = PreparedSynthetic::prepare_with_light(&device, &queue, 41, &scene, unlit)
             .await
@@ -959,6 +963,7 @@ fn perspective_cluster_and_target_aux_light_visible_pixels() {
             position: [0.35, 0.0, 0.8],
             radius: 0.35,
             candela: [4.0, 0.2, 0.1],
+            ..SyntheticPointLight::DARK
         });
         let lit = PreparedSynthetic::prepare_with_light(&device, &queue, 41, &scene, unlit)
             .await

@@ -753,6 +753,10 @@ fn game_binary(
     }
 }
 
+/// The stack of a game's page. Preparing a 3D scene nests more than a page's usual megabyte holds
+/// in a build that is not optimised for size.
+pub(crate) const WEB_STACK: &str = "link-arg=-zstack-size=4194304";
+
 fn compile_game(
     cargo: &Cargo<'_>,
     digest: &str,
@@ -781,7 +785,7 @@ fn compile_game(
         None
     };
     let name = text(library.unwrap_or(target), "name")?;
-    let mut build = cargo.command(if library.is_some() { "rustc" } else { "build" });
+    let mut build = cargo.command(if mode == Mode::Web { "rustc" } else { "build" });
     cargo.assets.apply(&mut build);
     build.args([
         "--locked",
@@ -851,12 +855,13 @@ fn compile_game(
     }
     if mode == Mode::Web {
         build.args(["--target", "wasm32-unknown-unknown"]);
+        build.args(["--", "-C", WEB_STACK]);
         if library.is_some() && compact_web {
             // This development bundle drops DWARF during binding. Skip
             // generating it in the edited game and discard dependency
             // DWARF at link time. Stripping symbols would also remove the
             // target_features section wasm-bindgen uses to select its ABI.
-            build.args(["--", "-C", "debuginfo=none", "-C", "strip=debuginfo"]);
+            build.args(["-C", "debuginfo=none", "-C", "strip=debuginfo"]);
         }
     }
     if !live_web {

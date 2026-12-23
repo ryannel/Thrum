@@ -135,7 +135,8 @@ records! {
     }
     LocalSource {
         position_radius: [f32; 4],
-        candela: [f32; 4],
+        candela_bulb: [f32; 4],
+        cone: [f32; 4],
     }
     ClusterHead { offset: u32, count: u32 }
     Bounds { lo: [u32; 4], hi: [u32; 4] }
@@ -250,10 +251,16 @@ records! {
         meter_storage_floor: f32,
     }
     ExposureSample { values: [f32; 4], metadata: [u32; 4] }
+    // Seconds since the last picture, then whether the eye takes its reading at once.
+    EyeStep { seconds: f32, snap: f32, padding: [f32; 2] }
     ReconstructionParams { inverse: Matrix, previous_view: Matrix, view: Matrix, state: [f32; 4], jitter: [f32; 4], previous_extent: [f32; 4] }
-    LampShadowQuality { ray_limit: u32 }
+    // One lane for each local light: where its map was traced from, and the map, or -1 for none.
+    LampMaps { lamps: [[f32; 4]; 256] }
+    // `count.x` maps, each a place and reach, then the lamp's own radius and the map's layer.
+    LampMapRefresh { count: [u32; 4], maps: [[[f32; 4]; 2]; 32] }
     RayHitRecord { color: [f32; 3], normal_offset: u32, emission: [f32; 3], padding: u32 }
-    RayHitConfig { view_proj: Matrix, flags: [u32; 4] }
+    // `flags.y` counts the lamps, each the three lanes of a `LocalSource`.
+    RayHitConfig { view_proj: Matrix, flags: [u32; 4], lamps: [[f32; 4]; 48] }
     SpriteView {
         clip_per_world: [f32; 2],
         centre_high: [f32; 2],

@@ -4,26 +4,30 @@
 //! mesh's pool of rows and one row of the material table, so an entity can appear, change shape
 //! or change colour at any tick without a limit to reach and without preparing again. The rows and
 //! materials of the level's pieces, which stand still, follow the entities'.
+#[cfg(feature = "dev")]
+use std::cell::Cell;
 use std::{cell::RefCell, sync::Arc};
 
 use glam::Vec3;
 use thrum_app::device_picture;
 use thrum_core::sim::PublicationPage;
+#[cfg(feature = "dev")]
+use thrum_render::look::ResolvedLook;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
-    atmosphere::AtmosphereFrame,
+    atmosphere::{Aerosol, AtmosphereFrame, HARVARD_1908},
     capabilities::DeviceCapabilities,
     extract::{Basis, ExtractReport, RenderExtractor, RenderRow, SourceTick},
-    look::{Look, Sampling},
+    look::Look,
     runtime::{FrameError, SceneFrame},
     synthetic::{
-        FrameLighting, PictureRows, Reconstruction, SyntheticMeshChoice, SyntheticMeshes,
-        SyntheticScene, SyntheticView,
+        FrameLighting, LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, PictureRows, Reconstruction,
+        SyntheticMeshChoice, SyntheticMeshes, SyntheticPointLight, SyntheticScene, SyntheticView,
     },
 };
 
 use crate::{
-    Entity, Ground, Model, Pose3d, Sky, TestGame, Transform3d,
+    Entity, Ground, LightLook3d, Model, Pose3d, Sky, TestGame, Transform3d,
     data::Stored,
     frame::model::{Material, Solid},
 };
@@ -36,14 +40,27 @@ const FAR_DOME: u32 = 5;
 const _: () = assert!(Mesh::ALL.len() == FAR_DOME as usize);
 /// The most rows one model draws.
 pub(super) const PARTS: u32 = 3;
-/// How much brighter than sunlit white a surface with a glow of one is.
-const GLOW: f32 = 2.5;
+/// How much brighter than sunlit white a surface with a glow of one is. Much brighter and the
+/// picture's curve bleaches its colour, as film does.
+const GLOW: f32 = 1.2;
+/// The light of a full Moon, in lux. The real one gives a quarter of this, which reads as black.
+const MOON_LUX: f32 = 1.0;
+/// The Moon's grey light, which an eye in the dark sees as blue. Its luminance is one.
+const MOON_COLOUR: [f32; 3] = [0.76, 1.0, 1.707];
+/// The brightest a lamp's own model shines, in candela a square metre.
+const MOST_SHINE: f32 = 400.0;
+/// The darkest light the eye adapts to, in EV at ISO 100.
+const DARKEST_EV: f32 = -2.0;
 
 pub(super) struct Solids {
     capacity: u32,
+    asked: crate::Look,
     look: Look,
     reconstruction: Reconstruction,
     retained: RefCell<Retained>,
+    /// The look last told to `status`.
+    #[cfg(feature = "dev")]
+    reported: Cell<Option<ResolvedLook>>,
 }
 
 /// What the renderer holds of the world, kept between pictures.
@@ -247,20 +264,17 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
 
 impl Solids {
     pub(super) fn new(game: &TestGame, capacity: u32, device: &DeviceCapabilities) -> Self {
-        let look = Look {
-            sampling: Sampling::Governed,
-            ..Look::reference()
-        };
-        let reconstruction = look.sampling.reconstruction(device);
         let binding = device.limits().max_storage_buffer_binding_size;
-        Self::of(game, capacity, look, reconstruction, binding)
+        let reconstruction = game.look.drawn().sampling.reconstruction(device);
+        Self::of(game, capacity, reconstruction, binding)
     }
 
-    /// The same look on the same device, for the game that a reload brings.
+    /// The game that a reload brings, on the same device.
     #[cfg(feature = "dev")]
     pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
+        // How edges are drawn is chosen with the device, so a new choice waits for the next start.
         let binding = self.retained.borrow().level.binding();
-        Self::of(game, capacity, self.look, self.reconstruction, binding)
+        Self::of(game, capacity, self.reconstruction, binding)
     }
 
     /// Whether these rows hold everything another build of the game can put in a level.
@@ -269,13 +283,32 @@ impl Solids {
         self.retained.borrow().level.places() == LevelModels::places_in(game)
     }
 
-    fn of(
-        game: &TestGame,
-        capacity: u32,
-        look: Look,
-        reconstruction: Reconstruction,
-        binding: u64,
-    ) -> Self {
+    /// Whether `game` asks for the look this scene was prepared with.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn draws(&self, game: &TestGame) -> bool {
+        self.asked == game.look
+    }
+
+    /// What each part of the look became, once for each change.
+    #[cfg(feature = "dev")]
+    pub(super) fn report(&self, resolved: ResolvedLook) -> Option<serde_json::Value> {
+        (self.reported.replace(Some(resolved)) != Some(resolved)).then(|| {
+            resolved
+                .parts(&self.look)
+                .into_iter()
+                .map(|part| {
+                    serde_json::json!({
+                        "part": part.part,
+                        "asked": part.asked,
+                        "chosen": part.chosen,
+                        "why": part.why,
+                    })
+                })
+                .collect()
+        })
+    }
+
+    fn of(game: &TestGame, capacity: u32, reconstruction: Reconstruction, binding: u64) -> Self {
         let slots = capacity as usize;
         let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
         let places = level.places() as usize;
@@ -292,8 +325,11 @@ impl Solids {
         }
         Self {
             capacity,
-            look,
+            asked: game.look,
+            look: game.look.drawn(),
             reconstruction,
+            #[cfg(feature = "dev")]
+            reported: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
                 materials,
@@ -350,6 +386,8 @@ impl Solids {
         let entities = self.capacity * POOLS + 1;
         let rows = entities + retained.level.rows();
         let mut scene = SyntheticScene::grid(1)?;
+        scene.local_lights = vec![SyntheticPointLight::DARK; self.asked.lamps as usize];
+        scene.star_catalogue = Some(&HARVARD_1908);
         self.look.request(&mut scene)?;
         scene.sun_shadows = true;
         scene.materials = std::iter::once(Ground::flat().material)
@@ -498,7 +536,8 @@ impl Solids {
         for slot in retained.changed.drain(..).chain(retained.dressed.drain(..)) {
             write(slot, retained.materials[slot as usize]);
         }
-        for (entity, dressing) in game.screen.looks.borrow().models.iter() {
+        let looks = game.screen.looks.borrow();
+        for (entity, dressing) in looks.models.iter() {
             let Some(handle) = game.runtime.handle(entity.stable()) else {
                 continue;
             };
@@ -510,6 +549,32 @@ impl Solids {
                 write(handle.slot, shown);
                 retained.dressed.push(handle.slot);
             }
+        }
+        // A model that is one thing with its lamp is as bright as the light it gives.
+        for look in looks.lamps.lights.iter().filter(|look| look.glow) {
+            let Some(handle) = game.runtime.handle(look.entity.stable()) else {
+                continue;
+            };
+            let Some(own) = retained.materials.get(handle.slot as usize).copied() else {
+                continue;
+            };
+            let shown = looks
+                .models
+                .get(look.entity)
+                .map_or(own, |dressing| dressing.material(own));
+            if let Some(row) = table.get_mut(handle.slot as usize + 1) {
+                *row = lamp_record(shown, look, light);
+            }
+            retained.dressed.push(handle.slot);
+        }
+    }
+
+    /// The lamps of the picture the game last drew, in the places the scene was prepared with.
+    pub(super) fn lamps(game: &TestGame, places: &mut [SyntheticPointLight]) {
+        let looks = game.screen.looks.borrow();
+        let mut lamps = looks.lamps.lights.iter().map(lamp);
+        for place in places {
+            *place = lamps.next().unwrap_or(SyntheticPointLight::DARK);
         }
     }
 
@@ -629,18 +694,102 @@ impl Solids {
             far,
         )?
         .with_history_epoch(game.screen.view3d_cuts);
-        let air = AtmosphereFrame::new(
-            sky.toward_sun(),
-            device_picture::SOLAR_LUX,
-            [1.0; 3],
-            eye.y.clamp(0.0, HIGHEST_AIR),
-            1,
-        )?;
-        let seen = device_picture::meter_daylight(&seen, 0.0, 0.0)?;
+        let seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?
+            .with_celestial_basis(stars(sky))?
+            .with_celestial_epoch(game.screen.view3d_cuts);
+        let air = air(sky, start.ground, eye.y)?;
         Ok(SceneFrame {
             view: self.look.dress(&seen, self.reconstruction, extent)?,
             lighting: FrameLighting::Atmosphere(self.look.light(air)?),
         })
+    }
+}
+
+/// The light of a sky: the Sun's by day and the Moon's, which stands opposite it, by night.
+fn air(
+    sky: Sky,
+    ground: Option<Ground>,
+    height: f32,
+) -> Result<AtmosphereFrame, thrum_render::error::RenderError> {
+    let sun = sky.toward_sun();
+    let (toward, lux, colour) = if sky.is_night() {
+        let moon = if sky.moon.is_finite() {
+            sky.moon.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        (sun.map(|axis| -axis), MOON_LUX * moon, MOON_COLOUR)
+    } else {
+        (sun, device_picture::SOLAR_LUX, [1.0; 3])
+    };
+    let frame = AtmosphereFrame::new(toward, lux, colour, height.clamp(0.0, HIGHEST_AIR), 1)?
+        .with_aerosol(Aerosol::with_visual_range(sky.visual_range()));
+    let frame = if sun[1] < 0.0 {
+        frame.with_nightglow()
+    } else {
+        frame
+    };
+    match sky.land.or(ground.map(|ground| ground.material.color)) {
+        Some(land) => {
+            let [r, g, b, _] = land.0.map(|channel| channel.float().clamp(0.0, 1.0));
+            frame.with_ground_colour([r, g, b])
+        }
+        None => Ok(frame),
+    }
+}
+
+/// The turn of the stars, as columns. They go round a pole 40 degrees up in the way a camera with
+/// no turn faces, with the Sun's bearing, so that they wheel through a night the game plays.
+fn stars(sky: Sky) -> [[f32; 3]; 3] {
+    let bearing = if sky.sun_bearing.is_finite() {
+        sky.sun_bearing
+    } else {
+        0.0
+    };
+    let tilt = glam::Mat3::from_rotation_x((40.0_f32 - 90.0).to_radians());
+    let turn = glam::Mat3::from_rotation_y(-bearing.to_radians());
+    // A catalogue's pole is its z axis, and the world's upward one is y.
+    let upright = glam::Mat3::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    (tilt * turn * upright).to_cols_array_2d()
+}
+
+/// The renderer's light for a lamp of the picture.
+fn lamp(look: &LightLook3d) -> SyntheticPointLight {
+    let candela = look.candela();
+    let [r, g, b, _] = look.color.0.map(crate::Num::float);
+    SyntheticPointLight {
+        position: look.at,
+        radius: look.reach.clamp(0.01, MAX_LIGHT_RADIUS),
+        candela: [r, g, b].map(|channel| (channel.max(0.0) * candela).min(MAX_CANDELA)),
+        cone: look
+            .toward
+            .zip(look.cone())
+            .map(|(direction, [inner, outer])| LightCone {
+                direction: Vec3::from_array(direction)
+                    .normalize_or(Vec3::NEG_Z)
+                    .to_array(),
+                inner,
+                outer,
+            }),
+        bulb: look.bulb.clamp(0.0, MAX_LIGHT_RADIUS),
+    }
+}
+
+/// The row of a model that is one thing with its lamp: as bright as a ball its size that gives the
+/// lamp's light, but never so bright that its colour is lost.
+fn lamp_record(material: Material, look: &LightLook3d, light: f32) -> MaterialRecord {
+    let [r, g, b, _] = material.color.0.map(crate::Num::float);
+    let face = std::f32::consts::PI * look.bulb * look.bulb;
+    let shine = (look.candela() / face.max(1e-4)).min(MOST_SHINE.max(GLOW * light));
+    MaterialRecord {
+        emissive_cutoff: [r * shine, g * shine, b * shine, 0.0],
+        ..record(
+            Material {
+                glow: crate::Num::ZERO,
+                ..material
+            },
+            light,
+        )
     }
 }
 
@@ -738,13 +887,7 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(
-            &game,
-            capacity,
-            Look::reference(),
-            Reconstruction::Off,
-            1 << 27,
-        );
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {
@@ -799,13 +942,7 @@ mod tests {
             flag
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(
-            &game,
-            capacity,
-            Look::reference(),
-            Reconstruction::Off,
-            1 << 27,
-        );
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         for ticks in [1, 1, 2, 3, 1] {
@@ -890,7 +1027,7 @@ mod tests {
             let white = sky.daylight() / std::f32::consts::PI;
             let shine = record(glow, white_in(sky)).emissive_cutoff[0];
             assert!(
-                shine > white * 2.0 && shine < white * 3.0,
+                shine > white && shine < white * 1.5,
                 "{height}: {shine} over {white}"
             );
         }
@@ -898,5 +1035,49 @@ mod tests {
             record(Material::matte(crate::Color::WHITE), 9e4).emissive_cutoff,
             [0.0; 4]
         );
+    }
+
+    #[test]
+    fn a_lamp_gives_its_lumens_and_its_model_shines_as_bright() {
+        let bulb = LightLook3d {
+            entity: Entity(1),
+            at: [0.0; 3],
+            color: crate::Color::WHITE,
+            lumens: 800.0,
+            reach: 6.0,
+            toward: None,
+            angle: std::f32::consts::TAU,
+            bulb: 0.1,
+            glow: true,
+        };
+        let round = lamp(&bulb);
+        assert!((round.candela[0] - 63.66).abs() < 0.1, "{round:?}");
+        assert!(round.cone.is_none());
+        let spot = lamp(&LightLook3d {
+            toward: Some([0.0, -1.0, 0.0]),
+            angle: 0.5,
+            ..bulb
+        });
+        assert!(spot.candela[0] > round.candela[0] * 20.0, "{spot:?}");
+        let glow = Material::glowing(crate::Color::WHITE);
+        let shine =
+            |lumens| lamp_record(glow, &LightLook3d { lumens, ..bulb }, 0.0).emissive_cutoff[0];
+        assert!((shine(8.0) - 20.26).abs() < 0.1, "{}", shine(8.0));
+        assert!(shine(0.0) < f32::EPSILON, "a lamp that is out is dark");
+        assert!(shine(1e6) <= MOST_SHINE);
+    }
+
+    #[test]
+    fn the_night_glows_and_any_sky_is_drawn() {
+        let light = |sky| air(sky, None, 0.0).expect("a valid sky").nightglow_active();
+        assert!(!light(Sky::clear()));
+        assert!(light(Sky::night()));
+        let odd = Sky {
+            haze: f32::NAN,
+            moon: -4.0,
+            land: Some(crate::Color::rgb(9.0, -1.0, 0.5)),
+            ..Sky::night().sun(f32::INFINITY, f32::NAN)
+        };
+        assert!(!light(odd));
     }
 }

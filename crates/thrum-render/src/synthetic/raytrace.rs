@@ -218,6 +218,7 @@ struct SceneInstances {
     traced_group: Option<wgpu::BindGroup>,
     light_groups: Option<[wgpu::BindGroup; 2]>,
     soft_group: Option<wgpu::BindGroup>,
+    lamp_group: Option<wgpu::BindGroup>,
     ambient_group: Option<wgpu::BindGroup>,
     /// Each slot's last recorded presentation translation, under the history
     /// key it was recorded with. The motion classes measure a caster's step
@@ -251,6 +252,7 @@ impl SceneStructure {
                 traced_group: None,
                 light_groups: None,
                 soft_group: None,
+                lamp_group: None,
                 ambient_group: None,
                 recorded: RecordedTransforms::default(),
                 #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -306,6 +308,7 @@ impl SceneStructure {
             traced_group,
             light_groups,
             soft_group,
+            lamp_group,
             ambient_group,
             recorded,
             #[cfg(all(feature = "creation-counters", target_os = "macos"))]
@@ -347,6 +350,7 @@ impl SceneStructure {
             *traced_group = None;
             *light_groups = None;
             *soft_group = None;
+            *lamp_group = None;
             *ambient_group = None;
             if let Some(table) = hit_table.as_mut() {
                 table.invalidate_group();
@@ -359,6 +363,10 @@ impl SceneStructure {
             });
         }
 
+        if let Some(lamps) = &scene.lamp_shadows {
+            lamp_group
+                .get_or_insert_with(|| lamps.bind_structure(scene.capabilities.device(), tlas));
+        }
         if let Some(ambient) = &scene.ambient {
             ambient_group.get_or_insert_with(|| {
                 ambient
@@ -624,6 +632,18 @@ impl PreparedSynthetic {
             .ok_or(RenderError::GraphPassMismatch)
     }
 
+    pub(super) fn lamp_structure_group(&self) -> Result<wgpu::BindGroup, RenderError> {
+        self.ray_structure
+            .as_ref()
+            .ok_or(RenderError::GraphPassMismatch)?
+            .state
+            .lock()
+            .map_err(|_| RenderError::GraphPassMismatch)?
+            .lamp_group
+            .clone()
+            .ok_or(RenderError::GraphPassMismatch)
+    }
+
     pub(super) fn soft_structure_group(&self) -> Result<wgpu::BindGroup, RenderError> {
         let mut state = self
             .ray_structure
@@ -794,7 +814,7 @@ impl PreparedSynthetic {
 }
 
 mod lamps;
-pub(super) use lamps::LampShadows;
+pub(super) use lamps::{LampShadows, append_graph as append_lamp_maps};
 
 #[cfg(all(feature = "creation-counters", target_os = "macos"))]
 mod diagnostics;

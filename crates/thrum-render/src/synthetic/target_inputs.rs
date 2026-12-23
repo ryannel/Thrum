@@ -34,8 +34,10 @@ pub(crate) struct SyntheticTargetInputs {
     pub(super) traced_view: bool,
     pub(super) traced_reflection_view: bool,
     pub(super) uses_shadow_rays: bool,
+    pub(super) lamp_maps: bool,
     pub(super) screen_occlusion: Option<super::screen_occlusion::Pipelines>,
     pub(super) bloom: Option<super::camera_bloom::BloomPipelines>,
+    pub(super) eye: Option<super::camera_eye::EyePipelines>,
     pub(super) screen_reflection: Option<super::screen_reflection::Pipelines>,
     pub(super) ambient: Option<super::raytrace::ambient::Pipelines>,
     pub(super) soft_sun: Option<super::raytrace::soft::SoftPipelines>,
@@ -98,11 +100,13 @@ impl PreparedSynthetic {
             traced_view: self.traced_view.is_some(),
             traced_reflection_view: self.traced_reflection_view.is_some(),
             uses_shadow_rays: self.uses_shadow_rays(),
+            lamp_maps: self.lamp_shadows.is_some(),
             screen_occlusion: self
                 .screen_occlusion
                 .as_ref()
                 .map(|screen| screen.pipelines.clone()),
             bloom: self.bloom.clone(),
+            eye: self.eye.clone(),
             screen_reflection: self
                 .screen_reflection
                 .as_ref()

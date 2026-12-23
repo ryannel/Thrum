@@ -9,7 +9,11 @@ fn scene_storage_scale() -> f32 { return scene_exposure.x; }
 @group(1) @binding(18) var<uniform> environment_light: EnvironmentLight;
 struct LocalSource {
     position_radius: vec4<f32>,
-    candela: vec4<f32>,
+    // The radius of the glowing body, which does not shade its own light.
+    candela_bulb: vec4<f32>,
+    // An axis scaled so that its product with the direction from the light, plus w, runs from zero
+    // at the cone's edge to one inside it. All round is zero and one.
+    cone: vec4<f32>,
 }
 @group(1) @binding(1) var<storage, read> local_lights: array<LocalSource>;
 @group(1) @binding(2) var<storage, read> cluster_heads: array<ClusterHead>;
@@ -114,6 +118,19 @@ fn direct_brdf(base: vec3<f32>, metalness: f32, roughness: f32, n: vec3<f32>,
     let diffuse = (1.0-metalness)*(vec3(1.0)-fresnel)*base/3.14159265359;
     return (diffuse*ci+specular_cosine)*irradiance;
 }
+// A local light's irradiance on a surface that faces it, which falls to nothing at its reach and
+// outside its beam.
+fn local_irradiance(source: LocalSource, displacement: vec3<f32>, distance_squared: f32) -> vec3<f32> {
+    let radius = source.position_radius.w;
+    if distance_squared >= radius*radius { return vec3(0.0); }
+    let distance = sqrt(distance_squared);
+    var l = vec3(0.0,0.0,-1.0);
+    if distance_squared > 0.000000000001 { l = displacement/distance; }
+    let radial = distance/radius;
+    let fade = max(0.0,1.0-radial*radial*radial*radial);
+    let beam = clamp(source.cone.w-dot(source.cone.xyz,l),0.0,1.0);
+    return source.candela_bulb.rgb*(beam*beam*fade*fade/max(distance_squared,0.0001));
+}
 fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
                   n: vec3<f32>, v: vec3<f32>, world_position: vec3<f32>, screen_position: vec4<f32>) -> vec3<f32> {
     if light.direction_to_light.w == 0.0 { return vec3(0.0); }
@@ -145,9 +162,7 @@ fn local_radiance(base: vec3<f32>, metalness: f32, roughness: f32,
         var h = v;
         if dot(hv,hv)>0.000001 { h = normalize(hv); }
         let fresnel_power = pow(clamp(1.0-dot(v,h),0.0,1.0),5.0);
-        let radial = distance/radius;
-        let fade = max(0.0,1.0-radial*radial*radial*radial);
-        let irradiance = source.candela.rgb*(fade*fade/max(distance_squared,0.000001));
+        let irradiance = local_irradiance(source,displacement,distance_squared);
         sum += direct_brdf(base,metalness,roughness,n,l,v,irradiance,h,fresnel_power);
     }
     return sum;

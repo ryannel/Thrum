@@ -27,7 +27,7 @@ from the buffers it is drawn from when it arrives or is edited. One scene struct
 |---|---|---|
 | Hard Sun | `sun.wgsl` | one a fragment, inline |
 | Soft Sun | `soft.rs`, `soft_visibility.wgsl`, `soft_forward.wgsl` | one a fragment inline, one a pixel in compute, more at edges |
-| Lamps | `lamps.rs`, `lamps.wgsl` | one for each lamp that reaches the fragment |
+| Lamps | `lamps.rs`, `lamps_trace.wgsl`, `lamp_map.wgsl` | one a texel of a map round each lamp, in compute |
 | Ambient occlusion | `ambient.rs`, `ambient_*.wgsl` | one a pixel at half extent, in compute |
 | Light at a hit | `hit_radiance.rs`, `hit_radiance.wgsl`, `batch.rs` | the probe volume's batch |
 
@@ -36,8 +36,10 @@ from the buffers it is drawn from when it arrives or is edited. One scene struct
 1. The `RayStructureBuild` pass writes one instance for each entity at the pose this frame draws, asks every
    contribution for its placements through `ray_instances`, and rebuilds the scene structure whole.
 2. The probe volume traces its batch, if the scene has one.
-3. The light step shades. Hard Sun and lamps trace here. Soft Sun and occlusion read what the last frame published.
-4. After the opaque pass, compute traces and filters this frame's Sun and occlusion for the next frame to read. When
+3. Compute traces the maps round the lamps that are due one.
+4. The light step shades. Hard Sun traces here, lamps read their maps, and soft Sun and occlusion read what the last frame
+   published.
+5. After the opaque pass, compute traces and filters this frame's Sun and occlusion for the next frame to read. When
    both run they share one trace pass, `combined_visibility.wgsl`.
 
 ### Who owns each kind of state
@@ -136,11 +138,17 @@ and uses the stored value only inside an edge:
 Two values are stored, with and without the terminator's passage, or a panel joined to a rounded body loses its soft
 edge. A Sun direction more than 30° under the triangle (the dive limit) gathers no history, so its edge stays hard.
 
-### Lamps: a hard ray each
+### Lamps: a small map each
 
-A fragment reads the lamps in [its cluster](../LIGHTING/DESIGN.md#lamps) and sends each that reaches it one ray. The
-`lamp shadow rays` setting defaults to 32, which is all a cluster holds. A lamp beyond the setting still lights the
-surface, unshadowed, and is counted. Without rays nothing replaces this, and a lamp shines through walls.
+Compute traces a map round each of the 32 lamps that matter most from the camera: 256 texels square, every direction
+from the lamp folded on to it, each texel the distance to the first caster in reach. The light step reads it over three
+texels and compares each with the plane of the surface it lights, so an edge is soft and no surface shades itself. Rays
+start at the lamp's `bulb` radius, so the body it is drawn with casts no shadow of its own light.
+
+A new lamp's map is traced before its first picture. After that the `lamp maps` setting, eight by default, says how many
+are traced again for each picture: the two nearest lamps, then lamps that moved, then the oldest. A map is read from where
+it was traced, so a lamp that waits its turn keeps the shadow it had. A lamp past the 32 lights the surface unshadowed.
+Without rays nothing replaces this, and a lamp shines through walls.
 
 ### Ambient occlusion by ray
 
@@ -155,8 +163,8 @@ silhouettes.
 
 `hit_radiance.wgsl` shades the point a ray meets: base colour and emission, a triangle's flat normal, the Sun with its
 own shadow ray, cloud shade, indirect light, and the air along the ray once. It is made for light that gets averaged, so
-it leaves out lamps, textures, normal maps and roughness. A cooked mesh shows one mean colour and no emission, and an
-instance that offers no colour shows mid-grey.
+it leaves out textures, normal maps and roughness. The sixteen lamps that matter most from the camera light it, each past
+one ray. A cooked mesh shows one mean colour and no emission, and an instance that offers no colour shows mid-grey.
 
 Indirect light at a hit comes from the probes when the scene has them, else from the sky. `HardwareRayBatch`
 (`raytrace/batch.rs`) sends a buffer of rays and returns light and distance. The probe volume is its only user. A miss
@@ -175,8 +183,8 @@ it is inside a wall. Shader code that contributions write may ask for the same f
 - **Quality settings change no allocation** and say what history they void (`tests/ray_quality_knobs_gpu.rs`). The code
   reads each by its position in the list, so a new one goes at the end.
 - **The governor turns traced occlusion off first and the penumbra last** (`tests/ray_governor_gpu.rs`): occlusion costs
-  most and shows least, and hard edges change every shadow. It never steps the lamp limit, because light would come
-  through a wall in one frame, and it never changes a method.
+  most and shows least, and hard edges change every shadow. It never steps the lamp maps, because they cost about 0.1 ms
+  each and fewer let a moving shadow lag, and it never changes a method.
 - **History is refused after a cut, a reset or a change of depth**, over 2.5% for the Sun and 1.8% for occlusion
   (`tests/ray_soft_history_gpu.rs`).
 - **The structure holds the pose that was drawn**, interpolation included (`tests/ray_structure_movers_gpu.rs`).
@@ -192,7 +200,7 @@ The timed passes of a 1080p frame took 23.3 and 23.6 ms with soft traced shadows
 runs each (M3 Max with 30 GPU cores, on a shared machine). A hard traced Sun took 8.1 ms at 720p, close to maps, so the
 penumbra is the cost. The runs are in `tests/fixtures/ray-tracing/opt-in-record.json`, which
 `scripts/ray_tracing_cost.py check` guards. A new path becomes the default only by a measured win, so maps stay, and
-`Look::standard()` uses rays for the probe volume alone.
+`Look::standard()` uses rays for the probe volume and the lamps alone.
 
 ## What was tried and failed
 
@@ -201,6 +209,9 @@ penumbra is the cost. The runs are in `tests/fixtures/ray-tracing/opt-in-record.
 - **Soft shadow from history alone.** The whole shadow trailed a moving caster by a frame.
 - **A fourth colour target that keeps the Sun's light apart**, so the soft value could be this frame's. Rejected
   unbuilt: it changes every forward pipeline in the engine.
+- **One ray for each lamp, from the light step.** A street of twelve lamps cost 20 ms at 1920 × 1080 on an M3 Max, and
+  nearly half of that with a limit of no rays: a large fragment shader that holds a ray query is slow before it asks one.
+  The maps cost the same scene about 1 ms.
 - **Leaving the noise to temporal reconstruction.** It stays as grain: a mid-penumbra ray is wrong half the time.
 - **Five fresh rays in place of a stored edge.** A drifting balloon's penumbra became a flickering ring of steps.
 
@@ -212,8 +223,8 @@ penumbra is the cost. The runs are in `tests/fixtures/ray-tracing/opt-in-record.
 - **Mirrors and other secondary views use shadow maps** whatever the main view uses (`synthetic/secondary.rs`).
 - **Coverage is ignored.** Every structure is opaque, so a cooked mesh with cut-out leaves casts the shadow of its
   cards.
-- **No `SkyGame` or SDK game can ask for traced Sun or lamp shadows.** They are not in `Look`, and only a host that fills
-  `SyntheticScene` itself can set them. In this repository that is `v1-game`.
+- **No `SkyGame` or SDK game can ask for a traced Sun.** It is not in `Look`, and only a host that fills
+  `SyntheticScene` itself can set it. In this repository that is `v1-game`.
 - **These contributions do not support candidate preparation**, so adding one turns rays off: the navigation overlay
   (`thrum-nav-overlay/src/gpu.rs`), `thrum-water/src/liquid.rs`, and several drawn by the examples.
 - **There is no compute tracer.** Chrome and the portable recipe get the screen bounce and no probes.

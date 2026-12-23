@@ -18,9 +18,10 @@ reconstruction -> effects drawn before tone -> bloom -> display pass: exposure, 
 | Part | What it is | Where |
 |---|---|---|
 | `Look` | Every choice of how a scene is drawn, as one value | `look.rs` |
-| `CameraChainRequest` | Which camera stages to prepare. Bloom is the only one | `capabilities.rs` |
+| `CameraChainRequest` | Which camera stages to prepare: bloom and the eye | `capabilities.rs` |
 | `CameraEffects` | Their strengths, which may change every frame | `capabilities.rs` |
 | The bloom passes | A chain of smaller images and back | `camera_bloom.rs`, `camera_bloom.wgsl` |
+| The eye | An exposure that follows how bright the picture is | `camera_eye.rs`, `camera_eye.wgsl` |
 | `SdrToneMap` | The curve, chosen for each view | `display.rs`, `display/` |
 
 A stage is prepared with the scene and its strength is a number for each view. Setting a strength for a stage that was not
@@ -87,6 +88,10 @@ drifted apart.
 low Sun a wall facing it is several times brighter and clipped to white. Above 30 degrees nothing changes. The meter does not
 see lamps, so the option that opens the exposure to starlight is not in the standard: a lamplit scene went white with it.
 
+**The eye reads the picture**, for a scene that asks for it, as every SDK 3D game does. It leaves the meter's answer alone
+within a stop and follows the picture wholly from three, both under a roof and among lamps. Both share one rule
+(`exposure_light.wgsl`). After a cut it corrects the exposure of the picture it has just read, so nothing flashes.
+
 ## Rules
 
 - Bloom's strength is 0 to 1. The standard is 0.05: a glow beside a highlight and no haze.
@@ -98,12 +103,11 @@ see lamps, so the option that opens the exposure to starlight is not in the stan
 
 ## Known limits
 
-- **Bloom is the only lens effect.** There is no depth of field, motion blur, colour grade, vignette, fringing, lens bend or
+- **Bloom and the eye are the only camera effects.** There is no depth of field, motion blur, colour grade, vignette, fringing, lens bend or
   grain, and a game cannot add a full-screen stage that reads the picture. River Gun patches the display shader for these. If
   they are built, they go in this order: depth of field, motion blur, bloom, the game's own stage, then lens and grade ahead of
   the curve. Blur goes before bloom so that a streaked highlight glows. A grade works on scene light in a log encoding,
   because a grade after the curve has no fixed white on a bright display.
-- **Exposure never reads the picture,** so walking from sunlight into a dark room does not open it.
-- **An SDK game does not get the standard look yet.** Its 3D host starts from `Look::reference()`
-  (`crates/thrum/src/game/play/hosted/solids.rs`).
+- **`Look::standard()` has no eye**, so in an engine scene walking from sunlight into a dark room does not open the exposure.
+  The SDK adds it.
 - Bloom costs one of the larger fixed amounts at full screen. Turn it off to compare.

@@ -1105,6 +1105,14 @@ impl TestGame {
             "seat": seat,
             "sound": self.sound_status(),
         });
+        if let Some(parts) = self.dev_link.as_ref().and_then(|link| link.look.as_ref()) {
+            let looks = self.screen.looks.borrow();
+            let lamps = &looks.lamps;
+            status["look"] = json!({
+                "parts": parts,
+                "lamps": {"shown": lamps.lights.len(), "left_out": lamps.dropped, "most": self.look.lamps},
+            });
+        }
         if let Some(adapter) = self
             .dev_link
             .as_ref()

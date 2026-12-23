@@ -288,6 +288,7 @@ macro_rules! wgsl {
             include_str!(concat!(env!("OUT_DIR"), "/exposure_modes.wgsl")),
             $crate::shaders::wgsl!(@file "records/serials.wgsl"),
             $crate::shaders::wgsl!(@file "records/exposure.wgsl"),
+            $crate::shaders::wgsl!(@file "synthetic/exposure_light.wgsl"),
             "\n// thrum-wgsl-source: synthetic/exposure.wgsl\n",
             $crate::shaders::wgsl!(@bytes "synthetic/exposure.wgsl"),
             $resolve,
@@ -619,6 +620,12 @@ shader_catalog! {
         crate::synthetic::HitRadianceProducts::shader_source_for(1, false),
         wgsl!("synthetic/raytrace/view_reflection.wgsl"),
     );
+    LampMaps => format!(
+        "{}\n{}\n{}",
+        crate::synthetic::HitRadianceProducts::SHADER_ENABLE,
+        wgsl!("synthetic/raytrace/lamp_map.wgsl"),
+        wgsl!("synthetic/raytrace/lamps_trace.wgsl"),
+    );
     SoftSun => crate::synthetic::soft_sun_shader();
     CombinedVisibility => crate::synthetic::combined_visibility_shader();
     AmbientVisibility => crate::synthetic::ambient_visibility_shader();
@@ -634,6 +641,13 @@ shader_catalog! {
         wgsl!("synthetic/screen_bounce.wgsl"),
     );
     CameraBloom => wgsl!("synthetic/camera_bloom.wgsl");
+    CameraEye => concat!(
+        wgsl!(@lighting_constants),
+        include_str!(concat!(env!("OUT_DIR"), "/exposure_modes.wgsl")),
+        wgsl!("records/exposure.wgsl"),
+        wgsl!("synthetic/exposure_light.wgsl"),
+        wgsl!("synthetic/camera_eye.wgsl")
+    );
     ScreenReflectionCopy => wgsl!("synthetic/screen_reflection/copy.wgsl");
     CopyMarker => wgsl!("synthetic/readback/copy_marker.wgsl");
     Visibility => visibility_source();
@@ -1240,10 +1254,11 @@ mod tests {
             ),
             (Shader::Display, "exposure_zone", &["REC709_LUMA"][..]),
             (Shader::Display, "srgb_encode", &["SRGB_SLOPE"][..]),
+            (Shader::Exposure, "resolve", &["REC709_LUMA"][..]),
             (
-                Shader::Exposure,
-                "resolve",
-                &["REC709_LUMA", "INCIDENT_METER_LUX_SCALE", "ADAPTED_LUX"][..],
+                Shader::CameraEye,
+                "camera_ev",
+                &["INCIDENT_METER_LUX_SCALE", "ADAPTED_LUX"][..],
             ),
         ] {
             let module =

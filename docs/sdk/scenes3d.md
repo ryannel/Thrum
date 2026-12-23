@@ -28,7 +28,7 @@ fn build(mut entities: Entities) {
 
 `scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
 degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
-without it the entities stand over the sky.
+without it the entities stand over the sky. [Light a 3D scene](light3d.md) has the rest of the light.
 
 What stands still belongs in the scene's [level](levels3d.md) instead: a model that a rule adds there is
 drawn and solid at once.
@@ -54,7 +54,8 @@ fn tree() -> impl Spawn {
 
 A plain colour is a matte material. `Material::matte`, `Material::metal` and `Material::glowing` name
 the others; `.roughness(0.2)` is polished and `.roughness(1.0)` is chalk. A material can first
-appear at any tick. A glowing model is bright by itself and lights nothing around it.
+appear at any tick. A glowing model is bright by itself; `Light3d::glow`
+makes it [a lamp](light3d.md#lamps) that lights what is round it.
 
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
@@ -187,21 +188,8 @@ fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut ou
 
 ## Light
 
-`Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
-player sees the same one:
-
-```rust
-use thrum::prelude::*;
-
-#[derive(Resource)]
-struct Light { sun: Num }
-
-fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
-    sky.sun_height = light.sun.f32();
-}
-```
-
-A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk. There is no Moon or
-starlight yet: with the Sun far below the horizon, only a glowing model shows.
+`scene.sky` lights a scene, from a clear noon to a night of stars, and `Light3d` puts lamps in it.
+[Light a 3D scene](light3d.md) teaches both, how a picture is exposed, and how to turn parts of the
+look off.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.

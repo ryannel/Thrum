@@ -41,6 +41,19 @@ impl OffscreenTarget {
             self.native.as_deref(),
             self.taau.as_ref(),
         )?;
+        self.eye = prepared.prepare_eye_target(
+            &self.device,
+            [
+                self.bloom
+                    .as_ref()
+                    .map(super::camera_bloom::BloomTarget::input_view),
+                self.native
+                    .as_deref()
+                    .map(crate::apple_tile::NativeBinding::output_view),
+                self.taau.as_ref().map(|taau| &taau.output),
+            ],
+            &self.scene_view,
+        );
         self.display = prepared.prepare_target_display(
             &self.device,
             &compiled.ids,
@@ -139,6 +152,19 @@ impl super::SyntheticTargetInputs {
             (None, None) => Ok(None),
             _ => Err(RenderError::GraphPassMismatch),
         }
+    }
+
+    /// Bind the eye to the picture: the first of `producers` that this target has, or the scene.
+    pub(super) fn prepare_eye_target(
+        &self,
+        device: &wgpu::Device,
+        producers: [Option<&wgpu::TextureView>; 3],
+        scene: &wgpu::TextureView,
+    ) -> Option<super::camera_eye::EyeTarget> {
+        let picture = producers.into_iter().flatten().next().unwrap_or(scene);
+        self.eye.as_ref().map(|eye| {
+            super::camera_eye::EyeTarget::new(device, eye, picture, &self.exposure_samples)
+        })
     }
 
     #[expect(

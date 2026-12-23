@@ -271,6 +271,8 @@ pub(crate) struct Connection {
     #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
     pub(crate) pending_engine_shaders: Option<(u64, std::sync::mpsc::Receiver<EngineShaders>)>,
     pub(crate) adapter: Option<Value>,
+    /// What each part of a 3D game's look became on this device.
+    pub(crate) look: Option<Value>,
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     pub(crate) cooked: Option<std::sync::Arc<std::sync::Mutex<thrum_asset_gpu::CookedStats>>>,
     pub(crate) pending_code_reload: Option<PendingCodeReload>,
@@ -313,6 +315,7 @@ impl Connection {
             #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
             pending_engine_shaders: None,
             adapter: None,
+            look: None,
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             cooked: None,
             pending_code_reload: None,
