@@ -504,7 +504,7 @@ fn gpu_meter_follows_cached_light_policy_submission_cancellation_and_capture() {
         let mut scene = SyntheticScene::grid(1).unwrap();
         scene.view = scene.view.with_incident_exposure(0.0, 0.0, 18.0).unwrap();
         let frame = AtmosphereFrame::new([0.0, 1.0, 0.0], 127.0, [1.0; 3], 2.0, 1).unwrap();
-        let mut prepared = PreparedSynthetic::prepare_with_lighting(
+        let mut prepared = PreparedSynthetic::prepare_with_capabilities(
             &DeviceCapabilities::capture_device(&device, 41),
             &queue,
             &scene,

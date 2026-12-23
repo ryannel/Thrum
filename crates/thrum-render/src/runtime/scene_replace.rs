@@ -2,10 +2,9 @@
 
 use super::{
     CreationPhase, ExtractReport, FrameError, FrameHost, FrameWorld, PreparedRenderer,
-    RenderExtractor, SceneApplyReport, SceneSource, ViewDiscontinuity, preparation,
+    RenderExtractor, SceneApplyReport, SceneSource, SyntheticScene, ViewDiscontinuity, preparation,
     prepare_interface,
 };
-use crate::synthetic::SyntheticScene;
 use std::sync::Arc;
 
 impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {

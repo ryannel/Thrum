@@ -196,7 +196,7 @@ fn dim_lambert_equivalent_survives_hdr_display_and_exposure_side_reuse() {
             .unwrap();
         scene.view = fixed;
         let mut prepared =
-            PreparedSynthetic::prepare_with_lighting(&capabilities, &queue, &scene, light, 1.0)
+            PreparedSynthetic::prepare_with_capabilities(&capabilities, &queue, &scene, light, 1.0)
                 .await
                 .unwrap();
         let mut target = OffscreenTarget::new(&device, &prepared, SIDE, SIDE).unwrap();
@@ -297,7 +297,7 @@ fn falling_twilight_radiance_does_not_brighten_the_metered_sky() {
                 .with_nightglow(),
             )
         };
-        let mut prepared = PreparedSynthetic::prepare_with_lighting(
+        let mut prepared = PreparedSynthetic::prepare_with_capabilities(
             &capabilities,
             &queue,
             &scene,

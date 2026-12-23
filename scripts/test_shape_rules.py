@@ -131,10 +131,10 @@ model.slider("garden.water", "Water", 0.0..=1.0);
 model.text("garden.label", "Label", "");
 // model.toggle("garden.unused", "Unused", false);
 ''')
-        for name in ("example-game", "game_api", "garden.water", "garden.label"):
+        for name in ("example-game", "game_api", '"garden.water"', "`garden.label`"):
             with self.subTest(name=name):
                 self.pair("game-names", f'// {name}\n',
-                          '// other_game_api, garden.water_level, garden.unused\n')
+                          '// other_game_api, "garden.water_level", "garden.unused"\ngarden.water = 1.0;\n')
 
     def test_manifest_reach_all_kinds(self):
         for table in ("dependencies", "dev-dependencies", "build-dependencies", 'target.\'cfg(unix)\'.dev-dependencies'):

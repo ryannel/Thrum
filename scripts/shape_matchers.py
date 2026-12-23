@@ -521,9 +521,12 @@ def game_names(root, registry, manifests):
         return None
     names = {package, manifest.get("lib", {}).get("name", package.replace("-", "_"))}
     controls = mask(read(root, folder / "src/controls.rs"))
-    names.update(re.findall(r'\.\s*(?:slider|toggle|readout|text|table)\s*\(\s*"([\w.]+)"', controls))
-    names = "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name)))
-    return re.compile(rf"(?<![\w-])(?:{names})(?![\w-])")
+    keys = set(re.findall(r'\.\s*(?:slider|toggle|readout|text|table)\s*\(\s*"([\w.]+)"', controls))
+    def either(names):
+        return "|".join(re.escape(name) for name in sorted(names, key=lambda name: (-len(name), name)))
+    # A control's key is a string. The same words in code can be a field, such as a camera's `camera.pitch`.
+    quoted = rf'|(?<=["\x27`])(?:{either(keys)})(?=["\x27`])' if keys else ""
+    return re.compile(rf"(?<![\w-])(?:{either(names)})(?![\w-]){quoted}")
 
 
 def uncalled_scripts(root, paths):

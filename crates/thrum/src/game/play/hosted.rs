@@ -36,8 +36,10 @@ use crate::{
 
 mod meshes;
 mod picture;
+mod scene_state;
 mod shapes;
 mod solids;
+use scene_state::SceneState;
 use shapes::{push_drawn_shapes, push_particles, shape_row, shape_sprite_scene};
 
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -49,37 +51,6 @@ use web_time::Instant;
 use super::super::multiplayer::live::RunningGame;
 #[cfg(not(feature = "multiplayer"))]
 type RunningGame = TestGame;
-
-// The browser's world and scene source share state on the page thread.
-#[cfg(target_arch = "wasm32")]
-type SceneCell<T> = std::rc::Rc<RefCell<T>>;
-#[cfg(not(target_arch = "wasm32"))]
-type SceneCell<T> = Arc<Mutex<T>>;
-
-struct SceneState<T>(SceneCell<T>);
-
-impl<T> SceneState<T> {
-    fn new(value: T) -> Self {
-        Self(SceneCell::new(value.into()))
-    }
-
-    fn borrow_mut(&self) -> impl std::ops::DerefMut<Target = T> + '_ {
-        #[cfg(target_arch = "wasm32")]
-        {
-            self.0.borrow_mut()
-        }
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            self.0.lock().expect("SDK scene state")
-        }
-    }
-}
-
-impl<T> Clone for SceneState<T> {
-    fn clone(&self) -> Self {
-        Self(SceneCell::clone(&self.0))
-    }
-}
 
 #[cfg(all(feature = "dev", any(target_os = "macos", target_arch = "wasm32")))]
 pub(super) mod content;

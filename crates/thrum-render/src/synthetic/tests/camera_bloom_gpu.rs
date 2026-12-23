@@ -274,7 +274,7 @@ fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
         let bloom_before_off = bloom_pipelines();
         let off_trace = Creations::default();
         let (mut off_prepared, mut off_target) = with_default(&off_trace.dispatch(), || {
-            let prepared = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+            let prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
                 &gpu.capabilities,
                 &gpu.queue,
                 &off_scene,
@@ -320,7 +320,7 @@ fn off_creates_nothing_and_matches_bytes_on_taau_and_metalfx_sdr_and_edr() {
 
         let on_trace = Creations::default();
         let (mut on_prepared, mut on_target) = with_default(&on_trace.dispatch(), || {
-            let prepared = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+            let prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
                 &gpu.capabilities,
                 &gpu.queue,
                 &on_zero_scene,
@@ -635,7 +635,7 @@ fn resize_replaced_device_and_discarded_frame() {
     let scene_zero = bright_scene(Reconstruction::Taau, true, 0.0);
     let scene_high = bright_scene(Reconstruction::Taau, true, 0.50);
 
-    let mut prepared = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+    let mut prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
         &gpu1.capabilities,
         &gpu1.queue,
         &scene_bloom,
@@ -665,7 +665,7 @@ fn resize_replaced_device_and_discarded_frame() {
 
     // Discarded frame: prepare with high bloom, do NOT submit, then submit with zero bloom.
     // Compare against a clean twin at the exact same TAAU jitter phase.
-    let mut clean_prepared = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+    let mut clean_prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
         &gpu1.capabilities,
         &gpu1.queue,
         &scene_bloom,
@@ -681,7 +681,7 @@ fn resize_replaced_device_and_discarded_frame() {
         CaptureSource::Sdr,
     )
     .unwrap();
-    let mut discard_prepared = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+    let mut discard_prepared = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
         &gpu1.capabilities,
         &gpu1.queue,
         &scene_bloom,
@@ -722,7 +722,7 @@ fn resize_replaced_device_and_discarded_frame() {
     let Some(gpu2) = open_metal("camera_bloom_gpu_lifecycle_2", DeviceProfile::Portable) else {
         return;
     };
-    let mut prepared2 = pollster::block_on(PreparedSynthetic::prepare_with_lighting(
+    let mut prepared2 = pollster::block_on(PreparedSynthetic::prepare_with_capabilities(
         &gpu2.capabilities,
         &gpu2.queue,
         &scene_bloom,
