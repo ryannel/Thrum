@@ -83,9 +83,12 @@ pub(super) const MIXED_SPANS: [Span; 10] = [
     },
 ];
 
-/// Driven ticks a case renders before any event view, so Occlusion meets each
-/// turn and the cut with history behind it.
+/// Ticks a case steps before any event view, so that the frames below lie in one case.
 const EVENT_LEAD: u64 = 30;
+/// Frames the culled modes draw before each that is compared. Occlusion hides behind the depth of
+/// the frame before it, and nothing older.
+const HISTORY: u64 = 8;
+const _: () = assert!(HISTORY < EVENT_LEAD);
 /// Scheduled views the uncut case required.
 const UNCUT_FLOOR: u32 = 75;
 
@@ -154,6 +157,13 @@ fn sampled(tick: u64, full: bool) -> bool {
         || EVENTS
             .iter()
             .any(|event| (event.saturating_sub(1)..=event + 1).contains(&tick))
+}
+
+/// Direct draws every slot of the field, a second a frame, and takes nothing from the frame before,
+/// so it draws only what is compared. The culled modes draw the frames before that as well.
+fn drawn(mode: CullMode, tick: u64, full: bool) -> bool {
+    let history = if mode == CullMode::Direct { 0 } else { HISTORY };
+    (tick..=tick + history).any(|compared| sampled(compared, full))
 }
 
 fn capture(host: &mut FrameHost<GameWorld, GameScene>, tick: u64) -> Vec<u8> {
@@ -327,9 +337,7 @@ fn fly_inner(
             let (mut frustum_drawn, mut occlusion_drawn) = (None, None);
             for (index, host) in hosts.iter_mut().enumerate() {
                 let mode = host.camera_culling();
-                // Direct draws every slot of the field, a second a frame, and takes nothing from the
-                // frame before, so it draws only what is compared.
-                if mode == CullMode::Direct && !sampled(tick, full) {
+                if !drawn(mode, tick, full) {
                     step_unseen(host, tick);
                     continue;
                 }
@@ -339,10 +347,7 @@ fn fly_inner(
                 );
                 let report = host.drive(now, None).expect("field tick");
                 assert_eq!(report.tick, tick, "one tick per callback");
-                assert!(
-                    report.submitted,
-                    "Occlusion meets each tick with the one before it"
-                );
+                assert!(report.submitted, "a drawn tick submits");
                 // Retire this host's only outstanding frame before any further drive.
                 let sample = retirement
                     .wait(|_| host.poll_completed())
@@ -429,7 +434,7 @@ fn fly_inner(
         let (drawn, active) = fewest.expect("Frustum counts");
         let (first, last) = (span.first, span.last);
         eprintln!(
-            "ticks {first} to {last} retired in each mode; {compared} frames compared; \
+            "ticks {first} to {last} stepped in each mode; {compared} frames compared; \
              Frustum drew {drawn} of {active} at its fewest; \
              {uncounted} culled frames retired before their count; Occlusion drew at most half \
              of Frustum on {halved} of {paired} paired ticks; {:.1} s",
