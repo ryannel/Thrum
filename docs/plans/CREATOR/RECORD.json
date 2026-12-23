@@ -21,7 +21,10 @@
       "cost_usd": 1.506472,
       "turns": 1
     },
-    "at": "2026-12-23T01:00:42Z"
+    "at": "2026-12-23T01:00:42Z",
+    "items_owed": [
+      "WP11"
+    ]
   },
   "work_packages": {
     "WP1": {
@@ -953,6 +956,16 @@
         "checked": "196937363131cb07eeeb9906e2017bbd7b901e3a",
         "at": "2026-12-21T22:29:30Z"
       }
+    },
+    "WP11": {
+      "definitions": "68cce49bf3991a7d2c61e4b9d978d97927608df777464b34bd41f4c0a28b8908",
+      "reviews": [],
+      "authorised": {
+        "by": "plan",
+        "task": "Plan the next work packages of module CREATOR, up to WP11: write their items in its done-when file. Its plan names them ",
+        "at": "2026-12-23T02:12:45Z"
+      },
+      "ends_stretch": true
     }
   },
   "tasks": [
@@ -1019,11 +1032,15 @@
     {
       "task": "The main-branch gpu-tests check fails: thrum-render::scene_view_absent_gpu declarations_and_asks_leave_the_default_shader_and_main_frame_unchanged (crates/thrum-render/tests/scene_view_absent_gpu.rs:208, 'passes, resources and pipeline keys remain identical': the CompiledGraph of a scene with no declarations or asks now differs from the default). The bisect names 11709ef7a (CREATOR WP9: carry pass ownership through timing feed and attribute GPU system costs) as the first failing commit; treat that as evidence, not a verdict. Logs: .git/orchestrate/main-checks/gpu-tests/logs/. CREATOR is otherwise finished. Plan the work package that makes the check pass again without losing WP9's per-system GPU attribution, so a builder can start it at once. Leave your work uncommitted.",
       "at": "2026-12-21T18:24:26Z"
+    },
+    {
+      "task": "Plan the next work packages of module CREATOR, up to WP11: write their items in its done-when file. Its plan names them already. Where the user chose one of a set of options, or answered a question, in an earlier work package, its User Feedback and the settings' `References:` folder hold the answer; write the new items against it",
+      "at": "2026-12-23T02:12:45Z"
     }
   ],
   "planner": {
-    "host": "antigravity",
-    "at": "2026-12-21T18:24:26Z"
+    "host": "claude",
+    "at": "2026-12-23T02:12:45Z"
   },
   "design_history": [
     {
