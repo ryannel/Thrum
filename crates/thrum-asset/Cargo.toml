@@ -10,6 +10,9 @@ repository = "https://github.com/ryannel/Thrum"
 exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Runtime side of Thrum's content-addressed asset loop: mapped, validated cooked products"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

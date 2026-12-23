@@ -10,6 +10,9 @@ exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Deterministic derived circle queries and 2D rigid bodies"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

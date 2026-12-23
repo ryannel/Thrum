@@ -11,6 +11,7 @@ autotests = false
 
 [lib]
 test = false
+doctest = false
 
 [[test]]
 name = "it"

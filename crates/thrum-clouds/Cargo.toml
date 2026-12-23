@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Weather and Sun-path GPU products on the scene effect graph"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

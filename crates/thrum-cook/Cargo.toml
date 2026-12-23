@@ -11,6 +11,9 @@ exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Authoring-only Thrum asset cooker: stat cache, BLAKE3 CAS, cookers, atomic manifest, watcher and dev server"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

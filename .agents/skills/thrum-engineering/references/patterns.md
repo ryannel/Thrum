@@ -122,7 +122,8 @@ a process of its own, so it may keep a device, set an environment variable or co
 another; `it.rs` holds the package's one global allocator, `thrum_test_support::CountingAllocator`, where a test counts
 allocations. A target that truly cannot share the program, such as a wasm32 page, says why above its `[[test]]`:
 `# Apart: <reason>`. Rule: `test-binary` refuses one that does not. A library or program with no unit test says
-`test = false`, or every check builds and scans an empty one; rule `unit-tests`.
+`test = false`, and a library with no doc example `doctest = false`, or every check builds and starts an empty one; rule
+`test-flags`.
 
 <a id="a-long-test"></a>
 

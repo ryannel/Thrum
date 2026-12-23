@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Frame-time ambient wave fields on the scene effect graph"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

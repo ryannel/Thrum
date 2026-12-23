@@ -11,6 +11,7 @@ description = "Portable cooked audio layouts and allocation-free QOA reader"
 
 [lib]
 test = false
+doctest = false
 
 [lints]
 workspace = true

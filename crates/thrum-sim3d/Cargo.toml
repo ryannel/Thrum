@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Deterministic 3D collision queries"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

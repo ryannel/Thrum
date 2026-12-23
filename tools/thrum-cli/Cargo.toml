@@ -9,6 +9,9 @@ exclude = ["/tests/", "/benches/", "/examples/"]
 description = "Authoring commands for games built on Thrum"
 autotests = false
 
+[lib]
+doctest = false
+
 [[bin]]
 name = "thrum"
 path = "src/main.rs"

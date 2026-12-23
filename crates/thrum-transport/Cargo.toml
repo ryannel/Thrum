@@ -8,6 +8,9 @@ readme = "README.md"
 exclude = ["/tests/", "/benches/", "/examples/"]
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

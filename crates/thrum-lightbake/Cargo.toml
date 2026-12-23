@@ -9,6 +9,7 @@ autotests = false
 
 [lib]
 test = false
+doctest = false
 
 [[bin]]
 name = "thrum-lightbake-worker"

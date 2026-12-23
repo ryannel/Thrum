@@ -8,6 +8,7 @@ description = "Crowd replay with a tick counter and a body count"
 
 [lib]
 test = false
+doctest = false
 
 [lints]
 workspace = true

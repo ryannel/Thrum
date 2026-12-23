@@ -7,6 +7,9 @@ publish.workspace = true
 description = "A walled courtyard and a roofed room under the engine's sky, for indirect light"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

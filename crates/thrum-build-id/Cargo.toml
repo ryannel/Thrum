@@ -10,6 +10,7 @@ repository = "https://github.com/ryannel/Thrum"
 
 [lib]
 test = false
+doctest = false
 
 [features]
 rules = ["dep:proc-macro2"]

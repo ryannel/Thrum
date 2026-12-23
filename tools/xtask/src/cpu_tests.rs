@@ -5,7 +5,7 @@
 //! one (`THRUM_FORBID_GPU=1`), and its message gives the command that lists it.
 //!
 //! A test binary that holds nothing a run would start is not built. A library or program with no unit
-//! test says `test = false` (the shape rule `unit-tests`). Under a feature line [`accounted_for`] counts
+//! test says `test = false` (the shape rule `test-flags`). Under a feature line [`accounted_for`] counts
 //! the tests in a target's source and leaves out one whose every CPU case the workspace's build has run.
 
 use std::{

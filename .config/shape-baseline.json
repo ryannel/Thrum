@@ -201,6 +201,11 @@
         "examples/v1-game/tests/temporal_volume_gpu.rs": 1
       }
     },
+    "test-flags": {
+      "version": 1,
+      "files": {
+      }
+    },
     "test-readback": {
       "version": 1,
       "files": {
@@ -213,11 +218,6 @@
         "examples/v1-game/tests/mesh_stage_gpu/support.rs": 1,
         "examples/v1-game/tests/ray_tracing/proof.rs": 1,
         "examples/v1-game/tests/surface_gpu.rs": 1
-      }
-    },
-    "unit-tests": {
-      "version": 1,
-      "files": {
       }
     },
     "whole-file-gpu-gate": {

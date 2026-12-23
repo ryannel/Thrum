@@ -10,6 +10,7 @@ autotests = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 test = false
+doctest = false
 
 [features]
 sockets = ["thrum-transport/native", "thrum-transport/browser"]

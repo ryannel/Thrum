@@ -7,6 +7,9 @@ publish.workspace = true
 # support.rs is a shared module with children, not an integration-test crate root.
 autotests = false
 
+[lib]
+doctest = false
+
 [dependencies]
 thrum-sea-model = { path = "../thrum-sea-model" }
 

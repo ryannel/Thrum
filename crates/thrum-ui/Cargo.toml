@@ -12,6 +12,7 @@ description = "Paint lists for Thrum's in-frame game interface"
 
 [lib]
 test = false
+doctest = false
 
 [lints]
 workspace = true

@@ -8,6 +8,9 @@ description = "Bounded match service and local host launcher"
 autobins = false
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

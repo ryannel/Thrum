@@ -8,6 +8,7 @@ description = "The named ground and test levels navigation's tests and conforman
 
 [lib]
 test = false
+doctest = false
 
 [lints]
 workspace = true

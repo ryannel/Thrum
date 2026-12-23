@@ -9,6 +9,7 @@ autotests = false
 
 [lib]
 test = false
+doctest = false
 
 [dependencies]
 thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }

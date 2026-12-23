@@ -7,6 +7,9 @@ publish.workspace = true
 autotests = false
 description = "Deterministic 48 kHz stereo mix and game-side audio handle"
 
+[lib]
+doctest = false
+
 [dependencies]
 thrum-audio-format = { version = "=0.1.0", path = "../thrum-audio-format" }
 rtrb = { version = "0.4.1", default-features = false }

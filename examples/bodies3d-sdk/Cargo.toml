@@ -9,6 +9,7 @@ autotests = false
 
 [lib]
 test = false
+doctest = false
 
 [[bin]]
 name = "bodies3d-sdk"

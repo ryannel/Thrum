@@ -7,6 +7,9 @@ publish.workspace = true
 description = "Shared water surface on the scene effect graph"
 autotests = false
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 
