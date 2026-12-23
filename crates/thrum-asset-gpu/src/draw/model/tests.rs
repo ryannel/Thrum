@@ -72,7 +72,7 @@ fn model_shaders_compile_on_every_vertex_stage() {
         };
         validate(
             &format!("masked caster {skinned:?}"),
-            &format!("{}\n{vertex}", CASTER.replace("MODEL_GROUP", group)),
+            &format!("const MODEL_GROUP: u32 = {group}u;\n{CASTER}\n{vertex}"),
         );
     }
 }
