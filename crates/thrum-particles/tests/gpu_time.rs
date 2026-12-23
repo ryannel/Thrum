@@ -66,3 +66,42 @@ fn a_new_device_has_both_pipelines_before_its_first_empty_frame() {
     assert_eq!(ready.named_pipelines,played.named_pipelines);
 }
 }
+
+thrum_test_support::macos_gpu_test! {
+fn a_dispersing_puff_spreads_its_fading_coverage_over_the_growing_area() {
+    use super::fixture::{Fixture,same};
+    use glam::Vec3;
+    use thrum_particles::{Emitter,Particles,Source,Spread};
+    use thrum_render::extract::SourceTick;
+    struct Pulse;
+    impl Source for Pulse {
+        fn births(&self,tick:SourceTick,out:&mut Emitter<'_>){
+            if tick.tick==1 {
+                let mut b=super::launch(1);
+                b.position=Vec3::new(0.,1.5,0.);
+                b.velocity=Vec3::ZERO;
+                assert!(out.post(b));
+            }
+        }
+    }
+    let Some(gpu)=thrum_test_support::gpu("dispersing mist",Some(wgpu::Backend::Metal)) else {return;};
+    let mut f=Fixture::portable(&gpu);
+    let mut kind=super::kind(1);
+    kind.lifetime=Spread::fixed(1.);
+    kind.gravity=Spread::fixed(0.);
+    kind.appearance.radius=[0.1875,0.5625];
+    kind.appearance.opacity=[0.75,0.];
+    f.attach(Particles::new(&[kind],Pulse).unwrap(),None);
+    let empty=f.draw(0);
+    let expanded=f.draw(31);
+    assert_ne!(expanded,empty);
+    // Half the spray remains after half a second and the radius
+    // has doubled. Four times the area means 1/8 the initial opacity.
+    kind.appearance.radius=[0.375;2];
+    kind.appearance.opacity=[0.09375;2];
+    let mut reference=Fixture::portable(&gpu);
+    reference.attach(Particles::new(&[kind],Pulse).unwrap(),None);
+    same(&empty,&reference.draw(0),"same clear background");
+    same(&expanded,&reference.draw(31),"keep the remaining coverage during expansion");
+}
+}

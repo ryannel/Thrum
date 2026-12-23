@@ -96,8 +96,15 @@ fn flight(kind: Kind, b: Batch, seed: u32, age: f32) -> Lit {
 
     let life = age / lifetime;
     let radius = mix(kind.curve.x,kind.curve.y,life);
-    let opacity = mix(kind.curve.z,kind.curve.w,life);
-    if radius <= 0.0 || opacity <= 0.0 { return Lit(); }
+    if radius <= 0.0 { return Lit(); }
+    // The part that dissipates spreads over the growing cross-section.
+    // Fading only at the centre would add spray as a puff expands. Keep
+    // the authored residual, and never concentrate shrinking drops.
+    let ratio = min(1.0, kind.curve.x / radius);
+    let residual = min(kind.curve.z,kind.curve.w);
+    let start = residual + (kind.curve.z - residual) * ratio * ratio;
+    let opacity = mix(start,kind.curve.w,life);
+    if opacity <= 0.0 { return Lit(); }
     let v = v0 + (force - v0 * drag) * ab.x;
     let delta = view.view_proj * vec4f(v,0.0);
     let screen = view_aux.viewport_inv_viewport.xy * 0.5;

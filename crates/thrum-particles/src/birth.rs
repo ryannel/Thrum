@@ -37,6 +37,8 @@ pub struct Appearance {
     /// Radius at birth and at expiry, in metres.
     pub radius: [f32; 2],
     /// Central opacity at birth and at expiry, in the range zero to one.
+    /// With increasing radius, the fading part of that coverage dilutes
+    /// over the expanding disc. Constant and rising opacity stay linear.
     pub opacity: [f32; 2],
     /// Fraction of the radius fading to the edge, in (0, 1].
     pub softness: f32,
