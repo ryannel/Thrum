@@ -3,15 +3,19 @@ use crate::{Color, Layer};
 
 use super::model::Material;
 
-/// The Sun and the air of a 3D scene, on this player's screen.
+/// The light and the air of a 3D scene, on this player's screen.
 ///
 /// The Sun lights the scene and colours the air by where it stands: a low Sun is warm and its
-/// shadows are long, and below the horizon the scene falls to night. A frame function can move it
-/// through `Screen<Sky>`, for example from a time of day the rules keep.
+/// shadows are long. Below the horizon the light falls through dusk to a night of stars, lit by a
+/// full Moon that stands opposite the Sun. A frame function can change it through `Screen<Sky>`, for
+/// example from a time of day the rules keep.
+///
+/// Pictures are exposed as an eye adapts, so dusk still reads as dusk, and a lit room and the street
+/// outside it both read well.
 ///
 /// ```
 /// use thrum::prelude::*;
-/// fn orchard(scene: &mut Scene) { scene.sky(Sky::clear().sun(22.0, 235.0)); }
+/// fn orchard(scene: &mut Scene) { scene.sky(Sky::clear().sun(22.0, 235.0).haze(0.4)); }
 /// fn evening(mut sky: Screen<Sky>, frame: Frame) { sky.sun_height = 20.0 - frame.in_scene(); }
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,7 +33,30 @@ pub struct Sky {
     /// fn west(mut sky: thrum::Screen<thrum::Sky>) { sky.sun_bearing = 270.0; }
     /// ```
     pub sun_bearing: f32,
+    /// How hazy the air is, from 0 to 1. At 0 hills stand clear 100 km away, at 0.15 it is a fair
+    /// day, and at 1 they are lost within 2 km and the Sun is a pale disc.
+    ///
+    /// ```
+    /// fn thicken(mut sky: thrum::Screen<thrum::Sky>) { sky.haze = 0.8; }
+    /// ```
+    pub haze: f32,
+    /// How bright the Moon is at night, from 0 for none to 1 for a full one.
+    ///
+    /// ```
+    /// fn new_moon(mut sky: thrum::Screen<thrum::Sky>) { sky.moon = 0.0; }
+    /// ```
+    pub moon: f32,
+    /// The colour of the land out to the horizon, which lights the scene from below. `None` takes
+    /// the colour of the scene's [`Ground`], or dry earth without one.
+    ///
+    /// ```
+    /// fn snow(mut sky: thrum::Screen<thrum::Sky>) { sky.land = Some(thrum::Color::WHITE); }
+    /// ```
+    pub land: Option<Color>,
 }
+
+/// The Sun's height at which the night begins: the Moon takes over from the last of the dusk.
+const NIGHTFALL: f32 = -10.0;
 
 impl Sky {
     /// A clear day with the Sun over the viewer's right shoulder.
@@ -41,7 +68,31 @@ impl Sky {
         Self {
             sun_height: 35.0,
             sun_bearing: 140.0,
+            haze: 0.15,
+            moon: 1.0,
+            land: None,
         }
+    }
+
+    /// The end of a day: the Sun has just set to the left of the way a camera with no turn faces,
+    /// and lamps begin to tell.
+    ///
+    /// ```
+    /// fn street(scene: &mut thrum::Scene) { scene.sky(thrum::Sky::dusk()); }
+    /// ```
+    pub const fn dusk() -> Self {
+        Self::clear().sun(-6.0, 310.0).haze(0.3)
+    }
+
+    /// A clear night of stars under a full Moon, high over the viewer's right shoulder.
+    ///
+    /// ```
+    /// use thrum::Sky;
+    /// fn camp(scene: &mut thrum::Scene) { scene.sky(Sky::night()); }
+    /// fn moonless(scene: &mut thrum::Scene) { scene.sky(Sky { moon: 0.0, ..Sky::night() }); }
+    /// ```
+    pub const fn night() -> Self {
+        Self::clear().sun(-40.0, 320.0)
     }
 
     /// Put the Sun at a height above the horizon and a bearing, in degrees.
@@ -54,6 +105,46 @@ impl Sky {
         self.sun_height = height;
         self.sun_bearing = bearing;
         self
+    }
+
+    /// Fill the air with haze, from clear at 0 to thick at 1.
+    ///
+    /// ```
+    /// let _misty_morning = thrum::Sky::clear().sun(8.0, 90.0).haze(0.7);
+    /// ```
+    #[must_use]
+    pub const fn haze(mut self, amount: f32) -> Self {
+        self.haze = amount;
+        self
+    }
+
+    /// Give the land out to the horizon a colour.
+    ///
+    /// ```
+    /// use thrum::{Color, Sky};
+    /// let _desert = Sky::clear().land(Color::hex(0xc9a26b));
+    /// ```
+    #[must_use]
+    pub const fn land(mut self, color: Color) -> Self {
+        self.land = Some(color);
+        self
+    }
+
+    /// Whether the Moon lights the scene rather than the Sun.
+    pub(crate) fn is_night(self) -> bool {
+        self.sun_height.is_finite() && self.toward_sun()[1] < NIGHTFALL.to_radians().sin()
+    }
+
+    /// How far a dark hill can be told from the sky behind it, in metres.
+    pub(crate) fn visual_range(self) -> f32 {
+        const CLEAR: f32 = 100_000.0;
+        const THICK: f32 = 2_000.0;
+        let haze = if self.haze.is_finite() {
+            self.haze.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        CLEAR * (THICK / CLEAR).powf(haze)
     }
 
     /// The direction from the ground toward the Sun. An angle that is not finite reads as zero.
@@ -69,7 +160,8 @@ impl Sky {
     /// Between the table's rows it runs straight in the logarithm.
     pub(crate) fn daylight(self) -> f32 {
         // Clear-sky horizontal illuminance by the Sun's height in degrees.
-        const LUX: [(f32, f32); 9] = [
+        const LUX: [(f32, f32); 10] = [
+            (NIGHTFALL, 0.5),
             (-6.0, 3.0),
             (-3.0, 60.0),
             (0.0, 600.0),
@@ -178,5 +270,22 @@ mod tests {
         let rising: Vec<f32> = (-30..=90).map(|height| lux(height as f32)).collect();
         assert!(rising.windows(2).all(|pair| pair[0] <= pair[1] * 1.001));
         assert!(lux(-30.0) > 0.0);
+    }
+
+    #[test]
+    fn haze_shortens_the_view_and_a_bad_number_leaves_the_air_clear() {
+        let range = |haze| Sky::clear().haze(haze).visual_range();
+        assert!((range(0.0) - 100_000.0).abs() < 1.0);
+        assert!((range(1.0) - 2_000.0).abs() < 1.0);
+        assert!((range(0.15) - 55_600.0).abs() < 100.0);
+        assert!(range(7.0) >= 1_999.0 && (range(f32::NAN) - 100_000.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn night_begins_when_the_dusk_is_spent() {
+        assert!(!Sky::clear().is_night() && !Sky::dusk().is_night());
+        assert!(Sky::night().is_night());
+        // Turned past the zenith, the Sun is up again.
+        assert!(!Sky::clear().sun(170.0, 0.0).is_night());
     }
 }

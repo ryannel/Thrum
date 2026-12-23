@@ -1,5 +1,5 @@
 //! The cost record of a picture: the CPU to prepare it (the frame functions, the SDK's picture and
-//! the renderer's preparation), its sprite pass's and a lit scene's light pass's GPU times and their counts, read from
+//! the renderer's preparation), each pass's GPU time by name, its sprite pass's and a lit scene's light pass's GPU times and their counts, read from
 //! a completed frame. The Mac recorder (`mac/costs.rs`) and the page's `window.thrum.costs` write
 //! the same row, so RENDER-2D's cost account reads one shape from both targets.
 
@@ -23,6 +23,13 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
         "sprite_gpu_ns": timing.and_then(|timing| timing.get("sprites")),
         "light_gpu_ns": timing.and_then(|timing| timing.get("sprite lights")),
         "frame_gpu_ns": timing.and_then(SceneGpuTimings::timed_pass_span_nanoseconds),
+        "pass_ns": timing.map(|timing| {
+            timing
+                .passes()
+                .iter()
+                .map(|pass| (pass.name.to_string(), pass.nanoseconds.into()))
+                .collect::<serde_json::Map<_, _>>()
+        }),
         "timing_submission": timing
             .and_then(SceneGpuTimings::frame)
             .map(|timed| timed.submission_order),

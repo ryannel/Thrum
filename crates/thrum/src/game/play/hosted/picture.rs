@@ -49,6 +49,7 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     gpu: Gpu<'_>,
     world: World,
     source: Source,
+    governed: bool,
     map_source: impl FnOnce(Source) -> V,
 ) -> Result<FrameHost<World, V>, GameError> {
     let solids = source.solids()?;
@@ -66,8 +67,25 @@ pub(super) async fn prepare3d<V: SceneSource<Arc<PublicationPage>>>(
     )
     .await
     .map_err(|error| too_large(limit, error))?;
-    device_picture::govern(&look, reconstruction, &mut host)?;
+    if governed {
+        device_picture::govern(&look, reconstruction, &mut host)?;
+    }
     Ok(host)
+}
+
+/// Tell an agent's `status` what each part of the look became, when that changes.
+#[cfg(feature = "dev")]
+pub(super) fn report_look(host: &FrameHost<World, Source>) {
+    let source = host.source();
+    let Some(solids) = &source.solids else {
+        return;
+    };
+    let Some(parts) = solids.report(host.resolved_look()) else {
+        return;
+    };
+    if let Some(link) = &mut source.game.borrow_mut().dev_link {
+        link.look = Some(parts);
+    }
 }
 
 impl Source {
@@ -87,15 +105,15 @@ impl Source {
             .ok_or_else(|| "the published pair changed before the frame ran".to_owned())
     }
 
-    /// Run the frame functions of one picture. A trace already evaluated its own, so its
-    /// picture shows what they left.
+    /// Run the frame functions of one picture, and say how many seconds after the last it is. A
+    /// trace already evaluated its own, so its picture shows what they left.
     #[expect(clippy::cast_precision_loss, reason = "surface dimensions fit a float")]
     pub(super) fn draw(
         &self,
         source: SourceTick,
         alpha: f32,
         extent: [u32; 2],
-    ) -> Result<(), String> {
+    ) -> Result<f32, String> {
         let mut game = self.game.borrow_mut();
         Self::page(&game, source)?;
         let now = game.screen.observed;
@@ -131,7 +149,7 @@ impl Source {
             }
         }
         self.drawn.set(true);
-        Ok(())
+        Ok(dt)
     }
 
     fn solids(&self) -> Result<&Solids, FrameError> {
@@ -148,9 +166,12 @@ impl Source {
         extent: [u32; 2],
     ) -> Result<SceneFrame, FrameError> {
         let solids = self.solids()?;
-        self.draw(source, alpha, extent)
+        let seconds = self
+            .draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
-        solids.frame(&self.game.borrow_mut(), extent)
+        let mut frame = solids.frame(&self.game.borrow_mut(), extent)?;
+        frame.view = frame.view.with_picture_seconds(seconds);
+        Ok(frame)
     }
 
     /// The view of the last picture, or of a scene's first one, for a target that is being

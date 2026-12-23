@@ -12,8 +12,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use thrum_app::offscreen::Offscreen;
-use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
+use thrum_app::offscreen::{Offscreen, open_device};
+use thrum_render::capabilities::OpenedDevice;
 
 use super::Hosted;
 
@@ -89,17 +89,14 @@ fn resources(_: &Offscreen<Hosted>, _: &wgpu::Device) -> serde_json::Value {
 }
 
 pub(super) fn record(hosted: Hosted, output: &Path, extent: [u32; 2]) -> Result<(), Failure> {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
         capabilities,
         ..
-    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    } = pollster::block_on(open_device(&hosted))?;
     let rate = u64::from(hosted.rate());
-    let mut offscreen = Offscreen::new(hosted, &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(hosted.offscreen(), &device, &capabilities, &queue, extent)?;
     offscreen.set_timing_requested(true);
     let mut warm = Vec::new();
     for index in 1..=2 * WARM {

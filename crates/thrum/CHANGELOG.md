@@ -7,6 +7,15 @@
 
 ## Unreleased
 
+- A 3D game is drawn with the standard look and nothing set: smooth edges, contact shading, bounced
+  light, reflections, bloom and an exposure that adapts as an eye does. `Game::look` takes a `Look`
+  that turns a part off or up, and the `status` tool says what this device chose and why. A game
+  that wants the old bare picture asks for `Look::plain()`.
+- `Light3d` is a lamp in a 3D scene: a point, a cone or a glowing model that lights what is round
+  it, with its brightness in lumens. `Shown<Light3d>` makes it flicker and `TestScreen::lights3d`
+  reads the lamps a picture shows. See [the light chapter](../../docs/sdk/light3d.md).
+- `Sky` gains `dusk`, `night`, `haze`, `land` and a `moon`. A `Sky` written out in full needs the new
+  fields, or `..Sky::clear()`.
 - Rules can use 3D space. `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` are the 2D calls with a
   `Vec3`: a character walks, jumps, climbs steps and is stopped by walls with one `move_shape`, and
   rules ask what is near, in sight or underfoot. `Ground::on` makes flat ground solid, `Terrain` is

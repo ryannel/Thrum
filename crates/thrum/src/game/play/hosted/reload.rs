@@ -139,6 +139,10 @@ pub(super) fn install_program(
         && same_interface
         && source.assets.pending_shader.is_none()
         && source.assets.catalog.matches_prepared(&new_assets)
+        && source
+            .solids
+            .as_ref()
+            .is_none_or(|solids| solids.draws(&new_test_game))
         && u32::try_from(source.game.borrow_mut().runtime.read().capacity()) == Ok(new_capacity)
     {
         content::install(host, new_test_game, Some(new_assets));

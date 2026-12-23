@@ -321,7 +321,7 @@ pub(crate) struct ScreenLights {
     limit: usize,
     dropped: u32,
     limit_reported: bool,
-    index: LightIndex,
+    index: LightIndex<Light2d>,
     /// The scenes already named as holding a light they do not draw.
     unlit_reported: BTreeSet<usize>,
 }
@@ -345,28 +345,42 @@ impl ScreenLights {
     }
 }
 
-/// Which slots of the published world hold a [`Light2d`], kept from the publications'
+/// Which slots of the published world hold a kind of light, kept from the publications'
 /// differences so a picture visits its lights and not the whole world.
-#[derive(Default)]
-struct LightIndex {
+pub(super) struct LightIndex<T> {
     endpoint: Option<(SnapshotId, u64)>,
     slots: BTreeSet<u32>,
+    kind: std::marker::PhantomData<fn() -> T>,
 }
 
-impl LightIndex {
-    fn update(&mut self, page: &PublicationPage) {
+impl<T> Default for LightIndex<T> {
+    fn default() -> Self {
+        Self {
+            endpoint: None,
+            slots: BTreeSet::new(),
+            kind: std::marker::PhantomData,
+        }
+    }
+}
+
+impl<T: crate::Component> LightIndex<T> {
+    pub(super) fn slots(&self) -> &BTreeSet<u32> {
+        &self.slots
+    }
+
+    pub(super) fn update(&mut self, page: &PublicationPage) {
         let endpoint = (page.id(), page.timeline());
         if self.endpoint == Some(endpoint) {
             return;
         }
         let lit = |slot: u32| {
             page.handle(slot)
-                .is_some_and(|handle| page.component::<Stored<Light2d>>(handle).is_some())
+                .is_some_and(|handle| page.component::<Stored<T>>(handle).is_some())
         };
         if self.endpoint.is_some() && page.source_endpoint() == self.endpoint {
             let dirt = page.dirty();
             for &slot in dirt
-                .component::<Stored<Light2d>>()
+                .component::<Stored<T>>()
                 .iter()
                 .chain(dirt.structural())
             {
@@ -379,7 +393,7 @@ impl LightIndex {
         } else {
             self.slots.clear();
             page.visit(|handle, _| {
-                if page.component::<Stored<Light2d>>(handle).is_some() {
+                if page.component::<Stored<T>>(handle).is_some() {
                     self.slots.insert(handle.slot);
                 }
             });

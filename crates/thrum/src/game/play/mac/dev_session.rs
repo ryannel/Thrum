@@ -1,22 +1,19 @@
 use std::time::{Duration, Instant};
 
-use thrum_app::offscreen::Offscreen;
-use thrum_render::capabilities::{DeviceRecipe, OpenedDevice};
+use thrum_app::offscreen::{Offscreen, open_device};
+use thrum_render::capabilities::OpenedDevice;
 
 use super::{Hosted, wait_frames};
 
 pub(super) fn run(game: Hosted, extent: [u32; 2]) -> Result<(), Box<dyn std::error::Error>> {
-    let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
-    descriptor.backends = wgpu::Backends::METAL;
-    let instance = wgpu::Instance::new(descriptor);
     let OpenedDevice {
         device,
         queue,
         capabilities,
         ..
-    } = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
+    } = pollster::block_on(open_device(&game))?;
     let rate = u64::from(game.rate());
-    let mut output = Offscreen::new(game, &device, &capabilities, &queue, extent)?;
+    let mut output = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
     let step = Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
     let mut elapsed = Duration::ZERO;
     while output.host().world().dev_attached() {
