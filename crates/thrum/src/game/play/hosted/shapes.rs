@@ -26,7 +26,7 @@ pub(super) fn shape_row(shape: Shape2d, at: Transform2d) -> SpriteRow {
 
 /// Build the hosted 2D sprite scene with the SDK's embedded shape sheet and its centred,
 /// analytic-box and analytic-disc frame flags. Shared by `Hosted::new` and live reload's
-/// `install_program` so a scene rebuild preserves every shape pivot and sampler kind.
+/// `reload::install_program` so a scene rebuild preserves every shape pivot and sampler kind.
 pub(super) fn shape_sprite_scene(frame_capacity: u32) -> SpriteScene {
     let mut scene = SpriteScene::new(shape_sheet(), frame_capacity);
     scene.sheets[0].centred_frames = vec![1, 2, 3, 4, 5, 6];

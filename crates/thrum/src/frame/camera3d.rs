@@ -109,7 +109,7 @@ pub struct Camera3d {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn look_down(mut camera: Screen<Camera3d>) { camera.pitch = -40.0; }
+    /// fn look_down(mut view: Screen<Camera3d>) { view.pitch = -40.0; }
     /// ```
     pub pitch: f32,
     /// Where the camera stands from the point it follows, in metres: along the world's axes for a
@@ -606,15 +606,15 @@ impl Camera3d {
 
     /// Whether two cameras stand and move alike, whatever each is doing now.
     pub(crate) fn same_rig(&self, other: &Self) -> bool {
-        let bits = |camera: &Self| {
-            let [x, y, z] = camera.offset;
+        let bits = |view: &Self| {
+            let [x, y, z] = view.offset;
             [
-                camera.fov,
-                camera.near,
-                camera.roll,
-                camera.distance,
-                camera.height,
-                camera.pitch,
+                view.fov,
+                view.near,
+                view.roll,
+                view.distance,
+                view.height,
+                view.pitch,
                 x,
                 y,
                 z,
