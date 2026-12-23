@@ -15,27 +15,23 @@ esac
 # Use rustup explicitly: some machines put a standalone Cargo ahead of its shims.
 thrum_rustc="$(rustup which --toolchain stable rustc)"
 export PATH="$(dirname -- "$thrum_rustc"):$PATH"
-# `cargo` and `quick` build incrementally (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48). Only they
-# do, because the line above bounds the space that takes. This name for the setting wins over a machine's own
-# configuration; CARGO_INCREMENTAL=1 would make sccache refuse to run.
-case "${1:-}" in
-  cargo|quick)
-    unset CARGO_INCREMENTAL
-    export CARGO_BUILD_INCREMENTAL=true
-    ;;
-esac
-# Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second time.
+# Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second
+# time. Builds are incremental here (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48), and
+# only here, because the script above bounds the space that takes.
 if [[ "${1:-}" == cargo ]]; then
   shift
-  exec cargo "$@"
+  unset CARGO_INCREMENTAL
+  exec cargo --config build.incremental=true "$@"
 fi
 # Keep machine-wide Cargo wrappers opt-in for this reproducible launcher.
 # An explicitly supplied RUSTC_WRAPPER still takes precedence.
 export RUSTC_WRAPPER="${RUSTC_WRAPPER-}"
 # The checks that judge a commit must not reuse rustc's incremental query cache: the pinned compiler
-# can ICE with unstable trait-obligation fingerprints after a checkout changes revision.
+# can ICE with unstable trait-obligation fingerprints after a checkout changes revision. `quick` builds
+# incrementally, as `./dev cargo` does (tools/xtask/src/main.rs).
 case "${1:-}" in
   check|check-all|gpu-tests|long-tests|slow) export CARGO_INCREMENTAL=0 ;;
+  quick) unset CARGO_INCREMENTAL ;;
 esac
 # A CPU command refuses a GPU, so a test that opens one without being listed fails.
 case "${1:-}" in

@@ -44,8 +44,13 @@ struct Scope {
 impl Scope {
     fn new(root: &Path, graph: &Graph, paths: &[String]) -> Self {
         // A path with no rule selects no package here; ./dev check runs everything for it.
+        // A test that reads a document is ./dev check's: its package may take minutes to build.
         let packages = paths
             .iter()
+            .filter(|path| {
+                graph.owner(path).is_some()
+                    || Path::new(path).extension().is_none_or(|ext| ext != "md")
+            })
             .filter_map(|path| cpu_tests::packages(graph, std::slice::from_ref(path)))
             .flatten()
             .collect();
@@ -54,9 +59,14 @@ impl Scope {
             .filter(|path| graph.owner(path).is_none())
             .cloned()
             .collect();
+        // The chapters below compile by themselves; the book's own suite first builds the whole tool.
+        let mut suites = suites::select_read(root, graph, &outside);
+        if let suites::Selection::Suites(names) = &mut suites {
+            names.remove("test_sdk_guides.py");
+        }
         Self {
             packages,
-            suites: suites::select_read(root, graph, &outside),
+            suites,
             chapters: outside
                 .iter()
                 .filter_map(|path| path.strip_prefix("docs/sdk/")?.strip_suffix(".md"))
@@ -74,6 +84,7 @@ impl Scope {
 
 pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
+    crate::BUILD_INCREMENTALLY.store(true, std::sync::atomic::Ordering::Relaxed);
     let (whence, base, paths) = change(root, since)?;
     let existing: Vec<&str> = paths
         .iter()
@@ -109,7 +120,10 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
         "the whole-repository guards",
     ];
     if scope.packages.is_empty() {
-        left = vec!["the whole-repository guards"];
+        left = vec![
+            "the tests that read these files",
+            "the whole-repository guards",
+        ];
     }
     let beyond = scope.beyond.map_or_else(String::new, |why| {
         format!(", and more than usual, because {why}")

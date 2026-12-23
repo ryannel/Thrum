@@ -27,7 +27,7 @@ why, for whoever changes `tools/xtask`. The module's work packages and measureme
   fails there and prints its line for the list.
 - **One heavy GPU run at a time.** The commands that draw take a file lock (`scripts/device_lock.py`,
   `gpu_slot.rs`) around the part that draws, so two checkouts never measure or stall each other.
-- **Incremental compilation** is on for a build at a prompt and in `./dev quick`. `./dev check` turns it off: an
+- **Incremental compilation** is on in `./dev cargo` and `./dev quick`. `./dev check` turns it off: an
   incremental build has crashed the compiler after a checkout changed revision, and its output cannot be shared through
   sccache. `scripts/incremental_bound.py` bounds the space it takes.
 

@@ -121,7 +121,7 @@ repos (`thrum-characters`, `thrum-environments`, `thrum-assets`) remain outside 
 
 ## Exact baselines
 
-Exact-image verification runs on `main` via `exact-images`; pre-merge checks run `scripts/exact_baselines.py guard`
+`./dev slow exact-images` draws and compares the exact images; `./dev check` runs `scripts/exact_baselines.py guard`
 against [.config/exact-baselines.json](../../.config/exact-baselines.json). See
 [CONTRIBUTING.md](../../CONTRIBUTING.md#exact-image-baselines-and-the-reference-guard) for refresh rules. Active
 pinned rulings:
