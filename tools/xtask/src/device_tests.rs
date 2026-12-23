@@ -55,6 +55,17 @@ impl TestCase {
     }
 }
 
+/// The packages with a case that left the list since `base`.
+pub(crate) fn unlisted(root: &Path, base: &str) -> BTreeSet<String> {
+    let before = crate::selection::git(root, &["show", &format!("{base}:{INVENTORY_PATH}")])
+        .ok()
+        .and_then(|bytes| Inventory::parse(&String::from_utf8_lossy(&bytes)).ok());
+    match (before, Inventory::read(root)) {
+        (Some(before), Ok(now)) => before.unlisted_in(&now),
+        _ => BTreeSet::new(),
+    }
+}
+
 /// The parsed list: for each build, its device cases and whether each is ignored there.
 #[derive(Debug, Default, Clone)]
 pub(crate) struct Inventory {
@@ -103,6 +114,22 @@ impl Inventory {
             }
         }
         Ok(inventory)
+    }
+
+    /// The packages of the cases that `self` lists and `now` does not: each is a CPU test from here
+    /// on, and running it shows whether it still opens a device.
+    fn unlisted_in(&self, now: &Self) -> BTreeSet<String> {
+        let cases = |inventory: &Self| -> BTreeSet<TestCase> {
+            inventory
+                .variants
+                .values()
+                .flat_map(|cases| cases.keys().cloned())
+                .collect()
+        };
+        cases(self)
+            .difference(&cases(now))
+            .map(|case| case.package().to_owned())
+            .collect()
     }
 
     /// The device cases that run in the build `variant`, optionally only those of `packages`.
@@ -1042,6 +1069,15 @@ mod tests {
             1
         );
         assert_eq!(inv.device_cases("workspace", Some(&set(&[]))), []);
+    }
+
+    #[test]
+    fn a_line_that_leaves_the_list_selects_its_package() {
+        let before =
+            Inventory::parse("sea::it\tdraws\tworkspace\nsky\topens\tworkspace\n").unwrap();
+        let now = Inventory::parse("sea::it\tdraws\tworkspace, draw-probe\n").unwrap();
+        assert_eq!(before.unlisted_in(&now), BTreeSet::from(["sky".to_owned()]));
+        assert_eq!(now.unlisted_in(&before), BTreeSet::new());
     }
 
     #[test]

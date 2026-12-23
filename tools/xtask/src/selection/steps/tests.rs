@@ -2,6 +2,7 @@
 //! the paths given, as `./dev selection --paths` reads them.
 
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     sync::OnceLock,
 };
@@ -27,7 +28,13 @@ fn checkout() -> &'static Graph {
 
 fn chosen(paths: &[&str]) -> CheckSelection {
     let paths: Vec<String> = paths.iter().map(|path| (*path).to_owned()).collect();
-    CheckSelection::with_graph(&root(), checkout(), &paths, "a test change")
+    CheckSelection::with_graph(
+        &root(),
+        checkout(),
+        &paths,
+        "a test change",
+        BTreeSet::new(),
+    )
 }
 
 fn parts(selection: &CheckSelection) -> Vec<Part> {

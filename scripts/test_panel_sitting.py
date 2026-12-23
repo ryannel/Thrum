@@ -2,7 +2,6 @@
 import json
 import os
 from pathlib import Path
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch

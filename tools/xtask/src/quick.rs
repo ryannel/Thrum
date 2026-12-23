@@ -13,21 +13,21 @@ use crate::{
     selection::{self, Change, Graph, MAIN_BRANCH, suites},
 };
 
-/// The paths being worked on: what is not committed yet, or in a clean checkout what the branch
-/// changed. `since` names another revision to compare with.
-fn paths(root: &Path, since: Option<&str>) -> Result<(String, Vec<String>), String> {
+/// The change being worked on, in words, and its base and paths: what is not committed yet, or in a
+/// clean checkout what the branch changed. `since` names another revision to compare with.
+fn change(root: &Path, since: Option<&str>) -> Result<(String, String, Vec<String>), String> {
     let against = |main: &str| match selection::change(root, main)? {
         Change::Differs { base, paths } => Ok((base, paths)),
         Change::Equal { base } => Ok::<_, String>((base, Vec::new())),
     };
-    if let Some(since) = since {
-        return against(since).map(|(_, paths)| (format!("differ from {since}"), paths));
+    if since.is_none() {
+        let (base, paths) = against("HEAD")?;
+        if !paths.is_empty() {
+            return Ok(("are not committed yet".to_owned(), base, paths));
+        }
     }
-    let (_, uncommitted) = against("HEAD")?;
-    if !uncommitted.is_empty() {
-        return Ok(("are not committed yet".to_owned(), uncommitted));
-    }
-    against(MAIN_BRANCH).map(|(_, paths)| (format!("differ from {MAIN_BRANCH}"), paths))
+    let since = since.unwrap_or(MAIN_BRANCH);
+    against(since).map(|(base, paths)| (format!("differ from {since}"), base, paths))
 }
 
 /// What a quick run does with a change.
@@ -73,14 +73,17 @@ impl Scope {
 
 pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>> {
     let started = Instant::now();
-    let (whence, paths) = paths(root, since)?;
+    let (whence, base, paths) = change(root, since)?;
     let existing: Vec<&str> = paths
         .iter()
         .map(String::as_str)
         .filter(|path| root.join(path).is_file())
         .collect();
     let graph = Graph::read()?;
-    let scope = Scope::new(root, &graph, &paths);
+    let mut scope = Scope::new(root, &graph, &paths);
+    scope
+        .packages
+        .extend(crate::device_tests::unlisted(root, &base));
     writeln!(
         std::io::stdout().lock(),
         "{} paths {whence}; packages: {}",

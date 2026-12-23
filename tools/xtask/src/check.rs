@@ -289,7 +289,7 @@ fn run_step(
         }
         Step::ScriptSuites => script_suites::run(&chosen.suites, all),
         Step::GameRulesSuite if chosen.suites.includes(script_suites::GAME_RULES) => {
-            script_suites::python(script_suites::GAME_RULES, &[])
+            script_suites::python(script_suites::GAME_RULES)
         }
         Step::GameRulesSuite => Ok(()),
         Step::Format => cargo(&["fmt", "--all", "--", "--check"]),

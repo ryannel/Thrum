@@ -230,10 +230,8 @@ configuration compiles: the creation site's plain path is chosen by `native_pinn
 `rustc` elsewhere on the path can report lints, such as an unfulfilled expectation in the pinned `wgpu-core`, that
 the named toolchain does not.
 
-These run on main in the `cross-target` check, every four hours, and not in a merge's check: each is a second
-build of the renderer and what depends on it, and a merge's check is planned at about five minutes. The risk
-accepted is that a break sits on main for about four and a half hours, where the iPhone's sat for eight days;
-the script then traces it to its commit. This is an assumption in the plan. The SDK's Chrome code,
+`./dev slow cross-target` runs these, and `./dev check` does not: each is a second build of the renderer and what depends
+on it. The risk accepted is that a break sits on main until somebody runs that tier. The SDK's Chrome code,
 which changes weekly and shares the wasm build the merge already makes, is linted in the merge check by
 [`GATE-TIME` WP44](../GATE-TIME/DESIGN.md#the-sdks-chrome-code-is-linted-before-a-merge-wp44).
 
@@ -259,11 +257,10 @@ reads the engineering skill. So the skill carries the habits, and the settings s
   block is about the size of the two rows it replaces, which were 57 words: the skill grows by no more than
   about forty words from its 1,657. `AGENTS.md` and `CLAUDE.md` get nothing.
 - **The entries.** The Tests section of the patterns reference gains one entry for each line, under fixed
-  anchors, because `GATE-TIME` WP12's rule messages link to them: `the-smallest-world`, `logic-without-a-device`,
+  anchors, because `GATE-TIME` the rule messages link to them: `the-smallest-world`, `logic-without-a-device`,
   `simulated-time`, `an-existing-test-binary` and `a-long-test`. An entry says what to write, with the call
-  or command to copy, and what a builder does when the habit cannot hold. For a full-size or long run that is: it
-  needs a done-when item that says what only it can show, so a builder with none writes the proposal in its
-  module's log for a planner. The entries state no limit of their own. The ten-second bound, the tiers and the
+  or command to copy, and what a builder does when the habit cannot hold. For a full-size or long run that is: say in
+  the `#[ignore]` reason what only that length shows, and keep a small test of the behaviour itself. The entries state no limit of their own. The ten-second bound, the tiers and the
   guard rules are in [the test tiers](../../../ORCHESTRATE.md#test-tiers), and an entry links there, so one
   place changes when a limit does. The entry on an existing test binary holds before and after `GATE-TIME` WP11:
   a test goes in a test file that exists, and where a package has the one test target `it`, a new file is a

@@ -51,7 +51,7 @@ const PREFLIGHT: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::Undecl
 // rustfmt compiles nothing and fails often, so it is dispatched before any lane that compiles.
 const FORMAT: &[Step] = &[Step::Format];
 
-// The suites run in order and use isolated fixtures.
+// The suites use isolated fixtures.
 const SUITES: &[Step] = &[Step::ScriptSuites];
 
 // The external rules suite builds under target/game-rules-tests, with a lock of its own.

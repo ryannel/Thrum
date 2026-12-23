@@ -869,27 +869,36 @@ impl CheckSelection {
     /// whose change cannot be read, runs everything.
     pub(crate) fn for_checkout(dir: &Path) -> Self {
         match change(dir, MAIN_BRANCH) {
-            Ok(Change::Differs { base, paths }) => Self::for_paths(
-                dir,
-                &paths,
-                &format!(
+            Ok(Change::Differs { base, paths }) => {
+                let whence = format!(
                     "differ from {}, the merge base with {MAIN_BRANCH}",
                     base.get(..12).unwrap_or(&base)
-                ),
-            ),
+                );
+                Self::for_change(
+                    dir,
+                    &paths,
+                    &whence,
+                    crate::device_tests::unlisted(dir, &base),
+                )
+            }
             Ok(Change::Equal { .. }) => Self::whole(format!("nothing differs from {MAIN_BRANCH}")),
             Err(why) => Self::whole(why),
         }
     }
 
     pub(crate) fn for_paths(dir: &Path, paths: &[String], whence: &str) -> Self {
+        Self::for_change(dir, paths, whence, BTreeSet::new())
+    }
+
+    /// `unlisted` holds the packages whose tests left the list of those that need a GPU.
+    fn for_change(dir: &Path, paths: &[String], whence: &str, unlisted: BTreeSet<String>) -> Self {
         let graph = match Graph::read() {
             Ok(graph) => graph,
             Err(error) => {
                 return Self::whole(format!("the dependency graph cannot be read: {error}"));
             }
         };
-        Self::with_graph(dir, &graph, paths, whence)
+        Self::with_graph(dir, &graph, paths, whence, unlisted)
     }
 
     /// The scripts whose reach by name the selection reads: the declared suites and the guards.
@@ -899,8 +908,17 @@ impl CheckSelection {
         roots
     }
 
-    pub(crate) fn with_graph(dir: &Path, graph: &Graph, paths: &[String], whence: &str) -> Self {
-        let packages = crate::cpu_tests::packages(graph, paths);
+    pub(crate) fn with_graph(
+        dir: &Path,
+        graph: &Graph,
+        paths: &[String],
+        whence: &str,
+        unlisted: BTreeSet<String>,
+    ) -> Self {
+        let packages = crate::cpu_tests::packages(graph, paths).map(|mut packages| {
+            packages.extend(unlisted);
+            packages
+        });
         let whole = paths.iter().find_map(|path| match rule(graph, path) {
             Rule::Whole(why) => Some(why),
             _ => None,
