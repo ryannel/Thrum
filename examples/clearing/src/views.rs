@@ -81,6 +81,7 @@ pub(super) fn build(measure: bool, skinning: SkinningRequest) -> Result<Built, B
         control.time.store(c.get(time).to_bits(), Ordering::Relaxed);
     })
     .with_ground(None)
+    .with_land_colour(crate::LAND)
     .with_tick_duration(Duration::from_secs_f64(1.0 / f64::from(TICK_RATE)))?;
     let period = (VIEWS_SECONDS * TICK_RATE) as u64;
     let clock = move |s: &ControlState, t: u64, alpha: f32| {

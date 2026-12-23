@@ -100,7 +100,8 @@ four near and four mid roe drawn at once in the main view, reflected in the pool
 in both. `THRUM_SKINNING` (or `?skinning=vertex|force-compute-once|auto`) selects the skinning path.
 Use `scripts/animation_cost.py capture WP4 --store …` on Metal and
 `scripts/clearing_skinning_chrome.mjs --take views|herd` in hardware Chrome to record the paired
-skinning rows checked by `scripts/animation_cost.py check WP4`.
+skinning rows checked by `scripts/animation_cost.py check WP4`. The Metal rows use the reference look; the Chrome
+rows draw the page's standard look, so compare Chrome's paired rows, not its whole-frame figures, with older records.
 
 Use the same inspection commands with `THRUM_HERD=1` for Metal and Chrome. The take names
 are `wide`, `travel` and `pool`. For the Metal shadow check also set `THRUM_HERD_REACH=1`.
