@@ -49,14 +49,14 @@ pub struct Light3d {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn put_out(light: &mut Light3d) { light.lumens = num(0); }
+    /// fn put_out(light: &mut Light3d) { light.lumens = num(0.0); }
     /// ```
     pub lumens: Num,
     /// How far the lamp reaches, in metres. The light is gone there.
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// fn widen(light: &mut Light3d) { light.reach += num(1); }
+    /// fn widen(light: &mut Light3d) { light.reach += num(1.0); }
     /// ```
     pub reach: Num,
     pub(crate) cone: Option<Angle>,
