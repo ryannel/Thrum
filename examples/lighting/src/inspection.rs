@@ -4,6 +4,8 @@
 //! looking up at the porch roof's underside), plus two realtime sequences at `Probes`
 //! (walking from the courtyard through the door to the back wall and out again, and
 //! moving the Sun from noon to dusk at 60x speed from inside the room).
+pub(super) mod fountain;
+
 use std::{
     fs::{self, File},
     io::{BufWriter, Write},

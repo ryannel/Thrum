@@ -9,6 +9,7 @@
 //! block moves along it.
 
 mod cargo;
+mod fountain;
 mod mover;
 mod storeroom;
 
@@ -109,6 +110,9 @@ pub fn build_journey(
     bloom: bool,
     journey: Option<&str>,
 ) -> Result<SkyGame, Box<dyn Error>> {
+    if matches!(journey, Some("fountain" | "fountain-calm")) {
+        return fountain::build(journey == Some("fountain"));
+    }
     let mut meshes = match journey {
         Some("cargo") => cargo::deck(),
         Some("store") | None => placements(options.transmission, options.stand),

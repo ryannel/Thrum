@@ -14,6 +14,8 @@ workspace = true
 thrum-app = { path = "../../crates/thrum-app" }
 thrum-core = { path = "../../crates/thrum-core" }
 thrum-dynamics3d = { path = "../../crates/thrum-dynamics3d" }
+thrum-particles = { path = "../../crates/thrum-particles" }
+glam = { version = "=0.33.12", default-features = false, features = ["std"] }
 thrum-render = { path = "../../crates/thrum-render" }
 wgpu = { version = "=30.0.1", default-features = false, features = ["std", "wgsl"] }
 bytemuck = { version = "=1.25.2", features = ["derive"] }

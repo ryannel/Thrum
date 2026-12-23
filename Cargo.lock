@@ -1686,10 +1686,12 @@ name = "lighting-scene"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
+ "glam",
  "pollster",
  "thrum-app",
  "thrum-core",
  "thrum-dynamics3d",
+ "thrum-particles",
  "thrum-render",
  "wgpu",
 ]

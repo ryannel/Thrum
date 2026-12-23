@@ -450,8 +450,8 @@ allowed_workspace_dependencies = ["thrum-app", "thrum-asset", "thrum-asset-gpu",
 
 [packages.lighting-scene]
 manifest = "examples/lighting/Cargo.toml"
-# The courtyard and room, plus a lit load driven by the 3D body step.
-allowed_workspace_dependencies = ["thrum-app", "thrum-core", "thrum-dynamics3d", "thrum-render"]
+# The courtyard, room, moving load and spray passing through a wall's shadow.
+allowed_workspace_dependencies = ["thrum-app", "thrum-core", "thrum-dynamics3d", "thrum-particles", "thrum-render"]
 
 [packages.fauna-clearing]
 manifest = "examples/clearing/Cargo.toml"

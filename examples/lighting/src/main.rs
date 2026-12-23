@@ -14,6 +14,14 @@ mod inspection;
 )]
 fn main() {
     #[cfg(target_os = "macos")]
+    if let Some(path) = std::env::var_os("THRUM_FOUNTAIN_INSPECT") {
+        if let Err(error) = inspection::fountain::run(std::path::Path::new(&path)) {
+            eprintln!("fountain inspection {error}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    #[cfg(target_os = "macos")]
     if let Some(path) = std::env::var_os("THRUM_BLOOM_INSPECT") {
         let result = std::env::var("THRUM_BLOOM_RECONSTRUCTION")
             .map_or(Ok(bloom_inspect::Reconstruction::None), |name| name.parse())
