@@ -393,9 +393,11 @@ import subprocess, sys
 raise SystemExit(subprocess.call([sys.executable, '-c', {worker!r}]))
 """
         driver = """
-import argparse, os, sys
+import argparse, os, signal, sys
 from pathlib import Path
 import apple_tile_m0 as native
+# A shell starts a background command with SIGINT ignored, and `./dev check &` hands that down.
+signal.signal(signal.SIGINT, signal.default_int_handler)
 root = Path(os.environ['FIXED_CAPTURE_FIXTURE'])
 native.ROOT = root
 args = argparse.Namespace(binary=root / 'engine', store=root)
