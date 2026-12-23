@@ -2,8 +2,8 @@
   "schema": "thrum.forest_herd_pins.v1",
   "licence": "MIT",
   "targets": {
-    "mac-metal": "7ac8efa8cde115b6a86a031533bdeb26d4f1f296ce691121e7663e212ff2f708",
-    "chrome-webgpu": "7ac8efa8cde115b6a86a031533bdeb26d4f1f296ce691121e7663e212ff2f708"
+    "mac-metal": "571b259f77bcf7afe5969a0d2b06607341cd0264cb78384f4035b0fc1ac7b8c0",
+    "chrome-webgpu": "571b259f77bcf7afe5969a0d2b06607341cd0264cb78384f4035b0fc1ac7b8c0"
   },
   "tools": {
     "blender": "5.2.3 LTS",
@@ -11,12 +11,12 @@
     "python": "3.13.13",
     "numpy": "2.3.4",
     "deer": {
-      "vertices": 15420,
-      "triangles": 22908
+      "vertices": 111475,
+      "triangles": 60952
     },
     "hind": {
-      "vertices": 13128,
-      "triangles": 19834
+      "vertices": 109381,
+      "triangles": 58336
     },
     "hawk": {
       "vertices": 25175,
@@ -31,28 +31,28 @@
       "file_sha256": "6f9c8ac74dc2443e3976502faa8c181a16c554fcdbf0ae142346e539a88cf696"
     },
     "herd/deer/skin": {
-      "hash": "d508ea8407f628d9c4bf8c7770cfb4fcc97cb1a1c12c118796d3e5feb85384bd",
-      "bytes": 1262032,
+      "hash": "162ed2c567dacbb8ba14c48f43f546a7af3fb06eac9cb6ece62a46a6410dead2",
+      "bytes": 7866080,
       "kind": 9,
-      "file_sha256": "6bc5e9836e1f0f6f765d84cbc8bf66b022e48f47c4e62c47122bb0d0ccda3fe4"
+      "file_sha256": "d52d45469042e5901274a61694f9ace4fad8da7faf784ed4221b3864704616c0"
     },
     "herd/deer/clip": {
-      "hash": "abfcc6346531a9ca805ccd335dee5219f466aa0e31a37288df2b1aebdd109bf5",
+      "hash": "46a57ee6845e0127272b4143a768f30a48ef09e41e7ad72dae42f6a3670cd53e",
       "bytes": 327680,
       "kind": 10,
-      "file_sha256": "9489bf9b24dfb97605c2addbc8e122e31ab4277340c98edce9fd8b4cafd37222"
+      "file_sha256": "d3c6c97d75c0c43adbc865353ad098352c703ce6db3d3cf87781f36fd9f06528"
     },
     "herd/deer/locomotion": {
-      "hash": "4bcfeda244390cbc618585a797258c77c9c2a6f7f11567736ecf4a68bbd411b2",
+      "hash": "bbe9927bf62c03af5e15fd6646efe6313316b4b5e5ca0eb8ea33e146499d0dd0",
       "bytes": 6371200,
       "kind": 11,
-      "file_sha256": "0b458ae5676635e68b508440327b796478e72f4cc2e522a3b0947b2975635201"
+      "file_sha256": "1f6a985bc6394971180aeb593db67c15736250cb68195af4116add6622d79092"
     },
     "herd/deer-coat": {
-      "hash": "9d693f461fd14b4cb71462f3b83771ead36c8f95ca4743d5c50553bcda7e2bf3",
+      "hash": "d3c528ed1ec4eccb610966d37a533934478ff903001e100988b64e951dccc208",
       "bytes": 22370080,
       "kind": 2,
-      "file_sha256": "8366fd5766ef240d654024bfb1e1b481b9c6216e74da1a24ca6d3fc18a34600d"
+      "file_sha256": "d3a3702df0277704c2da42a188e268dcb7d95e2c42f0df79b992189570da4694"
     },
     "herd/hind/skeleton": {
       "hash": "981d099546da5ad2193c36b5cfab2c9f3f4891f4796a3a4dc1bc21493f81cbce",
@@ -61,22 +61,22 @@
       "file_sha256": "6f9c8ac74dc2443e3976502faa8c181a16c554fcdbf0ae142346e539a88cf696"
     },
     "herd/hind/skin": {
-      "hash": "573c9a264c4d4fd16321906732c92d62717aa8159879cdb1dc91e11388c92900",
-      "bytes": 1078456,
+      "hash": "87c42c59395326de7cbc204278b21c934301ed9bdf85c310e02ea07f749c445c",
+      "bytes": 7700672,
       "kind": 9,
-      "file_sha256": "dc75677abd9da24b5152c4a82082a21adba1f76060383039d648e6f9b721b96b"
+      "file_sha256": "71af766fa2144442e3dc5df87d12dc00403eb2f46fd999ae26628ccc132b4393"
     },
     "herd/hind/clip": {
-      "hash": "abfcc6346531a9ca805ccd335dee5219f466aa0e31a37288df2b1aebdd109bf5",
+      "hash": "46a57ee6845e0127272b4143a768f30a48ef09e41e7ad72dae42f6a3670cd53e",
       "bytes": 327680,
       "kind": 10,
-      "file_sha256": "9489bf9b24dfb97605c2addbc8e122e31ab4277340c98edce9fd8b4cafd37222"
+      "file_sha256": "d3c6c97d75c0c43adbc865353ad098352c703ce6db3d3cf87781f36fd9f06528"
     },
     "herd/hind-coat": {
-      "hash": "0d2f90277a9dcaeddc686649138bc9b1988f2dc12d2a603794683239d075cae8",
+      "hash": "959f43613871903ed76755fb3d2cca4a9e09843ebbe9fa40e850fee9dcf511fa",
       "bytes": 22370080,
       "kind": 2,
-      "file_sha256": "e73b18998de5c72d843111fc5cdba86f55f513c8ba36d4a37889f261992662e8"
+      "file_sha256": "bff12ddd2e37c472fe88bc6a38d675d49c75c1166040abac51755d627984a7c2"
     },
     "herd/hawk/skeleton": {
       "hash": "9848a673e037ef468cc088a344ab2308a83d19fede404cc214b9dcef961a076d",
@@ -97,10 +97,10 @@
       "file_sha256": "2792c60531333641945c153b14309469e1c66d750015cd7a40dd07c037f1beda"
     },
     "herd/hawk/locomotion": {
-      "hash": "272d4b940187fe49dbd15ba12b643ee1db8df5f99f6b0d0c455a08dfe716ea4d",
+      "hash": "cfe9b09a9c12e74ff26aef0c3c27deaab332489c81e56c3df56d99b89342a6b9",
       "bytes": 8233664,
       "kind": 11,
-      "file_sha256": "beee0c4b09833b2606c0f57a05d68430aa8395f2c967612913f10faf90ef6a2e"
+      "file_sha256": "2fd5696a07c9954935696c25956c7e395e73d6de73d3d86295d6ee8b02282e75"
     },
     "herd/hawk-coat": {
       "hash": "a743c4f16d2cb86c33d33b339b1fe2680994666fe7aa58132c04104257c7fd22",
@@ -112,14 +112,16 @@
   "sources": {
     "herd.json": "c5d6324d3e6fc2ccc8085ea48f2cb5fa75f56d0b2a0b8b77ed13e2823a742c96",
     "rig.py": "a789620085db710b3f33925c048474a5e10ba865c8c479954cd081a12dc57e64",
-    "deer_motion.py": "dea75672debf700a0aaf4a2ff0a11cc48f3a884308392e6a62bc7ac462d511d7",
-    "hawk_motion.py": "9379d3d3e867a5de826d01c0c668e61c7a24107961ddc0ac9a74f424da0ccbc2",
-    "sculpt.py": "18029ab2b25c0eff25cc6d04434524b10552435df422b5c56322fd2193916730",
-    "deer_skin.py": "000440d1de1198c7993776aeed07ff65aba5074d37c72ac61866ac743161bc6a",
+    "deer_motion.py": "0a2e8f934c7dd3000e8344154bb51d18b346f4f1c4cc740450a4826ac2d22075",
+    "hawk_motion.py": "44aa2dbd81f1fd07443acff7cc5dc5f7a274b4fdedf69b2e53028958a75400dd",
+    "sculpt.py": "68c873706bafaa325cf51cdf2490512587bd9ff8ebc8932647d38959565d51f9",
+    "form.py": "f0c3e398977a6cb34fe187bca288d8d47a9f69613ef7d1e534535a278f55615f",
+    "deer_form.py": "944937338dac08ef47d4e55d63db5f21289e0488f8974ed2e1a53cb3ebd079e3",
+    "deer_skin.py": "dbebabd511e99ed21b41a6a275b29d4b9c742a2dbf3ddc426a417889c132ee9d",
     "hawk_skin.py": "a58a8e82167d77bfb9569e9bf510def991361dbb5dcf161a76e2a054ededcbc3",
     "glade.py": "65e53efc2b497ea5d6a7a2641fa67aae2663a96975046caa723f87604be8988b",
-    "build_herd.py": "0bf39d26f04b9fae6c5c58a3a4c0c34d4af4477c827002f61cdb7ed95b94dfb0",
-    "verify_herd.py": "d439f8b94649351aec12ce789e222e54b78af1011e0636c3a6feab6b0c4d93c1",
-    "restore.py": "f6cdae58f948813cf9c4b5ff1ed56949e421d657bb474e9045959ae5984236f9"
+    "build_herd.py": "7d21de7e1c79fee22e7c09ad66b21b334647cb1bd6950c5c784ff511122af332",
+    "verify_herd.py": "ff8974945fd3b533b6d4edadb4167d2672f0f46b055cbef53ec7b0d2df2da4aa",
+    "restore.py": "4b8fabb089abbee719afbf01d73609009e61df4b20bc85a8d6de2b956c2b7ce6"
   }
 }

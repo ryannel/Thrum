@@ -12,10 +12,17 @@ authored by hand with their reasons, and the candidates left out for their right
 | File | Holds |
 |---|---|
 | `deer_motion.py`, `hawk_motion.py` | Skeletons, every clip, and the rig sources the cooker reads |
-| `deer_skin.py`, `hawk_skin.py` | Forms, skin weights and painted coats |
-| `rig.py`, `sculpt.py` | Pose maths; mesh, unwrapping, painting and `.blend` tools |
+| `deer_form.py`, `form.py` | The deer's body as one sculpted form, muscle and bone under the skin, and the distance field it is built in |
+| `deer_skin.py`, `hawk_skin.py` | Skin weights, fur, features and painted coats; the hawk's form |
+| `rig.py`, `sculpt.py` | Pose maths; mesh, fur, unwrapping, painting and `.blend` tools |
 | `glade.py` | The ground, pool, grass, spruces and snags of the audition |
 | `build_herd.py`, `verify_herd.py`, `restore.py` | Blender entry, checks, and the clean restore |
+
+## The deer's coat
+
+Each deer wears about 30,000 blades of fur over a body of about 28,000 triangles. A blade is one triangle that
+moves with the skin under its root and its tip, so the coat stays on skin that folds or stretches. Together they
+break the outline; the paint carries the markings and the light that catches raised muscle.
 
 ## What the rig holds
 
@@ -28,6 +35,9 @@ authored by hand with their reasons, and the candidates left out for their right
 
 The cooker finds every stride, contact and matching phase from the clips, except the contacts of
 lie-down and get-up, which `herd.json` lists with the reason.
+
+`verify_herd.py` holds the poses to what a deer does: a foreleg stays within 15 degrees of straight while it carries
+weight, a planted hoof does not slip, and the flank never covers a bedded thigh.
 
 ## Restore
 

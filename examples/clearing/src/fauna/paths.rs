@@ -23,13 +23,13 @@ pub(super) const FAWN_SCALE: f32 = 0.6;
 pub(super) const POOL: [f32; 2] = [25.0, -5.4];
 const REACH: [f32; 2] = [10.0, 5.0];
 /// How far ahead of its root a standing deer's muzzle meets the water, less a hand's breadth.
-const MUZZLE: f32 = 0.60;
+const MUZZLE: f32 = 0.66;
 
 /// Where each deer stops to drink, facing the water.
 pub(super) const STOP: [[f32; 2]; 3] = [
     [20.6, -0.4 + MUZZLE],
     [24.8, -0.4 + MUZZLE],
-    [28.4, -0.4 + MUZZLE * FAWN_SCALE],
+    [28.4, -0.38 + MUZZLE * FAWN_SCALE],
 ];
 /// Each deer's straight walk to the water after its turn, in seconds: it sets their lanes apart.
 const APPROACH: [f32; 3] = [0.5, 2.1, 0.6];
@@ -91,9 +91,10 @@ fn deer(animal: usize, scale: f32) -> Path {
         key(14.2, 0.5, walk, turn),
         key(turned, 0.5, walk, 0.0),
         key(stop, 1.0, 0.0, 0.0),
-        key(off, 0.6, 0.25 * scale, -1.2),
-        key(off + 1.5, 0.8, walk, 0.0),
-        key(off + 3.9, 1.0, 0.0, 0.0),
+        // On the spot, so no forehoof comes down in the pool.
+        key(off, 0.6, 0.0, -0.8),
+        key(off + 2.2, 0.8, walk, 0.0),
+        key(off + 3.9, 1.2, 0.0, 0.0),
     ];
     let mut path = drive(Published::at([0.0; 3], 0.0), &keys, SECONDS, false);
     let there = path[ticks(stop + 1.2)].position;

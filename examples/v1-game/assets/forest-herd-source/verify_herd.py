@@ -118,7 +118,7 @@ def check_deer(mesh, hind, rig, descriptor, found):
             and [j["rest"] for j in hind["joints"]] == [j["rest"] for j in mesh["joints"]], "the hind's skeleton differs")
     index = {j["name"]: i for i, j in enumerate(mesh["joints"])}
     legs = {f["name"]: f["chain"] for f in rig["feet"]}
-    result = dict(sole_error_m=0.0, slip_m=0.0, lowest_skin_m=0.0)
+    result = dict(sole_error_m=0.0, slip_m=0.0, lowest_skin_m=0.0, least_carpus_deg=180.0, buried_thigh=0.0)
     for foot, chain in legs.items():
         hoof = index[chain[-1]]
         claws = [i for i, j in enumerate(mesh["joints"]) if j["parent"] == hoof]
@@ -132,6 +132,8 @@ def check_deer(mesh, hind, rig, descriptor, found):
             n = len(poses)
             once = record["play"] == ONCE
             down = [k for k in range(n) if (lambda u: start <= u <= end if start <= end else u >= start or u <= end)(k / (n - 1 if once else n))]
+            if record["play"] == TRAVEL and foot.startswith("fore"):
+                result["least_carpus_deg"] = min(result["least_carpus_deg"], *foreleg_angles(mesh, clip, chain, down))
             speed = record["stride_m"] / record["duration_s"] if record["play"] == TRAVEL else 0.0
             places = []
             for k in down[:: max(1, len(down) // 40)]:
@@ -156,7 +158,57 @@ def check_deer(mesh, hind, rig, descriptor, found):
             for pose in poses[:: max(1, len(poses) // 9)]:
                 result["lowest_skin_m"] = min(result["lowest_skin_m"], min(p[1] for p in carry(skin, vertices, inverse, pose)))
     require(result["lowest_skin_m"] >= -0.030, f"the skin sinks {result['lowest_skin_m']:.3f} m into the ground")
+    require(result["least_carpus_deg"] >= 165, f"a loaded foreleg bends to {result['least_carpus_deg']:.0f} deg")
+    for skin in (mesh, hind):
+        for name, at in (("lie-down", 0.75), ("lie-down", 0.9), ("lying", 0.0), ("lying", 0.5), ("get-up", 0.05), ("get-up", 0.15)):
+            poses = rig["clips"][name]["poses"]
+            result["buried_thigh"] = max(result["buried_thigh"], buried_thigh(skin, poses[int(at * len(poses))]))
+    require(result["buried_thigh"] <= 0.002, f"the flank covers {result['buried_thigh']:.1%} of a bedded thigh")
     return {k: round(v, 5) for k, v in result.items()}
+
+
+def foreleg_angles(mesh, clip, chain, down):
+    """The angle at the carpus, shoulder to fetlock, in each frame the hoof is down."""
+    index = {j["name"]: i for i, j in enumerate(mesh["joints"])}
+    out = []
+    for k in down:
+        world = globals_of(mesh["joints"], clip["poses"][k])
+        a, b, c = (world[index[name]][0] for name in chain[:3])
+        u, v = [x - y for x, y in zip(a, b)], [x - y for x, y in zip(c, b)]
+        out.append(math.degrees(math.acos(sum(x * y for x, y in zip(u, v)) / math.hypot(*u) / math.hypot(*v))))
+    return out
+
+
+def buried_thigh(mesh, pose):
+    """The share of the thighs' outer skin that the flank covers, seen from the side."""
+    hind = {i for i, j in enumerate(mesh["joints"]) if j["name"].startswith(("leg_bl", "leg_br"))}
+    rows, inverse = skin_of(mesh)
+    share = [sum(w for j, w in zip(v[1], v[2]) if j in hind) for v in rows]
+    at = carry(mesh, rows, inverse, pose)
+    # The outside of the thigh at rest, from the stifle up: its front edge is what a fold can bury.
+    outer = [at[i] for i, (v, s) in enumerate(zip(rows, share))
+             if s > 0.8 and 0.50 < v[0][1] < 0.72 and v[0][0] > -0.42 and abs(v[0][2]) > 0.12]
+    size, cells = 0.03, {}
+    for tri in mesh["triangles"]:
+        if max(share[i] for i in tri) < 0.35 and -0.45 < rows[tri[0]][0][0] < 0.2:
+            p = [at[i] for i in tri]
+            for x in range(math.floor(min(q[0] for q in p) / size), math.floor(max(q[0] for q in p) / size) + 1):
+                for y in range(math.floor(min(q[1] for q in p) / size), math.floor(max(q[1] for q in p) / size) + 1):
+                    cells.setdefault((x, y), []).append(p)
+    covered = 0
+    for x, y, z in outer:
+        for a, b, c in cells.get((math.floor(x / size), math.floor(y / size)), ()):
+            d = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            if abs(d) < 1e-9:
+                continue
+            u = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / d
+            v = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / d
+            if u >= 0 and v >= 0 and u + v <= 1:
+                over = a[2] + u * (b[2] - a[2]) + v * (c[2] - a[2])
+                if over * z > 0 and abs(over) > abs(z) + 0.010:
+                    covered += 1
+                    break
+    return covered / len(outer)
 
 
 def cooked_rig(store, table, name, joints):

@@ -228,7 +228,7 @@ def take_off(t, _seconds):
     crouch = track((0, 0), (0.25, 1), (0.34, 0.85), (PUSH, 0))(t)
     lean = ease(t, 0.0, PUSH)
     away = ease(t, PUSH, PUSH + 0.34)
-    opening = ease(t, 0.06, 0.40)
+    opening = ease(t, 0.0, 0.42)
     phase = (t - PUSH - 0.04) / BEAT
     ready = {**beat(0.0, 1.12), "slot": 6.0}
     wings = ready if phase < 0 else beat(phase, lerp(1.30, 1.0, smooth(phase / 2)))

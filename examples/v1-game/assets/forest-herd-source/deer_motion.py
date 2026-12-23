@@ -63,6 +63,7 @@ POSTURE = dict(
     spine=0.0, spine_yaw=0.0, chest=0.0, chest_yaw=0.0,
     sink=0.0,  # the chest sinks this far between the shoulder blades
     brace=0.0,  # the forelegs prop the shoulders up, straight
+    splay=0.0,  # the hind legs lie out beside the belly
     neck=0.0, neck_yaw=0.0, mid=0.0, mid_yaw=0.0, head=0.0, head_yaw=0.0, head_roll=0.0,
     jaw=0.0, ear_l=0.0, ear_r=0.0, ear_l_yaw=0.0, ear_r_yaw=0.0, tail=0.0, tail_yaw=0.0,
 )
@@ -85,7 +86,9 @@ def two_bone(d, a, b):
     return top, low
 
 
-def fore_leg(pose, tag, target, brace):
+def fore_leg(pose, tag, target, brace, _splay):
+    """A foreleg to its hoof. `brace` holds it straight under load, as a deer's is from the landing
+    until the heel lifts: the shoulder, slung in muscle, gives the difference and not the knee."""
     upper, lower, pastern = CHAINS[tag]
     chest, chest_q = pose.world("chest")
     forward = qrot(chest_q, (1, 0, 0))
@@ -95,12 +98,12 @@ def fore_leg(pose, tag, target, brace):
     # The blade glides over the ribs with the stride, and gives when the leg is straight.
     home = pose.world(upper)[0]
     ahead = target[0] - FETLOCK[tag][0]
-    glide = 0.055 * math.tanh(ahead / 0.28)
+    glide = 0.090 * math.tanh(ahead / 0.28)
     top = add(home, mul(forward, glide))
     to = sub(target, top)
     d = math.sqrt(dot(to, to))
     most = 0.997 * (a + b)
-    held = lerp(soft_limit(d, most), most, brace)
+    held = lerp(soft_limit(d, most), 0.9985 * (a + b), brace)
     top = add(top, mul(to, (d - held) / d))
     i = SKELETON.index[upper]
     pose.t[i] = qrot(qinv(chest_q), sub(top, chest))
@@ -123,10 +126,11 @@ def hind_span(flex):
 FLEX = (-0.62, 1.62)
 
 
-def hind_leg(pose, tag, target, _brace):
+def hind_leg(pose, tag, target, _brace, splay):
     hip, stifle, hock, _ = CHAINS[tag]
     pelvis_q = pose.world("pelvis")[1]
-    forward = qrot(pelvis_q, (1, 0, 0))
+    pose.set(f"leg_{tag}_hip", shift=(0, 0, SIDE[tag] * 0.045 * splay))
+    forward = qrot(pelvis_q, unit((1, 0, SIDE[tag] * 0.42 * splay)))
     top = pose.world(hip)[0]
     to = sub(target, top)
     d = math.sqrt(dot(to, to))
@@ -153,8 +157,8 @@ def hind_leg(pose, tag, target, _brace):
 
 
 def solve(p, feet):
-    """The pose of posture `p` over `feet`: each tag's fetlock position, pastern pitch and extra
-    hoof pitch, in the root's frame."""
+    """The pose of posture `p` over `feet`: each tag's fetlock position, pastern pitch, extra
+    hoof pitch and, in a gait, how far the leg is braced, in the root's frame."""
     pose = Pose(SKELETON)
     pose.set("pelvis", pyr(p["pitch"], p["yaw"], p["roll"]), (p["x"], p["y"], p["z"]))
     pose.set("spine", pyr(p["spine"], p["spine_yaw"]))
@@ -170,8 +174,9 @@ def solve(p, feet):
     for tag in TAGS:
         if tag[0] == "f":
             pose.set(f"leg_{tag}_upper", shift=(0, p["sink"], 0))
-        target, pitch, hoof = feet[tag]
-        miss = max(miss, (fore_leg if tag[0] == "f" else hind_leg)(pose, tag, target, p["brace"]))
+        target, pitch, hoof = feet[tag][:3]
+        brace = max(p["brace"], *feet[tag][3:], 0.0)
+        miss = max(miss, (fore_leg if tag[0] == "f" else hind_leg)(pose, tag, target, brace, p["splay"]))
         pose.aim(f"leg_{tag}_pastern", turn(Z, pitch))
         pose.set(f"leg_{tag}_hoof", turn(Z, hoof))
     solve.miss = max(solve.miss, miss)
@@ -221,9 +226,12 @@ def idle(t, seconds):
 class Gait:
     """An in-place gait. `land` is each hoof's landing in the cycle, `duty` its share on the ground."""
 
-    def __init__(self, seconds, stride, duty, land, lift, fold, body, reach=(0, 0)):
+    def __init__(self, seconds, stride, duty, land, lift, fold, body, reach=(0, 0), snap=3, high=(0.44, 0.44)):
         self.seconds, self.stride, self.duty = seconds, stride, duty
-        self.land, self.lift, self.fold, self.body, self.reach = land, lift, fold, body, reach
+        self.land, self.lift, self.fold, self.body = land, lift, fold, body
+        # How far forward each pair works, how late in its swing a hoof turns back with the ground, and
+        # when it reaches and leaves its full height.
+        self.reach, self.snap, self.high = reach, snap, high
 
     def hoof(self, tag, phase):
         x, y, z = FETLOCK[tag]
@@ -232,19 +240,19 @@ class Gait:
         p = (phase - self.land[tag]) % 1
         sweep = self.stride * self.duty
         if p < self.duty:
-            return (x + sweep * (0.5 - p / self.duty), y, z), 0.0, 0.0
+            return (x + sweep * (0.5 - p / self.duty), y, z), 0.0, 0.0, 1.0
         u = (p - self.duty) / (1 - self.duty)
         # Leaves and lands at the speed of the ground, so neither end jerks.
         carry = -self.stride * (1 - self.duty)
-        s = smooth(u)
+        s, n = smooth(u), self.snap
         ahead = lerp(-sweep / 2, sweep / 2, s) + carry * (
-            u * (1 - u) ** 3 * (1 + 3 * u) - (1 - u) * u ** 3 * (1 + 3 * (1 - u)))
-        rise = self.lift[hind] * math.sin(math.pi * u ** (0.78 if hind else 0.72)) ** 2
+            u * (1 - u) ** n * (1 + n * u) - (1 - u) * u ** n * (1 + n * (1 - u)))
+        rise = self.lift[hind] * ease(u, 0, self.high[0]) * (1 - ease(u, self.high[1], 1))
         fold = self.fold[hind]
         early = math.sin(math.pi * min(1.0, u / 0.72)) ** 2
         late = bump(u, 0.86, 0.14)
         inward = -SIDE[tag] * 0.018 * math.sin(math.pi * u) ** 2
-        return (x + ahead, y + rise, z + inward), -fold * early + 0.16 * late, -0.55 * fold * early
+        return (x + ahead, y + rise, z + inward), -fold * early + 0.16 * late, -0.55 * fold * early, 1 - smooth(rise / 0.07)
 
     def at(self, t, _seconds):
         phase = t / self.seconds
@@ -260,9 +268,9 @@ def walk_body(p):
     # The head nods down as each foreleg takes the weight and the hips sway over the planted hind leg.
     nod = wave(p, 2, 0.34)
     return posture(
-        y=-0.040 + 0.007 * wave(p, 2, 0.31), z=-0.010 * wave(p, 1, 0.31),
-        roll=0.028 * wave(p, 1, 0.12), yaw=0.030 * wave(p, 1, 0.0), pitch=0.010 * wave(p, 2, 0.05),
-        spine_yaw=-0.034 * wave(p, 1, 0.0), chest_yaw=-0.018 * wave(p, 1, 0.05),
+        y=-0.022 + 0.009 * wave(p, 2, 0.31), z=-0.012 * wave(p, 1, 0.31),
+        roll=0.042 * wave(p, 1, 0.12), yaw=0.036 * wave(p, 1, 0.0), pitch=0.010 * wave(p, 2, 0.05),
+        spine_yaw=-0.044 * wave(p, 1, 0.0), chest_yaw=-0.024 * wave(p, 1, 0.05),
         chest=-0.012 * wave(p, 2, 0.30), sink=0.006 * nod,
         neck=-0.13 - 0.040 * nod, mid=-0.03 + 0.012 * nod, head=0.12 + 0.034 * wave(p, 2, 0.40),
         neck_yaw=0.012 * wave(p, 1, 0.1),
@@ -274,9 +282,9 @@ def trot_body(p):
     # Lowest as each diagonal pair takes the weight, highest in the suspension between.
     low = wave(p, 2, 0.17)
     return posture(
-        y=-0.030 - 0.020 * low, pitch=0.012 * wave(p, 2, 0.02),
-        roll=0.012 * wave(p, 1, 0.17), yaw=0.016 * wave(p, 1, 0.0), spine_yaw=-0.020 * wave(p, 1, 0.0),
-        spine=-0.008 * low, chest=-0.008 * low, sink=0.012 * low,
+        y=-0.018 - 0.006 * low, pitch=0.012 * wave(p, 2, 0.02),
+        roll=0.022 * wave(p, 1, 0.17), yaw=0.022 * wave(p, 1, 0.0), spine_yaw=-0.020 * wave(p, 1, 0.0),
+        spine=-0.008 * low, chest=-0.008 * low,
         neck=0.04 - 0.025 * wave(p, 2, 0.22), mid=0.05 + 0.02 * wave(p, 2, 0.25),
         head=-0.08 + 0.018 * wave(p, 2, 0.28),
         ear_l=-0.12 + 0.05 * wave(p, 2, 0.3), ear_r=-0.12 + 0.05 * wave(p, 2, 0.3),
@@ -288,20 +296,20 @@ def gallop_body(p):
     # and the body rocks from the hind pair to the fore pair.
     gather = wave(p, 1, 0.96)
     rock = wave(p, 1, 0.22)
-    height = -0.030 + 0.030 * wave(p, 1, 0.42) + 0.014 * wave(p, 2, 0.88)
-    curl = 0.17 * gather
+    height = -0.038 + 0.042 * wave(p, 1, 0.60)
+    curl = 0.13 * gather
     return posture(
-        x=0.020 * gather, y=height, pitch=0.075 * rock + curl,
-        spine=-0.60 * curl - 0.03, chest=-0.55 * curl + 0.03, sink=0.022 * wave(p, 1, 0.62),
+        x=0.020 * gather, y=height, pitch=0.048 * rock + curl,
+        spine=-0.60 * curl - 0.03, chest=-0.55 * curl + 0.03,
         neck=-0.40 - 0.085 * rock, mid=-0.05 - 0.02 * rock, head=0.36 + 0.015 * rock,
         ear_l=-0.35, ear_r=-0.35, ear_l_yaw=-0.55, ear_r_yaw=0.55,
         tail=-1.05 - 0.16 * wave(p, 1, 0.35))
 
 
 WALK = Gait(1.05, 0.98, 0.62, dict(bl=0.0, fl=0.25, br=0.5, fr=0.75), (0.125, 0.085), (0.95, 0.60), walk_body)
-TROT = Gait(0.58, 1.62, 0.36, dict(fr=0.0, bl=0.0, fl=0.5, br=0.5), (0.215, 0.155), (1.35, 0.95), trot_body)
-GALLOP = Gait(0.50, 3.35, 0.185, dict(br=0.0, bl=0.11, fr=0.43, fl=0.56), (0.27, 0.23), (1.55, 1.15),
-              gallop_body, reach=(0.03, 0.05))
+TROT = Gait(0.58, 1.62, 0.33, dict(fr=0.0, bl=0.0, fl=0.5, br=0.5), (0.215, 0.155), (1.35, 0.95), trot_body, snap=5, high=(0.40, 0.50))
+GALLOP = Gait(0.50, 3.35, 0.165, dict(br=0.0, bl=0.11, fr=0.43, fl=0.56), (0.27, 0.23), (1.55, 1.15),
+              gallop_body, reach=(0.0, 0.05), snap=6, high=(0.32, 0.62))
 
 
 def neck_to(p, feet, x, y, head_pitch):
@@ -445,14 +453,14 @@ def lie_down(t, _seconds):
         z=0.014 * (bump(t, 0.55, 0.5) - bump(t, 1.05, 0.5)),
         neck=lerp(-0.02, -0.02, done) - 0.38 * down, mid=lerp(0.03, 0.04, done) + 0.02 * down,
         head=lerp(-0.02, -0.03, done) + 0.05 * down,
-        ear_l=0.05 * done, ear_r=0.05 * done, tail=0.12 * done),
+        splay=ease(t, 1.5, LIE_DOWN - 0.3), ear_l=0.05 * done, ear_r=0.05 * done, tail=0.12 * done),
         {tag: LYING_FEET[tag](t) for tag in TAGS})
 
 
 def lying(t, seconds):
     u = math.tau * t / seconds
     breath = math.sin(2 * u)
-    q = ends(BED_SHOULDER + 0.0015 * breath, BED_HIP + 0.002 * breath, x=-0.03, roll=0.05,
+    q = ends(BED_SHOULDER + 0.0015 * breath, BED_HIP + 0.002 * breath, x=-0.03, roll=0.05, splay=1.0,
              neck=-0.02 + 0.03 * math.sin(u), mid=0.04 - 0.02 * math.sin(u + 0.5),
              head=-0.03 + 0.02 * math.sin(u + 0.8), neck_yaw=0.05 * math.sin(u),
              mid_yaw=0.05 * math.sin(u - 0.3), head_yaw=0.06 * math.sin(u - 0.6), tail=0.12)
@@ -501,7 +509,7 @@ def get_up(t, _seconds):
     throw = ease(t, 0.0, 0.7) * (1 - ease(t, 1.1, 2.2))
     done = ease(t, 0.2, 2.2)
     return solve(ends(
-        shoulder, hip, x=lerp(-0.03, 0.0, done) + 0.03 * throw, roll=0.05 * (1 - ease(t, 0.1, 0.9)),
+        shoulder, hip, x=lerp(-0.03, 0.0, done) + 0.03 * throw, roll=0.05 * (1 - ease(t, 0.1, 0.9)), splay=1 - ease(t, 0.1, 1.3),
         neck=-0.02 - 0.42 * throw, mid=lerp(0.04, 0.03, done) + 0.04 * throw,
         head=lerp(-0.03, -0.02, done) + 0.12 * throw,
         ear_l=0.05 * (1 - done), ear_r=0.05 * (1 - done), tail=0.12 * (1 - done)),

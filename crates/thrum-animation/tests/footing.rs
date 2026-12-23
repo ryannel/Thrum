@@ -514,3 +514,101 @@ fn the_entitys_committed_transform_is_the_same_after_the_layer() {
         }
     }
 }
+
+/// A foot this close to the floor reads as on it, held or not, in metres.
+const NEAR_FLOOR: f32 = 0.01;
+/// The furthest a foot that reads as on the floor may move over it as it lands or lifts, in metres:
+/// a little more than this rig's own clips move one.
+const NEAR_FLOOR_SLIDE: f32 = 0.035;
+
+/// The furthest any foot moves over the floor in one stretch of drawn frames near it.
+fn largest_slide_near_the_floor(route: &Route, entity: u64) -> (f32, String) {
+    let mut animator = rig::animator(route, entity);
+    let mut pose = Pose::default();
+    let mut start: [Option<Vec3>; 4] = [None; 4];
+    let mut was = [false; 4];
+    let mut worst = (0.0, String::new());
+    for tick in 1..route.ticks() - 1 {
+        let body = animator.at(tick);
+        let playing = body.playing();
+        let held = [0, 1, 2, 3].map(|leg| body.held(leg).is_some());
+        let (at, _) = animator.sample(tick, 0.0, &mut pose);
+        for leg in 0..4 {
+            let shown = rig::world(at, &pose, foot(leg)) - Vec3::Y * rig::SOLE;
+            if shown.y > NEAR_FLOOR {
+                start[leg] = None;
+                continue;
+            }
+            // Each foot comes down on its hold and lifts off it: two stretches, measured apart.
+            if held[leg] != was[leg] {
+                start[leg] = Some(shown);
+            }
+            was[leg] = held[leg];
+            let first = *start[leg].get_or_insert(shown);
+            let slide = (shown - first).with_y(0.0).length();
+            if slide > worst.0 {
+                worst = (
+                    slide,
+                    format!(
+                        "entity {entity} tick {tick}: leg {leg} of loop {playing}, held {}",
+                        held[leg]
+                    ),
+                );
+            }
+        }
+    }
+    worst
+}
+
+#[test]
+fn no_foot_near_the_floor_slides_through_any_change_of_gait_held_or_not() {
+    // Set off, walk to trot, back to a walk, and stop; many entities, so each change catches the
+    // feet all round their cycles, some of them just landed.
+    let route = Route::new(
+        hold(0.5, 0.0, 0.0)
+            .chain(ramp(1.0, (0.0, 0.0), (0.6, 0.0)))
+            .chain(hold(1.0, 0.6, 0.0))
+            .chain(ramp(0.8, (0.6, 0.0), (1.4, 0.0)))
+            .chain(hold(1.0, 1.4, 0.0))
+            .chain(ramp(0.8, (1.4, 0.0), (0.6, 0.0)))
+            .chain(hold(1.0, 0.6, 0.0))
+            .chain(ramp(0.8, (0.6, 0.0), (0.0, 0.0)))
+            .chain(hold(1.0, 0.0, 0.0)),
+    );
+    for entity in 1..=48 {
+        let (slide, at) = largest_slide_near_the_floor(&route, entity);
+        assert!(slide < NEAR_FLOOR_SLIDE, "{at}: a foot slides {slide} m");
+    }
+}
+
+#[test]
+fn a_foot_steps_under_a_body_that_turns_too_slowly_for_its_gait_to_step() {
+    // Slower than a turn on the spot starts its own loop, so only the layer can move the feet.
+    let route = Route::new(
+        hold(0.5, 0.0, 0.0)
+            .chain(hold(16.0, 0.0, 0.1))
+            .chain(hold(0.5, 0.0, 0.0)),
+    );
+    let mut animator = rig::animator(&route, 1);
+    let mut pose = Pose::default();
+    let aside = |at: Published, pose: &Pose, leg: usize| {
+        let shown = rig::world(at, pose, foot(leg));
+        (at.rotation().inverse() * (shown - at.position)).z
+    };
+    let (mut stood, mut worst) = ([0.0; 4], 0.0_f32);
+    for tick in 1..route.ticks() - 1 {
+        let (at, _) = animator.sample(tick, 0.0, &mut pose);
+        for (leg, stood) in stood.iter_mut().enumerate() {
+            if tick == 20 {
+                *stood = aside(at, &pose, leg);
+            } else if tick > 20 {
+                worst = worst.max((aside(at, &pose, leg) - *stood).abs());
+            }
+        }
+    }
+    // It steps at 0.15 of the leg's length, 12 cm for this rig; held, it would be left 50 cm.
+    assert!(
+        worst < 0.15 * 2.0 * SEGMENT + 0.01,
+        "a foot was left {worst} m to one side"
+    );
+}

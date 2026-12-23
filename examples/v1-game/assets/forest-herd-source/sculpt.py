@@ -8,6 +8,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 import numpy as np
 
 # The first delivery's recipe keeps the mesh, armature and PNG tools both deliveries use.
@@ -142,9 +143,10 @@ def step(u):
     return u * u * (3 - 2 * u)
 
 
-def unwrap(co, tris, margin):
+def unwrap(co, tris, margin, room=1.0):
     """Each triangle's texture corners: patches that face one way, laid flat and packed in rows.
-    Blender's own smart projection packs equal patches in a different order from run to run."""
+    Blender's own smart projection packs equal patches in a different order from run to run.
+    They fill the texture up to `room` of its height."""
     a, b, c = (co[tris[:, k]] for k in range(3))
     area = np.cross(b - a, c - a)
     face = area / np.maximum(np.linalg.norm(area, axis=1, keepdims=True), 1e-15)
@@ -195,7 +197,7 @@ def unwrap(co, tris, margin):
                 x, y, row = margin, y + row + margin, 0.0
             places[i] = (x, y)
             x, row = x + w + margin, max(row, h)
-            if x > 1 or y + row + margin > 1:
+            if x > 1 or y + row + margin > room:
                 return None
         return places
 
@@ -210,7 +212,7 @@ def unwrap(co, tris, margin):
 class Skin:
     """Parts joined to one mesh, unwrapped, with weights and a painted coat."""
 
-    def __init__(self, name, parts, joints, margin=0.004):
+    def __init__(self, name, parts, joints, margin=0.004, room=1.0):
         """`parts` is a list of `(object, weights, rounds, hold)`: `weights` maps a position to
         `{joint: weight}`, smoothed over the part's surface `rounds` times except where `hold`."""
         self.name, self.joints = name, joints
@@ -240,7 +242,8 @@ class Skin:
         bpy.ops.mesh.select_all(action="SELECT")
         bpy.ops.mesh.quads_convert_to_tris(quad_method="FIXED", ngon_method="CLIP")
         bpy.ops.object.mode_set(mode="OBJECT")
-        self._read(margin)
+        self.fur = None
+        self._read(margin, room)
 
     @staticmethod
     def _weigh(obj, weights, rounds, hold):
@@ -277,7 +280,7 @@ class Skin:
             out.append([(j, x / total) for j, x in top])
         return out
 
-    def _read(self, margin):
+    def _read(self, margin, room):
         mesh = self.obj.data
         mesh.calc_loop_triangles()
         n = len(mesh.vertices)
@@ -287,7 +290,7 @@ class Skin:
         tris = np.array([t.loops for t in mesh.loop_triangles])
         loops = np.array([l.vertex_index for l in mesh.loops])
         self.tri_v = loops[tris]
-        self.tri_uv = unwrap(self.co, self.tri_v, margin)
+        self.tri_uv = unwrap(self.co, self.tri_v, margin, room)
         uv = np.zeros((len(mesh.loops), 2))
         uv[tris] = self.tri_uv
         mesh.uv_layers.active.data.foreach_set("uv", uv.ravel())
@@ -298,9 +301,128 @@ class Skin:
             np.add.at(normal, self.tri_v[:, k], face)
         self.normal = normal / np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
 
+    def grow(self, count, blade, room):
+        """Fur as geometry: `count` blades over the surface, each one thin triangle. For its root's
+        positions, normals and parts, `blade` gives how thickly blades grow, the way they lie, their
+        length and width in metres, and how steeply they stand. Every blade moves with the skin under
+        it, and is shaded by that skin's normal, so the coat keeps the body's form. Its colour is its
+        own cell of the texture above `room`, dark at the root and pale at the tip."""
+        chance = np.random.RandomState(20261223)
+        a, b, c = (self.co[self.tri_v[:, k]] for k in range(3))
+        area = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2
+        parts = np.array(self.part)[self.tri_v[:, 0]]
+        middle = (a + b + c) / 3
+        flat = np.cross(b - a, c - a) / np.maximum(2 * area, 1e-15)[:, None]
+        thick = area * blade(middle, flat, parts)[0]
+        total = np.cumsum(thick)
+        on = np.searchsorted(total, (np.arange(count) + chance.rand(count)) / count * total[-1], side="right")
+        on = np.minimum(on, len(total) - 1)
+        u, v = chance.rand(count), chance.rand(count)
+        over = u + v > 1
+        u, v = np.where(over, 1 - u, u), np.where(over, 1 - v, v)
+        share = np.stack([1 - u - v, u, v], 1)
+        corner = self.tri_v[on]
+        root = np.einsum("ij,ijk->ik", share, self.co[corner])
+        normal = np.einsum("ij,ijk->ik", share, self.normal[corner])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-12)
+        # A blade carries at most four joints. Where its triangle moves with more, dropping some would
+        # sink it into the moving skin, so it grows from the nearest corner and moves exactly with that.
+        weights = []
+        for i, (tri, part_of) in enumerate(zip(corner, share)):
+            w = {}
+            for v, k in zip(tri, part_of):
+                for j, x in self.weights[v]:
+                    w[j] = w.get(j, 0) + k * x
+            top = sorted(w.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+            whole = sum(x for _, x in top)
+            if whole < 0.985 * sum(w.values()):
+                near = int(np.argmax(part_of))
+                share[i] = np.eye(3)[near]
+                root[i], normal[i] = self.co[tri[near]], self.normal[tri[near]]
+                top, whole = self.weights[tri[near]], sum(x for _, x in self.weights[tri[near]])
+            weights.append([(j, x / whole) for j, x in top])
+        # Neighbours on the body are neighbours in the texture, so its smaller levels stay true.
+        cell = np.floor((root - self.co.min(0)) / 0.04).astype(int)
+        order = np.lexsort((cell[:, 0], cell[:, 1], cell[:, 2], parts[on]))
+        on, share, corner, root, normal = on[order], share[order], corner[order], root[order], normal[order]
+        weights = [weights[i] for i in order]
+        _, lie, length, width, stand = blade(root, normal, parts[on])
+        lie = lie + 0.30 * (chance.rand(count, 3) - 0.5)
+        lie -= normal * (lie * normal).sum(1, keepdims=True)
+        lie /= np.maximum(np.linalg.norm(lie, axis=1, keepdims=True), 1e-9)
+        length = length * (0.65 + 0.7 * chance.rand(count))
+        stand = stand * (0.5 + chance.rand(count))
+        along = lie * np.cos(stand)[:, None] + normal * np.sin(stand)[:, None]
+        # Turned about its own length, so some face the eye wherever the outline is.
+        roll = (chance.rand(count) - 0.5) * 2.6
+        across = np.cross(normal, along)
+        across /= np.maximum(np.linalg.norm(across, axis=1, keepdims=True), 1e-9)
+        across = across * np.cos(roll)[:, None] + np.cross(along, across) * np.sin(roll)[:, None]
+        half = across * (width / 2)[:, None]
+        base = root - normal * 0.0018
+        points = np.stack([base - half, base + half, base + along * length[:, None]], 1)
+        first = len(self.co)
+        columns = 512
+        rows = -(-count // columns)
+        at = np.arange(count)
+        cx, cy = (at % columns + 0.5) / columns, at // columns
+        tall = (1 - room) / rows
+        low, high = room + (cy + 0.12) * tall, room + (cy + 0.88) * tall
+        uv = np.stack([np.stack([cx, low], 1), np.stack([cx, low], 1), np.stack([cx, high], 1)], 1)
+        # The tip moves with the skin under the tip, so a blade lies on skin that stretches or shears.
+        tree = KDTree(first)
+        for i, p in enumerate(self.co):
+            tree.insert(p, i)
+        tree.balance()
+        mixed = []
+        for w, tip, up, part in zip(weights, points[:, 2], normal * (length * np.sin(stand))[:, None], parts[on]):
+            _, near, away = tree.find(tip - up)
+            follows = away < 0.012 and self.part[near] == part
+            mixed += [w, w, self.weights[near] if follows else w]
+        self.skinned = first, len(self.tri_v)
+        self.fur = dict(root=root, normal=normal, part=parts[on], share=share, corner=corner, columns=columns,
+                        rows=rows, room=room, tone=chance.rand(count), tip=chance.rand(count))
+        self.weights += mixed
+        self.part += [int(q) for q in np.repeat(parts[on], 3)]
+        self.co = np.concatenate([self.co, points.reshape(-1, 3)])
+        # A blade past the outline grows on skin that faces away, and would be black against the lit coat:
+        # part of its normal is the blade's own outer side, and part the sky, since light comes through hair.
+        outer = np.cross(points[:, 2] - points[:, 0], points[:, 1] - points[:, 0])
+        outer /= np.maximum(np.linalg.norm(outer, axis=1, keepdims=True), 1e-12)
+        soft = normal + 0.7 * outer + np.array((0.0, 0.35, 0.0))
+        soft /= np.maximum(np.linalg.norm(soft, axis=1, keepdims=True), 1e-9)
+        self.normal = np.concatenate([self.normal, np.repeat(soft, 3, axis=0)])
+        self.tri_v = np.concatenate([self.tri_v, first + np.arange(3 * count).reshape(-1, 3)])
+        self.tri_uv = np.concatenate([self.tri_uv, uv])
+        mesh = bpy.data.meshes.new(self.name)
+        mesh.from_pydata(self.co.tolist(), [], self.tri_v.tolist())
+        mesh.uv_layers.new(name="UVMap").data.foreach_set("uv", self.tri_uv.ravel())
+        mesh.polygons.foreach_set("use_smooth", [True] * len(self.tri_v))
+        old, self.obj.data = self.obj.data, mesh
+        bpy.data.meshes.remove(old)
+
+    def _comb(self, image, colour, light):
+        """Paint each blade's cell."""
+        f, size = self.fur, image.shape[0]
+        lit = np.einsum("ij,ij->i", f["share"], light[f["corner"]])
+        base = colour(f["root"], f["normal"], f["part"], np.clip(lit, 0, 1))
+        wide = size // f["columns"]
+        tall = (1 - f["room"]) * size / f["rows"]
+        for y in range(size - int(round(f["room"] * size))):
+            row = min(int(y / tall), f["rows"] - 1)
+            up = min(max((y + 0.5) / tall - row, 0), 1)
+            here = slice(row * f["columns"], (row + 1) * f["columns"])
+            tone = 0.90 + 0.20 * f["tone"][here]
+            # A hair is dark at its root, pale below the tip, and on some the tip itself is dark.
+            band = tone * (0.84 + 0.26 * up) * np.where(f["tip"][here] < 0.30, 1 - 0.25 * max(0, up - 0.62) / 0.38, 1)
+            line = base[here] * band[:, None]
+            image[size - 1 - int(round(f["room"] * size)) - y, : len(line) * wide] = np.repeat(line, wide, axis=0)
+
     def shade(self, rays=40, reach=0.35):
         """How open each vertex is to the light, from rays over its own surface at rest."""
-        tree = BVHTree.FromPolygons([tuple(p) for p in self.co], [tuple(int(i) for i in t) for t in self.tri_v])
+        points, faces = self.skinned if self.fur else (len(self.co), len(self.tri_v))
+        tree = BVHTree.FromPolygons([tuple(p) for p in self.co[:points]],
+                                    [tuple(int(i) for i in t) for t in self.tri_v[:faces]])
         golden = math.pi * (3 - math.sqrt(5))
         dirs = []
         for i in range(rays):
@@ -308,7 +430,7 @@ class Skin:
             r = math.sqrt(1 - y * y)
             dirs.append(Vector((r * math.cos(i * golden), y, r * math.sin(i * golden))))
         out = np.ones(len(self.co))
-        for i, (p, n) in enumerate(zip(self.co, self.normal)):
+        for i, (p, n) in enumerate(zip(self.co[:points], self.normal)):
             n = Vector(n)
             o = Vector(p) + n * 0.003
             hit = total = 0.0
@@ -332,7 +454,8 @@ class Skin:
         part = np.full((size, size), -1, np.int16)
         parts = np.array(self.part)
         px = np.stack([self.tri_uv[..., 0], 1 - self.tri_uv[..., 1]], -1) * size
-        for v, q in zip(self.tri_v, px):
+        surface = self.skinned[1] if self.fur else len(self.tri_v)
+        for v, q in zip(self.tri_v[:surface], px):
             x0, y0 = np.maximum(np.floor(q.min(0) - 1.5).astype(int), 0)
             x1, y1 = np.minimum(np.ceil(q.max(0) + 1.5).astype(int), size)
             det = (q[1, 0] - q[0, 0]) * (q[2, 1] - q[0, 1]) - (q[2, 0] - q[0, 0]) * (q[1, 1] - q[0, 1])
@@ -364,6 +487,8 @@ class Skin:
                 image[new] = near[new]
                 filled |= new
         image[~filled] = image[on].mean(0)
+        if self.fur:
+            self._comb(image, colour, light)
         rgba = np.full((size, size, 4), 255, np.uint8)
         rgba[..., :3] = np.clip(image * 255 + 0.5, 0, 255).astype(np.uint8)
         write_png_rgba(path, rgba)

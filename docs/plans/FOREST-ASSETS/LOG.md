@@ -99,3 +99,10 @@
   judged from takes stepped at 30 frames a second.
   [Restore and scene](../../../examples/v1-game/assets/forest-herd-source/README.md),
   [captures](../../../.orchestrate/evidence/FOREST-ASSETS/WP6/index.md)
+
+- 2026-12-23 WP6 after its first failed review: the deer were sculpted again with muscle, about 30,000 one-triangle blades of fur
+  each (the engine has no normal map for a moving skin), straight loaded forelegs and hind legs that lie beside the belly.
+  Hooves slid at a change of gait because `thrum-animation` let the change's decaying difference carry them; such a foot
+  now steps, and so does one a tight turn leaves splayed to the side. Verified: two builds give one root for both targets, strict restores pass, and each repair but the look has a check the failed
+  version does not pass. Not measured: the fur's cost in a frame; a distant deer still carries every blade.
+  [Captures and causes](../../../.orchestrate/evidence/FOREST-ASSETS/WP6/index.md)

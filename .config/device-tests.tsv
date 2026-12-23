@@ -3812,6 +3812,7 @@ nav-run::it	vectors::tiles_built_on_any_number_of_threads_are_the_same_bytes	cpu
 thrum-animation	inertial::tests::a_joint_due_sooner_sheds_its_difference_sooner	cpu	workspace	crates/thrum-animation/src/inertial.rs
 thrum-animation	inertial::tests::a_fast_joint_is_not_flung_past_the_poses_it_changes_between	cpu	workspace	crates/thrum-animation/src/inertial.rs
 thrum-animation	leg::tests::a_leg_posed_straight_bends_about_its_hinge_whatever_rounding_its_pose_carries	cpu	workspace	crates/thrum-animation/src/leg.rs
+thrum-animation::it	footing::a_foot_steps_under_a_body_that_turns_too_slowly_for_its_gait_to_step	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::a_foot_releases_at_the_end_of_its_contact	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::every_foot_in_contact_is_held_through_a_stop_and_each_turn_on_the_spot	cpu	workspace	crates/thrum-animation/tests/footing.rs
 thrum-animation::it	footing::a_two_bone_leg_reaches_any_target_within_its_reach	cpu	workspace	crates/thrum-animation/tests/footing.rs
@@ -4750,3 +4751,4 @@ thrum-review::it	sequence::a_download_holds_every_kept_picture_in_order_and_says
 thrum-cli	review::page::tests::the_page_reads_only_the_review_paths_and_says_why_a_take_is_not_there	cpu	workspace	tools/thrum-cli/src/review/page.rs
 thrum-cli	review::tick_rate::tests::a_rate_comes_from_the_one_literal_and_is_never_guessed_between_two	cpu	workspace	tools/thrum-cli/src/review/tick_rate.rs
 thrum-cli	mcp::experiment::tests::a_repeated_offset_pictures_the_paused_tick_again_without_a_step	cpu	workspace	tools/thrum-cli/src/mcp/experiment/tests.rs
+thrum-animation::it	footing::no_foot_near_the_floor_slides_through_any_change_of_gait_held_or_not	cpu	workspace	crates/thrum-animation/tests/footing.rs

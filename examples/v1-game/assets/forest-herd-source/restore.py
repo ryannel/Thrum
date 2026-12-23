@@ -9,8 +9,8 @@ import subprocess
 
 from verify_herd import HERE, TARGETS, audit, require, sha256
 
-SOURCES = ("herd.json", "rig.py", "deer_motion.py", "hawk_motion.py", "sculpt.py", "deer_skin.py", "hawk_skin.py",
-           "glade.py", "build_herd.py", "verify_herd.py", "restore.py")
+SOURCES = ("herd.json", "rig.py", "deer_motion.py", "hawk_motion.py", "sculpt.py", "form.py", "deer_form.py",
+           "deer_skin.py", "hawk_skin.py", "glade.py", "build_herd.py", "verify_herd.py", "restore.py")
 
 
 def main():

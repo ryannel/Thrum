@@ -169,7 +169,7 @@ fn a_standing_body_steps_off_rather_than_skimming_its_first_foot() {
             let (at, _) = animator.sample(tick, 1.0, &mut pose);
             let ground = rig::world(at, &pose, rig::foot(leg)).y;
             // A foot due down within a few ticks has no time for a step.
-            if air > 12 {
+            if air > 8 {
                 stepped += 1;
                 assert!(
                     top - ground > 0.02,

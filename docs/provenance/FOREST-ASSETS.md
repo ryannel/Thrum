@@ -162,7 +162,7 @@ or `examples/clearing` sources on `main` changed.
 ## Forest herd (WP6)
 
 WP6 delivers a buck, a hind on the buck's skeleton and a red-tailed hawk with a joint for each flight
-feather, each with a cooked rig: gaits, hooves, look chain and activities. Forms, coats, skeletons and
+feather, each with a cooked rig: gaits, hooves, look chain and activities. Forms, fur, coats, skeletons and
 motion are code authored for Thrum under the repository's [MIT licence](../../LICENSE). Nothing came from the
 owner's library, a generation service or a download, and a restore needs no credential. The two
 rights-limited candidates WP3 rejected stay out of both targets' deliveries.

@@ -11,9 +11,10 @@ use thrum_animation::{
 use crate::rig::{self, DT, Route, SEGMENT, foot, hold, ramp};
 
 /// On flat ground at the clips' own height the layer moves no entry of a joint's model matrix
-/// further than this: a millimetre, or a milliradian of a unit column. A foot lands within
-/// rounding of where it would on no ground, and a leg near straight turns that into a little more.
-const FLAT_TOLERANCE: f32 = 1e-3;
+/// further than this: two millimetres, or two milliradians of a unit column. A foot lands within
+/// rounding of where it would on no ground, under a thousandth of a millimetre, and the knee of a
+/// leg at full reach turns that into a millimetre.
+const FLAT_TOLERANCE: f32 = 2e-3;
 /// A held foot lands this close above the ground under it: the clips find contact within 5 mm
 /// of a foot's lowest height.
 const SOLE_TOLERANCE: f32 = 6e-3;

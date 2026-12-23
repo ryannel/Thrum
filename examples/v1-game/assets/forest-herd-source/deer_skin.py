@@ -3,84 +3,14 @@ import math
 
 import numpy as np
 
+import deer_form
+from deer_form import TORSO
 from deer_motion import REST, SIDE, SKELETON
-from sculpt import (Skin, add_ellipsoid_to_bm, add_loft_to_bm, blend, build_part_object, build_remeshed_object,
-                    cloud, leaf, noise, ramp, spline, step, tine, tube)
+from sculpt import (Skin, add_ellipsoid_to_bm, add_loft_to_bm, blend, build_part_object, cloud, leaf,
+                     noise, ramp, spline, step, tine, tube)
 
 J = SKELETON.index
 BODY, EYES, EARS_L, EARS_R, TAIL, HOOVES, HORNS = range(7)
-
-# The torso from rump to breast: x, top, bottom, half width.
-TORSO = [
-    (-0.592, 0.900, 0.800, 0.030), (-0.560, 0.932, 0.745, 0.078), (-0.490, 0.950, 0.705, 0.118),
-    (-0.400, 0.960, 0.672, 0.140), (-0.290, 0.953, 0.636, 0.143), (-0.170, 0.936, 0.598, 0.146),
-    (-0.040, 0.926, 0.562, 0.152), (0.080, 0.930, 0.537, 0.150), (0.190, 0.946, 0.526, 0.136),
-    (0.280, 0.952, 0.540, 0.118), (0.360, 0.930, 0.580, 0.103), (0.430, 0.895, 0.640, 0.078),
-    (0.475, 0.850, 0.705, 0.040),
-]
-
-
-def body(buck):
-    heavy = 1.0 if buck else 0.0
-
-    def build(bm, uv):
-        rows = spline([(x, (t + b) / 2, (t - b) / 2, w * (1.0 + 0.03 * heavy)) for x, t, b, w in TORSO], 44)
-        rings = []
-        for x, y, r, w in rows:
-            ring = []
-            for j in range(28):
-                a = math.tau * j / 28
-                up = math.sin(a)
-                # Widest a little below the middle, narrow at the withers and the breastbone.
-                withers = 0.30 * step((x - 0.02) / 0.22) * max(0.0, up) ** 1.5
-                keel = 0.22 * step((x + 0.10) / 0.25) * max(0.0, -up) ** 1.6
-                ring.append((x, y + r * up, w * math.cos(a) * (1 - withers - keel)))
-            rings.append(ring)
-        add_loft_to_bm(bm, rings, uv, (0, 1), (0, 1))
-        thick = 1.16 if buck else 0.93
-        tube(bm, uv, [
-            (0.300, 0.775, 0.165, 0.092), (0.385, 0.840, 0.137 * thick, 0.083 * thick),
-            (0.465, 0.930, 0.108 * thick, 0.068 * thick), (0.535, 1.030, 0.086 * thick, 0.057 * thick),
-            (0.595, 1.130, 0.072 * thick, 0.050 * thick), (0.650, 1.225, 0.064, 0.047)], 26, 22)
-        # Skull, face and muzzle, the lower jaw closed against it.
-        tube(bm, uv, [
-            (0.612, 1.262, 0.036, 0.034), (0.640, 1.262, 0.056, 0.051), (0.690, 1.256, 0.063, 0.060),
-            (0.740, 1.236, 0.057, 0.055), (0.790, 1.209, 0.044, 0.041), (0.840, 1.181, 0.035, 0.031),
-            (0.885, 1.157, 0.029, 0.0250), (0.918, 1.140, 0.0245, 0.0235), (0.938, 1.130, 0.017, 0.018),
-            (0.948, 1.125, 0.008, 0.010)], 34, 20)
-        tube(bm, uv, [
-            (0.700, 1.185, 0.024, 0.036), (0.750, 1.166, 0.022, 0.032), (0.810, 1.139, 0.017, 0.023),
-            (0.865, 1.115, 0.013, 0.018), (0.905, 1.101, 0.011, 0.015), (0.922, 1.097, 0.006, 0.008)], 20, 14)
-        for s in (-1, 1):
-            add_ellipsoid_to_bm(bm, (0.712, 1.208, s * 0.030), (0.052, 0.042, 0.027), rot_z=-0.45)  # cheek
-            add_ellipsoid_to_bm(bm, (0.722, 1.277, s * 0.040), (0.034, 0.014, 0.017), rot_z=-0.40)  # brow
-            # Shoulder blade, upper arm and breast.
-            add_ellipsoid_to_bm(bm, (0.275, 0.770, s * 0.074), (0.115, 0.150, 0.046), rot_z=-0.30, u_seg=20, v_seg=14)
-            add_ellipsoid_to_bm(bm, (0.330, 0.710, s * 0.088), (0.075, 0.095, 0.042), rot_z=0.25, u_seg=20, v_seg=14)
-            z = s * 0.095
-            fore = [
-                (0.262, 0.690, 0.052, 0.034), (0.290, 0.610, 0.050, 0.034), (0.312, 0.530, 0.038, 0.030),
-                (0.322, 0.450, 0.0265, 0.024), (0.326, 0.405, 0.0245, 0.0235), (0.327, 0.375, 0.0245, 0.0230),
-                (0.320, 0.335, 0.0185, 0.0180), (0.317, 0.250, 0.0150, 0.0150), (0.314, 0.160, 0.0150, 0.0150),
-                (0.313, 0.115, 0.0195, 0.0185), (0.318, 0.092, 0.0185, 0.0180), (0.329, 0.066, 0.0165, 0.0185),
-                (0.338, 0.046, 0.0190, 0.0215)]
-            tube(bm, uv, fore, 46, 16, z)
-            # Haunch and thigh, then gaskin, hock and cannon.
-            add_ellipsoid_to_bm(bm, (-0.405, 0.810, s * 0.085), (0.150, 0.135, 0.062), rot_z=-0.35, u_seg=22, v_seg=16)
-            add_ellipsoid_to_bm(bm, (-0.330, 0.715, s * 0.090), (0.112, 0.110, 0.054), rot_z=-0.55, u_seg=22, v_seg=16)
-            z = s * 0.105
-            hind = [
-                (-0.430, 0.860, 0.100, 0.045), (-0.418, 0.760, 0.140, 0.056), (-0.380, 0.655, 0.112, 0.048), (-0.378, 0.555, 0.070, 0.037),
-                (-0.418, 0.495, 0.044, 0.028), (-0.452, 0.447, 0.0310, 0.0220), (-0.464, 0.410, 0.0265, 0.0205),
-                (-0.455, 0.360, 0.0205, 0.0180), (-0.441, 0.270, 0.0170, 0.0160), (-0.425, 0.165, 0.0165, 0.0155),
-                (-0.417, 0.118, 0.0205, 0.0190), (-0.411, 0.093, 0.0190, 0.0185), (-0.400, 0.066, 0.0170, 0.0190),
-                (-0.391, 0.046, 0.0195, 0.0215)]
-            tube(bm, uv, hind, 50, 16, z)
-            add_ellipsoid_to_bm(bm, (-0.476, 0.448, z), (0.014, 0.026, 0.012), rot_z=0.35)  # point of hock
-
-    return build_remeshed_object("coat", build, lambda *_: (0, 0), voxel_size=0.0068, smooth_iters=7,
-                                 smooth_factor=0.5, decimate_ratio=0.155)
-
 
 def body_weights(p):
     x, y, z = p
@@ -162,9 +92,12 @@ def hoof_weights(p):
     return {J[f"leg_{tag}_{'hoof' if p[1] < 0.065 else 'pastern'}"]: 1.0}
 
 
+EYE = (0.7345, 1.2535, 0.0400)
+
+
 def eyes(bm, uv):
     for s in (-1, 1):
-        add_ellipsoid_to_bm(bm, (0.734, 1.255, s * 0.0465), (0.0190, 0.0165, 0.0120), rot_z=-0.35, u_seg=14, v_seg=10)
+        add_ellipsoid_to_bm(bm, EYE[:2] + (s * EYE[2],), (0.0175, 0.0152, 0.0130), rot_z=-0.35, u_seg=20, v_seg=14)
 
 
 def ear(side):
@@ -198,96 +131,192 @@ def antlers(bm, uv):
         add_ellipsoid_to_bm(bm, (0.654, 1.292, s * 0.031), (0.021, 0.008, 0.020), rot_z=0.35)  # burr
 
 
-CREAM, TAN, BROWN, DARK = (0.86, 0.81, 0.73), (0.590, 0.455, 0.325), (0.470, 0.350, 0.245), (0.285, 0.212, 0.152)
+# Winter colours, sRGB: grey-brown over the back, warmer down the flank and legs, white below.
+WHITE, SAND, TAN, BROWN, DARK, BLACK = ((0.80, 0.765, 0.71), (0.600, 0.500, 0.395), (0.500, 0.380, 0.270),
+                                        (0.405, 0.315, 0.235), (0.245, 0.185, 0.140), (0.075, 0.062, 0.056))
+NECK = np.array((0.565, 0.825))
+HAIR_ROOM = 0.75
 
 
-def coat(buck):
+def places(p):
+    """What part of the animal each point is on, each from 0 to 1: leg, neck, head."""
+    x, y, _ = p.T
+    leg = np.maximum(ramp(-y, -0.66, -0.52), 0)
+    along = (x - 0.36) * NECK[0] + (y - 0.80) * NECK[1]
+    neck = ramp(along, 0.02, 0.14) * ramp(x, 0.30, 0.42)
+    head = ramp(along, 0.42, 0.50) * ramp(x, 0.62, 0.68)
+    return leg, neck, head
+
+
+def lie(p, n):
+    """The way the hair lies: back along the trunk, down the shoulder, haunch and legs, down the
+    neck, and from the nose up over the face."""
+    x, y, z = p.T
+    leg, neck, head = places(p)
+    limb = np.maximum(np.exp(-((x - 0.27) / 0.12) ** 2), ramp(-x, 0.24, 0.42)) * ramp(-y, -0.90, -0.62) * (1 - neck)
+    rump = ramp(-x, 0.46, 0.58)
+    down = np.clip(np.maximum(np.maximum(leg, limb * 0.75), rump * 0.8), 0, 1)
+    way = np.stack([-(1 - down) - 0.10, -0.22 - down, 0.10 * np.sign(z) * (1 - down)], 1)
+    way = way * (1 - neck)[:, None] + np.array((-0.62, -0.78, 0.0)) * neck[:, None]
+    way = way * (1 - head)[:, None] + np.array((-0.88, 0.40, 0.0)) * head[:, None]
+    return way / np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+
+
+def blade(buck):
+    """How the fur grows. Long over the rump, brisket and the buck's neck, close on the legs, and none
+    on the face, where the paint does the work."""
+    def grow(p, n, part):
+        x, y, z = p.T
+        leg, neck, head = places(p)
+        low = ramp(-y, -0.46, -0.36)
+        belly = ramp(-n[:, 1], 0.2, 0.8) * (1 - leg) * (1 - neck)
+        rump = ramp(-x, 0.50, 0.58) * (1 - leg)
+        haunch = np.exp(-(((x + 0.33) / 0.12) ** 2 + ((y - 0.68) / 0.14) ** 2))
+        length = 0.024 + 0.010 * belly + 0.016 * rump + (0.009 if buck else 0.002) * neck * (1 - head)
+        length = length * (1 - leg) + (0.015 * (1 - low) + 0.0085 * low) * leg
+        length = length * (1 - head) + 0.010 * head
+        width = (0.0056 - 0.0010 * neck) * (1 - leg) + (0.0042 - 0.0008 * low) * leg
+        width = width * (1 - head) + 0.0036 * head
+        stand = 0.24 + 0.10 * rump + 0.10 * belly + 0.02 * neck - 0.06 * leg + 0.12 * haunch - 0.06 * head
+        face = ramp(x, 0.600, 0.665) * (y > 1.0)
+        thick = (1 + 0.5 * leg + 0.5 * neck) * (1 - face) * (y > 0.105) * (part == BODY)
+        # The tail is a brush, and its fringe spreads.
+        t = part == TAIL
+        length = np.where(t, 0.045, length)
+        width = np.where(t, 0.0065, width)
+        stand = np.where(t, 0.30, stand)
+        thick = np.where(t, 2.2, thick)
+        way = lie(p, n)
+        way[t] = (-0.10, -1.0, 0.0)
+        return thick, way, length, width, stand
+    return grow
+
+
+def coat(buck, form):
     top = spline([(x, t, 0, 0) for x, t, _, _ in TORSO], 80)
     low = spline([(x, b, 0, 0) for x, _, b, _ in TORSO], 80)
+    curve = form.bend()
 
     def paint(p, n, part, light):
         x, y, z = p.T
         side = np.abs(z)
         back = np.interp(x, top[:, 0], top[:, 1])
         belly = np.interp(x, low[:, 0], low[:, 1])
-        leg = ramp(-y, -0.62, -0.50)
-        neck = ramp(x, 0.40, 0.52) * ramp(y, 0.90, 1.0)
-        # Hair lies back along the trunk and down the legs: long thin strands and soft tufts.
-        body_hair = noise(p * [34, 260, 260]) * 0.6 + noise(p * [70, 420, 420] + 9) * 0.4
-        leg_hair = noise(p * [260, 34, 260]) * 0.6 + noise(p * [420, 70, 420] + 9) * 0.4
-        hair = body_hair * (1 - leg) + leg_hair * leg
-        tuft = cloud(p * [9, 16, 16] + 3, 4)
-        height = np.clip((y - belly) / np.maximum(back - belly, 1e-3), 0, 1)
-        c = np.tile(np.array(BROWN), (len(p), 1))
-        c = blend(c, TAN, ramp(-height, -0.62, -0.25) * (1 - neck) * 0.75)
-        c = blend(c, TAN, leg * 0.65)
-        c = blend(c, DARK, ramp(height + 0.10 * (tuft - 0.5), 0.80, 1.0) * (1 - neck) * ramp(-x, -0.50, -0.36) * 0.80)
-        crest = neck * ramp(-(x - 0.36) * 0.825 + (y - 0.80) * 0.565, 0.015, 0.075) * (y < 1.27)
-        c = blend(c, DARK, crest * 0.5)
-        wobble = 0.05 * (tuft - 0.5)
-        under = ramp(-n[:, 1], 0.30, 0.80) * ramp(-height, -0.30, -0.08) * (1 - leg) * ramp(-x, -0.30, -0.12)
-        c = blend(c, CREAM, np.clip(under, 0, 1) * 0.95)
-        inner = leg * ramp(-n[:, 2] * np.sign(z), 0.25, 0.75) * ramp(y, 0.44, 0.60)
-        c = blend(c, CREAM, inner * 0.75)
-        rump = ramp(-x + wobble, 0.545, 0.585) * ramp(y, 0.70, 0.76) * ramp(-side, -0.085, -0.055)
-        c = blend(c, CREAM, rump)
-        throat = ramp((x - 0.655) * 0.75 - (y - 1.150) * 0.66 + wobble, -0.010, 0.012) * ramp(y, 1.03, 1.06) * ramp(-x, -0.745, -0.715) * ramp(-y, -1.185, -1.165) * ramp(-side, -0.05, -0.035)
-        c = blend(c, CREAM, throat * 0.92)
-        # Face: a dark forehead, pale rings at eye and muzzle, a white chin and a wet black nose.
-        head = ramp(x, 0.66, 0.70) * ramp(y - 1.12 + 0.55 * (x - 0.75), -0.03, 0.0)
-        ridge = head * ramp(n[:, 1], 0.45, 0.85)
-        c = blend(c, DARK, ridge * 0.55)
-        ring = np.exp(-(((x - 0.735) / 0.030) ** 2 + ((y - 1.256) / 0.026) ** 2) ** 2) * (side > 0.03)
-        c = blend(c, (0.70, 0.60, 0.48), ring * 0.45)
-        lid = np.exp(-(((x - 0.735) / 0.021) ** 2 + ((y - 1.255) / 0.018) ** 2) ** 3) * (side > 0.03)
-        c = blend(c, (0.10, 0.075, 0.06), lid * 0.85)
-        muzzle = (x - 0.79) * 0.88 - (y - 1.205) * 0.47
-        band = np.exp(-((muzzle - 0.118) / 0.018) ** 2) * (x > 0.80)
-        c = blend(c, CREAM, band * 0.80)
-        chin = ramp(-(y - (1.128 - 0.50 * (x - 0.83))), -0.004, 0.006) * ramp(x, 0.74, 0.80) * (y > 1.05)
-        c = blend(c, CREAM, chin * 0.92)
-        lip = np.exp(-((y - (1.128 - 0.50 * (x - 0.83))) / 0.0035) ** 2) * ramp(x, 0.83, 0.86) * (y > 1.05)
-        c = blend(c, (0.10, 0.08, 0.07), lip * 0.75)
-        nose = ramp(muzzle, 0.139, 0.148) * ramp(y - (1.128 - 0.50 * (x - 0.83)), 0.0, 0.006)
-        c = blend(c, (0.060, 0.052, 0.050), nose)
-        knee = np.exp(-((y - 0.39) / 0.05) ** 2) * (x > 0) * ramp(n[:, 0], 0.2, 0.8)
-        c = blend(c, DARK, knee * 0.35)
-        c = blend(c, DARK, ramp(-y, -0.115, -0.070) * 0.55)
-        fur = 1 + 0.26 * (hair - 0.5) + 0.22 * (tuft - 0.5)
-        c = c * np.where(nose > 0.5, 1, fur)[:, None]
+        leg, neck, head = places(p)
+        # Hair in locks: noise drawn out along the way it lies.
+        way = lie(p, n)
+        across = np.cross(n, way)
+        locks = lambda long, thin: np.stack([(p * way).sum(1) * long, (p * across).sum(1) * thin, y * 9 + x * 7], 1)
+        hair = 0.45 * noise(locks(26, 150)) + 0.35 * noise(locks(48, 330) + 7) + 0.20 * noise(locks(90, 620) + 3)
+        tuft = cloud(p * [11, 15, 13] + 3, 4)
+        ragged = 0.075 * (hair - 0.5) + 0.05 * (tuft - 0.5)
+        height = np.clip((y - belly) / np.maximum(back - belly, 1e-3), 0, 1.05) + ragged * 1.3
+
+        c = np.tile(np.array(TAN), (len(p), 1))
+        trunk = (1 - neck) * (1 - leg)
+        c = blend(c, BROWN, ramp(height, 0.34, 0.74) * trunk)
+        c = blend(c, DARK, ramp(height, 0.76, 1.02) * trunk * ramp(-x, -0.46, -0.30) * 0.72)
+        c = blend(c, SAND, ramp(-height, -0.34, -0.12) * trunk * 0.62)
+        # The neck greys towards the head, dark along its crest and pale down the throat.
+        over = -(x - 0.36) * NECK[1] + (y - 0.80) * NECK[0] + ragged * 0.35
+        c = blend(c, BROWN, neck * (1 - head) * 0.72)
+        c = blend(c, DARK, neck * ramp(over, 0.030, 0.085) * 0.60)
+        c = blend(c, SAND, neck * ramp(-over, 0.020, 0.075) * (1 - head) * 0.55)
+        # Shoulder and haunch carry a darker saddle that fades down the leg; shins darken in front.
+        c = blend(c, BROWN, leg * ramp(y + ragged * 0.5, 0.40, 0.56) * 0.55)
+        c = blend(c, DARK, leg * ramp(n[:, 0], 0.25, 0.85) * ramp(-y, -0.44, -0.30) * 0.38)
+        c = blend(c, DARK, ramp(-y - ragged * 0.2, -0.135, -0.075) * 0.62)
+        gland = np.exp(-(((x + 0.445) / 0.020) ** 2 + ((y - 0.425) / 0.030) ** 2)) * ramp(-side, -0.105, -0.095)
+        c = blend(c, DARK, gland * 0.7)
+        # White belly, inner legs, rump under the tail, and a soft bib below the chin.
+        under = ramp(-n[:, 1] + ragged * 1.4, 0.18, 0.78) * ramp(-height, -0.30, -0.06) * (1 - leg) * ramp(x, -0.20, -0.04)
+        c = blend(c, WHITE, np.clip(under, 0, 1) * 0.92)
+        inner = ramp(-n[:, 2] * np.sign(z) + ragged, 0.15, 0.80) * ramp(y, 0.36, 0.62) * leg * ramp(-np.abs(n[:, 0]), -0.75, -0.25)
+        c = blend(c, WHITE, inner * 0.72)
+        rump = ramp(-x + ragged * 0.5, 0.548, 0.592) * ramp(y + ragged * 0.4, 0.68, 0.76) * ramp(-side + ragged * 0.4, -0.085, -0.045)
+        c = blend(c, WHITE, rump * 0.95)
+        along = (x - 0.36) * NECK[0] + (y - 0.80) * NECK[1]
+        bib = ramp(-over + ragged * 0.55, 0.036, 0.066) * ramp(along + ragged * 0.9, 0.235, 0.325) * ramp(-side + ragged * 0.3, -0.050, -0.022)
+        c = blend(c, WHITE, np.clip(bib, 0, 1) * (1 - head) * 0.88)
+        # The face: grey-brown, darker from brow to nose, a pale ring at the eye, a pale muzzle edge.
+        line = 1.133 - 0.50 * (x - 0.83)
+        muzzle = (x - 0.79) * 0.88 - (y - 1.205) * 0.47 + ragged * 0.16
+        c = blend(c, (0.445, 0.355, 0.270), head * 0.70)
+        c = blend(c, DARK, head * ramp(n[:, 1] + ragged, 0.35, 0.90) * 0.55)
+        c = blend(c, SAND, head * ramp(-n[:, 1] + ragged, 0.10, 0.70) * 0.55)
+        eye = lambda a, b: ((x - EYE[0]) / a) ** 2 + ((y - EYE[1]) / b) ** 2
+        c = blend(c, (0.66, 0.58, 0.48), np.exp(-(eye(0.034, 0.028) - 0.75) ** 2 * 2.6) * (side > 0.026) * head * 0.55)
+        c = blend(c, BLACK, np.exp(-eye(0.0225, 0.0185) ** 3) * (side > 0.028) * 0.92)
+        tear = np.exp(-(((x - 0.762) * 0.86 - (y - 1.236) * 0.5) / 0.014) ** 2 - (((x - 0.762) * 0.5 + (y - 1.236) * 0.86) / 0.0045) ** 2)
+        c = blend(c, BLACK, tear * (side > 0.02) * 0.75)
+        c = blend(c, WHITE, np.exp(-((muzzle - 0.112) / 0.0125) ** 2) * (x > 0.80) * (0.34 + 0.5 * hair) * 0.62)
+        c = blend(c, WHITE, ramp(-(y - line), -0.003, 0.008) * ramp(x, 0.70, 0.79) * (y > 1.05) * 0.80)
+        c = blend(c, BLACK, np.exp(-((y - line) / 0.0036) ** 2) * ramp(x, 0.82, 0.86) * (y > 1.05) * 0.85)
+        patch = np.exp(-((muzzle - 0.100) / 0.010) ** 2) * ramp(-(y - line), -0.020, -0.004) * (x > 0.80)
+        c = blend(c, DARK, patch * 0.7)
+        nose = ramp(muzzle, 0.133, 0.141) * ramp(y - line, 0.0, 0.006)
+        c = blend(c, BLACK, nose)
+        wet = nose > 0.5
+
+        # Light catches the raised muscle and settles in the folds, under locks of hair.
+        body = part == BODY
+        swell = np.zeros(len(p))
+        swell[body] = np.clip(form.sample(curve, p[body]) / 0.0016, -1, 1)
+        fur = (1 + 0.46 * (hair - 0.5) + 0.34 * (tuft - 0.5)) * (1 + 0.16 * swell)
+        c = c * np.where(wet, 1, fur)[:, None]
 
         horn = part == HORNS
         if horn.any():
             q = p[horn]
             tip = ramp(q[:, 1], 1.36, 1.60)[:, None]
-            grain = (0.82 + 0.36 * cloud(q * [60, 25, 60], 3))[:, None]
-            c[horn] = (np.array((0.36, 0.265, 0.180)) * (1 - tip) + np.array((0.74, 0.655, 0.53)) * tip) * grain
+            grain = (0.70 + 0.60 * cloud(q * [70, 22, 70], 3))[:, None]
+            c[horn] = (np.array((0.300, 0.225, 0.155)) * (1 - tip) + np.array((0.66, 0.585, 0.47)) * tip) * grain
         for index, s in ((EARS_L, -1), (EARS_R, 1)):
             e = part == index
             if e.any():
                 q, m = p[e], n[e]
                 inside = ramp(m[:, 0] * 0.80 - m[:, 1] * 0.25 + m[:, 2] * s * 0.35, 0.05, 0.40)
-                strand = 1 + 0.35 * (noise(q * [150, 60, 150]) - 0.5)
-                far = ramp(np.linalg.norm(q - [0.640, 1.288, s * 0.040], axis=1), 0.10, 0.155)
-                outer = blend(np.tile(np.array(BROWN) * 0.92, (len(q), 1)), DARK, far * 0.7)
-                c[e] = blend(outer, (0.75, 0.66, 0.56), inside * 0.85) * strand[:, None]
+                strand = 1 + 0.55 * (noise(q * [190, 50, 190]) - 0.5)
+                far = ramp(np.linalg.norm(q - [0.640, 1.288, s * 0.040], axis=1), 0.085, 0.150)
+                centre = np.linalg.norm(np.cross(q - [0.640, 1.288, s * 0.040], np.array((-0.052, 0.104, s * 0.108)) / 0.159), axis=1)
+                outer = blend(np.tile(np.array(BROWN) * 0.95, (len(q), 1)), DARK, far * 0.8)
+                pale = blend(np.tile(np.array((0.62, 0.53, 0.45)), (len(q), 1)), (0.40, 0.30, 0.25), ramp(-centre, -0.014, 0.0) * 0.75)
+                pale = blend(pale, DARK, np.maximum(far * 0.75, ramp(centre, 0.022, 0.031) * 0.8))
+                c[e] = blend(outer, pale, inside) * strand[:, None]
         t = part == TAIL
         if t.any():
             q, m = p[t], n[t]
-            white = ramp(m[:, 0], 0.05, 0.40)
-            edge = ramp(np.abs(q[:, 2]), 0.027, 0.034)
-            c[t] = blend(np.tile(np.array(BROWN) * 0.85, (len(q), 1)), (0.93, 0.90, 0.85), np.maximum(white, edge)) \
-                * (1 + 0.25 * (noise(q * [200, 40, 200]) - 0.5))[:, None]
-        c *= (0.50 + 0.50 * ramp(light, 0.10, 0.85))[:, None]
-        c[part == EYES] = (0.030, 0.022, 0.018)
-        c[part == HOOVES] = np.array((0.130, 0.112, 0.100)) * (0.8 + 0.4 * noise(p[part == HOOVES] * [60, 200, 60]))[:, None]
+            white = np.maximum(ramp(m[:, 0], 0.05, 0.40), ramp(np.abs(q[:, 2]), 0.022, 0.032))
+            c[t] = blend(np.tile(np.array(BROWN) * 0.85, (len(q), 1)), (0.87, 0.84, 0.79), white) \
+                * (1 + 0.40 * (noise(q * [200, 40, 200]) - 0.5))[:, None]
+        c *= (0.42 + 0.58 * ramp(light, 0.08, 0.80))[:, None]
+        # Winter hair is grey in the sun: hold the colour back, most of all over the back.
+        over = body * trunk * ramp(height, 0.45, 0.98)
+        grey = (c @ np.array((0.30, 0.59, 0.11)))[:, None]
+        c = (grey + (c - grey) * (0.80 - 0.14 * over)[:, None]) * (0.86 - 0.22 * over)[:, None]
+        # The eye: deep brown round a black pupil, the sky on its upper curve, a wet edge below.
+        e = part == EYES
+        if e.any():
+            q, m = p[e], n[e]
+            s = np.sign(q[:, 2])
+            iris = np.array((0.105, 0.062, 0.038)) * (0.7 + 0.6 * ramp(-m[:, 1], -0.5, 0.8))[:, None]
+            pupil = np.exp(-(((q[:, 0] - EYE[0]) / 0.0095) ** 2 + ((q[:, 1] - EYE[1]) / 0.0058) ** 2) ** 2)
+            c[e] = blend(iris, (0.012, 0.010, 0.010), pupil)
+            up = np.array((0.42, 0.66, 0.0)) + np.stack([0 * s, 0 * s, 0.62 * s], 1)
+            c[e] = blend(c[e], (0.93, 0.96, 1.0), ramp((m * up / np.linalg.norm(up[0])).sum(1), 0.945, 0.975))
+            c[e] = blend(c[e], (0.30, 0.36, 0.44), ramp(m[:, 1], 0.45, 0.95) * 0.45)
+        c[part == HOOVES] = np.array((0.105, 0.090, 0.080)) * (0.7 + 0.6 * noise(p[part == HOOVES] * [60, 200, 60]))[:, None]
         return c
     return paint
 
 
+FACES, BLADES = 24000, 30720
+
+
 def skin(name, buck):
+    """The bound skin and the painter of its coat."""
     only = lambda joint: (lambda _p: {J[joint]: 1.0})
-    whole = body(buck)
+    whole, form = deer_form.mesh("coat", buck, FACES)
     for v in whole.data.vertices:
         if v.co.y < 0.034:
             v.co.y = 0.034
@@ -306,4 +335,9 @@ def skin(name, buck):
     ]
     if buck:
         parts.append((build_part_object("antlers", antlers, subsurf_levels=0), only("head"), 0, None))
-    return Skin(name, parts, SKELETON.source())
+    made = Skin(name, parts, SKELETON.source(), room=HAIR_ROOM)
+    # The form knows its own slope better than its thinned mesh does.
+    body = np.array(made.part) == BODY
+    made.normal[body] = form.normals(made.co[body])
+    made.grow(BLADES, blade(buck), HAIR_ROOM)
+    return made, coat(buck, form)

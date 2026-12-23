@@ -39,9 +39,9 @@ def main():
     sculpt.reset_scene()
     skins = []
     for name, buck in (("deer", True), ("hind", False)):
-        skin = deer_skin.skin(name, buck)
+        skin, colour = deer_skin.skin(name, buck)
         coat = source / f"{name}-coat.png"
-        skin.paint(coat, COAT, deer_skin.coat(buck))
+        skin.paint(coat, COAT, colour)
         # Both skins name the same joints at the same rest, so both bind to the one skeleton.
         metrics[name] = sculpt.write_source(source / f"{name}.thanim", deer_motion.SKELETON.source(), skin,
                                             deer_motion.CLIPS["idle"][1], deer["idle"])

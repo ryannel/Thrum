@@ -280,8 +280,13 @@ It has two parts, built in this order.
 **Planted feet, on any ground.** WP1 builds this part, on the clearing's flat floor.
 
 - **Lock.** While a foot is in its contact part of the cycle it holds the world position and heading it landed
-  with, whatever the body does above it. It releases at the end of contact, when the leg would overreach, or when
-  a standing two-legged body settles a stale foot below. The root is never moved.
+  with, whatever the body does above it. It releases at the end of contact, when the leg would overreach, when
+  a turn has carried the body well to one side of it and every other foot is down, or when a standing two-legged
+  body settles a stale foot below. The root is never moved.
+- **Step, never skim.** A change of gait can find a foot on the ground that the new gait has mid-swing, or leave
+  one held away from where the new gait lifts it. That foot steps: it rises at once, clears the ground, and comes
+  down as the gait's own cycle brings it to its landing, however the body speeds up or slows. A landing too near
+  for a step is taken a little late. A foot near the ground never slides, held or not.
 - **Legs.** Solve each leg analytically as a two-bone chain to its foot's target. A hind leg with a third segment
   keeps its authored hock angle and solves the other two. On flat ground the target is the locked position at the
   height the clip gives.
