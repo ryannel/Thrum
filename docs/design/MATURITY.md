@@ -104,10 +104,6 @@ is Done and each row that rests on a parked or blocked work package; the next la
 The size comes from a measured read: one call of Claude Code's Read tool, with no offset and no limit, returns
 about 58,000 bytes of ledger text, so the cap of 50,000 leaves room for text that costs more tokens a byte.
 
-The digests of the current design documents are in [design-digests.json](design-digests.json), beside the ledger.
-`python3 scripts/design_hashes.py` checks them, and `./dev refresh-design-hashes` rewrites them after a reviewed
-design change; neither touches the ledger.
-
 ## The long ledger and its history
 
 Until 19 December 2026 the ledger was a long record of 856,424 bytes: landing and slice entries, copies of the

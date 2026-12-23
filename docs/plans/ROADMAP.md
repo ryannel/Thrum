@@ -1,0 +1,127 @@
+# Roadmap
+
+What Thrum works on now, in order, and how each piece is known to be finished. [The vision](VISION.md) holds the goal
+and only the owner changes it. This page holds the priorities, and whoever leads the work keeps it short and true.
+
+**How to use it.** Take the highest item nobody is on. Read its files, then the module's `DESIGN.md` if you need the
+reasons behind them. An item is finished when its proof holds on `main`. Then delete the item and put what is now true
+under [Where it stands](#where-it-stands). Git keeps the history, so nothing here is a log.
+
+## Where it stands
+
+- **2D games are in good shape.** The public crate `thrum` covers rules, levels, bodies, lights, sound, saves, online play,
+  replay and live reload, and four outside games use it.
+- **3D is strong in the renderer and new in the SDK.** Sky, clouds, water, forests, lit rooms, animation, 3D collision and
+  rigid bodies all exist as engine crates. Until 23 December 2026 the public crate could not draw a 3D model.
+- **Agents can start, read, step, edit and photograph a 2D game** through `thrum mcp`. They could not discover what the
+  engine offers without reading its source.
+- [The maturity ledger](../design/maturity.json) says what each capability has proved.
+
+## Now
+
+### 1. Make a 3D game with the public SDK
+
+*Ambition 2. A 3D game should read like a 2D one.*
+
+| Slice | What a game maker gets | Known by |
+|---|---|---|
+| Picture | `Camera3d`, `Model`, `Material`, `Sky`, `Ground`, look input, live reload | `thrum new --template 3d` runs, reloads and exports on the Mac and in Chrome |
+| Collision | `Collider3d`, `Level3d`, `Space3d` and a character that walks, climbs steps and jumps | A course is walked headlessly with one digest on every target |
+| Assets | A glTF dropped in `assets/` is drawn as its author made it, moving or still | Twenty different props, half of them moving, on both targets |
+| Bodies | `Body3d`: stacks that rest, get hit and wake | The 3D template's crates fall over the same way in a replay |
+| Characters | Skinned models, gaits and held things | A walking person in the template, driven by the same move |
+| World | Lamps, terrain, clouds, water and weather as SDK calls | `examples/starter` and one engine scene are ported and lose their engine code |
+
+A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
+today, then builds without its patches.
+
+Files: `crates/thrum/src/`, `tools/thrum-cli/templates/`, `docs/sdk/`.
+
+### 2. See every change in under a second
+
+*Ambition 3. Measured on 23 December 2026: 8 to 10 s for a rule on a busy Mac, 73 s for a new game's first picture.*
+
+- A new game shares the engine build that is already on the machine: first picture in under 5 s.
+- A rule edit goes straight to the compiler and loads from memory: under 1 s, with other builds running.
+- An engine contributor's edit rebuilds in seconds, and a change is checked by what it can break.
+
+Known by: `scripts/iteration_bench.py` on both machines states, and the time from an edit to the end of `./dev check`.
+
+### 3. Let an agent find and drive everything
+
+*Ambition 1.* `thrum describe` gives one generated document of capabilities, commands, tools and errors. `thrum docs`
+answers a name or a question. Every request that is wrong is refused at once with the field and the allowed values.
+
+Known by: a fresh agent finishes a set task without opening the engine's source.
+
+### 4. Make a new scene look good with nothing set
+
+*Ambition 7.* One standard look: reconstruction, contact shading, bounced light, reflections, gentle bloom and one tone
+curve. Models keep their own normal, roughness, occlusion and emissive maps.
+
+Known by: `examples/starter`, built only on defaults, passes a look review at noon, low Sun and night on both targets.
+
+### 5. See inside a frame
+
+*Ambition 5.* Click a pixel in a 2D or 3D picture and get the entity, its asset and its source line. Read the time and
+graphics memory each system uses. Engine scenes answer the same tools as games.
+
+Known by: through `thrum mcp` alone, an agent names the pass that holds the most memory in the river scene.
+
+### 6. Give back frame time that buys nothing
+
+*Ambition 4.* Take only changes a paired measurement shows are faster with the same picture.
+
+Known by: `scripts/paired_timing.py` for each change, and the river, the forest walk and the starter before and after.
+
+### 7. Let agents play a game thousands of times
+
+*Ambitions 6 and 8.* `thrum playtest` runs a game headlessly over seeds and settings and reports what happened. Two
+variants can be compared side by side by a person and an agent.
+
+Known by: a template game is balanced from the report, and the change is judged on the compare page.
+
+### 8. Release River Bend
+
+*Ambition 7, on the web.* River Bend stays the first public demo, aimed at Friday 22 January 2027, with a lake and a boat
+beside it. It takes the engine as it improves and no longer orders the engine's work.
+
+Known by: two rounds of [the visual battery](../CAPTURE.md#visual-battery) with nothing of impact 3 or more, 60 frames a
+second on this Mac and never below 30. It is published only when [the owner has decided](#waiting-for-the-owner).
+
+## Next
+
+In rough order, each when the item before it needs it or a builder is free.
+
+- **Game feel in 3D:** first-person look, a held model with its own field of view, recoil, a lens stage, distance and echo
+  in sound. River Gun wrote all of these by hand.
+- **2D papercuts from three outside games:** plain numbers in frame functions, shared modules for rules, fades, parallax,
+  styled text, enums in content, sheets packed in one order.
+- **Robust saves and matches:** a slot that cannot be read is never overwritten, saves leave the render thread, and bad
+  bytes from a peer are refused.
+- **Rules off the frame thread**, so a heavy tick never drops a picture.
+- **Layered terrain and streamed worlds** for places larger than one valley.
+- **Motion matching and a free motion library** for people.
+- **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
+
+## Not now
+
+Nobody plans or builds these until something above needs them: split screen, hosted matches, cloth and soft bodies,
+vehicles and joints, more crowd behaviour, new water phenomena, full-screen 120 Hz qualification, and further look work on
+clouds, puddles and rivers beyond defects. The old queue of 222 work packages is closed. What was worth keeping is on this
+page, and the `DONE.json` files stay only because repository checks read them.
+
+## Waiting for the owner
+
+1. May the demo pages go public, and where? Hosting and any cost need approval.
+2. On what terms? The cloud volumes copied from Broadsides carry an owner-only licence. An answer by 8 January keeps the date.
+3. May the engine be published as a package or a small SDK repository? A new user downloads 812 MB of history today, and a
+   prebuilt engine would remove the first compile.
+
+## How work runs
+
+- One item, one outcome, one proof. Commit working steps and push them once `./dev check` passes.
+- Design follows building: change the module's `DESIGN.md` in place when code makes it untrue, and keep it short.
+- A look is judged in the running picture, by somebody who did not build it.
+- A claim about speed comes with a paired measurement. A busy Mac proves nothing.
+- Defects a player would notice go before features.

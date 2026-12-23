@@ -1,8 +1,8 @@
 # Thrum engine design
 
-Start with [the vision](../plans/VISION.md), [the north star](../plans/NORTH-STAR.md) (active release), and
-[the module list](../plans/ARCHITECTURE.md). Where an older specification here disagrees with those or with a
-module's `../plans/<MODULE>/DESIGN.md`, the module's design and plans win.
+Start with [the vision](../plans/VISION.md), [the roadmap](../plans/ROADMAP.md) and
+[where things live](../plans/ARCHITECTURE.md). Where an older specification here disagrees with those or with a
+module's `../plans/<MODULE>/DESIGN.md`, the module's design wins.
 
 ## Live authorities
 
@@ -15,7 +15,6 @@ module's `../plans/<MODULE>/DESIGN.md`, the module's design and plans win.
   fallbacks, and promotion by measured win.
 - **[AI development](AI-DEVELOPMENT.md):** visual review, human steering, and workflow rules.
 - **[Graded examples](GRADED-EXAMPLES.md):** past review verdicts the owner confirmed or overturned.
-- **[Design digests](design-digests.json):** SHA-256 pins of current design documents (`./dev refresh-design-hashes`).
 
 ## Active goals and decisions
 

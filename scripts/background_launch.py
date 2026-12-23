@@ -311,7 +311,7 @@ WAKE_NAME = "Thrum lease wake"
 class LiveWake:
     """The lease's own wake of the real built-in panel: the sleeper's readings, and a user-activity declaration under
     Thrum's name, as ``caffeinate -u`` makes under its own, which the lease releases once its helper's assertion is
-    active. The cycle is AGENTS.md's: ``pmset displaysleepnow``, then a pause and a second wake."""
+    active. The cycle is docs/CAPTURE.md's: ``pmset displaysleepnow``, then a pause and a second wake."""
 
     def __init__(self, live):
         self.live = live

@@ -8,7 +8,7 @@ The V1 showcase runs the same cooked valley, physical sky, and six-stop route on
 
 V1 exit qualification passed builder review on Mac Apple Tile/MetalFX/EDR, Mac Portable/TAAU/SDR, and hardware Chrome WebGPU/TAAU/SDR: the six fixed stops and realtime flythrough/day-cycle motion pass visual review (graded clear-Sun disk on Apple headroom two and both SDR rows, readable night ground depth, smooth dawn/dusk transitions, and stable Chrome distant scatter), and GPU culling matches Direct across all three rows. The built-in panel has OS-presented records for two Apple windowed 120 Hz takes (`119.734` and `119.956 Hz`) and achieved full-screen cadence (`59.401 Hz` Apple, `49.828 Hz` Portable at shipping 60 Hz), plus Chrome's visible-window page callback record (`8.3 ms` median). `APPLE-PRESENTATION` WP17 owes the post-V1 full-screen 120 Hz run at the 67% output floor. `SHOWCASE` WP12 owns the close form of the rock west of the lookout and `SHOWCASE` WP14 owns the isolated stones on nearly uniform sand during ordinary departure. A physical iPhone, another display, a sustained thermal run, and non-Apple hardware remain unqualified.
 
-See [vision and scope](docs/plans/VISION.md) and the [status page](docs/plans/STATUS.md) for current milestones.
+See [the vision](docs/plans/VISION.md) for the goal and [the roadmap](docs/plans/ROADMAP.md) for what is being worked on.
 
 ## Quick Start
 
@@ -57,7 +57,7 @@ On Windows, use Git Bash for `./dev` or run `./dev.ps1 check` from PowerShell. S
 
 ## Documentation
 
-- **Planning & Status:** [Vision & scope](docs/plans/VISION.md) · [Architecture & modules](docs/plans/ARCHITECTURE.md) · [Status](docs/plans/STATUS.md) · [Maturity ledger](docs/design/maturity.json) ([its rules](docs/design/MATURITY.md))
+- **Direction:** [Vision](docs/plans/VISION.md) · [Roadmap](docs/plans/ROADMAP.md) · [Where things live](docs/plans/ARCHITECTURE.md) · [Maturity ledger](docs/design/maturity.json) ([its rules](docs/design/MATURITY.md))
 - **Design & Decisions:** [Engine design](docs/design/README.md) · [Hardware-native decision](docs/design/decisions/HARDWARE-NATIVE-ENGINE.md)
 - **Subsystems:** [Sound](docs/SOUND.md) · [Cooked sprite sheets](docs/SPRITE-SHEETS.md) · [Cooked product leases](docs/COOKED-LEASES.md) · [Mesh stages](docs/MESH-STAGES.md)
 - **Contributing:** [Contributing](CONTRIBUTING.md) · [Repository layout](docs/REPOSITORY.md) · [Provenance](docs/provenance/IMPORT.md)

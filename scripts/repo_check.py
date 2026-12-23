@@ -13,7 +13,6 @@ import sys
 import tomllib
 from urllib.parse import unquote, urlsplit
 
-from design_hashes import check_hashes
 import ledger as maturity_ledger
 import shape_rules
 import evidence_store
@@ -968,7 +967,6 @@ def main():
     errors += ledger_errors
     for note in ledger_notes:
         print(f"note: {note}", file=sys.stderr)
-    errors += check_hashes(ROOT)
     policy = tomllib.loads((ROOT / ".config/architecture.toml").read_text(encoding="utf-8"))
     profile_packages = sim2d_profile.profile_packages(policy["packages"])
     allowed = {"thrum-core", *profile_packages}
@@ -999,7 +997,7 @@ def main():
     if errors:
         print("\n".join(sorted(set(errors))), file=sys.stderr)
         return 1
-    print(f"Repository checks passed: {len(files)} Markdown files, {links} local links, the maturity ledger's shape, crate policy and current design hashes.")
+    print(f"Repository checks passed: {len(files)} Markdown files, {links} local links, the maturity ledger's shape and crate policy.")
     return 0
 
 

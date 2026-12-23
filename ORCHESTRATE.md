@@ -1,8 +1,10 @@
 # Orchestrate project settings: Thrum
 
-Thrum uses the orchestrate lead, planner, builder, and reviewer skills.
+Work runs from [the roadmap](docs/plans/ROADMAP.md) by [AGENTS.md](AGENTS.md)'s rules, and the orchestrate loop is not running.
+This file keeps its settings for the day the owner starts it again, and it still defines the targets, the proof rules and the
+test tiers that the checks use.
 
-- **Purpose:** [the vision document](docs/plans/VISION.md); active release scope in [the north star](docs/plans/NORTH-STAR.md).
+- **Purpose:** [the vision document](docs/plans/VISION.md); priorities in [the roadmap](docs/plans/ROADMAP.md).
 - **Quality bar:** shipped high-end game quality named per work package (e.g., sea and wakes as in *Sea of Thieves*,
   skies as in *Red Dead Redemption 2*), smooth at the display's full refresh. Judged in motion in the running game
   against an inspection list, never against target images or a physical reference. See
@@ -135,7 +137,6 @@ for command mechanics, selection rules, pass/failure records, and build caches.
 - **Main-branch check gpu-tests:** `grep -q '"gpu-tests"' tools/xtask/src/main.rs || { echo "gpu-tests command absent at $(git rev-parse --short HEAD); unjudged" >&2; exit 75; }; if grep -q THRUM_GPU_SLOT tools/xtask/src/gpu_slot.rs 2>/dev/null; then THRUM_GPU_SLOT=take THRUM_GPU_SLOT_WAIT_SECS=900 ./dev gpu-tests --workspace; else python3 "$ORCHESTRATE_SCRIPT" lock gpu -- ./dev gpu-tests --workspace; fi`; every 1h; timeout 45m
 - **Main-branch check workspace-tests:** `./dev check-all`; every 4h; timeout 60m
 - **Human decides:** changing the vision; spending; publishing, licensing, or deploying; irreversible actions. The lead decides priorities, release scope and order within the vision.
-  publishing, licensing, or deploying; irreversible actions.
 - **Licences and paths not to touch:** no GPL or share-alike code or data (restrictive-licence code may inform ideas
   only); never modify Broadsides (ported module by module under [the port decision](docs/design/decisions/SEA-AND-CLOUD-PORT.md));
   preserve the owner's uncommitted files.

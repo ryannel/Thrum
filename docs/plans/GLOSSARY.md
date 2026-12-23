@@ -12,16 +12,20 @@ The long-term aim Thrum is working toward, set in [VISION.md](VISION.md).
 The owner's page setting Thrum's goal, ambitions, and fixed boundaries ([VISION.md](VISION.md)).
 
 ### Milestone
-A user-visible point on the way to the goal; active release scope lives in [NORTH-STAR.md](NORTH-STAR.md).
+A user-visible point on the way to the goal. The next ones are the items of [the roadmap](ROADMAP.md).
+
+### Roadmap item
+One outcome with one proof on [the roadmap](ROADMAP.md), which is where all work comes from.
 
 ### Work package
-A slice of a module small enough for one builder session, written `WP7` or `MODULE:WP7` (item `WP7.3`).
+A slice of a module in the queue that closed on 23 December 2026, written `WP7` or `MODULE:WP7` (item `WP7.3`). Designs,
+the maturity ledger and Git history still name them.
 
 ### Task
 What one agent session is asked to do (build a work package, plan a change, or review a result).
 
 ### First release
-What Thrum ships publicly first: River Bend, two teaching demos, and the working-loop film ([NORTH-STAR.md](NORTH-STAR.md)).
+What Thrum ships publicly first: River Bend, two teaching demos, and the working-loop film ([River Bend](NORTH-STAR.md)).
 
 ## Game SDK and authoring
 

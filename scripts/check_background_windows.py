@@ -1815,7 +1815,7 @@ def panel_awake(observer):
 
 
 def wake_panel(observer):
-    """A short wake, no hold (AGENTS.md): caffeinate -u, then cycle the display if that is not enough."""
+    """A short wake, no hold (docs/CAPTURE.md): caffeinate -u, then cycle the display if that is not enough."""
     awake = lambda: json.loads(subprocess.check_output([observer, "console"], text=True))["awake"]
     subprocess.run(["/usr/bin/caffeinate", "-u", "-t", "3"], check=True)
     if not awake():

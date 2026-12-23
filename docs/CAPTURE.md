@@ -68,6 +68,10 @@ be registered in `tests/fixtures/platform-runtime-mac/lease-sites.json`.
 - **Panel waking & gathering:** a run that needs a real window takes a lease and wakes nothing itself. A lease finding
   the built-in panel asleep waits for the **gather time** (60 s, `gather_s` in `display-sleeper/settings.json`) so
   concurrent leases start together on one wake inside the wake gate; callers should add `gather_s` to their timeouts.
+- **Waking the panel by hand:** only for work that shows on the built-in panel, or a run that stalled because the display
+  slept, and only for that run. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or
+  idles. Wake it with `caffeinate -u -t 3`. If the flag is still true, run `pmset displaysleepnow`, wait three seconds and
+  run `caffeinate -u -t 3` again. Never ask the owner to unlock it, and let it sleep afterwards.
 - **Night report (`scripts/night_report.py`):** reads `pmset -g log` (or `--log FILE`) to audit what lit the display
   overnight and verify unattributed lit stretches stay within `margin_s + 30 s`.
 

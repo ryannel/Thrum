@@ -11,7 +11,6 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-import design_hashes
 import ledger
 import repo_check
 import sdk_release_name
@@ -699,22 +698,6 @@ class RepositoryChecks(unittest.TestCase):
                           repo_check.check_packages(root, metadata, policy))
             dependency["req"] = "=0.11.2"
             self.assertEqual(repo_check.check_packages(root, metadata, policy), [])
-
-    def test_stale_digest_is_not_silently_refreshed(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve()
-            file = root / "docs/design/spec.md"
-            file.parent.mkdir(parents=True)
-            file.write_text("selected mechanism")
-            digests = {"spec.md": design_hashes.digest(file)}
-            (root / design_hashes.DIGESTS).write_text(design_hashes.render(digests))
-            before = (root / design_hashes.DIGESTS).read_text()
-            self.assertEqual(design_hashes.check_hashes(root), [])
-            file.write_text("changed mechanism")
-            errors = design_hashes.check_hashes(root)
-            self.assertEqual(len(errors), 1)
-            self.assertTrue(errors[0].startswith("stale current design digest: spec.md"), errors)
-            self.assertEqual((root / design_hashes.DIGESTS).read_text(), before)
 
 
 class LedgerShape(unittest.TestCase):

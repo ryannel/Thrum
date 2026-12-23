@@ -12,9 +12,8 @@ Current engine requirements and decisions are retained in the brief and decision
 traveller/host studies do not supply runnable sample assets or select a host.
 
 The maturity ledger preserves historical reviewed hashes and report metadata as claims about original
-source bytes, including old `tmp/handoffs` paths. The manifest locates the relocated reports. Current
-contract/module/spec/reconciliation hashes are explicitly refreshed for Thrum by `./dev refresh-design-hashes`.
-This operation grants no new review, implementation, quality or platform status. The repository setup
+source bytes, including old `tmp/handoffs` paths. The manifest locates the relocated reports. Thrum no longer
+hashes its own design documents. The repository setup
 record is separate from engine maturity. Current validation is performed by `./dev check-docs`; imported
 validation counts describe their historical runs.
 

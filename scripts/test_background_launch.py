@@ -2671,8 +2671,6 @@ class PointerGuardTests(unittest.TestCase):
                        "a pointer on an owner's screen is never moved", "Its `pointer_guard` part says whether a pointer guard is running",
                        "names a checkout whose leases start no pointer guard"):
             self.assertIn(phrase, capture)
-        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
-        self.assertIn("whose pointer guard keeps the owner's pointer off it", agents)
 
     def test_pointer_guard_uses_no_grant_and_reaches_nothing_of_the_host(self):
         source = (SCRIPTS_DIR / "pointer_guard.py").read_text()
@@ -3181,8 +3179,6 @@ class DisplaySleeperTests(unittest.TestCase):
                        "scripts/night_report.py", "Its `display_sleeper` part says whether a display sleeper is running",
                        "whose leases start no display sleeper", "settings.json"):
             self.assertIn(phrase, capture)
-        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
-        self.assertIn("display sleeper", agents)
 
 
 GATHER_SCALE = 10.0
@@ -3454,10 +3450,8 @@ class WakeGateTests(unittest.TestCase):
 
     def test_wake_gate_documented(self):
         capture = " ".join((SCRIPTS_DIR.parent / "docs/CAPTURE.md").read_text().split())
-        agents = " ".join((SCRIPTS_DIR.parent / "AGENTS.md").read_text().split())
-        for text in (capture, agents):
-            for phrase in ("wakes nothing itself", "gather time", "gather_s", "leases_waiting"):
-                self.assertIn(phrase, text)
+        for phrase in ("wakes nothing itself", "gather time", "gather_s", "leases_waiting"):
+            self.assertIn(phrase, capture)
 
 
 NIGHT_BASE = datetime.datetime(2026, 12, 20, 1, 0, 0, tzinfo=datetime.timezone(datetime.timedelta(hours=1)))

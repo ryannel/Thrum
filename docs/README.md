@@ -1,6 +1,6 @@
 # Documentation
 
-[The plans folder](plans/STATUS.md) holds the status page, [the vision and scope document](plans/VISION.md), [the module list](plans/ARCHITECTURE.md) and each module's design, plan, log and done-when file. [Design](design/README.md) indexes the
+[The vision](plans/VISION.md) holds the goal, [the roadmap](plans/ROADMAP.md) the priorities, and [where things live](plans/ARCHITECTURE.md) maps each job to its crates and design. [Design](design/README.md) indexes the
 whole engine, contracts and selected initial mechanisms. [Repository layout](REPOSITORY.md) and
 [asset lifecycle](ASSET-LIFECYCLE.md) apply to work here. [AI asset tools](asset-tools/README.md) is context for agents that make assets. [Message links](TRANSPORT.md) is the game maker's guide to
 `thrum-transport`.
