@@ -956,7 +956,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
     /// draws now.
     pub(super) fn stage_scene_again(
         &mut self,
-        mut contribution: Option<&mut dyn SceneContribution>,
+        contribution: Option<&mut dyn SceneContribution>,
     ) -> Result<SceneTransition, FrameError> {
         let capabilities = self.prepared.capabilities().clone();
         let selection = contribution_admission(
@@ -983,7 +983,7 @@ impl<W: super::FrameWorld, V: super::SceneSource<W::Page>> super::FrameHost<W, V
         self.presenter = presenter;
         let mut staged = staged?;
         if staged.contribution.is_none()
-            && let Some(contribution) = contribution.as_deref_mut()
+            && let Some(contribution) = contribution
         {
             // Direct Maps admission keeps the original attachment hook and error policy.
             if let Some(slots) = rebuild_3d_contribution(

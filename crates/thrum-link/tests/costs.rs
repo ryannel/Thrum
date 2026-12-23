@@ -63,7 +63,7 @@ fn report(scene: Scene, solid: Solid) -> Value {
         scene: Some(scene),
         ..Bound::default()
     });
-    assert_eq!(recorder.report(1, 7).unwrap()["state"], "pending");
+    assert_eq!(recorder.report(1, 7).expect("a report")["state"], "pending");
     recorder.complete(Completed {
         tick: 12,
         submission: 7,
@@ -92,7 +92,7 @@ fn report(scene: Scene, solid: Solid) -> Value {
             tick: 12,
         },
     );
-    recorder.report(1, 7).unwrap()
+    recorder.report(1, 7).expect("a report")
 }
 
 #[test]

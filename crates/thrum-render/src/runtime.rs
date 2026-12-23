@@ -2190,13 +2190,20 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             crate::synthetic::RenderScale::Native
         };
         #[cfg(not(target_arch = "wasm32"))]
-        let view = match self.left_out {
-            Some(left) => left.dress(frame_scene.view)?,
-            None => frame_scene.view,
-        };
+        let bare = self
+            .left_out
+            .filter(|left| left.is_bloom())
+            .map(|_| {
+                frame_scene
+                    .view
+                    .with_camera_effects(crate::capabilities::CameraEffects::default())
+            })
+            .transpose()?;
+        #[cfg(not(target_arch = "wasm32"))]
+        let view = bare.as_ref().unwrap_or(&frame_scene.view);
         #[cfg(target_arch = "wasm32")]
-        let view = frame_scene.view;
-        self.scene.view = self.view_with_history_reset(&view).with_render_scale(scale);
+        let view = &frame_scene.view;
+        self.scene.view = self.view_with_history_reset(view).with_render_scale(scale);
         self.prepared
             .synchronize_history(&self.queue, authority.epoch, authority.timeline);
         let view_update_start = Instant::now();

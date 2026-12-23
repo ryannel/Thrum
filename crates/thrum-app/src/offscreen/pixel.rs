@@ -5,7 +5,11 @@
 //! a time. The difference is what that part does there. The scene is measured whole again at the
 //! end, so the answer also says how much the pixel moves by itself.
 
-use std::{error::Error, fmt, time::Duration};
+use std::{
+    error::Error,
+    fmt,
+    time::{Duration, Instant},
+};
 
 use serde_json::{Value, json};
 use thrum_render::{
@@ -293,10 +297,21 @@ impl<G: Game> Offscreen<G> {
                 OffscreenError::Frame(FrameError::gpu("offscreen frame wait", error))
             })?;
         let mut samples = Vec::new();
-        while let Some(sample) = self.completed().map_err(OffscreenError::Frame)? {
-            samples.push(sample);
+        let started = Instant::now();
+        loop {
+            while let Some(sample) = self.completed().map_err(OffscreenError::Frame)? {
+                samples.push(sample);
+            }
+            if self.pending_frames() == 0 {
+                return Ok(samples);
+            }
+            if started.elapsed() > FRAME_WAIT {
+                return Err(OffscreenError::Frame(FrameError::InvalidState(
+                    "the frame's GPU slot did not retire",
+                )));
+            }
+            std::thread::sleep(Duration::from_millis(1));
         }
-        Ok(samples)
     }
 
     /// Say why the output's pixel `pixel` looks as it does, with the scene's clock held at `now`.
@@ -337,19 +352,17 @@ impl<G: Game> Offscreen<G> {
             return Ok(explained);
         }
         for part in PicturePart::ALL {
-            let without = match self.host.draws_part(part) {
+            // A refusal to leave the part out keeps the picture as it was.
+            let left_out = match self.host.draws_part(part) {
+                Ok(()) => (self.host.leave_out(Some(part))).map_err(|error| error.to_string()),
                 Err(reason) => Err(reason.to_owned()),
-                Ok(()) => {
-                    match self.host.leave_out(Some(part)) {
-                        // The refusal leaves the picture as it was.
-                        Err(error) => Err(error.to_string()),
-                        Ok(()) => {
-                            let read = self.settled_pixel(pixel, now, settle, || told(part.name()));
-                            self.host.leave_out(None).map_err(OffscreenError::Frame)?;
-                            Ok(read?)
-                        }
-                    }
-                }
+            };
+            let without = if let Err(reason) = left_out {
+                Err(reason)
+            } else {
+                let read = self.settled_pixel(pixel, now, settle, || told(part.name()));
+                self.host.leave_out(None).map_err(OffscreenError::Frame)?;
+                Ok(read?)
             };
             explained.parts.push(Part { part, without });
         }
@@ -439,7 +452,7 @@ impl<G: Game> Offscreen<G> {
     /// Draw one frame and take the picture the enabled capture reads back from it.
     fn captured(&mut self, now: Duration) -> Result<SubmittedImage, OffscreenError> {
         self.draw_at(now)?;
-        let started = std::time::Instant::now();
+        let started = Instant::now();
         loop {
             if let Some(image) = self
                 .host

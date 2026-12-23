@@ -2,10 +2,8 @@
 
 use super::{FrameError, FrameHost, FrameWorld, PicturePart, SceneSource};
 use crate::{
-    capabilities::{
-        AmbientOcclusionRequest, CameraEffects, GlobalIlluminationRequest, ReflectionsRequest,
-    },
-    synthetic::{SyntheticScene, SyntheticView},
+    capabilities::{AmbientOcclusionRequest, GlobalIlluminationRequest, ReflectionsRequest},
+    synthetic::SyntheticScene,
 };
 
 /// What a scene asked for before a part was left out.
@@ -59,13 +57,9 @@ pub(super) struct LeftOut {
 }
 
 impl LeftOut {
-    pub(super) fn dress(self, view: SyntheticView) -> Result<SyntheticView, FrameError> {
-        if self.part == PicturePart::Bloom {
-            view.with_camera_effects(CameraEffects::default())
-                .map_err(FrameError::Render)
-        } else {
-            Ok(view)
-        }
+    /// Whether the view carries the missing part, so no preparation left it out.
+    pub(super) fn is_bloom(self) -> bool {
+        self.part == PicturePart::Bloom
     }
 }
 

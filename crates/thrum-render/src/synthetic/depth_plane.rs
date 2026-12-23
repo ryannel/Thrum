@@ -201,7 +201,7 @@ mod tests {
             .project_point3(point - raster.position);
         let extent = [2_000, 1_000];
         let pixel = [
-            ((clip.x + 1.0) * 0.5 * f64::from(extent[0])) as u32,
+            (f64::midpoint(clip.x, 1.0) * f64::from(extent[0])) as u32,
             ((1.0 - clip.y) * 0.5 * f64::from(extent[1])) as u32,
         ];
         let mut plane = DepthPlane {

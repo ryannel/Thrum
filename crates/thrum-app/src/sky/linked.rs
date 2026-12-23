@@ -13,7 +13,7 @@ use crate::{
 
 impl LinkedScene for SkyGame {
     fn look(&self) -> Look {
-        self.look.clone()
+        self.look
     }
 
     fn content(&self) -> Option<ContentStatus> {

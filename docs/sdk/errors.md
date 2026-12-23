@@ -211,6 +211,7 @@ An `error_code` is a T code from this chapter, a compiler or lint code such as
 | `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
 | `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
 | `already-running` | Stop the current game before starting another. |
+| `not-in-a-scene` | An engine scene has no entities, rules, players or past, so it cannot answer this. The message says what to use. |
 | `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
 | `no-answer` | The game did not answer in time, exited or closed its link. |
 | `missing-tool` | Install the program, target or device that the message names. |

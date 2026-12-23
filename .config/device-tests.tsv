@@ -5,9 +5,11 @@
 # long:<package>:<binary>[::<module>]:<profile>. ignored: before one marks a case that build holds and skips.
 mirror-scene::it	view_knobs_gpu::quality_controls_change_only_the_reflection_on_both_recipes	workspace
 mirror-scene::pool_gpu	draw::the_pool_prepares_and_draws	workspace
-thrum-app	app::qualification::tests::metal_observer_preserves_and_discovers_native_loss_in_platform_reply	workspace
-thrum-app	app::render_actor::tests::numbered_requests::numbered_window_admission_processes_requests_with_real_held_metal_reports	workspace
-thrum-app	sky::tests::the_sky_and_ground_render_through_every_pass	workspace
+thrum-app	app::qualification::tests::metal_observer_preserves_and_discovers_native_loss_in_platform_reply	feature:thrum-app:dev-link, workspace
+thrum-app	app::render_actor::tests::numbered_requests::numbered_window_admission_processes_requests_with_real_held_metal_reports	feature:thrum-app:dev-link, workspace
+thrum-app	link::tests::a_scene_answers_its_tools	feature:thrum-app:dev-link
+thrum-app	link::tests::a_still_scene_has_no_tick_to_step	feature:thrum-app:dev-link
+thrum-app	sky::tests::the_sky_and_ground_render_through_every_pass	feature:thrum-app:dev-link, workspace
 thrum-app::it	game_contract::game_receives_portable_keys_frame_edits_and_offscreen_readback	workspace
 thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace

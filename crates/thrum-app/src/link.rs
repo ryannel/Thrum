@@ -18,6 +18,7 @@ use std::{
 };
 
 use serde_json::{Value, json};
+pub use thrum_link::ADDRESS_VARIABLE;
 use thrum_link::{Envelope, Link, costs};
 use thrum_render::{
     look::Look,
@@ -76,7 +77,7 @@ impl fmt::Display for LinkError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Address(error) => {
-                write!(formatter, "{}: {error}", thrum_link::ADDRESS_VARIABLE)
+                write!(formatter, "{ADDRESS_VARIABLE}: {error}")
             }
             Self::Connect(error) => write!(formatter, "connect to the tools: {error}"),
             Self::Scene(error) => error.fmt(formatter),
@@ -106,12 +107,6 @@ impl From<FrameError> for LinkError {
     fn from(error: FrameError) -> Self {
         Self::Scene(OffscreenError::Frame(error))
     }
-}
-
-/// The tools that launched this program, when some did.
-#[must_use]
-pub fn address() -> Option<String> {
-    std::env::var(thrum_link::ADDRESS_VARIABLE).ok()
 }
 
 /// Answer the tools at `address` from `output` until they close the link. `name` is what the scene
@@ -622,3 +617,6 @@ fn saved(path: &std::path::Path) -> Option<SystemTime> {
         .and_then(|file| file.modified())
         .ok()
 }
+
+#[cfg(test)]
+mod tests;

@@ -851,36 +851,7 @@ impl<'a> Session<'a> {
             );
         }
         if target == "attach" {
-            let (address, timeout) = attachment(self.game, input)?;
-            let socket: std::net::SocketAddr = address
-                .trim_end_matches('/')
-                .strip_prefix("http://")
-                .and_then(|host| host.parse().ok())
-                .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
-                .ok_or("tools_url must be a loopback http:// address")?;
-            self.generation += 1;
-            let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
-            self.running = Some(Connection::Attached { socket, client });
-            return match self.first_status(timeout) {
-                Ok(status) => {
-                    self.inspect_live = status["result"]["recording"]["inspect"] == true;
-                    self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
-                        Mode::Web
-                    } else {
-                        Mode::Offscreen
-                    };
-                    Ok(json!({
-                        "session": self.generation,
-                        "target": target,
-                        "tools": address,
-                        "status": status,
-                    }))
-                }
-                Err(error) => {
-                    self.close_running();
-                    Err(error)
-                }
-            };
+            return self.attach(input);
         }
         let mode = match target {
             "offscreen" => Mode::Offscreen,
@@ -1018,6 +989,40 @@ impl<'a> Session<'a> {
                     out["ticket"] = Value::from(ticket);
                 }
                 Ok(out)
+            }
+            Err(error) => {
+                self.close_running();
+                Err(error)
+            }
+        }
+    }
+
+    /// Watch the game a `thrum run` already holds.
+    fn attach(&mut self, input: &Value) -> Result<Value> {
+        let (address, timeout) = attachment(self.game, input)?;
+        let socket: std::net::SocketAddr = address
+            .trim_end_matches('/')
+            .strip_prefix("http://")
+            .and_then(|host| host.parse().ok())
+            .filter(|socket: &std::net::SocketAddr| socket.ip().is_loopback())
+            .ok_or("tools_url must be a loopback http:// address")?;
+        self.generation += 1;
+        let client = format!("mcp-attach-{}-{}", std::process::id(), self.generation);
+        self.running = Some(Connection::Attached { socket, client });
+        match self.first_status(timeout) {
+            Ok(status) => {
+                self.inspect_live = status["result"]["recording"]["inspect"] == true;
+                self.target = if status["result"]["adapter"]["backend"] == "BrowserWebGpu" {
+                    Mode::Web
+                } else {
+                    Mode::Offscreen
+                };
+                Ok(json!({
+                    "session": self.generation,
+                    "target": "attach",
+                    "tools": address,
+                    "status": status,
+                }))
             }
             Err(error) => {
                 self.close_running();

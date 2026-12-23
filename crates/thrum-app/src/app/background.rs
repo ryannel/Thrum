@@ -28,6 +28,9 @@ pub(super) struct LaunchOptions {
     pub(super) frames: Option<String>,
     pub(super) report: Option<String>,
     pub(super) params: Option<std::path::PathBuf>,
+    /// The development tools that launched this program to answer them off-screen.
+    #[cfg(feature = "dev-link")]
+    pub(super) tools: Option<std::ffi::OsString>,
     selector: Option<std::ffi::OsString>,
     journal: Option<std::path::PathBuf>,
 }
@@ -49,6 +52,8 @@ impl LaunchOptions {
                 Some("THRUM_DISPLAY") => options.selector = Some(value),
                 Some("THRUM_WINDOW_REPORT") => options.journal = Some(value.into()),
                 Some("THRUM_PARAMS") => options.params = Some(value.into()),
+                #[cfg(feature = "dev-link")]
+                Some(crate::link::ADDRESS_VARIABLE) => options.tools = Some(value),
                 Some(super::REPORT_VARIABLE) => options.report = value.into_string().ok(),
                 Some(key) if key == frames_variable => options.frames = value.into_string().ok(),
                 _ => {}

@@ -901,15 +901,9 @@ impl TestGame {
                 entity,
                 components,
                 field,
-            } => {
-                let (entity, handle) = self.dev_entity(&entity)?;
-                let world = self.runtime.read();
-                let mut read = self.dev_entity_read(&world, handle, entity, &components, &field)?;
-                if field.is_empty() {
-                    read["has"] = self.dev_components(&world, handle);
-                }
-                Ok(Reply::Now(read))
-            }
+            } => self
+                .dev_named_entity(&entity, &components, &field)
+                .map(Reply::Now),
             Request::Resource { name, field } => self
                 .authority
                 .state
@@ -1021,6 +1015,22 @@ impl TestGame {
                 .dev_set_network(delay_ms, jitter_ms, loss_ppm, seat)
                 .map(Reply::Now),
         }
+    }
+
+    /// One entity's values, and what else it has when no field was named.
+    fn dev_named_entity(
+        &self,
+        entity: &str,
+        components: &[String],
+        field: &[String],
+    ) -> Result<Value> {
+        let (entity, handle) = self.dev_entity(entity)?;
+        let world = self.runtime.read();
+        let mut read = self.dev_entity_read(&world, handle, entity, components, field)?;
+        if field.is_empty() {
+            read["has"] = self.dev_components(&world, handle);
+        }
+        Ok(read)
     }
 
     fn dev_pause(&mut self) -> Result {

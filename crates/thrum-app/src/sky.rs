@@ -2358,20 +2358,46 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
             game
         })
     };
+    let launch = Launch::from_vars(std::env::vars_os());
     #[cfg(feature = "dev-link")]
-    if let Some(address) = crate::link::address() {
-        linked::run(&config, named, &address);
+    if let Some(address) = &launch.tools {
+        linked::run(&config, named, address);
         return;
     }
-    match std::env::var_os(CAPTURE_VARIABLE) {
-        Some(path) => {
-            let path = std::path::Path::new(&path);
-            match std::env::var_os(live_capture::LIVE_VARIABLE) {
-                Some(seconds) => live_capture::run(&config, named, path, &seconds),
-                None => capture::run(&config, named, path),
+    match (launch.capture, launch.live) {
+        (Some(path), Some(seconds)) => live_capture::run(&config, named, &path, &seconds),
+        (Some(path), None) => capture::run(&config, named, &path),
+        (None, _) => crate::run_until_closed(config, named),
+    }
+}
+
+/// How the environment asks a scene to run in place of its window.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct Launch {
+    /// The PNG to write.
+    capture: Option<PathBuf>,
+    /// Seconds to run for first.
+    live: Option<std::ffi::OsString>,
+    /// The development tools to answer.
+    #[cfg(feature = "dev-link")]
+    tools: Option<String>,
+}
+
+#[cfg(target_os = "macos")]
+impl Launch {
+    fn from_vars(vars: impl Iterator<Item = (std::ffi::OsString, std::ffi::OsString)>) -> Self {
+        let mut launch = Self::default();
+        for (key, value) in vars {
+            match key.to_str() {
+                Some(CAPTURE_VARIABLE) => launch.capture = Some(value.into()),
+                Some(live_capture::LIVE_VARIABLE) => launch.live = Some(value),
+                #[cfg(feature = "dev-link")]
+                Some(crate::link::ADDRESS_VARIABLE) => launch.tools = value.into_string().ok(),
+                _ => {}
             }
         }
-        None => crate::run_until_closed(config, named),
+        launch
     }
 }
 
