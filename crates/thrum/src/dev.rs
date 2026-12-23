@@ -19,13 +19,30 @@ pub fn fields_value<const N: usize>(fields: [(&str, FieldValue); N]) -> FieldVal
 }
 
 /// Refuse a missing or uneditable path in a dev link field request.
-#[doc(hidden)]
-pub fn field_missing(field: &[String]) -> Error {
+pub(crate) fn field_missing(field: &[String]) -> Error {
     Error::invalid(field.join("."), "no writable field at that path")
+}
+
+/// Refuse a path into a value that has the `known` fields and not the one asked for.
+#[doc(hidden)]
+pub fn field_unknown(field: &[String], known: &[&str]) -> Error {
+    match field.first() {
+        Some(name) => crate::error::unknown_name("field", name, known.iter().copied()),
+        None => Error::invalid(
+            "dev field",
+            format!("expected an object with some of {}", known.join(", ")),
+        ),
+    }
 }
 
 pub(crate) fn select_field(mut fields: Value, field: &[String]) -> Result<Value> {
     for key in field {
+        if let Value::Object(object) = &fields
+            && !object.contains_key(key)
+        {
+            let known = object.keys().map(String::as_str);
+            return Err(crate::error::unknown_name("field", key, known));
+        }
         let child = match &mut fields {
             Value::Object(object) => object.remove(key),
             Value::Array(values) => key

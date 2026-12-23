@@ -474,7 +474,7 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
         quote!(#pattern => match key.as_str() {
             #variant
             #(stringify!(#keys) => ::thrum::Data::dev_field(#values, rest),)*
-            _ => Err(::thrum::__derive::field_missing(field)),
+            _ => Err(::thrum::__derive::field_unknown(field, &[#(stringify!(#keys)),*])),
         })
     });
     let edit_fields = variants.iter().map(|(path, fields)| {
@@ -483,7 +483,7 @@ fn expand_dev_fields(variants: &[(Tokens, &Fields)], has_variants: bool) -> Toke
         let pattern = construct(path.clone(), fields, &keys, values.iter().map(|value| quote!(#value)));
         quote!(#pattern => match field.split_first() {
             #(Some((key, rest)) if key == stringify!(#keys) => ::thrum::Data::dev_edit(#values, rest, value),)*
-            _ => Err(::thrum::__derive::field_missing(field)),
+            _ => Err(::thrum::__derive::field_unknown(field, &[#(stringify!(#keys)),*])),
         })
     });
     let decode = variants.iter().map(|(path, fields)| {

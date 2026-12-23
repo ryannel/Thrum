@@ -780,8 +780,12 @@ impl TestGame {
                 field,
             } => {
                 let (entity, handle) = self.dev_entity(&entity)?;
-                self.dev_entity_read(&self.runtime.read(), handle, entity, &components, &field)
-                    .map(Reply::Now)
+                let world = self.runtime.read();
+                let mut read = self.dev_entity_read(&world, handle, entity, &components, &field)?;
+                if field.is_empty() {
+                    read["has"] = self.dev_components(&world, handle);
+                }
+                Ok(Reply::Now(read))
             }
             Request::Resource { name, field } => self
                 .authority
@@ -1485,9 +1489,30 @@ impl TestGame {
             })
             .filter(|&(_, handle)| has.is_none_or(|key| world.has_component(handle, key)))
             .take(limit)
-            .map(|(id, handle)| self.dev_row(&world, handle, id, &columns))
+            .map(|(id, handle)| {
+                let mut row = self.dev_row(&world, handle, id, &columns);
+                row["has"] = self.dev_components(&world, handle);
+                row
+            })
             .collect();
         Ok(Value::Array(rows))
+    }
+
+    /// The components an entity has, each by the shortest name a request accepts.
+    fn dev_components(&self, world: &WorldRead<'_>, handle: Handle) -> Value {
+        let columns = &self.authority.program.columns;
+        columns
+            .iter()
+            .filter(|column| world.has_component(handle, column.key))
+            .map(|column| {
+                let last = column.name.rsplit("::").next().unwrap_or(column.name);
+                let shared = columns
+                    .iter()
+                    .filter(|other| dev::names_match(other.name, last))
+                    .count();
+                if shared == 1 { last } else { column.name }
+            })
+            .collect()
     }
 
     fn dev_entity_read(
@@ -1539,13 +1564,7 @@ impl TestGame {
                 })
             })
             .collect();
-        let has: Vec<_> = program
-            .columns
-            .iter()
-            .filter(|column| world.has_component(handle, column.key))
-            .map(|column| column.name)
-            .collect();
-        json!({"entity": format!("{:032x}", id.0), "has": has, "components": fields})
+        json!({"entity": format!("{:032x}", id.0), "components": fields})
     }
 
     fn dev_prefab_counts(

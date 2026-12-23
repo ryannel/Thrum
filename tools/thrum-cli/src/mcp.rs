@@ -263,13 +263,14 @@ impl<'a> Session<'a> {
                 .map(|entry| entry.name)
                 .collect();
             let near = nearest(name, known.iter().copied(), 3);
-            let near = if near.is_empty() { known } else { near };
+            let (told, near) = if near.is_empty() {
+                ("The tools are", known)
+            } else {
+                ("The nearest are", near)
+            };
             return Err(Refusal::new(
                 "unknown-tool",
-                format!(
-                    "there is no tool `{name}`. The nearest are {}",
-                    near.join(", ")
-                ),
+                format!("there is no tool `{name}`. {told} {}", near.join(", ")),
             )
             .with("nearest", near)
             .into());

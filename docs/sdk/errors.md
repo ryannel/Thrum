@@ -17,9 +17,14 @@ fn report(result: thrum::Result) {
 }
 ```
 
-`thrum check --message-format json` prints the same refusals as JSON, one
-object per finding, with a `code`, a source `file`, `line` and `column`, and a
-`suggested_fix` when there is one.
+Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy.
+
+`thrum check --message-format json` prints one JSON document. When the rules are
+refused, `findings` has a row for each fault, with a `code`, a `message`, a
+`suggestion` when there is one, and a `span` naming the file and line. When a
+file under `assets/` is refused, the document has its `file`, `line`, `column`
+and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
+has the same first fields.
 
 ## When `thrum check` refuses the rules
 
@@ -146,10 +151,57 @@ command that built the game.
 
 ## When the tool refuses a command
 
-A command line the tool cannot read prints `thrum: ` and the reason, such as
-`thrum: unexpected argument --planted`. `thrum help` lists every command and
-flag. `thrum docs <chapter>` refuses an unknown chapter with the list of
-chapters. Export refuses a game whose manifest turns on the SDK's `dev`
+A refusal prints `thrum: ` and the reason, such as
+`thrum: unexpected argument --planted`, to standard error. `thrum help` lists
+every command, and `thrum check --help` or `thrum help check` describes one with
+its flags.
+
+Every command that finishes also takes `--message-format json`: `new`, `check`,
+`shot`, `export`, `trace`, `takes`, `tools`, `docs`, `describe`, `help` and
+`inspect`. It then prints one JSON document to standard output. When the command
+is refused, whatever the reason, that document has `success` of false, `error`
+with the reason and `error_code`. The tools of `thrum mcp` refuse in
+[the same shape](agent.md#when-a-call-is-refused).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The command did what it was asked. |
+| 1 | The game, one of its files or its build was refused. |
+| 2 | The command line was not understood, so nothing ran. |
+| 3 | This folder holds no game that this tool can use, or no game is running here. |
+| 4 | A program, SDK target or device that the command needs is not installed. |
+
+An `error_code` is a T code from this chapter, a compiler or lint code such as
+`E0425`, or one of the tool's own:
+
+| Code | Meaning |
+|---|---|
+| `refused` | The message says what was refused. It fits no other code. |
+| `invalid-command` | The command line names an unknown command, flag or value. |
+| `invalid-arguments` | An MCP tool's arguments do not fit its schema. `field` names the argument. |
+| `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
+| `invalid-request` | The game could not read a dev link request. |
+| `unknown-request` | The tools server passes on no request by that name. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
+| `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
+| `already-running` | Stop the current game before starting another. |
+| `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
+| `no-answer` | The game did not answer in time, exited or closed its link. |
+| `missing-tool` | Install the program, target or device that the message names. |
+| `reload-unavailable` | Only a solo game that this server started can reload. |
+| `reload-refused` | The saved edit was refused, and the game keeps what it had. |
+| `experiment-refused` | The experiment stopped, and the game went back to where it began. |
+| `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
+| `no-subscription` | No subscription of yours has that ID. |
+| `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
+| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
+| `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
+| `invalid-source` | The file is damaged or incomplete. `reason` says how. |
+| `io-error` | A file could not be read or written. |
+| `internal-error` | The tool could not write its own reply. |
+
+Export refuses a game whose manifest turns on the SDK's `dev`
 feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
 patches ([manifest](manifest.md)).
 

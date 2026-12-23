@@ -330,6 +330,15 @@ watch one game at once. The server binds to loopback, checks the `Host` header, 
 origin. It writes its address to `target/.thrum-tools` for others to find. The broker allows 8 clients and 32 requests
 in flight, and drops a silent page after 3 seconds.
 
+### What the tool says about itself
+
+Everything an agent asks the tool about itself comes from one table of commands (`command_table.rs`): `thrum <command>
+--help`, `thrum describe`, the names `thrum docs` looks up, MCP's `tools/list`, and the check that a call fits its schema
+before it runs. So an entry gives each flag and argument a description, its choices and its shape, and the tool's tests
+refuse one that does not. A name taken twice is refused when the tool starts. `thrum describe` adds the capabilities of
+[the maturity ledger](../../design/MATURITY.md), whose `reach` says how a game gets to each one. A refusal has one shape
+and a code from one list (`refusal.rs`), whether a command or an MCP tool gives it.
+
 ### The agent link
 
 `thrum mcp` starts a game with no window, in a Mac window or in Chrome, or attaches to one already running (`mcp.rs`).

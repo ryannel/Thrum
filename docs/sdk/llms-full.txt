@@ -1,6 +1,6 @@
 # Thrum
 
-> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood at the commit the tool was built from.
+> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`. `thrum docs <name>` answers shortly about a chapter (its file name without `.md`), an SDK item, an error code, a command or a tool, `thrum docs <chapter> --full` prints a whole chapter, `thrum docs --search <words>` searches, and `thrum docs --full` prints every chapter and then the SDK reference, all as they stood at the commit the tool was built from. `thrum describe` lists what this Thrum can do and what it cannot.
 
 # Install Thrum
 
@@ -31,17 +31,26 @@ what you read matches the SDK your game pins. It needs no network.
 ```sh
 thrum docs
 thrum docs rules
+thrum docs Query
+thrum docs T0305
+thrum docs --search save slots
 thrum docs --full
 ```
 
 `thrum docs` prints the contents in the llms.txt form: a summary, then one line
-for each chapter. `thrum docs <chapter>` prints one chapter by its file name
-without `.md`, and refuses a name it does not know with the list of chapters.
-`thrum docs --full` prints every chapter in order and then the reference: each
+for each chapter. `thrum docs <name>` prints a short answer about a chapter, an
+item of the SDK, an error code, a command or a tool. A long chapter answers with
+its opening and the names of its sections: `thrum docs rules#draw-random-numbers`
+prints one, and `thrum docs rules --full` the whole chapter. A name it does not
+know is refused with the nearest ones, and `--search` ranks everything the book
+names against a few words. `thrum docs --full` prints every chapter in order and then the reference: each
 public item of the SDK with its signature, documentation and example. An agent
 can read the contents first and fetch only the chapters a task needs.
 
-`thrum help`, or `thrum --help`, prints every command and its flags.
+`thrum help`, or `thrum --help`, prints every command, and `thrum check --help`
+describes one with its flags. `thrum describe` lists what this Thrum offers:
+its capabilities and whether a game can use each, and every command, tool,
+error code and setting.
 
 [Make a game from a template](new.md)
 
@@ -5625,16 +5634,65 @@ The tools connect to a development game that this server starts, or attach to
 a running game's loopback tools server with `target: "attach"`.
 They are not part of an exported game.
 
+## Find your way around
+
+Three tools answer without a game running, and so do the commands of the same
+name. Nothing here needs the engine's source.
+
+- `describe` with `{}` returns one index of what this Thrum offers. Give it a
+  `section` of `capabilities`, `commands`, `tools`, `errors` or `settings`, and
+  then a `name` from it, to read more. Each capability says how a game reaches
+  it: in the SDK, only through an engine crate, or not at all, so you can tell
+  what does not exist before you look for it. The document has a
+  `schema_version`. `thrum describe` prints the same.
+- `docs` looks up one thing by name: a chapter, an SDK item, an error code, a
+  command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
+  `{"name":"rules#draw-random-numbers"}`. An answer stays
+  under 4 KB. A long chapter answers with its opening and its sections, and
+  `"full":true` returns all of it.
+- `docs` also searches. Call `docs` with `{"search":"save slots"}` to rank the
+  book's headings, items, codes, commands and tools.
+
+With a game running, start with `catalog`. It returns the game's own names:
+
+| Section | What it holds |
+|---|---|
+| `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
+| `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
+| `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
+
+Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
+A field's shape is a type name such as `Num`, an object of named fields, or a
+list. An enum's shape has `$variant`, which is how an `edit` names its value.
+Every other tool takes these names, in full or by their last part when that is
+unique. A name the game does not have is answered with the nearest ones it does.
+
+## When a call is refused
+
+Every call is checked before it runs, so a mistake is answered at once. A
+refusal sets `isError`, and its `structuredContent` always has `success` of
+false, `error` for you to read and `error_code` to branch on. The rest depends
+on the code: `invalid-arguments` names the `field`, as in `group.by`, with
+`allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
+rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
+code up with `docs`. The [error chapter](errors.md) lists them all.
+
+## The tools
+
 | Tool | What to ask it for |
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
-| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
+| `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
+| `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
+| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
-| `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
@@ -6006,7 +6064,18 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read. In `screen.changes` a sprite, shape, tile or temporary effect has
+fields the rule could read.
+
+A rule that ran has a row in `queries` for each query it takes: what the query
+`needs`, and how many live entities it `matched` of how many there are. When it
+matched none, `excluded_by` lists the needs that kept entities out. `excluded`
+counts the entities that fail that need, and `alone` those that fail nothing
+else, so a need with entities `alone` is the one to look at. `events` says how
+many events were waiting for the rule. A rule that ran and changed nothing also
+has `why`, which says this in a sentence, such as "matched none of 3 entities:
+1 entity has everything it needs but `With<Frozen>`".
+
+In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
@@ -6101,7 +6170,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -6112,10 +6181,10 @@ list of nested field names.
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
-| `catalog` | — | `prefabs`, `components`, `resources` |
+| `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
 | `census` | — | `prefabs` (counts), `unassigned` |
-| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity` and `components` |
-| `entity` | `entity`, `components?`, `field?` | Entity row, or a requested field |
+| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
+| `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
@@ -6146,8 +6215,8 @@ has no duration. A paused edit does not consume any of those ticks.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
-`error_code`. Invalid envelopes can instead return an unaddressed
-`error`. Subscription messages reuse the watch ID and add `event`:
+`error_code`. A request the game cannot read is refused under its own `id` with
+the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`. Subscription messages reuse the watch ID and add `event`:
 
 | Event (v1) | Fields beyond the reply envelope |
 |---|---|
@@ -7668,7 +7737,11 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules`, `thrum docs --full` | [Install Thrum](install.md) |
+| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules --full`, `thrum docs --full` | [Install Thrum](install.md) |
+| Look up a type, an error code or a command | `thrum docs Query`, `thrum docs T0305`, `thrum docs trace` | [Install Thrum](install.md) |
+| Find where the book explains something | `thrum docs --search save slots` | [Install Thrum](install.md) |
+| See whether Thrum can do something at all | `thrum describe capabilities` | [Look into a running game with an agent](agent.md) |
+| Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
@@ -7716,6 +7789,8 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
+| Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
 
 ## Play together and ship
@@ -7750,9 +7825,14 @@ fn report(result: thrum::Result) {
 }
 ```
 
-`thrum check --message-format json` prints the same refusals as JSON, one
-object per finding, with a `code`, a source `file`, `line` and `column`, and a
-`suggested_fix` when there is one.
+Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy.
+
+`thrum check --message-format json` prints one JSON document. When the rules are
+refused, `findings` has a row for each fault, with a `code`, a `message`, a
+`suggestion` when there is one, and a `span` naming the file and line. When a
+file under `assets/` is refused, the document has its `file`, `line`, `column`
+and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
+has the same first fields.
 
 ## When `thrum check` refuses the rules
 
@@ -7879,10 +7959,57 @@ command that built the game.
 
 ## When the tool refuses a command
 
-A command line the tool cannot read prints `thrum: ` and the reason, such as
-`thrum: unexpected argument --planted`. `thrum help` lists every command and
-flag. `thrum docs <chapter>` refuses an unknown chapter with the list of
-chapters. Export refuses a game whose manifest turns on the SDK's `dev`
+A refusal prints `thrum: ` and the reason, such as
+`thrum: unexpected argument --planted`, to standard error. `thrum help` lists
+every command, and `thrum check --help` or `thrum help check` describes one with
+its flags.
+
+Every command that finishes also takes `--message-format json`: `new`, `check`,
+`shot`, `export`, `trace`, `takes`, `tools`, `docs`, `describe`, `help` and
+`inspect`. It then prints one JSON document to standard output. When the command
+is refused, whatever the reason, that document has `success` of false, `error`
+with the reason and `error_code`. The tools of `thrum mcp` refuse in
+[the same shape](agent.md#when-a-call-is-refused).
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The command did what it was asked. |
+| 1 | The game, one of its files or its build was refused. |
+| 2 | The command line was not understood, so nothing ran. |
+| 3 | This folder holds no game that this tool can use, or no game is running here. |
+| 4 | A program, SDK target or device that the command needs is not installed. |
+
+An `error_code` is a T code from this chapter, a compiler or lint code such as
+`E0425`, or one of the tool's own:
+
+| Code | Meaning |
+|---|---|
+| `refused` | The message says what was refused. It fits no other code. |
+| `invalid-command` | The command line names an unknown command, flag or value. |
+| `invalid-arguments` | An MCP tool's arguments do not fit its schema. `field` names the argument. |
+| `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
+| `invalid-request` | The game could not read a dev link request. |
+| `unknown-request` | The tools server passes on no request by that name. |
+| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
+| `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
+| `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
+| `already-running` | Stop the current game before starting another. |
+| `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
+| `no-answer` | The game did not answer in time, exited or closed its link. |
+| `missing-tool` | Install the program, target or device that the message names. |
+| `reload-unavailable` | Only a solo game that this server started can reload. |
+| `reload-refused` | The saved edit was refused, and the game keeps what it had. |
+| `experiment-refused` | The experiment stopped, and the game went back to where it began. |
+| `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
+| `no-subscription` | No subscription of yours has that ID. |
+| `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
+| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
+| `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
+| `invalid-source` | The file is damaged or incomplete. `reason` says how. |
+| `io-error` | A file could not be read or written. |
+| `internal-error` | The tool could not write its own reply. |
+
+Export refuses a game whose manifest turns on the SDK's `dev`
 feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
 patches ([manifest](manifest.md)).
 
@@ -7943,6 +8070,14 @@ const ACTION_BYTES: usize
 ```rust
 fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
 ```
+
+### `Actions::dev_kinds`
+
+```rust
+fn dev_kinds() -> &'static [(&'static str, &'static str)]
+```
+
+Each bound field and what it is: `button`, `axis`, `stick` or `heading`.
 
 ### `Actions::dev_control`
 
@@ -10332,6 +10467,14 @@ fn dev_edit(&mut self, field: &[String], value: &FieldValue) -> Result
 ```rust
 fn dev_decode(_: &FieldValue) -> Result<Self>
 ```
+
+### `Data::dev_shape`
+
+```rust
+fn dev_shape() -> FieldValue
+```
+
+The shape of what `dev_read` returns: a type name, or an object of field shapes.
 
 ### `Data::update_players`
 

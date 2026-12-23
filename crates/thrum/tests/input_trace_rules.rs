@@ -150,6 +150,7 @@ mod rules {
         assert!(at.iter().next().is_none() && heard.read().next().is_none());
     }
     #[cfg(all(feature = "dev", feature = "ui"))]
+    #[expect(clippy::needless_pass_by_value, reason = "rule parameter")]
     pub(super) fn look(at: Query<'_, &Transform2d, Without<Frozen>>) {
         assert_eq!(at.iter().count(), 2);
     }

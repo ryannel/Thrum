@@ -565,7 +565,7 @@ mod tests {
             for name in names(&table, section) {
                 let one = document(&table, Some(section), Some(&name)).unwrap();
                 assert!(one[*section][0].is_object(), "{section} {name}");
-                assert!(!text(&table, Some(section), Some(&name)).is_empty());
+                assert_ne!(text(&table, Some(section), Some(&name)), "");
             }
         }
         assert_eq!(

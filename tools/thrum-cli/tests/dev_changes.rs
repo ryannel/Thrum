@@ -230,6 +230,11 @@ fn composite_values_are_validated_admitted_and_replayed() {
         assert!(refused["error"].is_string());
         assert_eq!(state(&mut game), before);
     }
+    let misspelt = game.exchange(json!({
+        "request": "set_resource", "name": "Pack", "field": ["slotz"], "value": [1],
+    }));
+    let told = misspelt["error"].as_str().unwrap();
+    assert!(told.contains("The nearest of 12 are slots"), "{told}");
     let registered = game.request(json!({
         "request": "resource", "name": "Pack", "field": ["other"],
     }))["result"]

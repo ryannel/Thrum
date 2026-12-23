@@ -13,16 +13,65 @@ The tools connect to a development game that this server starts, or attach to
 a running game's loopback tools server with `target: "attach"`.
 They are not part of an exported game.
 
+## Find your way around
+
+Three tools answer without a game running, and so do the commands of the same
+name. Nothing here needs the engine's source.
+
+- `describe` with `{}` returns one index of what this Thrum offers. Give it a
+  `section` of `capabilities`, `commands`, `tools`, `errors` or `settings`, and
+  then a `name` from it, to read more. Each capability says how a game reaches
+  it: in the SDK, only through an engine crate, or not at all, so you can tell
+  what does not exist before you look for it. The document has a
+  `schema_version`. `thrum describe` prints the same.
+- `docs` looks up one thing by name: a chapter, an SDK item, an error code, a
+  command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
+  `{"name":"rules#draw-random-numbers"}`. An answer stays
+  under 4 KB. A long chapter answers with its opening and its sections, and
+  `"full":true` returns all of it.
+- `docs` also searches. Call `docs` with `{"search":"save slots"}` to rank the
+  book's headings, items, codes, commands and tools.
+
+With a game running, start with `catalog`. It returns the game's own names:
+
+| Section | What it holds |
+|---|---|
+| `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
+| `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
+| `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
+| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
+| `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
+
+Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
+A field's shape is a type name such as `Num`, an object of named fields, or a
+list. An enum's shape has `$variant`, which is how an `edit` names its value.
+Every other tool takes these names, in full or by their last part when that is
+unique. A name the game does not have is answered with the nearest ones it does.
+
+## When a call is refused
+
+Every call is checked before it runs, so a mistake is answered at once. A
+refusal sets `isError`, and its `structuredContent` always has `success` of
+false, `error` for you to read and `error_code` to branch on. The rest depends
+on the code: `invalid-arguments` names the `field`, as in `group.by`, with
+`allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
+rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
+code up with `docs`. The [error chapter](errors.md) lists them all.
+
+## The tools
+
 | Tool | What to ask it for |
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
-| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
+| `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
+| `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
+| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
-| `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
@@ -394,7 +443,18 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read. In `screen.changes` a sprite, shape, tile or temporary effect has
+fields the rule could read.
+
+A rule that ran has a row in `queries` for each query it takes: what the query
+`needs`, and how many live entities it `matched` of how many there are. When it
+matched none, `excluded_by` lists the needs that kept entities out. `excluded`
+counts the entities that fail that need, and `alone` those that fail nothing
+else, so a need with entities `alone` is the one to look at. `events` says how
+many events were waiting for the rule. A rule that ran and changed nothing also
+has `why`, which says this in a sentence, such as "matched none of 3 entities:
+1 entity has everything it needs but `With<Frozen>`".
+
+In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
@@ -489,7 +549,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -500,10 +560,10 @@ list of nested field names.
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
-| `catalog` | — | `prefabs`, `components`, `resources` |
+| `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
 | `census` | — | `prefabs` (counts), `unassigned` |
-| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity` and `components` |
-| `entity` | `entity`, `components?`, `field?` | Entity row, or a requested field |
+| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
+| `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
@@ -534,8 +594,8 @@ has no duration. A paused edit does not consume any of those ticks.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
-`error_code`. Invalid envelopes can instead return an unaddressed
-`error`. Subscription messages reuse the watch ID and add `event`:
+`error_code`. A request the game cannot read is refused under its own `id` with
+the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`. Subscription messages reuse the watch ID and add `event`:
 
 | Event (v1) | Fields beyond the reply envelope |
 |---|---|

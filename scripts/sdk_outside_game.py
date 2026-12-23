@@ -858,7 +858,7 @@ def prove_review_commands(folder, log):
         for spelling in [["--message-format=json"], ["--message-format", "json"]]:
             output = run(log, command + spelling, game, command_env)
             record = json.loads(next(line for line in output.splitlines() if line.startswith('{')))
-            assert record["success"] and record["reason"] == "rules-check" and len(record["digest"]) == 64
+            assert record["success"] and len(record["digest"]) == 64
         original = root.read_text()
         added = '\nmacro_rules! conflicting { () => { fn rules() {} } }\nconflicting!();\n'
         line = len(original.splitlines()) + 2

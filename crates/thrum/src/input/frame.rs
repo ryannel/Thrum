@@ -749,7 +749,7 @@ impl<A: Actions> MapValues for Values<A> {
             };
             return Err(Error::invalid(
                 field,
-                format!("this action is a {kind}. Use an edit of kind {use_instead}"),
+                format!("this action's kind is {kind}. Use an edit of kind {use_instead}"),
             ));
         }
         let device = sampled.map(DeviceInput::tick::<A>);
