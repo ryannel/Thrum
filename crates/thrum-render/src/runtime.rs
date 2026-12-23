@@ -612,7 +612,7 @@ pub struct FrameSample {
     /// The camera culling mode the prepared renderer ran this frame with.
     pub culling_mode: CullMode,
     /// Preparation-time request and capability reason for this frame's generation.
-    pub culling_selection: crate::synthetic::CullingSelection,
+    pub culling_selection: CullingSelection,
     /// Requested and resolved direct-light shadow methods.
     pub shadow_selection: crate::synthetic::ShadowSelection,
     /// Requested and resolved ambient occlusion.
