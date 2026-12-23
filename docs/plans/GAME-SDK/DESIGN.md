@@ -184,10 +184,13 @@ second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` 
 inside the engine's workspace keeps the workspace's target folder.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
-capacity, prefabs, components, resources, then scenes and phases. If they match, the whole image is read, and entity
+capacity, prefabs, components, resources, then scenes, phases and whether a scene holds 3D space. If they match, the whole image is read, and entity
 ids, content ids, families and the solid cells of loaded maps are checked before anything is installed. If anything
 fails, the same scene is entered again from its recorded value and the first difference is named. A slider whose range
 shrank is clamped and reported. In a match a reload is refused (`T0312`), because every machine must run the same rules.
+
+**What the player keeps goes on too.** The next program starts on the running game's save slots, with the writes still on
+their way, and takes over its controls and local settings with the files they are kept in (`hosted/content.rs`).
 
 **A refused save leaves the running game alone.** The candidate is checked before the running world is touched. Files
 that changed during the build refuse the candidate too (`rules/warm.rs`), because the proof would be of other sources.
@@ -300,31 +303,33 @@ mix](../AUDIO/DESIGN.md) only what changed. A rule asks for a sound by sending a
 
 ## 3D scenes
 
-A first 3D scene is committed on the branches adding 3D, in `48ec71ba6`, and is not yet part of this branch. The paths
-below are from that commit.
-
 - **A 3D scene is the same game.** Rules, input, saves, replay and the interface do not know the difference. One scene
-  that names a `Camera3d` (`frame/model.rs`) makes the whole game 3D: `is_3d` in `hosted.rs` picks the engine's 3D frame
-  host instead of the sprite one when the game is prepared, and never again.
+  that names a `Camera3d` (`frame/camera3d.rs`) makes the whole game 3D: `is_3d` in `hosted/picture.rs` picks the
+  engine's 3D frame host instead of the sprite one when the game is prepared, and never again. A reload that would
+  change it is refused (`T0216`).
 - **The seam is the publication page.** Rules write `Transform3d`, and a rule may change a `Model`: a cuboid, sphere,
-  capsule or cylinder with a plain material. Both columns are published at commit, the transform with its previous
+  capsule, cylinder or cone with a plain material. Both columns are published at commit, the transform with its previous
   value. `game/play/hosted/solids.rs` is the only code that turns them into renderer rows, and the renderer never reads
   the world.
-- **A row has a stable slot.** Row 0 is the ground. Each entity's row comes from its shape and its world slot, with the
-  slot's generation, so a reused slot does not inherit motion. The renderer takes a row's last position from its own
-  previous extraction, not from the published pair, which only the camera reads.
-- **A row is a position and a basis.** `RenderSink::push_placed` in `thrum-render/src/extract.rs` takes the position in
-  64-bit floats and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
-- **The camera belongs to the screen.** `Solids::frame` runs the frame functions, samples the player's character between
-  the two ticks, settles the `Camera3d` and hands back a view with the sky's Sun. No rule reads it.
+- **A row has a stable slot.** Row 0 is the ground. Each world slot owns one row in the pool of each mesh and one row of
+  the material table, so an entity can change shape or colour at any tick with nothing prepared again. The renderer
+  takes a row's last position and turn from its own previous extraction and blends from there. A teleport gives the row
+  a new life, so nothing blends or smears across it.
+- **A row stands where the rules have it.** `world_place` in `game/models.rs` composes an attached entity's transform
+  through its parents, as `Family::world3d` does. What one screen shows differently, because it predicts a character or
+  a frame function dressed a model, is placed over the rows in each picture, and what is attached to that goes with it
+  (`stood`).
+- **A row is a position and a basis.** `RenderRow` in `thrum-render/src/extract.rs` takes the position in 64-bit floats
+  and the turned, sized axes apart. Portable numbers become floats here and nowhere earlier.
+- **The camera belongs to the screen.** `Solids::frame` gives the view and the sky's Sun that the last picture's frame
+  functions left. No rule reads either.
+- **Collision is the engine's.** `space3d.rs` and `level3d.rs` put [SIM-3D](../SIM-3D/DESIGN.md)'s portable queries and
+  its walking move behind `Space3d`, `Level3d` and `Move3d`. A level is a recipe in `State`, and its collision is built
+  from the recipe.
 
-Limits of that first cut: positions are blended between ticks but turns step once a tick; `cuts` is not read for a row,
-so a teleport is drawn as a fast slide; in a match a player's own character is drawn where the host confirmed it,
-because `solids.rs` does not read the predicted pose; materials are gathered when the scene is prepared, so a new one
-shows the ground's; a reload that must prepare its scene again asks for a sprite scene; every entity is visited for
-every page; and cooked meshes are not drawn. No SDK name reaches 3D collision yet, so the ground is only drawn.
-[SIM-3D](../SIM-3D/DESIGN.md) owns that collision and the walking move, whose stair handling is improved on `space3d` in
-`734547936`. [GAME-SDK-3D](../GAME-SDK-3D/DESIGN.md) covers what 3D games need next.
+Limits: a level's models and terrain are solid and are not drawn; a sound in a 3D scene has no place; every entity is
+visited for every page; and models from files are not drawn. [GAME-SDK-3D](../GAME-SDK-3D/DESIGN.md) covers what 3D
+games need next.
 
 ## The tool
 

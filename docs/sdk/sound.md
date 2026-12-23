@@ -99,6 +99,9 @@ while the game is paused. `Shown<Sound>` turns one entity's sound up, down or of
 each frame, as the engine's speed does here. `of(entity)` returns a `ShownSound`, whose `volume`,
 `pitch` and `off` take the place of the sound's own for this picture.
 
+**This places a sound in 2D scenes only**, by the entity's `Transform2d`. On an entity with a `Transform3d`
+a `Sound` is heard at its full volume from anywhere, and `radius` does nothing.
+
 ```rust
 use thrum::prelude::*;
 
