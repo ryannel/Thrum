@@ -49,6 +49,41 @@ impl Data for Rot3 {
         }
     }
 
+    /// The turn, tip and lean in degrees, as a person or an agent reads an orientation.
+    #[cfg(feature = "dev")]
+    fn dev_read(&self) -> crate::dev::FieldValue {
+        let at = |point: Vec3| glam::Vec3::from_array(self.rotate(point).f32());
+        let axes = glam::Mat3::from_cols(at(vec3(1, 0, 0)), at(vec3(0, 1, 0)), at(vec3(0, 0, 1)));
+        let (turn, tip, lean) = axes.to_euler(glam::EulerRot::YXZ);
+        let degrees = |angle: f32| (angle.to_degrees() * 100.0).round() / 100.0;
+        serde_json::json!({
+            "turn": degrees(turn), "tip": degrees(tip), "lean": degrees(lean),
+        })
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+        let refused =
+            || crate::Error::invalid("Rot3", "expected `turn`, `tip` and `lean` in degrees");
+        let fields = value.as_object().ok_or_else(refused)?;
+        if fields.is_empty()
+            || fields
+                .keys()
+                .any(|key| !["turn", "tip", "lean"].contains(&key.as_str()))
+        {
+            return Err(refused());
+        }
+        let angle = |name: &str| match fields.get(name) {
+            None => Ok(0.0),
+            Some(value) => crate::dev::scalar::<f32>(&[], value).map(f32::to_radians),
+        };
+        Ok(Self::turned([
+            angle("tip")?,
+            angle("turn")?,
+            angle("lean")?,
+        ]))
+    }
+
     fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
         let word = u32::read(reader)?;
         if word == TILT {
@@ -308,6 +343,19 @@ mod tests {
         let mut bytes = StateBytes::new(Rot3::MAX_ENCODED_BYTES);
         bytes.record(|digest| data.write(&mut DataWriter::new(digest)));
         bytes.into_bytes().unwrap()
+    }
+
+    #[cfg(feature = "dev")]
+    #[test]
+    fn a_rotation_reads_in_degrees_and_takes_them_back() {
+        let quarter = Rot3::about_y(Angle::degrees(90));
+        let read = quarter.dev_read();
+        assert_eq!(read["turn"], 90.0);
+        assert_eq!(read["tip"].as_f64().map(f64::abs), Some(0.0));
+        assert_eq!(Rot3::dev_decode(&read).unwrap(), quarter);
+        let tipped = serde_json::json!({"turn": 30.0, "tip": -20.0, "lean": 10.0});
+        assert_eq!(Rot3::dev_decode(&tipped).unwrap().dev_read(), tipped);
+        assert!(Rot3::dev_decode(&serde_json::json!({"spin": 1.0})).is_err());
     }
 
     #[test]

@@ -2637,7 +2637,8 @@ fn install_program(
     let solids = solids.map(|picture| solids::Solids::new(&new_test_game, new_capacity, picture));
     if let Some(solids) = &solids {
         let scene = solids.scene().map_err(FrameError::Render)?;
-        pollster::block_on(host.replace_scene(scene, new_interface_config))?;
+        pollster::block_on(host.replace_scene(scene, new_interface_config))
+            .map_err(|error| picture::too_large(new_capacity, error))?;
     } else {
         pollster::block_on(host.replace_sprite_scene(scene, new_interface_config))?;
     }

@@ -34,9 +34,12 @@ impl Mesh {
                 ring(0.5, -0.5, [0.0, -1.0]),
                 ring(0.0, -0.5, [0.0, -1.0]),
             ]),
-            // The side of a cone as tall as it is wide leans out by one for every two down.
+            // The side of a cone as tall as it is wide leans out by one for every two down. Its
+            // light runs evenly round only in quads, so few of its faces are the tip's triangles.
             Self::Cone => lathe(&[
                 ring(0.0, 0.5, [2.0, 1.0]),
+                ring(0.0625, 0.375, [2.0, 1.0]),
+                ring(0.25, 0.0, [2.0, 1.0]),
                 ring(0.5, -0.5, [2.0, 1.0]),
                 ring(0.5, -0.5, [0.0, -1.0]),
                 ring(0.0, -0.5, [0.0, -1.0]),

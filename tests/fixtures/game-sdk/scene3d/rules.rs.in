@@ -1,0 +1,30 @@
+use thrum::prelude::*;
+
+#[derive(Actions)]
+pub struct Walk {
+    #[bind(Keys::WASD)]
+    pub go: Stick,
+}
+
+#[derive(Component)]
+pub struct Post;
+
+pub fn yard(scene: &mut Scene) {
+    scene.players().spawn(hero).control(walk);
+    scene.rules(plant);
+}
+
+fn hero() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::capsule(0.5, 2).material(Color::RED))
+}
+
+fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
+    at.position += vec3(walk.go.x, 0, -walk.go.y) * (Num::from(3) * tick.dt());
+}
+
+/// The post, and its colour, first appear three seconds in.
+fn plant(mut entities: Entities, posts: Query<Entity, With<Post>>, tick: Tick) {
+    if posts.is_empty() && tick.in_scene() >= seconds(3) {
+        entities.spawn((Post, Transform3d::at(2, 0, 0), Model::cuboid(1, 1, 1).material(Color::BLUE)));
+    }
+}

@@ -27,7 +27,7 @@ TITLE = "Thrum"
 SUMMARY = (
     "Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is "
     "built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and "
-    "on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D "
+    "on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a "
     "game in the order a game is made; each links its Markdown. The installed tool prints this "
     "file with `thrum docs`. `thrum docs <name>` answers shortly about a chapter (its file name "
     "without `.md`), an SDK item, an error code, a command or a tool, `thrum docs <chapter> --full` "

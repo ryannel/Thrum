@@ -167,6 +167,11 @@ impl Solids {
         }
     }
 
+    /// The most entities the game holds.
+    pub(super) const fn limit(&self) -> u32 {
+        self.capacity
+    }
+
     pub(super) const fn picture(&self) -> DevicePicture {
         self.picture
     }

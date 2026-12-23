@@ -1,6 +1,6 @@
 # Thrum
 
-> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a 2D game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`. `thrum docs <name>` answers shortly about a chapter (its file name without `.md`), an SDK item, an error code, a command or a tool, `thrum docs <chapter> --full` prints a whole chapter, `thrum docs --search <words>` searches, and `thrum docs --full` prints every chapter and then the SDK reference, all as they stood at the commit the tool was built from. `thrum describe` lists what this Thrum can do and what it cannot.
+> Thrum is a Rust game engine. A game is a Rust crate that depends on the `thrum` SDK and is built, run, checked, tested and shipped with the `thrum` command, on the Mac, in Chrome and on the iPhone simulator, alone or as a multiplayer match. These chapters teach making a game in the order a game is made; each links its Markdown. The installed tool prints this file with `thrum docs`, a chapter with `thrum docs <chapter>` (its file name without `.md`) and every chapter followed by the SDK reference with `thrum docs --full`, all as they stood at the commit the tool was built from.
 
 # Install Thrum
 
@@ -31,26 +31,17 @@ what you read matches the SDK your game pins. It needs no network.
 ```sh
 thrum docs
 thrum docs rules
-thrum docs Query
-thrum docs T0305
-thrum docs --search save slots
 thrum docs --full
 ```
 
 `thrum docs` prints the contents in the llms.txt form: a summary, then one line
-for each chapter. `thrum docs <name>` prints a short answer about a chapter, an
-item of the SDK, an error code, a command or a tool. A long chapter answers with
-its opening and the names of its sections: `thrum docs rules#draw-random-numbers`
-prints one, and `thrum docs rules --full` the whole chapter. A name it does not
-know is refused with the nearest ones, and `--search` ranks everything the book
-names against a few words. `thrum docs --full` prints every chapter in order and then the reference: each
+for each chapter. `thrum docs <chapter>` prints one chapter by its file name
+without `.md`, and refuses a name it does not know with the list of chapters.
+`thrum docs --full` prints every chapter in order and then the reference: each
 public item of the SDK with its signature, documentation and example. An agent
 can read the contents first and fetch only the chapters a task needs.
 
-`thrum help`, or `thrum --help`, prints every command, and `thrum check --help`
-describes one with its flags. `thrum describe` lists what this Thrum offers:
-its capabilities and whether a game can use each, and every command, tool,
-error code and setting.
+`thrum help`, or `thrum --help`, prints every command and its flags.
 
 [Make a game from a template](new.md)
 
@@ -1192,12 +1183,11 @@ The sources a binding can name:
 | `Pad::LEFT_STICK`, `Pad::RIGHT_STICK`, `Pad::DPAD` | `Stick` | A stick, or the D-pad as one. |
 | `Pad::LEFT_STICK_X`, `Pad::LEFT_STICK_Y`, `Pad::RIGHT_STICK_X`, `Pad::RIGHT_STICK_Y`, `Pad::DPAD_X`, `Pad::DPAD_Y` | `Axis` | One axis of a stick or the D-pad. |
 | `Mouse::look_x()`, `Touch::look_x()`, `Pad::RIGHT_STICK_X` | `Heading` | A turn. See [Aim with the mouse or a stick](#aim-with-the-mouse-or-a-stick). |
-| `Mouse::look()`, `Touch::look()`, `Pad::RIGHT_STICK`, `Pad::LEFT_STICK` | `Aim` | A turn and a lift. See [Look up, down and around](#look-up-down-and-around). |
 | `Touch::stick()`, `Touch::stick_x()`, `Touch::drag_x()`, `Touch::button("Label")`, `Touch::tap()` | see [Add touch controls](#add-touch-controls) | On-screen touch controls. |
 
 `Key` is a real type, and so is `Pad`. `Keys`, `Mouse` and `Touch` are names only a binding uses.
 The tool reads a binding as written, so check its spelling against this table: a misspelt source
-compiles and never moves its action. An `Aim` is stricter, and refuses any source not in its row.
+compiles and never moves its action.
 
 ## Read every player's actions in a rule
 
@@ -1248,7 +1238,7 @@ other action, so every copy of the world turns the same way.
 use thrum::prelude::*;
 
 #[derive(Actions)]
-struct Turn {
+struct Aim {
     #[bind(Mouse::look_x(), Touch::look_x(), Pad::RIGHT_STICK_X)]
     look: Heading,
     #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER)]
@@ -1258,7 +1248,7 @@ struct Turn {
 #[derive(Component)]
 struct Turret { facing: Angle }
 
-fn aim(turret: &mut Turret, input: &Turn) {
+fn aim(turret: &mut Turret, input: &Aim) {
     turret.facing = input.look.angle();
 }
 
@@ -1276,84 +1266,6 @@ Notice:
   [Read the pointer](#read-the-pointer).
 - A stick turns the heading while it is held over, faster the further it is pushed. The player can change the
   sensitivity and invert it; see [Let the player remap controls](#let-the-player-remap-controls).
-
-## Look up, down and around
-
-A first-person or third-person view also looks up and down. An `Aim` is a yaw and a pitch that the
-player's machine keeps, and it travels, records and replays as a `Heading` does. Rules read it as one
-value.
-
-```rust
-use thrum::prelude::*;
-
-#[derive(Actions)]
-pub struct Walk {
-    #[bind(Keys::WASD, Pad::LEFT_STICK, Touch::stick())]
-    pub go: Stick,
-    #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
-    #[aim(pitch = -80.0..=80.0)]
-    pub look: Aim,
-    #[bind(Mouse::LEFT, Pad::RIGHT_TRIGGER, Touch::button("Fire"))]
-    pub fire: Button,
-}
-
-#[derive(Component)]
-struct Shot { velocity: Vec3 }
-
-fn walk(at: &mut Transform3d, input: &Walk, tick: Tick) {
-    let forward = input.look.direction_xz();
-    at.position += (forward * input.go.y + forward.right() * input.go.x) * (tick.dt() * 4);
-    at.rotation = Rot3::about_y(input.look.yaw);
-}
-
-fn shoot(people: Query<'_, (&Player, &Transform3d)>, input: Inputs<'_, Walk>, mut entities: Entities<'_>) {
-    for (player, at) in &people {
-        let walk = input.of(*player);
-        if walk.fire.pressed {
-            let eye = Transform3d { position: at.position + Vec3::UP * num(1.6), ..*at };
-            entities.spawn((eye, Shot { velocity: walk.look.direction() * 40 }));
-        }
-    }
-}
-
-fn valley(scene: &mut Scene) {
-    scene.players().spawn(|| (Transform3d::at(0, 0, 0),)).control(walk);
-    scene.rules(shoot);
-}
-
-#[test]
-fn a_shot_follows_the_look() -> Result {
-    let mut game = Game::new("Valley").scene(valley).test()?;
-    game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(30)));
-    game.press(Walk::FIRE);
-    game.step()?;
-    let shot = game.single::<With<Shot>>()?;
-    assert!(game.get::<Shot>(shot)?.velocity.y > 19);
-    Ok(())
-}
-```
-
-Notice:
-
-- `look.direction()` points where the player looks, for a shot. `look.direction_xz()` is level, for
-  walking. `look.rotation()` faces along the look. `look.yaw` and `look.pitch` are the two angles: a
-  positive yaw turns left and a positive pitch looks up.
-- `#[aim(pitch = -80.0..=80.0)]` stops the pitch, in degrees. A hand that pushes past the limit and
-  turns round moves the view back at once. Without the attribute the pitch stops at 89 degrees either
-  way. The yaw goes round for ever.
-- The mouse turns by the same amount for the same movement, with no pointer acceleration where the
-  platform allows it. A stick has a dead zone and turns faster the further it is pushed, gently at
-  first, so a small push makes a small correction. Neither depends on the picture rate.
-- The look holds still while its context is not active, such as while a menu is open.
-- A map that binds `Mouse::look()` captures the mouse while its context is active. Escape gives the
-  pointer back, and a click takes it again; that click presses no button. An open modal, another input
-  context and losing focus give it back too.
-- `game.steer(Walk::LOOK, (yaw, pitch))` sets it in a test and `Aim::of(yaw, pitch)` in a bot's map.
-  Both stop at the limits.
-- A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
-  tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
-- One device turns one look in a map. Two looks bound to the same device are the compile error T0243,
-  and a wrong `#[aim]` or source is T0242.
 
 ## Keep menu keys on the screen
 
@@ -1478,9 +1390,9 @@ fn cursor(mut ui: Ui<'_>, pointer: Pointer) {
 Notice:
 
 - `pointer.position()` is the last pointer position, in the picture's physical pixels.
-- `pointer.captured()` is true while the platform holds the mouse for a heading or an aim. A captured pointer
+- `pointer.captured()` is true while the platform holds the mouse for a heading. A captured pointer
   is hidden and its position does not move.
-- The screen asks for capture itself when the active context has a `Mouse::look_x()` or `Mouse::look()` binding, and
+- The screen asks for capture itself when the active context has a `Mouse::look_x()` binding, and
   releases it when no active map wants one. A platform that needs a gesture, such as Chrome,
   captures on the player's next click. A test reads the pending request as a `PointerCapture`,
   `PointerCapture::Acquire` or `PointerCapture::Release`, from `game.screen().pointer_capture()`.
@@ -1519,8 +1431,7 @@ Notice:
 - `Touch::stick()` is a thumb stick that appears where the player touches the left half of the
   screen. `Touch::stick_x()` reads only its sideways axis, for an `Axis`.
 - `Touch::drag_x()` is a sideways drag anywhere, for an `Axis`. `Touch::look_x()` is a sideways
-  drag on the half of the screen without the stick, for a `Heading`, and `Touch::look()` is a drag any
-  way there, for an `Aim`.
+  drag on the half of the screen without the stick, for a `Heading`.
 - `Touch::button("Jump")` draws a button with that label. `Touch::tap()` is a tap that no button or
   stick took.
 - `MyInput::device()` returns `Device::Touch` once the player has touched the screen.
@@ -1638,11 +1549,7 @@ Notice:
   `Pad::NORTH` to jump leaves Space in place. It takes a `Key`, a `Pad` or a `Binding`.
 - `bindings.prompt(action)` is the action's key or button as text, for the device the player last
   used: `Space` on the keyboard, `A` on a pad.
-- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read the look of a `Heading` or
-  an `Aim`. `invert_y` and `inverted_y` do the same for an `Aim`'s pitch. A look starts at a
-  sensitivity of 1 and is not inverted.
-- An `Aim` can move to `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`. `rebind` ignores a key or another pad
-  button for it, so a player cannot leave the look with nothing to turn it.
+- `sensitivity`, `invert_x`, `sensitivity_of` and `inverted_x` change and read a `Heading`'s look.
 - The bindings and look settings belong to this machine. They are kept across restarts with the
   player's settings and never travel to a match, so each player has their own.
 - The same typed names drive a map in a test, as in `game.player(player).press(Walk::JUMP)`. See
@@ -3124,6 +3031,170 @@ fn confirmed(scene: &mut Scene) {
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
+# Make a 3D scene
+
+A 3D game is a 2D game with a depth to it. Rules, players, input, interface, sound, saves and the
+tool are the same. A scene has a `Camera3d` in place of a `Camera2d`, an entity stands at a
+`Transform3d`, and it shows a `Model` in place of a sprite.
+
+Units are metres. `x` runs to the right, `y` runs up and `z` runs toward the camera, so ahead is
+`-z`. An angle turns to the left.
+
+```rust
+use thrum::prelude::*;
+
+fn yard(scene: &mut Scene) {
+    scene.sky(Sky::clear().sun(22.0, 235.0));
+    scene.ground(Ground::flat().material(Color::hex(0x6f8f4a)));
+    scene.camera(Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]));
+    scene.on_enter(build);
+}
+
+fn build(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(0, 1, 0),
+        Model::cuboid(2, 1, 2).material(Material::metal(Color::GOLD)),
+    ));
+}
+```
+
+`scene.sky` gives the sky's light by the Sun's height above the horizon and its compass bearing, in
+degrees. Leave it out for a clear afternoon. `scene.ground` lays level ground at a height of zero;
+without it the entities stand over the sky.
+
+A game is 2D or 3D throughout. A scene with only an interface, such as a menu, needs no camera and
+works in both. A game that has a `Camera2d` scene and a `Camera3d` scene is refused at startup with
+T0215.
+
+## Shapes and materials
+
+`Model::cuboid(width, height, depth)`, `Model::sphere(radius)`, `Model::capsule(radius, height)`,
+`Model::cylinder(radius, height)` and `Model::cone(radius, height)` are centred on their entity.
+`.standing()` puts the entity at the foot instead, so a post at a height of zero stands on the
+ground.
+
+```rust
+use thrum::prelude::*;
+
+fn tree() -> impl Spawn {
+    (Transform3d::at(4, 0, -6), Model::cone(1.4, 3).standing().material(Color::hex(0x3f7a35)))
+}
+```
+
+A plain colour is a matte material. `Material::matte`, `Material::metal` and `Material::glowing` name
+the others; `.roughness(0.2)` is polished and `.roughness(1.0)` is chalk. A material can first
+appear at any tick. A glowing model is bright by itself and lights nothing around it.
+
+Rules can change a `Model` as they change any component. Its colour, shape and size show from the
+next tick.
+
+## Change a look on the screen alone
+
+A frame function changes how one entity looks in this picture with `Shown<Model>`, as
+[effects](effects.md) do with `Shown<Sprite>`. The world does not change, and the next picture starts
+again from what the rules say.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Apple;
+
+fn bob(apples: Query<Entity, With<Apple>>, mut shown: Shown<Model>, frame: Frame) {
+    for apple in &apples {
+        let mut apple = shown.of(apple);
+        apple.turn_y(frame.seconds());
+        apple.offset([0.0, 0.1 * frame.seconds().sin(), 0.0]);
+    }
+}
+```
+
+`shown.of(entity)` gives a `ShownModel`: turn it, offset it, scale it, give it another material, tint
+it, flash it or hide it. In a test, `game.screen().model_look(entity)` returns the `ModelLook` the
+last picture used and `model_pose(entity)` where it stood.
+
+## Cameras
+
+| Camera | What it does |
+| --- | --- |
+| `Camera3d::looking_at(eye, target)` | Stands at one point. |
+| `Camera3d::following_my_character()` | Stays at `.offset(x, y, z)` from your character. |
+| `Camera3d::following(entity)` | The same, for any entity. |
+| `Camera3d::orbiting_my_character()` | Stays behind your character, at `.distance(m)` and `.height(m)`. |
+| `Camera3d::eyes_of_my_character()` | Sees from your character's eyes, at `.height(m)`. |
+
+`.look(Walk::LOOK)` turns the last two with the player's hand, in the picture that reads it. The rule
+that walks the character reads the same action, so both agree on which way is ahead.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
+    #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)]
+    look: Heading,
+}
+
+fn yard(scene: &mut Scene) {
+    scene.camera(
+        Camera3d::orbiting_my_character()
+            .look(Walk::LOOK)
+            .distance(5.0)
+            .height(1.6)
+            .damping(seconds(0.12)),
+    );
+}
+
+fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
+    // A heading grows to the right, and an angle turns to the left.
+    let ahead = Rot3::about_y(walk.look.angle() * -1);
+    at.position += ahead.rotate(vec3(walk.go.x, 0, -walk.go.y)) * (Num::from(5) * tick.dt());
+}
+```
+
+A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
+`distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
+[effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and
+the camera lands with it.
+
+`camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
+meets the ground:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Command)]
+struct GoTo(Vec3);
+
+fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
+    if let Some(place) = camera.ray(pointer.position()).at_height(0) {
+        outbox.send(GoTo(place));
+    }
+}
+```
+
+## Light
+
+`Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
+player sees the same one:
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Light { sun: Num }
+
+fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
+    sky.sun_height = light.sun.f32();
+}
+```
+
+A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
+
+`Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+
 # Run on the Mac, in Chrome and on the simulator
 
 `thrum run` builds the game, cooks its art and starts it. Run it from the game's folder. While the
@@ -4341,21 +4412,13 @@ Play an effect two ways from a frame function:
 - `draw.emit(effect, at)` plays a continuous stream at its `rate` per second while the frame function
   keeps asking for it each picture, returning an `EmitDraw` with `color`, `scale`, `direction`,
   `rate` and `key` (to keep separate streams from the same call site). When it is no longer asked,
-  births stop and live particles finish their lives. The first particle is born one interval of the
-  `rate` after the first ask, and a stream left unasked for longer than its particles live starts
-  afresh. Asking one stream twice in a picture plays the first ask only, and the screen's diagnostics
-  name the line: give each stream its own `key` when one line plays several.
+  births stop and live particles finish their lives.
 
 ```rust
 use thrum::prelude::*;
 
 const DUST: EffectAsset = EffectAsset::new("effects/dust");
 const RAIN: EffectAsset = EffectAsset::new("effects/rain");
-
-fn level(scene: &mut Scene) {
-    scene.each_frame(landing_dust);
-    scene.each_frame(weather);
-}
 
 #[derive(Event)]
 pub struct Landed {
@@ -4364,9 +4427,7 @@ pub struct Landed {
 
 fn landing_dust(landed: Events<'_, Landed>, mut draw: Draw2d<'_>) {
     for event in landed.read() {
-        // The event gives the middle of a character 1.4 units tall. Dust rises from the feet.
-        let feet = event.at - vec2(0, 0.7);
-        let _ = draw.burst(DUST, feet).scale(1.0).rate(1.0);
+        let _ = draw.burst(DUST, event.at).scale(1.0).rate(1.0);
     }
 }
 
@@ -4380,17 +4441,13 @@ fn weather(camera: Screen<'_, Camera2d>, mut draw: Draw2d<'_>) {
 }
 ```
 
-A game made with `thrum new runner --template platformer` already sends `Landed` when its hero meets
-the floor. Save the `count: 16` effect above as `assets/effects/dust.effect.ron`, then copy `DUST` and
-`landing_dust` into its `src/screen.rs` and add `scene.each_frame(landing_dust)` to its `level`.
-
 Particles are for show: they belong to this screen alone, no rule reads them, and they never change
 the world's digest or a save. Each particle is born once and evaluated from its birth by a closed form
 so its path is the same at any frame rate, even across dropped pictures. A scene holds up to 4,096
 live particles by default unless `Scene::max_particles` sets another limit; births past that limit are
-skipped and counted without removing live particles, and one whose life is over takes no place. A
-player can lower the local **Particle amount** setting (from `0.25` to `1.0`) to scale every burst
-count and stream rate on their screen; the game does not read it.
+skipped and counted without removing live particles. A player can lower the local **Particle amount**
+setting (from `0.25` to `1.0`) to scale every burst count and stream rate on their screen; the game
+does not read it.
 
 In a headless test, `TestScreen::particles` returns a `DrawnParticle` for each live particle (with
 `effect`, `at`, `turn`, `size`, `color`, `layer`, `glow`, `unlit`, `age` and `life`), and
@@ -5634,65 +5691,16 @@ The tools connect to a development game that this server starts, or attach to
 a running game's loopback tools server with `target: "attach"`.
 They are not part of an exported game.
 
-## Find your way around
-
-Three tools answer without a game running, and so do the commands of the same
-name. Nothing here needs the engine's source.
-
-- `describe` with `{}` returns one index of what this Thrum offers. Give it a
-  `section` of `capabilities`, `commands`, `tools`, `errors` or `settings`, and
-  then a `name` from it, to read more. Each capability says how a game reaches
-  it: in the SDK, only through an engine crate, or not at all, so you can tell
-  what does not exist before you look for it. The document has a
-  `schema_version`. `thrum describe` prints the same.
-- `docs` looks up one thing by name: a chapter, an SDK item, an error code, a
-  command or a tool. Call `docs` with `{"name":"Query"}`, `{"name":"T0305"}` or
-  `{"name":"rules#draw-random-numbers"}`. An answer stays
-  under 4 KB. A long chapter answers with its opening and its sections, and
-  `"full":true` returns all of it.
-- `docs` also searches. Call `docs` with `{"search":"save slots"}` to rank the
-  book's headings, items, codes, commands and tools.
-
-With a game running, start with `catalog`. It returns the game's own names:
-
-| Section | What it holds |
-|---|---|
-| `scenes` | Each scene with its phases and the fields that enter it. `scene` beside them is the running one. |
-| `prefabs`, `components` | Each name with how many live entities have it. A component has the type of each field. A prefab with `spawnable` false needs values that only a rule supplies. |
-| `resources` | Each resource with its fields. `read_only` marks the ones an edit cannot change. |
-| `actions` | Each action map with its fields, whether each is a button, axis, stick or heading, the kinds of `edit` it takes and its bindings. |
-| `settings` | Each key with its value, `min`, `max` and `step`. A `step` of 0 takes any value between them. |
-
-Call `catalog` with `{"section":"components","name":"Hero"}` to read one entry.
-A field's shape is a type name such as `Num`, an object of named fields, or a
-list. An enum's shape has `$variant`, which is how an `edit` names its value.
-Every other tool takes these names, in full or by their last part when that is
-unique. A name the game does not have is answered with the nearest ones it does.
-
-## When a call is refused
-
-Every call is checked before it runs, so a mistake is answered at once. A
-refusal sets `isError`, and its `structuredContent` always has `success` of
-false, `error` for you to read and `error_code` to branch on. The rest depends
-on the code: `invalid-arguments` names the `field`, as in `group.by`, with
-`allowed` or `expected` beside it, an unknown name has `nearest`, and a build or
-rules refusal has `findings` or a `file`, `line` and `suggested_fix`. Look a
-code up with `docs`. The [error chapter](errors.md) lists them all.
-
-## The tools
-
 | Tool | What to ask it for |
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
 | `status` | Read the pause state, committed tick and game tick. A paused edit can commit without advancing the game tick. |
-| `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
-| `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
-| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
+| `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. |
 | `watch_entity`, `events`, `unsubscribe` | Subscribe for committed reads by entity ID, drain the recent events, and retire the subscription. Use the ID of the subscription response to stop it. |
 | `settings` | List values, ranges and owners. Set by key with `operation` of `set`. Local values affect one screen. Shared values enter the world at the reply's committed tick. |
 | `input` | Hold, press, release or steer a registered action on a seat. Supply `ticks` to queue a timed action while paused, then step the ticks that consume it. |
-| `time` | Pause, resume or step by 1 through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
+| `time` | Pause, resume or step by zero through 120 ticks. In a paused solo game, `mark` remembers one committed tick and `rewind` returns to it. Supply the returned `mark` to check the cursor. An experiment replaces that mark and a code or content reload retires it. |
 | `experiment` | [Repeat a turn](#repeat-a-turn-from-the-same-tick) with the same timed controls and compare submitted pictures and readings after a save. |
 | `takes` | List (`operation: "list"`), open (`operation: "open"`), or replay (`operation: "replay"`) retained takes in this project's take store by `take` identity or `label`, optionally choosing `target` (`offscreen` or `chrome-webgpu`). [Mark a frame](#point-at-a-moment) with `operation: "mark"`, or find the frame a pasted `marker` names with `operation: "resolve"`. [Record, compare and restore motion](#record-a-turn-as-motion) with `record`, `compare` and `restore`. |
 | `edit` | Admit a component edit, a resource edit, a spawn or a despawn. The reply names the commit. This does not rewrite source. |
@@ -6064,18 +6072,7 @@ screen handles the key, including any pause gate.
 Read `routing` for the hit control, suppression reason, frame handlers and
 action transitions. Then follow `rules` in scene order to see which rules ran,
 which maps they borrowed, and their writes. A map borrow identifies the bound
-fields the rule could read.
-
-A rule that ran has a row in `queries` for each query it takes: what the query
-`needs`, and how many live entities it `matched` of how many there are. When it
-matched none, `excluded_by` lists the needs that kept entities out. `excluded`
-counts the entities that fail that need, and `alone` those that fail nothing
-else, so a need with entities `alone` is the one to look at. `events` says how
-many events were waiting for the rule. A rule that ran and changed nothing also
-has `why`, which says this in a sentence, such as "matched none of 3 entities:
-1 entity has everything it needs but `With<Frozen>`".
-
-In `screen.changes` a sprite, shape, tile or temporary effect has
+fields the rule could read. In `screen.changes` a sprite, shape, tile or temporary effect has
 `world_bounds` (left, bottom, width, height in world units) and `bounds` (left,
 top, width, height in viewport pixels) for its extracted quad. A transparent
 margin can make the changed pixels occupy less of the screen than the quad.
@@ -6170,7 +6167,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
+| `status` | — | `version`, `paused`, `game_tick`, `profile_work`, `frame_cost_work`, `frame_costs` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -6181,10 +6178,10 @@ list of nested field names.
 | `trace_recording` | `tick`, `offset`, `from?` | A UTF-8 recording fragment and `complete`. Start at byte zero, then advance by the fragment's byte length. With `from`, the recording also holds the world at that tick, which can be a reload's own tick. |
 | `trace_prepare` | `tick`, `input?`, `viewport`, `digests?` | On the private replay, reconstruct the submitted interface and stop one commit before the requested tick. A recording with no commit shows its root. With `digests`, return the digest computed at each tick reached. |
 | `trace_commit` | — | On the prepared replay, observe one commit and return the input, rule and screen report. |
-| `catalog` | — | `scene`, `scenes`, `prefabs`, `unassigned`, `components`, `resources`, `actions`, `settings`, as [the tool](#find-your-way-around) returns them |
+| `catalog` | — | `prefabs`, `components`, `resources` |
 | `census` | — | `prefabs` (counts), `unassigned` |
-| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity`, `has` and `components` |
-| `entity` | `entity`, `components?`, `field?` | Entity row with its `has`, or a requested field |
+| `entities` | `group`, `has?`, `components?`, `limit` | List of rows with `entity` and `components` |
+| `entity` | `entity`, `components?`, `field?` | Entity row, or a requested field |
 | `resource` | `name`, `field?` | Resource fields, or a requested field |
 | `watch_entity` | `entity`, `components?`, `field?` | Acknowledgement, then entity events |
 | `watch_profile` | — | Acknowledgement, then profile and frame events |
@@ -6215,8 +6212,8 @@ has no duration. A paused edit does not consume any of those ticks.
 
 A success reply has `id`, committed `tick` and `result`, with `null`
 for an acknowledgement. A refusal has `id`, `tick`, `error` and
-`error_code`. A request the game cannot read is refused under its own `id` with
-the code `invalid-request`. Only a line with no `id` gets an unaddressed `error`. Subscription messages reuse the watch ID and add `event`:
+`error_code`. Invalid envelopes can instead return an unaddressed
+`error`. Subscription messages reuse the watch ID and add `event`:
 
 | Event (v1) | Fields beyond the reply envelope |
 |---|---|
@@ -7737,11 +7734,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 
 | I want to | Do this | Chapter |
 |---|---|---|
-| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules --full`, `thrum docs --full` | [Install Thrum](install.md) |
-| Look up a type, an error code or a command | `thrum docs Query`, `thrum docs T0305`, `thrum docs trace` | [Install Thrum](install.md) |
-| Find where the book explains something | `thrum docs --search save slots` | [Install Thrum](install.md) |
-| See whether Thrum can do something at all | `thrum describe capabilities` | [Look into a running game with an agent](agent.md) |
-| Read a command's flags, or its result in a script | `thrum check --help`, `thrum check --message-format json` | [When something goes wrong](errors.md) |
+| Read this book offline for my SDK version | `thrum docs`, `thrum docs rules`, `thrum docs --full` | [Install Thrum](install.md) |
 | Start a game | `thrum new arena --template 2d`, then `thrum check` and `thrum run` | [Make a game from a template](new.md) |
 | Start from a platformer, a crowd or a match | `--template platformer`, `--template top-down` or `--template multiplayer` | [Make a game from a template](new.md) |
 | Choose which parts of the SDK a build carries | The SDK's Cargo features: `play`, `ui`, `sound`, `multiplayer` | [Pin the SDK in your game](manifest.md) |
@@ -7789,8 +7782,6 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Step a game in a test and press its keys | `game().test()`, `TestGame` and `TestPlayer` | [Test a game with no window](testing.md) |
 | Change a value while the game runs | `thrum tools` | [Tune a running game](tools.md) |
 | Let an agent see and drive the game | `thrum mcp` | [Look into a running game with an agent](agent.md) |
-| Find the names a running game uses | `catalog` in `thrum mcp` | [Look into a running game with an agent](agent.md) |
-| Find out why a rule did nothing | `thrum trace --live --tick 42`, and read what its queries matched | [Look into a running game with an agent](agent.md) |
 | Find out why a key press did nothing | `thrum trace --live --tick 42 --input key:Space` | [Look into a running game with an agent](agent.md) |
 
 ## Play together and ship
@@ -7825,14 +7816,9 @@ fn report(result: thrum::Result) {
 }
 ```
 
-Look any code up from the tool: `thrum docs T0201` prints its meaning and remedy.
-
-`thrum check --message-format json` prints one JSON document. When the rules are
-refused, `findings` has a row for each fault, with a `code`, a `message`, a
-`suggestion` when there is one, and a `span` naming the file and line. When a
-file under `assets/` is refused, the document has its `file`, `line`, `column`
-and `suggested_fix` instead. [Every refusal](#when-the-tool-refuses-a-command)
-has the same first fields.
+`thrum check --message-format json` prints the same refusals as JSON, one
+object per finding, with a `code`, a source `file`, `line` and `column`, and a
+`suggested_fix` when there is one.
 
 ## When `thrum check` refuses the rules
 
@@ -7875,6 +7861,9 @@ command that built the game.
 | T0212 | A prefab's base or child refers back to itself. | Remove the cycle. |
 | T0213 | A prefab default holds a non-finite number. | Use finite values. |
 | T0214 | A scene's camera says `.inside_level()` and the scene has no level. | Give the scene a level with `scene.tiles(..)`, or name the rectangle with `.inside(rect)`. |
+| T0215 | The game has a scene with a `Camera2d` and a scene with a `Camera3d`, a sky or ground. | Give every scene that shows a world the same kind of camera. A menu with only an interface needs none ([3D scenes](scenes3d.md)). |
+| T0216 | A code change turned the running game from 2D to 3D, or back. | Stop the game and start it again. |
+| T0217 | `Game::max_entities` asks for more models than this device can hold at once. | Lower it. A browser holds fewer than a Mac ([3D scenes](scenes3d.md)). |
 | T0231 | A command is larger than the command size limit. | Send less in one command ([input](input.md)). |
 | T0233 | The action maps need more input than one input frame holds. | Use fewer or smaller actions. |
 | T0234 | A control function's character lacks a component it reads. | Spawn or possess a character that has it ([multiplayer](multiplayer.md)). |
@@ -7884,8 +7873,6 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
-| T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
-| T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
 | T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
 
@@ -7959,57 +7946,10 @@ command that built the game.
 
 ## When the tool refuses a command
 
-A refusal prints `thrum: ` and the reason, such as
-`thrum: unexpected argument --planted`, to standard error. `thrum help` lists
-every command, and `thrum check --help` or `thrum help check` describes one with
-its flags.
-
-Every command that finishes also takes `--message-format json`: `new`, `check`,
-`shot`, `export`, `trace`, `takes`, `tools`, `docs`, `describe`, `help` and
-`inspect`. It then prints one JSON document to standard output. When the command
-is refused, whatever the reason, that document has `success` of false, `error`
-with the reason and `error_code`. The tools of `thrum mcp` refuse in
-[the same shape](agent.md#when-a-call-is-refused).
-
-| Exit code | Meaning |
-|---|---|
-| 0 | The command did what it was asked. |
-| 1 | The game, one of its files or its build was refused. |
-| 2 | The command line was not understood, so nothing ran. |
-| 3 | This folder holds no game that this tool can use, or no game is running here. |
-| 4 | A program, SDK target or device that the command needs is not installed. |
-
-An `error_code` is a T code from this chapter, a compiler or lint code such as
-`E0425`, or one of the tool's own:
-
-| Code | Meaning |
-|---|---|
-| `refused` | The message says what was refused. It fits no other code. |
-| `invalid-command` | The command line names an unknown command, flag or value. |
-| `invalid-arguments` | An MCP tool's arguments do not fit its schema. `field` names the argument. |
-| `unknown-tool` | There is no MCP tool by that name. `nearest` lists the closest. |
-| `invalid-request` | The game could not read a dev link request. |
-| `unknown-request` | The tools server passes on no request by that name. |
-| `unknown-name` | `docs`, `describe` or `catalog` has nothing by that name. `nearest` lists the closest. |
-| `no-game` | This folder holds no Thrum game, or its SDK does not match this tool. |
-| `no-running-game` | No game is running here. Start one with `thrum run` or the `start` tool. |
-| `already-running` | Stop the current game before starting another. |
-| `not-attached` | The game has not connected to its tools server, or has too many requests waiting. |
-| `no-answer` | The game did not answer in time, exited or closed its link. |
-| `missing-tool` | Install the program, target or device that the message names. |
-| `reload-unavailable` | Only a solo game that this server started can reload. |
-| `reload-refused` | The saved edit was refused, and the game keeps what it had. |
-| `experiment-refused` | The experiment stopped, and the game went back to where it began. |
-| `rewind-failed` | The game could not return to the marked tick. Check `status` before continuing. |
-| `no-subscription` | No subscription of yours has that ID. |
-| `watch-unavailable` | The watcher's receipt expired, or this game has no watcher. |
-| `unsupported-format` | The cooker does not read that kind of file. The reply lists the kinds it reads. |
-| `missing-inputs` | The file names others that are not there. `missing_inputs` lists them. |
-| `invalid-source` | The file is damaged or incomplete. `reason` says how. |
-| `io-error` | A file could not be read or written. |
-| `internal-error` | The tool could not write its own reply. |
-
-Export refuses a game whose manifest turns on the SDK's `dev`
+A command line the tool cannot read prints `thrum: ` and the reason, such as
+`thrum: unexpected argument --planted`. `thrum help` lists every command and
+flag. `thrum docs <chapter>` refuses an unknown chapter with the list of
+chapters. Export refuses a game whose manifest turns on the SDK's `dev`
 feature ([ship](ship.md)), and `thrum check` refuses `pinned-metal` without its
 patches ([manifest](manifest.md)).
 
@@ -8070,14 +8010,6 @@ const ACTION_BYTES: usize
 ```rust
 fn bytes<A: ::thrum::Actions>() -> usize { A::ACTION_BYTES }
 ```
-
-### `Actions::dev_kinds`
-
-```rust
-fn dev_kinds() -> &'static [(&'static str, &'static str)]
-```
-
-Each bound field and what it is: `button`, `axis`, `stick` or `heading`.
 
 ### `Actions::dev_control`
 
@@ -8188,89 +8120,6 @@ Declare a map of actions shared with rules.
 use thrum::{Actions, Axis};
 #[derive(Actions)] struct Driving { #[bind(Keys::A_D)] turn: Axis }
 assert_eq!(Driving::default().turn, thrum::Num::ZERO);
-```
-
-## `thrum::Aim`
-
-```rust
-pub struct Aim {
-    pub yaw: Angle,
-    pub pitch: Angle,
-}
-```
-
-Where a player looks: a turn to either side and a lift up or down, sampled by the player's machine.
-
-It sits beside `Heading` for a view that also looks up and down. `yaw` goes round without a
-seam, zero facing along −z and a positive angle turning left. `pitch` is positive looking up and
-stops at the limits of the field's `#[aim(pitch = ..)]`, or 89 degrees either way without one.
-
-```rust
-use thrum::prelude::*;
-#[derive(Actions)]
-pub struct Walk {
-    #[bind(Mouse::look(), Pad::RIGHT_STICK, Touch::look())]
-    #[aim(pitch = -80.0..=80.0)]
-    pub look: Aim,
-}
-fn walk(at: &mut Transform3d, input: &Walk) { at.rotation = input.look.rotation(); }
-```
-
-Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`.
-
-### `Aim::of`
-
-```rust
-pub const fn of(yaw: Angle, pitch: Angle) -> Self
-```
-
-Look along the given turn and lift.
-
-```rust
-use thrum::prelude::*;
-let aim = Aim::of(Angle::degrees(90), Angle::degrees(30));
-assert!(aim.direction().y > 0.49);
-```
-
-### `Aim::direction`
-
-```rust
-pub fn direction(self) -> Vec3
-```
-
-The unit vector the player looks along, which a shot follows.
-
-```rust
-use thrum::prelude::*;
-assert_eq!(Aim::default().direction(), vec3(0, 0, -1));
-```
-
-### `Aim::direction_xz`
-
-```rust
-pub fn direction_xz(self) -> Vec3
-```
-
-The level unit vector the player faces, which walking follows whatever the pitch.
-
-```rust
-use thrum::prelude::*;
-let aim = Aim::of(Angle::ZERO, Angle::degrees(60));
-assert_eq!(aim.direction_xz(), vec3(0, 0, -1));
-```
-
-### `Aim::rotation`
-
-```rust
-pub fn rotation(self) -> Rot3
-```
-
-The rotation that faces along this aim, with no roll.
-
-```rust
-use thrum::prelude::*;
-let aim = Aim::of(Angle::degrees(90), Angle::ZERO);
-assert_eq!(aim.rotation(), Rot3::about_y(Angle::degrees(90)));
 ```
 
 ## `thrum::Align`
@@ -8650,8 +8499,6 @@ pub fn rebind<A: ScreenActions, T>(&mut self, action: Action<A, T>, input: impl 
 
 Bind an action to a key or a pad button in place of its bindings from the same device.
 
-An `Aim` takes `Pad::LEFT_STICK` or `Pad::RIGHT_STICK`, and keeps its bindings for any other input.
-
 ```rust
 use thrum::prelude::*;
 #[derive(Actions)] pub struct Walk { #[bind(Key::Space, Pad::SOUTH)] pub jump: Button }
@@ -8687,7 +8534,7 @@ fn hint(bindings: Bindings) -> String { bindings.prompt(Walk::JUMP) }
 ### `Bindings::sensitivity`
 
 ```rust
-pub fn sensitivity<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, scale: f32)
+pub fn sensitivity<A: ScreenActions>(&mut self, action: Action<A, Heading>, scale: f32)
 ```
 
 Scale how far a look action turns for the same movement of the mouse, a stick or a drag.
@@ -8701,7 +8548,7 @@ fn faster(mut bindings: Bindings) { bindings.sensitivity(Walk::LOOK, 1.4); }
 ### `Bindings::invert_x`
 
 ```rust
-pub fn invert_x<A: ScreenActions, T: Look>(&mut self, action: Action<A, T>, inverted: bool)
+pub fn invert_x<A: ScreenActions>(&mut self, action: Action<A, Heading>, inverted: bool)
 ```
 
 Turn a look action the other way for the same movement.
@@ -8712,24 +8559,10 @@ use thrum::prelude::*;
 fn inverted(mut bindings: Bindings) { bindings.invert_x(Walk::LOOK, true); }
 ```
 
-### `Bindings::invert_y`
-
-```rust
-pub fn invert_y<A: ScreenActions>(&mut self, action: Action<A, Aim>, inverted: bool)
-```
-
-Look down for a push up, and up for a push down.
-
-```rust
-use thrum::prelude::*;
-#[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
-fn inverted(mut bindings: Bindings) { bindings.invert_y(Walk::LOOK, true); }
-```
-
 ### `Bindings::sensitivity_of`
 
 ```rust
-pub fn sensitivity_of<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> f32
+pub fn sensitivity_of<A: ScreenActions>(&self, action: Action<A, Heading>) -> f32
 ```
 
 The look action's sensitivity, 1 unless the player changed it.
@@ -8743,7 +8576,7 @@ fn scale(bindings: Bindings) -> f32 { bindings.sensitivity_of(Walk::LOOK) }
 ### `Bindings::inverted_x`
 
 ```rust
-pub fn inverted_x<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> bool
+pub fn inverted_x<A: ScreenActions>(&self, action: Action<A, Heading>) -> bool
 ```
 
 Whether the look action turns the other way.
@@ -8752,20 +8585,6 @@ Whether the look action turns the other way.
 use thrum::prelude::*;
 #[derive(Actions)] pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
 fn inverted(bindings: Bindings) -> bool { bindings.inverted_x(Walk::LOOK) }
-```
-
-### `Bindings::inverted_y`
-
-```rust
-pub fn inverted_y<A: ScreenActions>(&self, action: Action<A, Aim>) -> bool
-```
-
-Whether the look action's pitch is turned the other way.
-
-```rust
-use thrum::prelude::*;
-#[derive(Actions)] pub struct Walk { #[bind(Mouse::look(), Pad::RIGHT_STICK)] pub look: Aim }
-fn inverted(bindings: Bindings) -> bool { bindings.inverted_y(Walk::LOOK) }
 ```
 
 ## `thrum::Body2d`
@@ -9637,22 +9456,69 @@ fn watch(mut camera: thrum::Screen<thrum::Camera2d>, entity: thrum::Entity) {
 
 ```rust
 pub struct Camera3d {
+    pub damping: Seconds,
     pub fov: f32,
+    pub near: f32,
+    pub roll: f32,
+    pub distance: f32,
+    pub height: f32,
+    pub pitch: f32,
+    pub offset: [f32; 3],
+    pub shake_time: Seconds,
     /* private fields */
 }
 ```
 
-The view of a 3D scene.
+The view of a 3D scene. A scene with one is a 3D scene.
 
-Implements `Clone`, `Copy`, `Debug`, `Default`, `From<Camera3d>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+A camera follows something, or stands still:
+
+- [`looking_at`](Self::looking_at) stands at one point and looks at another.
+- [`following_my_character`](Self::following_my_character) keeps an offset from the player's
+  character, for a game seen from above or from the side.
+- [`orbiting_my_character`](Self::orbiting_my_character) stays behind the character and turns
+  about it with the player's look: a third-person view.
+- [`eyes_of_my_character`](Self::eyes_of_my_character) looks out from the character: a
+  first-person view.
+
+A frame function changes the running camera through `Screen<Camera3d>`.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+fn orchard(scene: &mut Scene) {
+    scene.camera(
+        Camera3d::orbiting_my_character()
+            .look(Walk::LOOK)
+            .distance(5.0)
+            .height(1.6)
+            .damping(seconds(0.12)),
+    );
+}
+fn aim_down_sights(mut camera: Screen<Camera3d>) { camera.fov = 25.0; }
+```
+
+Implements `Clone`, `Copy`, `Default`, `From<Camera3d>`, `TrivialClone`.
 
 ### `Camera3d::looking_at`
 
 ```rust
-pub const fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self
+pub fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self
 ```
 
-Look from one point at another.
+Stand at one point and look at another.
+
+A frame function that moves the camera along a path of its own puts one of these in the
+screen for every picture. A move of more than two metres in one picture is a cut.
+
+```rust
+use thrum::prelude::*;
+let _camera = Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]);
+fn fly_by(mut camera: Screen<Camera3d>, frame: Frame) {
+    *camera = Camera3d::looking_at([frame.in_scene(), 3.0, 8.0], [0.0, 1.0, 0.0]);
+}
+```
 
 ### `Camera3d::following_my_character`
 
@@ -9660,7 +9526,115 @@ Look from one point at another.
 pub const fn following_my_character() -> Self
 ```
 
-Keep a fixed offset from this screen's character.
+Follow this screen's character from a fixed side, and hold the view while it has none.
+[`offset`](Self::offset) says where the camera stands from it.
+
+```rust
+use thrum::prelude::*;
+let _from_above = Camera3d::following_my_character().offset(0.0, 12.0, 7.0);
+```
+
+### `Camera3d::following`
+
+```rust
+pub const fn following(entity: Entity) -> Self
+```
+
+Follow a particular entity from a fixed side, as
+[`following_my_character`](Self::following_my_character) follows the character.
+
+```rust
+use thrum::prelude::*;
+fn watch(ball: Entity) -> Camera3d { Camera3d::following(ball).offset(0.0, 3.0, 6.0) }
+```
+
+### `Camera3d::orbiting_my_character`
+
+```rust
+pub const fn orbiting_my_character() -> Self
+```
+
+Stay behind this screen's character and turn about it: a third-person view.
+
+The player's look turns it, once [`look`](Self::look) names the action. Without one it
+stays behind the way the character faces, which suits a car or a plane. It stays above a
+scene's level ground.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+let _camera = Camera3d::orbiting_my_character().look(Walk::LOOK).distance(5.0).height(1.6);
+```
+
+### `Camera3d::eyes_of_my_character`
+
+```rust
+pub const fn eyes_of_my_character() -> Self
+```
+
+Look out from this screen's character: a first-person view. Without a
+[`look`](Self::look) it faces and leans as the character does, for a cockpit.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+pub struct Walk { #[bind(Mouse::look_x())] pub look: Heading }
+let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK).height(1.7);
+```
+
+### `Camera3d::look`
+
+```rust
+pub fn look<A: Actions, L: CameraLook>(self, action: Action<A, L>) -> Self
+```
+
+Turn the view with this action, which the rules read too. The view turns in the same
+picture as the player's hand, before the next tick. A `Heading` grows to the right, so the
+rule that walks where the view faces turns by `Rot3::about_y(walk.look.angle() * -1)`.
+
+```rust
+use thrum::prelude::*;
+#[derive(Actions)]
+pub struct Walk { #[bind(Mouse::look_x(), Pad::RIGHT_STICK_X)] pub look: Heading }
+let _camera = Camera3d::eyes_of_my_character().look(Walk::LOOK);
+```
+
+### `Camera3d::distance`
+
+```rust
+pub const fn distance(self, metres: f32) -> Self
+```
+
+Stay this far behind the point the camera follows, in metres.
+
+```rust
+let _camera = thrum::Camera3d::orbiting_my_character().distance(5.0);
+```
+
+### `Camera3d::height`
+
+```rust
+pub const fn height(self, metres: f32) -> Self
+```
+
+Look at, or from, this far above the followed entity's transform, in metres.
+
+```rust
+let _camera = thrum::Camera3d::eyes_of_my_character().height(1.7);
+```
+
+### `Camera3d::pitch`
+
+```rust
+pub const fn pitch(self, degrees: f32) -> Self
+```
+
+Look this far up on top of the player's look, in degrees, or down for a negative angle.
+
+```rust
+let _camera = thrum::Camera3d::orbiting_my_character().pitch(-25.0);
+```
 
 ### `Camera3d::offset`
 
@@ -9668,31 +9642,27 @@ Keep a fixed offset from this screen's character.
 pub const fn offset(self, x: f32, y: f32, z: f32) -> Self
 ```
 
-Place the camera this far from what it follows, in metres.
-
-### `Camera3d::behind_my_character`
-
-```rust
-pub const fn behind_my_character(distance: f32, height: f32) -> Self
-```
-
-Stay behind this screen's character.
-
-### `Camera3d::eyes_of_my_character`
+Stand this far from the point the camera follows, in metres: along the world's axes when it
+follows from a fixed side, and to the right, up and back of the view for the others.
 
 ```rust
-pub const fn eyes_of_my_character(height: f32) -> Self
+use thrum::prelude::*;
+let _from_above = Camera3d::following_my_character().offset(0.0, 12.0, 7.0);
+let _over_the_shoulder = Camera3d::orbiting_my_character().distance(2.5).offset(0.6, 0.0, 0.0);
 ```
-
-See through this screen's character's eyes.
 
 ### `Camera3d::damping`
 
 ```rust
-pub const fn damping(self, damping: Seconds) -> Self
+pub const fn damping(self, time: Seconds) -> Self
 ```
 
-Ease onto the target over about this long.
+Start with the supplied follow damping. A view is the same at any picture rate.
+
+```rust
+use thrum::prelude::*;
+let _camera = Camera3d::following_my_character().damping(seconds(0.15));
+```
 
 ### `Camera3d::fov`
 
@@ -9701,6 +9671,150 @@ pub const fn fov(self, degrees: f32) -> Self
 ```
 
 Set the vertical field of view, in degrees.
+
+```rust
+let _wide = thrum::Camera3d::eyes_of_my_character().fov(65.0);
+```
+
+### `Camera3d::near`
+
+```rust
+pub const fn near(self, metres: f32) -> Self
+```
+
+Show surfaces as close to the camera as this, in metres.
+
+```rust
+let _camera = thrum::Camera3d::orbiting_my_character().near(0.05);
+```
+
+### `Camera3d::roll`
+
+```rust
+pub const fn roll(self, degrees: f32) -> Self
+```
+
+Lean the view by an angle in degrees.
+
+```rust
+let _tilted = thrum::Camera3d::default().roll(8.0);
+```
+
+### `Camera3d::rig`
+
+```rust
+pub fn rig(&mut self) -> &mut Self
+```
+
+Edit the same rig from a frame function.
+
+```rust
+use thrum::prelude::*;
+fn ease(mut camera: Screen<Camera3d>) { camera.rig().damping = seconds(0.2); }
+```
+
+### `Camera3d::follow`
+
+```rust
+pub fn follow(&mut self, entity: Entity)
+```
+
+Follow this entity from now on, with the rig as it is: an orbiting camera orbits it.
+
+```rust
+use thrum::prelude::*;
+fn spectate(mut camera: Screen<Camera3d>, other: Entity) { camera.rig().follow(other); }
+```
+
+### `Camera3d::shake`
+
+```rust
+pub fn shake(&mut self, amount: impl Into<Num>)
+```
+
+Shake the view, dying away over the rig's `shake_time`. The camera moves by up to `amount`
+metres to each side and up and down, and turns a little with it. A shake asked for while
+one plays takes the larger amount and starts again.
+
+```rust
+fn thunder(mut camera: thrum::Screen<thrum::Camera3d>) { camera.shake(0.2); }
+```
+
+### `Camera3d::cut`
+
+```rust
+pub fn cut(&mut self)
+```
+
+Show the next picture at the followed point, with no damping carried over and nothing of
+the last view blended into it.
+
+```rust
+fn new_room(mut camera: thrum::Screen<thrum::Camera3d>) { camera.cut(); }
+```
+
+### `Camera3d::ease_to`
+
+```rust
+pub fn ease_to(&mut self, other: Self, duration: Seconds)
+```
+
+Move to another camera over the given screen time, starting and stopping gently. The other
+camera runs meanwhile, so the view arrives on a moving target. Asking for the camera that
+is already running changes nothing.
+
+```rust
+use thrum::prelude::*;
+fn show_the_gate(mut camera: Screen<Camera3d>) {
+    camera.ease_to(Camera3d::looking_at([4.0, 3.0, 8.0], [0.0, 1.0, 0.0]), seconds(1.5));
+}
+```
+
+### `Camera3d::eye`
+
+```rust
+pub const fn eye(&self) -> [f32; 3]
+```
+
+Where the last picture was seen from, in metres. Inside a frame function it is this
+picture's, before any shake.
+
+```rust
+use thrum::prelude::*;
+fn near_water(camera: Screen<Camera3d>) -> bool { camera.eye()[1] < 1.0 }
+```
+
+### `Camera3d::direction`
+
+```rust
+pub fn direction(&self) -> [f32; 3]
+```
+
+The unit direction the last picture looked along. Inside a frame function it is this
+picture's, before any shake.
+
+```rust
+assert!(thrum::Camera3d::default().direction()[2] < 0.0);
+```
+
+### `Camera3d::ray`
+
+```rust
+pub fn ray(&self, point: [f32; 2]) -> Ray3d
+```
+
+The line from the camera through a point of the screen, for picking what is under the
+pointer. The point is in the pixels `Pointer::position` gives, from the top left.
+
+```rust
+use thrum::prelude::*;
+#[derive(Command)] struct GoTo(Vec3);
+fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
+    if let Some(place) = camera.ray(pointer.position()).at_height(0) {
+        outbox.send(GoTo(place));
+    }
+}
+```
 
 ## `thrum::Cell`
 
@@ -9919,6 +10033,66 @@ A neutral grey.
 
 ```rust
 assert_eq!(thrum::Color::GREY, thrum::Color::rgb(0.5, 0.5, 0.5));
+```
+
+### `Color::BLACK`
+
+```rust
+pub const BLACK: Self
+```
+
+Black.
+
+```rust
+assert_eq!(thrum::Color::BLACK, thrum::Color::rgb(0.0, 0.0, 0.0));
+```
+
+### `Color::RED`
+
+```rust
+pub const RED: Self
+```
+
+A warm red.
+
+```rust
+let _apple = thrum::Color::RED;
+```
+
+### `Color::GREEN`
+
+```rust
+pub const GREEN: Self
+```
+
+A leaf green.
+
+```rust
+let _grass = thrum::Color::GREEN;
+```
+
+### `Color::BLUE`
+
+```rust
+pub const BLUE: Self
+```
+
+A clear blue.
+
+```rust
+let _team = thrum::Color::BLUE;
+```
+
+### `Color::GOLD`
+
+```rust
+pub const GOLD: Self
+```
+
+The yellow of gold.
+
+```rust
+let _coin = thrum::Color::GOLD;
 ```
 
 ### `Color::rgb`
@@ -10468,14 +10642,6 @@ fn dev_edit(&mut self, field: &[String], value: &FieldValue) -> Result
 fn dev_decode(_: &FieldValue) -> Result<Self>
 ```
 
-### `Data::dev_shape`
-
-```rust
-fn dev_shape() -> FieldValue
-```
-
-The shape of what `dev_read` returns: a type name, or an object of field shapes.
-
 ### `Data::update_players`
 
 ```rust
@@ -10723,8 +10889,7 @@ pub fn emit(&mut self, effect: EffectAsset, at: Vec2) -> EmitDraw<'_>
 
 Play a continuous particle stream at the supplied world position for as long as this
 frame function asks for it each picture. When it is no longer asked, no more particles
-are born and those alive live out their lives. The first particle is born one interval of
-the effect's `rate` after the first ask, at any picture rate.
+are born and those alive live out their lives.
 
 ```rust
 fn rain(mut draw: thrum::Draw2d) {
@@ -12115,6 +12280,13 @@ pub struct Ground {
 
 The ground of a 3D scene.
 
+```rust
+use thrum::prelude::*;
+fn meadow(scene: &mut Scene) {
+    scene.ground(Ground::flat().material(Color::hex(0x6f8f4a)));
+}
+```
+
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ### `Ground::flat`
@@ -12125,13 +12297,23 @@ pub fn flat() -> Self
 
 Level ground at height zero, out to the horizon.
 
+```rust
+let mut scene = thrum::Scene::<()>::default();
+scene.ground(thrum::Ground::flat());
+```
+
 ### `Ground::material`
 
 ```rust
 pub fn material(self, material: impl Into<Material>) -> Self
 ```
 
-Give the ground a material, or a colour for a matte one.
+Make the ground of a material, or of a colour for a matte one.
+
+```rust
+use thrum::prelude::*;
+let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughness(0.2));
+```
 
 ### `Ground::on`
 
@@ -12140,6 +12322,12 @@ pub const fn on(self, layer: Layer) -> Self
 ```
 
 Make the ground solid on this layer. Without a layer it is only drawn.
+
+```rust
+use thrum::prelude::*;
+const LAND: Layer = Layer::new("land");
+let _solid = Ground::flat().on(LAND);
+```
 
 ## `thrum::HEARD_WITHIN`
 
@@ -13719,7 +13907,15 @@ pub struct Material {
 }
 ```
 
-How a surface takes light.
+How a surface takes light: its colour, how rough it is, whether it is a metal and how much it
+glows.
+
+A colour on its own is a matte material wherever one is asked for.
+
+```rust
+use thrum::prelude::*;
+let _wet_stone = Material::matte(Color::hex(0x55585c)).roughness(0.3);
+```
 
 Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
 
@@ -13729,7 +13925,11 @@ Implements `Clone`, `Copy`, `Data`, `Debug`, `From<Color>`, `PartialEq`.
 pub fn matte(color: Color) -> Self
 ```
 
-A matte surface.
+A dull surface, such as cloth, soil or painted wood.
+
+```rust
+let _clay = thrum::Material::matte(thrum::Color::hex(0xb5651d));
+```
 
 ### `Material::metal`
 
@@ -13737,7 +13937,23 @@ A matte surface.
 pub fn metal(color: Color) -> Self
 ```
 
-A polished metal.
+A polished metal, which reflects the sky and the Sun in its own colour.
+
+```rust
+let _coin = thrum::Material::metal(thrum::Color::GOLD);
+```
+
+### `Material::glowing`
+
+```rust
+pub fn glowing(color: Color) -> Self
+```
+
+A surface that shines with its own colour by day and by night. It lights nothing else.
+
+```rust
+let _lamp = thrum::Material::glowing(thrum::Color::hex(0xffd58a));
+```
 
 ### `Material::roughness`
 
@@ -13745,7 +13961,26 @@ A polished metal.
 pub fn roughness(self, roughness: impl Into<Num>) -> Self
 ```
 
-Set how rough the surface is, from a mirror at 0 to chalk at 1.
+Set how rough the surface is, from polished at 0 to chalk at 1.
+
+```rust
+use thrum::prelude::*;
+let _worn_steel = Material::metal(Color::GREY).roughness(0.6);
+```
+
+### `Material::glow`
+
+```rust
+pub fn glow(self, amount: impl Into<Num>) -> Self
+```
+
+Set how strongly the surface shines with its own colour: 0 not at all, 1 as
+[`glowing`](Self::glowing) does, and more for a brighter one.
+
+```rust
+use thrum::prelude::*;
+let _embers = Material::matte(Color::hex(0x7a2410)).glow(0.3);
+```
 
 ## `thrum::Mix`
 
@@ -13797,21 +14032,39 @@ fn show(mut ui: thrum::Ui) { ui.modal("Choice", |_| {}).pausing(); }
 
 ```rust
 pub struct Model {
+    pub material: Material,
     /* private fields */
 }
 ```
 
-A 3D shape an entity shows.
+A 3D shape an entity shows at its `Transform3d`, in metres.
+
+The transform is at the shape's centre, or at the middle of its foot with
+[`standing`](Self::standing). A shape with no size on one axis shows nothing.
+
+```rust
+use thrum::prelude::*;
+fn stage(mut entities: Entities) {
+    entities.spawn((
+        Transform3d::at(0, 1, 0),
+        Model::cuboid(2, 1, 2).material(Material::metal(Color::GOLD)),
+    ));
+}
+```
 
 Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
 
 ### `Model::cuboid`
 
 ```rust
-pub fn cuboid(x: impl Into<Num>, y: impl Into<Num>, z: impl Into<Num>) -> Self
+pub fn cuboid(width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self
 ```
 
-A box by its width, height and depth in metres.
+A box by its width, height and depth.
+
+```rust
+let _crate = thrum::Model::cuboid(1, 1, 1);
+```
 
 ### `Model::sphere`
 
@@ -13819,7 +14072,11 @@ A box by its width, height and depth in metres.
 pub fn sphere(radius: impl Into<Num>) -> Self
 ```
 
-A ball by its radius in metres.
+A ball by its radius.
+
+```rust
+let _ball = thrum::Model::sphere(0.5);
+```
 
 ### `Model::capsule`
 
@@ -13827,7 +14084,12 @@ A ball by its radius in metres.
 pub fn capsule(radius: impl Into<Num>, height: impl Into<Num>) -> Self
 ```
 
-An upright capsule by its radius and full height in metres.
+An upright capsule by its radius and full height, round caps included. A height under
+twice the radius shows a ball.
+
+```rust
+let _person = thrum::Model::capsule(0.4, 1.8);
+```
 
 ### `Model::cylinder`
 
@@ -13835,7 +14097,37 @@ An upright capsule by its radius and full height in metres.
 pub fn cylinder(radius: impl Into<Num>, height: impl Into<Num>) -> Self
 ```
 
-An upright cylinder by its radius and height in metres.
+An upright cylinder by its radius and height.
+
+```rust
+let _trunk = thrum::Model::cylinder(0.3, 2);
+```
+
+### `Model::cone`
+
+```rust
+pub fn cone(radius: impl Into<Num>, height: impl Into<Num>) -> Self
+```
+
+An upright cone by the radius of its foot and its height, with its point at the top.
+
+```rust
+let _tent = thrum::Model::cone(1.5, 2);
+```
+
+### `Model::standing`
+
+```rust
+pub const fn standing(self) -> Self
+```
+
+Put the transform at the middle of the shape's foot instead of at its centre, so a shape
+at height zero stands on the ground and grows upward from it.
+
+```rust
+use thrum::prelude::*;
+let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
+```
 
 ### `Model::material`
 
@@ -13843,7 +14135,42 @@ An upright cylinder by its radius and height in metres.
 pub fn material(self, material: impl Into<Material>) -> Self
 ```
 
-Give the model a material, or a colour for a matte one.
+Make the shape of a material, or of a colour for a matte one.
+
+```rust
+use thrum::prelude::*;
+let _grass = Model::cuboid(4, 1, 4).material(Color::GREEN);
+let _coin = Model::cylinder(0.3, 0.05).material(Material::metal(Color::GOLD));
+```
+
+## `thrum::ModelLook`
+
+```rust
+pub struct ModelLook {
+    pub material: Material,
+    pub scale: [f32; 3],
+    pub hidden: bool,
+}
+```
+
+How an entity's model looked in one picture, as `TestScreen::model_look` reads it.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Orchard")
+    .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    .test()
+    .unwrap();
+let apple = game
+    .spawn((Transform3d::ORIGIN, Model::sphere(0.1).material(Color::RED)))
+    .unwrap();
+game.screen().picture(true).unwrap();
+let look = game.screen().model_look(apple).unwrap();
+assert_eq!(look.material, Material::matte(Color::RED));
+assert!(!look.hidden);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::Motion`
 
@@ -17397,6 +17724,55 @@ fn choose(random: thrum::Random, entity: thrum::Entity) -> u32 {
 }
 ```
 
+## `thrum::Ray3d`
+
+```rust
+pub struct Ray3d {
+    pub origin: Vec3,
+    pub direction: Vec3,
+}
+```
+
+A line that starts at a point and runs on in one direction, as `Camera3d::ray` gives.
+
+```rust
+use thrum::prelude::*;
+let ray = Ray3d { origin: vec3(0, 2, 0), direction: vec3(0, -1, 0) };
+assert_eq!(ray.at(1), vec3(0, 1, 0));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Ray3d::at`
+
+```rust
+pub fn at(self, distance: impl Into<Num>) -> Vec3
+```
+
+The point this far along the line, in metres.
+
+```rust
+use thrum::prelude::*;
+fn in_front(camera: Screen<Camera3d>, pointer: Pointer) -> Vec3 {
+    camera.ray(pointer.position()).at(3)
+}
+```
+
+### `Ray3d::at_height`
+
+```rust
+pub fn at_height(self, height: impl Into<Num>) -> Option<Vec3>
+```
+
+Where the line meets level ground at this height, or `None` when it runs level or away.
+
+```rust
+use thrum::prelude::*;
+let ray = Ray3d { origin: vec3(0, 2, 0), direction: vec3(0, -1, 0) };
+assert_eq!(ray.at_height(0), Some(Vec3::ZERO));
+assert_eq!(ray.at_height(5), None);
+```
+
 ## `thrum::Recording`
 
 ```rust
@@ -18435,7 +18811,8 @@ pub fn camera(&mut self, camera: impl Into<SceneCamera>)
 ```
 
 Choose the camera this scene starts with. A `Camera2d` makes it a 2D scene and a
-`Camera3d` a 3D one.
+`Camera3d` a 3D one, and a game is one or the other in every scene that shows a world. A
+scene with only an interface needs no camera.
 
 ```rust
 let mut scene = thrum::Scene::<()>::default();
@@ -18450,7 +18827,8 @@ valley.camera(thrum::Camera3d::following_my_character());
 pub fn sky(&mut self, sky: Sky)
 ```
 
-Choose the Sun and air this 3D scene starts with.
+Choose the Sun and air this 3D scene starts with. The screen's `Screen<Sky>` changes them
+while it runs.
 
 ```rust
 let mut scene = thrum::Scene::<()>::default();
@@ -18722,12 +19100,22 @@ assert!(game.in_scene::<Play>());
 ## `thrum::SceneCamera`
 
 ```rust
-pub struct SceneCamera(_);
+pub enum SceneCamera {
+    Flat(Camera2d),
+    Deep(Camera3d),
+}
 ```
 
-The camera a scene starts with, which also says whether the scene is 2D or 3D.
+The camera `Scene::camera` takes: a `Camera2d` for a 2D scene or a `Camera3d` for a 3D one.
 
-Implements `From<Camera2d>`, `From<Camera3d>`.
+```rust
+use thrum::prelude::*;
+fn stage(scene: &mut Scene, camera: impl Into<thrum::SceneCamera>) { scene.camera(camera); }
+fn table(scene: &mut Scene) { stage(scene, Camera2d::fit_height(14.0)); }
+fn valley(scene: &mut Scene) { stage(scene, Camera3d::orbiting_my_character()); }
+```
+
+Implements `Clone`, `Copy`, `From<Camera2d>`, `From<Camera3d>`, `TrivialClone`.
 
 ## `thrum::SceneRequest`
 
@@ -19470,6 +19858,24 @@ fn dress(mut shown: thrum::Shown<thrum::Sprite>, entity: thrum::Entity) {
 ### `Shown::of`
 
 ```rust
+pub fn of(&mut self, entity: Entity) -> ShownModel<'_>
+```
+
+Dress one entity's model on this screen.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Apple;
+fn bob(apples: Query<Entity, With<Apple>>, mut shown: Shown<Model>, frame: Frame) {
+    for apple in &apples {
+        shown.of(apple).turn_y(frame.seconds());
+    }
+}
+```
+
+### `Shown::of`
+
+```rust
 pub fn of(&mut self, entity: Entity) -> ShownSound<'_>
 ```
 
@@ -19533,6 +19939,151 @@ Leave the light out of this picture.
 
 ```rust
 fn out(light: thrum::ShownLight<'_>) { light.hide(); }
+```
+
+## `thrum::ShownModel`
+
+```rust
+pub struct ShownModel<'a> {
+    /* private fields */
+}
+```
+
+A model dressed on the current screen for this picture. The world never sees it.
+
+```rust
+use thrum::prelude::*;
+fn dress(mut shown: Shown<Model>, entity: Entity) { let _model = shown.of(entity); }
+```
+
+### `ShownModel::turn_y`
+
+```rust
+pub fn turn_y(&mut self, radians: f32)
+```
+
+Turn the model about its own upward axis by an angle in radians, anticlockwise seen from
+above, on top of the entity's own rotation. The entity still glides between ticks.
+
+```rust
+use thrum::prelude::*;
+fn spin(coin: &mut thrum::ShownModel, frame: Frame) { coin.turn_y(frame.seconds() * 3.0); }
+```
+
+### `ShownModel::turn_x`
+
+```rust
+pub fn turn_x(&mut self, radians: f32)
+```
+
+Tip the model about its own sideways axis by an angle in radians: its front lifts for a
+positive angle. It comes after `turn_y`.
+
+```rust
+fn nod(head: &mut thrum::ShownModel) { head.turn_x(-0.2); }
+```
+
+### `ShownModel::turn_z`
+
+```rust
+pub fn turn_z(&mut self, radians: f32)
+```
+
+Lean the model about its own front-to-back axis by an angle in radians: it leans to its
+left for a positive angle. It comes after `turn_y` and `turn_x`.
+
+```rust
+fn bank(ship: &mut thrum::ShownModel) { ship.turn_z(0.4); }
+```
+
+### `ShownModel::offset`
+
+```rust
+pub fn offset(&mut self, displacement: [f32; 3])
+```
+
+Move the model along the world's axes, in metres.
+
+```rust
+use thrum::prelude::*;
+fn bob(apple: &mut thrum::ShownModel, frame: Frame) {
+    apple.offset([0.0, 0.1 * frame.seconds().sin(), 0.0]);
+}
+```
+
+### `ShownModel::scale`
+
+```rust
+pub fn scale(&mut self, multiplier: f32)
+```
+
+Multiply the model's size about its transform.
+
+```rust
+fn grow(apple: &mut thrum::ShownModel) { apple.scale(1.5); }
+```
+
+### `ShownModel::scale_xyz`
+
+```rust
+pub fn scale_xyz(&mut self, x: f32, y: f32, z: f32)
+```
+
+Multiply the model's width, height and depth separately about its transform, to squash or
+stretch it. `scale(s)` is `scale_xyz(s, s, s)`.
+
+```rust
+fn land(hero: &mut thrum::ShownModel) { hero.scale_xyz(1.2, 0.7, 1.2); }
+```
+
+### `ShownModel::material`
+
+```rust
+pub fn material(&mut self, material: impl Into<Material>)
+```
+
+Show the model in another material, or a matte colour.
+
+```rust
+use thrum::prelude::*;
+fn mark(goal: &mut thrum::ShownModel) { goal.material(Material::glowing(Color::GOLD)); }
+```
+
+### `ShownModel::tint`
+
+```rust
+pub fn tint(&mut self, tint: Color)
+```
+
+Multiply the material's colour.
+
+```rust
+use thrum::prelude::*;
+fn chill(hero: &mut thrum::ShownModel) { hero.tint(Color::hex(0x9fc4ff)); }
+```
+
+### `ShownModel::flash`
+
+```rust
+pub fn flash(&mut self, duration: Seconds)
+```
+
+Light the model white for a duration on the screen's clock.
+
+```rust
+fn hit(hero: &mut thrum::ShownModel) { hero.flash(thrum::seconds(0.1)); }
+```
+
+### `ShownModel::hide`
+
+```rust
+pub fn hide(&mut self)
+```
+
+Leave the model out of this picture, with its shadow.
+
+```rust
+fn first_person(me: &mut thrum::ShownModel) { me.hide(); }
 ```
 
 ## `thrum::ShownSound`
@@ -19839,7 +20390,17 @@ pub struct Sky {
 }
 ```
 
-The Sun and the air.
+The Sun and the air of a 3D scene, on this player's screen.
+
+The Sun lights the scene and colours the air by where it stands: a low Sun is warm and its
+shadows are long, and below the horizon the scene falls to night. A frame function can move it
+through `Screen<Sky>`, for example from a time of day the rules keep.
+
+```rust
+use thrum::prelude::*;
+fn orchard(scene: &mut Scene) { scene.sky(Sky::clear().sun(22.0, 235.0)); }
+fn evening(mut sky: Screen<Sky>, frame: Frame) { sky.sun_height = 20.0 - frame.in_scene(); }
+```
 
 Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
@@ -19849,7 +20410,11 @@ Implements `Clone`, `Copy`, `Debug`, `Default`, `PartialEq`, `StructuralPartialE
 pub const fn clear() -> Self
 ```
 
-A clear day.
+A clear day with the Sun over the viewer's right shoulder.
+
+```rust
+assert_eq!(thrum::Sky::clear(), thrum::Sky::default());
+```
 
 ### `Sky::sun`
 
@@ -19857,7 +20422,11 @@ A clear day.
 pub const fn sun(self, height: f32, bearing: f32) -> Self
 ```
 
-Put the Sun at a height and a bearing, in degrees.
+Put the Sun at a height above the horizon and a bearing, in degrees.
+
+```rust
+let _late_afternoon = thrum::Sky::clear().sun(22.0, 235.0);
+```
 
 ## `thrum::Slot`
 
@@ -21013,11 +21582,10 @@ game.press(Controls::JUMP);
 pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V)
 ```
 
-Supply the first player's direction, axis, heading or aim.
+Supply the first player's direction, axis or heading.
 
 An axis takes a number. A stick takes a `Stick` such as `Stick::RIGHT`, a `Vec2` or an
-`(x, y)` pair. A heading takes a `Heading` or an `Angle`. An aim takes an `Aim` or a
-`(yaw, pitch)` pair of angles, and stops at its pitch limits.
+`(x, y)` pair. A heading takes a `Heading` or an `Angle`.
 
 ```rust
 game.steer(Controls::MOVE_X, 1);
@@ -21026,10 +21594,6 @@ game.steer(Controls::MOVE_X, 1);
 ```rust
 game.steer(Pilot::WALK, Stick::RIGHT);
 game.steer(Pilot::WALK, vec2(0, 1));
-```
-
-```rust
-game.steer(Walk::LOOK, (Angle::degrees(90), Angle::degrees(-20)));
 ```
 
 ### `TestGame::stall_input`
@@ -22499,7 +23063,7 @@ peer.press(Controls::JUMP);
 pub fn steer<A: Actions, T: Steering<V>, V>(&mut self, action: Action<A, T>, value: V)
 ```
 
-Supply a direction, axis, heading or aim.
+Supply a direction, axis or heading.
 
 ```rust
 let mut peer = game.player(Player::FIRST);
@@ -22531,6 +23095,75 @@ The local screen of a windowless game.
 use thrum::prelude::*;
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 let _screen = game.screen();
+```
+
+### `TestScreen::model_look`
+
+```rust
+pub fn model_look(&self, entity: Entity) -> Option<ModelLook>
+```
+
+Read how an entity's model looks in the last picture: what the frame functions dressed it
+with, over the entity's own material and scale. `None` when it shows no model.
+
+```rust
+use thrum::prelude::*;
+fn hot(all: Query<Entity, With<Model>>, mut shown: Shown<Model>) {
+    for entity in &all { shown.of(entity).material(Color::RED); }
+}
+let mut game = Game::new("Forge")
+    .scene(|scene: &mut Scene| {
+        scene.camera(Camera3d::default());
+        scene.each_frame(hot);
+    })
+    .test()
+    .unwrap();
+let anvil = game.spawn((Transform3d::ORIGIN, Model::cuboid(1, 1, 1))).unwrap();
+game.step().unwrap();
+game.screen().picture(true).unwrap();
+let look = game.screen().model_look(anvil).unwrap();
+assert_eq!(look.material, Material::matte(Color::RED));
+```
+
+### `TestScreen::model_pose`
+
+```rust
+pub fn model_pose(&self, entity: Entity) -> Option<Pose3d>
+```
+
+Read where an entity's model was drawn in the last picture, after prediction and anything
+a frame function added. `None` before a picture is drawn, or when the model is hidden.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Orchard")
+    .scene(|scene: &mut Scene| scene.camera(Camera3d::default()))
+    .test()
+    .unwrap();
+let apple = game.spawn((Transform3d::at(2, 3, 0), Model::sphere(0.1))).unwrap();
+game.step().unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().model_pose(apple).unwrap().position, [2.0, 3.0, 0.0]);
+```
+
+### `TestScreen::camera3d`
+
+```rust
+pub fn camera3d(&self) -> Camera3d
+```
+
+Read the running 3D camera as the last picture left it.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Orchard")
+    .scene(|scene: &mut Scene| {
+        scene.camera(Camera3d::looking_at([0.0, 2.0, 6.0], [0.0, 0.0, 0.0]));
+    })
+    .test()
+    .unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().camera3d().eye(), [0.0, 2.0, 6.0]);
 ```
 
 ### `TestScreen::key`
@@ -22772,24 +23405,6 @@ Sample relative pointer motion.
 use thrum::{Game, Scene};
 let mut game = Game::new("Room").scene(|_: &mut Scene| {}).test().unwrap();
 game.screen().move_pointer(5.0, 0.0);
-```
-
-### `TestScreen::look`
-
-```rust
-pub fn look<A: ScreenActions, T: Look>(&self, action: Action<A, T>) -> Aim
-```
-
-Read where a heading or aim looks on this screen now, ahead of the tick that will admit it.
-
-```rust
-use thrum::prelude::*;
-#[derive(Actions)] struct Walk { #[bind(Mouse::look())] look: Aim }
-fn read(_: Inputs<'_, Walk>) {}
-let mut game = Game::new("Room").scene(|scene: &mut Scene| scene.rules(read)).test().unwrap();
-game.screen().pointer_captured(true);
-game.screen().move_pointer(0.0, -100.0);
-assert!(game.screen().look(Walk::LOOK).direction().y > 0);
 ```
 
 ### `TestScreen::pointer_capture`
@@ -24400,7 +25015,8 @@ assert_eq!(Transform3d::ORIGIN.scaled(2).scale, Num::from(2));
 pub fn teleport(&mut self, point: Vec3)
 ```
 
-Move immediately to a different point.
+Move immediately to a different point. The next picture shows the entity there at once: it
+and a camera that follows it do not glide over the way between.
 ```rust
 use thrum::prelude::*;
 let mut at = Transform3d::ORIGIN;
