@@ -86,6 +86,7 @@ const quality = async (tab, site, mark) => {
   await tab.call('Page.navigate', { url: site.url });
   await tab.start();
   await tab.reach('running');
+  mark('running');
   await delay(2000);
   for (const name of ['low', 'ultra']) {
     mark(name);

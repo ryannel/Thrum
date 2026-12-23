@@ -204,6 +204,8 @@ pub struct WebShell<W: InlineWorld, V: SceneSource<W::Page>> {
     clock: PageClock,
     callbacks: u64,
     presented: u64,
+    /// Submission order of the newest frame the GPU has finished.
+    completed: Option<u64>,
     unavailable: u64,
     lifecycle: InlineLifecycle,
     needs_reconfigure: bool,
@@ -353,6 +355,7 @@ where
         clock: PageClock::new(),
         callbacks: 0,
         presented: 0,
+        completed: None,
         unavailable: 0,
         lifecycle: InlineLifecycle::default(),
         needs_reconfigure: false,
@@ -839,6 +842,7 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
 
     fn collect_completed(&mut self) -> Result<(), FrameError> {
         while let Some(mut sample) = self.host.poll_completed()? {
+            self.completed = self.completed.max(Some(sample.submission_order));
             if self.samples.len() < SAMPLES
                 || self.profile.is_enabled()
                 || self.timing_observation.is_observing()
@@ -1084,6 +1088,11 @@ impl<W: InlineWorld, V: SceneSource<W::Page>> WebShell<W, V> {
     /// Surface presentation calls, not physical displayed frames.
     pub fn presented(&self) -> u64 {
         self.presented
+    }
+
+    /// Submission order of the newest frame the GPU has finished, over every device generation.
+    pub fn completed_submission(&self) -> Option<u64> {
+        self.completed
     }
 
     /// GPU-complete frame samples of the current device generation, at most [`SAMPLES`].

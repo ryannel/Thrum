@@ -58,8 +58,8 @@ macro_rules! export_page_methods {
                 self.page_runtime_mut().frame(now)
             }
 
-            /// Whether a frame with the scene's content in it has been presented. Once true, it
-            /// stays true through a lost and replaced device.
+            /// Whether a frame with the scene's content in it has been presented and the GPU
+            /// has finished it. Once true, it stays true through a lost and replaced device.
             /// # Errors
             /// Content the picture needs cannot be drawn.
             pub fn first_picture(&mut self) -> Result<bool, JsValue> {

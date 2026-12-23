@@ -29,7 +29,18 @@ pub struct PageGame<G: Game<World: InlineWorld>> {
     timing: ControlTiming,
     attachment_error: Option<Box<dyn FnMut(String)>>,
     profile_notice: Option<Box<dyn FnMut(DeviceProfiles)>>,
-    first_picture: bool,
+    first_picture: FirstPicture,
+}
+
+/// How far the first picture with the scene's content in it has come.
+#[derive(Clone, Copy)]
+enum FirstPicture {
+    /// No such frame has been presented.
+    Awaited,
+    /// This submission holds it. A browser can compile for seconds more before it shows it.
+    Submitted(Option<u64>),
+    /// The GPU has finished it.
+    Shown,
 }
 
 impl<G: Game<World: InlineWorld>> PageGame<G> {
@@ -64,7 +75,7 @@ impl<G: Game<World: InlineWorld>> PageGame<G> {
             timing,
             attachment_error: None,
             profile_notice: None,
-            first_picture: false,
+            first_picture: FirstPicture::Awaited,
         })
     }
 
@@ -157,10 +168,18 @@ impl<G: Game<World: InlineWorld>> PageRuntime for PageGame<G> {
     }
 
     fn first_picture(&mut self) -> Result<bool, JsValue> {
-        if !self.first_picture && self.shell.presented() > 0 {
-            self.first_picture = self.game.content_drawn().map_err(js)?;
+        if matches!(self.first_picture, FirstPicture::Awaited)
+            && self.shell.presented() > 0
+            && self.game.content_drawn().map_err(js)?
+        {
+            self.first_picture = FirstPicture::Submitted(self.shell.host().last_submission());
         }
-        Ok(self.first_picture)
+        if let FirstPicture::Submitted(order) = self.first_picture
+            && self.shell.completed_submission() >= order
+        {
+            self.first_picture = FirstPicture::Shown;
+        }
+        Ok(matches!(self.first_picture, FirstPicture::Shown))
     }
 
     fn set_visible(&mut self, visible: bool, now: f64) -> Result<(), JsValue> {
