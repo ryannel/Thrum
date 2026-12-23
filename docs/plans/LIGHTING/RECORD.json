@@ -3,8 +3,8 @@
   "design": {
     "verdict": "changes",
     "review": ".orchestrate/evidence/LIGHTING/design-review.md",
-    "commit": "6cd4fa16a94f7e43df0fe20e48f925ab831ed50a",
-    "hash": "221d1b11f24679ddefee5a118d3fefe720445a1bcdc3d0449078bbace47865ae",
+    "commit": "a7facf3a46b9c192dde9173d380c22976cb2149f",
+    "hash": "637d46ebbdee2fefc66e910071619432c0879a50fe71631e1e5b77810a7a1b74",
     "by": "review",
     "host": "claude",
     "model": "claude-opus-5-6",
@@ -15,13 +15,13 @@
     "cli": "2.1.354 (Claude Code)",
     "path": "headless",
     "usage": {
-      "input": 179885,
-      "cached": 1856839,
-      "output": 20678,
-      "cost_usd": 2.22388,
+      "input": 142625,
+      "cached": 1277699,
+      "output": 13391,
+      "cost_usd": 1.664256,
       "turns": 1
     },
-    "at": "2026-12-22T23:11:08Z"
+    "at": "2026-12-23T00:09:16Z"
   },
   "work_packages": {
     "WP1": {
@@ -597,6 +597,29 @@
         "WP18",
         "WP19"
       ]
+    },
+    {
+      "verdict": "changes",
+      "review": ".orchestrate/evidence/LIGHTING/design-review-5.md",
+      "commit": "6cd4fa16a94f7e43df0fe20e48f925ab831ed50a",
+      "hash": "221d1b11f24679ddefee5a118d3fefe720445a1bcdc3d0449078bbace47865ae",
+      "by": "review",
+      "host": "claude",
+      "model": "claude-opus-5-6",
+      "effort": "high",
+      "observed": {
+        "model": "claude-opus-5-6"
+      },
+      "cli": "2.1.354 (Claude Code)",
+      "path": "headless",
+      "usage": {
+        "input": 179885,
+        "cached": 1856839,
+        "output": 20678,
+        "cost_usd": 2.22388,
+        "turns": 1
+      },
+      "at": "2026-12-22T23:11:08Z"
     }
   ]
 }
