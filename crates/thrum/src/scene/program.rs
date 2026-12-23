@@ -726,7 +726,7 @@ impl Program {
                         add_access(&mut accesses, column, mode);
                     }
                 }
-                for hooks in crate::physics::bodies(&columns) {
+                for hooks in crate::physics::bodies(columns) {
                     let [body, collider, at] =
                         [hooks.body, hooks.collider, hooks.transform].map(|column| column());
                     let writes = [body, collider].map(|column| {

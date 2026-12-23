@@ -77,6 +77,10 @@ pub(crate) fn heap(scene: &mut Scene) {
 }
 
 /// Crates in columns of ten, each turned and shifted a little from the one below.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn columns(mut entities: Entities<'_>, rain: Res<'_, Rain>, mut random: Random) {
     for index in 0..i32::try_from(rain.0).unwrap_or(0) {
         let (column, level) = (index / 10, index % 10);
@@ -177,6 +181,10 @@ fn walk(body: &mut Body3d, walk: &Walk) {
 }
 
 /// Drop a ball, a capsule, a box or a hammer over the rolling ground, turning as it falls.
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn rain(mut entities: Entities<'_>, rain: Res<'_, Rain>, mut random: Random, tick: Tick) {
     let now = tick.number();
     let due =
@@ -227,6 +235,10 @@ fn raise(mut lifts: Query<'_, &mut Transform3d, With<Lift>>, tick: Tick) {
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn tally(
     contacts: Events<'_, Contact3d>,
     doors: Query<'_, Entity, With<Doorway>>,
@@ -245,6 +257,10 @@ fn tally(
     }
 }
 
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the SDK lends rule parameters by value"
+)]
 fn watch(
     mut stacked: Query<'_, (&Body3d, &mut Stacked)>,
     loads: Query<'_, &Transform3d, With<Load>>,

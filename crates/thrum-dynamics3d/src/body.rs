@@ -997,7 +997,7 @@ impl BodyState {
         self.restitution.encode(digest);
         self.friction.encode(digest);
         self.gravity_scale.encode(digest);
-        let marks = u8::from(self.sensor) * SENSOR | u8::from(self.upright) * UPRIGHT;
+        let marks = (u8::from(self.sensor) * SENSOR) | (u8::from(self.upright) * UPRIGHT);
         marks.encode(digest);
         encode_vector(self.force, digest);
         encode_vector(self.torque, digest);

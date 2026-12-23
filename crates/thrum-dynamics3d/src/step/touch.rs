@@ -67,7 +67,7 @@ impl BodyStep {
                     key: self.slot_key(a, b),
                     ranks,
                     shapes,
-                    manifold: meeting.from_start(),
+                    manifold: meeting.at_start(),
                     shifts: (meeting.shift, Vector3::ZERO),
                 };
                 self.touch(given, &touch);
@@ -147,7 +147,7 @@ impl BodyStep {
         }) else {
             return;
         };
-        let (manifold, shift) = (meeting.from_start(), meeting.shift);
+        let (manifold, shift) = (meeting.at_start(), meeting.shift);
         let touch = match surface.id {
             SurfaceId::Level { piece, primitive } => {
                 let owner = self.placement.slots[slot];

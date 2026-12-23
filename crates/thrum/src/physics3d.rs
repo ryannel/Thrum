@@ -1011,7 +1011,7 @@ impl Scratch {
         self.events.clear();
         self.step
             .step_with_level(
-                tick.number().0.into(),
+                tick.number().0,
                 &settings,
                 &mut self.entries,
                 Some(ground),

@@ -1124,6 +1124,8 @@ fn entity_of(id: StableId) -> Option<Entity> {
 /// let mut game = Game::new("Fall").scene(fall).test().unwrap();
 /// game.step().unwrap();
 /// ```
+/// # Errors
+/// A body is outside the world or is not a finite number.
 #[expect(
     clippy::needless_pass_by_value,
     reason = "the SDK lends rule parameters by value"

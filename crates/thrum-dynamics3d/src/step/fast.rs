@@ -28,7 +28,7 @@ pub(super) struct Meeting {
 
 impl Meeting {
     /// The contact with each gap measured from where the tick starts.
-    pub(super) fn from_start(&self) -> ContactManifold {
+    pub(super) fn at_start(&self) -> ContactManifold {
         let mut manifold = self.manifold;
         let closing = self.shift.dot(manifold.normal);
         for point in &mut manifold.points[..usize::from(manifold.count)] {
