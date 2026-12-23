@@ -393,7 +393,11 @@ impl Locomotion {
                         sample::sample(self, to, matched, &mut new);
                         old.globals(&self.parents);
                         new.globals(&self.parents);
-                        let joints = self.set.legs().iter().flat_map(|l| l.chain());
+                        let joints = self
+                            .set
+                            .legs()
+                            .iter()
+                            .flat_map(thrum_asset::animation::Leg::chain);
                         Some(
                             joints
                                 .map(|&j| {
