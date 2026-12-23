@@ -1,8 +1,9 @@
 pub(crate) use crate::cases::{box_at, capsule, cube, n, ratio, sphere, v, x};
 pub(crate) use thrum_core::profile::Number;
 pub(crate) use thrum_sim3d::{
-    Collider, ColliderIndex, FixedLevel, MeshPlacement, MeshSource, MoveIndex, MoveResult,
-    MoveScene, MoveSettings, MoveTarget, Piece, PieceBuilder, Shape, Surface, Vector3, move_shape,
+    Collider, ColliderIndex, FixedLevel, Heightfield, MeshPlacement, MeshSource, MoveIndex,
+    MoveResult, MoveScene, MoveSettings, MoveTarget, Piece, PieceBuilder, Shape, Surface, Vector3,
+    move_shape,
 };
 
 pub(crate) const ZERO: Vector3 = Vector3::ZERO;

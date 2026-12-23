@@ -7,6 +7,14 @@
 
 ## Unreleased
 
+- Rules can use 3D space. `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` are the 2D calls with a
+  `Vec3`: a character walks, jumps, climbs steps and is stopped by walls with one `move_shape`, and
+  rules ask what is near, in sight or underfoot. `Ground::on` makes flat ground solid, `Terrain` is
+  rolling ground from rows of heights, and a placed `Model` is solid by its real shape. See
+  [the 3D chapter](../../docs/sdk/levels3d.md).
+- `Transform3d` gains `follow`, `turn_y` and `moved`, and `Vec3` gains `UP` and `cross`. A 3D
+  `teleport` is a cut in the picture, as a 2D one is.
+- `TestGame::level3d` reads the committed 3D level.
 - A game can use the versioned SDK through one dependency line. The default uses the released
   wgpu backend, with `pinned-metal` and the two template patches available for the native Mac paths.
   `thrum check` explains how to restore the pin without discarding the game's lockfile.
