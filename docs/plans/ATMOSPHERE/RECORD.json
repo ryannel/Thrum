@@ -2733,12 +2733,12 @@
       }
     },
     "WP33": {
-      "definitions": "1b24f62e475b73475a513ca0d36e0b3b9a8f4fbb0cf8acb698d19f0b24bb8d67",
+      "definitions": "3d895763ab9799d50fa64c237bf286b383302d2bc0014e7d5fc98077c09f1dc2",
       "reviews": [],
       "authorised": {
         "by": "plan",
         "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its Must Fi",
-        "at": "2026-12-22T23:12:56Z"
+        "at": "2026-12-23T01:17:32Z"
       }
     }
   },
@@ -2974,11 +2974,15 @@
     {
       "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its Must Fix findings.\n\nA planner limited to ATMOSPHERE stopped. The end of its report:\nustc` processes sat at 0% CPU, some for over 90 minutes. My build stalled until I ran it with `RUSTC_WRAPPER=\"\"`. I left the shared sccache server alone.\n\n**Written in ATMOSPHERE, reuse it:**\n- **Must Fix 1:** the named airs and ground colour are built either way, and the trial picks only the default. WP33.4 and WP33.5 judge distance only if the default changed.\n- **Must Fix 2:** WP33.2 adds Metal cases for the ground's share of light, an opaque overlay and the probe's miss.\n- **Suggestions taken:** 1 to 5 and 7. Suggestion 6 is left: it waits on `CREATOR` WP7, and its other half would change items in WP27 and WP28.\n- **Assumptions, names, references:** none new. The default ground colour, about (0.18, 0.17, 0.10), is a starting guess.\n\n**Still to do in `docs/plans/LIGHTING/DESIGN.md`, \"Lighting a probe\":** replace \"A miss returns the environment's diffuse source for the ray's direction\" with: \"A miss returns the sky's radiance in the ray's direction, with the scene's ground colour below the horizon, and never the diffuse product, which is already averaged over a hemisphere. Every ray provider returns the same. `ATMOSPHERE` WP33 makes this change in `batch.wgsl`.\" Link it to ATMOSPHERE's WP33 section, add a line to LIGHTING's `LOG.md`, and update point 3 of ATMOSPHERE's 22 December log entry. No LIGHTING item changes.\n\nBLOCKED: needs LIGHTING's files, to say that a missed probe ray returns the sky's radiance with the ground colour below the horizon, changed by ATMOSPHERE WP33 What it wrote is kept in the latest stash, 'planner: The design review of ATMOSPHERE at .orchestrate/evidence/ATM'; reuse what holds up.",
       "at": "2026-12-22T23:12:56Z"
+    },
+    {
+      "task": "The design review of ATMOSPHERE at .orchestrate/evidence/ATMOSPHERE/design-review.md asked for changes, with its Must Fix findings.",
+      "at": "2026-12-23T01:17:32Z"
     }
   ],
   "planner": {
     "host": "claude",
-    "at": "2026-12-22T23:12:56Z"
+    "at": "2026-12-23T01:17:32Z"
   },
   "design_history": [
     {
