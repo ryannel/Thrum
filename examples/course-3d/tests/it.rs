@@ -14,5 +14,9 @@ fn retained_slice_is_reproduced_after_rewinds() {
     assert_eq!(expected.len(), 240);
     assert_eq!(trace.timeline, expected);
     assert_eq!(trace.rewinds, 2);
-    assert_eq!(trace.sunk, 0);
+    assert!(
+        trace.faults.iter().all(|&(_, count)| count == 0),
+        "{:?}",
+        trace.faults
+    );
 }

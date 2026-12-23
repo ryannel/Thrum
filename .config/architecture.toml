@@ -242,9 +242,9 @@ allowed_workspace_dependencies = ["thrum-engine"]
 runner = "course-3d-run"
 sizes = [[24, 1200], [200, 600]]
 wire = false
-witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "changed_rewinds"]
+witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "barred", "changed_rewinds"]
 traces = [
-    { name = "course", retained = "examples/course-3d/retained/course.txt", variant = false, witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "changed_rewinds"] },
+    { name = "course", retained = "examples/course-3d/retained/course.txt", variant = false, witnesses = ["floors", "walls", "ceilings", "climbs", "jumps", "carried", "hills", "high", "sheltered", "inside_room", "gate_moves", "barred", "changed_rewinds"] },
 ]
 
 [packages.course-3d-run]

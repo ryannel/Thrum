@@ -1,6 +1,6 @@
 //! The yard's rules: how a walker moves, what it can ask about, and what the run has seen.
 
-use thrum::prelude::*;
+use thrum::{Moved3d, Surface, prelude::*};
 
 use crate::yard::{self, GROUND, HALF, STOP};
 
@@ -18,6 +18,10 @@ const JUMP: Num = num(6.5);
 /// How fast the walkers walk, in metres each second.
 const SPEEDS: [Num; 6] = [num(0.5), num(1.4), num(2.5), num(4.0), num(7.0), num(11.0)];
 const DECK_TOP: Num = num(2.4);
+/// The width, height and depth of the deck.
+const DECK: Vec3 = Vec3::lit(5.0, 0.4, 5.0);
+/// How many ticks in a row a walker may stand still that has somewhere to go and nothing in its way.
+const PATIENCE: u32 = 20;
 
 /// How many walkers beside the player's.
 #[derive(Resource)]
@@ -33,6 +37,10 @@ pub(crate) struct Walker {
     stands: bool,
     /// The moving thing underfoot, which carries it.
     deck: Option<Entity>,
+    /// Ticks in a row it has asked to walk, met no wall and hardly moved.
+    still: u32,
+    /// Whether it has kept its feet on a floor since it last stood at the height of the ground.
+    came_up: bool,
     /// What it has seen, kept so that every answer is part of the world's digest.
     neighbours: u32,
     sight: Num,
@@ -48,6 +56,8 @@ impl Walker {
             fall: Num::ZERO,
             stands: false,
             deck: None,
+            still: 0,
+            came_up: false,
             neighbours: 0,
             sight: Num::ZERO,
             drop: Num::ZERO,
@@ -79,16 +89,26 @@ pub(crate) struct Run {
     pub(crate) sheltered: u32,
     pub(crate) inside_room: u32,
     pub(crate) gate_moves: u32,
-    /// Ticks a walker spent inside something solid, or under the ground.
+    /// Ticks a walker was stopped at a barrier.
+    pub(crate) barred: u32,
+    /// Ticks a walker spent inside something solid or the deck, or under the ground.
     pub(crate) sunk: u32,
+    /// Times a walker stood still on open ground with somewhere to go.
+    pub(crate) stuck: u32,
+    /// Times a walker came to stand on a barrier without a jump.
+    pub(crate) overstepped: u32,
 }
+
+/// How tall each shape that walks is.
+const HEIGHTS: [Num; 4] = [num(1.8), num(1.1), num(1.6), num(0.8)];
 
 /// The shapes that walk: a person, a child, a crate and a ball, each standing at its feet.
 fn shape(index: u32) -> Collider3d {
+    let tall = HEIGHTS[index as usize % 4];
     match index % 4 {
-        0 => Collider3d::capsule(0.35, 1.8),
-        1 => Collider3d::capsule(0.25, 1.1),
-        2 => Collider3d::cuboid(0.6, 1.6, 0.6),
+        0 => Collider3d::capsule(0.35, tall),
+        1 => Collider3d::capsule(0.25, tall),
+        2 => Collider3d::cuboid(0.6, tall, 0.6),
         _ => Collider3d::sphere(0.4),
     }
     .standing()
@@ -139,7 +159,7 @@ fn arrive(crowd: Res<'_, Crowd>, mut entities: Entities<'_>) {
     }
     entities.spawn((
         Transform3d::at(8, 0.2, 2),
-        Collider3d::cuboid(5, 0.4, 5).on(GROUND),
+        Collider3d::cuboid(DECK.x, DECK.y, DECK.z).on(GROUND),
         Lift { rising: true },
     ));
 }
@@ -152,14 +172,32 @@ fn steer(walker: &mut Walker, walk: &Walk) {
     walker.goal = vec3(walk.x * 8 + 8, 0, 2);
 }
 
-fn raise(mut lifts: Query<'_, (&mut Transform3d, &mut Lift)>, tick: Tick) {
+/// Raise and lower the deck. It waits rather than come down on someone.
+#[expect(clippy::needless_pass_by_value, reason = "rules take a Query by value")]
+fn raise(
+    mut lifts: Query<'_, (&mut Transform3d, &mut Lift), Without<Walker>>,
+    walkers: Query<'_, &Transform3d, With<Walker>>,
+    tick: Tick,
+) {
     for (at, lift) in &mut lifts {
+        let beneath = |walker: &Transform3d| {
+            walker.position.y < at.position.y && over_deck(walker.position, at.position, num(0.6))
+        };
+        if !lift.rising && walkers.iter().any(beneath) {
+            continue;
+        }
         let step = tick.dt() * if lift.rising { 1 } else { -1 };
         *at = at.moved(Vec3::UP * step);
         if at.position.y > DECK_TOP || at.position.y < num(0.2) {
             lift.rising = !lift.rising;
         }
     }
+}
+
+/// Whether a place is above or below a deck, or within `margin` of its sides.
+fn over_deck(at: Vec3, deck: Vec3, margin: Num) -> bool {
+    let way = at - deck;
+    way.x.abs() < DECK.x / 2 + margin && way.z.abs() < DECK.z / 2 + margin
 }
 
 /// Open the doorway for a second in every two, and never shut it on someone.
@@ -233,8 +271,32 @@ fn walk(
         run.walls += u32::from(moved.wall().is_some());
         run.carried += u32::from(carried != Vec3::ZERO && moved.on_floor());
         run.climbs += u32::from(moved.on_floor() && moved.position.y - at.position.y > num(0.2));
+        note(&mut run, walker, way, &moved, at.position + carried);
         at.follow(&moved);
     }
+}
+
+/// Count what no walk may do: stand still on open ground, or come up onto a barrier.
+fn note(run: &mut Run, walker: &mut Walker, way: Vec3, moved: &Moved3d, from: Vec3) {
+    let surface = |hit: &Hit3d| hit.surface == Surface::Floor;
+    let open = moved.on_floor() && moved.wall().is_none() && moved.contacts().iter().all(surface);
+    let gone = moved.position - from;
+    let asked = way.length() * walker.speed;
+    let held = vec3(gone.x, 0, gone.z).length() * 60 < asked / 10;
+    walker.still = if open && held && asked > num(0.1) {
+        walker.still + 1
+    } else {
+        0
+    };
+    run.stuck += u32::from(walker.still == PATIENCE);
+
+    let foot = moved.position.y;
+    walker.came_up = moved.on_floor() && (walker.came_up || foot < num(0.05));
+    if let Some(top) = yard::barrier_near(moved.position, num(0.0)) {
+        run.overstepped += u32::from(walker.came_up && foot > top - num(0.05));
+    }
+    let beside = yard::barrier_near(moved.position, num(0.6)).is_some();
+    run.barred += u32::from(beside && foot < num(0.05) && moved.wall().is_some());
 }
 
 /// Ask what is near, in sight and underfoot.
@@ -257,14 +319,25 @@ fn look(
 
 /// Count where the walkers have been, and any that is where it cannot be.
 #[expect(clippy::needless_pass_by_value, reason = "rules take a Query by value")]
-fn check(level: Level3d<'_>, walkers: Query<'_, (&Transform3d, &Kind)>, mut run: ResMut<'_, Run>) {
+fn check(
+    level: Level3d<'_>,
+    walkers: Query<'_, (&Transform3d, &Kind)>,
+    decks: Query<'_, &Transform3d, With<Lift>>,
+    mut run: ResMut<'_, Run>,
+) {
     for (at, kind) in &walkers {
         let place = at.position;
         let ground = level.ground_height(place.x, place.z).unwrap_or(num(-1.0));
         let hills = yard::in_the_hills(place);
         let under = place.y < num(-0.02) || (hills && place.y < ground - num(0.1));
         let within = level.touching(place, &core(kind.0)).on(GROUND).any();
-        run.sunk += u32::from(under || within);
+        let in_deck = decks.iter().any(|deck| {
+            let top = deck.position.y + DECK.y / 2;
+            over_deck(place, deck.position, num(0.0))
+                && place.y < top - num(0.02)
+                && place.y + HEIGHTS[kind.0 as usize % 4] > top - DECK.y + num(0.02)
+        });
+        run.sunk += u32::from(under || within || in_deck);
         run.hills += u32::from(hills && place.y > num(1.0));
         run.high += u32::from(!hills && place.y > num(2.0));
         run.sheltered += u32::from(ground > place.y + 1);
