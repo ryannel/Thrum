@@ -3,7 +3,7 @@
 A release page shows one Thrum scene to a visitor: a picture at once, the size of the download, a start button,
 progress, the scene with its quality choice, and a film where the scene can't run. `thrum-cook release-folder` writes
 the page and the scene as static files that any host can serve, under any path.
-[The design](plans/PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5) says why it works this way.
+[The design](plans/PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page) says why it works this way.
 
 ## Make a release folder
 

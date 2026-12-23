@@ -82,7 +82,7 @@ A **coverage record** travels with every product. It lists, for each receiver, w
 diffuse and indirect diffuse terms the product holds, and which transport paths it followed. Eligibility
 is read from what the scene declares: a source's and a receiver's mobility, scripted and procedural change,
 whether a thing can break, emissive materials, and geometry that light passes on its way. An unknown is
-dynamic. The record is what lets [`LIGHTING`](../LIGHTING/DESIGN.md#baked-and-hybrid-lighting-wp10-to-wp13)
+dynamic. The record is what lets [`LIGHTING`](../LIGHTING/DESIGN.md#baked-light)
 answer each contribution once: a covered term is read from the product and not gathered live, and where a
 receiver's terms cannot be split cleanly, the receiver stays wholly dynamic.
 
@@ -117,7 +117,7 @@ bounces. The acceleration structures are shared across chunks and the game pays 
 - **Baked probes** are irradiance probes placed in walkable space and refined where light changes, each
   with a validity and how far it sees, so a moving thing reads light without leaking through a wall, as
   Unity's adaptive probe volumes do. They are an alternative sample for the same term
-  [`LIGHTING`'s probe volume](../LIGHTING/DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome) answers live.
+  [`LIGHTING`'s probe volume](../LIGHTING/DESIGN.md#the-probe-volume) answers live.
 
 Each is compared with a high-sample reference of the same scene as a diagnostic, and judged by a reviewer
 for seams, leaks and lost contact detail.

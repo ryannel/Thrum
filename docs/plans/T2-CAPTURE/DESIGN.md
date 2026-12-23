@@ -439,7 +439,7 @@ including cooked attribution, mirror and water contributions, caster identity an
 The 2D layers contract and the parked SDK work stay as they are.
 
 **Before encoding.** Select the presenting view and request depth or depth with identity alongside
-the ordinary submitted image. Use [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20)
+the ordinary submitted image. Use [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity)
 to prepare the variant and reserve the existing FrameHost tap's destinations before recording. Assign
 disjoint nonzero code ranges within the view to the participating producers. Each supplies its rows
 for the draw it actually encodes. The renderer need only carry opaque producer and primitive keys.

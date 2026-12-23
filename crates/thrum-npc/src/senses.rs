@@ -1,4 +1,4 @@
-//! Senses and memory (mechanism 8): sight, hearing, proximity, custom senses, a round-robin
+//! Senses and memory: sight, hearing, proximity, custom senses, a round-robin
 //! line-of-sight ray allowance, and per-character percept memory as world state.
 
 mod memory;

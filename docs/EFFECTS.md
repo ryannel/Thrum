@@ -120,7 +120,7 @@ submission. The contribution reports available posts in `tick_has_work`, stages 
 Leave posts queued through recording. Only `tick_submitted` removes submitted posts and starts
 asynchronous maps. Tag the mailbox with its device generation and clear old results on replacement.
 Drain answers on the game side without touching the device. See the
-[tick stage design](plans/EFFECT-GRAPH/DESIGN.md#the-tick-stage-wp6).
+[tick stage design](plans/EFFECT-GRAPH/DESIGN.md#the-tick-stage).
 
 ## Secondary views
 

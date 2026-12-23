@@ -361,7 +361,7 @@ Each work package records its cost under load as a tripwire. No budget is invent
 
 ## Proof and builder handoff
 
-- [The lighting example](../LIGHTING/DESIGN.md#proof-and-builder-handoff) is shared: its room and courtyard
+- [The lighting example](../LIGHTING/DESIGN.md#rules-for-a-new-lighting-term) is shared: its room and courtyard
   give the meter an inside and an outside, its metal sphere gives bloom a highlight and its mover gives motion
   blur a subject. It has no lamp and no posts, so WP1 adds a lamp for bloom at dusk and WP2 a row of three
   posts, near, middle and far, for focus. `LIGHTING` WP1 creates it, so WP1 here waits for that work package

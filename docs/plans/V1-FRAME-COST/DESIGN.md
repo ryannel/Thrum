@@ -222,7 +222,7 @@ owner's existing guards, approved look, exact baselines and review cues. Follow 
 [exact-baseline rules](../ARCHITECTURE.md#exact-baselines) for any proposed change to referenced output.
 
 Inspect the whole scene at 1x from T2 realtime captures, then matched fixed frames for the feature touched.
-Compare the same views on parent and candidate, with [the showcase cues](../SHOWCASE/DESIGN.md#cues) and the
+Compare the same views on parent and candidate, with [the six stops](../SHOWCASE/DESIGN.md#the-shape) and the
 owning feature's approved review open. Inspect the low Sun, contacts and moving balloons for shadows, the
 lookout silhouette and time scrub for aerial work, thin props through movement for culling, and edges, stars,
 exposure and trails for reconstruction. A purely internal change may carry its existing visual review forward
@@ -248,7 +248,7 @@ to the frame. Hand the measured result to APPLE-PRESENTATION WP17
 even when headroom is negative or a miss remains unattributed. List the open deficits for WP8.
 The 1 December WP17 sitting used this handoff. WP10 supplies the candidate for the next sitting.
 It selects the registry scale and proves one present per interval in its four unforced closing takes.
-[WP17 sitting and selection rule](../APPLE-PRESENTATION/DESIGN.md#reaching-the-full-refresh-at-full-screen-wp17)
+[WP17 sitting and selection rule](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-60-hz-and-full-resolution-by-default)
 
 WP1 extends the existing showcase launcher's `frames` command with
 `--check-cost <stage> --target <target>` to verify compact test data offline. It validates row coverage, run identity,
@@ -403,7 +403,7 @@ calls by timestamp in each target interval, including targets with no callback. 
 exactly one call. In the retained valley take, submission 194 crossed its request target by 8.7 μs. Its
 requesting interval was empty, and its call served the following interval. At the warm-up boundary, the same
 crossing serves the first measured interval if it contains only that call. Request lateness helps explain
-an empty interval. [WP17 refresh account](../APPLE-PRESENTATION/DESIGN.md#the-requested-frame-rate-at-full-screen-wp11)
+an empty interval. [WP17 refresh account](../APPLE-PRESENTATION/DESIGN.md#full-screen-runs-at-60-hz-and-full-resolution-by-default)
 
 The lead can batch these two takes in a reserved
 candidate sitting for 1× smoothness after profiling and repairs. Drain already-running checkouts, tests and

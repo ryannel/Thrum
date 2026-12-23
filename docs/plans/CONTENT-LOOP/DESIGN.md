@@ -175,7 +175,7 @@ configured, as placements are.
    contribution seam's commit rule applied to the consumer, and residency keeps no state per consumer. What the
    change means is the consumer's: it applies the history invalidation it declared (none, its own history, or
    the view's reconstruction history) and writes reactive coverage under
-   [the temporal contribution](../APPLE-PRESENTATION/DESIGN.md#seams-for-thrum-core-proposals).
+   [the temporal contribution](../APPLE-PRESENTATION/DESIGN.md#what-a-contribution-writes).
 6. **A stable binding shape.** For one kind, every profile samples as filterable float with the same view
    dimension (R8 and BC4 volumes; RGBA8, BC7 and ASTC textures). A swap or a different profile needs a new bind
    group and never a new pipeline or layout.
@@ -333,7 +333,7 @@ gameplay. WP1 builds them for placements and leases, and WP2 adds rows as a thir
    invalid one, one the device cannot hold, a failed upload, a row the arena refuses), the publication is refused
    for every reader. All of them keep the last good generation, and the record names the product, the reader and
    the reason. The store's manifest has still moved; what stays is residency's last good resident generation.
-   [FAUNA WP1](../FAUNA/DESIGN.md#from-cooked-clip-to-draw) applies this rule when a replacement skin matches
+   [ANIMATION](../ANIMATION/DESIGN.md#from-cooked-clip-to-draw) applies this rule when a replacement skin matches
    its skeleton binding but a vertex influence falls outside the joint palette.
    Each later publication is tried the same way, so once the cause is fixed everything saved since appears in one
    switch. A fault the cooker detects never gets this far: the manifest keeps that asset's previous product and
@@ -978,7 +978,7 @@ mip lengths and references before allocation or promotion. Old roots resolve abs
 Apply WP12 to independently keyed field and periodic products, including encoding, filter,
 source and recipe. Changing a repeat changes the descriptor alone. Preserve solid and rule keys.
 
-Cook [TERRAIN's filters](../TERRAIN/DESIGN.md#blend-on-one-terrain-extent) once per source.
+Cook TERRAIN's filters once per source.
 Share complete field chains across placements and periodic chains by content across surfaces,
 cells and levels. A 512² RGBA8 chain costs about 1.33 MiB, so four triples alone could cost
 16 MiB uncompressed. Select supported compressed or fallback formats through the registry.
@@ -1064,7 +1064,7 @@ costs one grouping pass at cook time and no additional runtime lookup.
 
 ## Optional mesh attributes for V07 (WP21 and WP22)
 
-Follow [VEGETATION's provider request](../VEGETATION/DESIGN.md#deliveries-requested-from-other-owners)
+Follow VEGETATION's provider request
 and reconcile the WP6 trial before committing to a layout. Offer additive, independent per-mesh
 cook selections for wind and signed tangents. Keep old constructors, defaults and products usable.
 Validate every participating triangle primitive on each supplied detail mesh before publication.

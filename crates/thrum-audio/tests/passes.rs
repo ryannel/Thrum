@@ -44,7 +44,7 @@ fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-// Independent mechanism 4 stereo pan prediction.
+// Independent prediction of the stereo pan.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "gains and pan scales fit in f32"
@@ -200,7 +200,7 @@ fn direction_matched_front_and_rear_passes_and_half_turn() {
     let front_positions = [[-2.0, 0.0, -2.0], [0.0, 0.0, -2.0], [2.0, 0.0, -2.0]];
     let rear_positions = [[-2.0, 0.0, 2.0], [0.0, 0.0, 2.0], [2.0, 0.0, 2.0]];
 
-    // 1. Stereo: matched front and rear passes both match mechanism 4 exactly.
+    // 1. Stereo: matched front and rear passes both match the predicted stereo pan exactly.
     for (front_pos, rear_pos) in front_positions.into_iter().zip(rear_positions) {
         let front_ir = settled_impulse(SpatialMode::Stereo, listener, forward, front_pos);
         let rear_ir = settled_impulse(SpatialMode::Stereo, listener, forward, rear_pos);

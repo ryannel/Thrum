@@ -476,7 +476,7 @@ before divergence. Supply the following version-one WGSL interface through GAME-
   Its fields are `present` (bool), normalized `weight`, linear `colour`, oriented world
   `normal` and linear `roughness`. Missing keys return false, zero weight, white, unperturbed
   normal and roughness one without sampling. Unbound draws bypass this entry.
-- Use [TERRAIN's blend](../TERRAIN/DESIGN.md#blend-on-one-terrain-extent) and WP2 chart bases.
+- Use TERRAIN's blend and WP2 chart bases.
   Cache samples in the point for reuse in the hook. Apply returned factors and safe unit
   shading normal before live weather and C08. Keep the existing cooked_surface signature
   and ordinary draws unchanged. For a layered draw run that factor hook on the blend before
@@ -524,7 +524,7 @@ Keep it private to the cooked renderer. Leave shared camera and water inputs alo
 Respect C06 slot reuse and portable stage limits. Keep the unhooked source and cost,
 material records, asset generation, depth, shadows and coverage unchanged. Time never
 enters a pipeline key, reload request or per-instance update. WP6 runs this same prelude
-on [VEGETATION WP12](../VEGETATION/DESIGN.md#batch-materials-wp12) solid and cutout
+on [VEGETATION WP12](../VEGETATION/DESIGN.md#rules-and-numbers) solid and cutout
 mesh batches including reduced meshes. Wind remains independent. Atlas impostors stay
 outside that hook.
 
@@ -791,7 +791,7 @@ lights stay untouched under C08 across dry, wet, secondary, ambient-receiver, ho
 ## Transmission on cooked surfaces (LIGHTING WP3 seam)
 
 Added 20 December 2026. Under [ruling 4 of track 14](../ARCHITECTURE.md#seam-rulings-for-track-14),
-`LIGHTING` WP3 carries [the thin translucent closure](../LIGHTING/DESIGN.md#the-thin-translucent-closure-wp3)'s
+`LIGHTING` WP3 carries [the thin translucent closure](../LIGHTING/DESIGN.md#the-thin-translucent-closure)'s
 two values through the cooked material by the route material occlusion took: a placement's transmission amount
 and colour, and `transmission: vec4<f32>` on `CookedSurface` (colour, then amount) for a `cooked_surface` hook
 to set. Both default to none, every existing `CookedMaterial` literal and hook keeps compiling and draws the
@@ -809,7 +809,7 @@ CONTENT-LOOP WP23 nor WP4, so it runs ahead of WP4 across Mac Metal (`AppleTile`
 `Direct` and `MeshStages` when enabled) and hardware Chrome WebGPU (`Portable`, on `Indirect` and `Direct`) over
 the full supported `MeshPlacement` transform range (`1e-4..=1e4` uniform scale, `1e6` m world extent) and single-
 or multi-level `MeshLod` surfaces. Until WP10, cooked opaque draws keep their three-target pipelines and report
-identity unavailable by default under [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity-wp20).
+identity unavailable by default under [APPLE-TILE WP20](../APPLE-TILE/DESIGN.md#winning-depth-and-identity).
 
 **Four-target continuation and portable primitive codes.** `CookedAssets` opts into
 `SceneContribution::supports_forward_identity` and prepares four-target (`Rgba16Float`, `Rg16Float`, `R8Unorm`,
@@ -830,7 +830,7 @@ restoration at index 2:
   commands on `Indirect` with zero duplicated geometry buffers), while `MeshStages` adds the meshlet's triangle
   offset (`meshlet.triangle_offset / 3 + local_triangle`). Surviving opaque fragments write `base_code +
   primitive_index` to `@location(3)` alongside identical lit colour, motion and reactive outputs.
-- **Other depth-writing cooked families** (`FoliageBatch` until [VEGETATION WP22](../VEGETATION/DESIGN.md#pinning-a-windblown-plant-wp22),
+- **Other depth-writing cooked families** (`FoliageBatch` until VEGETATION WP22,
   `CrownImpostorBatch` and `SkinnedPlacement`) run four-target variants with their exact deformation, tier
   dissolve and alpha-cutout `discard`, masking surviving opaque fragments at `@location(3)` with `0u` (`occupied
   depth + code 0 = unavailable`) so no background placement code leaks through a nearer opaque winner while rear
@@ -871,7 +871,7 @@ buffer byte breakdown for CONTENT-LOOP WP32),
 keeping WP7's `sampled_textures` separate so two placements of one mesh count its geometry bytes once while two
 distinct equal-sized mesh products count twice. Independently of image capture, freeze per-view rigid-placement
 CPU decisions (`candidates = kept + rejected`; placements rejected on the CPU contribute zero candidates to a
-later meshlet test) and GPU meshlet decisions for [CULLING WP5](../CULLING/DESIGN.md#decisions-by-kind-wp5):
+later meshlet test) and GPU meshlet decisions for [CULLING](../CULLING/DESIGN.md):
 mark `Direct` bypassed (`Inapplicable`), report `0 / 0 / 0` when zero CPU-kept placements remain, and on
 `Indirect` (and culled `MeshStages`) copy each view's visible-meshlet counter into a bounded non-blocking
 readback ring joined strictly by the same five-part submission key (`kept = visible`, `rejected = candidates -

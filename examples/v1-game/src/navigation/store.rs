@@ -1,7 +1,7 @@
-//! The cooked store connected to the nav build's tile store (NAVIGATION
-//! mechanism 8): nav tile products looked up in a cooked publication by tile
-//! identity, mapped natively or fetched from a dev server in the browser, and
-//! a log of one walk's tiles for the store records of WP3.7 and WP3.8.
+//! The cooked store connected to the nav build's tile store: nav tile
+//! products looked up in a cooked publication by tile identity, mapped
+//! natively or fetched from a dev server in the browser, and a log of one
+//! walk's tiles for the store records of WP3.7 and WP3.8.
 //!
 //! Each lookup is logged with the time from the nav build asking for the
 //! tile's bytes to having them. The record decodes every tile it took again

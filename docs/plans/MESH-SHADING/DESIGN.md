@@ -13,7 +13,7 @@ The owner, 17 November 2026:
 
 > Just do ray tracing and mesh shaders on mac, let's leave PC for now.
 
-The lead's task is quoted in [RAY-TRACING's design](../RAY-TRACING/DESIGN.md#the-request), which is the other
+The lead's task is quoted in [RAY-TRACING's design](../RAY-TRACING/DESIGN.md), which is the other
 half of it. It asked that each path be "promoted only by a measured win".
 
 The lead, 18 November 2026, after two design reviews found faults in a rule that made the stages a default by

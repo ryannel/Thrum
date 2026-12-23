@@ -21,7 +21,7 @@ pub const HEADPHONE_HISTORY_FRAMES: usize = 32;
 /// Requested or active spatial output mode for placed emitters.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SpatialMode {
-    /// Ordinary stereo equal-power panning (mechanism 4).
+    /// Ordinary stereo equal-power panning.
     #[default]
     Stereo,
     /// Short-HRTF headphone spatialisation using listener right and forward.

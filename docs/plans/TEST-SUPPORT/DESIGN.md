@@ -343,8 +343,8 @@ correctness callers along with the shared fixtures. Inventory remaining direct u
 GPU tests in the review record, distinguishing elapsed-time measurements from remaining correctness
 waits. Real-time cadence and cost measurements still use elapsed time.
 
-[CULLING WP4](../CULLING/DESIGN.md#waiting-for-a-field-frame-wp4) owns adoption in the field harness and
-both full flythroughs. [PLATFORM-RUNTIME-MAC WP4](../PLATFORM-RUNTIME-MAC/DESIGN.md#running-world-recovery-under-load-wp4)
+[CULLING](../CULLING/DESIGN.md) owns adoption in the field harness and
+both full flythroughs. [PLATFORM-RUNTIME-MAC WP4](../PLATFORM-RUNTIME-MAC/DESIGN.md#losing-the-graphics-device)
 owns the exact tick committed between destruction and replacement. Both consume this support. Their
 existing checks and reviews supply those two proofs once.
 

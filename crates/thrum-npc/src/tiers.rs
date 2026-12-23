@@ -1,4 +1,4 @@
-//! Simulation level of detail (mechanism 6): tiers, hysteresis, game limits, day clock,
+//! Simulation level of detail: tiers, hysteresis, game limits, day clock,
 //! arithmetic itineraries, coarse dormant grid, and per-tier kernel counts.
 
 mod clock;
