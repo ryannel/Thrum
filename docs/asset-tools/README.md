@@ -6,6 +6,9 @@ How you make the asset is your choice, and it is judged in the engine: at the ga
 **This was read from vendors' pages on 11 December 2026 and never tried here.** Models, prices and terms change every few
 weeks, so read the vendor's own page before you rely on a line below. Ask the owner before spending anything.
 
+A generator's key lives in an environment variable of the shell that uses it, never in a file, a command line or a log.
+Write down the task's id and the rights the vendor gives beside each asset you keep.
+
 ## What each kind of tool is good for
 
 **Hosted 3D generators** (Tripo, Meshy, Rodin, Hunyuan) turn a picture or a sentence into a textured mesh in minutes. All
