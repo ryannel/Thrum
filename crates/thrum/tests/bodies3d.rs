@@ -172,7 +172,8 @@ fn a_ten_high_stack_and_a_pyramid_sleep_fall_and_replay() -> Result {
     let replayed = pile_game().play_run(run)?;
     assert_eq!(replayed.digest(), digests[59]);
 
-    game.step_ticks(420)?;
+    // The ball rolls along a crate for a while before the two come to rest.
+    game.step_ticks(720)?;
     let (asleep, all) = sleepers(&mut game);
     assert_eq!((asleep, all), (41, 41));
     let top = tower.iter().map(|&entity| at(&game, entity).position.y);

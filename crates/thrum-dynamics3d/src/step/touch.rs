@@ -182,7 +182,8 @@ impl BodyStep {
         self.touch(given, &touch);
     }
 
-    /// How far a body would go this tick if it met nothing.
+    /// How far a body would go this tick if it met nothing, and one sub-step past its end, since
+    /// the solver leaves each contact ready for the sub-step that follows.
     fn travel(&self, given: &Given<'_>, rank: usize) -> Vector3 {
         if self.waves[rank] == 0 {
             return Vector3::ZERO;

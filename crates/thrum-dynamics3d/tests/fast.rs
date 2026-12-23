@@ -1,4 +1,5 @@
-//! Fast bodies: a thin wall stops them, and what they only fly past does not.
+//! Fast bodies: a thin wall stops them, however they came by their speed and whichever of the two
+//! moves, and what they only fly past does not.
 use thrum_core::{StableId, profile::Number as N};
 use thrum_dynamics3d::{
     Body, BodyEntry, BodyShape, BodyStep, Contacts, FixedLevel, LevelInput, PieceBuilder, Settings,
@@ -97,20 +98,21 @@ fn walls() -> [(&'static str, Option<Body>, Option<FixedLevel>); 4] {
     ]
 }
 
-#[test]
-fn no_wall_is_too_thin_for_a_fast_body_even_one_that_spins() {
-    let shapes = [
+fn small_shapes() -> [(&'static str, BodyShape); 3] {
+    let bullet = BodyShape::Capsule {
+        half_height: n(0.1),
+        radius: n(0.05),
+    };
+    [
         ("ball", BodyShape::Sphere { radius: n(0.1) }),
         ("dice", cuboid(0.1, 0.1, 0.1)),
-        (
-            "bullet",
-            BodyShape::Capsule {
-                half_height: n(0.1),
-                radius: n(0.05),
-            },
-        ),
-    ];
-    for (name, shape) in shapes {
+        ("bullet", bullet),
+    ]
+}
+
+#[test]
+fn no_wall_is_too_thin_for_a_fast_body_even_one_that_spins() {
+    for (name, shape) in small_shapes() {
         for speed in [20.0_f32, 60.0, 200.0, 1000.0] {
             for spin in [0.0_f32, 30.0] {
                 for (kind, wall, level) in walls() {
@@ -141,6 +143,165 @@ fn a_ball_thrown_past_a_crate_is_not_touched_by_it() {
                     let now = entries[0].body.linear;
                     assert_eq!(now, v(speed, 0.0, 0.0), "{above} m over at {speed} m/s");
                 });
+            }
+        }
+    }
+}
+
+/// The body stands still beside the wall when the tick starts, so only the tick itself can tell
+/// how far it will go.
+#[test]
+fn a_wall_stops_what_gains_its_speed_beside_it() {
+    let [_, (_, standing, _), ..] = walls();
+    let standing = standing.expect("a fixed wall");
+    for (name, shape) in small_shapes() {
+        for speed in [20.0_f32, 40.0, 200.0, 1000.0] {
+            for gap in [0.03_f32, 0.05, 0.1, 0.3] {
+                for (kind, wall, level) in walls() {
+                    let mut pushed = thrown(shape.clone(), v(-0.12 - gap, 1.03, 0.02), 0.0, 0.0);
+                    let struck = pushed.clone();
+                    let mass = pushed.mass();
+                    pushed.apply_force(v(speed * 60.0, 0.0, 0.0) * mass);
+                    let ball = BodyShape::Sphere { radius: n(0.6) };
+                    let at = v(-3.0, 1.03, 0.02);
+                    let mut striker =
+                        Body::solid(ball, n(8.0), at, Turn::IDENTITY).expect("a heavy ball");
+                    striker.linear = v(speed, 0.0, 0.0);
+                    for (how, bodies) in
+                        [("pushed", vec![pushed]), ("struck", vec![struck, striker])]
+                    {
+                        let bodies = bodies.into_iter().chain(wall.clone()).collect();
+                        step(bodies, level.as_ref(), 30, |entries| {
+                            // A wall that is not held turns when it is struck.
+                            let wall = entries.last().expect("a body");
+                            let seen = if kind == "heavy" {
+                                &wall.body
+                            } else {
+                                &standing
+                            };
+                            let place = entries[0].body.position - seen.position;
+                            let place = seen.turn.unrotate(place);
+                            let beside = place.y.abs().max(place.z.abs()) < N::ONE;
+                            let case = format!("{name} {how} to {speed} m/s, {gap} m from {kind}");
+                            assert!(place.x < N::ZERO || !beside, "{case}: {place:?}");
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A wall ten centimetres thick, moving toward a body that stands, flies at it or spins.
+#[test]
+fn a_moving_wall_never_passes_over_the_middle_of_a_body() {
+    let stick = BodyShape::Capsule {
+        half_height: n(0.15),
+        radius: n(0.05),
+    };
+    let shapes = [("stick", stick), ("plank", cuboid(0.05, 0.4, 0.05))];
+    for (name, shape) in shapes.into_iter().chain(small_shapes()) {
+        for wall_speed in [5.0_f32, 10.0, 20.0, 40.0, 100.0] {
+            for spin in [0.0_f32, 1.0, 3.0] {
+                for speed in [0.0_f32, 5.0, 20.0, 60.0] {
+                    for from in [-1.0_f32, -1.35, -2.1] {
+                        let mut body = thrown(shape.clone(), v(from, 0.0, 0.0), speed, 0.0);
+                        body.angular = v(0.0, 0.0, spin * std::f32::consts::TAU);
+                        let at = v(3.0, 0.0, 0.0);
+                        let mut wall =
+                            Body::kinematic(cuboid(0.05, 10.0, 10.0), at, Turn::IDENTITY)
+                                .expect("wall");
+                        wall.linear = v(-wall_speed, 0.0, 0.0);
+                        step(vec![body, wall], None, 60, |entries| {
+                            let [x, wall] = [0, 1].map(|at: usize| entries[at].body.position.x);
+                            let case = format!(
+                                "{name} from {from} at {speed} m/s, spin {spin}, wall at {wall_speed}"
+                            );
+                            assert!(x < wall, "{case}: {x:?} past {wall:?}");
+                        });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A door five centimetres thick that turns about its middle, up to twice a second.
+#[test]
+fn a_turning_door_carries_what_it_meets_on_the_side_it_came_from() {
+    for (name, shape) in small_shapes() {
+        for turns in [0.5_f32, 1.0, 2.0] {
+            for out in [0.5_f32, 1.0, 1.6] {
+                for spin in [0.0_f32, 6.0] {
+                    let from = v(out, 0.0, -0.2);
+                    let mut body = thrown(shape.clone(), from, 0.0, spin);
+                    body.gravity_scale = N::ZERO;
+                    let mut door =
+                        Body::kinematic(cuboid(2.0, 2.0, 0.025), Vector3::ZERO, Turn::IDENTITY)
+                            .expect("door");
+                    door.angular = v(0.0, turns * std::f32::consts::TAU, 0.0);
+                    let mut left = false;
+                    step(vec![body, door], None, 60, |entries| {
+                        let door = &entries[1].body;
+                        let place = door.turn.unrotate(entries[0].body.position);
+                        left |= place.x.abs().max(place.y.abs()) > n(1.9);
+                        let case =
+                            format!("{name} {out} m out, spin {spin}, {turns} turns a second");
+                        assert!(left || place.z < N::ZERO, "{case}: {place:?}");
+                    });
+                }
+            }
+        }
+    }
+}
+
+/// The body has nowhere to go, so the moving wall goes over it and the standing one holds.
+#[test]
+fn a_body_pressed_against_a_standing_wall_stays_in_front_of_it() {
+    for (name, shape) in small_shapes() {
+        for speed in [1.0_f32, 5.0, 11.0, 20.0, 100.0] {
+            for (kind, wall, level) in walls().into_iter().take(3) {
+                let body = thrown(shape.clone(), v(-0.4, 1.03, 0.02), 0.0, 0.0);
+                let at = v(-0.9, 1.0, 0.0);
+                let mut press =
+                    Body::kinematic(cuboid(0.05, 1.0, 1.0), at, Turn::IDENTITY).expect("a press");
+                press.linear = v(speed, 0.0, 0.0);
+                let bodies = [body, press].into_iter().chain(wall).collect();
+                step(bodies, level.as_ref(), 60, |entries| {
+                    let x = entries[0].body.position.x;
+                    assert!(
+                        x < N::ZERO,
+                        "{name} pressed at {speed} m/s to {kind}: {x:?}"
+                    );
+                });
+            }
+        }
+    }
+}
+
+#[test]
+fn two_small_fast_bodies_do_not_pass_through_each_other() {
+    for (name, shape) in small_shapes() {
+        for speeds in [
+            (60.0_f32, 60.0_f32),
+            (200.0, 200.0),
+            (1000.0, 40.0),
+            (40.0, 1000.0),
+        ] {
+            for from in [2.0_f32, 2.3, 3.7] {
+                let left = thrown(shape.clone(), v(-from, 0.0, 0.0), speeds.0, 0.0);
+                let right = thrown(shape.clone(), v(2.0, 0.0, 0.0), -speeds.1, 0.0);
+                for bodies in [vec![left.clone(), right.clone()], vec![right, left]] {
+                    let first_is_left = bodies[0].position.x < N::ZERO;
+                    step(bodies, None, 10, |entries| {
+                        let [a, b] = [0, 1].map(|at: usize| entries[at].body.position.x);
+                        let apart = if first_is_left { a < b } else { b < a };
+                        assert!(
+                            apart,
+                            "two of {name} at {speeds:?} from {from}: {a:?} {b:?}"
+                        );
+                    });
+                }
             }
         }
     }

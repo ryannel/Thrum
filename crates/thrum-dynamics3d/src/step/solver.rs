@@ -84,7 +84,7 @@ pub(super) struct Motion {
     pub(super) moved: Vector3,
     pub(super) turn: Turn,
     pub(super) start_turn: Turn,
-    inverse_mass: N,
+    pub(super) inverse_mass: N,
     /// In world axes, at the start of the tick.
     inverse_inertia: Inertia,
 }
@@ -122,7 +122,7 @@ impl Motion {
         self.inverse_mass > N::ZERO
     }
 
-    fn point_velocity(&self, anchor: Vector3) -> Vector3 {
+    pub(super) fn point_velocity(&self, anchor: Vector3) -> Vector3 {
         self.linear + self.angular.cross(anchor)
     }
 }
