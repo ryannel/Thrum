@@ -6382,7 +6382,8 @@ fn shield_newcomers(spawned: Events<'_, CharacterSpawned>, mut shields: Query<'_
 
 A dropped player is away, not gone. Their seat is held for the match's grace, 30 seconds unless the game
 sets `Multiplayer::grace`, and a return inside it is a `PlayerBack` with the same player and character.
-After the grace the stay ends with `PlayerLeft`.
+After the grace the stay ends with `PlayerLeft`. The longest grace is 65,535 ticks, about 18 minutes at 60
+ticks a second, and `thrum check` refuses a longer one.
 
 ## Keep a value for each player
 

@@ -86,7 +86,15 @@ pub(super) struct MatchWorld {
     pub(super) controller_rules: Option<std::sync::Arc<crate::scene::ControllerRules>>,
     role: Role,
     local_stay: Option<crate::Player>,
-    profile_send: Option<(Vec<u8>, usize)>,
+    profile_send: Option<ProfileSend>,
+}
+
+/// This machine's profiles on their way to the host.
+struct ProfileSend {
+    bytes: Vec<u8>,
+    /// The next byte to send. `None` until it is read from the world, where the host says what has arrived.
+    /// A piece the host already has does no harm; a gap would never fill.
+    next: Option<usize>,
 }
 
 #[derive(Clone, Copy)]
@@ -141,15 +149,9 @@ impl MatchWorld {
         })?;
         let player_limit = *options.players.end();
         let rate = self.game.authority.program.rate();
-        settings.tick_us = (1_000_000 + rate / 2) / rate;
-        // SESSION releases an away seat on a commit, with one tick the
-        // shortest possible reservation.
-        settings.grace = u16::try_from(options.grace.ticks(rate).max(1)).map_err(|_| {
-            Error::invalid(
-                "match grace period",
-                "the duration exceeds 65535 game ticks",
-            )
-        })?;
+        let own = options.settings(rate)?;
+        settings.tick_us = own.tick_us;
+        settings.grace = own.grace;
         let seed = self.game.authority.state.seed;
         let wire = self.wire();
         Host::with_player_limit(self, wire, settings, id, seed, listen, now, player_limit)
@@ -216,28 +218,45 @@ impl MatchWorld {
             .resources
             .get::<Intake>()?
             .offset(seat)?;
-        let (bytes, offset) = self.profile_send.get_or_insert_with(|| {
-            (
-                packed(&self.game.authority.program.profiles, &self.game.storage),
-                progress,
-            )
+        let ProfileSend { bytes, next } = self.profile_send.get_or_insert_with(|| ProfileSend {
+            bytes: packed(&self.game.authority.program.profiles, &self.game.storage),
+            next: None,
         });
-        if *offset >= bytes.len() {
+        let offset = *next.get_or_insert(progress);
+        if offset >= bytes.len() {
             return None;
         }
         let end = offset.saturating_add(CHUNK).min(bytes.len());
         Some(Sample::profile_piece(
             u32::try_from(bytes.len()).ok()?,
-            u32::try_from(*offset).ok()?,
-            &bytes[*offset..end],
+            u32::try_from(offset).ok()?,
+            &bytes[offset..end],
         ))
     }
 
     pub(super) fn sent_profile_piece(&mut self) {
-        if let Some((bytes, offset)) = &mut self.profile_send {
-            *offset = offset
+        if let Some(ProfileSend {
+            bytes,
+            next: Some(next),
+        }) = &mut self.profile_send
+        {
+            *next = next
                 .saturating_add(crate::game::save::profile::CHUNK)
                 .min(bytes.len());
+        }
+    }
+
+    /// Start over on a new link. What was sent on the old one may not have arrived, and the host may have given
+    /// the seat up and take this machine in as a new player.
+    #[cfg(feature = "play")]
+    pub(super) fn relink(&mut self) {
+        self.local_stay = None;
+        self.resend_profile();
+    }
+
+    fn resend_profile(&mut self) {
+        if let Some(send) = &mut self.profile_send {
+            send.next = None;
         }
     }
 
@@ -407,6 +426,7 @@ impl MatchWorld {
         game.history = RuntimeHistory::new(&runtime, &game.authority, game.history_ticks);
         game.runtime = runtime;
         game.reset_match_screen(tick);
+        self.resend_profile();
         self.confirm_owned_saves();
         Ok(())
     }

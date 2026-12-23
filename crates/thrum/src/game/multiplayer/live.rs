@@ -87,6 +87,30 @@ pub(in crate::game) struct Listen {
     links: Vec<u64>,
 }
 
+/// What a match needs from its machine before it takes the game over.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+struct Opening {
+    carrier: thrum_transport::native::Host,
+    id: [u8; 16],
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+impl Opening {
+    /// # Errors
+    /// The game's settings do not fit a match, or the machine cannot start one. A socket that does not open is
+    /// known only later, in the carrier.
+    fn new(game: &TestGame, address: std::net::SocketAddr) -> Result<Self> {
+        if let Some(options) = &game.multiplayer {
+            options.settings(game.authority.program.rate())?;
+        }
+        let mut id = [0; 16];
+        getrandom::fill(&mut id).map_err(drive::link_error)?;
+        let carrier = thrum_transport::native::Host::start(address, Profile::default())
+            .map_err(drive::link_error)?;
+        Ok(Self { carrier, id })
+    }
+}
+
 #[cfg(feature = "play")]
 pub(in crate::game) struct Guest {
     session: Option<super::prediction::Replica>,
@@ -143,8 +167,17 @@ impl RunningGame {
             game.save_session_home(mode_identity(identity, true))?;
         }
         let _ = &mut game;
-        let carrier = thrum_transport::native::Host::start(address, Profile::default())
-            .map_err(drive::link_error)?;
+        let opening = Opening::new(&game, address)?;
+        Self::listen_on(opening, game, identity, windowed)
+    }
+
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    fn listen_on(
+        Opening { carrier, id }: Opening,
+        game: TestGame,
+        identity: RuleSetIdentity,
+        windowed: bool,
+    ) -> Result<Self> {
         let settings = Settings::default();
         let role = if windowed {
             Role::Listen
@@ -157,8 +190,6 @@ impl RunningGame {
             settings.image_limit as usize,
             role,
         );
-        let mut id = [0; 16];
-        getrandom::fill(&mut id).map_err(drive::link_error)?;
         let session = world.host(settings, id, 0)?;
         Ok(Self::Listen(Box::new(Listen {
             session,
@@ -245,7 +276,21 @@ impl RunningGame {
             #[cfg(feature = "play")]
             Self::Solo(_) => return Ok(None),
             #[cfg(any(target_os = "macos", target_os = "linux"))]
-            Self::Listen(host) => host.advance(now)?,
+            Self::Listen(host) => {
+                if host.carrier.failed() {
+                    let error = Error::invalid(
+                        "match link",
+                        "the match socket could not open, or it closed",
+                    );
+                    #[cfg(all(feature = "play", target_os = "macos"))]
+                    if host.windowed {
+                        self.carrier_failed(now, &error)?;
+                        return Ok(None);
+                    }
+                    return Err(error);
+                }
+                host.advance(now)?;
+            }
             #[cfg(feature = "play")]
             Self::Guest(peer) => peer.advance(now)?,
             #[cfg(feature = "play")]
@@ -357,7 +402,8 @@ impl Guest {
         {
             self.retry_at = now.saturating_add(500_000);
             if let Ok(link) = connect(&self.ticket) {
-                let world = self.session.take().expect("guest session").into_world();
+                let mut world = self.session.take().expect("guest session").into_world();
+                world.relink();
                 #[cfg(feature = "dev")]
                 let link = {
                     let net = &world.game.match_network;
@@ -442,9 +488,6 @@ impl Guest {
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Listen {
     fn advance(&mut self, now: u64) -> Result {
-        if self.carrier.failed() {
-            return Err(drive::link_error("the Mac could not open the match socket"));
-        }
         if !self.ticket_announced
             && let Some(ticket) = self.carrier.ticket()
         {

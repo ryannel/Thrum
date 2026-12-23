@@ -157,7 +157,36 @@ impl Multiplayer {
                 "match player range must be within 1..=4",
             ));
         }
+        self.settings(game.rate)?;
         self.validate_addresses(game)
+    }
+
+    /// The settings a match of this game runs on, at its tick rate.
+    fn settings(&self, rate: u32) -> Result<thrum_network::session::Settings> {
+        let rate = rate.max(1);
+        let settings = thrum_network::session::Settings {
+            tick_us: (1_000_000 + rate / 2) / rate,
+            // SESSION releases an away seat on a commit, with one tick the
+            // shortest possible reservation.
+            grace: u16::try_from(self.grace.ticks(rate).max(1)).map_err(|_| {
+                Error::invalid(
+                    "match grace period",
+                    format!(
+                        "Multiplayer::grace is longer than a match can keep a seat, {} seconds at {rate} ticks a second",
+                        u32::from(u16::MAX) / rate
+                    ),
+                )
+            })?,
+            ..thrum_network::session::Settings::default()
+        };
+        if settings.valid() {
+            Ok(settings)
+        } else {
+            Err(Error::invalid(
+                "match tick rate",
+                "a match runs at 10 to 1,000 ticks a second",
+            ))
+        }
     }
 
     pub(super) fn validate_addresses(&self, game: &Description) -> Result {
@@ -700,6 +729,19 @@ pub(super) mod tests {
                 scene.players().control(moves_using_confirmed_reads);
             });
         game.check_multiplayer().expect("depth-one control");
+    }
+
+    #[test]
+    fn a_grace_no_match_can_keep_is_refused_by_the_check() {
+        let game = |grace| {
+            Game::new("Arena")
+                .multiplayer(Multiplayer::players(1..=4).grace(grace))
+                .scene(|_: &mut Scene| {})
+        };
+        // 65,535 ticks at the default 60 a second.
+        game(seconds(1_092)).check_multiplayer().unwrap();
+        let error = game(seconds(1_093)).check_multiplayer().unwrap_err();
+        assert!(error.to_string().contains("grace"), "{error}");
     }
 
     #[test]

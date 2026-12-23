@@ -1524,6 +1524,12 @@ impl TestGame {
         self.reserve_player(true)
     }
 
+    /// The compiled rules, for a test of what an image of their world may hold.
+    #[cfg(test)]
+    pub(crate) const fn program(&self) -> &Program {
+        &self.authority.program
+    }
+
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {
         let mut roster = self.input_roster();
         let seat = if bot {

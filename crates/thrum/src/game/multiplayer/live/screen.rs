@@ -33,12 +33,19 @@ impl RunningGame {
                 if let Self::Solo(game) = self
                     && let Some(identity) = game.match_identity
                 {
-                    game.save_session_home(mode_identity(identity, true))?;
-                    if let Some(checkpoint) = &game.lobby_checkpoint {
-                        checkpoint.seed(&mut game.authority, &mut game.storage, false);
+                    // Whatever can refuse the match is asked before it takes the solo game.
+                    let opened = game
+                        .save_session_home(mode_identity(identity, true))
+                        .and_then(|()| super::Opening::new(game, ([127, 0, 0, 1], 0).into()));
+                    match opened {
+                        Ok(opening) => {
+                            if let Some(checkpoint) = &game.lobby_checkpoint {
+                                checkpoint.seed(&mut game.authority, &mut game.storage, false);
+                            }
+                            *self = Self::listen_on(opening, self.take_solo(), identity, true)?;
+                        }
+                        Err(error) => self.hosting_failed(&error),
                     }
-                    let game = self.take_solo();
-                    *self = Self::listen(game, identity, ([127, 0, 0, 1], 0).into(), true)?;
                 }
                 Ok(())
             }
@@ -93,7 +100,13 @@ impl RunningGame {
             Ok((ticket, link)) => {
                 self.return_home(now)?;
                 if let Some(identity) = self.match_identity {
-                    self.save_session_home(mode_identity(identity, ticket.windowed))?;
+                    if let Err(error) =
+                        self.save_session_home(mode_identity(identity, ticket.windowed))
+                    {
+                        self.close_session(&error);
+                        self.screen.session.last_ticket = Some(text);
+                        return Ok(());
+                    }
                     *self = Self::join_link(self.take_solo(), identity, &ticket, link, now);
                     if let (Some(token), Self::Guest(guest)) = (token, &mut *self) {
                         guest.return_with(token);
@@ -101,13 +114,32 @@ impl RunningGame {
                 }
             }
             Err(error) => {
-                self.screen.outbox_closed = true;
+                self.close_session(&error);
                 self.screen.session.last_ticket = Some(text);
-                self.screen.session.state = SessionState::Closed {
-                    reason: error.to_string(),
-                };
             }
         }
+        Ok(())
+    }
+
+    /// Leave the solo game running, with its lobby saying why there is no match.
+    fn close_session(&mut self, error: &Error) {
+        self.screen.outbox_closed = true;
+        self.screen.session.state = SessionState::Closed {
+            reason: error.to_string(),
+        };
+    }
+
+    #[cfg(target_os = "macos")]
+    fn hosting_failed(&mut self, error: &Error) {
+        self.close_session(error);
+        self.screen.session.last_ask = Some(Intent::Host);
+    }
+
+    /// The match lost the socket it runs on, so its host is back in their own game.
+    #[cfg(target_os = "macos")]
+    pub(super) fn carrier_failed(&mut self, now: u64, error: &Error) -> Result {
+        self.return_home(now)?;
+        self.hosting_failed(error);
         Ok(())
     }
 
