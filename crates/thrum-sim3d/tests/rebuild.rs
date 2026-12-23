@@ -70,3 +70,38 @@ fn an_index_can_be_shared_between_threads() {
     fn require_sync<T: Sync>() {}
     require_sync::<ColliderIndex>();
 }
+
+#[test]
+fn visit_bounds_finds_each_collider_whose_bounds_reach_the_box() {
+    let colliders = Crowd::Mixed.colliders(300, Vector3::ZERO);
+    let mut index = ColliderIndex::default();
+    index.build(&colliders).expect("index");
+    let mut found_any = 0;
+    for (min, max) in [
+        (v(-2, -2, -2), v(2, 2, 2)),
+        (v(4, -9, 1), v(9, -3, 3)),
+        (v(3, 3, 3), v(3, 3, 3)),
+        (v(200, 200, 200), v(201, 201, 201)),
+    ] {
+        let mut found = Vec::new();
+        index.visit_bounds(min, max, |slot| found.push(slot));
+        found.sort_unstable();
+        found_any += found.len();
+        let want: Vec<_> = colliders
+            .iter()
+            .filter(|collider| {
+                let (low, high) = collider.shape.bounds();
+                [
+                    (low.x, high.x, min.x, max.x),
+                    (low.y, high.y, min.y, max.y),
+                    (low.z, high.z, min.z, max.z),
+                ]
+                .into_iter()
+                .all(|(low, high, min, max)| low <= max && high >= min)
+            })
+            .map(|collider| collider.slot)
+            .collect();
+        assert_eq!(found, want, "box from {min:?} to {max:?}");
+    }
+    assert!(found_any > 20, "{found_any} found");
+}

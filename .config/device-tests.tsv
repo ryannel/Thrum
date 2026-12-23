@@ -2779,8 +2779,10 @@ thrum-sim3d::it	index_domain::ray_visits_a_leaf_beyond_the_rounded_path_box	cpu	
 thrum-sim3d::it	index_domain::refused_replacement_preserves_the_previous_index	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
 thrum-sim3d::it	index_domain::sphere_cuboid_and_clipped_path_box_are_admitted_on_the_face	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
 thrum-sim3d::it	index_domain::zero_radius_nearest_excludes_nonzero_distances_that_square_to_zero	cpu	workspace	crates/thrum-sim3d/tests/index_domain.rs
+thrum-sim3d::it	manifold::capsule_on_triangle_agrees_with_the_exact_distance	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::face_contact_keeps_the_face_normal_and_only_the_part_over_the_face	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::flat_cuboid_on_cuboid_and_triangle_four_corners_and_feature_stability	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
+thrum-sim3d::it	manifold::flipped_is_what_the_other_order_of_arguments_gives	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::separated_shapes_empty_and_invalid_inputs_refused	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::single_point_witnesses_within_tolerance	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
 thrum-sim3d::it	manifold::swapping_argument_order_negates_normal_and_preserves_contacts	cpu	workspace	crates/thrum-sim3d/tests/manifold.rs
@@ -2823,6 +2825,7 @@ thrum-sim3d::it	ray::hand_worked_rays	cpu	workspace	crates/thrum-sim3d/tests/ray
 thrum-sim3d::it	ray::wall_is_reached_before_a_shallow_capsule	cpu	workspace	crates/thrum-sim3d/tests/ray.rs
 thrum-sim3d::it	rebuild::a_rebuild_matches_a_fresh_index_even_after_shrinking	cpu	workspace	crates/thrum-sim3d/tests/rebuild.rs
 thrum-sim3d::it	rebuild::an_index_can_be_shared_between_threads	cpu	workspace	crates/thrum-sim3d/tests/rebuild.rs
+thrum-sim3d::it	rebuild::visit_bounds_finds_each_collider_whose_bounds_reach_the_box	cpu	workspace	crates/thrum-sim3d/tests/rebuild.rs
 thrum-sim3d::it	sweep::hand_worked_contacts_on_the_way	cpu	workspace	crates/thrum-sim3d/tests/sweep.rs
 thrum-sim3d::it	sweep::measure_candidate_gaps	cpu	workspace	crates/thrum-sim3d/tests/sweep.rs
 thrum-sim3d::it	sweep_two::hand_worked_contacts_with_two_motions	cpu	workspace	crates/thrum-sim3d/tests/sweep_two.rs

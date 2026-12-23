@@ -14,6 +14,7 @@ use crate::{
     hull::{closest_on_segment, perpendicular},
     n,
     pair::pair,
+    tree::Bounds,
 };
 
 pub use self::face::face_contact_manifold;
@@ -50,6 +51,12 @@ impl ContactManifold {
     #[must_use]
     pub fn points(&self) -> &[ManifoldPoint] {
         &self.points[..usize::from(self.count)]
+    }
+
+    /// The same contact with its two shapes named the other way round.
+    #[must_use]
+    pub fn flipped(self) -> Self {
+        flip_manifold(self)
     }
 
     /// Whether no contact point lies within the requested margin.
@@ -117,6 +124,13 @@ pub fn contact_manifold(
         (Shape::Triangle { .. }, Shape::Triangle { .. })
     ) {
         return Err(QueryError::TriangleMover);
+    }
+    if !Bounds::shape(first)
+        .widen(margin)
+        .padded()
+        .reaches(Bounds::shape(second))
+    {
+        return Ok(ContactManifold::default());
     }
     if shape_rank(first) > shape_rank(second) {
         return Ok(flip_manifold(compute_ordered(second, first, margin)));
@@ -661,6 +675,54 @@ fn capsule_cuboid(
     single_point_manifold(normal, point, signed_sep, pack_feature(4, 2, 0))
 }
 
+/// How the line through a capsule's middle stands to a triangle.
+enum CoreGap {
+    /// Further off than the reach that was asked about.
+    Beyond,
+    Apart {
+        /// From the core's closest point to the triangle's.
+        delta: Vector3,
+        on_triangle: Vector3,
+    },
+    /// The core meets the triangle's plane, where only the exact test tells how deep.
+    Crossing,
+}
+
+/// The closest points of a capsule's core and a triangle, by features.
+///
+/// Rough ground puts many triangles near a capsule and nearly all lie to one side of it, where
+/// this is far cheaper than the exact distance.
+fn core_to_triangle(core: [Vector3; 2], t: [Vector3; 3], reach: Number) -> CoreGap {
+    let Some(face) = (t[1] - t[0]).cross(t[2] - t[0]).unit() else {
+        return CoreGap::Crossing;
+    };
+    let [first, second] = core.map(|end| (end - t[0]).dot(face));
+    if (first > reach && second > reach) || (first < -reach && second < -reach) {
+        return CoreGap::Beyond;
+    }
+    let clear = reach / n(1 << 10);
+    if first.abs().min(second.abs()) <= clear || (first > Number::ZERO) != (second > Number::ZERO) {
+        return CoreGap::Crossing;
+    }
+    let mut best = core.map(|end| {
+        let (on_triangle, _) = closest_point_on_tri(t, end);
+        (on_triangle - end, on_triangle)
+    });
+    if best[1].0.dot(best[1].0) < best[0].0.dot(best[0].0) {
+        best.swap(0, 1);
+    }
+    let (mut delta, mut on_triangle) = best[0];
+    for edge in 0..3 {
+        let (on_core, on_edge, _, _) =
+            closest_segment_segment(core[0], core[1], t[edge], t[(edge + 1) % 3]);
+        let across = on_edge - on_core;
+        if across.dot(across) < delta.dot(delta) {
+            (delta, on_triangle) = (across, on_edge);
+        }
+    }
+    CoreGap::Apart { delta, on_triangle }
+}
+
 fn capsule_triangle(
     cap_shape: Shape,
     tri_shape: Shape,
@@ -669,23 +731,29 @@ fn capsule_triangle(
     corners: [Vector3; 3],
     margin: Number,
 ) -> ContactManifold {
-    let p = pair(cap_shape, tri_shape);
-    if p.gap > margin {
+    let half = Number::ONE / n(2);
+    let origin = ((ends[0] + ends[1]) * half + corners[0]) * half;
+    let [c0, c1] = ends.map(|end| end - origin);
+    let t = corners.map(|corner| corner - origin);
+    let (normal, signed_sep, surface_b) = match core_to_triangle([c0, c1], t, radius + margin) {
+        CoreGap::Beyond => return ContactManifold::default(),
+        CoreGap::Apart { delta, on_triangle } => {
+            let distance = delta.length();
+            (delta / distance, distance - radius, origin + on_triangle)
+        }
+        CoreGap::Crossing => {
+            let p = pair(cap_shape, tri_shape);
+            let gap = if p.gap > Number::ZERO {
+                p.gap
+            } else {
+                -p.depth
+            };
+            (-p.normal, gap, p.surface(cap_shape, tri_shape))
+        }
+    };
+    if signed_sep > margin {
         return ContactManifold::default();
     }
-    let half = Number::ONE / n(2);
-    let normal = -p.normal;
-    let signed_sep = if p.gap > Number::ZERO {
-        p.gap
-    } else {
-        -p.depth
-    };
-
-    let cap_mid = (ends[0] + ends[1]) * half;
-    let origin = (cap_mid + corners[0]) * half;
-    let c0 = ends[0] - origin;
-    let c1 = ends[1] - origin;
-    let t = corners.map(|c| c - origin);
 
     if let Some(seg_dir) = (c1 - c0).unit()
         && let Some(tri_n) = (t[1] - t[0]).cross(t[2] - t[0]).unit()
@@ -749,7 +817,6 @@ fn capsule_triangle(
         }
     }
 
-    let surface_b = p.surface(cap_shape, tri_shape);
     let point = surface_b - normal * (signed_sep * half);
     single_point_manifold(normal, point, signed_sep, pack_feature(4, 2, 6))
 }

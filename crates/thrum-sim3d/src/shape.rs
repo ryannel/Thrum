@@ -5,6 +5,7 @@ use thrum_core::profile::{Number, StateEncode};
 use crate::{
     Vector3, n,
     predicates::{affine_within, sum},
+    tree::Bounds,
 };
 
 /// Inclusive bound of the query domain on each axis, in world units.
@@ -106,6 +107,12 @@ impl Shape {
                 corners: corners.map(|corner| corner + displacement),
             },
         }
+    }
+
+    /// Least and greatest corners of the axis-aligned box that encloses the shape.
+    pub fn bounds(self) -> (Vector3, Vector3) {
+        let bounds = Bounds::shape(self);
+        (bounds.min, bounds.max)
     }
 
     pub(crate) fn radius(self) -> Number {

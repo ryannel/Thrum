@@ -272,6 +272,21 @@ impl ColliderIndex {
         Ok(counts)
     }
 
+    /// Give the slot of every collider whose own bounds reach the closed box from `min` to
+    /// `max`, once each, in the index's fixed order.
+    ///
+    /// The bounds are tested as they are, on all three axes and with no tolerance. A caller with
+    /// its own test for a pair uses this to find the pairs worth testing.
+    pub fn visit_bounds(&self, min: Vector3, max: Vector3, mut visit: impl FnMut(u32)) {
+        let query = Bounds { min, max };
+        self.tree.visit(query, |position| {
+            let collider = self.colliders[position];
+            if Bounds::shape(collider.shape).reaches(query) {
+                visit(collider.slot);
+            }
+        });
+    }
+
     pub(crate) fn visit(
         &self,
         bounds: Bounds,
