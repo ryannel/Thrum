@@ -22,6 +22,33 @@ pub(super) struct SceneView {
     pub(super) label: &'static str,
 }
 
+impl SceneView {
+    /// Give the screen what this scene starts with.
+    fn start(&self, screen: &mut crate::frame::ScreenState, viewport: Option<[f32; 2]>) {
+        let mut camera = self.camera;
+        if let Some(viewport) = viewport {
+            camera.observe_viewport(viewport);
+        }
+        screen.set_value(camera);
+        screen.set_value(self.lighting.unwrap_or_default());
+        if let Some(camera) = self.camera3d {
+            screen.set_value(camera);
+            screen.set_value(self.sky);
+        }
+        screen.looks.get_mut().particles = None;
+        // A shader's values are this screen's, and a scene entered again starts at zero.
+        if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
+            screen.set_value(crate::ShaderInputs::default());
+        }
+        if let Some(track) = self.music {
+            let mut music =
+                screen.with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
+            music.track = track;
+            screen.set_value(music);
+        }
+    }
+}
+
 impl TestGame {
     pub(super) fn sync_input_state(&mut self) {
         self.test_picture_discarded = false;
@@ -346,11 +373,11 @@ impl TestGame {
         let state = &self.authority.state;
         let entry = state.scene_entry;
         let entering = self.shown_scene != Some(entry);
-        let turn = self.camera_turn(if entering {
-            self.views[state.scene].camera3d
+        let turn = if entering {
+            self.camera_turn(self.views[state.scene].camera3d.as_ref())
         } else {
-            self.screen.value()
-        });
+            self.camera_turn(self.screen.value().as_ref())
+        };
         let world = self.runtime.read();
         let screen = &mut self.screen;
         #[cfg(feature = "multiplayer")]
@@ -366,28 +393,7 @@ impl TestGame {
         looks.sprite_limit = world.capacity();
         let effective_viewport = viewport.or(screen.test_window);
         if entering {
-            let view = self.views[state.scene];
-            let mut camera = view.camera;
-            if let Some(viewport) = effective_viewport {
-                camera.observe_viewport(viewport);
-            }
-            screen.set_value(camera);
-            screen.set_value(view.lighting.unwrap_or_default());
-            if let Some(camera) = view.camera3d {
-                screen.set_value(camera);
-                screen.set_value(view.sky);
-            }
-            screen.looks.get_mut().particles = None;
-            // A shader's values are this screen's, and a scene entered again starts at zero.
-            if screen.with_value::<crate::ShaderInputs, _>(|slot| slot.is_some()) {
-                screen.set_value(crate::ShaderInputs::default());
-            }
-            if let Some(track) = view.music {
-                let mut music = screen
-                    .with_value::<crate::Music, _>(|music| music.cloned().unwrap_or_default());
-                music.track = track;
-                screen.set_value(music);
-            }
+            self.views[state.scene].start(screen, effective_viewport);
             self.shown_scene = Some(entry);
         } else if let Some(viewport) = effective_viewport
             && let Some(mut camera) = screen.value::<crate::Camera2d>()
@@ -504,7 +510,7 @@ impl TestGame {
         );
         if let Some(mut picture) = picture3d {
             // A frame function can name another look.
-            picture.turn = self.camera_turn(self.screen.value());
+            picture.turn = self.camera_turn(self.screen.value().as_ref());
             super::camera3d::finish_after_frame(settled3d, &mut self.screen, picture);
         }
         let max_particles = self.views[frame_scene].max_particles;

@@ -2139,18 +2139,15 @@ fn dispatch() -> Result<u8, Box<dyn Error>> {
         "help" | "--help" | "-h" => println!("{}", help::text(args.get(1).map(String::as_str))?),
         "check-docs" => {
             python(&["scripts/repo_check.py"])?;
-            match selection::steps::book_changed(&selection::change(&root, selection::MAIN_BRANCH))
-            {
-                Some(why) => {
-                    println!("SDK book: compiled against the SDK, because {why}");
-                    python(&["scripts/test_sdk_guides.py", "--compile"])?;
-                }
-                None => {
-                    println!(
-                        "SDK book: examples not compiled; the change reaches none of their inputs"
-                    );
-                    python(&["scripts/test_sdk_guides.py", "--text"])?;
-                }
+            let change = selection::change(&root, selection::MAIN_BRANCH);
+            if let Some(why) = selection::steps::book_changed(&change) {
+                println!("SDK book: compiled against the SDK, because {why}");
+                python(&["scripts/test_sdk_guides.py", "--compile"])?;
+            } else {
+                println!(
+                    "SDK book: examples not compiled; the change reaches none of their inputs"
+                );
+                python(&["scripts/test_sdk_guides.py", "--text"])?;
             }
         }
         "long-tests" => {

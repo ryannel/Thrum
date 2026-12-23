@@ -717,16 +717,15 @@ impl GameSetup {
         }
         #[cfg(feature = "proving")]
         if let Some(scale) = setup.sprite_scale {
-            return setup
-                .prepare_sprite_scene(
-                    queue,
-                    capabilities,
-                    config,
-                    scale,
-                    rows.is_some(),
-                    sheet_source,
-                )
-                .await;
+            return Box::pin(setup.prepare_sprite_scene(
+                queue,
+                capabilities,
+                config,
+                scale,
+                rows.is_some(),
+                sheet_source,
+            ))
+            .await;
         }
         #[cfg(feature = "proving")]
         let forest_rain_mode = setup.cloud_sequence == crate::clouds::WeatherSequence::ForestRain

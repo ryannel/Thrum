@@ -124,10 +124,11 @@ mod tests {
         let out_extent = reduced.hull.extent;
         let out = reduced.waterline.expect("new area");
         assert!(out.transom < s.transom && out.areas[0] < s.areas[0]);
+        let same = |a: [f32; 2], b: [f32; 2]| a.map(f32::to_bits) == b.map(f32::to_bits);
         body.propeller = None;
         let dry = contact(&body).expect("a dry hub leaves the hull in the water");
-        assert!(dry.propeller.is_none() && dry.hull.extent == out_extent);
-        assert!(dry.waterline.is_some_and(|w| w.areas == out.areas));
+        assert!(dry.propeller.is_none() && same(dry.hull.extent, out_extent));
+        assert!(dry.waterline.is_some_and(|w| same(w.areas, out.areas)));
         body.drag_power = 0.;
         assert!(contact(&body).is_none(), "airborne");
         body.drag_power = 40.;

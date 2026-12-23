@@ -1271,7 +1271,17 @@ impl PreparedSynthetic {
         lighting: FrameLighting,
         exposure: f32,
     ) -> Result<Self, RenderError> {
-        Self::prepare_with_meshes(capabilities, queue, scene, lighting, exposure, None, None).await
+        // Boxed here, so that no caller's own future has to hold all of a scene's preparation.
+        Box::pin(Self::prepare_with_meshes(
+            capabilities,
+            queue,
+            scene,
+            lighting,
+            exposure,
+            None,
+            None,
+        ))
+        .await
     }
 
     pub(crate) async fn prepare_host_candidate(

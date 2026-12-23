@@ -198,7 +198,7 @@ impl TestGame {
 
     /// How far a camera's look turns it now, in radians to the left and up, or `None` for a camera
     /// with no look and while a menu has the player's input.
-    pub(super) fn camera_turn(&self, camera: Option<Camera3d>) -> Option<[f32; 2]> {
+    pub(super) fn camera_turn(&self, camera: Option<&Camera3d>) -> Option<[f32; 2]> {
         let look = camera?.look?;
         look.is_read(&self.screen.input).then(|| {
             let Aim { yaw, pitch } = self.live_look(&look);

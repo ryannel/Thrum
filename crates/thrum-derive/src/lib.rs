@@ -138,6 +138,20 @@ fn context(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     })
 }
 
+/// The constant that names one action, such as `Walk::JUMP`.
+fn action_constant(field: &syn::Field, name: &Ident) -> Tokens {
+    let constant = format_ident!(
+        "{}",
+        name.to_string().trim_start_matches("r#").to_uppercase()
+    );
+    let (visibility, ty) = (&field.vis, &field.ty);
+    quote! {
+        #[doc = "The typed name of this action."]
+        #visibility const #constant: ::thrum::Action<Self, #ty> =
+            ::thrum::Action::new(|map| &mut map.#name);
+    }
+}
+
 fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
     let name = &input.ident;
     let fields = action_fields(input)?;
@@ -220,19 +234,7 @@ fn expand_actions(input: &DeriveInput, shared: bool) -> syn::Result<Tokens> {
                 }
             });
         }
-        let constant = format_ident!(
-            "{}",
-            field_name
-                .to_string()
-                .trim_start_matches("r#")
-                .to_uppercase()
-        );
-        let visibility = &field.vis;
-        constants.push(quote! {
-            #[doc = "The typed name of this action."]
-            #visibility const #constant: ::thrum::Action<Self, #ty> =
-                ::thrum::Action::new(|map| &mut map.#field_name);
-        });
+        constants.push(action_constant(field, field_name));
         defaults.push(quote!(#field_name: ::core::default::Default::default()));
         wire_roles.push(u128::from(sent));
         if sent {
