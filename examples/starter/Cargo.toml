@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Starter scene: a physically based sky, lit ground, one cooked mesh, a camera and Sun sliders"
+description = "Starter scene: a small place under a physically based sky, drawn with the standard look"
 
 [lints]
 workspace = true

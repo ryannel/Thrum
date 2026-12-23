@@ -1,0 +1,86 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "examples/starter/generate.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "lamp-glass"
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 168,
+   "type": "VEC3",
+   "min": [
+    -0.07,
+    -0.1,
+    -0.07
+   ],
+   "max": [
+    0.07,
+    0.135,
+    0.07
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 168,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5125,
+   "count": 720,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 2016
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 2016,
+   "byteLength": 2016
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 4032,
+   "byteLength": 2880
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "lamp-glass.bin",
+   "byteLength": 6912
+  }
+ ]
+}

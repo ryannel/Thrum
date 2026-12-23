@@ -1,0 +1,86 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "examples/starter/generate.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0,
+   "name": "wall"
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 2784,
+   "type": "VEC3",
+   "min": [
+    -3.2,
+    0.005,
+    -1.83
+   ],
+   "max": [
+    3.3820797660067536,
+    2.695,
+    1.8846834638764487
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 2784,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5125,
+   "count": 15312,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 33408
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 33408,
+   "byteLength": 33408
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 66816,
+   "byteLength": 61248
+  }
+ ],
+ "buffers": [
+  {
+   "uri": "wall.bin",
+   "byteLength": 128064
+  }
+ ]
+}
