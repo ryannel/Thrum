@@ -31,8 +31,8 @@ fn kinds() -> [Kind; 2] {
                 radius: 0.6,
             },
             appearance: Appearance {
-                radius: [0.026, 0.136],
-                opacity: [0.105, 0.0],
+                radius: [0.032, 0.166],
+                opacity: [0.132, 0.0],
                 softness: 1.0,
                 stretch: 0.012,
                 forward: 0.78,
@@ -48,11 +48,11 @@ fn kinds() -> [Kind; 2] {
             wind: Spread::fixed(1.0),
             lifetime: Spread::fixed(1.85),
             appearance: Appearance {
-                radius: [0.0048, 0.0032],
-                opacity: [0.94, 0.62],
-                softness: 0.67,
-                stretch: 0.010,
-                forward: 0.55,
+                radius: [0.0062, 0.0044],
+                opacity: [0.97, 0.78],
+                softness: 0.43,
+                stretch: 0.005,
+                forward: 0.32,
             },
         },
     ]
@@ -80,7 +80,7 @@ impl Source for Fountain {
 
     fn births(&self, source: SourceTick, out: &mut Emitter<'_>) {
         let pressure = rise(source.tick, 90);
-        let speed = 4.1 + 3.2 * pressure;
+        let speed = 4.1 + 2.65 * pressure;
         // A birth represents the nozzle's travel during one tick.
         // Distribute it along the stream to avoid rows of beads.
         let main = Birth {
@@ -152,8 +152,8 @@ fn orbit(seconds: f32) -> Camera {
     let (sin, cos) = angle.sin_cos();
     Camera::look_at(
         [sin * 4.85, 1.45 + 0.56 * sin, cos * 4.85],
-        [0., 1.29, 0.],
-        46.,
+        [0., 1.52, 0.],
+        49.,
     )
 }
 
