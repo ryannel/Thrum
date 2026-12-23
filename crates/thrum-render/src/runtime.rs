@@ -65,6 +65,7 @@ mod native_provider;
 mod preparation;
 mod presentation;
 mod recording;
+mod scene_replace;
 mod sprite_shader;
 mod sprites;
 mod submitted_capture;
@@ -149,6 +150,21 @@ pub trait SceneSource<P> {
         extent: [u32; 2],
         lighting: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError>;
+
+    /// Supply the camera and lighting for 3D host creation, resize and device replacement.
+    /// Sources with picture callbacks can answer without running them.
+    /// # Errors
+    /// Refuses invalid presentation values without changing world authority.
+    fn scene_view(
+        &self,
+        source: SourceTick,
+        alpha: f32,
+        extent: [u32; 2],
+        lighting: Option<FrameLighting>,
+    ) -> Result<SceneFrame, FrameError> {
+        self.frame(source, alpha, extent, lighting)
+    }
+
     /// Map the committed publication to world sprite rows.
     fn extract_sprites(&self, _into: &mut crate::sprite::SpriteSink<'_>, _page: &P) {}
 
@@ -1262,7 +1278,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             prepare_interface(capabilities, queue, source.interface_config().as_ref()).await?;
         let mut changed_slots = Vec::with_capacity(capacity);
         let initial_scene_apply = scene.apply_render_columns(extractor.frame(), &mut changed_slots);
-        let initial_frame = source.frame(world.source(), 0.0, config.render_extent, None)?;
+        let initial_frame = source.scene_view(world.source(), 0.0, config.render_extent, None)?;
         scene.view = initial_frame.view;
         let (gpu, presenter) = preparation::prepare_3d_transition(
             scene.ray_admission(capabilities),
@@ -1709,7 +1725,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         extent: [u32; 2],
         lighting: Option<FrameLighting>,
     ) -> Result<SceneFrame, FrameError> {
-        self.source.frame(
+        self.source.scene_view(
             self.world.source(),
             self.presentation_alpha(),
             extent,

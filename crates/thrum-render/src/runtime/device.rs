@@ -235,7 +235,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
         self.require_ready()?;
         let scene = match &self.prepared {
             PreparedRenderer::ThreeD(prepared) => {
-                let frame = self.source.frame(
+                let frame = self.source.scene_view(
                     self.world.source(),
                     self.presentation_alpha(),
                     self.render_extent,
