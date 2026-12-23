@@ -40,15 +40,58 @@ pub(in crate::floating::draw) fn panes(out: &mut Vec<Vertex>) {
     }
 }
 
-pub(super) fn cabin(out: &mut Vec<Vertex>) {
-    let mut base = house(-0.04, 1.19, -1.03, 0.71);
-    for upper in [
+type Course = ([Vec3; 8], [f32; 3]);
+
+fn footing() -> [Vec3; 8] {
+    house(-0.04, 1.19, -1.03, 0.71)
+}
+
+fn bulkhead() -> [Course; 5] {
+    [
         (house(0.26, 1.11, -1.03, 0.68), BRIGHT),
         (house(0.29, 1.10, -1.03, 0.68), BRIGHT),
         (house(0.31, 1.09, -1.04, 0.70), BRASS),
         (house(0.36, 1.07, -1.04, 0.70), COAMING),
         (sill(), INK),
-    ] {
+    ]
+}
+
+fn cap_rail() -> [Course; 5] {
+    [
+        (0.98, 0.79, -1.02, 0.61, INK),
+        (1.01, 0.96, -1.16, 0.72, COAMING),
+        (1.025, 0.97, -1.17, 0.725, BRASS),
+        (1.08, 0.93, -1.14, 0.706, BRIGHT),
+        (1.105, 0.87, -1.08, 0.64, BRIGHT),
+    ]
+    .map(|(h, front, aft, w, c)| (house(h, front, aft, w), c))
+}
+
+// Wind and rain see the same closed outer shell, including each glazed
+// face. The decorative tubes inside the reveals do not add more layers.
+pub(in crate::floating) fn rain_shell() -> Vec<[[f64; 3]; 3]> {
+    let mut vertices = Vec::new();
+    let mut base = footing();
+    for (upper, colour) in bulkhead()
+        .into_iter()
+        .chain([(lintel(), COAMING)])
+        .chain(cap_rail())
+    {
+        strip(&mut vertices, base, upper, colour);
+        base = upper;
+    }
+    cap(&mut vertices, base, BRIGHT);
+    vertices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|tri| tri.map(|v| v.position.map(f64::from)))
+        .collect()
+}
+
+pub(super) fn cabin(out: &mut Vec<Vertex>) {
+    let mut base = footing();
+    for upper in bulkhead() {
         strip(out, base, upper.0, upper.1);
         base = upper.0;
     }
@@ -68,14 +111,7 @@ pub(super) fn cabin(out: &mut Vec<Vertex>) {
     ceiling.reverse();
     cap(out, ceiling, WOOD);
     let mut roof = top;
-    for (h, front, aft, w, c) in [
-        (0.98, 0.79, -1.02, 0.61, INK),
-        (1.01, 0.96, -1.16, 0.72, COAMING),
-        (1.025, 0.97, -1.17, 0.725, BRASS),
-        (1.08, 0.93, -1.14, 0.706, BRIGHT),
-        (1.105, 0.87, -1.08, 0.64, BRIGHT),
-    ] {
-        let upper = house(h, front, aft, w);
+    for (upper, c) in cap_rail() {
         strip(out, roof, upper, c);
         roof = upper;
     }

@@ -9,6 +9,7 @@ use crate::floating::section::{
 };
 use glam::{Vec3, vec3};
 pub(super) use pilot::panes;
+pub(in crate::floating) use pilot::rain_shell;
 use rails::tube;
 use std::f32::consts::TAU;
 

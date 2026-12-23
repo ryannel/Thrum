@@ -2,6 +2,7 @@
 pub mod dock;
 mod draw;
 pub(crate) use draw::{Clearance, Landscape};
+mod rain;
 mod scene;
 mod section;
 mod stone;

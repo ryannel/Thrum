@@ -7,6 +7,7 @@ mod pane;
 mod streams;
 pub(super) use dock::DockDraw;
 use launch::craft;
+pub(super) use launch::rain_shell;
 pub(in crate::floating) use streams::liquid_mesh;
 mod secondary;
 

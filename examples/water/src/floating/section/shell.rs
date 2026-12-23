@@ -67,7 +67,7 @@ pub(in crate::floating) fn deck(edge: &Ring, mut emit: impl FnMut([Vec3; 3])) {
     }
 }
 
-pub(super) fn geometry(keel: f32) -> Vec<[[f64; 3]; 3]> {
+pub(in crate::floating) fn geometry(keel: f32) -> Vec<[[f64; 3]; 3]> {
     let rows = rings(keel);
     let mut faces = Vec::with_capacity(2 * (COUNT * rows.len() - 2));
     let mut add = |face: [Vec3; 3]| faces.push(face.map(|p| p.as_dvec3().to_array()));
