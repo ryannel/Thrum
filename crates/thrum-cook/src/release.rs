@@ -169,6 +169,8 @@ pub enum ReleaseError {
     },
     /// The output holds something other than a release folder.
     Occupied(PathBuf),
+    /// The release folder at the output holds a file this command didn't write.
+    Added(PathBuf),
     /// A file could not be read or written.
     Io {
         /// The file or folder.
@@ -196,6 +198,11 @@ impl fmt::Display for ReleaseError {
                 "{} holds files that are not a release folder; choose another folder",
                 path.display()
             ),
+            Self::Added(path) => write!(
+                f,
+                "{} isn't part of the release folder, and making the folder again would delete it; move it out first",
+                path.display()
+            ),
             Self::Io { path, source } => write!(f, "{}: {source}", path.display()),
         }
     }
@@ -207,7 +214,7 @@ impl std::error::Error for ReleaseError {
             Self::Description { source, .. } => Some(source),
             Self::Store { source, .. } => Some(source),
             Self::Io { source, .. } => Some(source),
-            Self::Missing { .. } | Self::Name { .. } | Self::Occupied(_) => None,
+            Self::Missing { .. } | Self::Name { .. } | Self::Occupied(_) | Self::Added(_) => None,
         }
     }
 }
@@ -485,6 +492,9 @@ impl Folder {
 }
 
 /// Refuse to replace a folder this command did not write.
+/// What stands at the top of a release folder. Finder's own file is nobody's work.
+const WRITTEN: [&str; 6] = ["index.html", "page", "scene", "store", "data", ".DS_Store"];
+
 fn refuse_occupied(output: &Path) -> Result<(), ReleaseError> {
     let empty = match fs::read_dir(output) {
         Ok(mut entries) => entries.next().is_none(),
@@ -500,11 +510,25 @@ fn refuse_occupied(output: &Path) -> Result<(), ReleaseError> {
         fs::read_to_string(output.join("index.html"))
             .is_ok_and(|page| page.contains(r#"<script id="release" type="application/json">"#))
     };
-    if empty || ours() {
-        Ok(())
-    } else {
-        Err(ReleaseError::Occupied(output.to_owned()))
+    if empty {
+        return Ok(());
     }
+    if !ours() {
+        return Err(ReleaseError::Occupied(output.to_owned()));
+    }
+    // The folder is replaced whole, so a file its owner added would go with it.
+    let failed = |source| ReleaseError::Io {
+        path: output.to_owned(),
+        source,
+    };
+    for entry in fs::read_dir(output).map_err(failed)? {
+        let entry = entry.map_err(failed)?;
+        let name = entry.file_name();
+        if !WRITTEN.iter().any(|written| name == *written) {
+            return Err(ReleaseError::Added(entry.path()));
+        }
+    }
+    Ok(())
 }
 
 fn replace(partial: &Path, output: &Path) -> Result<(), ReleaseError> {

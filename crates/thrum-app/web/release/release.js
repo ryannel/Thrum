@@ -43,13 +43,18 @@ export async function deviceProblem(gpu) {
 }
 
 const total = files => Object.values(files).reduce((sum, size) => sum + size, 0);
+// Animation callbacks after a change of quality whose pictures may still bring new GPU work. The
+// water makes its pipelines in the first three.
+const SETTLING = 10;
 const scriptMissing = error => error?.name === 'TypeError' && /import(ed|ing)/i.test(error.message);
 
 /**
  * One visit. `description` is what the folder's page carries, and `host` is the browser:
  *   gpu, root (the folder's whole address), base (the document's), fetch(input, init),
  *   sizes() -> the size list {start: {path: bytes}, later: {path: bytes}},
- *   address(), setAddress(url), remembered(), remember(name), now(),
+ *   address(), setAddress(url, visitor) keeping the visitor's own address through a reload when it
+ *   is lent, lent() -> that address, remembered(), remember(name), now(),
+ *   painted() -> settles once what was shown last is on the screen,
  *   replaceFetch(fetch), importScene() -> the scene's script,
  *   openScene(script) -> its page object, drive(scene), stop(), reload(), log(error),
  *   firstPicture(page object for the scene's own words).
@@ -63,6 +68,8 @@ export function createRelease({ description, host, show }) {
   let scene;
   let pictured = false;
   let visitor;
+  // The change of quality under way: the name still to ask for, then what shows that it has ended.
+  let change;
   const arrived = new Map();
   const waiting = [];
   const update = change => show(Object.assign(view, change));
@@ -75,7 +82,7 @@ export function createRelease({ description, host, show }) {
     // A lost device's scene keeps its place and is driven on, so that it can be restored.
     const restore = reason === 'lost' && !view.restoring;
     if (!restore) host.stop();
-    update({ state, reason, sentence, restoring: false,
+    update({ state, reason, sentence, restoring: false, quality: view.quality && { ...view.quality, changing: false },
       retry: state === 'unavailable' ? null : restore ? 'restore' : 'reload' });
   }
 
@@ -136,7 +143,7 @@ export function createRelease({ description, host, show }) {
     visitor = host.address();
     const url = new URL(visitor);
     url.search = new URLSearchParams(description.launch ?? {}).toString();
-    host.setAddress(url.href);
+    host.setAddress(url.href, visitor);
   }
   function returnAddress() {
     if (visitor !== undefined) host.setAddress(visitor);
@@ -150,11 +157,56 @@ export function createRelease({ description, host, show }) {
     if (!text) return;
     waiting.push(JSON.parse(text));
     const mine = waiting.at(-1).changed.find(({ key }) => key === description.quality?.control);
-    if (mine && view.quality && mine.value !== view.quality.current) {
-      update({ quality: { ...view.quality, current: mine.value } });
+    if (mine && view.quality && change?.asked === undefined && mine.value !== view.quality.current) {
+      change = { callbacks: 0 };
+      update({ quality: { ...view.quality, current: mine.value, changing: true } });
     }
   }
+
+  // A new quality can hold the GPU, and with it the whole page, for many seconds. So the page says
+  // that it is changing, and asks the scene only once that is on the screen.
+  async function choose(name) {
+    if (!view.quality?.choices.includes(name) || name === view.quality.current) return;
+    const announced = change?.asked !== undefined;
+    change = { asked: name, callbacks: 0 };
+    update({ quality: { ...view.quality, current: name, changing: true } });
+    if (announced) return;
+    await host.painted();
+    const { asked } = change;
+    change = { callbacks: 0 };
+    try {
+      // A scene that has stopped meanwhile gets the choice when the page loads again.
+      if (view.retry !== 'reload') scene.edit_control(description.quality.control, asked, host.now());
+    } catch (error) {
+      host.log(error);
+      change = undefined;
+      return update({ quality: { ...view.quality, current: qualityControl().value, changing: false } });
+    }
+    host.remember(asked);
+    const url = new URL(host.address());
+    if (url.searchParams.has('quality')) {
+      url.searchParams.set('quality', asked);
+      host.setAddress(url.href);
+    }
+  }
+
+  /** The change has ended when the GPU has finished a picture made well after it. */
+  function followChange() {
+    if (!change || change.asked !== undefined) return;
+    change.callbacks += 1;
+    if (change.callbacks === SETTLING) change.order = scene.last_submission();
+    if (change.callbacks < SETTLING || (change.order !== undefined && !(scene.completed_submission() >= change.order))) return;
+    change = undefined;
+    update({ quality: { ...view.quality, changing: false } });
+  }
   const shared = {
+    // The scene's own words may offer the quality too, and theirs is announced the same way.
+    edit_control(key, value, now) {
+      if (key !== description.quality?.control || !view.quality?.choices.includes(value)) return scene.edit_control(key, value, now);
+      const changed = value !== view.quality.current;
+      choose(value);
+      return changed;
+    },
     controls_json() {
       readChanges();
       waiting.length = 0;
@@ -170,7 +222,7 @@ export function createRelease({ description, host, show }) {
     },
   };
 
-  /** The scene's page object with those two calls in place of its own. */
+  /** The scene's page object with those three calls in place of its own. */
   const pageObject = () => new Proxy(scene, {
     get(target, name) {
       const value = shared[name] ?? target[name];
@@ -178,21 +230,27 @@ export function createRelease({ description, host, show }) {
     },
   });
 
+  const qualityControl = () => JSON.parse(scene.controls_json()).controls
+    .find(({ key }) => key === description.quality.control);
+
   function offerQuality() {
     const wanted = description.quality;
     if (!wanted) return;
-    const control = JSON.parse(scene.controls_json()).controls.find(({ key }) => key === wanted.control);
+    const control = qualityControl();
     if (!control?.choices) return;
     const { choices } = control;
     const asked = new URL(visitor).searchParams.get('quality');
     const name = firstQuality(choices, asked, host.remembered(), wanted.recommended);
     if (name !== undefined && name !== control.value) scene.edit_control(wanted.control, name, host.now());
-    update({ quality: { label: control.label, choices, current: name ?? control.value } });
+    update({ quality: { label: control.label, choices, current: name ?? control.value, changing: false } });
   }
 
   return {
     /** Read the sizes and check the device. Nothing listed is requested. */
     async open() {
+      // A visit reloaded while its address was lent takes its own back.
+      const own = host.lent();
+      if (own) host.setAddress(own);
       const problem = deviceProblem(host.gpu);
       try {
         list = await host.sizes();
@@ -241,6 +299,7 @@ export function createRelease({ description, host, show }) {
         update({ restoring: false });
       } else if (lost) return fail('lost', scene.graphics_fault());
       readChanges();
+      if (view.state === 'running') followChange();
       if (view.state !== 'loading' || !scene.first_picture()) return;
       const first = !pictured;
       pictured = true;
@@ -267,21 +326,6 @@ export function createRelease({ description, host, show }) {
     },
 
     /** The visitor chose a quality. */
-    choose(name) {
-      if (!view.quality?.choices.includes(name)) return;
-      try {
-        scene.edit_control(description.quality.control, name, host.now());
-      } catch (error) {
-        host.log(error);
-        return update({});
-      }
-      host.remember(name);
-      const url = new URL(host.address());
-      if (url.searchParams.has('quality')) {
-        url.searchParams.set('quality', name);
-        host.setAddress(url.href);
-      }
-      update({ quality: { ...view.quality, current: name } });
-    },
+    choose,
   };
 }

@@ -66,6 +66,17 @@ macro_rules! export_page_methods {
                 self.page_runtime_mut().first_picture()
             }
 
+            /// The order of the newest picture handed to the GPU. A page that waits until
+            /// `completed_submission` reaches it knows the GPU has finished that picture.
+            pub fn last_submission(&self) -> Option<u64> {
+                self.page_runtime().last_submission()
+            }
+
+            /// The order of the newest picture the GPU has finished.
+            pub fn completed_submission(&self) -> Option<u64> {
+                self.page_runtime().completed_submission()
+            }
+
             /// Stop admitting time while hidden and resume from a fresh timestamp.
             /// # Errors
             /// Returns a clock or lifecycle refusal.

@@ -16,7 +16,8 @@ target/release/thrum-cook release-folder \
 
 The arguments are the description, the folder with the scene's bound Wasm and scripts, and the folder to write. A
 project outside this repository passes what its own build made, and needs no Thrum checkout beside it. An earlier release
-folder at the output is replaced; a folder that holds anything else is refused. The command prints the bytes the start
+folder at the output is replaced; a folder that holds
+anything else, such as a file you added, is refused. The command prints the bytes the start
 needs and the most that may follow.
 
 The host needs to send `.wasm` as `application/wasm` and an `ETag` or a lifetime. Every file but `index.html` keeps one
@@ -39,6 +40,12 @@ A JSON file. Paths are relative to it, except the scripts and the Wasm, which ar
 The words' HTML may bring styles of its own and lie over the scene. Its script exports a default function, which the page
 calls with the first picture as `words(page, { element, canvas, bindControls })`. `page` is the scene's page object.
 The [ring of stones](../examples/release-page/README.md) has one.
+
+## A change of quality
+
+The first time a machine runs a preset, its GPU can take many seconds to prepare it, and the page stands still meanwhile.
+So the page first shows that the quality is changing, then asks the scene, and says so when the GPU has finished pictures
+made with the new preset. A change made through `page.edit_control` in the scene's words is announced the same way.
 
 ## A scene with an entry of its own
 

@@ -112,6 +112,8 @@ pub trait PageRuntime {
     fn parameters(&mut self, text: &str, now: f64) -> Result<thrum_controls::FileReport, JsValue>;
     fn frame(&mut self, now: f64) -> Result<(), JsValue>;
     fn first_picture(&mut self) -> Result<bool, JsValue>;
+    fn last_submission(&self) -> Option<u64>;
+    fn completed_submission(&self) -> Option<u64>;
     fn set_visible(&mut self, visible: bool, now: f64) -> Result<(), JsValue>;
     fn set_paused(&mut self, paused: bool, now: f64) -> Result<(), JsValue>;
     fn paused(&self) -> bool;
@@ -180,6 +182,14 @@ impl<G: Game<World: InlineWorld>> PageRuntime for PageGame<G> {
             self.first_picture = FirstPicture::Shown;
         }
         Ok(matches!(self.first_picture, FirstPicture::Shown))
+    }
+
+    fn last_submission(&self) -> Option<u64> {
+        self.shell.host().last_submission()
+    }
+
+    fn completed_submission(&self) -> Option<u64> {
+        self.shell.completed_submission()
     }
 
     fn set_visible(&mut self, visible: bool, now: f64) -> Result<(), JsValue> {

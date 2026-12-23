@@ -13,8 +13,8 @@ const base = document.baseURI;
 // The document's base is `scene/<name>/`, so that a scene's own addresses work.
 const root = new URL('../../', base).href;
 const at = path => (path ? new URL(path, root).href : undefined);
-const [stage, canvas, start, again, status, progress, bar, quality, words] =
-  ['stage', 'scene', 'start', 'again', 'status', 'progress', 'bar', 'quality', 'words'].map(element);
+const [stage, canvas, start, again, status, progress, bar, quality, notice, words] =
+  ['stage', 'scene', 'start', 'again', 'status', 'progress', 'bar', 'quality', 'notice', 'words'].map(element);
 const browserFetch = window.fetch.bind(window);
 const remember = `thrum quality ${new URL(root).pathname}`;
 const retrying = `thrum again ${new URL(root).pathname}`;
@@ -45,10 +45,13 @@ const release = createRelease({
       return response.json();
     },
     address: () => location.href,
-    setAddress: url => history.replaceState(history.state, '', url),
+    setAddress: (url, visitor) => history.replaceState(visitor ? { visitor } : null, '', url),
+    lent: () => history.state?.visitor,
     remembered: () => stored('localStorage', store => store.getItem(remember)),
     remember: name => stored('localStorage', store => store.setItem(remember, name)),
     now: () => performance.now(),
+    // Two frames put it in a picture, and a moment more gets that picture through the GPU.
+    painted: () => new Promise(shown => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(shown, 60)))),
     replaceFetch(fetch) {
       window.fetch = fetch;
     },
@@ -117,7 +120,7 @@ function show(view) {
   } else if (view.state === 'loading') {
     bar.max = view.start;
     bar.value = view.received;
-    status.textContent = view.restoring ? 'Bringing the scene back…' : view.arrived ? 'Starting the scene…' : 'Loading the scene';
+    status.textContent = view.restoring ? 'Bringing the scene back…' : view.arrived ? 'Starting the scene… The first time takes longest.' : 'Loading the scene';
     progress.textContent = view.restoring || view.arrived ? '' : `${sizeText(view.received)} of ${sizeText(view.start)}`;
   } else {
     status.textContent = view.sentence;
@@ -128,15 +131,24 @@ function show(view) {
   drawQuality(view.quality);
 }
 
+const titled = name => name.charAt(0).toUpperCase() + name.slice(1);
+
 function drawQuality(offered) {
   quality.parentElement.hidden = !offered;
   if (!offered) return;
   if (quality.options.length !== offered.choices.length) {
     element('quality-label').textContent = offered.label;
-    const name = choice => choice.charAt(0).toUpperCase() + choice.slice(1);
-    quality.replaceChildren(...offered.choices.map(choice => new Option(name(choice), choice)));
+    quality.replaceChildren(...offered.choices.map(choice => new Option(titled(choice), choice)));
   }
   quality.value = offered.current;
+  const changed = !offered.changing && quality.ariaBusy === 'true';
+  quality.ariaBusy = String(offered.changing);
+  if (!offered.changing && !changed) return;
+  clearTimeout(notice.leaving);
+  notice.textContent = offered.changing
+    ? `Changing to ${titled(offered.current)}… The picture holds still until it’s ready.` : `Now on ${titled(offered.current)}.`;
+  notice.dataset.shown = offered.changing ? 'changing' : 'changed';
+  if (changed) notice.leaving = setTimeout(() => delete notice.dataset.shown, 2500);
 }
 
 function playFilm() {
