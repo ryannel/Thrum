@@ -296,10 +296,14 @@ fn offscreen(
             dev_session::run(hosted, options.offscreen_extent()).map_err(|error| error.to_string()),
         );
     }
-    if let Some(output) = options.costs.take() {
+    if let Some(costs) = options.costs.take() {
+        let extent = options.shot_size.unwrap_or([1920, 1080]);
         return ControlFlow::Break(
-            costs::record(hosted, &output, options.shot_size.unwrap_or([1920, 1080]))
-                .map_err(|error| error.to_string()),
+            match costs {
+                Costs::Record(output) => costs::record(hosted, &output, extent),
+                Costs::TakeTurns => costs::take_turns(hosted),
+            }
+            .map_err(|error| error.to_string()),
         );
     }
     if let Some(output) = options.capture.take() {
@@ -345,6 +349,14 @@ enum TableMode {
     Join(super::super::multiplayer::live::MatchTicket),
 }
 
+/// What an offscreen run that times the picture does.
+enum Costs {
+    /// Record each part of every picture to this file.
+    Record(std::path::PathBuf),
+    /// Draw in turns with another build ([`costs::take_turns`]).
+    TakeTurns,
+}
+
 #[derive(Default)]
 struct LaunchOptions {
     #[cfg(feature = "multiplayer")]
@@ -375,7 +387,7 @@ struct LaunchOptions {
     shot_density: Option<f64>,
     capture: Option<std::path::PathBuf>,
     capture_plan: Option<std::path::PathBuf>,
-    costs: Option<std::path::PathBuf>,
+    costs: Option<Costs>,
     window_witness: Option<(std::path::PathBuf, bool)>,
     realtime: bool,
     pad: pad::PadProof,
@@ -464,7 +476,8 @@ impl LaunchOptions {
                     options.realtime = true;
                 }
                 "--thrum-capture-plan" => options.capture_plan = Some(value.into()),
-                "--thrum-costs" => options.costs = Some(value.into()),
+                "--thrum-costs" => options.costs = Some(Costs::Record(value.into())),
+                "--thrum-paired" => options.costs = Some(Costs::TakeTurns),
                 "--thrum-pad-script" => options.pad.script = Some(value.into()),
                 "--thrum-pad-trace" => options.pad.trace = Some(value.into()),
                 #[cfg(feature = "sound")]
