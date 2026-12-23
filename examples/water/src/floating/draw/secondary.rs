@@ -1,9 +1,9 @@
 use thrum_render::contribution::{SceneSurface, SecondarySceneSurface};
 
 pub(super) struct View {
-    pub(super) colour: wgpu::RenderPipeline,
-    pub(super) panes: Option<wgpu::RenderPipeline>,
-    pub(super) sun: Option<wgpu::RenderPipeline>,
+    pub(super) colour: thrum_render::runtime::RenderPipeline,
+    pub(super) panes: Option<thrum_render::runtime::RenderPipeline>,
+    pub(super) sun: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 pub(super) fn prepare(

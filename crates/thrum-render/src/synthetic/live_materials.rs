@@ -126,6 +126,25 @@ fn transmits(material: &MaterialRecord) -> bool {
     material.transmission[3] > 0.0
 }
 
+impl super::SyntheticScene {
+    /// Make room for `spare` more materials while the scene runs. A spare row
+    /// is a plain white one until the game samples its own.
+    ///
+    /// ```
+    /// use thrum_render::synthetic::SyntheticScene;
+    ///
+    /// let mut scene = SyntheticScene::grid(1)?;
+    /// let authored = scene.materials.len();
+    /// scene.reserve_materials(32);
+    /// assert_eq!(scene.materials.len(), authored + 32);
+    /// # Ok::<(), thrum_render::error::RenderError>(())
+    /// ```
+    pub fn reserve_materials(&mut self, spare: usize) {
+        self.materials
+            .resize(self.materials.len() + spare, MaterialRecord::default());
+    }
+}
+
 impl PreparedSynthetic {
     /// Upload the material rows that differ from the table on the GPU, and
     /// return how many were refused and put back.

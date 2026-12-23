@@ -9,7 +9,7 @@ use super::{Bound, CULL_BYTES, DRAW_ARGS_BYTES, MeshPipelines, Pipelines};
 use crate::{CookedDrawPath, load::ResidentSet};
 
 pub(super) struct SecondaryCull {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) records: Vec<wgpu::Buffer>,
     limits: wgpu::Limits,

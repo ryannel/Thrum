@@ -7,6 +7,21 @@ use std::{
     process::{Command, ExitCode},
 };
 
+/// The compiler, called through the person's own wrapper, such as sccache, when they have one. The
+/// game's own crate goes straight to the compiler, as in `compiler-wrapper.sh`.
+fn compile(compiler: &OsString) -> Command {
+    let own = env::var_os("CARGO_PRIMARY_PACKAGE").is_some();
+    let next = env::var_os("THRUM_NEXT_WRAPPER").filter(|wrapper| !own && !wrapper.is_empty());
+    match next {
+        Some(wrapper) => {
+            let mut command = Command::new(wrapper);
+            command.arg(compiler);
+            command
+        }
+        None => Command::new(compiler),
+    }
+}
+
 fn main() -> io::Result<ExitCode> {
     let mut arguments = env::args_os().skip(1);
     let compiler = arguments
@@ -20,14 +35,14 @@ fn main() -> io::Result<ExitCode> {
     if let Some(index) = selected {
         arguments.remove(index);
     }
-    let status = Command::new(&compiler).args(&arguments).status()?;
+    let status = compile(&compiler).args(&arguments).status()?;
     if !status.success() {
         return Ok(ExitCode::FAILURE);
     }
     if selected.is_some() {
         let output = env::var_os("THRUM_RULES_PROBE_LIBRARY")
             .ok_or_else(|| io::Error::other("missing probe library path"))?;
-        let status = Command::new(compiler)
+        let status = compile(&compiler)
             .args(library_arguments(&arguments))
             .args(["--crate-type=rlib", "--emit=link", "--cap-lints=allow"])
             .args([OsString::from("-o"), output.clone()])

@@ -834,6 +834,7 @@ impl<'a> Session<'a> {
             ]);
         }
         self.target = mode;
+        crate::stages::taken();
         let retained = owner
             .map(|live| live.replay_accepted(&command))
             .transpose()?
@@ -854,10 +855,12 @@ impl<'a> Session<'a> {
         self.generation += 1;
         let tools = game.tools.address.clone();
         self.running = Some(Connection::Owned(Box::new(game)));
-        let first = self.first_status(if mode == Mode::Mac {
-            Duration::from_secs(45)
-        } else {
-            DEADLINE
+        let first = crate::stages::time("open_ms", || {
+            self.first_status(if mode == Mode::Mac {
+                Duration::from_secs(45)
+            } else {
+                DEADLINE
+            })
         });
         let status = if hosting {
             let deadline = Instant::now() + Duration::from_secs(10);
@@ -885,6 +888,7 @@ impl<'a> Session<'a> {
                     "target": target,
                     "tools": tools,
                     "status": status,
+                    "step_ms": crate::stages::taken(),
                 });
                 if let Some(ticket) = out["status"]["result"]["ticket"].as_str() {
                     out["ticket"] = Value::from(ticket);

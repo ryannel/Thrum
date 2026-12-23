@@ -557,8 +557,8 @@ struct NativeRigOverlay {
     props: Vec<OverlayVertex>,
     points: Vec<OverlayVertex>,
     sets: Vec<SamplePointSet>,
-    depth_pipeline: Option<wgpu::RenderPipeline>,
-    overlay_pipeline: Option<wgpu::RenderPipeline>,
+    depth_pipeline: Option<thrum_render::runtime::RenderPipeline>,
+    overlay_pipeline: Option<thrum_render::runtime::RenderPipeline>,
     props_buffer: Option<wgpu::Buffer>,
     points_buffer: Option<wgpu::Buffer>,
 }

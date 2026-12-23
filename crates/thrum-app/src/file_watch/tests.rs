@@ -30,7 +30,7 @@ fn watch_every(files: &[(&Path, Kinds)], tick: Duration) -> Watching {
             .map(|(path, kind)| (path.to_path_buf(), *kind))
             .collect(),
         tick,
-        Box::new(move || {
+        Box::new(move |_| {
             counted.fetch_add(1, Ordering::SeqCst);
         }),
     )
@@ -165,7 +165,7 @@ fn stopping_joins_without_waiting_for_a_tick_and_no_wake_follows() {
     let mut watch = FileWatch::start(
         vec![(params.clone(), Kinds::PARAMS)],
         Duration::from_secs(10),
-        Box::new(move || {
+        Box::new(move |_| {
             counted.fetch_add(1, Ordering::SeqCst);
         }),
     )
@@ -185,7 +185,7 @@ fn stopping_joins_without_waiting_for_a_tick_and_no_wake_follows() {
 
 #[test]
 fn nothing_to_watch_starts_no_thread() {
-    let watch = FileWatch::start(Vec::new(), TEST_TICK, Box::new(|| {})).expect("no spawn");
+    let watch = FileWatch::start(Vec::new(), TEST_TICK, Box::new(|_| {})).expect("no spawn");
     assert!(watch.is_none());
 }
 

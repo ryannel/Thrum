@@ -2,6 +2,7 @@
 //! as check. The new library or wasm module supplies the declaration and
 //! startup check itself, so there is no second compilation of the game.
 use super::{Cargo, Result, check};
+use crate::stages;
 use serde_json::Value;
 use std::{path::Path, thread, time::Instant};
 
@@ -64,8 +65,8 @@ pub(crate) fn start<T>(
     }
     let selection = check::Selection::read(cargo, output)?;
     let pass = selection.candidate();
-    selection.isolate(cargo, output)?;
-    let built = compile()?;
+    stages::time("rules_ms", || selection.isolate(cargo, output))?;
+    let built = stages::time("compile_ms", compile)?;
     verify(cargo, output, &pass)?;
     preflight(&built, &pass)?;
     check::publish(cargo, pass["digest"].as_str().expect("checked digest"))?;
@@ -113,13 +114,12 @@ pub(crate) fn build<T>(
     let pass = selection.candidate();
     let (built, compile_ms, check_ms, ran) = thread::scope(|scope| -> Result<_> {
         let isolated = scope.spawn(move || {
-            let ran = selection
-                .isolate(cargo, output)
+            let ran = stages::time("rules_ms", || selection.isolate(cargo, output))
                 .map_err(|why| why.to_string())?;
             Ok::<_, String>((ms(started), ran))
         });
         let start = Instant::now();
-        let built = compile();
+        let built = stages::time("compile_ms", compile);
         let compile_ms = ms(start);
         let (check_ms, ran) = isolated
             .join()

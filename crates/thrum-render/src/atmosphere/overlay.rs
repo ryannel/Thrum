@@ -117,7 +117,7 @@ pub(super) fn prepare_diffuse(
     environment: &wgpu::Buffer,
     target: &Target,
     (directional, cloud): (&wgpu::Buffer, Option<&super::CloudPrepared>),
-) -> (wgpu::ComputePipeline, wgpu::BindGroup) {
+) -> (crate::runtime::ComputePipeline, wgpu::BindGroup) {
     let haze = target.lighting == Lighting::OverlayAndHaze;
     let variant = cloud.map_or(CloudVariant::Absent, super::CloudPrepared::variant);
     let diffuse = pipeline(
@@ -151,9 +151,9 @@ pub(super) fn prepare_diffuse(
 
 #[derive(Clone)]
 pub(super) struct ChartLightingPass {
-    classify: (wgpu::ComputePipeline, wgpu::BindGroup),
-    changed_haze: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
-    cached_haze: Option<(wgpu::ComputePipeline, wgpu::BindGroup)>,
+    classify: (crate::runtime::ComputePipeline, wgpu::BindGroup),
+    changed_haze: Option<(crate::runtime::ComputePipeline, wgpu::BindGroup)>,
+    cached_haze: Option<(crate::runtime::ComputePipeline, wgpu::BindGroup)>,
 }
 
 impl ChartLightingPass {
@@ -161,7 +161,7 @@ impl ChartLightingPass {
         &self,
         classify: bool,
         haze: bool,
-    ) -> Option<(&wgpu::ComputePipeline, &wgpu::BindGroup)> {
+    ) -> Option<(&crate::runtime::ComputePipeline, &wgpu::BindGroup)> {
         let pair = match (classify, haze) {
             (true, true) => self.changed_haze.as_ref(),
             (true, false) => Some(&self.classify),
@@ -397,7 +397,7 @@ fn pipeline(
     name: &str,
     entry: &str,
     shader: Shader,
-) -> wgpu::ComputePipeline {
+) -> crate::runtime::ComputePipeline {
     let module = shader.compile(device, name);
     device.compute(&wgpu::ComputePipelineDescriptor {
         label: Some(name),

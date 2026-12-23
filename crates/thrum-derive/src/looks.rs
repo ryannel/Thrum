@@ -8,7 +8,11 @@ use syn::{Field, Token, parse::ParseStream, spanned::Spanned};
 
 /// The pitch limits a field's `#[aim(pitch = low..=high)]` gives, or the default ones.
 pub(super) fn limits(map: &Ident, field: &Field, sent: bool) -> syn::Result<Tokens> {
-    let Some(attribute) = field.attrs.iter().find(|attr| attr.path().is_ident("aim")) else {
+    let mut attributes = field
+        .attrs
+        .iter()
+        .filter(|attr| attr.path().is_ident("aim"));
+    let Some(attribute) = attributes.next() else {
         return Ok(quote!(::thrum::__derive::AimLimits::DEFAULT));
     };
     let name = field.ident.as_ref().expect("named field");
@@ -20,6 +24,12 @@ pub(super) fn limits(map: &Ident, field: &Field, sent: bool) -> syn::Result<Toke
             ),
         )
     };
+    if let Some(second) = attributes.next() {
+        return Err(refuse(
+            second.span(),
+            "has two #[aim] attributes. Keep one.",
+        ));
+    }
     if sent {
         return Err(syn::Error::new(
             attribute.span(),
@@ -41,7 +51,12 @@ pub(super) fn limits(map: &Ident, field: &Field, sent: bool) -> syn::Result<Toke
             input.parse::<Option<Token![,]>>()?;
             Ok([low, high])
         })
-        .map_err(|error| refuse(error.span(), "has no pitch range the SDK can read."))?;
+        .map_err(|error| {
+            refuse(
+                error.span(),
+                "has no pitch range the SDK can read, which takes numbers and no constants.",
+            )
+        })?;
     if low >= high {
         return Err(refuse(
             attribute.span(),

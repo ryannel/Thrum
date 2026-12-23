@@ -96,7 +96,7 @@ pub(super) struct Factory {
     device: DeviceSite,
     queue: wgpu::Queue,
     selection: NativeWitness,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     metal: Option<crate::apple_tile::witness::Pipeline>,
     preparation: NativePreparation,
@@ -123,7 +123,7 @@ struct Provider {
 
 struct Pipelines {
     selection: NativeWitness,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     metal: Option<crate::apple_tile::witness::Pipeline>,
 }

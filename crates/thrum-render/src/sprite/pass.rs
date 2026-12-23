@@ -46,7 +46,7 @@ mod tests;
 
 pub(super) struct SpritePass {
     pub(super) key: PipelineKey,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: crate::runtime::RenderPipeline,
     pub(super) hooks: Option<Box<super::hook::Pipelines>>,
     pub(super) lights: Option<super::light::LightPass>,
     pub(super) rows: wgpu::Buffer,
@@ -288,7 +288,7 @@ impl SpritePass {
         device: &crate::runtime::DeviceSite,
         format: wgpu::TextureFormat,
         label: &str,
-    ) -> wgpu::RenderPipeline {
+    ) -> crate::runtime::RenderPipeline {
         Self::hook_pipeline(device, format, label, None, None, false).0
     }
 
@@ -300,7 +300,7 @@ impl SpritePass {
         hook: Option<(&super::SpriteShader, u32)>,
         lit: bool,
     ) -> (
-        wgpu::RenderPipeline,
+        crate::runtime::RenderPipeline,
         crate::runtime::PipelineInput<wgpu::ShaderModule>,
     ) {
         // A lit scene's variant adds an entry point and the light buffer's binding;
@@ -395,7 +395,7 @@ impl SpritePass {
     pub(super) fn bind_for_pipeline(
         &self,
         device: &wgpu::Device,
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &crate::runtime::RenderPipeline,
     ) -> SpriteBindings {
         assert!(
             self.lights.is_none(),
@@ -422,7 +422,7 @@ impl SpritePass {
         view: &wgpu::Buffer,
         light_buffer: Option<&wgpu::TextureView>,
         cooked_slots: usize,
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &crate::runtime::RenderPipeline,
     ) -> wgpu::BindGroup {
         let frames = self.cooked.buffer.as_ref().unwrap_or(&self.frames);
         let placeholder = &self.sheets.last().expect("at least one bound sheet").1;
@@ -543,7 +543,7 @@ impl SpritePass {
         device: &wgpu::Device,
         scene: &SpriteScene,
         bindings: &mut SpriteBindings,
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &crate::runtime::RenderPipeline,
     ) -> bool {
         if bindings.sheet_revision == self.cooked.revision {
             return false;
@@ -888,7 +888,7 @@ impl SpritePass {
 
     pub(super) fn draw_rows(
         pass: &mut wgpu::RenderPass<'_>,
-        pipeline: &wgpu::RenderPipeline,
+        pipeline: &crate::runtime::RenderPipeline,
         group: &wgpu::BindGroup,
         count: u32,
     ) {

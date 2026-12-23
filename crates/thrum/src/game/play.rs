@@ -5,6 +5,7 @@ pub(super) mod hosted;
 mod hosted_assets;
 #[cfg(target_os = "ios")]
 mod ios;
+// platform-only tests: the loader's place libraries in macOS's own format.
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(any(target_os = "macos", target_os = "ios", target_arch = "wasm32"))]

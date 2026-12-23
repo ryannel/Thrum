@@ -172,10 +172,12 @@ contact-manifold support in `thrum-sim3d` under [ruling 2 of track 15](../ARCHIT
   tick by deterministic `u32` feature identities, then by the nearest kept point, because two equal
   faces swap features from tick to tick. With them go the cached normal and tangent impulses that
   warm-start the next solve and the tick's solved normal impulse (read per struck part by WP12).
-  Where surfaces meet, a surface may push a body only along a direction that points into none of
-  them, so a sliding or rolling body crosses the joins between mesh triangles, heightfield cells,
-  and level, static and kinematic boxes without a spurious kick. Boxes count as one floor across a
-  crack or lip of up to 4 mm. The collider index stays derived.
+  Where surfaces meet, a triangle's edge may push a body only along a direction that points into
+  none of them, and a box only from where it stands clear of the surface the body is on. So a
+  sliding or rolling body crosses the joins between mesh triangles, heightfield cells, and level,
+  static and kinematic boxes without a spurious kick, and a floor still holds a body that fills the
+  space between two walls. Boxes count as one floor up to a lip of 4 mm. The collider index stays
+  derived.
 - **[Sleeping islands](../GLOSSARY.md#sleeping-island).** Dynamic bodies joined by non-sensor
   contacts, touching or about to, or by intact joints (WP8) form islands partitioned in canonical
   `StableId` order; static bodies, kinematic bodies, `FixedLevel` pieces and sensors never bridge

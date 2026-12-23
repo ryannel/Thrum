@@ -134,7 +134,7 @@ fn scale_steps_create_no_gpu_objects() {
     });
 }
 
-fn marker(caps: &DeviceCapabilities) -> wgpu::RenderPipeline {
+fn marker(caps: &DeviceCapabilities) -> thrum_render::runtime::RenderPipeline {
     let site = caps.site();
     let shader = site.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("attachment border marker"),

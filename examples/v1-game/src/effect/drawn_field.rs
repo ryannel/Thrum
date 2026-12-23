@@ -32,8 +32,8 @@ struct Prepared {
     generation: u64,
     texture: wgpu::Texture,
     targets: [EffectDrawTarget; 2],
-    additive: wgpu::RenderPipeline,
-    opaque: wgpu::RenderPipeline,
+    additive: thrum_render::runtime::RenderPipeline,
+    opaque: thrum_render::runtime::RenderPipeline,
     field: wgpu::BindGroup,
 }
 

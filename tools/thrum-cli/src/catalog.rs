@@ -283,6 +283,11 @@ impl Assets {
         sheet_slots_json(&self.sheet_groups)
     }
 
+    /// The catalog compiled into a game, as the text its build reads.
+    pub(crate) fn inventory(&self) -> &[u8] {
+        self.inventory.as_bytes()
+    }
+
     pub(crate) fn apply(&self, command: &mut std::process::Command) {
         if let Some(store) = &self.legacy_store {
             command.env("THRUM_SDK_STORE", store);

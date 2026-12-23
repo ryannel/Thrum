@@ -113,10 +113,10 @@ fn inv_weight(levels: usize) -> f32 {
 /// Prepared device-lifetime pipelines and sampler for bloom.
 #[derive(Clone)]
 pub(crate) struct BloomPipelines {
-    prefilter: wgpu::RenderPipeline,
-    downsample: wgpu::RenderPipeline,
-    upsample: wgpu::RenderPipeline,
-    composite: wgpu::RenderPipeline,
+    prefilter: crate::runtime::RenderPipeline,
+    downsample: crate::runtime::RenderPipeline,
+    upsample: crate::runtime::RenderPipeline,
+    composite: crate::runtime::RenderPipeline,
     filter_layout: PipelineInput<wgpu::BindGroupLayout>,
     composite_layout: PipelineInput<wgpu::BindGroupLayout>,
     sampler: wgpu::Sampler,
@@ -640,7 +640,7 @@ fn render_pipeline(
     label: &str,
     entry: &str,
     blend: Option<wgpu::BlendState>,
-) -> wgpu::RenderPipeline {
+) -> crate::runtime::RenderPipeline {
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),

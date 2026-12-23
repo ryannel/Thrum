@@ -79,8 +79,8 @@ pub(crate) struct Cut {
     buffers: Buffers,
     field: wgpu::BindGroup,
     work: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
-    resolve: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
+    resolve: thrum_render::runtime::ComputePipeline,
     resolve_field: wgpu::BindGroup,
     resolve_output: wgpu::BindGroup,
     #[cfg(not(target_arch = "wasm32"))]

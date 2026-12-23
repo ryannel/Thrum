@@ -426,7 +426,10 @@ impl DeviceSite {
     }
 
     /// `create_render_pipeline`, then one event on this site's ledger.
-    pub fn render(&self, desc: &wgpu::RenderPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+    pub(crate) fn create_render(
+        &self,
+        desc: &wgpu::RenderPipelineDescriptor<'_>,
+    ) -> wgpu::RenderPipeline {
         let create = || self.0.device.create_render_pipeline(desc);
         #[cfg(native_pinned_metal)]
         let pipeline = self.0.metal.as_ref().map_or_else(create, |metal| {
@@ -443,7 +446,10 @@ impl DeviceSite {
     }
 
     /// `create_compute_pipeline`, then one event on this site's ledger.
-    pub fn compute(&self, desc: &wgpu::ComputePipelineDescriptor<'_>) -> wgpu::ComputePipeline {
+    pub(crate) fn create_compute(
+        &self,
+        desc: &wgpu::ComputePipelineDescriptor<'_>,
+    ) -> wgpu::ComputePipeline {
         let create = || self.0.device.create_compute_pipeline(desc);
         #[cfg(native_pinned_metal)]
         let pipeline = self.0.metal.as_ref().map_or_else(create, |metal| {
@@ -460,7 +466,10 @@ impl DeviceSite {
     }
 
     /// `create_mesh_pipeline`, followed by one event on this site's ledger.
-    pub fn mesh(&self, desc: &wgpu::MeshPipelineDescriptor<'_>) -> wgpu::RenderPipeline {
+    pub(crate) fn create_mesh(
+        &self,
+        desc: &wgpu::MeshPipelineDescriptor<'_>,
+    ) -> wgpu::RenderPipeline {
         let create = || self.0.device.create_mesh_pipeline(desc);
         #[cfg(native_pinned_metal)]
         let pipeline = self.0.metal.as_ref().map_or_else(create, |metal| {

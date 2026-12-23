@@ -521,19 +521,19 @@ impl Target {
 /// The main mesh pipeline and the matching pipelines for secondary surfaces and active foliage.
 #[derive(Clone)]
 pub(crate) struct MeshPipelines {
-    pub(crate) main: wgpu::RenderPipeline,
+    pub(crate) main: thrum_render::runtime::RenderPipeline,
     pub(crate) dry: Option<DryMesh>,
-    pub(crate) receiver: Option<wgpu::RenderPipeline>,
-    pub(crate) receiver_stages: Option<wgpu::RenderPipeline>,
-    pub(crate) secondary: Vec<wgpu::RenderPipeline>,
-    pub(crate) stages: Option<wgpu::RenderPipeline>,
+    pub(crate) receiver: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) receiver_stages: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) secondary: Vec<thrum_render::runtime::RenderPipeline>,
+    pub(crate) stages: Option<thrum_render::runtime::RenderPipeline>,
     pub(crate) foliage: Option<crate::draw::foliage::ForwardPipelines>,
 }
 
 #[derive(Clone)]
 pub(crate) struct DryMesh {
-    pub(crate) main: wgpu::RenderPipeline,
-    pub(crate) stages: Option<wgpu::RenderPipeline>,
+    pub(crate) main: thrum_render::runtime::RenderPipeline,
+    pub(crate) stages: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 impl Target {
@@ -633,7 +633,7 @@ pub(crate) fn mesh_pipeline(
     device: &thrum_render::runtime::DeviceSite,
     target: &MeshSurface,
     module: &wgpu::ShaderModule,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let model_attributes = wgpu::vertex_attr_array![3 => Float32x4, 4 => Float32x4, 5 => Float32x4, 6 => Float32x4, 7 => Uint32];
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some("cooked mesh"),

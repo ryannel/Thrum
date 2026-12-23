@@ -92,7 +92,7 @@ impl Selection {
 pub(super) struct Far {
     pub render: Box<Pipelines>,
     layout: wgpu::BindGroupLayout,
-    select: wgpu::ComputePipeline,
+    select: thrum_render::runtime::ComputePipeline,
     path: CookedDrawPath,
 }
 

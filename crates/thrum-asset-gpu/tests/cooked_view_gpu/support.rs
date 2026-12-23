@@ -357,7 +357,7 @@ struct Probe {
     size: u32,
     output: Arc<Mutex<Option<wgpu::Buffer>>>,
     prepared: Option<(
-        wgpu::ComputePipeline,
+        thrum_render::runtime::ComputePipeline,
         wgpu::BindGroup,
         Option<SecondaryView>,
     )>,

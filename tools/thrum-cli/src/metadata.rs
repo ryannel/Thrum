@@ -14,6 +14,9 @@ pub(super) use cache::matched;
 
 fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Result<&'static str> {
     let engine = source::resolved_thrum(info, game)?;
+    if let Some(metal) = declared_backend(info, game, engine) {
+        return admitted(info, engine, metal);
+    }
     // Metadata resolves the shared lockfile and unifies features across all
     // members. Ask Cargo for the SDK in this game's normal dependency tree,
     // with the same package selection as the actual run and rule probe.
@@ -34,17 +37,47 @@ fn backend(info: &Value, game: &Value, directory: &Path, offline: bool) -> Resul
         ])
         .output()?;
     let features = stdout(&output)?;
-    if !features
+    let metal = features
         .lines()
         .flat_map(|line| line.split(','))
-        .any(|f| f == "pinned-metal")
-    {
+        .any(|feature| feature == METAL);
+    admitted(info, engine, metal)
+}
+
+const METAL: &str = "pinned-metal";
+
+/// Whether the engine draws through the pinned Metal backend, where Cargo's metadata alone says
+/// so. A new game's one plain dependency does, which saves its first start a Cargo run.
+fn declared_backend(info: &Value, game: &Value, engine: &Value) -> Option<bool> {
+    let names = |features: &Value| {
+        let features = features.as_array()?;
+        Some(features.iter().any(|feature| feature == METAL))
+    };
+    let resolved = info["resolve"]["nodes"]
+        .as_array()?
+        .iter()
+        .find(|node| node["id"] == engine["id"])?;
+    // Metadata adds up the features of every way the engine is used, so one it lacks is off.
+    if !names(&resolved["features"])? {
+        return Some(false);
+    }
+    let mut uses = game["dependencies"]
+        .as_array()?
+        .iter()
+        .filter(|dependency| source::is_sdk(&dependency["name"]));
+    let only = uses.next().filter(|_| uses.next().is_none())?;
+    let always = only["kind"].is_null() && only["target"].is_null() && only["optional"] == false;
+    (always && names(&only["features"])?).then_some(true)
+}
+
+fn admitted(info: &Value, engine: &Value, metal: bool) -> Result<&'static str> {
+    if !metal {
         return Ok("portable");
     }
     if !source::has_wgpu_patches(info, engine) {
         return Err(source::patch_help().into());
     }
-    Ok("pinned-metal")
+    Ok(METAL)
 }
 
 pub(super) fn admit_cook(directory: &Path, legacy: Option<&Path>) -> Result<()> {
@@ -243,5 +276,41 @@ fn link(from: &Path, to: &Path) -> std::io::Result<()> {
         std::os::windows::fs::symlink_dir(from, to)
     } else {
         std::os::windows::fs::symlink_file(from, to)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::declared_backend;
+
+    #[test]
+    fn metadata_alone_names_the_backend_of_one_plain_dependency_only() {
+        let engine = json!({"id": "engine"});
+        let backend = |resolved: &[&str], dependencies: Value| {
+            let info = json!({"resolve": {"nodes": [{"id": "engine", "features": resolved}]}});
+            declared_backend(&info, &json!({"dependencies": dependencies}), &engine)
+        };
+        let uses = |field: &str, value: Value| {
+            let mut dependency = json!({"name": env!("THRUM_SDK_PACKAGE"), "kind": null,
+                "target": null, "optional": false, "features": ["pinned-metal"]});
+            dependency[field] = value;
+            dependency
+        };
+        let plain = uses("kind", Value::Null);
+        assert_eq!(backend(&["pinned-metal"], json!([plain])), Some(true));
+        // Another member of the workspace may be the one that asks for it.
+        let other = uses("features", json!([]));
+        assert_eq!(backend(&["pinned-metal"], json!([other])), None);
+        assert_eq!(backend(&["play"], json!([other])), Some(false));
+        for unclear in [
+            json!([uses("kind", json!("dev"))]),
+            json!([uses("target", json!("cfg(windows)"))]),
+            json!([uses("optional", json!(true))]),
+            json!([plain, plain]),
+        ] {
+            assert_eq!(backend(&["pinned-metal"], unclear), None);
+        }
     }
 }

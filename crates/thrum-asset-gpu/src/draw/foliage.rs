@@ -171,17 +171,17 @@ impl History {
 /// Forward foliage pipelines for main and secondary views, replaced atomically on material reload.
 #[derive(Clone)]
 pub(crate) struct ForwardPipelines {
-    pub(crate) solid: Option<wgpu::RenderPipeline>,
-    pub(crate) cutout: Option<wgpu::RenderPipeline>,
-    pub(crate) secondary: Vec<[Option<wgpu::RenderPipeline>; 2]>,
+    pub(crate) solid: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) cutout: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) secondary: Vec<[Option<thrum_render::runtime::RenderPipeline>; 2]>,
 }
 
 pub(super) struct Pipelines {
     coverage: Option<coverage::Probe>,
     pub(super) sun_draws: Cell<usize>,
     forward: ForwardPipelines,
-    shadow: Option<[wgpu::RenderPipeline; 3]>,
-    secondary_shadow: Vec<Option<[wgpu::RenderPipeline; 3]>>,
+    shadow: Option<[thrum_render::runtime::RenderPipeline; 3]>,
+    secondary_shadow: Vec<Option<[thrum_render::runtime::RenderPipeline; 3]>>,
     forward_group: wgpu::BindGroupLayout,
     shadow_group: wgpu::BindGroupLayout,
 }
@@ -380,7 +380,7 @@ pub(crate) fn forward_pipeline(
     alpha_cutoff: f64,
     color_formats: &[Option<wgpu::ColorTargetState>],
     depth: wgpu::DepthStencilState,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     device.render(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
@@ -616,7 +616,7 @@ impl Pipelines {
         device: &thrum_render::runtime::DeviceSite,
         surface: SceneShadowSurface<'_>,
         group: &wgpu::BindGroupLayout,
-    ) -> [wgpu::RenderPipeline; 3] {
+    ) -> [thrum_render::runtime::RenderPipeline; 3] {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("foliage Sun casters"),
             bind_group_layouts: &[Some(surface.view_layout), None, Some(group)],

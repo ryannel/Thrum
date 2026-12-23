@@ -350,23 +350,6 @@ impl SyntheticScene {
         }
     }
 
-    /// Make room for `spare` more materials while the scene runs. A spare row
-    /// is a plain white one until the game samples its own.
-    ///
-    /// ```
-    /// use thrum_render::synthetic::SyntheticScene;
-    ///
-    /// let mut scene = SyntheticScene::grid(1)?;
-    /// let authored = scene.materials.len();
-    /// scene.reserve_materials(32);
-    /// assert_eq!(scene.materials.len(), authored + 32);
-    /// # Ok::<(), thrum_render::error::RenderError>(())
-    /// ```
-    pub fn reserve_materials(&mut self, spare: usize) {
-        self.materials
-            .resize(self.materials.len() + spare, MaterialRecord::default());
-    }
-
     /// Generate a bounded regular grid. Instance IDs remain stable; one draw
     /// renders the active prefix. The default view uses the historical orthographic
     /// diagnostic coordinates; callers may supply a checked perspective view.
@@ -486,13 +469,13 @@ pub struct PreparedSynthetic {
     classes: TextureClasses,
     owner: Arc<()>,
     key: PipelineKey,
-    pipeline: wgpu::RenderPipeline,
-    pipeline_two_sided: wgpu::RenderPipeline,
-    dry_pipelines: Option<[wgpu::RenderPipeline; 2]>,
+    pipeline: crate::runtime::RenderPipeline,
+    pipeline_two_sided: crate::runtime::RenderPipeline,
+    dry_pipelines: Option<[crate::runtime::RenderPipeline; 2]>,
     /// Occlusion only: the depth-only twins of `pipeline` and
     /// `pipeline_two_sided`, for the depth prepass.
-    depth_prepass: Option<[wgpu::RenderPipeline; 2]>,
-    ambient_receiver_pipelines: Option<[wgpu::RenderPipeline; 2]>,
+    depth_prepass: Option<[crate::runtime::RenderPipeline; 2]>,
+    ambient_receiver_pipelines: Option<[crate::runtime::RenderPipeline; 2]>,
     /// Camera and Sun caster passes pull vertices and indices from the arena;
     /// it holds the cube (row 0) and its orthographic winding (row 1) over
     /// shared vertices.
@@ -2226,7 +2209,7 @@ pub struct OffscreenTarget {
     day_depth: Option<(wgpu::Texture, wgpu::TextureView)>,
     drawn: [u32; 2],
     #[cfg(feature = "creation-counters")]
-    border_witness: Option<wgpu::RenderPipeline>,
+    border_witness: Option<crate::runtime::RenderPipeline>,
     width: u32,
     height: u32,
     generation: u64,

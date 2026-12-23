@@ -15,8 +15,8 @@ pub(super) struct Mean {
     pub(super) values: wgpu::Buffer,
     partial: wgpu::Buffer,
     group: wgpu::BindGroup,
-    tiles: wgpu::ComputePipeline,
-    rungs: wgpu::ComputePipeline,
+    tiles: thrum_render::runtime::ComputePipeline,
+    rungs: thrum_render::runtime::ComputePipeline,
 }
 
 impl Mean {

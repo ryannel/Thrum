@@ -3,10 +3,11 @@
 //! A pair test sees one primitive at a time. To it, the edge between two floor triangles is the
 //! edge of a plate, and a crate sliding over that edge gets a contact facing along the floor.
 //! Two static boxes side by side make the same false step. Here each contact is judged against
-//! every surface that meets at its point: a surface can only push a body along a direction that
-//! points into none of them. A contact that fails is replaced by the primitive's own face
-//! contact, or dropped when the body is not over that face, because the primitive it is over
-//! makes the real contact.
+//! the surfaces around it. The edge of a triangle can only push a body along a direction that
+//! points into none of the surfaces that meet there. A box can only push from where it stands
+//! clear of the surface that the body is on, as a kerb and a wall do and the next tile of a floor
+//! does not. A contact that fails is replaced by the primitive's own face contact, or dropped
+//! when the body is not over that face, because the primitive it is over makes the real contact.
 use thrum_core::profile::{Number as N, StateEncode};
 use thrum_sim3d::{ContactManifold, ManifoldPoint, Shape, Vector3, face_contact_manifold};
 
@@ -23,14 +24,18 @@ const ROUNDING: N = N::literal(1.0 / 1_048_576.0);
 const ROUNDING_SHARE: N = N::literal(1.0 / 8_388_608.0);
 /// Distance within which a primitive passes through a contact point, near the origin.
 const MEETS: N = N::literal(1.0 / 1024.0);
-/// The crack or lip between two boxes that still counts as one floor.
+/// How far a box may stand above a surface the body is on and still be level with it.
 ///
-/// Boxes are laid by hand, so they miss each other by more than a mesh's shared corners do.
-const BOX_MEETS: N = N::literal(1.0 / 256.0);
+/// Boxes are laid by hand, so they miss each other by more than a mesh's shared corners do. For a
+/// body so thin that this is most of its width, it is a share of the body's least half width.
+const LIP: N = N::literal(1.0 / 256.0);
+const LIP_SHARE: N = N::literal(0.5);
 /// The same distance as a share of the coordinates, for contacts far from the origin.
 const MEETS_SHARE: N = N::literal(1.0 / 2_097_152.0);
 /// How far along an edge a primitive must follow it to count as sharing that edge.
 const EDGE_PROBE: N = N::literal(0.05);
+/// How far above a neighbour's surface to look for more of a box.
+const CLEAR: N = N::literal(0.05);
 /// How much deeper than the best separating axis a face contact may be. Past this the primitive
 /// was touched at its rim, and pushing the body out through the face would throw it.
 const DEEPER: N = N::literal(0.01);
@@ -160,6 +165,8 @@ fn on_rim(
     best
 }
 
+/// Drop the points at which the box is only level with a surface the part is on. If none is left,
+/// fall back to the box's own faces.
 fn settle_on_box(
     manifold: ContactManifold,
     part: Shape,
@@ -168,16 +175,12 @@ fn settle_on_box(
     near: &[Surface],
     margin: N,
 ) -> ContactManifold {
-    // The side of a box is covered only where a neighbour stands as high as the contact, so one
-    // clear point, as on a wall rising from a floor, shows that the contact is real.
-    let covered = |manifold: &ContactManifold| {
-        manifold.points().iter().all(|&point| {
-            let at = on_primitive(near[index].shape, manifold, point);
-            points_into_ground_within(BOX_MEETS, at, -manifold.normal, index, near)
-        })
-    };
-    if near.len() < 2 || !covered(&manifold) {
+    if near.len() < 2 {
         return manifold;
+    }
+    let kept = stepped_points(&manifold, part, index, near);
+    if !kept.is_empty() {
+        return kept;
     }
     let mut best = ContactManifold::default();
     for axis in 0..3 {
@@ -191,14 +194,82 @@ fn settle_on_box(
         let base = center + out;
         let face = [base - u - w, base + u - w, base + u + w, base - u + w];
         let found = on_face(part, &face, 0, margin, deepest(&manifold));
-        if !found.is_empty()
-            && (best.is_empty() || deepest(&found) > deepest(&best))
-            && !covered(&found)
-        {
+        let found = stepped_points(&found, part, index, near);
+        if !found.is_empty() && (best.is_empty() || deepest(&found) > deepest(&best)) {
             best = found;
         }
     }
     best
+}
+
+/// The points of `manifold` where the box `near[index]` is a step or a floor of its own, and not
+/// level with a surface the part is on.
+///
+/// A neighbour that the push leans into does not settle it: a floor beside a wall and a tile
+/// beside a tile both have one. They differ in whether the box stands clear of the neighbour's
+/// surface at the contact, as the floor does of the wall and the tile does not.
+fn stepped_points(
+    manifold: &ContactManifold,
+    part: Shape,
+    index: usize,
+    near: &[Surface],
+) -> ContactManifold {
+    let (shape, out) = (near[index].shape, -manifold.normal);
+    let lip = LIP.min(least_half_width(part) * LIP_SHARE);
+    let level_with = |other: Shape, at: Vector3| {
+        let reach = reach(lip, at);
+        let mut sides = sides_facing(other, middle(part)).into_iter().flatten();
+        sides.any(|(base, up)| {
+            let height = |at: Vector3| (at - base).dot(up);
+            let beside = height(at).abs() <= reach || (nearest(other, at) - at).length() <= reach;
+            if !beside || !points_into(other, at, out - up * out.dot(up)) {
+                return false;
+            }
+            // Across the push, to where the box would stand clear if it went that far. A box that
+            // drops away from that line was touched on its rim, and has a face to push with.
+            let along = up - out * up.dot(out);
+            let clear = (CLEAR - height(at)) / along.dot(along);
+            let ahead = nearest(shape, at + along * clear);
+            height(ahead) <= reach || leans(at, ahead, -out)
+        })
+    };
+    let mut kept = ContactManifold {
+        normal: manifold.normal,
+        ..ContactManifold::default()
+    };
+    for &point in manifold.points() {
+        let at = on_primitive(shape, manifold, point);
+        let mut others = near.iter().enumerate().filter(|&(other, _)| other != index);
+        if !others.any(|(_, surface)| level_with(surface.shape, at)) {
+            keep(&mut kept, point);
+        }
+    }
+    kept
+}
+
+/// The sides of a surface that face `from`, each as a point on it and its unit normal.
+fn sides_facing(shape: Shape, from: Vector3) -> [Option<(Vector3, Vector3)>; 3] {
+    let mut sides = [None; 3];
+    match shape {
+        Shape::Triangle { corners } => {
+            let face = unit((corners[1] - corners[0]).cross(corners[2] - corners[0]));
+            sides[0] = face.map(|face| {
+                let above = (from - corners[0]).dot(face) >= N::ZERO;
+                (corners[0], if above { face } else { -face })
+            });
+        }
+        Shape::Cuboid { center, half_edges } => {
+            for (side, edge) in sides.iter_mut().zip(half_edges) {
+                let away = (from - center).dot(edge);
+                if away.abs() > edge.dot(edge) {
+                    let edge = if away >= N::ZERO { edge } else { -edge };
+                    *side = unit(edge).map(|up| (center + edge, up));
+                }
+            }
+        }
+        Shape::Sphere { .. } | Shape::Capsule { .. } => {}
+    }
+    sides
 }
 
 fn on_face(
@@ -218,28 +289,20 @@ fn on_face(
 
 /// Whether a push along `out` at `at` would drive into a primitive that meets `near[index]` there.
 fn points_into_ground(at: Vector3, out: Vector3, index: usize, near: &[Surface]) -> bool {
-    points_into_ground_within(MEETS, at, out, index, near)
+    neighbours_at(at, reach(MEETS, at), index, near).any(|shape| points_into(shape, at, out))
 }
 
-fn points_into_ground_within(
-    meets: N,
-    at: Vector3,
-    out: Vector3,
-    index: usize,
-    near: &[Surface],
-) -> bool {
-    neighbours_at(at, reach(meets, at), index, near).any(|shape| points_into(shape, at, out))
+/// Whether the way from `at` to `to` goes along `out` by more than rounding.
+fn leans(at: Vector3, to: Vector3, out: Vector3) -> bool {
+    let away = to - at;
+    away.dot(out) > LEAN * away.length() + ROUNDING + largest(at) * ROUNDING_SHARE
 }
 
 /// Whether `shape`, which passes through `at`, reaches further along `out` than `at` does.
 ///
 /// A triangle or box is the hull of its corners, so its corners answer for all of it.
 fn points_into(shape: Shape, at: Vector3, out: Vector3) -> bool {
-    let rounding = ROUNDING + largest(at) * ROUNDING_SHARE;
-    let past = |corner: Vector3| {
-        let away = corner - at;
-        away.dot(out) > LEAN * away.length() + rounding
-    };
+    let past = |corner: Vector3| leans(at, corner, out);
     match shape {
         Shape::Triangle { corners } => corners.into_iter().any(past),
         Shape::Cuboid { center, half_edges } => {
@@ -385,6 +448,17 @@ fn middle(part: Shape) -> Vector3 {
         Shape::Sphere { center, .. } | Shape::Cuboid { center, .. } => center,
         Shape::Capsule { ends, .. } => (ends[0] + ends[1]) * (N::ONE / N::from_i32(2)),
         Shape::Triangle { corners } => corners[0],
+    }
+}
+
+fn least_half_width(part: Shape) -> N {
+    match part {
+        Shape::Sphere { radius, .. } | Shape::Capsule { radius, .. } => radius,
+        Shape::Cuboid { half_edges, .. } => half_edges
+            .into_iter()
+            .map(Vector3::length)
+            .fold(LIP / LIP_SHARE, N::min),
+        Shape::Triangle { .. } => N::ZERO,
     }
 }
 

@@ -54,7 +54,11 @@ mod metal {
         })
     }
 
-    fn pipeline(site: &DeviceSite, source: &str, zero: bool) -> wgpu::RenderPipeline {
+    fn pipeline(
+        site: &DeviceSite,
+        source: &str,
+        zero: bool,
+    ) -> thrum_render::runtime::RenderPipeline {
         let group = group(site);
         let layout = layout(site, &group);
         let shader = shader(site, source);
@@ -66,7 +70,7 @@ mod metal {
         layout: &wgpu::PipelineLayout,
         shader: &wgpu::ShaderModule,
         zero: bool,
-    ) -> wgpu::RenderPipeline {
+    ) -> thrum_render::runtime::RenderPipeline {
         let compilation = wgpu::PipelineCompilationOptions {
             zero_initialize_workgroup_memory: zero,
             ..Default::default()
@@ -94,7 +98,11 @@ mod metal {
         })
     }
 
-    fn draw(device: &wgpu::Device, queue: &wgpu::Queue, pipeline: &wgpu::RenderPipeline) {
+    fn draw(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline: &thrum_render::runtime::RenderPipeline,
+    ) {
         let target = target::new(device, target::Depth::Without);
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
         {

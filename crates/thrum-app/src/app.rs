@@ -8,6 +8,7 @@ mod display;
 mod display_link;
 pub use display_link::thermal_state;
 mod edit_flow;
+mod file_saves;
 mod frame_class;
 #[cfg(feature = "interface")]
 mod interface;
@@ -975,6 +976,8 @@ impl<G: WindowGame + 'static> App<G> {
                 .as_ref()
                 .is_some_and(|options| options.capture && options.output.is_some()),
         };
+        #[cfg(live_shaders)]
+        drop(crate::engine_shaders::files(&self.game.reload_files()));
         let gpu = pollster::block_on(recipe.create(FIRST_DEVICE_GENERATION, output, wake, false))?;
         if gpu.watch.is_lost() {
             return Err("initial device lost before preparation".to_owned());
@@ -1700,43 +1703,6 @@ impl<G: WindowGame + 'static> App<G> {
             self.pause.refused_ticks() + self.counters.inline_overloads.1,
             presented.len(),
         ))
-    }
-}
-
-impl<G: WindowGame + 'static> App<G> {
-    /// Watch the parameter file and the game's files. A watch that cannot start is reported and
-    /// leaves `L`.
-    #[expect(
-        clippy::print_stderr,
-        reason = "the person editing files is told that saves will not reload"
-    )]
-    fn start_watch(&self, wake: &EventLoopProxy<UserEvent>) -> Option<FileWatch> {
-        let files = self
-            .params_path
-            .iter()
-            .map(|path| (path.clone(), Kinds::PARAMS))
-            .chain(
-                self.game
-                    .reload_files()
-                    .into_iter()
-                    .map(|path| (path, Kinds::GAME)),
-            )
-            .collect();
-        let wake = wake.clone();
-        FileWatch::start(
-            files,
-            file_watch::TICK,
-            Box::new(move || {
-                let _ = wake.send_event(UserEvent::FilesSaved);
-            }),
-        )
-        .unwrap_or_else(|error| {
-            eprintln!(
-                "{}: cannot watch files ({error}); press L to reload them",
-                self.config.name
-            );
-            None
-        })
     }
 }
 

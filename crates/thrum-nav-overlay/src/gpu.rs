@@ -122,11 +122,11 @@ struct Gpu {
     /// The extent the params hold once every submitted copy lands, and the one this recording copies.
     extent: [u32; 2],
     extent_tentative: Option<[u32; 2]>,
-    grid: wgpu::RenderPipeline,
-    fill: wgpu::RenderPipeline,
-    line: wgpu::RenderPipeline,
-    marker: wgpu::RenderPipeline,
-    solid: wgpu::RenderPipeline,
+    grid: thrum_render::runtime::RenderPipeline,
+    fill: thrum_render::runtime::RenderPipeline,
+    line: thrum_render::runtime::RenderPipeline,
+    marker: thrum_render::runtime::RenderPipeline,
+    solid: thrum_render::runtime::RenderPipeline,
     parts: [Sides; PARTS],
 }
 
@@ -271,7 +271,7 @@ fn solid_pipeline(
     surface: &SceneSurface<'_>,
     module: &wgpu::ShaderModule,
     statics_layout: &wgpu::BindGroupLayout,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device: &wgpu::Device = surface.device;
     let inputs = NavOverlay::solids_declaration().input_layout(device);
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

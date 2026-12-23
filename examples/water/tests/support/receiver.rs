@@ -18,7 +18,7 @@ pub(crate) fn receiver(
 struct Receiver {
     label: &'static str,
     fragment: String,
-    pipeline: Option<wgpu::RenderPipeline>,
+    pipeline: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 const VERTEX: &str = r"

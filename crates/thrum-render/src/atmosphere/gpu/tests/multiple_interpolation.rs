@@ -78,7 +78,7 @@ fn sun_degrees() -> Vec<f32> {
 
 struct Variant {
     columns: u32,
-    producer: wgpu::ComputePipeline,
+    producer: crate::runtime::ComputePipeline,
     producer_group: wgpu::BindGroup,
     observer_group: wgpu::BindGroup,
 }

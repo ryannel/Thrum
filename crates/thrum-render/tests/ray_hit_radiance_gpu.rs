@@ -184,7 +184,7 @@ fn radiance_at_a_hit_matches_scene_geometry_lighting_motion_edits_and_mask() {
         shared: Arc<Mutex<SharedProbe>>,
         env: Option<EnvironmentProducts>,
         hit: Option<HitRadianceProducts>,
-        pipeline: Option<wgpu::ComputePipeline>,
+        pipeline: Option<thrum_render::runtime::ComputePipeline>,
         io_group: Option<wgpu::BindGroup>,
         out_buf: Option<wgpu::Buffer>,
         readback: Option<wgpu::Buffer>,

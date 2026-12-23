@@ -144,6 +144,20 @@ fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Pa
 
 impl Solids {
     pub(super) fn new(game: &TestGame, capacity: u32, device: &DeviceCapabilities) -> Self {
+        let look = Look {
+            sampling: Sampling::Governed,
+            ..Look::reference()
+        };
+        Self::of(game, capacity, look, look.sampling.reconstruction(device))
+    }
+
+    /// The same look on the same device, for the game that a reload brings.
+    #[cfg(feature = "dev")]
+    pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
+        Self::of(game, capacity, self.look, self.reconstruction)
+    }
+
+    fn of(game: &TestGame, capacity: u32, look: Look, reconstruction: Reconstruction) -> Self {
         let slots = capacity as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots];
         if let Some(page) = game.runtime.latest() {
@@ -155,14 +169,10 @@ impl Solids {
                 }
             });
         }
-        let look = Look {
-            sampling: Sampling::Governed,
-            ..Look::reference()
-        };
         Self {
             capacity,
             look,
-            reconstruction: look.sampling.reconstruction(device),
+            reconstruction,
             retained: RefCell::new(Retained {
                 materials,
                 changed: Vec::new(),

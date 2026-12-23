@@ -52,7 +52,7 @@ pub(crate) struct RayBatchResult {
 pub(in crate::synthetic) struct HardwareRayBatch {
     environment: EnvironmentProducts,
     batch_layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
 }
 
 impl HardwareRayBatch {

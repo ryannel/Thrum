@@ -110,8 +110,9 @@ fn each_second_counts_sixty() -> Result {
 ## Press the player's controls
 
 A test plays the first player's controls on the next tick. `press` taps a button for one tick,
-`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a heading: a number for an
-axis, `Stick::RIGHT` or any `Vec2` for a stick, and an `Angle` for a heading. Each field of
+`hold` keeps it down until `release`, and `steer` sets an axis, a stick or a look: a number for an
+axis, `Stick::RIGHT` or any `Vec2` for a stick, an `Angle` for a `Heading`, and a `(yaw, pitch)` pair of
+angles or an `Aim` for an `Aim`. Each field of
 an action map has a constant named after it in capitals: the field `steer` of `Pilot` is
 `Pilot::STEER`.
 
@@ -168,7 +169,9 @@ The test's controls work whether or not it has used the screen ([Check what the 
 shows](#check-what-the-screen-shows)). They are one more device bound to every action, beside the keys
 and pad the screen offers, and they combine as a keyboard and a pad bound to one action do: a button is
 held while either holds it and each press counts, and an axis or a stick adds the two, held to its
-range. A heading the test steers stands in for the screen's.
+range. A heading or an aim the test steers stands in for the screen's. To test the mouse or a stick, with
+the player's sensitivity and inversion, move the device instead: see
+[Look up, down and around](input.md#look-up-down-and-around).
 
 To play a second player, admit one with `join` and take their controls with `player`, which returns a
 `TestPlayer` with the same `press`, `hold`, `release` and `steer`:

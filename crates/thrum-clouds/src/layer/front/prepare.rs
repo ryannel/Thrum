@@ -195,7 +195,11 @@ fn compose(
     targets: &[wgpu::TextureView; 2],
     filter: &wgpu::Sampler,
     input: &wgpu::BindGroupLayout,
-) -> (wgpu::RenderPipeline, wgpu::RenderPipeline, wgpu::BindGroup) {
+) -> (
+    thrum_render::runtime::RenderPipeline,
+    thrum_render::runtime::RenderPipeline,
+    wgpu::BindGroup,
+) {
     let device = surface.device;
     let texture = |i| {
         binding::texture(

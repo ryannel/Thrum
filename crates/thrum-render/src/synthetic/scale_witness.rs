@@ -16,7 +16,7 @@ impl OffscreenTarget {
     /// Install a marker pipeline that writes colour, motion, reactive and depth
     /// in the undrawn border immediately before reconstruction.
     #[doc(hidden)]
-    pub fn set_border_witness(&mut self, pipeline: wgpu::RenderPipeline) {
+    pub fn set_border_witness(&mut self, pipeline: crate::runtime::RenderPipeline) {
         self.border_witness = Some(pipeline);
     }
 

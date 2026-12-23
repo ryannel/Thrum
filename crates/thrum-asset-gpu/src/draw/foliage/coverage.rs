@@ -19,7 +19,7 @@ const BYTES: u64 = size_of::<[u32; 2]>() as u64 * MAX_WIDTH as u64 * MAX_HEIGHT 
 
 pub(super) struct Probe {
     layout: wgpu::BindGroupLayout,
-    pub(super) pipeline: wgpu::RenderPipeline,
+    pub(super) pipeline: thrum_render::runtime::RenderPipeline,
     pixels: wgpu::Buffer,
     readback: wgpu::Buffer,
     state: Arc<AtomicU8>,

@@ -209,7 +209,7 @@ fn check_far_trace(ground_height: f64, view: [f32; 2]) {
 
 struct DepthSteps {
     metres: [u32; 4],
-    pipeline: Option<wgpu::RenderPipeline>,
+    pipeline: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 impl DepthSteps {

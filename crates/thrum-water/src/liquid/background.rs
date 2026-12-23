@@ -15,7 +15,7 @@ pub(super) fn capture() -> AfterOpaquePass {
     }
 }
 
-pub(super) fn pipeline(surface: &SceneSurface<'_>) -> wgpu::ComputePipeline {
+pub(super) fn pipeline(surface: &SceneSurface<'_>) -> thrum_render::runtime::ComputePipeline {
     let device = surface.device;
     let input = capture().input_layout(device);
     let name = Some("local water background");

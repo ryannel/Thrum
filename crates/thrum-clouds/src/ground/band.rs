@@ -52,7 +52,7 @@ pub(crate) struct Band {
     pub(crate) mapping: wgpu::Buffer,
     pub(crate) view: wgpu::TextureView,
     group: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
 }
 
 impl Band {

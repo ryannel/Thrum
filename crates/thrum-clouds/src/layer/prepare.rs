@@ -428,9 +428,9 @@ fn trace_pipelines(
     pipeline_layout: &wgpu::PipelineLayout,
     compile_sparse_trace: bool,
 ) -> (
-    wgpu::ComputePipeline,
-    Option<[wgpu::ComputePipeline; 2]>,
-    Option<wgpu::ComputePipeline>,
+    thrum_render::runtime::ComputePipeline,
+    Option<[thrum_render::runtime::ComputePipeline; 2]>,
+    Option<thrum_render::runtime::ComputePipeline>,
 ) {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(TRACE),
@@ -776,7 +776,11 @@ pub(super) fn compose(
     texture_entry: impl Fn(u32, bool) -> wgpu::BindGroupLayoutEntry,
     input: &wgpu::BindGroupLayout,
     filter_ground_plume_metadata: bool,
-) -> (wgpu::RenderPipeline, wgpu::BindGroup, wgpu::BindGroupLayout) {
+) -> (
+    thrum_render::runtime::RenderPipeline,
+    wgpu::BindGroup,
+    wgpu::BindGroupLayout,
+) {
     let device = surface.device;
     let mut sampled = [texture_entry(1, false), texture_entry(2, false)];
     for entry in &mut sampled {
@@ -815,7 +819,7 @@ pub(super) fn compose_pipeline(
     compose_layout: &wgpu::BindGroupLayout,
     compose_shader: &wgpu::ShaderModule,
     write_motion: bool,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let compose_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
         label: Some(COMPOSE),
@@ -887,7 +891,7 @@ fn field_pipeline(
     layer_layout: &wgpu::BindGroupLayout,
     field_layout: &wgpu::BindGroupLayout,
     ground: bool,
-) -> wgpu::RenderPipeline {
+) -> thrum_render::runtime::RenderPipeline {
     let device = surface.device;
     let input = declaration(FIELD, AfterOpaqueKind::PreTone, Vec::new()).input_layout(device);
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {

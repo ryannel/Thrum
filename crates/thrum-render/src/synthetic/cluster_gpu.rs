@@ -9,7 +9,7 @@ use crate::timing::GpuTimings;
 
 pub(super) struct ClusterCompute {
     pub(super) bounds: wgpu::Buffer,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     group: wgpu::BindGroup,
 }
 

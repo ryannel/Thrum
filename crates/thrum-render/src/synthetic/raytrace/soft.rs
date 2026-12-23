@@ -67,10 +67,10 @@ impl Stage {
 
 #[derive(Clone)]
 pub(in crate::synthetic) struct SoftPipelines {
-    pipelines: [wgpu::ComputePipeline; 4],
+    pipelines: [crate::runtime::ComputePipeline; 4],
     inputs: [wgpu::BindGroupLayout; 4],
     structure: wgpu::BindGroupLayout,
-    combined: Option<wgpu::ComputePipeline>,
+    combined: Option<crate::runtime::ComputePipeline>,
 }
 
 pub(in crate::synthetic) struct SoftSun {

@@ -80,7 +80,7 @@ pub struct WeatherMap {
     geometry: Vec<geometry::Word>,
     source_bytes: u64,
     groups: Vec<wgpu::BindGroup>,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
     clock: EffectState,
     origins: Vec<[f64; 2]>,
     stamps: Vec<Vec<RowStamp>>,
@@ -147,7 +147,7 @@ fn column_caches(
 
 fn level_groups(
     device: &DeviceSite,
-    pipeline: &wgpu::ComputePipeline,
+    pipeline: &thrum_render::runtime::ComputePipeline,
     views: &[wgpu::TextureView],
     uniforms: &[wgpu::Buffer],
     axes: &[wgpu::Buffer],

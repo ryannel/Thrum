@@ -653,7 +653,7 @@ impl LightCache {
     pub(crate) fn encode(
         &self,
         pass: &mut wgpu::ComputePass<'_>,
-        pipeline: &wgpu::ComputePipeline,
+        pipeline: &thrum_render::runtime::ComputePipeline,
     ) {
         if !self.cached || (self.jobs.is_empty() && !self.refresh_visible) {
             return;

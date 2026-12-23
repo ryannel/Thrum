@@ -19,7 +19,7 @@ pub(crate) struct Medium {
     environment: EnvironmentProducts,
     target_group: wgpu::BindGroup,
     input_group: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
 }
 
 impl Medium {

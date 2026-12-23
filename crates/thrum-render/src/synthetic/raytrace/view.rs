@@ -7,7 +7,7 @@ use crate::runtime::DeviceSite;
 
 pub(in crate::synthetic) struct TracedView {
     layout: wgpu::BindGroupLayout,
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
 }
 
 impl TracedView {

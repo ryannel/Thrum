@@ -130,7 +130,7 @@ pub(crate) struct ModelView {
     fragment: &'static str,
     vertex: &'static str,
     buffers: Vec<Option<wgpu::VertexBufferLayout<'static>>>,
-    pipelines: [OnceLock<wgpu::RenderPipeline>; Finish::COUNT],
+    pipelines: [OnceLock<thrum_render::runtime::RenderPipeline>; Finish::COUNT],
 }
 
 impl ModelView {
@@ -150,7 +150,7 @@ impl ModelView {
         }
     }
 
-    fn pipeline(&self, finish: Finish) -> &wgpu::RenderPipeline {
+    fn pipeline(&self, finish: Finish) -> &thrum_render::runtime::RenderPipeline {
         self.pipelines[finish.index()].get_or_init(|| {
             let constants = [
                 ("scene_two_sided_material", f64::from(finish.two_sided)),
@@ -202,7 +202,7 @@ struct MaskedCaster {
     depth: wgpu::DepthStencilState,
     /// The group that holds the material.
     group: u32,
-    pipeline: OnceLock<wgpu::RenderPipeline>,
+    pipeline: OnceLock<thrum_render::runtime::RenderPipeline>,
 }
 
 impl MaskedCaster {
@@ -232,7 +232,7 @@ impl MaskedCaster {
         }
     }
 
-    fn pipeline(&self) -> &wgpu::RenderPipeline {
+    fn pipeline(&self) -> &thrum_render::runtime::RenderPipeline {
         self.pipeline.get_or_init(|| {
             let module = self.module.get();
             self.module.device.render(&wgpu::RenderPipelineDescriptor {
@@ -402,7 +402,7 @@ impl ModelPipelines {
     pub(crate) fn caster<'a>(
         &'a self,
         index: Option<usize>,
-        solid: &'a wgpu::RenderPipeline,
+        solid: &'a thrum_render::runtime::RenderPipeline,
     ) -> ModelPass<'a> {
         ModelPass::Caster {
             solid,
@@ -425,7 +425,7 @@ pub(crate) enum ModelPass<'a> {
     Forward(&'a ModelView),
     /// A Sun depth layer.
     Caster {
-        solid: &'a wgpu::RenderPipeline,
+        solid: &'a thrum_render::runtime::RenderPipeline,
         masked: Option<&'a MaskedCaster>,
     },
 }

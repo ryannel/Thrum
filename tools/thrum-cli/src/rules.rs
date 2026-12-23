@@ -11,7 +11,7 @@ use syn::{Attribute, Item, Macro, spanned::Spanned, visit::Visit};
 use crate::{
     Result,
     catalog::{self, Assets},
-    source,
+    direct, engine, source,
 };
 
 const PROFILE: &[u8] = include_bytes!("../support/portable-profile.toml");
@@ -35,6 +35,7 @@ pub(crate) struct Cargo<'a> {
     pub(crate) web: Option<crate::web_tool::Tool>,
     pub(crate) compiler: std::ffi::OsString,
     pub(crate) path: Option<std::ffi::OsString>,
+    pub(crate) engine: engine::Settings,
 }
 
 impl Cargo<'_> {
@@ -358,14 +359,16 @@ fn passive(attr: &Attribute) -> bool {
     .any(|name| path.is_ident(name))
 }
 fn known_macro(path: &syn::Path) -> bool {
-    let own =
-        path.segments.len() == 1 || path.segments.len() == 2 && path.segments[0].ident == "thrum";
-    own && path.segments.last().is_some_and(|last| {
-        matches!(
-            last.ident.to_string().as_str(),
-            "prefabs" | "ids" | "rules_module"
-        )
-    })
+    let from = |name: &str| {
+        path.segments.len() == 1 || path.segments.len() == 2 && path.segments[0].ident == name
+    };
+    path.segments
+        .last()
+        .is_some_and(|last| match last.ident.to_string().as_str() {
+            "prefabs" | "ids" | "rules_module" => from("thrum"),
+            "thread_local" => from("std"),
+            _ => false,
+        })
 }
 
 fn root_can_expand(item: &Item) -> bool {
@@ -627,18 +630,17 @@ fn advice(code: &str, message: &str) -> Option<&'static str> {
     }
 }
 
-fn compiler_errors(output: &[u8]) -> impl Iterator<Item = Value> {
-    output.split(|byte| *byte == b'\n').filter_map(|line| {
-        let mut line = serde_json::from_slice::<Value>(line).ok()?;
+fn compiler_errors(messages: &[Value]) -> impl Iterator<Item = &Value> {
+    messages.iter().filter_map(|line| {
         (line["reason"] == "compiler-message" && line["message"]["level"] == "error")
-            .then(|| line["message"].take())
+            .then_some(&line["message"])
     })
 }
 
-fn compiler_report(output: &[u8], root: &Path) -> String {
+fn compiler_report(messages: &[Value], root: &Path) -> String {
     // Preserve rustc's excerpts, labels and notes in the default terminal view.
     let mut report = String::new();
-    for message in compiler_errors(output) {
+    for message in compiler_errors(messages) {
         let rendered = message["rendered"].as_str().unwrap_or_default();
         if report.contains(rendered) {
             continue;
@@ -660,9 +662,9 @@ fn compiler_report(output: &[u8], root: &Path) -> String {
     report
 }
 
-fn compiler_findings(output: &[u8], root: &Path) -> Vec<Value> {
+pub(crate) fn compiler_findings(messages: &[Value], root: &Path) -> Vec<Value> {
     let mut findings = Vec::new();
-    for message in compiler_errors(output) {
+    for message in compiler_errors(messages) {
         let Some(span) = message["spans"]
             .as_array()
             .and_then(|spans| spans.iter().find(|span| span["is_primary"] == true))
@@ -713,6 +715,7 @@ fn check_isolated(
     let project = output.join("rules");
     let source_dir = project.join("src");
     fs::create_dir_all(&source_dir)?;
+    let tests = files.values().any(|source| source.contains("test"));
     // Rewrite only what changed, so Cargo finds an unchanged rules crate fresh.
     for stale in catalog::files(&source_dir)? {
         let relative = stale
@@ -734,6 +737,26 @@ fn check_isolated(
         rules_manifest(cargo)?.as_bytes(),
     )?;
     write_changed(&project.join("clippy.toml"), PROFILE)?;
+    let target = Path::new(text(cargo.metadata, "target_directory")?).join("rules-check");
+    let locked = lock_as_game(cargo, &project)?;
+    let inputs = direct::Inputs::read(
+        cargo,
+        &[
+            rules_manifest(cargo)?.as_bytes(),
+            PROFILE,
+            locked.as_bytes(),
+        ],
+    )?;
+    if let Some(commands) = CLIPPY.recall(&project, &inputs)
+        && let Some(answers) = clippy_directly(&project, &commands, tests)?
+    {
+        let messages: Vec<_> = answers.into_iter().flat_map(|it| it.messages).collect();
+        return if compiler_errors(&messages).next().is_none() {
+            Ok(())
+        } else {
+            Err(clippy_refusal(cargo, root, &messages, b""))
+        };
+    }
     let mut command = cargo.command("clippy");
     let sdk = source::resolved_thrum(cargo.metadata, cargo.game)?;
     if let Some(registry) = sdk["source"].as_str().and_then(source::registry_index) {
@@ -742,32 +765,128 @@ fn check_isolated(
     command
         .current_dir(&project)
         .env("CLIPPY_CONF_DIR", &project)
-        .env(
-            "CARGO_TARGET_DIR",
-            Path::new(text(cargo.metadata, "target_directory")?).join("rules-check"),
-        )
+        .env("CARGO_TARGET_DIR", &target)
         .args(["--target", "host-tuple", "--all-targets", "--no-deps"]);
     command.args(["--message-format=json", "--", "-F", "unsafe_code"]);
     for lint in LINTS {
         command.arg("-F").arg(format!("clippy::{lint}"));
     }
-    let clippy = command.output()?;
-    if !clippy.status.success() {
-        if cargo.structured_findings {
-            let findings = compiler_findings(&clippy.stdout, root);
-            if !findings.is_empty() {
-                return Err(serde_json::json!({"success": false, "findings": findings})
-                    .to_string()
-                    .into());
-            }
+    direct::capture(cargo, &mut command, &target, false)?;
+    let artifacts = engine::build(cargo, engine::Lane::Rules, &target, || {
+        let clippy = without_network(&mut command)?;
+        let messages: Vec<Value> = clippy
+            .stdout
+            .split(|byte| *byte == b'\n')
+            .filter_map(|line| serde_json::from_slice(line).ok())
+            .collect();
+        if clippy.status.success() {
+            Ok(messages)
+        } else {
+            Err(clippy_refusal(cargo, root, &messages, &clippy.stderr))
         }
-        let mut report = compiler_report(&clippy.stdout, root);
-        if report.is_empty() {
-            report = String::from_utf8_lossy(&clippy.stderr).into_owned();
-        }
-        return Err(report.trim_end().to_owned().into());
-    }
+    })?;
+    // Cargo builds the rules as a library and again with their tests.
+    let commands: Option<Vec<_>> = artifacts
+        .iter()
+        .filter(|message| message["reason"] == "compiler-artifact")
+        .filter(|artifact| artifact["target"]["name"] == "checked_game_rules")
+        .map(|artifact| direct::Kept::read(&target, artifact))
+        .collect();
+    CLIPPY.keep(&project, inputs, commands.filter(|found| found.len() == 2));
     Ok(())
+}
+
+/// Check the rules against the versions the game itself uses. Cargo would otherwise ask the network
+/// for the newest ones, and make every other Cargo on the computer wait while it does.
+fn lock_as_game(cargo: &Cargo<'_>, project: &Path) -> Result<String> {
+    let seed = cargo.metadata["workspace_root"]
+        .as_str()
+        .and_then(|workspace| fs::read_to_string(Path::new(workspace).join("Cargo.lock")).ok())
+        .and_then(|lockfile| {
+            let game = cargo.game["name"].as_str()?;
+            engine::relock(&lockfile, game, "checked-game-rules")
+        })
+        .unwrap_or_default();
+    // Cargo drops the packages rules never use, so its lockfile cannot say what it came from.
+    let kept = project.join("game.lock");
+    if !seed.is_empty() && fs::read_to_string(&kept).ok().as_ref() != Some(&seed) {
+        fs::write(project.join("Cargo.lock"), &seed)?;
+        fs::write(kept, &seed)?;
+    }
+    Ok(seed)
+}
+
+/// Run a Cargo build with what is already downloaded. Reading the game's metadata downloaded all it
+/// needs, but Cargo may still ask the network, holding a lock that every other Cargo waits for.
+pub(crate) fn without_network(command: &mut Command) -> std::io::Result<std::process::Output> {
+    let output = command.env("CARGO_NET_OFFLINE", "true").output()?;
+    if output.status.success() || !String::from_utf8_lossy(&output.stderr).contains("offline") {
+        return Ok(output);
+    }
+    command.env_remove("CARGO_NET_OFFLINE").output()
+}
+
+/// The commands Cargo gave Clippy for the rules and for the rules with their tests.
+static CLIPPY: direct::Memory<Vec<direct::Kept>> = direct::Memory::new();
+
+/// Check changed rules with the commands of the last Cargo run. None means Cargo should try
+/// instead: Clippy failed at something other than the rules.
+fn clippy_directly(
+    project: &Path,
+    commands: &[direct::Kept],
+    tests: bool,
+) -> Result<Option<Vec<direct::Answer>>> {
+    // Rules cannot select code by build, so only a test function makes the second command differ.
+    let commands = if tests { commands } else { &commands[..1] };
+    let answers = std::thread::scope(|scope| {
+        let runs: Vec<_> = commands
+            .iter()
+            .enumerate()
+            .map(|(index, command)| {
+                let output = project.join(format!("direct-{index}"));
+                scope.spawn(move || {
+                    fs::create_dir_all(&output)?;
+                    direct::run(&mut command.command(&output, &[]), |_| Ok(()))
+                })
+            })
+            .collect();
+        runs.into_iter()
+            .map(|run| {
+                run.join()
+                    .unwrap_or_else(|_| Err(std::io::Error::other("the rules check stopped")))
+            })
+            .collect::<std::io::Result<Vec<_>>>()
+    })?;
+    let answered = answers
+        .iter()
+        .all(|answer| answer.success || answer.refused());
+    Ok(answered.then_some(answers))
+}
+
+fn clippy_refusal(
+    cargo: &Cargo<'_>,
+    root: &Path,
+    messages: &[Value],
+    stderr: &[u8],
+) -> Box<dyn std::error::Error> {
+    if cargo.structured_findings {
+        let findings = compiler_findings(messages, root);
+        if !findings.is_empty() {
+            return serde_json::json!({"success": false, "findings": findings})
+                .to_string()
+                .into();
+        }
+    }
+    let mut report = compiler_report(messages, root);
+    if report.is_empty() {
+        report = String::from_utf8_lossy(stderr).into_owned();
+    }
+    report.trim_end().to_owned().into()
+}
+
+fn sha256(text: &str) -> String {
+    use sha2::{Digest as _, Sha256};
+    format!("{:x}", Sha256::digest(text))
 }
 
 fn write_changed(path: &Path, contents: &[u8]) -> Result<()> {
@@ -834,7 +953,7 @@ fn rules_manifest(cargo: &Cargo<'_>) -> Result<String> {
     ))
 }
 
-pub(super) fn target(package: &Value) -> Result<&Value> {
+pub(crate) fn target(package: &Value) -> Result<&Value> {
     let targets = package["targets"]
         .as_array()
         .ok_or("Cargo omitted package targets")?;

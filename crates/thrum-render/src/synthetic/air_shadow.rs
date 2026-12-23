@@ -147,7 +147,7 @@ pub(super) fn append_graph(
 
 #[derive(Clone)]
 pub(super) struct AirShadowPrepared {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: crate::runtime::RenderPipeline,
     layout: wgpu::BindGroupLayout,
 }
 

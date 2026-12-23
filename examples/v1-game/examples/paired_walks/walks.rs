@@ -6,7 +6,9 @@ use thrum_bench::paired::{
     Frame,
     exchange::{Prepare, Prepared, Program, serve},
 };
-use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, mid_tick, run_ticks, scale};
+use thrum_test_support::paired::{
+    ADDS_WORK, AddedWork, Stage, mid_tick, run_ticks, scale, shader_edits, try_shader_edits,
+};
 use v1_game::paired_timing::{self, Walk};
 
 /// Frames drawn before the walk so that history and exposure have settled.
@@ -33,7 +35,11 @@ impl Program for Game {
             &stage.surface(),
             added_work(),
         ))
-        .map_err(|error| error.to_string())?;
+        // An edited shader that does not compile says more than the pipeline that wanted it.
+        .map_err(|error| {
+            shader_edits().map_or_else(|refused| refused.to_string(), |_| error.to_string())
+        })?;
+        let edited = shader_edits().map_err(|error| error.to_string())?;
         walk.host
             .set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
@@ -47,7 +53,7 @@ impl Program for Game {
                 .draw(&mut walk.host, mid_tick(tick))
                 .map_err(|error| error.to_string())?;
         }
-        let settings = BTreeMap::from([
+        let mut settings: BTreeMap<String, String> = BTreeMap::from([
             ("recipe", format!("{:?}", opened.capabilities.recipe())),
             (
                 "reconstruction",
@@ -59,6 +65,9 @@ impl Program for Game {
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
+        if let Some(shaders) = edited {
+            settings.insert("shaders each edit changed".to_owned(), shaders);
+        }
         let frames = walk.frames;
         self.0 = Some((stage, walk));
         Ok(Prepared { frames, settings })
@@ -97,8 +106,11 @@ fn added_work() -> Option<Box<dyn thrum_render::contribution::SceneContribution>
     }
 }
 
-/// Runs the exchange.
+/// Runs the exchange. The one argument, if any, names a file of shader edits.
 pub(crate) fn run() -> std::io::Result<()> {
+    if let Some(edits) = std::env::args_os().nth(1) {
+        try_shader_edits(&std::fs::read_to_string(edits)?).map_err(std::io::Error::other)?;
+    }
     serve(
         &mut Game::default(),
         std::io::stdin().lock(),

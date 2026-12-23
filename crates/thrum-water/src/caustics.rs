@@ -36,7 +36,7 @@ impl CausticProjection {
 
 enum Projection {
     Sheets {
-        pipeline: wgpu::RenderPipeline,
+        pipeline: thrum_render::runtime::RenderPipeline,
         grids: [wgpu::Buffer; 3],
     },
     Cells(Box<flux::Flux>),
@@ -81,7 +81,7 @@ pub(super) const fn provider() -> thrum_render::sun_path::SunPathProvider {
 }
 
 struct Columns {
-    pipeline: wgpu::RenderPipeline,
+    pipeline: thrum_render::runtime::RenderPipeline,
     texture: wgpu::Texture,
     target: EffectDrawTarget,
 }

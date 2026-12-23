@@ -74,9 +74,9 @@ pub(crate) fn prepare(
 
 pub(crate) struct Prepared {
     pub(crate) layout: Layout,
-    pub(crate) forward: wgpu::RenderPipeline,
-    pub(crate) receiver: Option<wgpu::RenderPipeline>,
-    pub(crate) shadow: Option<wgpu::RenderPipeline>,
+    pub(crate) forward: thrum_render::runtime::RenderPipeline,
+    pub(crate) receiver: Option<thrum_render::runtime::RenderPipeline>,
+    pub(crate) shadow: Option<thrum_render::runtime::RenderPipeline>,
 }
 
 pub(crate) fn groups(meshlets: u32) -> u32 {
@@ -216,7 +216,7 @@ impl Layout {
         target: &MeshSurface,
         source: &str,
         mesh_entry: &str,
-    ) -> wgpu::RenderPipeline {
+    ) -> thrum_render::runtime::RenderPipeline {
         let report = NO_REJECTION_REPORT;
         #[cfg(feature = "draw-probe")]
         let report = if self.rejections.is_some() && !target.receiver {
@@ -272,7 +272,7 @@ impl Layout {
         device: &DeviceSite,
         surface: &SceneShadowSurface<'_>,
         config: &crate::CookedConfig,
-    ) -> wgpu::RenderPipeline {
+    ) -> thrum_render::runtime::RenderPipeline {
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("cooked mesh-stage Sun casters"),
             bind_group_layouts: &[

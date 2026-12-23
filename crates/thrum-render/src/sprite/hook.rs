@@ -311,7 +311,7 @@ impl SpriteScene {
 }
 
 type Layout = crate::runtime::PipelineInput<wgpu::BindGroupLayout>;
-type Pipeline = wgpu::RenderPipeline;
+type Pipeline = crate::runtime::RenderPipeline;
 
 // Auto layouts bind inputs to one particular pipeline. Only scenes that
 // opt in need a common layout. Keep the resident textures and every frame

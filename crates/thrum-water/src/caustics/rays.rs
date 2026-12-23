@@ -14,7 +14,7 @@ pub(super) struct Rays {
     render: wgpu::BindGroup,
     compute: wgpu::BindGroup,
     field: wgpu::BindGroup,
-    pipeline: wgpu::ComputePipeline,
+    pipeline: thrum_render::runtime::ComputePipeline,
 }
 
 impl Rays {

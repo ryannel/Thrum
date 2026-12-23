@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use thrum_core::{Handle, sim::WorldRead};
 
 use super::TestGame;
+use crate::__derive::BoundField as _;
 use crate::{
     Entity, Error, Result,
     dev::{
@@ -186,6 +187,8 @@ impl TestGame {
                 .expect("attached tool")
                 .send(&response);
         }
+        #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+        self.answer_engine_shaders();
         let link = self.dev_link.as_mut().expect("attached tool");
         link.flush();
         if link.closed() {
@@ -677,6 +680,60 @@ impl TestGame {
         }
     }
 
+    /// Compile the saved shaders of the engine on another thread, so the game keeps running.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    fn dev_reload_engine_shaders(&mut self, id: u64) -> Result<Reply> {
+        if self.hosted
+            && let Some(link) = &mut self.dev_link
+            && link.pending_engine_shaders.is_none()
+        {
+            let (done, outcome) = std::sync::mpsc::channel();
+            std::thread::spawn(move || drop(done.send(thrum_render::live_shaders::report())));
+            link.pending_engine_shaders = Some((id, outcome));
+            Ok(Reply::Defer)
+        } else {
+            Err(Error::invalid(
+                "engine shaders",
+                "reload requires a running renderer with an available request slot",
+            ))
+        }
+    }
+
+    /// Answer a finished [`Self::dev_reload_engine_shaders`]. The next frame draws the result.
+    #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+    fn answer_engine_shaders(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        let Some(link) = &mut self.dev_link else {
+            return;
+        };
+        let Some((id, outcome)) = &link.pending_engine_shaders else {
+            return;
+        };
+        let outcome = match outcome.try_recv() {
+            Ok(outcome) => outcome,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        let mut response = json!({"id": id, "tick": self.runtime.tick(), "result": Value::Null});
+        match outcome {
+            None => {}
+            Some(Ok(reloaded)) => {
+                response["result"] =
+                    json!({"files": reloaded.files, "outcome": reloaded.to_string()});
+            }
+            Some(Err(error)) => {
+                let refused = Error::invalid("engine shaders", error.to_string());
+                response["error"] = refused.to_string().into();
+                response["error_code"] = refused.code().into();
+                if let Some((file, line, column)) = error.place() {
+                    response["place"] = json!({"file": file, "line": line, "column": column});
+                }
+            }
+        }
+        link.pending_engine_shaders = None;
+        link.send(&response);
+    }
+
     #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
     fn dev_reload_effects(&mut self, effects: BTreeMap<String, Value>) -> Result<Reply> {
         let mut parsed = BTreeMap::new();
@@ -707,6 +764,8 @@ impl TestGame {
             Request::ReloadShader { shaders } => self.dev_reload_shader(id, shaders),
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
             Request::ReloadEffects { effects } => self.dev_reload_effects(effects),
+            #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
+            Request::ReloadEngineShaders => self.dev_reload_engine_shaders(id),
             Request::Picture { .. } => Err(Error::invalid(
                 "dev picture",
                 "a picture needs a running renderer and no other outstanding picture",

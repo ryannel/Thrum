@@ -42,9 +42,9 @@ pub(crate) struct CasterList {
 #[derive(Clone)]
 pub(crate) struct CasterCulling {
     meshes: wgpu::Buffer,
-    count: wgpu::ComputePipeline,
-    offsets: wgpu::ComputePipeline,
-    scatter: wgpu::ComputePipeline,
+    count: crate::runtime::ComputePipeline,
+    offsets: crate::runtime::ComputePipeline,
+    scatter: crate::runtime::ComputePipeline,
     lists: Vec<CasterList>,
     shape: MemberShape,
     counts: MemberCounts,

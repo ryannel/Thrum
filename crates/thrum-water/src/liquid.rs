@@ -109,8 +109,8 @@ struct Prepared {
     environment: EnvironmentProducts,
     queue: wgpu::Queue,
     buffer: wgpu::Buffer,
-    pipeline: wgpu::RenderPipeline,
-    capture: Option<wgpu::ComputePipeline>,
+    pipeline: thrum_render::runtime::RenderPipeline,
+    capture: Option<thrum_render::runtime::ComputePipeline>,
     solar_radius: Option<f32>,
     streams: u32,
 }

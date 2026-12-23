@@ -31,10 +31,10 @@ struct Effect {
 struct Gpu {
     queue: wgpu::Queue,
     params: wgpu::Buffer,
-    trace: wgpu::ComputePipeline,
-    resolve: wgpu::ComputePipeline,
-    epilogue: wgpu::ComputePipeline,
-    render: wgpu::RenderPipeline,
+    trace: thrum_render::runtime::ComputePipeline,
+    resolve: thrum_render::runtime::ComputePipeline,
+    epilogue: thrum_render::runtime::ComputePipeline,
+    render: thrum_render::runtime::RenderPipeline,
     trace_group: wgpu::BindGroup,
     resolve_groups: [wgpu::BindGroup; 2],
     epilogue_groups: [wgpu::BindGroup; 2],
@@ -312,7 +312,7 @@ fn compute(
     name: &str,
     source: &str,
     layout: &wgpu::PipelineLayout,
-) -> wgpu::ComputePipeline {
+) -> thrum_render::runtime::ComputePipeline {
     let module = surface
         .device
         .create_shader_module(wgpu::ShaderModuleDescriptor {

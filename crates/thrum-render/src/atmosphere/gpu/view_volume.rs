@@ -203,7 +203,7 @@ fn twilight_history_stale(previous: [f32; 3], current: [f32; 3]) -> bool {
 
 #[derive(Clone)]
 pub(crate) struct ViewVolume {
-    pipeline: wgpu::ComputePipeline,
+    pipeline: crate::runtime::ComputePipeline,
     scene_layout: wgpu::BindGroupLayout,
     groups: [wgpu::BindGroup; 2],
     compare: Option<wgpu::Sampler>,

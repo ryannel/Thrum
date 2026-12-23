@@ -45,7 +45,7 @@ struct Prepared {
     medium: ViewVolumeMediumTarget,
     band: wgpu::Texture,
     mapping: wgpu::Buffer,
-    pipelines: [wgpu::ComputePipeline; 2],
+    pipelines: [thrum_render::runtime::ComputePipeline; 2],
     groups: [wgpu::BindGroup; 2],
 }
 

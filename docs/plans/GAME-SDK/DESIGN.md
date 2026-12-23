@@ -165,11 +165,23 @@ contents (`engine_fingerprint` in `mac_reload.rs`), so the next game save can lo
 the old one. Restart `thrum run` after changing an engine crate or a helper crate.
 
 **On the Mac the engine is a shared library and the game a small one.** The host opens the window and device once and
-loads each rebuilt game with `dlopen` (`launch/mac_reload.rs`, `game/play/mac/host_dylib.rs`). Old libraries are never
-unloaded, because a value they made may still need their code when it is dropped, so each reload keeps one more in
-memory. Each library's `prefabs!` and `ids!` register at load into their own set (`library.rs`), so a deleted prefab
-does not live on. In Chrome a hidden document in the same tab runs the candidate's startup checks with no canvas or
-device, and only then does the tab reload into it.
+places each rebuilt game's library in memory itself, as a JIT does (`launch/mac_reload.rs`,
+`game/play/mac/host_dylib/memory.rs`), because macOS scans every new library file that `dlopen` maps, one at a time for
+the whole computer. A library it cannot place, such as one with thread-local variables, goes to `dlopen`, and the
+reply's `loaded_by` says which way was used. Old libraries are never unloaded, because a value they made may still need
+their code when it is dropped, so each reload keeps one more in memory. Each library's `prefabs!` and `ids!` register at
+load into their own set (`library.rs`), so a deleted prefab does not live on. In Chrome a hidden document in the same
+tab runs the candidate's startup checks with no canvas or device, and only then does the tab reload into it.
+
+**A save of the game's own Rust does not start Cargo** (`direct.rs`). The tool keeps the compiler commands Cargo last
+gave the game library and its isolated rules and runs them again. The host finds every symbol as it loads the game, so
+the link reads no engine library. A changed manifest, lockfile, configuration, toolchain, catalogue or path dependency
+takes Cargo, as does a game with a build script.
+
+**Games share one engine build** (`engine.rs`). The first game on an SDK revision copies the units that are not its own
+to `~/Library/Caches/thrum/engine`, and later games start from them. Cargo's fingerprints still judge each unit, and a
+second game that starts during a first build waits for it. `THRUM_ENGINE_CACHE` moves the cache or turns it off. A game
+inside the engine's workspace keeps the workspace's target folder.
 
 **The world moves as an image.** `game/reload.rs` writes the committed world, and the new program compares its shape:
 capacity, prefabs, components, resources, then scenes and phases. If they match, the whole image is read, and entity

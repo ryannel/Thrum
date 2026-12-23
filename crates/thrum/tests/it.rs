@@ -11,6 +11,8 @@ mod camera_follow;
 mod camera_rig;
 mod camera_zoom;
 mod draw_shapes;
+#[cfg(all(feature = "dev", feature = "play"))]
+mod engine_shaders;
 mod feature_closure;
 #[cfg(feature = "dev")]
 mod frame_costs;

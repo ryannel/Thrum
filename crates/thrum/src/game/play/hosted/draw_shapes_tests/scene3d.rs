@@ -15,7 +15,7 @@ use thrum_app::offscreen::Offscreen;
 use thrum_render::capabilities::OpenedDevice;
 
 #[cfg(feature = "dev")]
-use super::super::install_program;
+use super::super::reload::install_program;
 use super::{
     super::{super::super::assets::Assets, Hosted, sprite_looks_tests::readback},
     Image, Outcome,
