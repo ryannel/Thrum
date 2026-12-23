@@ -9,7 +9,7 @@ use thrum_render::{
 #[cfg(not(target_arch = "wasm32"))]
 use super::cooked_store;
 use super::{
-    Camera, DEFAULT_GROUND, Sky, SkyEdits, SkyGame,
+    Camera, DEFAULT_GROUND, DevicePicture, Sky, SkyEdits, SkyGame,
     capture::{crc32, encode_png},
     ground_scene, kept_errors,
 };
@@ -234,7 +234,10 @@ fn the_sun_and_camera_sample_one_endpoint_without_editing_the_next() {
         nightglow: false,
         sky_overlay: None,
         overcast: false,
-        reconstruction: Reconstruction::Off,
+        picture: DevicePicture {
+            reconstruction: Reconstruction::Off,
+            governed: false,
+        },
         overlay: DisplayOverlay::Off,
         tone_map: thrum_render::synthetic::SdrToneMap::NeutralHighlights,
         camera_effects: super::CameraEffects::default(),

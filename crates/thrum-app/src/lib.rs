@@ -87,6 +87,7 @@ pub use interface::{ClipboardAccess, interface_key};
 pub use key::KeyCode;
 
 mod config;
+pub mod device_picture;
 pub use config::Config;
 #[cfg(target_os = "macos")]
 pub use config::MacFrameRate;
