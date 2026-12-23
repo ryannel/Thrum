@@ -1,0 +1,192 @@
+== portable Bgra8UnormSrgb capture=None
+passes declared 0-2, 2 transient slots
+embedded sprite sheet Rgba16Float 12x12
+sprite frames bytes=32
+slot=0
+sprite colour Rgba16Float bytes=1536
+SDR output Rgba8Unorm bytes=768
+sprite view bytes=32
+sprite rows bytes=128
+sprite order bytes=4
+unique textures/nominal bytes=(2, 2304)
+slot=1
+sprite colour Rgba16Float bytes=1536
+SDR output Rgba8Unorm bytes=768
+sprite view bytes=32
+sprite rows bytes=128
+sprite order bytes=4
+unique textures/nominal bytes=(2, 2304)
+sprites
+  texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
+  buffer 32 bytes, imported, here only
+  buffer 128 bytes, imported, here only
+  buffer 4 bytes, imported, here only
+  buffer 32 bytes, imported, here only
+  texture 12x12 3 mips Rgba16Float, imported (transient descriptor requires one layer and mip), here only
+  texture 1x1 Rgba16Float, imported (retained/imported/history), here only
+display-referred tone encode
+  texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
+V1 surface present
+  texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
+
+== portable Bgra8UnormSrgb capture=Some(Sdr): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 2 transient slots
+@ display-referred tone encode
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+
+== portable Bgra8UnormSrgb capture=Some(SceneLinear): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 2 transient slots
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to output readback
+@ display-referred tone encode
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+
+== portable Rgba16Float capture=None: as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-1, 1 transient slots
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ sprites
+- display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+
+== portable Rgba16Float capture=Some(Sdr): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 1 transient slots
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++   texture 16x12 Rgba8Unorm, imported undefined on entry (retained/imported/history), to output readback
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+
+== portable Rgba16Float capture=Some(SceneLinear): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-2, 1 transient slots
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ sprites
+- display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+
+== apple-tile Bgra8UnormSrgb capture=None: as portable Bgra8UnormSrgb capture=None
+
+== apple-tile Bgra8UnormSrgb capture=Some(Sdr): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 2 transient slots
+@ display-referred tone encode
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+
+== apple-tile Bgra8UnormSrgb capture=Some(SceneLinear): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 2 transient slots
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to output readback
+@ display-referred tone encode
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+
+== apple-tile Rgba16Float capture=None: as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-1, 1 transient slots
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ sprites
+- display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+
+== apple-tile Rgba16Float capture=Some(Sdr): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-3, 1 transient slots
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++   texture 16x12 Rgba8Unorm, imported undefined on entry (retained/imported/history), to output readback
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
+
+== apple-tile Rgba16Float capture=Some(SceneLinear): as portable Bgra8UnormSrgb capture=None, but
+- passes declared 0-2, 2 transient slots
++ passes declared 0-2, 1 transient slots
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprite colour Rgba16Float bytes=1536
+- SDR output Rgba8Unorm bytes=768
+@ sprite order bytes=4
+- unique textures/nominal bytes=(2, 2304)
++ unique textures/nominal bytes=(1, 1536)
+@ sprites
+-   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to display-referred tone encode
++   texture 16x12 Rgba16Float, transient slot 0 (sampled/copied/native/storage input), to V1 surface present
+@ sprites
+- display-referred tone encode
+-   texture 16x12 Rgba8Unorm, transient slot 1 (sampled/copied/native/storage input), to V1 surface present
++ output readback
++   buffer 3104 bytes, imported undefined on entry, here only
+@ V1 surface present
+-   texture 16x12 Bgra8UnormSrgb, imported undefined on entry (retained/imported/history), here only
++   texture 16x12 Rgba16Float, imported undefined on entry (retained/imported/history), here only
