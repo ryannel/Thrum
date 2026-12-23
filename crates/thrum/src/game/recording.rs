@@ -20,7 +20,7 @@ pub(super) mod live;
 ))]
 pub(super) mod trace;
 
-#[cfg(all(test, feature = "play", target_os = "macos"))]
+#[cfg(test)]
 mod tests;
 
 const FORMAT: u32 = 1;

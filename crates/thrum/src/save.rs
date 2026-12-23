@@ -439,20 +439,14 @@ pub(crate) enum Backend {
     #[default]
     Memory,
     Replay,
-    #[cfg(all(
-        any(feature = "play", feature = "multiplayer"),
-        any(target_os = "macos", target_os = "ios", target_os = "linux")
-    ))]
+    #[cfg(not(target_arch = "wasm32"))]
     Native(std::path::PathBuf, disk::Disk),
     #[cfg(all(feature = "play", target_arch = "wasm32"))]
     Browser(browser::Browser),
 }
 
 impl Backend {
-    #[cfg(all(
-        any(feature = "play", feature = "multiplayer"),
-        any(target_os = "macos", target_os = "ios", target_os = "linux")
-    ))]
+    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn native(folder: std::path::PathBuf) -> Self {
         Self::Native(folder, disk::Disk::default())
     }
@@ -463,10 +457,7 @@ impl Backend {
             Self::Memory | Self::Replay => Ok(None),
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
             Self::Browser(browser) => browser.read(slot),
-            #[cfg(all(
-                any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios", target_os = "linux")
-            ))]
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Native(folder, disk) => {
                 let path = file_of(folder, slot);
                 disk.read(&path, MAX_PAYLOAD + HEADER_BYTES)
@@ -483,10 +474,7 @@ impl Backend {
             Self::Memory | Self::Replay => {}
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
             Self::Browser(browser) => browser.enqueue(slot, Some(bytes.clone())),
-            #[cfg(all(
-                any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios", target_os = "linux")
-            ))]
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Native(folder, disk) => disk.write(file_of(folder, slot), bytes.0.as_slice()),
         }
     }
@@ -499,10 +487,7 @@ impl Backend {
             Self::Memory | Self::Replay => None,
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
             Self::Browser(browser) => Some(browser.keep_aside(slot)),
-            #[cfg(all(
-                any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios", target_os = "linux")
-            ))]
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Native(folder, disk) => Some(
                 disk.keep_aside(&file_of(folder, slot))
                     .display()
@@ -517,10 +502,7 @@ impl Backend {
             Self::Memory | Self::Replay => Vec::new(),
             #[cfg(all(feature = "play", target_arch = "wasm32"))]
             Self::Browser(browser) => browser.completed(),
-            #[cfg(all(
-                any(feature = "play", feature = "multiplayer"),
-                any(target_os = "macos", target_os = "ios", target_os = "linux")
-            ))]
+            #[cfg(not(target_arch = "wasm32"))]
             Self::Native(_, disk) => disk
                 .completed()
                 .into_iter()

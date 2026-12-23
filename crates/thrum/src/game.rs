@@ -1146,7 +1146,7 @@ pub struct TestGame {
     captures: Vec<save::Capture>,
     restore: Option<save::Transfer>,
     runtime: GameRuntime<Authority>,
-    authority: Authority,
+    pub(crate) authority: Authority,
     candidate: Candidate,
     history: RuntimeHistory<State, TickInputs>,
     manual_names: RuleNames,
@@ -1522,12 +1522,6 @@ impl TestGame {
     /// ```
     pub fn add_bot(&mut self) -> Result<crate::Player> {
         self.reserve_player(true)
-    }
-
-    /// The compiled rules, for a test of what an image of their world may hold.
-    #[cfg(test)]
-    pub(crate) const fn program(&self) -> &Program {
-        &self.authority.program
     }
 
     fn reserve_player(&mut self, bot: bool) -> Result<crate::Player> {

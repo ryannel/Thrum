@@ -1177,6 +1177,8 @@ thrum-deformables::it	fixtures::strand_substep_sweep_and_default	cpu	workspace	c
 thrum-deformables::it	fixtures::thin_surface_swept_contact_prevents_tunneling	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::unilateral_contact_liftoff_ramp_slide_and_wall	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
 thrum-deformables::it	fixtures::zero_duration_rewind_baseline_and_reversed_order	cpu	workspace	crates/thrum-deformables/tests/fixtures.rs
+thrum-derive	bindings::tests::a_misspelt_source_names_the_one_meant	cpu	workspace	crates/thrum-derive/src/bindings.rs
+thrum-derive	bindings::tests::a_source_is_spelled_as_the_screen_reads_it	cpu	workspace	crates/thrum-derive/src/bindings.rs
 thrum-dynamics3d::it	bodies::construction_and_decode_refusals_by_name	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
 thrum-dynamics3d::it	bodies::fixture_determinism_rewind_restore_and_order	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
 thrum-dynamics3d::it	bodies::forces_torques_impulses_and_damping	cpu	workspace	crates/thrum-dynamics3d/tests/bodies.rs
@@ -1220,6 +1222,7 @@ thrum-engine	frame::camera::tests::easing_between_equal_visible_views_keeps_the_
 thrum-engine	frame::camera::tests::easing_height_at_a_fixed_centre_visits_intermediate_views	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::following_camera_snaps_exactly_and_then_resumes_damping	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
 thrum-engine	frame::camera::tests::real_side_bars_open_gradually_without_a_scale_change	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/camera.rs
+thrum-engine	frame::pad::tests::the_sources_a_binding_can_name_are_the_ones_the_screen_reads	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/frame/pad.rs
 thrum-engine	game::multiplayer::harness::tests::a_late_press_and_one_across_neutral_are_each_admitted_once	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests.rs
 thrum-engine	game::multiplayer::harness::tests::a_windowless_startup_checkpoint_belongs_to_the_world_not_the_first_guest	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests.rs
 thrum-engine	game::multiplayer::harness::tests::an_ordinary_scene_request_is_admitted_from_the_listen_host_only	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests.rs
@@ -1268,7 +1271,7 @@ thrum-engine	game::multiplayer::tests::dev_network::real_loopback_match_for_mcp_
 thrum-engine	game::multiplayer::tests::dev_reads::live_match_worlds_expose_committed_dev_reads_without_accepting_writes	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/dev_reads.rs
 thrum-engine	game::multiplayer::tests::invalid_match_seat_ranges_are_refused	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
 thrum-engine	game::multiplayer::tests::listen::the_listen_barrier_admits_one_press_then_holds_without_repeating_it	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/listen.rs
-thrum-engine	game::multiplayer::tests::live::the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
+thrum-engine	game::multiplayer::tests::live::reconnecting::the_live_guest_replaces_its_timed_out_link_and_reclaims_the_stay	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
 thrum-engine	game::multiplayer::tests::multiplayer_admission_requires_explicit_opt_out_for_queries_and_event_reads	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
 thrum-engine	game::multiplayer::tests::pause::a_guest_pause_preserves_the_clock_and_reads_the_queued_command_once_after_resume	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/pause.rs
 thrum-engine	game::multiplayer::tests::pause::a_marked_command_run_replays_solo_and_matches_live_play_after_empty_paused_ticks	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/pause.rs
@@ -3788,6 +3791,8 @@ thrum-cli::it	sound_catalog::a_store_cooked_with_other_layers_refuses_startup	cp
 thrum-cli::it	sound_catalog::wav_and_ogg_sounds_and_a_four_layer_track_are_typed_constants	cpu	workspace	tools/thrum-cli/tests/sound_catalog.rs
 thrum-engine	game::assets::tests::a_catalog_with_a_tiled_sheet_sounds_and_music_reads_whole	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/assets.rs
 thrum-engine	game::assets::tests::compatible_code_reuses_only_matching_prepared_sprite_inputs	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/assets.rs
+thrum-engine	game::bindings::tests::bindings_that_cannot_be_read_are_kept_beside_the_new_ones	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/bindings/tests.rs
+thrum-engine	game::bindings::tests::remapped_controls_and_settings_survive_a_restart	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/bindings/tests.rs
 thrum-engine	game::multiplayer::harness::tests::sound::a_predicted_hit_sound_plays_once_through_confirmation	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/harness/tests/sound.rs
 thrum-engine::it	feature_closure::sound_is_on_by_default_and_a_game_without_it_links_no_audio_crate	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/feature_closure.rs
 thrum-engine::it	sound_mix::a_layer_comes_in_a_minute_after_the_start_from_the_minute_frame_and_fades_on_time	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/sound_mix.rs
@@ -4420,6 +4425,11 @@ thrum-engine	game::multiplayer::service::tests::addresses_must_be_absolute_and_p
 thrum-engine	game::multiplayer::service::tests::codes_are_read_from_text_and_links	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
 thrum-engine	game::multiplayer::service::tests::every_word_reads_with_its_status_and_has_its_own_line	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
 thrum-engine	game::multiplayer::service::tests::links_keep_the_page_path_and_none_without_a_page	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/service.rs
+thrum-engine	game::multiplayer::tests::a_grace_no_match_can_keep_is_refused_by_the_check	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer.rs
+thrum-engine	game::multiplayer::tests::live::hosting::a_match_that_cannot_be_set_up_never_takes_the_solo_game	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
+thrum-engine	game::multiplayer::tests::live::hosting::a_port_already_taken_leaves_the_solo_game_with_the_reason	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
+thrum-engine	game::multiplayer::tests::live::reconnecting::a_guest_back_after_its_seat_was_given_up_takes_a_new_one	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
+thrum-engine	game::multiplayer::tests::live::reconnecting::a_link_lost_during_a_profile_upload_still_seats_the_player	cpu	feature:thrum-engine:multiplayer,dev	crates/thrum/src/game/multiplayer/tests/live.rs
 thrum-cli::it	code_reload_recordings::fallback_scene_reentry_recordings_preserve_dead_handles_and_counts	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
 thrum-cli::it	code_reload_recordings::kept_world_reload_splits_recordings_and_replays_image_root_standalone	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
 thrum-cli::it	code_reload_recordings::queued_hands_and_bot_hand_for_image_rooted_recordings	cpu	workspace	tools/thrum-cli/tests/code_reload_recordings.rs
@@ -4622,6 +4632,23 @@ thrum-engine::it	particle_effects::stream_rate_path_spacing_and_stop_behaviour	c
 thrum-engine::it	particle_effects::unused_particles_allocate_no_storage_and_world_digest_is_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/particle_effects.rs
 thrum-engine	game::play::hosted::shapes::tests::empty_shapes_leave_frame_rows_unchanged	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
 thrum-engine	game::play::hosted::shapes::tests::shape_sprite_scene_configures_centred_box_and_disc_frames	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/play/hosted/shapes.rs
+thrum-engine	game::recording::tests::a_recording_cut_off_in_its_last_line_opens_up_to_the_line_before	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/recording/tests.rs
+thrum-engine	game::recording::tests::a_recording_that_cannot_be_written_ends_and_play_goes_on	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/recording/tests.rs
+thrum-engine	game::save::tests::a_slot_in_the_former_layout_is_read_and_written_again	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/save/tests.rs
+thrum-engine	game::save::tests::a_slot_the_game_cannot_read_is_kept_beside_the_new_one	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/save/tests.rs
+thrum-engine	game::save::tests::a_tick_does_not_wait_for_the_disk	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/save/tests.rs
+thrum-engine	game::save::tests::an_unreadable_slot_is_told_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/save/tests.rs
+thrum-engine	game::settings::tests::a_settings_file_that_cannot_be_read_opens_the_game_on_its_defaults	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/settings/tests.rs
+thrum-engine	game::settings::tests::a_stored_value_is_held_to_todays_range_and_type	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/game/settings/tests.rs
+thrum-engine	input::offer::image::tests::an_image_whose_reply_answers_nothing_is_refused	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/input/offer/image.rs
+thrum-engine	save::disk::tests::a_kept_file_never_takes_the_name_of_another	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::disk::tests::a_process_that_exits_waits_for_its_writes	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::disk::tests::a_write_that_fails_leaves_the_old_file_under_its_own_name	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::disk::tests::exits_with_a_write_under_way	cpu	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::disk::tests::the_last_bytes_given_win_and_are_read_back_at_once	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::disk::tests::whatever_holds_the_name_is_kept	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/disk/tests.rs
+thrum-engine	save::tests::a_save_is_known_by_its_fields_names_and_types	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/tests.rs
+thrum-engine	save::tests::a_slot_written_before_this_identity_still_opens	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/src/save/tests.rs
 thrum-engine::it	draw_shapes::capacity_100_drops_101st_shape_whole_and_counts_it	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::dashed_line_counts_only_dashes_in_view	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs
 thrum-engine::it	draw_shapes::lasting_shape_runs_on_screen_clock_and_expires	cpu	feature:thrum-engine:multiplayer,dev, workspace	crates/thrum/tests/draw_shapes.rs

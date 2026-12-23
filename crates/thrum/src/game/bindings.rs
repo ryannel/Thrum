@@ -10,7 +10,10 @@ pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-bindings");
 impl TestGame {
     /// Keep what a player chose on this machine in its folder, and take up what that holds: the bindings and
     /// the local settings.
-    #[cfg(all(feature = "play", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(any(
+        test,
+        all(feature = "play", any(target_os = "macos", target_os = "ios"))
+    ))]
     pub(crate) fn use_choices_in(&mut self, folder: &std::path::Path) -> crate::Result {
         self.use_bindings(KeptFile::at(folder.join("bindings.json")));
         self.use_settings(KeptFile::at(folder.join("settings.json")))
@@ -48,5 +51,5 @@ impl TestGame {
     }
 }
 
-#[cfg(all(test, feature = "play", target_os = "macos"))]
+#[cfg(test)]
 mod tests;

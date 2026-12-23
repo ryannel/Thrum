@@ -13,7 +13,7 @@ use crate::{
 
 #[cfg(feature = "multiplayer")]
 pub(crate) mod profile;
-#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+#[cfg(test)]
 mod tests;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
