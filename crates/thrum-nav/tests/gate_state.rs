@@ -1,5 +1,5 @@
 //! WP7.13: a nav gate's lock, its state, its ground and its leaf follow
-//! mechanism 13, on the gate rooms with a third doorway and its thin gate.
+//! the design, on the gate rooms with a third doorway and its thin gate.
 
 use std::collections::BTreeMap;
 

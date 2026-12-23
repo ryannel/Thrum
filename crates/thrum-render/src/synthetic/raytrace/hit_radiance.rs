@@ -73,7 +73,7 @@ impl HitRadianceProducts {
     }
 
     /// Compose `hit_radiance.wgsl` with a custom `ray_hit_indirect_irradiance(world_point, world_normal)`
-    /// helper (e.g. reading the probe volume under seam ruling 2).
+    /// helper (e.g. reading the probe volume).
     pub(crate) fn shader_source_with_indirect(
         group: u32,
         sun_optical_depth: bool,

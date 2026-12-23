@@ -1,4 +1,4 @@
-//! Mechanism 5: read-only questions of the mesh as it stands.
+//! Read-only questions of the mesh as it stands.
 
 use std::collections::{BTreeMap, BTreeSet};
 

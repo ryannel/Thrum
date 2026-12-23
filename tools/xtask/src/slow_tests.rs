@@ -95,7 +95,8 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
     }
 }
 
-/// Which tiers a run takes and what it repeats of each, from the last run's results.
+/// Which tiers a run takes and what it repeats of each, from the last run's results. A continued run
+/// that names no tier takes those the last run was asked for.
 fn plan(names: &[String], again: bool, last: &Value) -> Result<Vec<(String, Vec<String>)>, String> {
     for name in names {
         if !TIERS.iter().any(|(tier, _)| tier == name) {
@@ -109,7 +110,13 @@ fn plan(names: &[String], again: bool, last: &Value) -> Result<Vec<(String, Vec<
     Ok(TIERS
         .iter()
         .map(|(tier, _)| (*tier).to_owned())
-        .filter(|tier| names.is_empty() || names.contains(tier))
+        .filter(|tier| {
+            if !names.is_empty() {
+                return names.contains(tier);
+            }
+            let asked = last["asked"].as_array().filter(|_| again);
+            asked.is_none_or(|asked| asked.iter().any(|name| name == tier))
+        })
         .filter_map(|tier| {
             let row = &last["tiers"][&tier];
             if !again {
@@ -145,7 +152,15 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Result<u8, Box<dyn Error>> {
     let commit = String::from_utf8(selection::git(root, &["rev-parse", "--short=12", "HEAD"])?)?
         .trim()
         .to_owned();
-    for (tier, only) in plan(&names, again, &state)? {
+    let tiers = plan(&names, again, &state)?;
+    if !again {
+        // A tier this run never reaches has no result, whatever an earlier run said of it.
+        for (tier, _) in &tiers {
+            state["tiers"][tier] = Value::Null;
+        }
+        state["asked"] = tiers.iter().map(|(tier, _)| tier.as_str()).collect();
+    }
+    for (tier, only) in tiers {
         writeln!(std::io::stdout().lock(), "\n==> slow tier: {tier}")?;
         let started = Instant::now();
         let judged = run_tier(root, &tier, &only).unwrap_or_else(|error| {
@@ -214,21 +229,21 @@ mod tests {
 
     #[test]
     fn a_continued_run_takes_what_did_not_pass() {
-        let last = json!({"tiers": {
+        let mut last = json!({"tiers": {
             "check-all": {"result": "passed"},
             "gpu-tests": {"result": "FAILED", "failed": ["p::it draws"]},
             "exact-images": {"result": "unjudged", "failed": []},
         }});
-        let tiers = |again, names: &[&str]| {
+        let tiers = |last: &Value, again, names: &[&str]| {
             let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
-            plan(&names, again, &last).map(|plan| {
+            plan(&names, again, last).map(|plan| {
                 plan.into_iter()
                     .map(|(tier, only)| format!("{tier} {}", only.join(",")).trim().to_owned())
                     .collect::<Vec<_>>()
             })
         };
         assert_eq!(
-            tiers(true, &[]).unwrap(),
+            tiers(&last, true, &[]).unwrap(),
             [
                 "gpu-tests p::it draws",
                 "long-tests",
@@ -236,9 +251,12 @@ mod tests {
                 "cross-target"
             ]
         );
-        assert_eq!(tiers(false, &["gpu-tests"]).unwrap(), ["gpu-tests"]);
-        assert_eq!(tiers(false, &[]).unwrap().len(), TIERS.len());
-        assert!(tiers(false, &["gpu"]).is_err());
+        assert_eq!(tiers(&last, false, &["gpu-tests"]).unwrap(), ["gpu-tests"]);
+        assert_eq!(tiers(&last, false, &[]).unwrap().len(), TIERS.len());
+        assert!(tiers(&last, false, &["gpu"]).is_err());
+        last["asked"] = json!(["check-all", "exact-images"]);
+        assert_eq!(tiers(&last, true, &[]).unwrap(), ["exact-images"]);
+        assert_eq!(tiers(&last, true, &["long-tests"]).unwrap(), ["long-tests"]);
     }
 
     #[test]

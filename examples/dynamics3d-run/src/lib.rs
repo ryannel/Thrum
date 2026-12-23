@@ -113,7 +113,7 @@ fn write_shape(out: &mut String, shape: Shape) {
     }
 }
 
-/// Produce the ruling-2 `compound` conformance vectors at the origin and a domain corner.
+/// Produce the `compound` conformance vectors at the origin and a domain corner.
 ///
 /// # Panics
 /// If any fixed conformance vector fails to build or query.

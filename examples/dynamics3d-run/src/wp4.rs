@@ -34,7 +34,7 @@ fn n(x: f32) -> N {
     N::literal(x)
 }
 
-/// Produce the ruling-2 `manifold` conformance vectors across all 9 unordered shape pairs
+/// Produce the `manifold` conformance vectors across all 9 unordered shape pairs
 /// in both argument orders at the origin and at a corner of the query domain.
 ///
 /// # Panics

@@ -32,7 +32,9 @@ use self::{
 use crate::{
     Body, BodyKind,
     body::{Stillness, vec_is_finite},
-    contacts::{ContactEntry, ContactEvent, ContactKey, Contacts, SensorOverlap, Surroundings},
+    contacts::{
+        ContactEntry, ContactEvent, ContactKey, Contacts, Pieces, SensorOverlap, Surroundings,
+    },
 };
 
 /// Overlap a resting contact is allowed.
@@ -91,11 +93,17 @@ pub struct LevelInput<'a> {
     pub friction: N,
     /// Surface restitution coefficient (finite and in `[0, 1]`).
     pub restitution: N,
-    /// Optional authoritative `u64` piece identities, one per `level.pieces()` entry.
-    /// Defaults to zero-based ordinals (`0, 1, 2, ...`) when `None`.
+    /// Optional authoritative `u64` piece identities, one per `level.pieces()` entry and no two
+    /// alike. Defaults to zero-based ordinals (`0, 1, 2, ...`) when `None`.
     ///
     /// Bodies asleep on a piece wake when its identity goes, and bodies near a new identity wake
-    /// too. A piece whose shape or place changes takes a new identity.
+    /// too. The step does not compare the pieces themselves, so a piece whose shape or place
+    /// changes must take a new identity.
+    ///
+    /// With `None` the step sees only how many pieces there are. A change in their number wakes
+    /// every sleeping body. Moving, reshaping, swapping or reordering pieces without changing
+    /// their number is not noticed: a body asleep on one stays where it is, in mid-air if its
+    /// floor has gone. Give identities to any level that changes while bodies stand on it.
     pub piece_ids: Option<&'a [u64]>,
 }
 
@@ -123,7 +131,7 @@ pub enum StepError {
     /// A body is not finite, has an invalid pose/material, or has a placed part outside the domain.
     Body(StableId),
     /// The tick, sub-steps, gravity, report threshold, sleep settings or level material is
-    /// invalid.
+    /// invalid, or the level's piece identities repeat or are not one for each piece.
     Settings,
     /// The body count exceeds the declared `Settings::max_bodies` capacity.
     BodyCapacity {
@@ -216,6 +224,10 @@ pub struct BodyStep {
     /// When each body, by rank, began to move this tick: 0 for not at all, 1 from its start,
     /// 2 once another body struck it.
     waves: Vec<u8>,
+    /// Whether each body, by rank, rests just as the last step left it.
+    undisturbed: Vec<bool>,
+    /// How many bodies the last step left at rest are gone, changed or replaced.
+    disturbed: usize,
     /// Whether each body, by rank, sleeps.
     asleep: Vec<bool>,
     /// How long each body, by rank, has been still.
@@ -242,6 +254,7 @@ pub struct BodyStep {
     motions: Vec<Motion>,
     next_entries: Vec<ContactEntry>,
     next_sensors: Vec<SensorOverlap>,
+    next_left: Vec<BodyEntry>,
     touching_before: Vec<ContactKey>,
     touching_scratch: Vec<TouchingEntry>,
     pending_events: Vec<ContactEvent>,
@@ -297,6 +310,9 @@ impl BodyStep {
     /// More than `u32::MAX` placed parts.
     pub fn rebuild_index(&mut self, bodies: &[BodyEntry]) -> Result<(), StepError> {
         self.order_bodies(bodies)?;
+        self.undisturbed.clear();
+        self.undisturbed.resize(bodies.len(), false);
+        self.refuse_invalid(bodies)?;
         self.place(bodies)
     }
 
@@ -304,7 +320,7 @@ impl BodyStep {
         self.placement.starts[rank]..self.placement.starts[rank + 1]
     }
 
-    /// Put the bodies in identity order and refuse a repeated or invalid one.
+    /// Put the bodies in identity order and refuse a repeated one.
     fn order_bodies(&mut self, bodies: &[BodyEntry]) -> Result<(), StepError> {
         self.order.clear();
         self.order.extend(0..bodies.len());
@@ -317,10 +333,29 @@ impl BodyStep {
                 return Err(StepError::Duplicate(pair[0]));
             }
         }
+        Ok(())
+    }
+
+    /// Find which bodies rest as the last step left them. A body says nothing of this itself: one
+    /// that a step left at rest elsewhere, or under another identity, is new here.
+    fn compare_with_last(&mut self, bodies: &[BodyEntry], contacts: &Contacts) {
+        self.undisturbed.clear();
+        let mut left = contacts.left.iter().peekable();
         for &index in &self.order {
             let entry = &bodies[index];
-            // What stands as a step left it was valid then.
-            if !entry.body.is_undisturbed() && !entry.body.is_valid() {
+            while left.next_if(|left| left.id < entry.id).is_some() {}
+            let as_left = left.next_if(|left| left.id == entry.id) == Some(entry);
+            self.undisturbed.push(as_left && entry.body.rests());
+        }
+        let still = self.undisturbed.iter().filter(|&&still| still).count();
+        self.disturbed = contacts.left.len() - still;
+    }
+
+    fn refuse_invalid(&self, bodies: &[BodyEntry]) -> Result<(), StepError> {
+        for (&index, &undisturbed) in self.order.iter().zip(&self.undisturbed) {
+            let entry = &bodies[index];
+            // What rests as a step left it was valid then.
+            if !undisturbed && !entry.body.is_valid() {
                 return Err(StepError::Body(entry.id));
             }
         }
@@ -403,14 +438,19 @@ impl BodyStep {
         contacts: &mut Contacts,
         events: &mut Vec<ContactEvent>,
     ) -> Result<(), StepError> {
-        self.validate_inputs(settings, bodies, level)?;
+        Self::validate_inputs(settings, bodies, level)?;
+        self.order_bodies(bodies)?;
+        self.compare_with_last(bodies, contacts);
+        self.refuse_invalid(bodies)?;
+        self.note_surroundings(settings, level)?;
         self.place(bodies)?;
         self.stats = StepStats {
             indexed_parts: self.placement.slots.len(),
             ..StepStats::default()
         };
-        if !self.wake(settings, bodies, level, contacts) {
+        if !self.wake(bodies, level, contacts) {
             self.stats.asleep = self.asleep.iter().filter(|&&asleep| asleep).count();
+            self.keep_surroundings(contacts);
             return Ok(());
         }
 
@@ -500,25 +540,54 @@ impl BodyStep {
                 if self.asleep[rank] {
                     body.fall_asleep();
                 }
-            } else {
-                body.settle();
             }
         }
-        if self.asleep.contains(&true) {
-            contacts
-                .surroundings
-                .get_or_insert_default()
-                .clone_from(&self.surroundings);
-        } else {
-            contacts.surroundings = None;
-        }
+        self.keep_left(bodies, contacts);
+        self.keep_surroundings(contacts);
         self.stats.active_constraints = self.constraints.len();
         self.stats.solved = self.constraints.iter().map(|c| c.points().len()).sum();
         self.stats.events = self.pending_events.len();
     }
 
+    /// Record how this step leaves each body that sleeps or is not dynamic.
+    fn keep_left(&mut self, bodies: &[BodyEntry], contacts: &mut Contacts) {
+        let moved = |rank: usize| {
+            let kind = bodies[self.order[rank]].body.kind();
+            self.waves[rank] != 0 && kind != BodyKind::Dynamic
+        };
+        let same = (self.disturbed, self.stats.woke, self.stats.slept) == (0, 0, 0);
+        if same && !(0..self.order.len()).any(moved) {
+            return;
+        }
+        self.next_left.clear();
+        let mut before = contacts.left.drain(..).peekable();
+        for (rank, &index) in self.order.iter().enumerate() {
+            let entry = &bodies[index];
+            while before.next_if(|left| left.id < entry.id).is_some() {}
+            let left = before.next_if(|left| left.id == entry.id);
+            if self.waves[rank] == 0 {
+                self.next_left.extend(left);
+            } else if entry.body.kind() != BodyKind::Dynamic || self.asleep[rank] {
+                self.next_left.push(entry.clone());
+            }
+        }
+        drop(before);
+        std::mem::swap(&mut contacts.left, &mut self.next_left);
+    }
+
+    /// Record what this step's sleepers rest in.
+    fn keep_surroundings(&self, contacts: &mut Contacts) {
+        if !self.asleep.contains(&true) {
+            contacts.surroundings = None;
+        } else if contacts.surroundings.as_ref() != Some(&self.surroundings) {
+            contacts
+                .surroundings
+                .get_or_insert_default()
+                .clone_from(&self.surroundings);
+        }
+    }
+
     fn validate_inputs(
-        &mut self,
         settings: &Settings,
         bodies: &[BodyEntry],
         level: Option<LevelInput<'_>>,
@@ -557,7 +626,7 @@ impl BodyStep {
                 limit: settings.max_bodies,
             });
         }
-        self.order_bodies(bodies)
+        Ok(())
     }
 
     fn evaluate_sensors(

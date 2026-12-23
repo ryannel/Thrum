@@ -19,8 +19,6 @@ smaller, and if that isn't enough, show the lake and the boat first.
 independent reviewers, find nothing of impact 3 or more in the three scenes, on the Mac and in Chrome, at 60 frames a second
 on this Mac and never below 30.
 
-<a id="what-river-bend-needs-to-do"></a>
-
 ## What River Bend needs to do
 
 This is a list for the owner and their agent. Thrum changes nothing in `/Users/ryannel/Workspace/valley-showcase`.
@@ -41,9 +39,3 @@ This is a list for the owner and their agent. Thrum changes nothing in `/Users/r
 ## What waits for the owner
 
 Whether the pages go public, where, and on what terms: see [the roadmap](ROADMAP.md#waiting-for-the-owner).
-
-<a id="where-the-additions-come-from"></a>
-<a id="the-40-places"></a>
-<a id="decisions-still-open"></a>
-
-The list of 40 places this page held until 23 December 2026, and the review of 22 December that shaped it, are in Git history.

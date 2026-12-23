@@ -1,5 +1,4 @@
-//! Light and darkness in a 2D scene (RENDER-2D mechanism 10, built in the SDK under seam
-//! ruling 5). Each kind of light state keeps one owner:
+//! Light and darkness in a 2D scene. Each kind of light state keeps one owner:
 //!
 //! - [`Light2d`] is world state: a component a rule lights, moves and puts out, saved and in
 //!   the digest.

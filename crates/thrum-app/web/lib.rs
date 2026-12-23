@@ -1,6 +1,6 @@
 //! An internal part of [Thrum](https://github.com/ryannel/Thrum), not a standalone API.
 //!
-//! The files of a [release page](https://github.com/ryannel/Thrum/blob/main/docs/plans/PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page-wp5),
+//! The files of a [release page](https://github.com/ryannel/Thrum/blob/main/docs/plans/PLATFORM-RUNTIME-WEB/DESIGN.md#the-release-page),
 //! as `thrum-cook release-folder` writes them. They live with `thrum-app`'s other page files, in a
 //! package of their own so that the cooker carries them without the engine's renderer.
 

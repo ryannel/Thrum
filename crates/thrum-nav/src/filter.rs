@@ -1,4 +1,4 @@
-//! Mechanism 12's query filter: plain data every search, route and question
+//! The query filter: plain data every search, route and question
 //! takes, which changes what a search costs and where it may go and nothing
 //! about the mesh.
 //!

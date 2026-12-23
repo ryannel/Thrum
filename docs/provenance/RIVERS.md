@@ -10,7 +10,7 @@ Nothing in M1 is copied or translated from a third-party source, Broadsides incl
 
 | File | Source | Licence |
 |---|---|---|
-| `crates/thrum-river-model/src/scheme.rs` | The HLL flux, Chen and Noelle's reconstruction and the linearised friction are translated from part 1 of `design-proof/river_proof.py`, the RIVERS planner's own reproduction in this repository, and extended to two dimensions as its part 6 does. The methods are from the published papers the [design](../plans/RIVERS/DESIGN.md#research-and-selection) cites; no code from them | Thrum's own |
+| `crates/thrum-river-model/src/scheme.rs` | The HLL flux, Chen and Noelle's reconstruction and the linearised friction are translated from part 1 of `design-proof/river_proof.py`, the RIVERS planner's own reproduction in this repository, and extended to two dimensions as its part 6 does. The methods are from the published papers the [design](../plans/RIVERS/DESIGN.md#solve-the-steady-flow-ahead-of-time) cites; no code from them | Thrum's own |
 | `crates/thrum-river-model/tests/energy.rs` | Part 2's section of a stream (`stream_bed`) is translated from `design-proof/river_proof.py` | Thrum's own |
 | `crates/thrum-river-model/tests/closed_forms.rs` | The closed forms (Bernoulli's branches and the jump condition over SWASHES' bump, a bed integrated for a chosen depth, Manning's normal depth) follow part 1 of `design-proof/river_proof.py`; SWASHES' case is its parameters only | Thrum's own |
 

@@ -5000,9 +5000,10 @@ Play an effect two ways from a frame function:
   keeps asking for it each picture, returning an `EmitDraw` with `color`, `scale`, `direction`,
   `rate` and `key` (to keep separate streams from the same call site). When it is no longer asked,
   births stop and live particles finish their lives. The first particle is born one interval of the
-  `rate` after the first ask, and a stream left unasked for longer than its particles live starts
-  afresh. Asking one stream twice in a picture plays the first ask only, and the screen's diagnostics
-  name the line: give each stream its own `key` when one line plays several.
+  `rate` after the first ask, and a skipped picture starts that interval again, so ask in every
+  picture. A stream left unasked for longer than its particles live starts afresh. Asking one stream
+  twice in a picture plays the first ask only, and the screen's diagnostics name the line: give each
+  stream its own `key` when one line plays several.
 
 ```rust
 use thrum::prelude::*;

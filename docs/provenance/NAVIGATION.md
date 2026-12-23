@@ -22,8 +22,8 @@ zlib licence's sense:
 
 No source file was copied. The tile byte form, the tile input, generations, the queue, the tests, the
 levels and the conformance runner (`examples/nav-run`, `scripts/nav_conformance.py`) are this
-repository's own. The cell-size comparison that fixed the fraction of the radius is described in the
-module log.
+repository's own. The cell-size comparison that fixed the fraction of the radius is described in
+[the design](../plans/NAVIGATION/DESIGN.md#tiles-are-voxelised-from-collision).
 
 Recast and Detour are distributed under the zlib licence:
 

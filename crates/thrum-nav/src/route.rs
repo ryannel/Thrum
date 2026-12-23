@@ -1,4 +1,4 @@
-//! Mechanism 11's routes: a character's standing wish to reach a place, held
+//! Routes: a character's standing wish to reach a place, held
 //! in the nav state under the entity, and the route pass that follows each
 //! route, rations its searches and gives its next step.
 //!
@@ -342,7 +342,7 @@ fn entry(
 
 impl crate::NavState {
     /// Every incomplete held path may be searched again after a usable tile
-    /// changes (mechanism 11's route at rest).
+    /// changes (a route at rest).
     pub(crate) fn usable_tiles_changed(&mut self) {
         for route in self.routes.values_mut() {
             if let Some(held) = &mut route.held
@@ -1038,7 +1038,7 @@ impl NavMesh {
                 .corners
                 .last()
                 .is_some_and(|end| flat(*end, request.goal) > request.arrival);
-        // A route at rest asks for no search (mechanism 11): a search is a
+        // A route at rest asks for no search: a search is a
         // function of its start, its goal, its filter and the mesh, so one
         // asked again from where the held path's search began, for a goal
         // within the tolerance, gives the answer the route holds. An
