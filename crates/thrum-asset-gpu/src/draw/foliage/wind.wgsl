@@ -16,7 +16,8 @@ struct PlantVertex {
     @location(5) model2: vec4<f32>,
     @location(6) model3: vec4<f32>,
     @location(7) phase: f32,
-    @location(8) history_flag: f32,
+    // The planting's unorm8 RGB in the low three bytes; bit 24 when it was drawn last frame.
+    @location(8) colour_history: u32,
     // Tier coverage interval [lo, hi), then the current and retained root-sink weights.
     @location(9) cover: vec4<f32>,
 }

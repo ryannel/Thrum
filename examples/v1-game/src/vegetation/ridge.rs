@@ -308,6 +308,16 @@ pub(crate) struct PreparedRidge {
     pub(crate) material: Option<thrum_asset_gpu::MaterialReload>,
 }
 
+/// The WP2 mode behind a `-coloured` one, whose plants keep individual colours (VEGETATION WP13).
+fn strip_coloured(mode: &str) -> Option<&str> {
+    let base = mode.strip_suffix("-coloured")?;
+    matches!(
+        base,
+        "ridge" | "inside-stand" | "crossover" | "grazing-ridge" | "basin"
+    )
+    .then_some(base)
+}
+
 /// True if `mode` selects one of the WP2 bank-to-ridge, basin, overlook or audit modes.
 pub(crate) fn is_wp2_mode(mode: &str) -> bool {
     // The FOREST-ASSETS WP7 ground-kit audition shares this prepared-scene path.
@@ -315,9 +325,11 @@ pub(crate) fn is_wp2_mode(mode: &str) -> bool {
         return true;
     }
     let base = mode.strip_suffix("-coverage").unwrap_or(mode);
+    let base = strip_coloured(base).unwrap_or(base);
     if super::canopy::pose_of_mode(base).is_some()
         || super::walk::is_mode(base)
         || super::batch_material::is_mode(base)
+        || super::planting_colour::is_mode(base)
         || super::staging_forest::is_mode(base)
     {
         return true;
@@ -421,6 +433,8 @@ pub(crate) fn prepare(
     let (base_mode, coverage) = mode
         .strip_suffix("-coverage")
         .map_or((mode, false), |m| (m, true));
+    let (base_mode, coloured) =
+        strip_coloured(base_mode).map_or((base_mode, false), |base| (base, true));
     if super::batch_material::is_mode(base_mode) {
         return super::batch_material::prepare(source, mode, wind_name);
     }
@@ -433,6 +447,9 @@ pub(crate) fn prepare(
         "west" | "reversed" => [-9.5, -2.5],
         _ => return Err("vegetation wind must be still, crosswind, east, west or reversed".into()),
     };
+    if super::planting_colour::is_mode(base_mode) {
+        return super::planting_colour::prepare(source, base_mode, initial_wind);
+    }
     let live_wind = FoliageWind::new(initial_wind);
     let spruce_table = load_crown_table("close-spruce")?;
     let fir_table = load_crown_table("shoulder-fir")?;
@@ -449,6 +466,7 @@ pub(crate) fn prepare(
     ];
     let mut impostors = Vec::new();
     let mut water = None;
+    let mut ground_cover = Vec::new();
 
     let off = base_mode.ends_with("-off");
 
@@ -473,7 +491,7 @@ pub(crate) fn prepare(
                 water = Some(build_basin_water()?);
                 draws.extend(FAR_LAYERS.iter().map(|layer| layer.placement()));
                 if !off {
-                    populate_forest_stand(
+                    ground_cover = populate_forest_stand(
                         &mut draws,
                         &mut impostors,
                         &spruce_table,
@@ -599,7 +617,7 @@ pub(crate) fn prepare(
         _ => {
             draws.extend(FAR_LAYERS.iter().map(|layer| layer.placement()));
             if !off {
-                populate_forest_stand(
+                ground_cover = populate_forest_stand(
                     &mut draws,
                     &mut impostors,
                     &spruce_table,
@@ -616,6 +634,9 @@ pub(crate) fn prepare(
     config.draw_path = CookedDrawPath::Direct;
     config.foliage_wind = Some(live_wind.clone());
     config.crown_impostors = impostors;
+    if coloured {
+        super::planting_colour::colour_stand(&mut config, &ground_cover)?;
+    }
     if coverage {
         config.observe_foliage_coverage();
     }
@@ -664,6 +685,7 @@ fn populate_walk(
     super::walk::register(draws, impostors);
 }
 
+/// Plant the seeded stand and return its ground cover.
 fn populate_forest_stand(
     draws: &mut Vec<MeshPlacement>,
     impostors: &mut Vec<CrownImpostorBatch>,
@@ -671,7 +693,8 @@ fn populate_forest_stand(
     fir_table: &Arc<CrownViewTable>,
     initial_wind: [f32; 2],
     walk: bool,
-) {
+) -> Vec<FoliageInstance> {
+    let mut ground_cover = Vec::new();
     let stand_cfg = SeededStandConfig {
         seed: 0x2026_7702,
         origin: [-56.0, -94.0],
@@ -755,6 +778,7 @@ fn populate_forest_stand(
                         [1.42, 1.28, 0.72, 1.0],
                     )
                 };
+                ground_cover.extend_from_slice(&instances);
                 draws.push(
                     MeshPlacement::new(mesh, texture)
                         .material(mat(colour, 0.86))
@@ -768,6 +792,7 @@ fn populate_forest_stand(
             }
         }
     }
+    ground_cover
 }
 
 /// Stand detail selection shared by every planted tree (in pixels of projected crown height).

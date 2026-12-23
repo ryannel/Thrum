@@ -3,6 +3,7 @@
 pub(crate) mod batch_material;
 pub(crate) mod canopy;
 pub(crate) mod ground_kit;
+pub(crate) mod planting_colour;
 pub(crate) mod ridge;
 pub(crate) mod staging_forest;
 pub(crate) mod two_sided;
@@ -427,6 +428,7 @@ fn staging_json(s: thrum_asset_gpu::FoliageStagingStats) -> serde_json::Value {
         "comparison_entry_visits": s.comparison_entry_visits,
         "bind_cpu_ns": s.bind_cpu_ns,
         "prepared_bytes": s.prepared_bytes,
+        "colour_bytes": s.colour_bytes,
         "index_bytes": s.index_bytes,
         "peak_scratch_bytes": s.peak_scratch_bytes,
         "gpu_instance_buffer_bytes": s.gpu_instance_buffer_bytes,

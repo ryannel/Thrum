@@ -602,7 +602,7 @@ fn foliage_scale_stability_sink_history_commits_only_on_submission() {
     // First arrival: no correspondence, and the previous weight is the current one.
     let first = stage_main(&stand, &tiers, &at(a), &warm(&stand));
     let i = first.instances[2][0];
-    assert_eq!((i.history_flag, i.cover[3]), (0.0, i.cover[2]));
+    assert_eq!((i.colour_history >> 24, i.cover[3]), (0, i.cover[2]));
     let first_sink = sink(&first);
     let submitted = first.pending;
     // A frame at `b` is staged and discarded; the frame at `c` reads the weight submitted at `a`.
@@ -610,7 +610,7 @@ fn foliage_scale_stability_sink_history_commits_only_on_submission() {
     assert_ne!(sink(&discarded), first_sink);
     let next = stage_main(&stand, &tiers, &at(c), &submitted);
     let i = next.instances[2][0];
-    assert_eq!(i.history_flag, 1.0);
+    assert_eq!(i.colour_history >> 24, 1);
     assert_eq!(
         i.cover[3], first_sink,
         "previous sink is the submitted frame's"

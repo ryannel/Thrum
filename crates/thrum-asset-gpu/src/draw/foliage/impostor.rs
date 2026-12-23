@@ -17,11 +17,11 @@ use super::History;
 use crate::draw::{Pipelines as CookedPipelines, caster_depth};
 use crate::foliage::{
     Cover, CrownImpostorBatch, CrownViewTable, FoliageInstance, FoliageViewDraws, MAX_CROWN_VIEWS,
-    PlantTier, TierIndex, wind_displacement_bound,
+    PlantColours, PlantTier, TierIndex, wind_displacement_bound,
 };
 
-const IMPOSTOR_WGSL: &str = include_str!("impostor.wgsl");
-const IMPOSTOR_SECONDARY_WGSL: &str = include_str!("impostor_secondary.wgsl");
+pub(super) const IMPOSTOR_WGSL: &str = include_str!("impostor.wgsl");
+pub(super) const IMPOSTOR_SECONDARY_WGSL: &str = include_str!("impostor_secondary.wgsl");
 const IMPOSTOR_SHADOW_WGSL: &str = include_str!("impostor_shadow.wgsl");
 const ALPHA_CUTOFF: f32 = 0.5;
 /// The billboard's half-width as a multiple of the crown's half extent (`impostor*.wgsl`).
@@ -85,6 +85,8 @@ pub(in crate::draw) struct ImpostorInstanceGpu {
     pub(in crate::draw) model3: [f32; 4],
     pub(in crate::draw) phase_flags: [f32; 4],
     pub(in crate::draw) view_indices: [u32; 4],
+    /// Three view weights, then the planting's packed 24-bit colour as a whole number, which
+    /// `f32` holds exactly.
     pub(in crate::draw) view_weights: [f32; 4],
 }
 
@@ -108,7 +110,11 @@ impl ImpostorInstanceGpu {
                 plant.scale,
             ],
             view_indices: [tri[0], tri[1], tri[2], pack_cover(cover)],
-            view_weights: [weights[0], weights[1], weights[2], 0.0],
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a 24-bit colour is exact in f32"
+            )]
+            view_weights: [weights[0], weights[1], weights[2], plant.colour as f32],
         }
     }
 }
@@ -368,6 +374,7 @@ impl ImpostorPipelines {
         colour_view: &wgpu::TextureView,
         data_view: &wgpu::TextureView,
         material: &[wgpu::BindGroupEntry<'_>; 6],
+        colours: &PlantColours,
     ) -> BoundImpostorBatch {
         let device = &cooked.device;
         let table_buffer = cooked.buffer(
@@ -429,11 +436,10 @@ impl ImpostorPipelines {
             let b = impostor_rest_box(plant, batch.view_table.pivot_m, half_extent)
                 .expect("finite impostor bounds");
             rest_bounds = Some(rest_bounds.map_or(b, |cur| cur.union(b)));
-            prepared.push(super::spatial::PreparedPlant::impostor(
-                plant,
-                batch.view_table.pivot_m,
-                b,
-            ));
+            prepared.push(
+                super::spatial::PreparedPlant::impostor(plant, batch.view_table.pivot_m, b)
+                    .coloured(colours.of(plant.id)),
+            );
         }
 
         let sec_len = self.secondary.len();

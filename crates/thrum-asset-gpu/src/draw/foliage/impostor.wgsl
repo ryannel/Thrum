@@ -224,9 +224,11 @@ fn impostor_vertex_output(input: ImpostorVarying, surf: ImpostorSurface) -> Vert
     return vout;
 }
 
-fn impostor_material(albedo: vec3<f32>) -> MaterialRecord {
+// `packed_colour` is the planting's unorm8 RGB as a whole number.
+fn impostor_material(albedo: vec3<f32>, packed_colour: f32) -> MaterialRecord {
     var mat = materials[0];
-    mat.base = vec4<f32>(albedo * impostor_table.colour_roughness.rgb, 1.0);
+    let plant_colour = unpack4x8unorm(u32(packed_colour)).rgb;
+    mat.base = vec4<f32>(albedo * impostor_table.colour_roughness.rgb * plant_colour, 1.0);
     mat.surface = vec4<f32>(1.0, impostor_table.colour_roughness.w, 0.0, 0.0);
     return mat;
 }
@@ -238,7 +240,7 @@ fn impostor_material(albedo: vec3<f32>) -> MaterialRecord {
     if surf.coverage < cutoff { discard; }
     let vout = impostor_vertex_output(input, surf);
     let receiver = unshadowed_receiver(vout);
-    let colour = shade_material(vout, receiver, true, false, impostor_material(surf.albedo), surf.world_normal);
+    let colour = shade_material(vout, receiver, true, false, impostor_material(surf.albedo, input.view_weights.w), surf.world_normal);
     return opaque_fragment_output(vout, colour);
 }
 
@@ -249,6 +251,6 @@ fn impostor_material(albedo: vec3<f32>) -> MaterialRecord {
     if surf.coverage < cutoff { discard; }
     let vout = impostor_vertex_output(input, surf);
     let receiver = forward_shadow_receiver(vout);
-    let colour = shade_material(vout, receiver, true, true, impostor_material(surf.albedo), surf.world_normal);
+    let colour = shade_material(vout, receiver, true, true, impostor_material(surf.albedo, input.view_weights.w), surf.world_normal);
     return opaque_fragment_output(vout, colour);
 }

@@ -2,6 +2,7 @@
 //! together through the existing cook, draw and texture lease paths.
 
 mod atlas;
+mod colour;
 mod lod;
 mod placement;
 mod tiers;
@@ -9,6 +10,8 @@ mod tiers;
 pub use atlas::{
     CrownView, CrownViewTable, CrownViewTableError, MAX_CROWN_VIEWS, select_octahedral_triangle,
 };
+pub use colour::FoliageColourError;
+pub(crate) use colour::{PlantColours, WHITE};
 pub use lod::{
     CrownDetail, CrownImpostorBatch, DetailThresholds, FoliageBatchDraws, FoliageDetailBand,
     FoliageViewDraws, FoliageWind, projected_height_px, select_detail,
@@ -158,6 +161,8 @@ pub struct FoliageStagingStats {
     pub bind_cpu_ns: u64,
     /// Resident CPU bytes for prepared per-entry placement data.
     pub prepared_bytes: u64,
+    /// Resident CPU bytes for planting colours by ID.
+    pub colour_bytes: u64,
     /// Resident CPU bytes for spatial group indices.
     pub index_bytes: u64,
     /// Peak staging scratch buffer bytes retained/allocated.

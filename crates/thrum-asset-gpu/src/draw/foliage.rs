@@ -16,11 +16,13 @@ use wgpu::util::DeviceExt;
 
 use super::{Pipelines as CookedPipelines, caster_depth, cooked_vertex_source};
 use crate::foliage::{
-    Cover, FoliageDetailBand, FoliageInstance, FoliageViewDraws, PlantTier, RadialView, TierIndex,
-    TierSource, wind_displacement_bound,
+    Cover, FoliageDetailBand, FoliageInstance, FoliageViewDraws, PlantColours, PlantTier,
+    RadialView, TierIndex, TierSource, wind_displacement_bound,
 };
 use crate::{MeshPlacement, load::GpuMesh};
 
+#[cfg(test)]
+mod colour_tests;
 mod coverage;
 pub(super) mod impostor;
 #[cfg(test)]
@@ -53,10 +55,18 @@ const STRIDE: u64 = size_of::<Instance>() as u64;
 pub(in crate::draw) struct Instance {
     pub(in crate::draw) model: [[f32; 4]; 4],
     pub(in crate::draw) phase: f32,
-    pub(in crate::draw) history_flag: f32,
+    /// The planting's unorm8 RGB in the low three bytes, and [`CORRESPONDS`].
+    pub(in crate::draw) colour_history: u32,
     /// Unorm16 `[lo, hi, sink, previous sink]`: the tier's coverage interval and its current and
     /// retained terminal root-sink weights. Two 32-bit words.
     pub(in crate::draw) cover: [u16; 4],
+}
+
+/// Set in [`Instance::colour_history`] when the previous submitted frame drew the plant.
+const CORRESPONDS: u32 = 1 << 24;
+
+fn colour_history(colour: u32, corresponds: bool) -> u32 {
+    colour | if corresponds { CORRESPONDS } else { 0 }
 }
 
 fn unorm16(value: f32) -> u16 {
@@ -80,7 +90,7 @@ impl Instance {
         Self {
             model: plant.model,
             phase: plant.phase,
-            history_flag: if corresponds { 1.0 } else { 0.0 },
+            colour_history: colour_history(plant.colour, corresponds),
             cover: [
                 unorm16(cover.lo),
                 unorm16(cover.hi),
@@ -106,7 +116,7 @@ mod instance_test_support {
             Self {
                 model: plant.placement().transform,
                 phase: plant_phase(plant.id),
-                history_flag: if corresponds { 1.0 } else { 0.0 },
+                colour_history: colour_history(crate::foliage::WHITE, corresponds),
                 cover: [
                     unorm16(cover.lo),
                     unorm16(cover.hi),
@@ -306,7 +316,7 @@ const INSTANCE: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![
     5 => Float32x4,
     6 => Float32x4,
     7 => Float32,
-    8 => Float32,
+    8 => Uint32,
     9 => Unorm16x4
 ];
 fn vertices() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
@@ -327,6 +337,32 @@ fn vertices() -> [Option<wgpu::VertexBufferLayout<'static>>; 3] {
             attributes: &INSTANCE,
         }),
     ]
+}
+
+/// The expression that replaces the scene's material read in a foliage pipeline: `material`, the
+/// record a plant shades with, times the planting's colour. A plant's varying material index
+/// carries that colour, so `material` must not read the index.
+pub(crate) fn coloured_read(material: &str) -> String {
+    format!("plant_coloured({material}, input)")
+}
+
+/// The one record of a cooked batch's material buffer.
+pub(crate) const BATCH_MATERIAL: &str = "materials[0]";
+
+/// The unhooked forward source: the scene with its material read coloured, the cooked entries
+/// and the foliage ones.
+///
+/// # Panics
+/// Panics if the scene has no single material hook point, which the renderer guarantees.
+pub(crate) fn forward_source(scene: &str, cooked: &str) -> String {
+    let point = thrum_render::contribution::material_hook_point(scene)
+        .expect("a prepared scene holds one material hook point");
+    format!(
+        "{}{}{}\n{cooked}\n{WIND}\n{FORWARD}",
+        &scene[..point.start],
+        coloured_read(BATCH_MATERIAL),
+        &scene[point.end..]
+    )
 }
 
 /// Build one forward foliage pipeline (solid or cutout, main or secondary). Both the unhooked
@@ -435,7 +471,7 @@ impl Pipelines {
             surface.shader_source.into()
         };
         let cooked = cooked_vertex_source(&main_scene);
-        let source = format!("{main_scene}\n{cooked}\n{WIND}\n{FORWARD}");
+        let source = forward_source(&main_scene, &cooked);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("foliage forward"),
             source: wgpu::ShaderSource::Wgsl(source.as_str().into()),
@@ -489,7 +525,7 @@ impl Pipelines {
                     view.shader_source.into()
                 };
                 let sec_cooked = cooked_vertex_source(&sec_scene);
-                let sec_source = format!("{sec_scene}\n{sec_cooked}\n{WIND}\n{FORWARD}");
+                let sec_source = forward_source(&sec_scene, &sec_cooked);
                 let sec_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: Some("foliage secondary"),
                     source: wgpu::ShaderSource::Wgsl(sec_source.into()),
@@ -638,6 +674,7 @@ impl Pipelines {
         mesh: &GpuMesh,
         material: &[wgpu::BindGroupEntry<'_>; 6],
         textures: [&wgpu::TextureView; 2],
+        colours: &PlantColours,
     ) -> Batch {
         let foliage = placement.foliage.as_ref().expect("foliage placement");
         let device = &cooked.device;
@@ -693,7 +730,8 @@ impl Pipelines {
             .instances
             .iter()
             .map(|plant| {
-                let mut prep = spatial::PreparedPlant::geometry(plant, None);
+                let mut prep =
+                    spatial::PreparedPlant::geometry(plant, None).coloured(colours.of(plant.id));
                 let plant_bounds = mesh.caster_box.and_then(|(min, max)| {
                     super::world_caster_bounds(Mat4::from_cols_array_2d(&prep.model), min, max)
                 });

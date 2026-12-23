@@ -18,7 +18,9 @@
 //! shades a reconstructed atlas sample directly and has no mesh UV, so it stays outside the mesh
 //! hook contract. The scene's own fragment shading reads the factors the hook returns, so lighting
 //! keeps one authority; nothing else of the material record, the bindings or the cull and shadow
-//! pipelines changes. Without a hook the cooked mesh and foliage pipelines compile exactly the
+//! pipelines changes. A plant's own colour ([`crate::CookedConfig::set_foliage_colours`]) multiplies
+//! the base colour the hook returns, so the hook sees the batch's material without it. Without a
+//! hook the cooked mesh and foliage pipelines compile exactly the
 //! source they always have.
 //!
 //! A hook reads world time through `fn cooked_simulation_seconds() -> f32`: the submitted
@@ -693,8 +695,8 @@ impl<T> Resolving<T> {
     }
 }
 
-/// The scene source with its material hook point wrapped by the glue, followed by the foliage
-/// wind and forward vertex entries, the glue and the hook.
+/// The scene source with its material hook point wrapped by the glue and then by the planting's
+/// colour, followed by the foliage wind and forward vertex entries, the glue and the hook.
 fn combine_foliage(
     scene_source: &str,
     hook: &str,
@@ -707,10 +709,11 @@ fn combine_foliage(
         };
     let scene_source = composed.as_ref();
     let point = material_hook_point(scene_source)?;
+    let hooked = format!("{WRAPPER}({}, input)", crate::draw::foliage::BATCH_MATERIAL);
     let mut text = format!(
-        "{}{WRAPPER}({}, input){}",
+        "{}{}{}",
         &scene_source[..point.start],
-        &scene_source[point.clone()],
+        crate::draw::foliage::coloured_read(&hooked),
         &scene_source[point.end..]
     );
     text.push('\n');
@@ -2224,11 +2227,9 @@ mod tests {
         let scene = format!("fn read() -> MaterialRecord {{ return {point}; }}");
         let combined =
             combine_foliage(&scene, "fn cooked_surface() {}").expect("foliage hook point");
-        assert!(
-            combined
-                .text
-                .contains("return cooked_hooked_material(materials[input.material], input);")
-        );
+        assert!(combined.text.contains(
+            "return plant_coloured(cooked_hooked_material(materials[0], input), input);"
+        ));
         assert!(combined.text.contains("fn plant_vertex("));
         assert!(combined.text.contains("fn cooked_hooked_material("));
         assert_eq!(

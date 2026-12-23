@@ -9,6 +9,8 @@
 //! - A terminal tuft sinking into its root shrinks its covered pixels and shadow monotonically
 //!   to zero; it arrives with invalid C07 motion and then draws valid motion while rising and
 //!   sinking. The scene keeps its single material hook point.
+//! - Two neighbours in one batch keep their own colours (WP13) as solid and cutout geometry, as
+//!   impostors and where the two overlap, in the main and mirror views.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -41,6 +43,7 @@ const EYE: [f32; 3] = [0.8, 1.6, 3.2];
 /// The mirror camera, on the main camera's vertical (as a secondary view must be), lower down.
 const MIRROR_EYE: [f32; 3] = [0.8, 0.9, 3.2];
 const TARGET: [f32; 3] = [0.0, 0.4, -0.3];
+const TARGET_AHEAD: [f32; 3] = [0.0, 0.5, 0.0];
 const INVALID_MOTION: f32 = 65_504.0;
 /// A low Sun from the side, so the plant's shadow falls across visible ground beside it.
 const SIDE_SUN: FrameLighting = FrameLighting::Photometric(PhotometricEnvironment {
@@ -173,6 +176,158 @@ pub(super) fn prove(caps: &DeviceCapabilities, device: &wgpu::Device, queue: &wg
     coarse_sun_on_the_impostor(&fixture);
     terminal_root_sink(&fixture);
     terminal_motion(caps, device, queue);
+    planting_colours(&fixture);
+}
+
+/// Two neighbours of one batch, left and right of the view's middle.
+fn neighbours() -> Vec<FoliageInstance> {
+    [(1, -0.95), (2, 0.95)]
+        .map(|(id, x)| FoliageInstance {
+            id,
+            root: [x, 0.0, 0.0],
+            scale: 1.0,
+            yaw_degrees: 0.0,
+        })
+        .into()
+}
+
+/// How the WP13 neighbours are drawn.
+#[derive(Clone, Copy, Debug)]
+enum Drawing {
+    Solid,
+    Cutout,
+    Overlap,
+    Impostor,
+}
+
+/// Assigning two colours in one batch draws each plant exactly as a batch whose material has that
+/// colour draws it, over the same depth, and swapping them exchanges only the two plants.
+#[expect(
+    clippy::print_stderr,
+    reason = "the measured lines are the WP13 evidence"
+)]
+fn planting_colours(fixture: &Fixture<'_>) {
+    // Channels an unorm8 holds exactly, so the material factor is the same number.
+    const LEFT: [f32; 3] = [1.0, 0.2, 0.0];
+    const RIGHT: [f32; 3] = [0.2, 0.4, 0.8];
+    let (eye, mirror_eye) = ([0.0, 1.6, 3.6], [0.0, 0.9, 3.6]);
+    let (main_view, mirror_view) = (camera(eye, TARGET_AHEAD), camera(mirror_eye, TARGET_AHEAD));
+    let mirror = || {
+        Witness::View(Box::new(
+            SecondaryViewRequest::new(&mirror_view, [SIDE; 2], None, ViewAir::Camera)
+                .expect("mirror request"),
+        ))
+    };
+    let main = || Witness::Main;
+    let views: [ViewArm<'_>; 2] = [
+        ("main", SIDE, &main, eye),
+        ("mirror", SIDE, &mirror, mirror_eye),
+    ];
+    for (name, side, witness, eye) in views {
+        let side = side as usize;
+        let mut stage = fixture.stage(&main_view, SIDE, SIDE_SUN);
+        let p = projected_px(eye, 1.0);
+        for drawing in [
+            Drawing::Solid,
+            Drawing::Cutout,
+            Drawing::Overlap,
+            Drawing::Impostor,
+        ] {
+            let mut draw = |material: [f32; 3], colours: &[(u64, [f32; 3])]| {
+                let factor = [material[0], material[1], material[2], 1.0];
+                let mut placements = vec![ground()];
+                if !matches!(drawing, Drawing::Impostor) {
+                    placements.push(
+                        MeshPlacement::new("meshes/rock", "textures/white")
+                            .material(coloured(factor))
+                            .foliage(FoliageBatch {
+                                instances: neighbours(),
+                                ..plants(matches!(drawing, Drawing::Cutout))
+                            })
+                            .foliage_detail(band(
+                                if matches!(drawing, Drawing::Overlap) {
+                                    0.5 * p
+                                } else {
+                                    0.0
+                                },
+                                f32::INFINITY,
+                            )),
+                    );
+                }
+                let configure = |config: &mut CookedConfig| {
+                    if matches!(drawing, Drawing::Overlap | Drawing::Impostor) {
+                        let transition = if matches!(drawing, Drawing::Overlap) {
+                            (0.5 * p, 1.5 * p)
+                        } else {
+                            (0.0, 0.0)
+                        };
+                        config.crown_impostors.push(CrownImpostorBatch {
+                            instances: neighbours(),
+                            colour_factor: factor,
+                            max_proj_px: 1.5 * p,
+                            ..crown_impostor(false, transition)
+                        });
+                    }
+                    config
+                        .set_foliage_colours(colours.iter().copied())
+                        .expect("valid colours");
+                };
+                stage
+                    .observe(
+                        witness(),
+                        Scene {
+                            placements,
+                            configure: &configure,
+                            light: SIDE_SUN,
+                            settle: 2,
+                        },
+                    )
+                    .pixels
+            };
+            let white = [1.0; 3];
+            let assigned = draw(white, &[(1, LEFT), (2, RIGHT)]);
+            let swapped = draw(white, &[(1, RIGHT), (2, LEFT)]);
+            let left = draw(LEFT, &[]);
+            let right = draw(RIGHT, &[]);
+            let black = draw(white, &[(1, [0.0; 3]), (2, [0.0; 3])]);
+            let half = |i: usize| i % side < side / 2;
+            let mut plants = [0_usize; 2];
+            for i in 0..assigned.len() {
+                let (own, other) = if half(i) {
+                    (&left, &right)
+                } else {
+                    (&right, &left)
+                };
+                assert!(
+                    close(&assigned[i], &own[i]) && close(&swapped[i], &other[i]),
+                    "{name} {drawing:?} pixel {i}: {:?} and {:?} against {:?} and {:?}",
+                    assigned[i],
+                    swapped[i],
+                    own[i],
+                    other[i]
+                );
+                assert_eq!(
+                    black[i][4], assigned[i][4],
+                    "{name} {drawing:?}: depth moved"
+                );
+                if !same_colour(&left[i], &right[i]) {
+                    plants[usize::from(!half(i))] += 1;
+                    assert!(
+                        luminance(&black[i]) < luminance(&own[i]),
+                        "{name} {drawing:?} pixel {i}: a black plant is darker"
+                    );
+                }
+            }
+            eprintln!("wp13 colours {name} {drawing:?}: {plants:?} plant px");
+            assert!(plants.iter().all(|&count| count > 40), "{plants:?}");
+        }
+    }
+}
+
+/// Equal colour and depth, within float rounding of one extra multiply.
+fn close(a: &[f32; 8], b: &[f32; 8]) -> bool {
+    a[4].to_bits() == b[4].to_bits()
+        && (0..3).all(|c| (a[c] - b[c]).abs() <= 1e-3 * a[c].abs().max(b[c].abs()) + 1e-5)
 }
 
 /// A witnessed view: its name, side, witness and eye.
