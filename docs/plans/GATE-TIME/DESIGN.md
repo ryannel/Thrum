@@ -48,7 +48,8 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **Thirty seconds, then once more alone.** A test stopped at thirty seconds runs again by itself, while xtask
   samples the Mac's load every 250 ms. If it is stopped again, the answer is 75, unjudged, when more threads outside the
   test were running or waiting to run than the Mac has processors, and a failure otherwise. A failed assertion is always a failure.
-  GPU tests have sixty and long tests two minutes, and a stopped one is run again and judged in the same way. Ten seconds
+  GPU tests have sixty and the device tests behind a feature two minutes, and a stopped one is run again and judged in
+  the same way. An ignored long test has half an hour, and stops only when it hangs. Ten seconds
   is what a test should stay under, and the summary names each one that did not. Stopping there cost more than it
   saved: builds running beside a check made it stop 14 tests that needed two to four, and run them again one by one.
 - **Three answers everywhere: 0 pass, 1 failure, 75 unjudged.** Load never becomes a failure or a pass.
@@ -62,6 +63,12 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **The tests behind a feature are one build.** The lines of `.config/long-tests.txt` are compiled together, with every
   line's features on, while the workspace's own tests run. Their cases run last, without those the workspace's build
   has already run.
+- **The doc examples of a library are one program.** Rustdoc joins them, so the SDK's two thousand take half a minute,
+  with the features its line in `.config/long-tests.txt` adds. One example that cannot join makes rustdoc compile every
+  one alone, a quarter of an hour, without a word. The rule `doc-example` finds the kind that did.
+- **The long tests are one build and one run.** Every line of `.config/long-tests.txt` is compiled at once, and
+  cargo-nextest runs the tests side by side while the run holds the GPU. When each line was a program of its own, its
+  tests shared one process, and ten of them ran that process out of Metal's timers.
 - **Test programs are compiled for the compiler's speed.** The seven large crates that an edit compiles again are not
   optimised, small crates lightly, and other people's fully (`[profile.test]` in `Cargo.toml`). A crate whose tests
   compute for long belongs outside that list.

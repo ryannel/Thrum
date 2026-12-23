@@ -13,7 +13,7 @@ use crate::error::RenderError;
 #[must_use = "pipelines compile side by side only while this is held"]
 #[derive(Debug)]
 pub struct CompileTogether {
-    #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "pinned-metal", target_os = "macos"))]
     scope: wgpu_hal::metal::CompileTogether,
 }
 
@@ -21,7 +21,7 @@ impl CompileTogether {
     /// Open a scope on the calling thread.
     pub fn begin() -> Self {
         Self {
-            #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+            #[cfg(all(feature = "pinned-metal", target_os = "macos"))]
             scope: wgpu_hal::metal::CompileTogether::begin(),
         }
     }
@@ -30,7 +30,7 @@ impl CompileTogether {
     ///
     /// # Errors
     /// Names each pipeline the driver could not build. Drawing with one of them panics.
-    #[cfg(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios")))]
+    #[cfg(all(feature = "pinned-metal", target_os = "macos"))]
     pub fn finish(self) -> Result<(), RenderError> {
         let failures = self.scope.finish();
         if failures.is_empty() {
@@ -55,7 +55,7 @@ impl CompileTogether {
     ///
     /// # Errors
     /// None: the device reports a pipeline that fails here where it is made.
-    #[cfg(not(all(feature = "pinned-metal", any(target_os = "macos", target_os = "ios"))))]
+    #[cfg(not(all(feature = "pinned-metal", target_os = "macos")))]
     #[expect(
         clippy::unnecessary_wraps,
         clippy::unused_self,

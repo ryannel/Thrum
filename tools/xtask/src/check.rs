@@ -352,7 +352,7 @@ fn run_step(
                 record, root, graph, names, depth,
             ))
         }
-        Step::DocTests => cpu_tests::doc_tests(graph, chosen.packages.as_ref()),
+        Step::DocTests => cpu_tests::doc_tests(root, graph, chosen.packages.as_ref()),
     }
 }
 

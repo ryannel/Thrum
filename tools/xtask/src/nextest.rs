@@ -167,7 +167,7 @@ pub(crate) fn command(profile: &str, args: &[&str], width: PoolWidth) -> Command
         .args(["--profile", profile, "--retries", "0", "--no-fail-fast"])
         .args(args);
     // The device tiers need a GPU; every other run refuses one.
-    if matches!(profile, "gpu-tests" | "main-tier") {
+    if matches!(profile, "gpu-tests" | "main-tier" | "long-tests") {
         command
             .env_remove("THRUM_FORBID_GPU")
             .env("THRUM_REQUIRE_GPU", "1");

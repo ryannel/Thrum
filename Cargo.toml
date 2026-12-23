@@ -36,6 +36,12 @@ thrum-rain-model.opt-level = 2
 thrum-sea-model.opt-level = 2
 thrum-water-model.opt-level = 2
 
+# `./dev slow long-tests` simulates minutes at a time, so its programs are as fast as a shipped game's. Overflow checks stay
+# on. Debug assertions stay off, because the flights over the field choose their length by them.
+[profile.long-tests]
+inherits = "release"
+overflow-checks = true
+
 # The river solve marches millions of cell updates; its tests run it optimised.
 [profile.dev.package.thrum-river-model]
 opt-level = 3

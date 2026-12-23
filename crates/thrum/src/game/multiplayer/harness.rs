@@ -191,7 +191,7 @@ impl TestMatchSetup {
     /// # Errors
     /// The game or its initial scene is invalid for match play.
     ///
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
@@ -208,7 +208,7 @@ impl TestMatchSetup {
     /// # Errors
     /// The game or its initial scene is invalid for match play.
     ///
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }
@@ -278,7 +278,7 @@ impl TestMatchSetup {
 
 /// A match over SESSION links driven by simulated time in one process.
 ///
-/// ```
+/// ```standalone_crate
 /// use thrum::prelude::*;
 /// mod rules {}
 /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=2)).scene(|_: &mut Scene| {}) }
@@ -324,7 +324,7 @@ impl TestMatch {
     /// # Errors
     /// The game or its initial scene is invalid for match play.
     ///
-    /// ```
+    /// ```standalone_crate
     /// use thrum::prelude::*;
     /// mod rules {}
     /// fn game() -> Game { Game::new("Room").add(rules_module!(crate::rules)).multiplayer(Multiplayer::players(1..=4)).scene(|_: &mut Scene| {}) }

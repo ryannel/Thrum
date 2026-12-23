@@ -13,6 +13,9 @@ fn add_births(stocks: vec4<f32>, rates: vec4<f32>, dt: f32) -> vec4<f32> {
     let room = max(0.0, 1.0 - stocks.y - stocks.z);
     return stocks + max(vec4(0.0), vec4(1.0 - stocks.x, room, 0.0, 1.0 - stocks.w)) * (1.0 - exp(-rates * dt));
 }
+// Slower than this, m/s, water and a hull pass each other without whitening.
+const QUIET_SPEED: f32 = 0.22;
+
 fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing: f32,
                drift: ptr<function, vec2<f32>>) -> vec4<f32> {
     let current = ambient + orbital;
@@ -28,10 +31,14 @@ fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing
             rates += vec4(HULL_AIR_SHARE, 0.53, 0.0, 0.04) * wash.z;
         }
         // A fixed obstruction sheds on the downstream side of the current.
-        // Moving hulls retain their contact and stern sources.
-        let flow = length(current);
+        // Moving hulls retain their contact and stern sources. A stream sheds
+        // at any speed. Waves have to wash past faster than the quiet speed, or
+        // a boat at anchor in a calm would foam while its own dent settles.
+        let waves = length(orbital);
+        let passing = ambient + orbital * (max(0.0, waves - QUIET_SPEED) / max(waves, QUIET_SPEED));
+        let flow = length(passing);
         if all(hull.velocity.xy == vec2(0.0)) && flow > 0.0 {
-            let downstream = current / flow;
+            let downstream = passing / flow;
             let along = dot(at, downstream);
             let across = dot(at, vec2(-downstream.y, downstream.x));
             let behind = along - ext.x * 0.5;
@@ -51,7 +58,7 @@ fn hull_births(point: vec2<f32>, ambient: vec2<f32>, orbital: vec2<f32>, spacing
                 + vec4(HULL_AIR_SHARE, 0.70, 0.0, 0.12) * channels.y;
             continue;
         }
-        let speed = max(0.0, length(hull.velocity.xy - current) - 0.22);
+        let speed = max(0.0, length(hull.velocity.xy - current) - QUIET_SPEED);
         let edge = length(local / (ext + spacing * 0.25));
         let contact = exp(-16.0 * (edge - 0.85) * (edge - 0.85)) * speed * speed;
         let aft = max(0.0, -local.x - ext.x * 0.7);

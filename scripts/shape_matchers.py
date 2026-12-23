@@ -29,6 +29,7 @@ RULES = {
     "device-tests": (2, "logic-without-a-device", "list a test that needs a GPU in .config/device-tests.tsv with the command ./dev quick prints when it runs, and remove its line when the test moves or goes; a CPU test is listed nowhere"),
     "limit-exempt": (1, "the-smallest-world", "make the test fast, on the smallest world that shows its behaviour; no landing adds a test to the overrides of .config/nextest.toml that exempt it from the limit on one test, and an override that changes the limit names its tests one by one, as (binary_id(=<package>::<binary>) & test(=<test>))"),
     "test-flags": (1, "an-existing-test-binary", "write `test = false` under [lib] or [[bin]] when the target holds no unit test, `doctest = false` under [lib] when no doc comment holds an example, and take them out when it gets one"),
+    "doc-example": (1, "a-doc-example", "write ```standalone_crate over an example that names `crate::`: rustdoc compiles a library's examples as one program, and an example that cannot join it makes it compile every one of them alone"),
     "test-binary": (4, "an-existing-test-binary", "declare the test file as a module of the package's one test program, `mod <file>;` in tests/it.rs, with `#[cfg(feature = \"<feature>\")]` above it if it needs a Cargo feature; each further target links the whole package again after every edit. A target that cannot share a program says why on the line above its [[test]], as `# Apart: <what a module of `it` could not have>`"),
 }
 SOURCE_SUFFIXES = {".rs", ".py", ".mjs", ".js", ".sh", ".ps1", ".swift", ".c", ".h", ".cpp", ".mm", ".ts",
@@ -456,6 +457,9 @@ def rust_sites(root, relative, text, package, manifest, registry):
             yield "test-deadline", match.start()
     for offset in os_test_module_sites(root, relative, code, text):
         yield "whole-file-gpu-gate", offset
+    if "```" in text and not test_file(relative):
+        for offset in examples_apart(text):
+            yield "doc-example", offset
     # Coarse on purpose: any text edit in a non-test file that mentions WGSL anywhere.
     if not test_file(relative) and TEXT_EDIT.search(code) and "wgsl" in text.lower():
         for match in TEXT_EDIT.finditer(without_test_modules(code)):
@@ -802,10 +806,28 @@ DOC_LINE = re.compile(r"(?m)^\s*//[/!] ?(.*)$")
 DOC_RUNS = re.compile(r"(?:rust|should_panic|no_run|compile_fail|standalone_crate|edition\d+|E\d+|[,\s])*")
 
 
+OWN_CRATE = re.compile(r"(?<![\w$])crate::")
+QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
 def holds_doc_example(text):
     """Whether a source file's documentation has a block that `cargo test --doc` compiles."""
     fences = [line[1].strip()[3:] for line in DOC_LINE.finditer(text) if line[1].strip().startswith("```")]
     return any(DOC_RUNS.fullmatch(words) for words in fences[::2])
+
+
+def examples_apart(text):
+    """The offset of each line of a doc example that names the example's own crate, `crate::`, in a block that rustdoc
+    is not told to compile alone. Rustdoc says nothing when it gives up on compiling a library's examples together.
+    """
+    fence = None
+    for line in DOC_LINE.finditer(text):
+        words = line[1].strip()
+        if words.startswith("```"):
+            fence = words[3:] if fence is None else None
+        elif fence is not None and DOC_RUNS.fullmatch(fence) and "standalone_crate" not in fence \
+                and OWN_CRATE.search(QUOTED.sub("", words)):
+            yield line.start(1)
 
 
 def test_flags(root, paths, manifests):

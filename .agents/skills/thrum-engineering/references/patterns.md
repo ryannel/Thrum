@@ -125,6 +125,13 @@ allocations. A target that truly cannot share the program, such as a wasm32 page
 `test = false`, and a library with no doc example `doctest = false`, or every check builds and starts an empty one; rule
 `test-flags`.
 
+<a id="a-doc-example"></a>
+
+**A doc example.** Rustdoc compiles a library's examples as one program, so the SDK's two thousand take half a minute. One
+that cannot join it, and still compiles alone, makes rustdoc compile every example alone, a quarter of an hour, and
+nothing says so. An example that names its own crate root, as `rules_module!(crate::rules)` does, opens with
+` ```standalone_crate `. Rule: `doc-example`.
+
 <a id="a-long-test"></a>
 
 **A long test.** When only a full-size run shows the fault, mark it `#[ignore = "long: <why this length>"]`, name its

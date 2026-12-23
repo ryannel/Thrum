@@ -7,8 +7,8 @@
 #
 #   <package> <test binary>[::<module>] release|debug
 #
-# A module is one `mod` of the binary's root file. Each line is one process, which holds the GPU for its
-# own run, so modules that would hold it too long together have a line each.
+# A module is one `mod` of the binary's root file. The lines share one build and one run, which holds
+# the GPU while their tests run side by side, each in a process of its own.
 #
 # `release` keeps overflow checks on; `debug` is for a test that fails without debug assertions.
 # Every ignored test a line reaches is a long test.
@@ -23,7 +23,7 @@ water-scene it::foam_scene_gpu release # ten_minutes_moored_on_the_sea_and_the_l
 water-scene it::held_frames_gpu release # gale_* catches rare differing pixels within and across independent held Gale scenes
 water-scene it::wake_scene_gpu release # moored_craft_keeps_*: a moored craft whose draft drifts, or whose start-up wave persists, only after 12 to 30 s of its own wake, with every body reaction or one level admitted. float_twenty_metres_off_track_*: a float 20 m off a passing craft's track that does not heave with its wake through the public query, or keeps heaving 20 s after the craft stops; the island lake wake test still holds query answers to the GPU wake in ./dev check
 v1-game it::exit_scene release
-v1-game it::field_occlusion_gpu release # the mixed-mesh field, cut into ten cases of up to 200 ticks that each fit one GPU hold: a Frustum or Occlusion frame that differs from Direct, or Occlusion drawing more than Frustum, only on the dense mixed-mesh field along ticks 1 to 1,930, through three snap turns and the first cut
+v1-game it::field_occlusion_gpu release # the mixed-mesh field, cut into ten cases of up to 200 ticks that run side by side: a Frustum or Occlusion frame that differs from Direct, or Occlusion drawing more than Frustum, only on the dense mixed-mesh field along ticks 1 to 1,930, through three snap turns and the first cut
 v1-game it::simulation release # parallel_movers_match_the_straight_corrected_run_after_churn_and_refusal: faults at 100,000 entities across four mover chunks and widely separated reused slots can escape the two-chunk fast rollback and publication checks
 thrum-water-model it::shore_blend release
 # ambient_gpu native early time: a displacement or slope error confined to one texel of a

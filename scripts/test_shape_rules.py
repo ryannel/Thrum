@@ -709,6 +709,21 @@ slow-timeout = { period = "10s" }
         self.assertIn("`test = false` keeps from running", errors)
         self.assertIn("`doctest = false` keeps from running", errors)
 
+    def test_an_example_that_names_its_own_crate_is_compiled_alone(self):
+        def example(fence, line):
+            self.write("tools/sums/src/rules.rs", f"/// ```{fence}\n/// {line}\n/// ```\npub fn rules() {{}}\n")
+        example("", "let module = declared(\"crate::rules\");")
+        self.committed()
+        self.passes("doc-example")
+        example("standalone_crate", "add(rules_module!(crate::rules));")
+        self.passes("doc-example")
+        example("text", "add(rules_module!(crate::rules));")
+        self.passes("doc-example")
+        example("no_run", "add(rules_module!(crate::rules));")
+        errors = self.refused("doc-example")
+        self.assertIn("tools/sums/src/rules.rs:2: doc-example: ", errors)
+        self.assertIn("patterns.md#a-doc-example", errors)
+
     def test_a_refusal_does_not_hide_another_rules_errors(self):
         self.write(".config/nextest.toml", self.NEXTEST)
         self.committed()

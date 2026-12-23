@@ -112,6 +112,19 @@ path = "junit.xml"
 store-success-output = true
 store-failure-output = true
 
+[profile.long-tests]
+# The ignored long tests, run by `./dev long-tests` while it holds the GPU. Each simulates seconds to ten
+# minutes of a scene, so the guard only ends one that hangs.
+slow-timeout = { period = "10m", terminate-after = 3 }
+fail-fast = false
+retries = 0
+test-threads = 8
+
+[profile.long-tests.junit]
+path = "junit.xml"
+store-success-output = true
+store-failure-output = true
+
 [profile.gpu-tests]
 # Device tests, run by `./dev gpu-tests` while it holds the GPU.
 # Inherits test-groups and threads-required overrides from default. Uses a 60 s hang guard and
@@ -134,6 +147,10 @@ platform = 'cfg(target_os = "macos")'
 run-wrapper = "shader-cache"
 
 [[profile.main-tier.scripts]]
+platform = 'cfg(target_os = "macos")'
+run-wrapper = "shader-cache"
+
+[[profile.long-tests.scripts]]
 platform = 'cfg(target_os = "macos")'
 run-wrapper = "shader-cache"
 
