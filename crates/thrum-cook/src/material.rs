@@ -6,9 +6,12 @@
 //! map is keyed by its encoded image rather than by the whole file, so editing a model's geometry
 //! never encodes its textures again.
 //!
-//! What Thrum does not draw is reported by name and left out; it never refuses the model.
+//! What Thrum does not draw is reported by name and left out; it never refuses the model. That
+//! holds for an image nobody can read too: the cooker settles which maps exist before it writes
+//! the geometry that names them.
 
 use std::collections::{BTreeMap, HashMap};
+use std::io::{Read, Seek, SeekFrom};
 use std::path::{Component, Path, PathBuf};
 
 use thrum_asset::{AlphaMode, ContentHash, ModelMaterial, ModelMaterials, Sampling, Wrap};
@@ -54,10 +57,12 @@ impl Role {
 enum Encoded {
     /// A file beside the model, relative to the source root once resolved.
     File(PathBuf),
-    /// Inside the model file, with the hash of its bytes.
-    Embedded(ContentHash),
-    /// A byte range of an external buffer.
-    Buffer(PathBuf, usize, usize),
+    /// Written into the model's JSON, with the hash of its bytes.
+    Inline(ContentHash),
+    /// A byte range `[offset, length]` of the model file, with the hash of its bytes.
+    Embedded(ContentHash, [u64; 2]),
+    /// A byte range `[offset, length]` of an external buffer.
+    Buffer(PathBuf, [u64; 2]),
 }
 
 /// One image of the glTF document.
@@ -100,11 +105,11 @@ impl Map {
                 continue;
             };
             let hash = match &image.encoded {
-                Encoded::Embedded(hash) => *hash,
+                Encoded::Inline(hash) | Encoded::Embedded(hash, _) => *hash,
                 Encoded::File(path) => *files.get(path)?,
-                Encoded::Buffer(path, offset, length) => {
-                    hasher.update(&(*offset as u64).to_le_bytes());
-                    hasher.update(&(*length as u64).to_le_bytes());
+                Encoded::Buffer(path, [offset, length]) => {
+                    hasher.update(&offset.to_le_bytes());
+                    hasher.update(&length.to_le_bytes());
                     *files.get(path)?
                 }
             };
@@ -124,19 +129,14 @@ impl Map {
             })
     }
 
-    /// Decode and filter this map from the model at `path`.
-    pub(crate) fn prepare(&self, path: &Path) -> Result<TextureMips, CookError> {
-        let import = |source: gltf::Error| CookError::MeshImport {
-            path: Some(path.into()),
-            source,
-        };
-        let document = gltf::Gltf::open(path).map_err(import)?;
+    /// Decode and filter this map of the model at `path`, under the source root `root`. Only the
+    /// images' own bytes are read, because a large model cooks many maps at once.
+    pub(crate) fn prepare(&self, root: &Path, path: &Path) -> Result<TextureMips, CookError> {
         let decode = |image: &Option<Image>| {
             image
                 .as_ref()
                 .map(|image| {
-                    let bytes =
-                        image_bytes(&document, image.index, path.parent()).map_err(import)?;
+                    let bytes = image.read(root, path)?;
                     image::load_from_memory(&bytes)
                         .map(|image| image.to_rgba8())
                         .map_err(CookError::ImageImport)
@@ -154,6 +154,44 @@ impl Map {
             (Role::Normal, Some(image), _) => Ok(texture::normal_mips(&image)),
             (_, None, _) => Err(CookError::Source("a model map has no image".into())),
         }
+    }
+}
+
+impl Image {
+    /// The encoded bytes, for the model at `path`.
+    fn read(&self, root: &Path, path: &Path) -> Result<Vec<u8>, CookError> {
+        let (bytes, hash) = match &self.encoded {
+            Encoded::File(file) => return Ok(std::fs::read(root.join(file))?),
+            Encoded::Buffer(file, range) => return read_range(&root.join(file), *range),
+            Encoded::Embedded(hash, range) => (read_range(path, *range)?, hash),
+            Encoded::Inline(hash) => {
+                let import = |source| CookError::MeshImport {
+                    path: Some(path.into()),
+                    source,
+                };
+                let document = gltf::Gltf::open(path).map_err(import)?;
+                let bytes = image_bytes(&document, self.index, path.parent()).map_err(import)?;
+                (bytes, hash)
+            }
+        };
+        if ContentHash::of(&bytes) == *hash {
+            Ok(bytes)
+        } else {
+            Err(CookError::SourceChanged)
+        }
+    }
+}
+
+/// `length` bytes of `file` from `offset`.
+fn read_range(file: &Path, [offset, length]: [u64; 2]) -> Result<Vec<u8>, CookError> {
+    let mut source = std::fs::File::open(file)?;
+    source.seek(SeekFrom::Start(offset))?;
+    let mut bytes = Vec::new();
+    source.take(length).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 == length {
+        Ok(bytes)
+    } else {
+        Err(CookError::Source("it runs past the end of its file".into()))
     }
 }
 
@@ -240,8 +278,8 @@ pub(crate) struct Model {
     pub(crate) maps: Vec<Map>,
     /// What the file asks for that Thrum leaves out or draws another way, one sentence each.
     pub(crate) notes: Vec<String>,
-    /// Names of maps left out because an image file is missing.
-    missing: Vec<String>,
+    /// Names of maps left out because an image is missing or cannot be read.
+    left_out: Vec<String>,
     materials: Vec<ModelMaterial>,
     /// Table index and texture-coordinate set of each glTF material, `None` for the default one.
     slots: HashMap<Option<usize>, (u32, u32)>,
@@ -263,8 +301,12 @@ impl Model {
                 })?);
             }
         }
+        // A binary glTF is a 12-byte header, the JSON chunk and the binary chunk, each behind an
+        // 8-byte header of its own that starts with its length.
+        let json = bytes.get(12..16).and_then(|word| word.try_into().ok());
         let mut reader = Reader {
             document: &document,
+            blob: json.map_or(0, |json| 28 + u64::from(u32::from_le_bytes(json))),
             directory,
             base: root.join(directory),
             model: &mut model,
@@ -274,26 +316,22 @@ impl Model {
         Ok(model)
     }
 
-    /// This model without the maps whose image files are absent from `files`, each reported.
-    pub(crate) fn available(&self, files: &BTreeMap<PathBuf, ContentHash>) -> Self {
+    /// This model without the maps `lost` gives a reason for, each reported.
+    pub(crate) fn without(&self, lost: impl Fn(&Map) -> Option<String>) -> Self {
         let mut model = self.clone();
         let Self {
             maps,
             notes,
-            missing,
+            left_out,
             materials,
             ..
         } = &mut model;
         maps.retain(|map| {
-            let Some(file) = map.files().find(|file| !files.contains_key(*file)) else {
+            let Some(reason) = lost(map) else {
                 return true;
             };
-            notes.push(format!(
-                "map {} is left out: its image {} is missing",
-                map.name,
-                file.display()
-            ));
-            missing.push(map.name.clone());
+            notes.push(format!("map {} is left out: {reason}", map.name));
+            left_out.push(map.name.clone());
             for material in &mut *materials {
                 for slot in [
                     &mut material.colour_map,
@@ -311,12 +349,12 @@ impl Model {
 
     /// The action key of the geometry product, whose table names only the maps that exist.
     pub(crate) fn geometry_key(&self, key: ContentHash) -> ContentHash {
-        if self.missing.is_empty() {
+        if self.left_out.is_empty() {
             return key;
         }
         let mut hasher = blake3::Hasher::new();
         hasher.update(key.as_bytes());
-        for name in &self.missing {
+        for name in &self.left_out {
             hasher.update(name.as_bytes());
             hasher.update(b"\0");
         }
@@ -353,6 +391,8 @@ impl Model {
 
 struct Reader<'a> {
     document: &'a gltf::Gltf,
+    /// Where a binary model's own buffer starts in its file.
+    blob: u64,
     directory: &'a Path,
     base: PathBuf,
     model: &'a mut Model,
@@ -428,9 +468,15 @@ impl Reader<'_> {
                 cutoff: source.alpha_cutoff().unwrap_or(0.5).max(0.0),
             },
             gltf::material::AlphaMode::Blend => {
+                // No texel can lift the material's alpha above its factor.
+                let hidden = if base_colour[3] < 0.5 {
+                    ", and all of it is fainter than that, so it does not show"
+                } else {
+                    ""
+                };
                 self.note(format!(
                     "material {label} blends, which Thrum does not draw; it is cut out at half \
-                     alpha instead"
+                     alpha instead{hidden}"
                 ));
                 AlphaMode::Blend
             }
@@ -439,10 +485,10 @@ impl Reader<'_> {
             .extension_value("KHR_materials_emissive_strength")
             .and_then(|value| value.get("emissiveStrength"))
             .and_then(serde_json::Value::as_f64)
-            .map_or(1.0, |value| narrow(value).max(0.0));
+            .map_or(1.0, |value| narrow(value).clamp(0.0, MAX_EMISSION));
         let emissive = source
             .emissive_factor()
-            .map(|value| value.max(0.0) * strength);
+            .map(|value| (value.clamp(0.0, MAX_EMISSION) * strength).min(MAX_EMISSION));
 
         let colour = pbr.base_color_texture();
         let surface = pbr.metallic_roughness_texture();
@@ -629,16 +675,26 @@ impl Reader<'_> {
                 if let gltf::buffer::Source::Uri(uri) = view.buffer().source()
                     && !uri.starts_with("data:") =>
             {
+                let range = [view.offset() as u64, view.length() as u64];
                 beside(self.directory, uri)
-                    .map(|path| Encoded::Buffer(path, view.offset(), view.length()))
+                    .map(|path| Encoded::Buffer(path, range))
                     .ok_or_else(|| format!("{uri} is outside the source tree"))
             }
-            _ => {
+            source => {
                 let bytes = image_bytes(self.document, image.index(), Some(&self.base))
                     .map_err(|error| error.to_string())?;
                 match image::guess_format(&bytes) {
                     Ok(image::ImageFormat::Png | image::ImageFormat::Jpeg) => {
-                        Ok(Encoded::Embedded(ContentHash::of(&bytes)))
+                        let hash = ContentHash::of(&bytes);
+                        Ok(match source {
+                            gltf::image::Source::View { view, .. }
+                                if matches!(view.buffer().source(), gltf::buffer::Source::Bin) =>
+                            {
+                                let start = self.blob + view.offset() as u64;
+                                Encoded::Embedded(hash, [start, view.length() as u64])
+                            }
+                            _ => Encoded::Inline(hash),
+                        })
                     }
                     Ok(other) => Err(format!("{other:?} images are not supported")),
                     Err(_) => Err("its image is neither PNG nor JPEG".into()),
@@ -663,6 +719,10 @@ pub(crate) fn stored_uvs(
 
 /// The glTF extension that moves, turns or scales one map's texture coordinates.
 const TRANSFORM: &str = "KHR_texture_transform";
+
+/// The brightest emission a material keeps, as a multiple of white: the largest value a
+/// half-float picture holds.
+const MAX_EMISSION: f32 = 65_504.0;
 
 /// The material a texture reference belongs to, and the coordinates and sampler its maps share.
 struct Place<'a> {

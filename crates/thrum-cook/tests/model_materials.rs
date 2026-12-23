@@ -24,6 +24,15 @@ impl Kitchen {
         Self { scratch, cooker }
     }
 
+    /// Start over on the same folders, as another run of the cooker would.
+    fn reopen(self) -> Self {
+        let Self { scratch, cooker } = self;
+        // The store has one owner at a time.
+        drop(cooker);
+        let cooker = open(&scratch);
+        Self { scratch, cooker }
+    }
+
     fn cook(&mut self) -> CookReport {
         let report = self.cooker.cook_all().expect("cook cycle");
         assert_eq!(report.failed, []);
@@ -271,13 +280,23 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
         .material(&format!(
             r#"{{"name":"glass","alphaMode":"BLEND","emissiveFactor":[1,0.5,0],
                 "extensions":{{"KHR_materials_emissive_strength":{{"emissiveStrength":4}}}},
-                "pbrMetallicRoughness":{{"baseColorTexture":{{"index":{image},"extensions":{{"KHR_texture_transform":{{"scale":[2,2]}}}}}}}},
+                "pbrMetallicRoughness":{{"baseColorFactor":[1,1,1,0.3],"baseColorTexture":{{"index":{image},"extensions":{{"KHR_texture_transform":{{"scale":[2,2]}}}}}}}},
                 "occlusionTexture":{{"index":{image},"texCoord":1}}}}"#
         ))
         .expect("material");
     model.part(
         Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
         Some(material),
+    );
+    let star = model
+        .material(
+            r#"{"name":"star","emissiveFactor":[1,0,1e-9],
+                "extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":1e39}}}"#,
+        )
+        .expect("material");
+    model.part(
+        Part::panel([2.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Some(star),
     );
     model
         .write_glb(&kitchen.scratch.join("src/window.glb"))
@@ -289,7 +308,7 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
         [
             "KHR_materials_clearcoat is ignored",
             "material 'glass' blends, which Thrum does not draw; it is cut out at half alpha \
-             instead",
+             instead, and all of it is fainter than that, so it does not show",
             "material 'glass': the base colour map ignores KHR_texture_transform; it is drawn \
              untransformed",
             "material 'glass': the occlusion map is left out: it uses texture coordinates 1 where \
@@ -301,6 +320,9 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
     assert_eq!(glass.alpha, AlphaMode::Blend);
     assert_eq!(glass.emissive, [4.0, 2.0, 0.0]);
     assert_eq!(glass.maps(), [Some("#0.colour"), None, None, None]);
+    // A strength beyond every number the engine holds still shines, as bright as it can.
+    let star = table.of_submesh(1).expect("a material");
+    assert_eq!(star.emissive[..2], [65_504.0, 0.0]);
 }
 
 #[test]
@@ -367,6 +389,96 @@ fn a_second_texture_set_leaves_the_first_to_named_textures() {
     assert_eq!(own, [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]]);
     let expected: Vec<_> = moved(own);
     assert_eq!(head.material_uvs(), Some(&expected[..]));
+}
+
+#[test]
+fn an_unreadable_image_costs_only_its_own_map() {
+    let mut kitchen = Kitchen::new();
+    let source = kitchen.scratch.join("src");
+    let whole = tile(0.0);
+    whole.write_gltf(&source, "tile").expect("model");
+    whole.write_skinned(&source, "head").expect("head");
+    let image = source.join("tile 0.png");
+    let good = fs::read(&image).expect("the colour image");
+    let cut = &good[..good.len() / 2];
+    // A type the cooker does not read, beside the model and named by it.
+    let gltf = fs::read_to_string(source.join("tile.gltf")).expect("glTF");
+    fs::write(
+        source.join("tile.gltf"),
+        gltf.replace("tile%200.png", "tile.webp"),
+    )
+    .expect("another image");
+    fs::write(source.join("tile.webp"), b"RIFF\x10\0\0\0WEBPVP8 ").expect("WebP");
+    // An image cut short inside a model of its own.
+    let mut torn = ModelWriter::default();
+    let texture = torn.encoded_texture(cut.to_vec());
+    let material = torn
+        .material(&format!(
+            r#"{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":{texture}}}}}}}"#
+        ))
+        .expect("material");
+    torn.part(
+        Part::panel([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        Some(material),
+    );
+    torn.write_glb(&source.join("torn.glb")).expect("torn");
+
+    let report = kitchen.cook();
+    let notes: Vec<_> = report
+        .notes
+        .iter()
+        .map(|(asset, note)| format!("{asset}: {note}"))
+        .collect();
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(
+        notes[0]
+            .starts_with("tile: map #0.colour is left out: its image tile.webp cannot be used: ")
+            && notes[1].starts_with("torn: map #0.colour is left out: its image cannot be used: "),
+        "{notes:?}"
+    );
+    let named = |kitchen: &Kitchen, name: &str| {
+        let (_, table) = kitchen.mesh(name);
+        table.materials()[0]
+            .maps()
+            .map(|map| map.map(str::to_owned))
+    };
+    let relief = Some("#0.normal".to_owned());
+    assert_eq!(named(&kitchen, "tile"), [None, relief.clone(), None, None]);
+    assert_eq!(named(&kitchen, "torn"), [None, None, None, None]);
+    assert!(!kitchen.names().contains(&"tile#0.colour".to_owned()));
+    // Reopening the store settles on the same models without cooking their geometry again.
+    let mut kitchen = kitchen.reopen();
+    let again = kitchen.cook();
+    assert_eq!((again.cooked, again.published), (0, None));
+
+    // Once an image has drawn, a torn save of it keeps the last good one, as any texture does.
+    fs::write(source.join("tile.webp"), &good).expect("a PNG under any name");
+    kitchen.cook();
+    let whole = [Some("#0.colour".to_owned()), relief, None, None];
+    assert_eq!(named(&kitchen, "tile"), whole);
+    let texels = |kitchen: &Kitchen| {
+        let map = kitchen.map("tile#0.colour");
+        map.level_data(&map.levels()[0]).to_vec()
+    };
+    let drawn = texels(&kitchen);
+    fs::write(source.join("tile.webp"), cut).expect("torn save");
+    fs::write(source.join("head 0.png"), cut).expect("torn save");
+    let report = kitchen.cooker.cook_all().expect("cycle");
+    let failed: Vec<_> = report
+        .failed
+        .iter()
+        .map(|(name, _)| name.as_str())
+        .collect();
+    assert_eq!(failed, ["head 0", "head/skin#0.colour", "tile#0.colour"]);
+    assert_eq!(named(&kitchen, "tile"), whole);
+    assert_eq!(texels(&kitchen), drawn);
+    let head = kitchen.skin("head/skin");
+    assert_eq!(
+        head.materials().expect("materials").materials()[0]
+            .colour_map
+            .as_deref(),
+        Some("#0.colour")
+    );
 }
 
 #[test]
