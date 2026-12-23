@@ -28,7 +28,7 @@ world, tick for tick, in a headless test, in play, after a rewind and in a peer 
 
 **Consumers.** The game SDK, which gives a game the names ([the trial](#through-the-sdk-wp2-wp6-and-wp9)
 settles them). `ANIMATION`, whose ragdoll drives bodies from a pose and reads them back
-([H13](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)). `DEFORMABLES`, whose ropes
+([H13](../ANIMATION/DESIGN.md#the-ragdoll-rig)). `DEFORMABLES`, whose ropes
 and cloth pull on bodies. `SIM-3D`, whose kinematic character meets bodies (its WP8). `PLAYTEST`, `SESSION`,
 `CONTENT-LOOP`, `WATERS` and `BENCHMARKS` for the shared proofs H26 to H30.
 
@@ -312,7 +312,7 @@ A [joint](../GLOSSARY.md#joint) is world state in `Joints` (`StateEncode`/`State
 profile types and no `usize`), keyed by a stable `JointId(u64)` and solved in ascending `JointId` order
 inside each sub-step alongside contact rows, warm-started from cached impulses stored in `Joints` so a
 restore taken under load or while sleeping matches the uninterrupted run before the next step and through
-wake. `ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#11-the-ragdoll-rig-and-the-fall-wp12-and-wp16)
+wake. `ANIMATION`'s [ragdoll rig](../ANIMATION/DESIGN.md#the-ragdoll-rig)
 fixes the five kind names: `fixed`, `ball`, `hinge`, `slider`, `swing_twist`.
 
 - **Local frames, primary axis and units.** Each joint connects `(body_a, local_anchor_a, local_frame_a)`

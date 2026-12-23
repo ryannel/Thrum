@@ -1,4 +1,4 @@
-//! Mechanism 7's overlay geometry: plain lists in the profile's numbers that
+//! The overlay geometry: plain lists in the profile's numbers that
 //! a renderer draws and a headless test reads. Reading it changes nothing.
 
 use thrum_core::{StableId, profile::Number};

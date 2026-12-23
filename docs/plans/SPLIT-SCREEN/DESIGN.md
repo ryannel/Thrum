@@ -128,7 +128,7 @@ the speed, display rate, extents and actual recipe with each result.
 
 WP6 is the **split-screen display-refresh sitting**. For the rate and 1× smoothness judgement the builder
 requests the sitting from the lead, who holds competing builders until WP6 is Ready for Review. Use the
-[forest sitting's presentation method](../SHOWCASE/DESIGN.md#the-forest-valley-after-the-v1-exit-wp15-to-wp17)
+forest sitting's presentation method
 on fresh capture-off runs of the racer. Match each active display refresh to a distinct submitted game frame
 using the qualified OS-reported presented time of the game's drawable on Mac and the attributable compositor
 presentation feedback for the game's canvas in hardware Chrome. Name the clock and its limits, report missed

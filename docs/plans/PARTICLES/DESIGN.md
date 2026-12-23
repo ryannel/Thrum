@@ -91,7 +91,7 @@ Read for this design, 12 December 2026:
 - **Thrum's own precedent.** `RIVERS` weighed stepped particles for a fall's foot and selected spray that is "a
   function of the fall record, the time and the plunge line", because stepped state needed "an owner the engine
   does not have, and a pause and a capture's time would need rules of their own"
-  ([its design](../RIVERS/DESIGN.md#research-and-selection)). `WATERS` keeps state only where it must, and pays
+  ([its design](../RIVERS/DESIGN.md#who-owns-each-kind-of-state)). `WATERS` keeps state only where it must, and pays
   for it with two banks and a blend ([its time model](../WATERS/DESIGN.md#time-content-functions-and-state)).
 - **What shipped spray is.** `WATERS`' judgement of the research on Grand Theft Auto VI
   stands: nothing is published about how that game throws water. What is seen is short-lived, lit, wind-carried
@@ -250,7 +250,7 @@ group limit at preparation. Keep the receiver's cloud and Ground reads where pre
   passes and exclude dead slots so a skipped dispatch cannot expose an earlier frame. References
   to the particle pass below cover this pair, including when it is skipped.
 - **Beside ray effects.** The particle contribution supports
-  [candidate preparation](../RAY-TRACING/DESIGN.md#scene-preparation-and-maps-fallback-wp3) from WP1, for a
+  [candidate preparation](../RAY-TRACING/DESIGN.md#scene-preparation-and-fallback) from WP1, for a
   traced and for a Maps surface, so a scene with particles in it can still be given a ray effect, water's
   reflection by ray first. It prepares from a shared borrow, writes only what the candidate owns, and its
   commit cannot fail. The births it holds are not part of a candidate: an attempt, kept or dropped, moves

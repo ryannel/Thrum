@@ -60,7 +60,7 @@ they stay so.
 
 **Mechanism.** The sky kit (`thrum_app::sky`) gains a web runner on the engine's web shell (`thrum_app::web`),
 which already carries the V1 page: canvas surface and device, loss gating and reconstruction, clock policy and
-the frame step ([web shell plan](../PLATFORM-RUNTIME-WEB/DESIGN.md#boundary)). That plan parked "a second game in
+the frame step ([web shell plan](../PLATFORM-RUNTIME-WEB/DESIGN.md#shape)). That plan parked "a second game in
 Chrome" with the starter as its candidate; this is that commission.
 
 - **The kit is the embedding application.** The web shell's boundary leaves the `wasm-bindgen` facade, the page,
@@ -321,7 +321,7 @@ It reads frame samples from `thrum-render`. In WP2 only, under
 reason to the frame runtime, and one call in `examples/v1-game` that declares the profiler group. In WP7 only, under
 [the SkyGame contact-light seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact),
 its builder wires completed-frame `Game::observe_frame` delivery in `thrum_app::web::WebShell` without forcing GPU
-timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam)),
+timing demand on while the profiler is off ([`PLATFORM-RUNTIME-WEB`](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frames-reach-the-game)),
 applies indirect-only material occlusion and occlusion-only `orm.gb` gating in `thrum-render`, and adds cooked
 material occlusion placements and `CookedSurface.occlusion` in `thrum-asset-gpu`. WP9 and WP10 add [pass ownership](#system-costs-wp9)
 to the timing feed while keeping structural graph plans free of timing attribution state. WP11 adds
@@ -432,7 +432,7 @@ grounding contacts cleanly on Metal and WebGPU:
 ### Mechanism
 
 Under [the module-list seam ruling](../ARCHITECTURE.md#free-exploration-culling-skygame-contact-light-canopy-shadow-continuity-and-medium-rock-contact)
-and [browser completed-frame game observation](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frame-game-observation-creator-wp7-seam),
+and [browser completed-frame game observation](../PLATFORM-RUNTIME-WEB/DESIGN.md#completed-frames-reach-the-game),
 serialized after [`COOKED-DRAW` WP8](../COOKED-DRAW/DESIGN.md#off-camera-static-meshes-and-single-level-surfaces-wp8):
 
 - **`SkyGame` ambient occlusion request, Metal ray-query admission and observation (`crates/thrum-app`).**

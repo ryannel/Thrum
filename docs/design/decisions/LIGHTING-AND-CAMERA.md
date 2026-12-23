@@ -99,7 +99,7 @@ Five rules make it one design and not five additions.
   exclusion. Dynamic lighting stays the default and everything this record selects is unchanged. Baked and
   hybrid lighting are optional products made apart from the game
   ([`LIGHT-BAKING`](../../plans/LIGHT-BAKING/DESIGN.md)) and sampled under one rule
-  ([`LIGHTING`](../../plans/LIGHTING/DESIGN.md#baked-and-hybrid-lighting-wp10-to-wp13)). The reason above is
+  ([`LIGHTING`](../../plans/LIGHTING/DESIGN.md#baked-light)). The reason above is
   why the rule is strict: no edit, run, cook or capture waits for a bake, and a stale bake is never shown.
 - **Light propagation volumes and voxel cone tracing.** Older answers to the same question, with leaks the probe
   volume's visibility test does not have.

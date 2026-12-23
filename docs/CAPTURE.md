@@ -232,6 +232,6 @@ python3 scripts/package_v1_simulator.py --session tmp/t2-capture-m2/my-route/01-
 ```
 
 Holds the exclusive `simulator` lock (keep within the 30-minute hold limit; pass `--no-build` to reuse a built app and
-cooker). Runs a clean app install via the [shared simulator lifecycle](plans/SESSION/DESIGN.md#simulator-lifecycle-in-the-proof-harnesses-wp5)
+cooker). Runs a clean app install via the [shared simulator lifecycle](../scripts/simulator_lifecycle.py)
 and records submitted foreground engine pixels (UIKit/OS composition excluded; preflights 20 GiB free, capped at 8 GiB /
 1,024 records). Simulator runs verify function, lifecycle, touch, and rotation — never physical iPhone performance.
