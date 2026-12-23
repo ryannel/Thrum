@@ -68,14 +68,13 @@ fn vertex_at(vertex_index: u32, slot: u32) -> VertexOutput {
     let n = vec3(vertex.a.w, vertex.b.xy);
     let instance = instances[slot];
     var output: VertexOutput;
-    var model = instance.current;
-    model[3] = vec4(mix(instance.previous[3].xyz, instance.current[3].xyz, serials.presentation_alpha), instance.current[3].w);
+    let model = presented_model(slot);
     let world = model * vec4(local,1.0);
     output.position = view.view_proj * world;
     output.current_clip = view.unjittered_view_proj * world;
     if instance.ids.w == 0u { output.position = vec4(2.0, 2.0, 2.0, 1.0); }
     output.world_position = world.xyz;
-    output.normal = mat3x3(instance.normal[0].xyz,instance.normal[1].xyz,instance.normal[2].xyz) * n;
+    output.normal = presented_normal(slot, model) * n;
     output.uv = vertex.b.zw;
     output.material = instance.ids.y;
     let prior = history[slot];

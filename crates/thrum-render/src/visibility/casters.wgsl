@@ -1,8 +1,8 @@
 
 // Sun caster culling (G3c M3c, experimental): one member-indexed compaction
 // per Sun pass, against that pass's own light matrix, never the camera's.
-// A member is listed unless its conservative world box (the same interpolated
-// translation as the caster vertex stage) lies wholly outside the volume
+// A member is listed unless its conservative world box (the same presented
+// transform as the caster vertex stage) lies wholly outside the volume
 // that pass rasterizes: the xy clip planes, and in depth what `shadow.wgsl`
 // keeps. The caster stage clamps z below 0 to 0, which the Greater test
 // against the 0 clear never passes, so the z = 0 plane always rejects. An

@@ -4,7 +4,7 @@ use super::{
 };
 use crate::abi::InstanceRecord;
 use crate::synthetic::mesh_arena::MeshId;
-use crate::synthetic::upload::{InstanceUpload, PackedInstances};
+use crate::synthetic::upload::{InstanceUpload, PackedInstances, Tables};
 
 fn key(mesh: MeshId, class: PipelineClass) -> BucketKey {
     BucketKey { mesh, class }
@@ -48,14 +48,13 @@ fn the_determinant_picks_the_pipeline_class() {
 
 #[test]
 fn segments_are_aligned_ordered_and_padded() {
-    let keys = [
-        key(MeshId::CUBE, PipelineClass::Mirrored),
-        key(MeshId::CUBE, PipelineClass::Ordinary),
-        key(MeshId::CUBE_REVERSED, PipelineClass::Ordinary),
-        key(MeshId::CUBE, PipelineClass::Ordinary),
-    ];
     let slots = 600_u32;
-    let mut buckets = Buckets::new(keys, slots as usize, LIMITS).expect("admitted");
+    let mut buckets = Buckets::new(2, 2, slots as usize, LIMITS).expect("admitted");
+    // Nothing active: no draws, and one padded step for the dispatch.
+    let identity: Vec<u32> = (0..slots).collect();
+    buckets.layout(&identity).expect("layout");
+    assert_eq!(buckets.segments(), []);
+    assert_eq!(buckets.members(), [PADDING; SEGMENT_ALIGN as usize]);
     // 300 ordinary cubes, 1 mirrored cube, no reversed cubes; the rest inactive.
     for slot in 0..300 {
         buckets
@@ -65,10 +64,8 @@ fn segments_are_aligned_ordered_and_padded() {
     buckets
         .set(7, Some(key(MeshId::CUBE, PipelineClass::Mirrored)))
         .expect("known");
-    let identity: Vec<u32> = (0..slots).collect();
     buckets.layout(&identity).expect("layout");
     let segments = buckets.segments();
-    assert_eq!(segments.len(), 3, "duplicate keys collapse");
     assert_eq!(
         segments
             .iter()
@@ -77,16 +74,11 @@ fn segments_are_aligned_ordered_and_padded() {
         [
             (key(MeshId::CUBE, PipelineClass::Ordinary), 0, 300, 512),
             (key(MeshId::CUBE, PipelineClass::Mirrored), 512, 1, 256),
-            (
-                key(MeshId::CUBE_REVERSED, PipelineClass::Ordinary),
-                768,
-                0,
-                256
-            ),
-        ]
+        ],
+        "a bucket nobody is in takes no place"
     );
     let members = buckets.members();
-    assert_eq!(members.len(), 1024);
+    assert_eq!(members.len(), 768);
     for segment in segments {
         assert_eq!(segment.start % SEGMENT_ALIGN, 0);
         let (start, len) = (segment.start as usize, segment.len as usize);
@@ -97,17 +89,26 @@ fn segments_are_aligned_ordered_and_padded() {
         assert!(members[start..start + len].windows(2).all(|w| w[0] < w[1]));
     }
     assert_eq!(members[512], 7);
+    // A row takes another mesh: only then does that mesh get a bucket.
+    buckets
+        .set(7, Some(key(MeshId::CUBE_REVERSED, PipelineClass::Ordinary)))
+        .expect("known");
+    assert_eq!(buckets.layout(&identity), Ok(true));
+    assert_eq!(
+        buckets.segments()[1].key,
+        key(MeshId::CUBE_REVERSED, PipelineClass::Ordinary)
+    );
+    assert_eq!(buckets.members()[512], 7);
 }
 
 #[test]
 fn unknown_keys_are_refused_and_leave_the_slot() {
-    let mut buckets =
-        Buckets::new([key(MeshId::CUBE, PipelineClass::Ordinary)], 4, LIMITS).expect("admitted");
+    let mut buckets = Buckets::new(1, 1, 4, LIMITS).expect("admitted");
     buckets
         .set(1, Some(key(MeshId::CUBE, PipelineClass::Ordinary)))
         .expect("known");
     assert_eq!(
-        buckets.set(1, Some(key(MeshId::CUBE, PipelineClass::Mirrored))),
+        buckets.set(1, Some(key(MeshId::CUBE_REVERSED, PipelineClass::Ordinary))),
         Err(BucketError::UnknownBucket)
     );
     assert_eq!(buckets.set(9, None), Err(BucketError::Capacity));
@@ -140,20 +141,15 @@ fn members_follow_upload_activity_churn() {
     for slot in (0..count).step_by(4) {
         instances[slot as usize].deactivate();
     }
-    let keys = [MeshId::CUBE, MeshId::CUBE_REVERSED]
-        .into_iter()
-        .flat_map(|mesh| {
-            [PipelineClass::Ordinary, PipelineClass::Mirrored].map(|class| key(mesh, class))
-        });
-    let mut buckets = Buckets::new(keys, count as usize, LIMITS).expect("admitted");
-    let packed = PackedInstances::new(&instances, 1).expect("pack");
+    let mut buckets = Buckets::new(2, 2, count as usize, LIMITS).expect("admitted");
+    let packed = PackedInstances::new(&instances, Tables::ONE).expect("pack");
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("bucket test instances"),
         size: u64::from(count) * crate::abi::INSTANCE_BYTES as u64,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
-    let mut upload = InstanceUpload::new(buffer, packed, &instances, 1, count);
+    let mut upload = InstanceUpload::new(buffer, packed, &instances, Tables::ONE, count);
     for frame in 0..5_u32 {
         if frame > 0 {
             let changed: Vec<u32> = (0..count).filter(|s| (s + frame) % 3 == 0).collect();
@@ -162,7 +158,7 @@ fn members_follow_upload_activity_churn() {
                 instance.set_generation(u32::from(!instance.is_active()));
             }
             upload
-                .replace(&queue, &instances, &changed, |_, _| false)
+                .replace(&queue, &instances, &changed, None, |_, _| false)
                 .expect("replace");
         }
         for (slot, instance) in (0..count).zip(&instances) {
@@ -204,52 +200,45 @@ fn members_follow_upload_activity_churn() {
 
 #[test]
 fn admission_bounds_buckets_ranges_and_device_limits() {
-    let ordinary = key(MeshId::CUBE, PipelineClass::Ordinary);
+    let refusal = |rows, slots, limits| Buckets::new(rows + 2, rows, slots, limits).err();
+    assert_eq!(refusal(0, 4, LIMITS), Some(BucketError::BucketCount));
+    // A thousand meshes fit in every class at once; four slots never need more
+    // than four buckets, however many meshes they choose among.
+    assert_eq!(refusal(MAX_BUCKETS / 3, 10_000, LIMITS), None);
     assert_eq!(
-        Buckets::new([], 4, LIMITS).err(),
+        refusal(MAX_BUCKETS / 3 + 1, 10_000, LIMITS),
         Some(BucketError::BucketCount)
     );
-    let many = (0..=MAX_BUCKETS).map(|row| {
-        key(
-            MeshId::for_test(u32::try_from(row).expect("small")),
-            PipelineClass::Ordinary,
-        )
-    });
-    assert_eq!(
-        Buckets::new(many, 4, LIMITS).err(),
-        Some(BucketError::BucketCount)
-    );
-    // 1,000 slots in one bucket need at most 1,256 members (5,024 bytes) and
-    // 4 workgroups of scratch (144 bytes).
+    assert_eq!(refusal(MAX_BUCKETS, 4, LIMITS), None);
+    // 1,000 slots of one mesh need at most 1,768 members (7,072 bytes) and
+    // 6 workgroups of scratch (216 bytes).
     let tight = |bytes, groups| BucketLimits {
         max_storage_binding: bytes,
         max_workgroups: groups,
     };
-    assert!(Buckets::new([ordinary], 1_000, tight(5_024, 4)).is_ok());
-    // WebGPU's defaults admit the field's 100,513 slots in 64 buckets.
+    assert_eq!(refusal(1, 1_000, tight(7_072, 6)), None);
+    // WebGPU's defaults admit the field's 100,513 slots over 50 meshes.
     let web = BucketLimits::of(&wgpu::Limits::default());
-    assert!(
-        Buckets::new(
-            (0..64).map(|row| key(MeshId::for_test(row), PipelineClass::Ordinary)),
-            100_513,
-            web
-        )
-        .is_ok()
-    );
+    assert_eq!(refusal(50, 100_513, web), None);
     assert_eq!(
-        Buckets::new([ordinary], 1_000, tight(5_020, 4)).err(),
+        refusal(1, 1_000, tight(7_068, 6)),
         Some(BucketError::StorageLimit)
     );
     assert_eq!(
-        Buckets::new([ordinary], 1_000, tight(5_024, 3)).err(),
+        refusal(1, 1_000, tight(7_072, 5)),
         Some(BucketError::DispatchLimit)
+    );
+    // The shader's table fits the smallest uniform binding WebGPU allows.
+    assert!(
+        size_of::<crate::records::Buckets>() as u64
+            <= wgpu::Limits::default().max_uniform_buffer_binding_size
     );
 }
 
 #[test]
 fn a_bad_mapping_leaves_the_live_layout_and_an_unchanged_one_is_reused() {
     let ordinary = key(MeshId::CUBE, PipelineClass::Ordinary);
-    let mut buckets = Buckets::new([ordinary], 4, LIMITS).expect("admitted");
+    let mut buckets = Buckets::new(1, 1, 4, LIMITS).expect("admitted");
     for slot in 0..4 {
         buckets.set(slot, Some(ordinary)).expect("known");
     }

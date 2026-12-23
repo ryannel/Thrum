@@ -66,7 +66,9 @@ pub(crate) const AERIAL_WORKGROUP_EDGE: u32 = 8;
 pub(crate) const LUT_WORKGROUP_EDGE: u32 = 8;
 
 pub(crate) const VISIBILITY_WORKGROUP: u32 = 256;
-pub(crate) const MAX_BUCKETS: usize = 64;
+/// Buckets with members at once: a thousand meshes in every pipeline class, and
+/// the most whose table stays inside `WebGPU`'s 64 KiB uniform binding.
+pub(crate) const MAX_BUCKETS: usize = 3072;
 pub(crate) const MEMBER_PADDING: u32 = u32::MAX;
 pub(crate) const PHASE_FRUSTUM: u32 = 0;
 pub(crate) const PHASE_PREPASS: u32 = 1;

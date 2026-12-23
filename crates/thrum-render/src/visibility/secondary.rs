@@ -104,7 +104,7 @@ impl SecondaryVisibility {
             .members
             .as_ref()
             .map_or((world.groups(), 1), |members| {
-                (members.groups.max(1), members.shape.buckets)
+                (members.counts.groups.max(1), members.counts.buckets)
             });
         let Some(mut pass) = compiled.begin_compute(encoder, generation, timings)? else {
             return Ok(false);

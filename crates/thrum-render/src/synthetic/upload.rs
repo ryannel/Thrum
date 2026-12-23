@@ -8,9 +8,20 @@ use super::{InstanceUploadReport, RenderError};
 
 const MAX_PARTIAL_WRITES: usize = 64;
 
-struct UploadRun {
-    source: Range<usize>,
-    destination: u32,
+/// How many materials and authored meshes a row can name.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Tables {
+    pub(super) materials: u32,
+    pub(super) meshes: u32,
+}
+
+#[cfg(test)]
+impl Tables {
+    /// One material and no mesh to choose.
+    pub(super) const ONE: Self = Self {
+        materials: 1,
+        meshes: 0,
+    };
 }
 
 pub(super) struct PackedInstances {
@@ -21,10 +32,7 @@ pub(super) struct PackedInstances {
 }
 
 impl PackedInstances {
-    pub(super) fn new(
-        instances: &[InstanceRecord],
-        material_count: u32,
-    ) -> Result<Self, RenderError> {
+    pub(super) fn new(instances: &[InstanceRecord], tables: Tables) -> Result<Self, RenderError> {
         let count =
             u32::try_from(instances.len()).map_err(|_| RenderError::InstanceTableCapacity)?;
         let mut physical_to_slot = Vec::with_capacity(instances.len());
@@ -50,7 +58,7 @@ impl PackedInstances {
                 u32::try_from(physical).map_err(|_| RenderError::InstanceTableCapacity)?;
             rows.push(validate_synthetic_instance(
                 &instances[slot as usize],
-                material_count,
+                tables,
                 slot,
             )?);
         }
@@ -75,8 +83,10 @@ pub(super) struct InstanceUpload {
     staged_two_sided: Vec<bool>,
     valid_slots: Vec<u32>,
     dirty_physical: Vec<u32>,
-    runs: Vec<UploadRun>,
-    material_count: u32,
+    /// Reused scratch: gaps between dirty rows, then the ranges to write.
+    gaps: Vec<u32>,
+    runs: Vec<Range<u32>>,
+    tables: Tables,
     instance_count: u32,
     physical_to_slot: Vec<u32>,
     slot_to_physical: Vec<u32>,
@@ -93,7 +103,7 @@ impl InstanceUpload {
         buffer: wgpu::Buffer,
         initial: PackedInstances,
         instances: &[InstanceRecord],
-        material_count: u32,
+        tables: Tables,
         instance_count: u32,
     ) -> Self {
         let count = instance_count as usize;
@@ -114,8 +124,9 @@ impl InstanceUpload {
             packed: initial.rows,
             valid_slots: Vec::with_capacity(count),
             dirty_physical: Vec::with_capacity(count * 3),
+            gaps: Vec::with_capacity(count * 3),
             runs: Vec::with_capacity(MAX_PARTIAL_WRITES),
-            material_count,
+            tables,
             instance_count,
             physical_to_slot: initial.physical_to_slot,
             slot_to_physical: initial.slot_to_physical,
@@ -181,6 +192,7 @@ impl InstanceUpload {
         queue: &wgpu::Queue,
         instances: &[InstanceRecord],
         changed_slots: &[u32],
+        boxes: Option<&[super::CasterBox]>,
         shadow_depth_clamped: impl Fn(usize, &InstanceRecord) -> bool,
     ) -> Result<InstanceUploadReport, RenderError> {
         if instances.len() != self.instance_count as usize {
@@ -199,14 +211,13 @@ impl InstanceUpload {
             }
             previous_slot = Some(slot);
             let index = slot as usize;
-            let Ok(mut record) =
-                validate_synthetic_instance(&instances[index], self.material_count, slot)
+            let Ok(mut record) = validate_synthetic_instance(&instances[index], self.tables, slot)
             else {
                 dropped_invalid += 1;
                 continue;
             };
             let physical = self.slot_to_physical[index] as usize;
-            set_cast_width(&mut record, self.packed[physical].normal[1][3]);
+            set_cast_width(&mut record, super::caster_box(boxes, index).cast_width);
             if bytemuck::bytes_of(&self.packed[physical]) != bytemuck::bytes_of(&record) {
                 let clamped = shadow_depth_clamped(index, &instances[index]);
                 self.staged.push(record);
@@ -263,20 +274,16 @@ impl InstanceUpload {
             self.dirty_physical.sort_unstable();
             self.dirty_physical.dedup();
         }
-        let too_many_runs = build_runs(&self.dirty_physical, &mut self.runs);
-        let full = too_many_runs || self.dirty_physical.len() > instances.len() / 2;
-        if full {
-            queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.packed));
-        } else {
-            for run in &self.runs {
-                let start = run.destination as usize;
-                let end = start + (run.source.end - run.source.start);
-                queue.write_buffer(
-                    &self.buffer,
-                    u64::from(run.destination) * abi::INSTANCE_BYTES as u64,
-                    bytemuck::cast_slice(&self.packed[start..end]),
-                );
-            }
+        build_runs(&self.dirty_physical, &mut self.gaps, &mut self.runs);
+        let mut bytes = 0;
+        for run in &self.runs {
+            let rows = bytemuck::cast_slice(&self.packed[run.start as usize..run.end as usize]);
+            queue.write_buffer(
+                &self.buffer,
+                u64::from(run.start) * abi::INSTANCE_BYTES as u64,
+                rows,
+            );
+            bytes += rows.len();
         }
         for (&slot, &clamped) in self.valid_slots.iter().zip(&self.staged_shadow) {
             let index = slot as usize;
@@ -294,12 +301,8 @@ impl InstanceUpload {
             changed_rows,
             dropped_invalid,
             clamped_shadow_casters: self.active_shadow_clamps,
-            writes: if full { 1 } else { self.runs.len() },
-            bytes: if full {
-                self.packed.len() * abi::INSTANCE_BYTES
-            } else {
-                self.dirty_physical.len() * abi::INSTANCE_BYTES
-            },
+            writes: self.runs.len(),
+            bytes,
         })
     }
 }
@@ -345,24 +348,36 @@ fn swap_physical(
     dirty_physical.extend([first, second]);
 }
 
-fn build_runs(actual: &[u32], runs: &mut Vec<UploadRun>) -> bool {
+/// Cover the dirty rows with at most [`MAX_PARTIAL_WRITES`] writes. A write
+/// costs more than the few unchanged rows between two changed ones, so past
+/// that many the narrowest gaps are written through and the widest are kept.
+fn build_runs(dirty: &[u32], gaps: &mut Vec<u32>, runs: &mut Vec<Range<u32>>) {
     runs.clear();
-    let mut first = 0;
-    let mut too_many = false;
-    for index in 1..=actual.len() {
-        if index == actual.len() || actual[index] != actual[index - 1] + 1 {
-            if runs.len() < MAX_PARTIAL_WRITES {
-                runs.push(UploadRun {
-                    source: first..index,
-                    destination: actual[first],
-                });
-            } else {
-                too_many = true;
-            }
-            first = index;
+    let Some((&first, &last)) = dirty.first().zip(dirty.last()) else {
+        return;
+    };
+    gaps.clear();
+    gaps.extend(
+        dirty
+            .windows(2)
+            .map(|pair| pair[1] - pair[0])
+            .filter(|&gap| gap > 1),
+    );
+    let kept = MAX_PARTIAL_WRITES - 1;
+    let narrowest = if gaps.len() > kept {
+        // The widest gap that has to close, so equal ones close with it.
+        *gaps.select_nth_unstable_by(kept, |a, b| b.cmp(a)).1
+    } else {
+        1
+    };
+    let mut start = first;
+    for pair in dirty.windows(2) {
+        if pair[1] - pair[0] > narrowest {
+            runs.push(start..pair[0] + 1);
+            start = pair[1];
         }
     }
-    too_many
+    runs.push(start..last + 1);
 }
 
 // Two padded normal components carry the renderer-owned world and mesh widths.
@@ -379,14 +394,14 @@ fn set_cast_width(row: &mut InstanceRecord, local: f32) {
 
 fn validate_synthetic_instance(
     instance: &InstanceRecord,
-    material_count: u32,
+    tables: Tables,
     logical_slot: u32,
 ) -> Result<InstanceRecord, RenderError> {
     if instance.logical_slot() != logical_slot {
         return Err(RenderError::InvalidInstanceIdentity);
     }
-    if instance.skin_offset() != 0 {
-        return Err(RenderError::UnsupportedSyntheticMaterial);
+    if instance.mesh().is_some_and(|mesh| mesh >= tables.meshes) {
+        return Err(RenderError::InvalidMeshSlot);
     }
     // The bounded cube evaluator needs finite nondegenerate normal axes.
     // General affine/singular-transform policy belongs to cooked geometry.
@@ -408,7 +423,7 @@ fn validate_synthetic_instance(
     {
         return Err(RenderError::InvalidInstanceTransform);
     }
-    instance.validate(material_count)?;
+    instance.validate(tables.materials)?;
     Ok(*instance)
 }
 

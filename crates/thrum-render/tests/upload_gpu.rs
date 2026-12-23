@@ -97,7 +97,7 @@ fn changed_slot_updates_pixels_and_invalid_row_keeps_prior_draw() {
                 report.writes,
                 report.bytes
             ),
-            (3, 1, 1, 4 * 192)
+            (3, 1, 1, 3 * 192)
         );
         let moved = pixels(&device, &queue, &prepared, &target);
         assert_ne!(after, moved);

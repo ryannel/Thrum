@@ -37,8 +37,20 @@ fn frame(
     scene: &SyntheticScene,
     lighting: FrameLighting,
 ) -> Vec<[f32; 2]> {
+    frame_at(device, queue, prepared, target, scene, lighting, 1.0)
+}
+
+fn frame_at(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    prepared: &mut PreparedSynthetic,
+    target: &mut OffscreenTarget,
+    scene: &SyntheticScene,
+    lighting: FrameLighting,
+    alpha: f32,
+) -> Vec<[f32; 2]> {
     prepared
-        .update_frame(queue, target, scene, lighting, 1.0)
+        .update_frame(queue, target, scene, lighting, alpha)
         .expect("checked Metal motion witness");
     prepared
         .upload_instances(queue, &scene.instances, &[0])
@@ -160,7 +172,102 @@ fn metal_static_jitter_is_zero_at_every_texel_and_motion_control_is_nonzero() {
         scene.view = scene.view.with_history_reset(true);
         let cut = frame(&device, &queue, &mut prepared, &mut target, &scene, light);
         assert!(cut.contains(&[65504.0; 2]));
+        a_blending_row_draws_as_its_presented_pose(&device, &queue).await;
     });
+}
+
+/// A tall box that turns and grows over a floor in the Sun, drawn between two
+/// ticks, against the same box set outright to the pose the CPU presents there.
+/// Colour, its shadow, culling and motion all have to agree.
+async fn a_blending_row_draws_as_its_presented_pose(device: &wgpu::Device, queue: &wgpu::Queue) {
+    let light = FrameLighting::Diagnostic(SyntheticLight {
+        direction_to_light: [0.6, 0.7, 0.4],
+        irradiance: [4.0; 3],
+    });
+    let pose = |yaw: f32, scale: [f32; 3]| {
+        (Mat3::from_rotation_y(yaw)
+            * Mat3::from_rotation_z(0.3)
+            * Mat3::from_diagonal(Vec3::from_array(scale)))
+        .to_cols_array_2d()
+    };
+    let (from, to) = (pose(0.1, [0.25, 0.9, 0.5]), pose(1.6, [0.35, 1.1, 0.2]));
+    let mut scene = SyntheticScene::grid(2).expect("box and floor");
+    scene.sun_shadows = true;
+    scene.camera_culling = CullMode::Occlusion;
+    scene.view = SyntheticView::perspective(
+        [2.0, 3.0, 5.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        0.8,
+        1.0,
+        0.1,
+        50.0,
+    )
+    .expect("box view");
+    let place = |row: &mut InstanceRecord, at: [f32; 3]| {
+        row.current[3][..3].copy_from_slice(&at);
+        row.previous[3] = row.current[3];
+    };
+    place(&mut scene.instances[0], [0.0, 0.4, 0.0]);
+    place(&mut scene.instances[1], [0.0, -1.2, 0.0]);
+    scene.instances[1].set_basis(Mat3::from_diagonal(Vec3::new(5.0, 0.1, 5.0)).to_cols_array_2d());
+    let mut drawings = Vec::new();
+    for blends in [true, false] {
+        let mut prepared = PreparedSynthetic::prepare(device, queue, 41, &scene)
+            .await
+            .expect("box scene");
+        let mut target = OffscreenTarget::new(device, &prepared, 128, 128).expect("box target");
+        let mut drawn = Vec::new();
+        for alpha in [0.3, 0.65] {
+            scene.instances[0].blend_basis(from, to);
+            if !blends {
+                let model = scene.instances[0].presented(alpha);
+                scene.instances[0].set_basis(std::array::from_fn(|axis| {
+                    [0, 1, 2].map(|row| model[axis][row])
+                }));
+            }
+            let motion = frame_at(
+                device,
+                queue,
+                &mut prepared,
+                &mut target,
+                &scene,
+                light,
+                alpha,
+            );
+            drawn.push((submitted_colour(device, queue, &target), motion));
+        }
+        drawings.push(drawn);
+    }
+    let differing = |a: &[u8], b: &[u8]| {
+        a.chunks(4)
+            .zip(b.chunks(4))
+            .filter(|(a, b)| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 2))
+            .count()
+    };
+    let [blended, set] = [&drawings[0], &drawings[1]];
+    for (step, (blended, set)) in blended.iter().zip(set).enumerate() {
+        let pixels = differing(&blended.0, &set.0);
+        assert!(pixels <= 8, "step {step}: {pixels} pixels differ");
+    }
+    assert!(
+        differing(&blended[0].0, &blended[1].0) > 400,
+        "the box turns between ticks"
+    );
+    let moving = |motion: &[[f32; 2]]| {
+        motion
+            .iter()
+            .filter(|v| v[0].abs() > 0.5 && v[0] < 100.0)
+            .count()
+    };
+    assert!(moving(&blended[1].1) > 200, "the turn has motion vectors");
+    let apart = blended[1]
+        .1
+        .iter()
+        .zip(&set[1].1)
+        .filter(|(a, b)| (a[0] - b[0]).abs().max((a[1] - b[1]).abs()) > 0.05)
+        .count();
+    assert!(apart <= 8, "{apart} motion vectors differ");
 }
 
 fn submitted_colour(

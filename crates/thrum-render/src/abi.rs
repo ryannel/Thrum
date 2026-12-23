@@ -1,5 +1,7 @@
 //! CPU/WGSL revision 2: column-major matrices, typed storage-buffer records and D2 arrays.
 
+use glam::{Mat3, Quat, Vec3};
+
 /// Shared material/instance ABI revision.
 pub const ABI_REVISION: u32 = 2;
 /// Packed material-table stride.
@@ -24,7 +26,7 @@ pub fn material_wgsl_declaration() -> Option<&'static str> {
     let end = start + source[start..].find('}')? + 1;
     source.get(start..end)
 }
-/// Current/previous model, padded normal columns and instance/material/skin/source IDs.
+/// Current/previous model, padded normal columns and instance/material/mesh/source IDs.
 pub const INSTANCE_OFFSETS: [usize; 6] = {
     let normal = std::mem::offset_of!(InstanceRecord, normal);
     let column = size_of::<[f32; 4]>();
@@ -221,6 +223,9 @@ impl MaterialRecord {
     }
 }
 
+/// Object-to-world columns: orientation and scale, without translation.
+pub type Basis = [[f32; 3]; 3];
+
 /// Static/instanced geometry record. Prior transforms are supplied by the actual
 /// history sample owner; copying the current matrix does not certify history.
 #[repr(C)]
@@ -228,12 +233,15 @@ impl MaterialRecord {
 pub struct InstanceRecord {
     /// Column-major current object-to-view-origin-relative-world matrix.
     pub current: [[f32; 4]; 4],
-    /// Column-major previous simulation endpoint for presentation interpolation.
+    /// Previous simulation endpoint for presentation interpolation. Its
+    /// translation is a position. Its other columns are read only for a row
+    /// whose basis blends, and [`Self::blend_basis`] writes them.
     /// Submitted motion history is retained separately by the renderer.
     pub previous: [[f32; 4]; 4],
-    /// Three padded inverse-transpose normal matrix columns.
+    /// Inverse-transpose normal matrix columns. The renderer keeps caster widths
+    /// in the first two padding lanes; the third marks a basis that blends.
     pub normal: [[f32; 4]; 3],
-    /// Logical GPU slot (never a StableId value), material row, skin offset,
+    /// Logical GPU slot (never a StableId value), material row, chosen mesh,
     /// source generation. The renderer validates the slot on packing.
     pub ids: [u32; 4],
 }
@@ -281,10 +289,17 @@ impl InstanceRecord {
         self.ids[1] = material;
     }
 
-    /// Skin offset (`ids` lane 2); nonzero is not supported by the synthetic path.
+    /// The authored mesh this row chose for itself (`ids` lane 2), or `None`
+    /// while it draws the mesh its slot was prepared with.
     #[must_use]
-    pub fn skin_offset(&self) -> u32 {
-        self.ids[2]
+    pub fn mesh(&self) -> Option<u32> {
+        self.ids[2].checked_sub(1)
+    }
+
+    /// Choose an authored mesh by its index in the scene's selection, or `None`
+    /// for the mesh the slot was prepared with. The last `u32` names no mesh.
+    pub fn set_mesh(&mut self, mesh: Option<u32>) {
+        self.ids[2] = mesh.map_or(0, |mesh| mesh.saturating_add(1));
     }
 
     /// Source generation (`ids` lane 3). Zero marks the row inactive.
@@ -308,6 +323,86 @@ impl InstanceRecord {
     pub fn deactivate(&mut self) {
         self.ids[3] = 0;
     }
+
+    /// Set the orientation and scale outright, with the normals that match.
+    /// The row holds this basis for every presentation alpha.
+    pub fn set_basis(&mut self, basis: Basis) {
+        let normal = Mat3::from_cols_array_2d(&basis)
+            .inverse()
+            .transpose()
+            .to_cols_array_2d();
+        for axis in 0..3 {
+            self.current[axis][..3].copy_from_slice(&basis[axis]);
+            self.previous[axis] = [basis[axis][0], basis[axis][1], basis[axis][2], 0.0];
+            self.normal[axis][..3].copy_from_slice(&normal[axis]);
+        }
+        self.normal[2][3] = 0.0;
+    }
+
+    /// Turn and scale from `previous` to `basis` as the presentation alpha goes
+    /// from zero to one. The turn takes the shorter way round at a constant
+    /// speed, and the shape changes linearly in the turning frame, so nothing
+    /// shrinks on the way through a half turn. A change of handedness, or a
+    /// basis with no volume at either end, cannot blend and is set outright.
+    pub fn blend_basis(&mut self, previous: Basis, basis: Basis) {
+        self.set_basis(basis);
+        let (Some(from), Some(to)) = (frame(previous), frame(basis)) else {
+            return;
+        };
+        let (was, now) = (
+            Mat3::from_cols_array_2d(&previous),
+            Mat3::from_cols_array_2d(&basis),
+        );
+        if (was.determinant() < 0.0) != (now.determinant() < 0.0) {
+            return;
+        }
+        // `turn` takes the current orientation back to the previous one.
+        let turn = Quat::from_mat3(&(from * to.transpose())).normalize();
+        let turn = if turn.w < 0.0 { -turn } else { turn };
+        let axis = Vec3::new(turn.x, turn.y, turn.z);
+        let sine = axis.length();
+        let half_turn = if sine > 0.0 {
+            axis * (sine.atan2(turn.w) / sine)
+        } else {
+            Vec3::ZERO
+        };
+        let shape = (Mat3::from_quat(turn).transpose() * was).to_cols_array_2d();
+        for axis in 0..3 {
+            let [x, y, z] = shape[axis];
+            self.previous[axis] = [x, y, z, half_turn[axis]];
+        }
+        self.normal[2][3] = 1.0;
+    }
+
+    /// Whether the orientation and scale change over this tick.
+    #[must_use]
+    pub fn basis_blends(&self) -> bool {
+        self.normal[2][3] != 0.0
+    }
+
+    /// The model matrix every reader presents at `alpha`: raster, culling,
+    /// shadows, motion history and ray tracing. The WGSL twin is
+    /// `records/presented_instance.wgsl`.
+    #[must_use]
+    pub fn presented(&self, alpha: f32) -> [[f32; 4]; 4] {
+        let mut model = self.current;
+        let [_, _, _, translation] = &mut model;
+        for (axis, value) in translation[..3].iter_mut().enumerate() {
+            *value = self.previous[3][axis] * (1.0 - alpha) + *value * alpha;
+        }
+        if self.basis_blends() {
+            let back = 1.0 - alpha;
+            let half_turn = Vec3::from_array(std::array::from_fn(|axis| self.previous[axis][3]));
+            let turn = Quat::from_scaled_axis(half_turn * (2.0 * back));
+            for (column, previous) in model[..3].iter_mut().zip(&self.previous) {
+                let now = Vec3::from_slice(column);
+                let was = Vec3::from_slice(previous);
+                column[..3].copy_from_slice(&(turn * (now + (was - now) * back)).to_array());
+            }
+        }
+        model
+    }
+
     /// Check finite transforms and indexed material bounds before packing.
     ///
     /// # Errors
@@ -334,6 +429,14 @@ impl InstanceRecord {
         }
         Ok(())
     }
+}
+
+/// The right-handed orthonormal frame of a basis, or `None` when it has no volume.
+fn frame(basis: Basis) -> Option<Mat3> {
+    let [x, y, _] = basis.map(Vec3::from_array);
+    let x = x.try_normalize()?;
+    let z = x.cross(y).try_normalize()?;
+    Some(Mat3::from_cols(x, z.cross(x), z))
 }
 
 /// Admission failure before GPU resources/readiness are published.

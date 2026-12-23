@@ -1,6 +1,10 @@
 //! Reused CPU render columns derived from a committed simulation tick. These
 //! presentation copies never become a second world authority.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
+pub use crate::abi::Basis;
+
 /// Identity of the committed world endpoint used for one extraction.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SourceTick {
@@ -27,8 +31,110 @@ pub struct ExtractReport {
     pub history_reused: usize,
 }
 
-/// Object-to-world columns: orientation and scale, without translation.
-pub type Basis = [[f32; 3]; 3];
+/// One visible row: what a physical slot draws, and where.
+///
+/// ```
+/// use thrum_render::extract::RenderRow;
+///
+/// let quarter_turn = [[0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]];
+/// let row = RenderRow::new(0, 1, 7, [2.0, 0.5, -3.0], 0)
+///     .with_basis(quarter_turn)
+///     .with_mesh(4);
+/// assert_eq!(row.mesh, Some(4));
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
+pub struct RenderRow {
+    /// Physical world slot.
+    pub slot: u32,
+    /// Generation of the entity in that slot; a new one starts without history.
+    pub generation: u64,
+    /// Stable identity of the entity.
+    pub id: u128,
+    /// World position.
+    pub position: [f64; 3],
+    /// Row of the scene's material table.
+    pub visual: u64,
+    /// Orientation and scale, or `None` for the slot's prepared basis. Give every
+    /// row that may use a slot a basis, or none of them: a row without one
+    /// leaves the slot's last basis in place.
+    pub basis: Option<Basis>,
+    /// Index of an authored mesh, or `None` for the mesh the slot was prepared with.
+    pub mesh: Option<u32>,
+    /// The entity jumped here: present this pose at once, without blending from
+    /// the tick before.
+    pub cut: bool,
+}
+
+impl RenderRow {
+    /// A row at `position` that keeps its slot's prepared basis and mesh.
+    #[must_use]
+    pub fn new(slot: u32, generation: u64, id: u128, position: [f64; 3], visual: u64) -> Self {
+        Self {
+            slot,
+            generation,
+            id,
+            position,
+            visual,
+            basis: None,
+            mesh: None,
+            cut: false,
+        }
+    }
+
+    /// The same row, turned and scaled.
+    #[must_use]
+    pub fn with_basis(mut self, basis: Basis) -> Self {
+        self.basis = Some(basis);
+        self
+    }
+
+    /// The same row, drawing the authored mesh at `index`.
+    #[must_use]
+    pub fn with_mesh(mut self, index: u32) -> Self {
+        self.mesh = Some(index);
+        self
+    }
+
+    /// The same row, jumping to its pose when `cut` is true.
+    #[must_use]
+    pub fn with_cut(mut self, cut: bool) -> Self {
+        self.cut = cut;
+        self
+    }
+
+    /// The position relative to `origin`, or `None` outside the range the GPU
+    /// can place. Each axis uses its matching origin, before one deliberate
+    /// rounding from `f64` to `f32`.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
+    )]
+    pub(crate) fn relative_to(&self, origin: [f64; 3]) -> Option<[f32; 3]> {
+        let relative: [f64; 3] = std::array::from_fn(|axis| self.position[axis] - origin[axis]);
+        relative
+            .iter()
+            .all(|value| value.is_finite() && value.abs() <= 1e6)
+            .then(|| relative.map(|value| value as f32))
+    }
+}
+
+/// How one frame of columns was derived, so a consumer that applied the frame
+/// before it visits only what changed.
+#[derive(Default)]
+struct Changes {
+    /// Unique name of this frame's contents; zero before the first extraction.
+    stamp: u64,
+    /// The frame this one was patched from, or `None` after a full extraction.
+    base: Option<u64>,
+    /// Slots whose row may differ from the base frame, each once.
+    slots: Vec<u32>,
+    /// The frame that last listed each slot, by stamp.
+    listed: Vec<u64>,
+    /// Slots whose row still blends or has no history, and so differs from
+    /// itself once the next tick settles. Only a patched frame keeps the list.
+    unsettled: Vec<u32>,
+}
 
 /// Structure-of-arrays CPU frame. The current/previous positions and visual
 /// revisions have the same index as each stable identity. Borrowing this frame
@@ -44,7 +150,10 @@ pub struct RenderColumns {
     visuals: Vec<u64>,
     history_valid: Vec<bool>,
     basis: Vec<Option<Basis>>,
+    previous_basis: Vec<Option<Basis>>,
+    meshes: Vec<Option<u32>>,
     index: Vec<Option<(u64, usize)>>,
+    changes: Changes,
 }
 
 impl RenderColumns {
@@ -60,14 +169,19 @@ impl RenderColumns {
             visuals: Vec::with_capacity(visual_capacity),
             history_valid: Vec::with_capacity(visual_capacity),
             basis: Vec::with_capacity(visual_capacity),
+            previous_basis: Vec::with_capacity(visual_capacity),
+            meshes: Vec::with_capacity(visual_capacity),
             index: vec![None; slot_capacity],
+            changes: Changes {
+                slots: Vec::with_capacity(slot_capacity),
+                listed: vec![0; slot_capacity],
+                unsettled: Vec::with_capacity(visual_capacity),
+                ..Changes::default()
+            },
         }
     }
 
-    fn clear(&mut self, source: SourceTick, origin: [f64; 3], previous_origin: [f64; 3]) {
-        self.source = Some(source);
-        self.origin = origin;
-        self.previous_origin = previous_origin;
+    fn clear_rows(&mut self) {
         self.ids.clear();
         self.slots.clear();
         self.current.clear();
@@ -75,21 +189,82 @@ impl RenderColumns {
         self.visuals.clear();
         self.history_valid.clear();
         self.basis.clear();
-        self.index.fill(None);
+        self.previous_basis.clear();
+        self.meshes.clear();
     }
 
-    fn copy_from(&mut self, previous: &Self) {
-        self.source = previous.source;
-        self.origin = previous.origin;
-        self.previous_origin = previous.previous_origin;
-        self.ids.clone_from(&previous.ids);
-        self.slots.clone_from(&previous.slots);
-        self.current.clone_from(&previous.current);
-        self.previous.clone_from(&previous.previous);
-        self.visuals.clone_from(&previous.visuals);
-        self.history_valid.clone_from(&previous.history_valid);
-        self.basis.clone_from(&previous.basis);
-        self.index.clone_from(&previous.index);
+    fn clear(&mut self, source: SourceTick, origin: [f64; 3], previous_origin: [f64; 3]) {
+        self.source = Some(source);
+        self.origin = origin;
+        self.previous_origin = previous_origin;
+        self.clear_rows();
+        self.index.fill(None);
+        self.changes.stamp = next_stamp();
+        self.changes.base = None;
+        self.changes.slots.clear();
+        self.changes.unsettled.clear();
+    }
+
+    /// Append `row` at `current` for a slot that holds none.
+    fn append(&mut self, row: &RenderRow, current: [f32; 3], prior: Option<PriorPose>) {
+        let index = self.len();
+        self.index[row.slot as usize] = Some((row.generation, index));
+        self.ids.push(row.id);
+        self.slots.push(row.slot);
+        self.current.push(current);
+        self.previous
+            .push(prior.map_or(current, |(position, _)| position));
+        self.visuals.push(row.visual);
+        self.history_valid.push(prior.is_some());
+        self.basis.push(row.basis);
+        self.previous_basis
+            .push(prior.map_or(row.basis, |(_, basis)| basis));
+        self.meshes.push(row.mesh);
+    }
+
+    /// Remember a row that the next tick has to settle even if nothing sets it.
+    fn note_unsettled(&mut self, row: usize) {
+        if !self.history_valid[row]
+            || self.previous[row][..] != self.current[row][..]
+            || self.previous_basis[row] != self.basis[row]
+        {
+            self.changes.unsettled.push(self.slots[row]);
+        }
+    }
+
+    /// Take a slot's row out, and return whether there was one.
+    fn take_out(&mut self, slot: usize) -> bool {
+        let Some((_, row)) = self.index[slot].take() else {
+            return false;
+        };
+        self.ids.swap_remove(row);
+        self.slots.swap_remove(row);
+        self.current.swap_remove(row);
+        self.previous.swap_remove(row);
+        self.visuals.swap_remove(row);
+        self.history_valid.swap_remove(row);
+        self.basis.swap_remove(row);
+        self.previous_basis.swap_remove(row);
+        self.meshes.swap_remove(row);
+        if let Some(&moved) = self.slots.get(row)
+            && let Some((_, index)) = &mut self.index[moved as usize]
+        {
+            *index = row;
+        }
+        true
+    }
+
+    /// Copy one row of `from`, with its generation, onto the end.
+    fn copy_row(&mut self, from: &Self, row: usize) {
+        self.ids.push(from.ids[row]);
+        self.slots.push(from.slots[row]);
+        self.current.push(from.current[row]);
+        self.previous.push(from.previous[row]);
+        self.visuals.push(from.visuals[row]);
+        self.history_valid.push(from.history_valid[row]);
+        self.basis.push(from.basis[row]);
+        self.previous_basis.push(from.previous_basis[row]);
+        self.meshes.push(from.meshes[row]);
     }
 
     /// Committed source of these columns, or `None` before the first extraction.
@@ -138,6 +313,11 @@ impl RenderColumns {
         self.index.get(slot).is_some_and(Option::is_some)
     }
 
+    /// The row a physical slot holds.
+    pub(crate) fn row_at_slot(&self, slot: usize) -> Option<usize> {
+        self.index.get(slot)?.map(|(_, row)| row)
+    }
+
     /// Current origin-relative world positions.
     pub fn current(&self) -> &[[f32; 3]] {
         &self.current
@@ -158,10 +338,39 @@ impl RenderColumns {
         &self.basis
     }
 
+    /// Previous orientation and scale where history is valid; otherwise current.
+    pub fn previous_basis(&self) -> &[Option<Basis>] {
+        &self.previous_basis
+    }
+
+    /// Authored mesh of each row that chose one.
+    pub fn meshes(&self) -> &[Option<u32>] {
+        &self.meshes
+    }
+
     /// Validity of each previous-position sample.
     pub fn history_valid(&self) -> &[bool] {
         &self.history_valid
     }
+
+    /// Unique name of this frame's contents.
+    pub(crate) fn stamp(&self) -> u64 {
+        self.changes.stamp
+    }
+
+    /// The slots whose row may differ from the frame named `base`, or `None`
+    /// when this frame was not patched from it.
+    pub(crate) fn changed_since(&self, base: u64) -> Option<&[u32]> {
+        (self.changes.base == Some(base)).then_some(&self.changes.slots)
+    }
+}
+
+/// A row's position on the tick before, and its basis if it set one.
+type PriorPose = ([f32; 3], Option<Basis>);
+
+fn next_stamp() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 /// Two reusable CPU frames: one committed read frame and one staging frame.
@@ -170,7 +379,11 @@ impl RenderColumns {
 pub struct RenderExtractor {
     capacity: usize,
     front: RenderColumns,
+    /// The staging frame of a full extraction. A patch works on the front frame
+    /// and keeps the rows it overwrites here, to put back if it is refused.
     back: RenderColumns,
+    /// Generation of each row a patch kept in `back`.
+    kept_generations: Vec<u64>,
     dropped_capacity: bool,
 }
 
@@ -181,6 +394,7 @@ impl RenderExtractor {
             capacity: visual_capacity,
             front: RenderColumns::with_capacity(slot_capacity, visual_capacity),
             back: RenderColumns::with_capacity(slot_capacity, visual_capacity),
+            kept_generations: Vec::with_capacity(visual_capacity),
             dropped_capacity: false,
         }
     }
@@ -241,7 +455,8 @@ impl RenderExtractor {
     }
 
     /// Reuse the current visual table when an adjacent page names that exact
-    /// endpoint as its source. The changed writer visits only endpoint changes;
+    /// endpoint as its source. The changed writer visits only endpoint changes,
+    /// and a row it leaves alone costs nothing once it has settled;
     /// full reconstruction handles skipped pages, replay and origin changes.
     pub fn extract_adaptive(
         &mut self,
@@ -267,35 +482,57 @@ impl RenderExtractor {
         if !can_patch {
             return self.extract(source, origin, full);
         }
-        // Keep the prior endpoint intact until every admission succeeds. If
+        if self.front.changes.base.is_none() {
+            for row in 0..self.front.len() {
+                self.front.note_unsettled(row);
+            }
+        }
+        // Rows the patch overwrites are kept until every admission succeeds. If
         // a new low slot meets a full table before a high slot retires, the
         // complete page must choose its rows in physical slot order.
-        self.back.copy_from(&self.front);
-        self.back.previous.copy_from_slice(&self.front.current);
-        self.back.history_valid.fill(true);
-        self.back.previous_origin = self.front.origin;
-        self.back.source = Some(source);
+        self.back.clear_rows();
+        self.kept_generations.clear();
+        let changes = &mut self.front.changes;
+        changes.base = Some(changes.stamp);
+        changes.stamp = next_stamp();
+        changes.slots.clear();
         let mut sink = RenderPatchSink {
-            frame: &mut self.back,
+            frame: &mut self.front,
+            kept: &mut self.back,
+            kept_generations: &mut self.kept_generations,
             origin,
             capacity: self.capacity,
             report: ExtractReport::default(),
         };
+        sink.settle();
         changed(&mut sink);
-        sink.report.accepted = sink.frame.len();
-        sink.report.history_reused = sink
-            .frame
-            .history_valid
-            .iter()
-            .filter(|valid| **valid)
-            .count();
-        let report = sink.report;
+        let mut report = sink.report;
         if report.dropped_capacity != 0 {
+            sink.put_back();
             return self.extract(source, origin, full);
         }
-        std::mem::swap(&mut self.front, &mut self.back);
+        report.accepted = self.front.len();
+        report.history_reused = self.front.len() - self.front.finish_patch();
+        self.front.previous_origin = self.front.origin;
+        self.front.source = Some(source);
         self.dropped_capacity = false;
         report
+    }
+}
+
+impl RenderColumns {
+    /// List what the next tick has to settle, and count rows without history.
+    fn finish_patch(&mut self) -> usize {
+        let mut without_history = 0;
+        self.changes.unsettled.clear();
+        for index in 0..self.changes.slots.len() {
+            let slot = self.changes.slots[index];
+            if let Some(row) = self.row_at_slot(slot as usize) {
+                without_history += usize::from(!self.history_valid[row]);
+                self.note_unsettled(row);
+            }
+        }
+        without_history
     }
 }
 
@@ -312,7 +549,24 @@ pub struct RenderSink<'a> {
 }
 
 impl RenderSink<'_> {
-    /// Push a row that also sets its orientation and scale.
+    /// Append one visible entity at a position. A new `visual` cuts its motion.
+    /// Returns whether it was retained.
+    pub fn push(
+        &mut self,
+        slot: u32,
+        generation: u64,
+        id: u128,
+        position: [f64; 3],
+        visual: u64,
+    ) -> bool {
+        let row = RenderRow::new(slot, generation, id, position, visual);
+        let same_visual = self.previous.visual_at(slot) == Some(visual);
+        self.push_row(row.with_cut(!same_visual))
+    }
+
+    /// Append one visible entity with its orientation and scale. It turns and
+    /// scales between ticks as smoothly as it moves, and a new `visual` does
+    /// not cut its motion. For a jump, push a row [cut](RenderRow::with_cut).
     pub fn push_placed(
         &mut self,
         slot: u32,
@@ -322,86 +576,54 @@ impl RenderSink<'_> {
         basis: Basis,
         visual: u64,
     ) -> bool {
-        let pushed = self.push(slot, generation, id, position, visual);
-        if pushed && let Some(last) = self.staging.basis.last_mut() {
-            *last = Some(basis);
-        }
-        pushed
+        self.push_row(RenderRow::new(slot, generation, id, position, visual).with_basis(basis))
     }
 
-    /// Append one visible entity. Returns whether it was retained.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
-    )]
-    pub fn push(
-        &mut self,
-        slot: u32,
-        generation: u64,
-        id: u128,
-        position: [f64; 3],
-        visual: u64,
-    ) -> bool {
+    /// Append one visible row. Returns whether it was retained. Its material and
+    /// mesh may change from tick to tick without cutting its motion.
+    pub fn push_row(&mut self, row: RenderRow) -> bool {
         if self.staging.len() == self.capacity {
             self.report.dropped_capacity += 1;
             return false;
         }
-        let Ok(slot_index) = usize::try_from(slot) else {
+        let slot = row.slot as usize;
+        let Some(current) = row
+            .relative_to(self.origin)
+            .filter(|_| slot < self.staging.index.len())
+        else {
             self.report.dropped_invalid += 1;
             return false;
         };
-        if slot_index >= self.staging.index.len() {
-            self.report.dropped_invalid += 1;
-            return false;
-        }
-        // Each axis uses its matching origin. Reject coordinates outside the
-        // selected GPU-local range before the deliberate f64 -> f32 conversion.
-        let relative = [
-            position[0] - self.origin[0],
-            position[1] - self.origin[1],
-            position[2] - self.origin[2],
-        ];
-        if !relative
-            .iter()
-            .all(|value| value.is_finite() && value.abs() <= 1e6)
-        {
-            self.report.dropped_invalid += 1;
-            return false;
-        }
-        let index = self.staging.len();
-        if self.staging.index[slot_index].is_some() {
+        if self.staging.index[slot].is_some() {
             self.report.dropped_duplicate += 1;
             return false;
         }
-        let current = relative.map(|value| value as f32);
-        let prior = (self.adjacent || self.same_source)
-            .then(|| self.previous.index[slot_index])
+        let previous = self.previous;
+        let prior = (!row.cut && (self.adjacent || self.same_source))
+            .then(|| previous.index[slot])
             .flatten()
-            .filter(|&(old_generation, old)| {
-                old_generation == generation
-                    && self.previous.ids[old] == id
-                    && self.previous.visuals[old] == visual
+            .filter(|&(generation, old)| {
+                generation == row.generation && previous.ids[old] == row.id
             })
             .map(|(_, old)| old)
-            .filter(|&old| !self.same_source || self.previous.history_valid[old]);
-        let previous = prior.map_or(current, |old| {
-            if self.same_source {
-                self.previous.previous[old]
-            } else {
-                self.previous.current[old]
-            }
-        });
-        self.staging.index[slot_index] = Some((generation, index));
-        self.staging.ids.push(id);
-        self.staging.slots.push(slot);
-        self.staging.current.push(current);
-        self.staging.previous.push(previous);
-        self.staging.visuals.push(visual);
-        self.staging.history_valid.push(prior.is_some());
-        self.staging.basis.push(None);
+            .filter(|&old| !self.same_source || previous.history_valid[old])
+            .map(|old| {
+                if self.same_source {
+                    (previous.previous[old], previous.previous_basis[old])
+                } else {
+                    (previous.current[old], previous.basis[old])
+                }
+            });
         self.report.accepted += 1;
         self.report.history_reused += usize::from(prior.is_some());
+        self.staging.append(&row, current, prior);
         true
+    }
+}
+
+impl RenderColumns {
+    fn visual_at(&self, slot: u32) -> Option<u64> {
+        self.row_at_slot(slot as usize).map(|row| self.visuals[row])
     }
 }
 
@@ -409,18 +631,17 @@ impl RenderSink<'_> {
 /// updates a derived visual table and cannot alter the authoritative page.
 pub struct RenderPatchSink<'a> {
     frame: &'a mut RenderColumns,
+    kept: &'a mut RenderColumns,
+    kept_generations: &'a mut Vec<u64>,
     origin: [f64; 3],
     capacity: usize,
     report: ExtractReport,
 }
 
 impl RenderPatchSink<'_> {
-    /// Replace the visible row at one physical slot. An invalid presentation
-    /// coordinate retires its old row and increments the drop count.
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "finite view-origin-relative f64 positions intentionally round once into the f32 GPU domain"
-    )]
+    /// Replace the visible row at one physical slot. A new `visual` cuts its
+    /// motion. An invalid presentation coordinate retires its old row and
+    /// increments the drop count.
     pub fn set(
         &mut self,
         slot: u32,
@@ -429,86 +650,129 @@ impl RenderPatchSink<'_> {
         position: [f64; 3],
         visual: u64,
     ) -> bool {
-        let Ok(slot_index) = usize::try_from(slot) else {
+        let row = RenderRow::new(slot, generation, id, position, visual);
+        let same_visual = self.frame.visual_at(slot) == Some(visual);
+        self.set_row(row.with_cut(!same_visual))
+    }
+
+    /// Replace the visible row at one physical slot, with its orientation and
+    /// scale. A row whose basis did not change and that is not set costs nothing.
+    pub fn set_placed(
+        &mut self,
+        slot: u32,
+        generation: u64,
+        id: u128,
+        position: [f64; 3],
+        basis: Basis,
+        visual: u64,
+    ) -> bool {
+        self.set_row(RenderRow::new(slot, generation, id, position, visual).with_basis(basis))
+    }
+
+    /// Replace the visible row at one physical slot. Returns whether it was
+    /// retained. Its material and mesh may change without cutting its motion.
+    ///
+    /// ```
+    /// use thrum_render::extract::{RenderExtractor, RenderRow, SourceTick};
+    ///
+    /// let at = |tick| SourceTick { epoch: 1, tick, timeline: 0 };
+    /// let crate_row = |x| RenderRow::new(0, 1, 7, [x, 0.0, 0.0], 0);
+    /// let mut rows = RenderExtractor::new(8, 8);
+    /// rows.extract(at(1), [0.0; 3], |sink| {
+    ///     sink.push_row(crate_row(0.0));
+    /// });
+    /// rows.extract_adaptive(at(2), Some(at(1)), [0.0; 3], |_| {}, |changed| {
+    ///     changed.set_row(crate_row(0.5));
+    /// });
+    /// assert_eq!(rows.frame().previous()[0], [0.0, 0.0, 0.0]);
+    /// assert_eq!(rows.frame().current()[0], [0.5, 0.0, 0.0]);
+    /// ```
+    pub fn set_row(&mut self, row: RenderRow) -> bool {
+        let slot = row.slot as usize;
+        if slot >= self.frame.index.len() {
+            self.report.dropped_invalid += 1;
+            return false;
+        }
+        let Some(current) = row.relative_to(self.origin) else {
+            self.remove(row.slot);
             self.report.dropped_invalid += 1;
             return false;
         };
-        if slot_index >= self.frame.index.len() {
-            self.report.dropped_invalid += 1;
-            return false;
-        }
-        let relative = [
-            position[0] - self.origin[0],
-            position[1] - self.origin[1],
-            position[2] - self.origin[2],
-        ];
-        if !relative
-            .iter()
-            .all(|value| value.is_finite() && value.abs() <= 1e6)
-        {
-            self.remove(slot);
-            self.report.dropped_invalid += 1;
-            return false;
-        }
-        let current = relative.map(|value| value as f32);
-        if let Some((old_generation, row)) = self.frame.index[slot_index] {
-            let same_visual = old_generation == generation
-                && self.frame.ids[row] == id
-                && self.frame.visuals[row] == visual;
-            self.frame.ids[row] = id;
-            self.frame.current[row] = current;
-            self.frame.visuals[row] = visual;
-            self.frame.index[slot_index] = Some((generation, row));
-            if !same_visual {
-                self.frame.previous[row] = current;
-                self.frame.history_valid[row] = false;
+        let Some((generation, at)) = self.frame.index[slot] else {
+            if self.frame.len() == self.capacity {
+                self.report.dropped_capacity += 1;
+                return false;
             }
+            self.touch(row.slot);
+            self.frame.append(&row, current, None);
             return true;
+        };
+        self.touch(row.slot);
+        let continues = !row.cut && generation == row.generation && self.frame.ids[at] == row.id;
+        let frame = &mut *self.frame;
+        frame.index[slot] = Some((row.generation, at));
+        frame.ids[at] = row.id;
+        frame.current[at] = current;
+        frame.visuals[at] = row.visual;
+        frame.basis[at] = row.basis;
+        frame.meshes[at] = row.mesh;
+        if !continues {
+            frame.previous[at] = current;
+            frame.previous_basis[at] = row.basis;
+            frame.history_valid[at] = false;
         }
-        if self.frame.len() == self.capacity {
-            self.report.dropped_capacity += 1;
-            return false;
-        }
-        let row = self.frame.len();
-        self.frame.index[slot_index] = Some((generation, row));
-        self.frame.ids.push(id);
-        self.frame.slots.push(slot);
-        self.frame.current.push(current);
-        self.frame.previous.push(current);
-        self.frame.visuals.push(visual);
-        self.frame.history_valid.push(false);
-        self.frame.basis.push(None);
         true
     }
 
     /// Retire a missing or nonvisual physical slot, including a slot reused
     /// for an entity without a visual component.
-    /// # Panics
-    /// Only if a retained physical slot no longer fits the target's index width.
     pub fn remove(&mut self, slot: u32) {
-        let Ok(slot_index) = usize::try_from(slot) else {
+        let Some(entry) = self.frame.index.get(slot as usize) else {
             self.report.dropped_invalid += 1;
             return;
         };
-        let Some(entry) = self.frame.index.get_mut(slot_index) else {
-            self.report.dropped_invalid += 1;
-            return;
-        };
-        let Some((_, row)) = entry.take() else {
-            return;
-        };
-        self.frame.ids.swap_remove(row);
-        self.frame.slots.swap_remove(row);
-        self.frame.current.swap_remove(row);
-        self.frame.previous.swap_remove(row);
-        self.frame.visuals.swap_remove(row);
-        self.frame.history_valid.swap_remove(row);
-        self.frame.basis.swap_remove(row);
-        if let Some(&moved_slot) = self.frame.slots.get(row) {
-            let moved_index = usize::try_from(moved_slot).expect("retained slot fits usize");
-            if let Some((generation, _)) = self.frame.index[moved_index] {
-                self.frame.index[moved_index] = Some((generation, row));
+        if entry.is_some() {
+            self.touch(slot);
+            self.frame.take_out(slot as usize);
+        }
+    }
+
+    /// Finish the previous tick's motion: a row nobody sets again stands still.
+    fn settle(&mut self) {
+        for index in 0..self.frame.changes.unsettled.len() {
+            let slot = self.frame.changes.unsettled[index];
+            self.touch(slot);
+            if let Some(row) = self.frame.row_at_slot(slot as usize) {
+                self.frame.previous[row] = self.frame.current[row];
+                self.frame.previous_basis[row] = self.frame.basis[row];
+                self.frame.history_valid[row] = true;
             }
+        }
+    }
+
+    /// List a slot as changed and keep the row it had, once per patch.
+    fn touch(&mut self, slot: u32) {
+        let changes = &mut self.frame.changes;
+        if std::mem::replace(&mut changes.listed[slot as usize], changes.stamp) == changes.stamp {
+            return;
+        }
+        changes.slots.push(slot);
+        if let Some((generation, row)) = self.frame.index[slot as usize] {
+            self.kept.copy_row(self.frame, row);
+            self.kept_generations.push(generation);
+        }
+    }
+
+    /// Restore every kept row, so a full extraction still finds the prior tick.
+    fn put_back(self) {
+        for index in 0..self.frame.changes.slots.len() {
+            let slot = self.frame.changes.slots[index];
+            self.frame.take_out(slot as usize);
+        }
+        for (row, &generation) in self.kept_generations.iter().enumerate() {
+            let slot = self.kept.slots[row] as usize;
+            self.frame.index[slot] = Some((generation, self.frame.len()));
+            self.frame.copy_row(self.kept, row);
         }
     }
 }

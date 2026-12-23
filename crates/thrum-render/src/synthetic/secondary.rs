@@ -737,9 +737,9 @@ impl SecondaryPrepared {
         }
     }
 
-    pub(super) fn set_caster_member_groups(&mut self, groups: u32) {
+    pub(super) fn set_caster_member_counts(&mut self, counts: crate::visibility::MemberCounts) {
         if let Some((culling, _)) = self.sun.as_mut().and_then(|sun| sun.culling.as_mut()) {
-            culling.set_member_groups(groups);
+            culling.set_member_counts(counts);
         }
     }
 

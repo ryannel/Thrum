@@ -217,13 +217,15 @@ impl HitTable {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        color: [f32; 3],
+        (color, emission): ([f32; 3], [f32; 3]),
         normals: Option<&RayNormals>,
     ) {
         let normal_offset = normals.map_or(NO_NORMALS, |n| self.intern_normals(device, queue, n));
         self.staging.push(RayHitRecord {
             color,
             normal_offset,
+            emission,
+            padding: 0,
         });
     }
 
@@ -487,6 +489,7 @@ mod layout_tests {
             &[
                 ("color", offset_of!(RayHitRecord, color)),
                 ("normal_offset", offset_of!(RayHitRecord, normal_offset)),
+                ("emission", offset_of!(RayHitRecord, emission)),
             ],
         );
         check(

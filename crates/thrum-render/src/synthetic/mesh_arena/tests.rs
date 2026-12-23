@@ -4,12 +4,6 @@ use crate::synthetic::mesh_rows::{LiveRows, MeshRows};
 use crate::synthetic::{SyntheticMesh, SyntheticMeshChoice, SyntheticMeshes, SyntheticScene};
 use std::sync::Arc;
 
-impl MeshId {
-    pub(in crate::synthetic) const fn for_test(row: u32) -> Self {
-        Self(row)
-    }
-}
-
 const ROOMY: ArenaLimits = ArenaLimits {
     vertices: 1 << 16,
     indices: 1 << 18,

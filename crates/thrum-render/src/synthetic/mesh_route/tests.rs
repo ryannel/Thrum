@@ -433,16 +433,13 @@ fn frustum_buckets_follow_a_growing_member_list() {
 
 #[test]
 fn bucket_admission_preserves_storage_and_dispatch_refusals() {
-    use super::{BucketKey, Buckets, PipelineClass, RenderError, bucket_error};
+    use super::{Buckets, RenderError, bucket_error};
     use crate::synthetic::buckets::BucketLimits;
 
-    let key = BucketKey {
-        mesh: MeshId::CUBE,
-        class: PipelineClass::Ordinary,
-    };
     let admit = |max_storage_binding, max_workgroups| {
         Buckets::new(
-            [key],
+            2,
+            1,
             1_000,
             BucketLimits {
                 max_storage_binding,
@@ -451,13 +448,13 @@ fn bucket_admission_preserves_storage_and_dispatch_refusals() {
         )
         .map_err(bucket_error)
     };
-    assert!(admit(5_024, 4).is_ok());
+    assert!(admit(7_072, 6).is_ok());
     assert!(matches!(
-        admit(5_020, 4),
+        admit(7_068, 6),
         Err(RenderError::BucketStorageLimit)
     ));
     assert!(matches!(
-        admit(5_024, 3),
+        admit(7_072, 5),
         Err(RenderError::BucketDispatchLimit)
     ));
 }

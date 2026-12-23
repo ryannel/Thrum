@@ -10,7 +10,7 @@
 // scan, and a scatter that reads only the masks (instances are tested once).
 // The visible list preserves instance order, so draw order and depth ties
 // match the direct draw. The test uses the same jittered view_proj and the
-// same interpolated translation as the forward vertex shader.
+// same presented transform as the forward vertex shader.
 struct MeshRecord {
     first_index: u32,
     index_count: u32,
@@ -89,16 +89,13 @@ struct Bounds {
     extent: vec3<f32>,
 }
 
-// Conservative world AABB of the slot's mesh at the interpolated translation
-// the forward vertex shader uses.
+// Conservative world AABB of the slot's mesh at the presented transform the
+// forward vertex shader uses.
 fn world_bounds(slot: u32, mesh: MeshRecord) -> Bounds {
     let local_center = (mesh.bounds_min.xyz + mesh.bounds_max.xyz) * 0.5;
     let local_extent = (mesh.bounds_max.xyz - mesh.bounds_min.xyz) * 0.5;
-    let basis = mat3x3(instances[slot].current[0].xyz, instances[slot].current[1].xyz,
-        instances[slot].current[2].xyz);
-    let translation = mix(instances[slot].previous[3].xyz, instances[slot].current[3].xyz,
-        serials.presentation_alpha);
-    let center = basis * local_center + translation;
+    let basis = presented_basis(slot);
+    let center = basis * local_center + presented_translation(slot);
     let extent = abs(basis[0]) * local_extent.x + abs(basis[1]) * local_extent.y
         + abs(basis[2]) * local_extent.z;
     return Bounds(center, extent);
@@ -128,12 +125,12 @@ fn in_view(slot: u32, mesh: MeshRecord) -> bool {
 // tested against the pyramid. Near-plane corners keep the slot visible.
 // `magnitude` bounds the |clip x|, |clip y|, |clip z| and |clip w| terms for every position either
 // path forms for this slot: the vertex shader's model * local, at the same
-// interpolated translation, and these corners.
+// presented transform, and these corners.
 fn hidden_by_depth(slot: u32, mesh: MeshRecord) -> bool {
     let reach = max(abs(mesh.bounds_min.xyz), abs(mesh.bounds_max.xyz));
-    let current = instances[slot].current;
-    let spread = mat3x3(abs(current[0].xyz), abs(current[1].xyz), abs(current[2].xyz));
-    let world = spread * reach + abs(instances[slot].previous[3].xyz) + abs(current[3].xyz);
+    let basis = presented_basis(slot);
+    let spread = mat3x3(abs(basis[0]), abs(basis[1]), abs(basis[2]));
+    let world = spread * reach + abs(instances[slot].previous[3].xyz) + abs(instances[slot].current[3].xyz);
     let rows = mat4x4(abs(plane_row(0u)), abs(plane_row(1u)), abs(plane_row(2u)), abs(plane_row(3u)));
     // Each component is |row| . (world, 1); transposed rows multiply as columns.
     let magnitude = vec4(world, 1.0) * rows;
@@ -213,16 +210,19 @@ fn count_members(@builtin(global_invocation_id) global: vec3<u32>,
     }
 }
 
-// The bucket whose segment holds workgroup `group`.
+// The bucket whose segment holds workgroup `group`; segments are in order.
 fn group_bucket(group: u32) -> u32 {
-    let last = min(buckets.count, MAX_BUCKETS) - 1u;
-    for (var bucket = 0u; bucket < last; bucket = bucket + 1u) {
-        let segment = buckets.segments[bucket];
-        if group < segment.first_group + segment.groups {
-            return bucket;
+    var first = 0u;
+    var end = min(buckets.count, MAX_BUCKETS);
+    while end - first > 1u {
+        let middle = (first + end) / 2u;
+        if buckets.segments[middle].first_group <= group {
+            first = middle;
+        } else {
+            end = middle;
         }
     }
-    return last;
+    return first;
 }
 
 // Scan one workgroup's flags into its count, and return the 32-slot mask word

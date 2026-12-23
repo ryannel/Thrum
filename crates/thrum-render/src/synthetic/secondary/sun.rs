@@ -45,7 +45,7 @@ impl Sun {
                             .collect(),
                     },
                 );
-                culling.set_member_groups(route.groups());
+                culling.set_member_counts(route.counts());
                 let groups = culling
                     .lists()
                     .map(|(list, _)| {

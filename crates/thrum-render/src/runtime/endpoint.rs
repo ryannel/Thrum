@@ -66,10 +66,19 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
             self.visual_lighting(),
         )?;
         let lighting = frame_scene.lighting;
-        let mesh_reset = self
-            .prepared
-            .record_mesh_rows(&self.queue)
-            .map_err(|error| FrameError::gpu("capture mesh row update", error))?;
+        let applied = self
+            .scene
+            .apply_render_columns(self.extractor.frame(), &mut self.changed_slots);
+        let dropped_picture = self.sample_scene_tables(self.world.source(), capture_alpha)?;
+        self.restore_upload_slots()?;
+        self.follow_meshes();
+        let mesh_reset = match self.prepared.record_mesh_rows(&self.queue) {
+            Ok(reset) => reset,
+            Err(error) => {
+                self.retry_upload();
+                return Err(FrameError::gpu("capture mesh row update", error));
+            }
+        };
         self.request_history_reset(mesh_reset);
         self.scene.view = self
             .view_with_history_reset(&frame_scene.view)
@@ -83,10 +92,6 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 .with_reconstruction(false)
                 .with_history_reset(true);
         }
-        let applied = self
-            .scene
-            .apply_render_columns(self.extractor.frame(), &mut self.changed_slots);
-        self.restore_upload_slots()?;
         let uploaded = match self.prepared.upload_instances(
             &self.queue,
             &self.scene.instances,
@@ -104,6 +109,7 @@ impl<W: FrameWorld, V: SceneSource<W::Page>> FrameHost<W, V> {
                 + extracted.dropped_duplicate
                 + extracted.dropped_invalid
                 + applied.dropped_invalid
+                + dropped_picture
                 + uploaded.dropped_invalid,
         )
         .unwrap_or(u64::MAX);
