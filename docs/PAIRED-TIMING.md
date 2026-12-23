@@ -36,6 +36,34 @@ the walk's full rate.
 - The output is 2560 × 1440 drawn at 50% on each axis. `--output` and `--scale` change that.
 - `--seconds` is the longest time to take turns, 300 by default.
 
+## Time shader edits without a build
+
+`--variants` times edits of the shaders against the shaders as they are. The program is built once, and each variant
+applies its edits when it starts, so another trial costs only its turns:
+
+```sh
+python3 scripts/paired_timing.py time --walk river --recipe apple-tile --sun-hour 17 --resolve 0.1 --variants edits.toml
+```
+
+```toml
+[[variant]]
+name = "no sample mask"
+
+[[variant.edit]]
+find = "    @builtin(sample_mask) coverage: u32,\n"
+replace = ""
+
+[[variant.edit]]
+find = ", 0xffffffffu)"
+replace = ")"
+```
+
+- The edits apply in order to the whole text of each shader, after its files are joined, and to every place that holds the
+  text. A variant with an edit that no shader of the scene holds is refused, because its time would be the stock time.
+- A trial that doesn't compile ends the run with the compiler's message, which names the shader.
+- Give several `[[variant]]` tables to time them in one run. They share the copy, and each has its own report.
+- `--first` and `--first-set` choose the checkout and its settings. `--variants` takes the place of the second version.
+
 ## Read the answer
 
 The gap is the median of the paired differences in whole-frame GPU time, second minus first, with the 95% confidence
@@ -61,6 +89,10 @@ memory ran short: two river programs hold about 26 GB between them. Run it again
 
 The gap is in the whole frame and not in one pass. The GPU runs work side by side where it can, so a pass that nothing waits
 for can grow without the frame taking longer.
+
+A table of the walk's parts follows the reports, and `parts.md` keeps it. The river's are the hold, the walk and the look
+up at the sky, and another walk is given in quarters. It gives medians without an interval, so use it to see where a gap
+lies and not to decide whether there is one.
 
 **What it cannot tell.** It times drawing, one frame at a time with nothing else in flight. It does not say how
 steadily frames reach a display, its memory is not a game's, and it does not time Chrome, where a page can't wait for its

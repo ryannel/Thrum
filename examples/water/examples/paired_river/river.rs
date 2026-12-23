@@ -14,7 +14,7 @@ use thrum_render::{
     runtime::{FrameHost, FrameWorld as _, SceneSource as _},
     synthetic::OUTPUT_FORMAT,
 };
-use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, scale};
+use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, scale, shader_edits};
 use water_scene::shore::valley::{Arm, Reach};
 
 const FRAMES: u32 = 191;
@@ -112,6 +112,9 @@ impl Program for River {
                 .into_iter()
                 .map(|knob| (knob.name, knob.value.to_string())),
         );
+        if let Some(shaders) = shader_edits()? {
+            settings.insert("shaders each edit changed".to_owned(), shaders);
+        }
         let mut walk = Walk {
             stage,
             game,

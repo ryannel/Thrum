@@ -216,6 +216,36 @@ pub fn scale(percent: u32) -> Result<RenderScale, StageError> {
         .ok_or(StageError::Scale(percent))
 }
 
+/// How many shaders each edit of a timed variant changed, for the report. None for a build that
+/// times no variants, and for the stock version of one. Ask once the scene has made its shaders and
+/// before it draws.
+///
+/// # Errors
+/// A shader that does not compile with the edits, or an edit that no shader of the scene holds,
+/// because its time would be the stock version's.
+pub fn shader_edits() -> Result<Option<String>, String> {
+    #[cfg(all(
+        feature = "live-shaders",
+        any(target_os = "macos", target_os = "linux", target_os = "windows")
+    ))]
+    {
+        let shaders = thrum_render::live_shaders::edited().map_err(|error| error.to_string())?;
+        if let Some(unused) = shaders.iter().position(|&shaders| shaders == 0) {
+            return Err(format!(
+                "edit {} finds its text in none of the scene's shaders",
+                unused + 1
+            ));
+        }
+        let counts: Vec<String> = shaders.iter().map(ToString::to_string).collect();
+        Ok((!counts.is_empty()).then(|| counts.join(", ")))
+    }
+    #[cfg(not(all(
+        feature = "live-shaders",
+        any(target_os = "macos", target_os = "linux", target_os = "windows")
+    )))]
+    Ok(None)
+}
+
 /// Host time in the middle of a tick of the engine's 60 Hz clock.
 #[must_use]
 pub fn mid_tick(tick: u64) -> Duration {

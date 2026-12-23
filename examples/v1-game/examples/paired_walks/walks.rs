@@ -6,7 +6,9 @@ use thrum_bench::paired::{
     Frame,
     exchange::{Prepare, Prepared, Program, serve},
 };
-use thrum_test_support::paired::{ADDS_WORK, AddedWork, Stage, mid_tick, run_ticks, scale};
+use thrum_test_support::paired::{
+    ADDS_WORK, AddedWork, Stage, mid_tick, run_ticks, scale, shader_edits,
+};
 use v1_game::paired_timing::{self, Walk};
 
 /// Frames drawn before the walk so that history and exposure have settled.
@@ -34,6 +36,7 @@ impl Program for Game {
             added_work(),
         ))
         .map_err(|error| error.to_string())?;
+        let edited = shader_edits()?;
         walk.host
             .set_render_scale(scale(request.scale_percent).map_err(|error| error.to_string())?)
             .map_err(|error| error.to_string())?;
@@ -47,7 +50,7 @@ impl Program for Game {
                 .draw(&mut walk.host, mid_tick(tick))
                 .map_err(|error| error.to_string())?;
         }
-        let settings = BTreeMap::from([
+        let mut settings: BTreeMap<String, String> = BTreeMap::from([
             ("recipe", format!("{:?}", opened.capabilities.recipe())),
             (
                 "reconstruction",
@@ -59,6 +62,9 @@ impl Program for Game {
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value))
         .collect();
+        if let Some(shaders) = edited {
+            settings.insert("shaders each edit changed".to_owned(), shaders);
+        }
         let frames = walk.frames;
         self.0 = Some((stage, walk));
         Ok(Prepared { frames, settings })

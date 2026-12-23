@@ -22,4 +22,6 @@ wgpu = { version = "=30.0.1", default-features = false, features = ["webgpu"] }
 [features]
 creation-trace = ["dep:tracing", "dep:tracing-subscriber"]
 render = ["dep:thrum-render"]
+# Time find-and-replace edits of the joined shaders (`scripts/paired_timing.py time --variants`).
+live-shaders = ["render", "thrum-render/live-shaders"]
 render-registry = ["render", "thrum-render/test-support"]

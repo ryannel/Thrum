@@ -4,12 +4,17 @@
   python3 scripts/paired_timing.py time --walk forest --first ../main --second .
   python3 scripts/paired_timing.py time --walk river --recipe apple-tile --first ../main --second .
   python3 scripts/paired_timing.py time --walk valley --sun-hour 7 --second-set THRUM_CULLING=direct
+  python3 scripts/paired_timing.py time --walk river --variants tmp/trial/edits.toml
 
 Each version is a checkout of this repository that holds this command. `time` builds both, launches
 them as two programs, and has them draw the same frames in turns on Mac Metal, so the machine's load
 falls on both. It also times the first version against a second copy of itself, which shows the
 smallest gap the run can resolve. It then answers: faster, slower, or cannot tell. "Cannot tell"
 means the gap, if any, is below what the run could resolve. It is not "no difference".
+
+`--variants` times shader edits without building them. The file lists variants, and for each the text
+to find in the joined shaders and what to put there. All are timed against the unedited shaders in
+one run. See docs/PAIRED-TIMING.md.
 
 To compare your change with `main`, make a checkout of `main` once:
 
@@ -39,6 +44,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / '.orchestrate/evidence/BENCHMARKS/WP9'
@@ -53,6 +59,12 @@ WALKS = {
     'exit': (GAME, {'THRUM_SCENE': 'exit'}),
     'river': (WATER, {'THRUM_WATER_QUALITY': 'high'}),
 }
+# The parts of a walk that a report gives by themselves, as a name and its first frame. Another walk
+# is given in quarters.
+SEGMENTS = {'river': [('hold', 0), ('walk', 23), ('look up', 118)]}
+# The build that applies the edits of a variant at launch, and the variable that names their file.
+TRIALS = 'thrum-test-support/live-shaders'
+EDITS = 'THRUM_SHADER_EDITS'
 RECIPES = {'portable': {'THRUM_RECIPE': 'portable', 'THRUM_RECONSTRUCTION': 'taau'},
            'apple-tile': {'THRUM_RECIPE': 'apple-tile', 'THRUM_RECONSTRUCTION': 'metalfx'}}
 
@@ -100,11 +112,13 @@ def describe(checkout, program, note=''):
     return f'{git(checkout, "rev-parse", "HEAD")[:12]}{dirty}{note}, program {sha(program)[:12]}'
 
 
-def build(checkout, programs, keep, note='', variables=None, target=None):
+def build(checkout, programs, keep, note='', variables=None, target=None, features=()):
     """Build `programs` and the cooker, and keep copies that a later build cannot change."""
     keep.mkdir(parents=True, exist_ok=True)
     args = [arg for package, example in programs for arg in ('-p', package, '--example', example)]
-    built = cargo(checkout, *args, '-p', 'thrum-cook', '--bin', 'thrum-cook', target=target, variables=variables)
+    chosen = ['--features', ','.join(features)] if features else []
+    built = cargo(checkout, *args, '-p', 'thrum-cook', '--bin', 'thrum-cook', *chosen, target=target,
+                  variables=variables)
     kept = {}
     for name in [*(example for _, example in programs), 'thrum-cook']:
         kept[name] = keep / name
@@ -220,17 +234,103 @@ def pairs_of(settings):
     return values
 
 
+def read_variants(path):
+    """The variants of a file, each a name and its pairs of text to find and text to put there."""
+    try:
+        file = tomllib.loads(path.read_text())
+    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as error:
+        raise Failure(f'{path}: {error}') from error
+    variants = {}
+    for at, variant in enumerate(file.get('variant', []), 1):
+        name, edits = variant.get('name'), variant.get('edit')
+        if not isinstance(name, str) or not name or name in variants or name == 'stock':
+            raise Failure(f'{path}: variant {at} needs a name of its own')
+        pairs = [(edit.get('find'), edit.get('replace')) for edit in edits or []]
+        if not pairs or not all(isinstance(text, str) and '\0' not in text for pair in pairs for text in pair):
+            raise Failure(f'{path}: "{name}" needs an [[variant.edit]], each with the text of `find` and `replace`')
+        if not all(find for find, _ in pairs):
+            raise Failure(f'{path}: "{name}" has an edit that finds nothing')
+        variants[name] = pairs
+    if not variants:
+        raise Failure(f'{path} has no [[variant]]')
+    return variants
+
+
+def variant_versions(args, checkout, variants, out, scratch):
+    """The unedited shaders and then every variant, all from one build."""
+    program, _ = WALKS[args.walk]
+    print(f'Building {checkout}', flush=True)
+    version = build(checkout, [program], scratch / 'first', features=[TRIALS])
+    settings = pairs_of(args.first_set)
+    versions = []
+    for at, (name, pairs) in enumerate([('stock', []), *variants.items()]):
+        edits = out / 'edits' / str(at)
+        edits.parent.mkdir(parents=True, exist_ok=True)
+        edits.write_text('\0'.join(text for pair in pairs for text in pair))
+        versions.append(launcher(name, version, args.walk, args.recipe, settings | {EDITS: str(edits)}, out))
+    return versions
+
+
+def segments(walk, frames):
+    starts = SEGMENTS.get(walk) or [(f'quarter {at + 1}', frames * at // 4) for at in range(4)]
+    ends = [start for _, start in starts[1:]] + [frames]
+    return [(name, start, end) for (name, start), end in zip(starts, ends)]
+
+
+def segment_table(walk, frames, records):
+    """Each version's median gap from the first, for each part of the walk."""
+    parts = segments(walk, frames)
+    rows = []
+    for record in records:
+        first, second = record['plan']['versions']
+        gaps, own = {}, {}
+        for launch in record['launches']:
+            if launch['copy']:
+                continue
+            before, after = ({row['frame']: row['gpu_ms'] for row in side} for side in launch['launch']['frames'][:2])
+            for frame in before.keys() & after.keys():
+                gaps.setdefault(frame, []).append(after[frame] - before[frame])
+                own.setdefault(frame, []).append(before[frame])
+
+        def median(values, start, end):
+            found = [value for frame in range(start, end) for value in values.get(frame, [])]
+            return statistics.median(found) if found else None
+
+        if not rows:
+            rows.append([first['name'], *(median(own, start, end) for _, start, end in parts)])
+        rows.append([second['name'], *(median(gaps, start, end) for _, start, end in parts)])
+    head = ['', *(f'{name} ({start}-{end - 1})' for name, start, end in parts)]
+    lines = ['## Each part of the walk', '',
+             f'The median GPU time of {rows[0][0]}, then the median gap of each other version from it, in milliseconds.',
+             '', '| ' + ' | '.join(head) + ' |', '|---' * len(head) + '|']
+    for at, (name, *values) in enumerate(rows):
+        cells = ['none' if value is None else f'{value:.2f}' if at == 0 else f'{value:+.2f}' for value in values]
+        lines.append('| ' + ' | '.join([name, *cells]) + ' |')
+    return '\n'.join(lines) + '\n'
+
+
+def report_folders(out, versions):
+    """Where the driver puts the report of the first version with each other one."""
+    return [out, *(out / str(at) for at in range(2, len(versions)))]
+
+
 def time_versions(args):
     out = (args.out or ROOT / 'tmp/paired-timing/runs' / time.strftime('%Y%m%d-%H%M%S')).resolve()
     if (out / 'report.json').exists():
         raise Failure(f'{out} already holds a report')
+    variants = read_variants(args.variants) if args.variants else {}
     scratch = out / 'programs'
     driver = driver_program(scratch)
     program, _ = WALKS[args.walk]
     built = {}
     versions = []
+    if args.variants:
+        checkout = Path(git(args.first, 'rev-parse', '--show-toplevel'))
+        versions = variant_versions(args, checkout, variants, out, scratch)
     for side, checkout, settings in (('first', args.first, args.first_set),
                                      ('second', args.second, args.second_set)):
+        if args.variants:
+            break
         checkout = Path(git(checkout, 'rev-parse', '--show-toplevel'))
         if not (checkout / 'docs/PAIRED-TIMING.md').is_file():
             raise Failure(f'{checkout} has no paired timing program: it is older than BENCHMARKS WP9')
@@ -244,7 +344,13 @@ def time_versions(args):
     print(f'Taking turns on the {args.walk} walk, for up to {args.seconds:.0f} s.', flush=True)
     run_pairs(driver, make_plan(versions, args.walk, args, args.seconds), out, locked=True)
     shutil.rmtree(scratch)
-    print((out / 'report.md').read_text() + f'\n{out / "report.md"}')
+    folders = report_folders(out, versions)
+    for folder in folders:
+        print((folder / 'report.md').read_text())
+    records = [json.loads((folder / 'record.json').read_text()) for folder in folders]
+    table = segment_table(args.walk, json.loads((out / 'report.json').read_text())['walk_frames'], records)
+    (out / 'parts.md').write_text(table)
+    print(f'{table}\n{out / "report.md"}')
 
 
 def summary(report):
@@ -491,6 +597,8 @@ def main():
         timed.add_argument(f'--{side}-set', action='append', default=[], metavar='THRUM_NAME=VALUE',
                            help='launch this version with a setting; repeat for more')
         timed.add_argument(f'--{side}-name', help='its name in the report')
+    timed.add_argument('--variants', type=Path, metavar='FILE.toml',
+                       help='time these edits of the joined shaders against the first version, with no build of each')
     timed.add_argument('--out', type=Path, help='folder for the report (under tmp/paired-timing/runs by default)')
     timed.add_argument('--seconds', type=float, default=300, help='longest time to take turns (300)')
     proof = actions.add_parser('prove', help='show on the GPU that a known millisecond is found')
@@ -507,6 +615,8 @@ def main():
         action.add_argument('--resolve', type=float, default=0.5,
                             help='stop once a gap of this many milliseconds can be resolved (0.5)')
     args = parser.parse_args()
+    if args.action == 'time' and args.variants and (args.second != ROOT or args.second_set or args.second_name):
+        parser.error('--variants takes the place of the second version')
     if args.action != 'time':
         (EVIDENCE / 'reports').mkdir(parents=True, exist_ok=True)
     {'time': time_versions, 'prove': prove, 'walks': walks}[args.action](args)
