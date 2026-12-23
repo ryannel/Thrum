@@ -2,6 +2,7 @@
 mod bodies;
 mod compound_queries;
 mod contacts;
+mod fast;
 mod sensors_and_events;
 mod stack_and_sleep;
 mod trial;

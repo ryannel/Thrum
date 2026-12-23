@@ -24,9 +24,9 @@ pub(crate) enum Solid {
 /// One solid of a collider, placed about the entity.
 #[derive(Data, Copy)]
 pub(crate) struct Part {
-    solid: Solid,
-    offset: Vec3,
-    turn: Rot3,
+    pub(crate) solid: Solid,
+    pub(crate) offset: Vec3,
+    pub(crate) turn: Rot3,
 }
 
 impl Part {
@@ -327,12 +327,12 @@ impl Collider3d {
         self.layer
     }
 
-    pub(super) const fn is_sensor(&self) -> bool {
+    pub(crate) const fn is_sensor(&self) -> bool {
         self.sensor
     }
 
     /// Why no query can use this shape, if its parts are the reason.
-    pub(super) fn fault(&self) -> Option<String> {
+    pub(crate) fn fault(&self) -> Option<String> {
         let count = usize::from(self.parts.count);
         if count == 0 {
             Some("the compound has no parts".to_owned())

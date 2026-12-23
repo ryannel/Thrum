@@ -1,9 +1,10 @@
 //! Contact constraints between the shapes that come close enough to touch.
 use thrum_core::profile::Number as N;
-use thrum_sim3d::{ContactManifold, FixedPrimitive, Shape, Vector3, contact_manifold};
+use thrum_sim3d::{ContactManifold, FixedPrimitive, Shape, Vector3};
 
 use super::{
     BodyEntry, BodyStep, LevelInput, SPECULATIVE, Settings, StepError,
+    fast::{meet, travel},
     seams::{Surface, SurfaceId, settle_on_surface},
     solver::{Constraint, ContactInput, Rates},
 };
@@ -35,7 +36,10 @@ struct Touch {
     key: ContactKey,
     ranks: (usize, usize),
     shapes: (Shape, Shape),
+    /// Measured from where the tick starts, with its points where the two meet.
     manifold: ContactManifold,
+    /// How far each side has moved when they meet, as the other sees it.
+    shifts: (Vector3, Vector3),
 }
 
 impl BodyStep {
@@ -57,12 +61,14 @@ impl BodyStep {
             let margin = SPECULATIVE + self.margins[ranks.0] + self.margins[ranks.1];
             self.stats.pairs += 1;
             self.stats.manifold_tests += 1;
-            if let Ok(manifold) = contact_manifold(shapes.0, shapes.1, margin) {
+            let motion = self.travel(given, ranks.0) - self.travel(given, ranks.1);
+            if let Some(meeting) = meet(shapes.0, shapes.1, margin, motion, |found, _| found) {
                 let touch = Touch {
                     key: self.slot_key(a, b),
                     ranks,
                     shapes,
-                    manifold,
+                    manifold: meeting.at_start(),
+                    shifts: (meeting.shift, Vector3::ZERO),
                 };
                 self.touch(given, &touch);
             }
@@ -129,15 +135,19 @@ impl BodyStep {
         let surface = near[at];
         self.stats.pairs += 1;
         self.stats.manifold_tests += 1;
-        let travel = match surface.id {
-            SurfaceId::Level { .. } => N::ZERO,
-            SurfaceId::Body { slot } => self.margins[self.placement.slot_ranks[slot]],
-        };
-        let margin = SPECULATIVE + self.margins[rank] + travel;
-        let Ok(manifold) = contact_manifold(part, surface.shape, margin) else {
+        let mut margin = SPECULATIVE + self.margins[rank];
+        let mut motion = self.travel(given, rank);
+        if let SurfaceId::Body { slot } = surface.id {
+            let support = self.placement.slot_ranks[slot];
+            margin = margin + self.margins[support];
+            motion = motion - self.travel(given, support);
+        }
+        let Some(meeting) = meet(part, surface.shape, margin, motion, |found, part| {
+            settle_on_surface(found, part, at, near, margin)
+        }) else {
             return;
         };
-        let manifold = settle_on_surface(manifold, part, at, near, margin);
+        let (manifold, shift) = (meeting.at_start(), meeting.shift);
         let touch = match surface.id {
             SurfaceId::Level { piece, primitive } => {
                 let owner = self.placement.slots[slot];
@@ -151,6 +161,7 @@ impl BodyStep {
                     ranks: (rank, self.order.len()),
                     shapes: (part, surface.shape),
                     manifold,
+                    shifts: (shift, Vector3::ZERO),
                 }
             }
             SurfaceId::Body { slot: support } if slot < support => Touch {
@@ -158,15 +169,29 @@ impl BodyStep {
                 ranks: (rank, self.placement.slot_ranks[support]),
                 shapes: (part, surface.shape),
                 manifold,
+                shifts: (shift, Vector3::ZERO),
             },
             SurfaceId::Body { slot: support } => Touch {
                 key: self.slot_key(support, slot),
                 ranks: (self.placement.slot_ranks[support], rank),
                 shapes: (surface.shape, part),
                 manifold: manifold.flipped(),
+                shifts: (Vector3::ZERO, shift),
             },
         };
         self.touch(given, &touch);
+    }
+
+    /// How far a body would go this tick if it met nothing.
+    fn travel(&self, given: &Given<'_>, rank: usize) -> Vector3 {
+        if self.waves[rank] == 0 {
+            return Vector3::ZERO;
+        }
+        travel(
+            &given.bodies[self.order[rank]].body,
+            given.settings,
+            given.rates.h,
+        )
     }
 
     fn slot_key(&self, a: usize, b: usize) -> ContactKey {
@@ -201,7 +226,7 @@ impl BodyStep {
         let input = ContactInput {
             key: touch.key,
             ranks: touch.ranks,
-            centres: (a.0, b.0),
+            centres: (a.0 + touch.shifts.0, b.0 + touch.shifts.1),
             falls: (a.1, b.1),
             skins: (roundness(touch.shapes.0), roundness(touch.shapes.1)),
             manifold: touch.manifold,
@@ -226,7 +251,12 @@ impl BodyStep {
 }
 
 /// Gather the level primitives within `margin` of `part`, in piece and primitive order.
-fn surfaces_near(level: &LevelInput<'_>, part: Shape, margin: N, near: &mut Vec<Surface>) {
+pub(super) fn surfaces_near(
+    level: &LevelInput<'_>,
+    part: Shape,
+    margin: N,
+    near: &mut Vec<Surface>,
+) {
     let (min, max) = part.bounds();
     let widen = Vector3::new(margin, margin, margin);
     level

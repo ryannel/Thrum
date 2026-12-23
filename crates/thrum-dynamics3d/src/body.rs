@@ -1,5 +1,8 @@
 //! A body: its kind, shape, mass, place, turn, velocities and material.
-use std::fmt;
+use std::{
+    fmt,
+    ops::{Deref, DerefMut},
+};
 
 use thrum_core::profile::{
     Digest, Number as N, StateDecode, StateDecodeError, StateEncode, StateReader,
@@ -355,6 +358,8 @@ pub enum BodyError {
     InvalidShape,
     /// The place or turn is not finite, or the turn is not unit.
     InvalidPose,
+    /// A velocity, force or torque is not finite.
+    InvalidMotion,
     /// Linear or angular damping is negative or not finite.
     InvalidDamping,
     /// Friction is negative or not finite.
@@ -374,6 +379,7 @@ impl fmt::Display for BodyError {
             Self::InvalidCentre => "body centre of mass is not finite",
             Self::InvalidShape => "body shape must have finite sizes above zero",
             Self::InvalidPose => "body place or turn is not finite or turn is not unit",
+            Self::InvalidMotion => "body velocity, force or torque is not finite",
             Self::InvalidDamping => "body damping must be finite and nonnegative",
             Self::InvalidFriction => "body friction must be finite and nonnegative",
             Self::InvalidRestitution => "body restitution must be finite and within [0, 1]",
@@ -392,23 +398,48 @@ pub(crate) struct Stillness {
     pub(crate) turn: Turn,
 }
 
-/// A body: its kind, shape, mass, place, turn, velocities and material.
+/// A body: its [`BodyShape`] and, reached through it, its [`BodyState`].
+#[derive(Clone, Debug, PartialEq)]
+#[must_use]
+pub struct Body {
+    shape: BodyShape,
+    state: BodyState,
+}
+
+impl Deref for Body {
+    type Target = BodyState;
+    fn deref(&self) -> &BodyState {
+        &self.state
+    }
+}
+
+impl DerefMut for Body {
+    fn deref_mut(&mut self) -> &mut BodyState {
+        &mut self.state
+    }
+}
+
+/// Everything about a body but its shape: its kind, mass, place, turn, velocities and material.
+///
+/// It is plain data, so a world that keeps each shape elsewhere keeps this beside it and joins
+/// the two with [`Body::new`].
 ///
 /// A dynamic body that rests long enough falls asleep with everything it touches: it stays in
 /// the world and in every query, and the step skips it. Striking it, giving it a force, impulse
 /// or velocity, changing its place or material, or moving, changing, replacing or removing
 /// something it rests on wakes it. So does putting it into a world whose last step did not leave
 /// it asleep there. Reading it, or borrowing it mutably, does not.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 #[must_use]
-pub struct Body {
+pub struct BodyState {
     kind: BodyKind,
-    shape: BodyShape,
     inverse_mass: N,
     /// Centre of mass in the body's axes.
     centre: Vector3,
     /// Inverse inertia about the centre of mass in the body's axes.
     inverse_inertia: Inertia,
+    /// Whether nothing turns the body, as a character on its feet.
+    upright: bool,
     /// The body's origin, the centre of its shape.
     pub position: Vector3,
     /// The body's turn.
@@ -437,14 +468,14 @@ pub struct Body {
     stillness: Option<Stillness>,
 }
 
-impl Body {
-    fn new(kind: BodyKind, shape: BodyShape, position: Vector3, turn: Turn) -> Self {
+impl BodyState {
+    fn new(kind: BodyKind, position: Vector3, turn: Turn) -> Self {
         Self {
             kind,
-            shape,
             inverse_mass: N::ZERO,
             centre: Vector3::ZERO,
             inverse_inertia: Inertia::default(),
+            upright: false,
             position,
             turn,
             linear: Vector3::ZERO,
@@ -462,129 +493,9 @@ impl Body {
         }
     }
 
-    fn checked(shape: &BodyShape, position: Vector3, turn: Turn) -> Result<Turn, BodyError> {
-        if !shape.valid() {
-            return Err(BodyError::InvalidShape);
-        }
-        if !vec_is_finite(position) || !turn.is_unit() {
-            return Err(BodyError::InvalidPose);
-        }
-        Ok(turn)
-    }
-
-    /// A body that never moves.
-    ///
-    /// # Errors
-    /// The shape, place or turn is invalid.
-    pub fn fixed(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
-        let turn = Self::checked(&shape, position, turn)?;
-        Ok(Self::new(BodyKind::Static, shape, position, turn))
-    }
-
-    /// A body moved by its velocity alone.
-    ///
-    /// # Errors
-    /// The shape, place or turn is invalid.
-    pub fn kinematic(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
-        let turn = Self::checked(&shape, position, turn)?;
-        Ok(Self::new(BodyKind::Kinematic, shape, position, turn))
-    }
-
-    /// A dynamic body with a given mass, centre of mass and inertia.
-    ///
-    /// # Errors
-    /// The mass is zero, negative or not finite; the centre or inertia is invalid; or the
-    /// shape, place or turn is invalid.
-    pub fn dynamic(
-        shape: BodyShape,
-        mass: Mass,
-        position: Vector3,
-        turn: Turn,
-    ) -> Result<Self, BodyError> {
-        if !mass.kilograms.is_finite() {
-            return Err(BodyError::NonFiniteMass);
-        }
-        if mass.kilograms == N::ZERO {
-            return Err(BodyError::ZeroMass);
-        }
-        if mass.kilograms < N::ZERO {
-            return Err(BodyError::NegativeMass);
-        }
-        let inverse_mass = N::ONE / mass.kilograms;
-        if !inverse_mass.is_finite() || inverse_mass <= N::ZERO {
-            return Err(BodyError::NonFiniteMass);
-        }
-        if !vec_is_finite(mass.centre) {
-            return Err(BodyError::InvalidCentre);
-        }
-        let inverse_inertia = mass.inertia.inverse().ok_or(BodyError::InvalidInertia)?;
-        let turn = Self::checked(&shape, position, turn)?;
-        let mut body = Self::new(BodyKind::Dynamic, shape, position, turn);
-        body.inverse_mass = inverse_mass;
-        body.centre = mass.centre;
-        body.inverse_inertia = inverse_inertia;
-        Ok(body)
-    }
-
-    /// A dynamic body of a uniform density, its mass, centre of mass and inertia worked out
-    /// from its shape.
-    ///
-    /// # Errors
-    /// The density is invalid, or the shape, place or turn is invalid.
-    pub fn solid(
-        shape: BodyShape,
-        density: N,
-        position: Vector3,
-        turn: Turn,
-    ) -> Result<Self, BodyError> {
-        let mass = Mass::from_shape(&shape, density)?;
-        Self::dynamic(shape, mass, position, turn)
-    }
-
-    /// Set linear and angular damping, validating that both are finite and non-negative.
-    ///
-    /// # Errors
-    /// Either damping coefficient is negative or not finite.
-    pub fn with_damping(mut self, linear: N, angular: N) -> Result<Self, BodyError> {
-        if !linear.is_finite() || linear < N::ZERO || !angular.is_finite() || angular < N::ZERO {
-            return Err(BodyError::InvalidDamping);
-        }
-        self.linear_damping = linear;
-        self.angular_damping = angular;
-        Ok(self)
-    }
-
-    /// Set friction and restitution, validating that friction is finite and non-negative
-    /// and restitution is finite and within `[0, 1]`.
-    ///
-    /// # Errors
-    /// Friction is negative or not finite, or restitution is outside `[0, 1]` or not finite.
-    pub fn with_material(mut self, friction: N, restitution: N) -> Result<Self, BodyError> {
-        if !friction.is_finite() || friction < N::ZERO {
-            return Err(BodyError::InvalidFriction);
-        }
-        if !restitution.is_finite() || restitution < N::ZERO || restitution > N::ONE {
-            return Err(BodyError::InvalidRestitution);
-        }
-        self.friction = friction;
-        self.restitution = restitution;
-        Ok(self)
-    }
-
-    /// Mark this body as a sensor (exact overlap reporting only, no solver response).
-    pub fn with_sensor(mut self) -> Self {
-        self.sensor = true;
-        self
-    }
-
     /// How the body moves.
     pub fn kind(&self) -> BodyKind {
         self.kind
-    }
-
-    /// The body's shape.
-    pub fn shape(&self) -> &BodyShape {
-        &self.shape
     }
 
     /// Mass in kilograms, or zero for a static or kinematic body.
@@ -641,6 +552,11 @@ impl Body {
             BodyKind::Kinematic => [self.linear, self.angular] == [Vector3::ZERO; 2],
             BodyKind::Dynamic => self.asleep,
         }
+    }
+
+    /// Whether the body is upright.
+    pub fn is_upright(&self) -> bool {
+        self.upright
     }
 
     /// Leave the body asleep where it is.
@@ -724,17 +640,217 @@ impl Body {
         self.torque = self.torque + torque;
     }
 
+    /// Take the kind, mass, centre of mass and inertia of another body, as when this one gets
+    /// another shape, and keep everything else. An upright body still does not turn.
+    pub fn with_mass_of(mut self, made: &Self) -> Self {
+        self.kind = made.kind;
+        self.inverse_mass = made.inverse_mass;
+        self.centre = made.centre;
+        self.inverse_inertia = if self.upright {
+            Inertia::ZERO
+        } else {
+            made.inverse_inertia
+        };
+        self.wake();
+        self
+    }
+
+    /// Keep the turn the body has: contacts and pushes move it and never tip it over.
+    pub fn with_upright(mut self) -> Self {
+        self.upright = true;
+        self.inverse_inertia = Inertia::ZERO;
+        self.angular = Vector3::ZERO;
+        self.torque = Vector3::ZERO;
+        self
+    }
+
+    /// Say what is wrong with the state, for a step that refused it.
+    ///
+    /// # Errors
+    /// The first of its values that no step takes.
+    pub fn check(&self) -> Result<(), BodyError> {
+        let positive = |value: N| value.is_finite() && value >= N::ZERO;
+        let wrong = if !vec_is_finite(self.position) || !self.turn.is_unit() {
+            BodyError::InvalidPose
+        } else if !(positive(self.linear_damping) && positive(self.angular_damping)) {
+            BodyError::InvalidDamping
+        } else if !positive(self.friction) {
+            BodyError::InvalidFriction
+        } else if !positive(self.restitution) || self.restitution > N::ONE {
+            BodyError::InvalidRestitution
+        } else if !self.is_finite() {
+            BodyError::InvalidMotion
+        } else if self.kind != BodyKind::Dynamic {
+            return Ok(());
+        } else if self.inverse_mass <= N::ZERO {
+            BodyError::NonFiniteMass
+        } else if if self.upright {
+            self.inverse_inertia != Inertia::ZERO
+        } else {
+            self.inverse_inertia.inverse().is_none()
+        } {
+            BodyError::InvalidInertia
+        } else {
+            return Ok(());
+        };
+        Err(wrong)
+    }
+
+    fn is_valid(&self) -> bool {
+        self.check().is_ok()
+    }
+}
+
+impl Body {
+    /// Join a shape and a state. The step refuses the pair if either is invalid.
+    pub fn new(shape: BodyShape, state: BodyState) -> Self {
+        Self { shape, state }
+    }
+
+    fn checked(shape: &BodyShape, position: Vector3, turn: Turn) -> Result<Turn, BodyError> {
+        if !shape.valid() {
+            return Err(BodyError::InvalidShape);
+        }
+        if !vec_is_finite(position) || !turn.is_unit() {
+            return Err(BodyError::InvalidPose);
+        }
+        Ok(turn)
+    }
+
+    /// A body that never moves.
+    ///
+    /// # Errors
+    /// The shape, place or turn is invalid.
+    pub fn fixed(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
+        let turn = Self::checked(&shape, position, turn)?;
+        Ok(Self::new(
+            shape,
+            BodyState::new(BodyKind::Static, position, turn),
+        ))
+    }
+
+    /// A body moved by its velocity alone.
+    ///
+    /// # Errors
+    /// The shape, place or turn is invalid.
+    pub fn kinematic(shape: BodyShape, position: Vector3, turn: Turn) -> Result<Self, BodyError> {
+        let turn = Self::checked(&shape, position, turn)?;
+        Ok(Self::new(
+            shape,
+            BodyState::new(BodyKind::Kinematic, position, turn),
+        ))
+    }
+
+    /// A dynamic body with a given mass, centre of mass and inertia.
+    ///
+    /// # Errors
+    /// The mass is zero, negative or not finite; the centre or inertia is invalid; or the
+    /// shape, place or turn is invalid.
+    pub fn dynamic(
+        shape: BodyShape,
+        mass: Mass,
+        position: Vector3,
+        turn: Turn,
+    ) -> Result<Self, BodyError> {
+        if !mass.kilograms.is_finite() {
+            return Err(BodyError::NonFiniteMass);
+        }
+        if mass.kilograms == N::ZERO {
+            return Err(BodyError::ZeroMass);
+        }
+        if mass.kilograms < N::ZERO {
+            return Err(BodyError::NegativeMass);
+        }
+        let inverse_mass = N::ONE / mass.kilograms;
+        if !inverse_mass.is_finite() || inverse_mass <= N::ZERO {
+            return Err(BodyError::NonFiniteMass);
+        }
+        if !vec_is_finite(mass.centre) {
+            return Err(BodyError::InvalidCentre);
+        }
+        let inverse_inertia = mass.inertia.inverse().ok_or(BodyError::InvalidInertia)?;
+        let turn = Self::checked(&shape, position, turn)?;
+        let mut state = BodyState::new(BodyKind::Dynamic, position, turn);
+        state.inverse_mass = inverse_mass;
+        state.centre = mass.centre;
+        state.inverse_inertia = inverse_inertia;
+        Ok(Self::new(shape, state))
+    }
+
+    /// A dynamic body of a uniform density, its mass, centre of mass and inertia worked out
+    /// from its shape.
+    ///
+    /// # Errors
+    /// The density is invalid, or the shape, place or turn is invalid.
+    pub fn solid(
+        shape: BodyShape,
+        density: N,
+        position: Vector3,
+        turn: Turn,
+    ) -> Result<Self, BodyError> {
+        let mass = Mass::from_shape(&shape, density)?;
+        Self::dynamic(shape, mass, position, turn)
+    }
+
+    /// Keep the turn the body has: contacts and pushes move it and never tip it over.
+    pub fn with_upright(mut self) -> Self {
+        self.state = self.state.with_upright();
+        self
+    }
+
+    /// Set linear and angular damping, validating that both are finite and non-negative.
+    ///
+    /// # Errors
+    /// Either damping coefficient is negative or not finite.
+    pub fn with_damping(mut self, linear: N, angular: N) -> Result<Self, BodyError> {
+        if !linear.is_finite() || linear < N::ZERO || !angular.is_finite() || angular < N::ZERO {
+            return Err(BodyError::InvalidDamping);
+        }
+        self.linear_damping = linear;
+        self.angular_damping = angular;
+        Ok(self)
+    }
+
+    /// Set friction and restitution, validating that friction is finite and non-negative
+    /// and restitution is finite and within `[0, 1]`.
+    ///
+    /// # Errors
+    /// Friction is negative or not finite, or restitution is outside `[0, 1]` or not finite.
+    pub fn with_material(mut self, friction: N, restitution: N) -> Result<Self, BodyError> {
+        if !friction.is_finite() || friction < N::ZERO {
+            return Err(BodyError::InvalidFriction);
+        }
+        if !restitution.is_finite() || restitution < N::ZERO || restitution > N::ONE {
+            return Err(BodyError::InvalidRestitution);
+        }
+        self.friction = friction;
+        self.restitution = restitution;
+        Ok(self)
+    }
+
+    /// Mark this body as a sensor (exact overlap reporting only, no solver response).
+    pub fn with_sensor(mut self) -> Self {
+        self.sensor = true;
+        self
+    }
+
+    /// The body's shape.
+    pub fn shape(&self) -> &BodyShape {
+        &self.shape
+    }
+
+    /// Everything about the body but its shape.
+    pub fn state(&self) -> BodyState {
+        self.state
+    }
+
+    /// Put another state on the body's shape.
+    pub fn set_state(&mut self, state: BodyState) {
+        self.state = state;
+    }
+
     pub(crate) fn is_valid(&self) -> bool {
-        self.is_finite()
-            && self.shape.valid()
-            && self.turn.is_unit()
-            && self.linear_damping >= N::ZERO
-            && self.angular_damping >= N::ZERO
-            && self.friction >= N::ZERO
-            && self.restitution >= N::ZERO
-            && self.restitution <= N::ONE
-            && (self.kind != BodyKind::Dynamic
-                || (self.inverse_mass > N::ZERO && self.inverse_inertia.inverse().is_some()))
+        self.shape.valid() && self.state.is_valid()
     }
 }
 
@@ -744,13 +860,92 @@ pub(crate) fn apply_inverse_inertia(turn: Turn, inverse: Inertia, v: Vector3) ->
 
 impl StateEncode for Body {
     fn encode(&self, digest: &mut Digest<'_>) {
-        let kind: u8 = match self.kind {
-            BodyKind::Static => 0,
-            BodyKind::Kinematic => 1,
-            BodyKind::Dynamic => 2,
+        self.kind.encode(digest);
+        self.shape.encode(digest);
+        self.state.encode_rest(digest);
+    }
+}
+
+impl StateDecode for Body {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let kind = BodyKind::decode(reader)?;
+        let shape = BodyShape::decode(reader)?;
+        BodyState::decode_rest(kind, reader).map(|state| Self { shape, state })
+    }
+}
+
+impl StateEncode for BodyKind {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        let kind: u8 = match self {
+            Self::Static => 0,
+            Self::Kinematic => 1,
+            Self::Dynamic => 2,
         };
         kind.encode(digest);
-        self.shape.encode(digest);
+    }
+}
+
+impl StateDecode for BodyKind {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        match u8::decode(reader)? {
+            0 => Ok(Self::Static),
+            1 => Ok(Self::Kinematic),
+            2 => Ok(Self::Dynamic),
+            _ => Err(StateDecodeError::Invalid),
+        }
+    }
+}
+
+impl StateEncode for BodyState {
+    fn encode(&self, digest: &mut Digest<'_>) {
+        self.kind.encode(digest);
+        self.encode_rest(digest);
+    }
+
+    // The step asks this of every body it moves, and a digest is a slow way to ask it.
+    fn is_finite(&self) -> bool {
+        let vectors = [
+            self.centre,
+            self.position,
+            self.linear,
+            self.angular,
+            self.force,
+            self.torque,
+        ];
+        let numbers = [
+            self.inverse_mass,
+            self.linear_damping,
+            self.angular_damping,
+            self.restitution,
+            self.friction,
+            self.gravity_scale,
+        ];
+        let turn = self.turn;
+        vectors.into_iter().all(vec_is_finite)
+            && numbers.iter().all(N::is_finite)
+            && [turn.w, turn.x, turn.y, turn.z].iter().all(N::is_finite)
+            && self.inverse_inertia.is_finite()
+            && self.stillness.is_none_or(|still| {
+                still.seconds.is_finite() && vec_is_finite(still.centre) && still.turn.is_finite()
+            })
+    }
+}
+
+impl StateDecode for BodyState {
+    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
+        let kind = BodyKind::decode(reader)?;
+        Self::decode_rest(kind, reader)
+    }
+}
+
+/// The bits of a body's one byte of marks.
+const SENSOR: u8 = 1;
+const UPRIGHT: u8 = 2;
+const ASLEEP: u8 = 4;
+
+impl BodyState {
+    /// Write all but the kind, which goes first and before a body's shape.
+    fn encode_rest(&self, digest: &mut Digest<'_>) {
         self.inverse_mass.encode(digest);
         encode_vector(self.centre, digest);
         self.inverse_inertia.encode(digest);
@@ -763,10 +958,12 @@ impl StateEncode for Body {
         self.restitution.encode(digest);
         self.friction.encode(digest);
         self.gravity_scale.encode(digest);
-        self.sensor.encode(digest);
+        let marks = (u8::from(self.sensor) * SENSOR)
+            | (u8::from(self.upright) * UPRIGHT)
+            | (u8::from(self.asleep) * ASLEEP);
+        marks.encode(digest);
         encode_vector(self.force, digest);
         encode_vector(self.torque, digest);
-        self.asleep.encode(digest);
         self.stillness.is_some().encode(digest);
         if let Some(stillness) = self.stillness {
             stillness.seconds.encode(digest);
@@ -776,20 +973,14 @@ impl StateEncode for Body {
     }
 }
 
-impl StateDecode for Body {
-    fn decode(reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
-        let kind = match u8::decode(reader)? {
-            0 => BodyKind::Static,
-            1 => BodyKind::Kinematic,
-            2 => BodyKind::Dynamic,
-            _ => return Err(StateDecodeError::Invalid),
-        };
+impl BodyState {
+    fn decode_rest(kind: BodyKind, reader: &mut StateReader<'_>) -> Result<Self, StateDecodeError> {
         let mut body = Self {
             kind,
-            shape: BodyShape::decode(reader)?,
             inverse_mass: N::decode(reader)?,
             centre: decode_vector(reader)?,
             inverse_inertia: Inertia::decode(reader)?,
+            upright: false,
             position: decode_vector(reader)?,
             turn: Turn::decode(reader)?,
             linear: decode_vector(reader)?,
@@ -799,15 +990,24 @@ impl StateDecode for Body {
             restitution: N::decode(reader)?,
             friction: N::decode(reader)?,
             gravity_scale: N::decode(reader)?,
-            sensor: bool::decode(reader)?,
-            force: decode_vector(reader)?,
-            torque: decode_vector(reader)?,
-            asleep: bool::decode(reader)?,
+            sensor: false,
+            force: Vector3::ZERO,
+            torque: Vector3::ZERO,
+            asleep: false,
             stillness: None,
         };
+        let marks = u8::decode(reader)?;
+        if marks > SENSOR | UPRIGHT | ASLEEP {
+            return Err(StateDecodeError::Invalid);
+        }
+        body.sensor = marks & SENSOR != 0;
+        body.upright = marks & UPRIGHT != 0;
+        body.asleep = marks & ASLEEP != 0;
         if body.asleep && kind != BodyKind::Dynamic {
             return Err(StateDecodeError::Invalid);
         }
+        body.force = decode_vector(reader)?;
+        body.torque = decode_vector(reader)?;
         if bool::decode(reader)? {
             let stillness = Stillness {
                 seconds: N::decode(reader)?,

@@ -763,6 +763,14 @@ impl<'t> Level3d<'t> {
         (&self.built.index, self.built.mask(filter))
     }
 
+    /// The level's collision, and the name of each of its pieces, zero for the scene's own
+    /// ground. A piece that changes is another piece with another name.
+    pub(crate) fn pieces(&self) -> (&'t FixedLevel, impl Iterator<Item = u64> + 't) {
+        let names = &self.recipe.pieces;
+        let name = |source: &Source| source.entry.map_or(0, |entry| names[entry].id.0);
+        (&self.built.index, self.built.sources.iter().map(name))
+    }
+
     pub(crate) fn layer_of(&self, piece: usize) -> Layer {
         self.built.layers[usize::from(self.built.sources[piece].bit)]
     }

@@ -7,6 +7,9 @@ mod arrivals;
 mod bodies2d;
 #[cfg(feature = "multiplayer")]
 mod bodies2d_match;
+mod bodies3d;
+#[cfg(feature = "multiplayer")]
+mod bodies3d_match;
 mod camera_follow;
 mod camera_rig;
 mod camera_zoom;

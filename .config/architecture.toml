@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-network", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-derive]
 manifest = "crates/thrum-derive/Cargo.toml"
@@ -65,8 +65,9 @@ allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
 
 [packages.thrum-dynamics3d]
 manifest = "crates/thrum-dynamics3d/Cargo.toml"
-rule_package = true
-allowed_workspace_dependencies = ["thrum-core", "thrum-sim3d"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core", "thrum-sim3d"]
+profile_base = true
+profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity." }
 
 [packages.thrum-npc]
 manifest = "crates/thrum-npc/Cargo.toml"
@@ -231,6 +232,26 @@ traces = [
 manifest = "examples/bodies-sdk-run/Cargo.toml"
 allowed_workspace_dependencies = ["bodies-sdk"]
 implicit_dependencies = { wasm-bindgen = "the bodies runner's wasm_bindgen export" }
+
+[packages.bodies3d-sdk]
+manifest = "examples/bodies3d-sdk/Cargo.toml"
+rule_package = true
+rules_module = true
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.bodies3d-sdk.conformance]
+runner = "bodies3d-sdk-run"
+sizes = [[60, 1200]]
+wire = false
+witnesses = ["contacts_begun", "contacts_pressed", "entered", "push_ticks", "lift_ticks", "slept", "woken", "changed_rewinds"]
+traces = [
+    { name = "yard", retained = "examples/bodies3d-sdk/retained/yard.txt", variant = false, witnesses = [] },
+]
+
+[packages.bodies3d-sdk-run]
+manifest = "examples/bodies3d-sdk-run/Cargo.toml"
+allowed_workspace_dependencies = ["bodies3d-sdk"]
+implicit_dependencies = { wasm-bindgen = "the yard runner's wasm_bindgen export" }
 
 [packages.course-3d]
 manifest = "examples/course-3d/Cargo.toml"

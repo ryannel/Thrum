@@ -1,0 +1,23 @@
+[package]
+name = "bodies3d-sdk"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "A yard of crates, a rain of loose things and a pile, on 3D rigid bodies, authored with the Thrum SDK"
+autotests = false
+
+[features]
+# The window and capture, for `cargo play`; the conformance runner builds without them.
+default = ["play"]
+play = ["thrum/play"]
+
+[dependencies]
+thrum = { package = "thrum-engine", path = "../../crates/thrum", default-features = false }
+
+[[test]]
+name = "it"
+path = "tests/it.rs"
+
+[lints]
+workspace = true

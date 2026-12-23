@@ -1066,3 +1066,37 @@ fn step_refusals_preserve_prior_state() {
     assert_eq!(b, warmed);
     assert_eq!(c, base_contacts);
 }
+
+#[test]
+fn an_upright_body_moves_and_never_turns() {
+    let shape = BodyShape::Capsule {
+        half_height: N::literal(0.5),
+        radius: N::literal(0.4),
+    };
+    let turn = Turn::new(N::ONE, N::ZERO, N::ONE, N::ZERO).expect("turn");
+    let mut body = Body::solid(shape, N::ONE, Vector3::ZERO, turn)
+        .expect("body")
+        .with_upright();
+    let top = Vector3::new(N::ZERO, N::ONE, N::ZERO);
+    body.apply_impulse_at(Vector3::AXES[0], top);
+    body.apply_force_at(Vector3::AXES[2], top);
+    let mut entries = [BodyEntry {
+        id: StableId(1),
+        body,
+    }];
+    let mut step = BodyStep::new();
+    step.step(&Settings::default(), &mut entries, &mut Contacts::new())
+        .expect("step");
+    let after = &entries[0].body;
+    assert!(after.linear.x > N::ZERO && after.linear.z > N::ZERO);
+    assert_eq!((after.turn, after.angular), (turn, Vector3::ZERO));
+
+    // The state alone, joined to the shape again, is the same body, and so are its bytes.
+    let joined = Body::new(after.shape().clone(), after.state());
+    assert_eq!(&joined, after);
+    let mut bytes = StateBytes::new(4096);
+    bytes.record(|digest| after.encode(digest));
+    let bytes = bytes.into_bytes().expect("bytes");
+    let mut reader = StateReader::new(&bytes, bytes.len()).expect("reader");
+    assert_eq!(&Body::decode(&mut reader).expect("read back"), after);
+}

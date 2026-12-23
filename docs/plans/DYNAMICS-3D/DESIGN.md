@@ -4,8 +4,8 @@
 rest, and the rules can read what it struck and how hard. Every device that steps the same bodies from the same inputs
 gets the same bits.
 
-It is a kernel inside the engine. The public SDK has no 3D bodies: the users are `examples/dynamics3d-run`, which proves
-it, and `examples/lighting`, where one crate is knocked off a deck and falls. General terms are in [the
+It is a kernel inside the engine. A game reaches it through the SDK's `Body3d`, `Collider3d` and `physics3d::step`
+([the bodies chapter](../../sdk/bodies.md); `crates/thrum/src/physics3d.rs`). General terms are in [the
 glossary](../GLOSSARY.md). Shapes, contact points and level ground come from [SIM-3D](../SIM-3D/DESIGN.md), and the
 arithmetic from [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile). Paths below are inside
 `crates/thrum-dynamics3d/src/`.
@@ -15,7 +15,8 @@ arithmetic from [the rules profile](../SIM-2D/DESIGN.md#the-rules-profile). Path
 - **`Body`** (`body.rs`) is one thing: a static, kinematic or dynamic kind, a shape, a pose, velocities, mass, friction,
   bounce and damping, and how long it has been still. Its shape is a sphere, a capsule along Y, a cuboid or a compound
   of parts. `Mass::from_shape` works out the mass, centre and inertia from a density. A body may be a sensor, which
-  notices and never pushes.
+  notices and never pushes, or upright, which nothing turns. `BodyState` is all of it but the shape, as plain data. The
+  SDK keeps that in `Body3d` and the shape in `Collider3d`, and joins the two for a step.
 - **`Contacts`** (`contacts.rs`) is what the last tick left behind: touching pairs with their points and impulses,
   sensor overlaps, and a copy of each sleeping, static and kinematic body.
 - **`BodyStep`** (`step.rs`) is reusable scratch with the calls `step`, for bodies alone, and `step_with_level`, over a
@@ -119,6 +120,13 @@ end, and any sensor event, carries no place. (A 2D end keeps its last one.)
 
 Contacts are looked for as far as a body can travel this tick, so it stops at a thin wall. The body that travels further
 finds the pair. When every search was widened for the fastest body, one bullet slowed the whole scene.
+
+Such a contact is a plane through the nearest corner, and a ball thrown past a crate struck a plane that was not there.
+So a pair whose gap the tick would close is swept along both bodies' ways (`step/fast.rs`). It gets the contact of the
+place where the two meet, or none if they pass. The sweep knows nothing of spin, which can carry a corner through a thin
+wall. After the solve a body is therefore held where the middle of one of its parts would go through something. So no wall
+is too thin for a body's middle, though a corner of a fast spinning body can be through one for a tick. A sensor is tested
+only where the tick ends.
 
 ### Spin is kept simple
 

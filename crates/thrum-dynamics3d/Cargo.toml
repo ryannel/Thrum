@@ -14,6 +14,9 @@ workspace = true
 thrum-core = { version = "=0.1.0", path = "../thrum-core" }
 thrum-sim3d = { version = "=0.1.0", path = "../thrum-sim3d" }
 
+[build-dependencies]
+thrum-build-id = { version = "=0.1.0", path = "../thrum-build-id" }
+
 # Integration tests: one target `it` holds every test file (GATE-TIME mechanism 10).
 [[test]]
 name = "it"

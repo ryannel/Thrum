@@ -420,7 +420,7 @@ fn a_rule_that_changes_a_sleeper_wakes_its_group() {
         ("friction", |body| body.friction = n(0.1)),
         ("damping", |body| body.linear_damping = n(0.1)),
         ("gravity", |body| body.gravity_scale = n(0.5)),
-        ("call", Body::wake),
+        ("call", |body| body.wake()),
     ];
     let (level, ids) = (box_floor(), [FLOOR]);
     let mut bodies = stack(3, 0.0);

@@ -2816,15 +2816,18 @@ fn inside(game: &mut TestGame) -> Result<bool> {
 | `T0609` | A rectangle has reversed bounds. | Supply valid geometry in the 2D query domain. |
 | `T0610` | An ordinary rule takes `Placed`. | Take `Placed` in the function registered by `Tileset::spawns`. |
 
-[Rigid bodies in 2D](bodies.md)
+[Rigid bodies](bodies.md)
 
-# Rigid bodies in 2D
+# Rigid bodies
 
 A rigid body is a thing the engine moves for you: it falls, meets other bodies and the level, bounces,
 slides, spins, comes to rest and tells you how hard it met something. Rocks that tumble, crates a
 character shoves and a lift that carries them are bodies. A prefab gets a body the same way a spawn does:
 list `Body2d` among its components. This chapter gives a prefab a body, puts the step
 among a scene's rules, moves bodies from rules and reads their contacts.
+
+It is written for 2D. A 3D game has the same bodies under the same names, with `3d` for `2d`, and
+[Bodies in 3D](#bodies-in-3d) says what differs.
 
 The step is tuned for things near a metre across, measured in world units: a crate of 1, a rock of 0.5 to 2,
 a person 1.8 tall. Much smaller or much larger things still work, but settle less well.
@@ -2876,12 +2879,12 @@ A dynamic body's mass and turning inertia come from its shape and `.density(d)`,
 otherwise. `.mass(m)` sets the density that gives that mass instead. `mass_now()` reads the mass, and it is
 right in the tick the body is spawned, before any step. `.bounce(b)` keeps that share of the speed of
 approach, from 0 to 1, and `.friction(f)` is how much a sliding contact resists. `.damping(linear, angular)`
-slows a body down a little every tick, as air would. `.moving(velocity)` and `.spinning(turns_per_second)`
-start a body in motion.
+slows a body down a little every tick, as air would, and a ball on level ground rolls for ever without it.
+`.moving(velocity)` and `.spinning(turns_per_second)` start a body in motion.
 
 The game refuses a body it cannot make, at startup by the prefab's name and in the tick by the rule's name:
 a body with no collider, a body whose collider has an offset, a polygon of more than eight points or one
-that is not convex, and a polygon on an entity with no body.
+that is not convex, a density or mass that is not above zero, and a polygon on an entity with no body.
 
 ## Put the step in a scene
 
@@ -3093,6 +3096,190 @@ fn stir(mut bodies: Query<'_, &mut Body2d>, tick: Tick) {
 }
 ```
 
+## When a step is refused
+
+A step that cannot be taken stops the game with T0252, the entity and the reason, and the world stays as the
+last good tick left it. It happens to a body whose numbers are no longer finite and to one that left the world:
+a body that falls past the level falls for ever, and after a minute or so it is out of reach. Despawn what falls
+below the level, as this rule does, or catch it with a floor.
+
+```rust
+use thrum::prelude::*;
+
+fn lost(bodies: Query<'_, (Entity, &Transform2d), With<Body2d>>, mut entities: Entities<'_>) {
+    for (body, at) in &bodies {
+        if at.position.y < -100 {
+            entities.despawn(body);
+        }
+    }
+}
+```
+
+## See what a pile is doing
+
+`thrum mcp` reads a running game's bodies. Its `resource` tool reads `PhysicsContacts` in a 2D game and
+`PhysicsContacts3d` in a 3D one: how many bodies the last step found awake and asleep, how many it woke and
+put to sleep, how many contacts it solved and the deepest overlap it left, and then the pairs that touch, the
+hardest pressed first, each with its two entities, its contact points and its impulse. Its `entity` tool reads
+one body's kind, velocity, spin, mass and whether it sleeps. What a step costs is the time of the rule
+`physics::step` or `physics3d::step` in the `profile` tool.
+
+## Bodies in 3D
+
+`Body3d` goes beside a `Collider3d` and a `Transform3d`. `scene.physics3d(..)`, `Physics3d`, `physics3d::step`
+and `Contact3d` do what this chapter says of their 2D twins, with the same defaults: gravity of 9.81 metres a
+second a second down, four sub-steps, a density of 1, a friction of 0.6 and no bounce. Units are metres, and the
+calls of a body are the same ones, by the same names.
+
+```rust
+use thrum::prelude::*;
+
+const GROUND: Layer = Layer::new("ground");
+
+/// The hardest blow so far.
+#[derive(Resource, Default)]
+struct Hardest(Num);
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.physics3d(Physics3d::default().report_above(20));
+    scene.on_enter(stack);
+    scene.rules((throw, physics3d::step, thump));
+}
+
+fn stack(mut entities: Entities) {
+    for level in 0..10 {
+        entities.spawn((
+            Transform3d::at(0, Num::from(level) + num(0.5), 0),
+            Body3d::dynamic(),
+            Collider3d::cuboid(1, 1, 1),
+            Model::cuboid(1, 1, 1),
+        ));
+    }
+}
+
+fn throw(mut entities: Entities, tick: Tick) {
+    if tick.every(seconds(5)) {
+        entities.spawn((
+            Transform3d::at(-8, 3, 0),
+            Body3d::dynamic().density(8).moving(vec3(20, 2, 0)),
+            Collider3d::sphere(0.6),
+            Model::sphere(0.6),
+        ));
+    }
+}
+
+fn thump(contacts: Events<Contact3d>, mut hardest: ResMut<Hardest>) {
+    for contact in contacts.read().filter(|contact| contact.kind == ContactKind::Pressed) {
+        hardest.0 = hardest.0.max(contact.impulse);
+    }
+}
+
+#[test]
+fn the_stack_comes_to_rest() -> Result {
+    let mut game = Game::new("Yard").resource(Hardest::default()).scene(yard).test()?;
+    game.step_for(seconds(2))?;
+    for body in game.find::<With<Body3d>>() {
+        assert!(game.get::<Body3d>(body)?.asleep());
+    }
+    Ok(())
+}
+```
+
+What differs in 3D:
+
+- **Shapes.** A body takes its collider as it is: a sphere, a capsule, a box or a compound of up to eight of them,
+  each with its offset and its turn, at the scale of the entity's `Transform3d`. A crate can stand on its entity's
+  origin with `.standing()`, and a hammer is a compound with a heavy head: its centre of mass and how it turns
+  come from where its parts are. `Collider3d` has no polygon.
+- **Spin** is a `Vec3`: the axis the body turns about, as long as the turns a second. `spinning(vec3(0, 0.5, 0))`
+  turns a top half a turn a second.
+- **Sensors.** A body whose collider is a `.sensor()` pushes nothing and nothing pushes it. Its contacts say who is
+  in it: they begin and end like any other, with `contact.sensor` true and no impulse. Give a doorway that never
+  moves `Body3d::fixed()`. A sensor does not report the level.
+- **The level** is every solid piece of it: terrain, solid models, boxes and the scene's ground, which is solid once
+  it is on a layer, as in `Ground::flat().on(GROUND)`. All of it has a friction of 0.6 and no bounce. A body can
+  roll over the seams of a terrain or a row of boxes without tripping on them.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Doorway;
+
+#[derive(Resource, Default)]
+struct Entered(u32);
+
+fn hammer(at: Vec3) -> impl Spawn {
+    let shape = Collider3d::compound(&[
+        Collider3d::cuboid(0.1, 1, 0.1),
+        Collider3d::cuboid(0.5, 0.25, 0.25).offset(0, 0.6, 0),
+    ]);
+    (
+        Transform3d::at(at.x, at.y, at.z),
+        Body3d::dynamic().mass(4).spinning(vec3(0, 0, 1)),
+        shape,
+    )
+}
+
+fn doorway() -> impl Spawn {
+    (Transform3d::at(4, 1, 0), Body3d::fixed(), Collider3d::cuboid(1, 2, 2).sensor(), Doorway)
+}
+
+fn count(contacts: Events<Contact3d>, doors: Query<(), With<Doorway>>, mut entered: ResMut<Entered>) {
+    for contact in contacts.read() {
+        let door = contact.entities().any(|entity| doors.get(entity).is_some());
+        if contact.sensor && door && contact.kind == ContactKind::Began {
+            entered.0 += 1;
+        }
+    }
+}
+```
+
+A character pushes crates in the same two ways as in 2D. An upright dynamic body is steered by its velocity and is
+pushed back; a kinematic one goes where the level's `move_shape` lets it, and pushes whatever is in its way.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Actions)]
+struct Walk {
+    #[bind(Keys::A_D)]
+    x: Axis,
+}
+
+const GROUND: Layer = Layer::new("ground");
+
+fn worker(_: Joined) -> impl Spawn {
+    (
+        Transform3d::at(0, 0, 0),
+        Body3d::dynamic().mass(70).upright(),
+        Collider3d::capsule(0.4, 1.8).standing(),
+    )
+}
+
+fn walk(body: &mut Body3d, input: &Walk) {
+    let fall = body.velocity().y;
+    body.set_velocity(vec3(input.x * 4, fall, 0));
+}
+
+fn yard(scene: &mut Scene) {
+    scene.ground(Ground::flat().on(GROUND));
+    scene.players().spawn(worker).control(walk);
+    scene.rules(physics3d::step);
+}
+```
+
+### Fast bodies in 3D
+
+A fast small body does not pass through a thin wall. The step sweeps each body along its way through the tick, so
+a ball thrown at 200 metres a second stops at a wall of four centimetres, whether the wall is the level's, fixed or
+dynamic, and a ball that only flies past the corner of a crate is not touched by it. Two limits remain. The sweep
+follows the way of a body and not its spin, so a corner of a thing that spins very fast can be through a thin wall
+for a tick, though never its middle. And a tick reports the places where bodies end, so a sensor thinner than a
+body's way in one tick can be missed: make a gate as deep as the fastest thing goes in a tick, which is one metre at
+60 metres a second.
+
 ## A character among bodies, in a match
 
 In a match, bodies are confirmed state, as a crowd is: every machine steps them alike and no dynamic body is
@@ -3151,13 +3338,15 @@ fn confirmed(scene: &mut Scene) {
 ## What is not built
 
 - Joints, which pin two bodies together, are not built.
-- A body has one shape; a body of several shapes is not built.
+- In 2D a body has one shape; a body of several shapes is not built. In 3D it is.
 - Which bodies meet which, by layer, is not built: every body meets every other.
 - A body's own report threshold is not built; the scene's threshold is the only one.
 - A body cannot pass up through a one-way piece; to a body it is a thin solid shelf.
 - `Space2d` does not meet a turned rect or capsule, or a polygon, exactly: it finds a turned rect or capsule
   as if it were not turned, and a polygon by the circle around it.
-- Nothing stops two small bodies moving fast from passing through each other.
+- In 2D nothing stops two small bodies moving fast from passing through each other. In 3D the step does.
+- A body on an entity with a parent is not built. The step takes an entity's `Transform2d` or `Transform3d` for a
+  place in the world, and a child's is its place on its parent, so put bodies on entities with no parent.
 
 [Run on the Mac, in Chrome and on the simulator](run.md)
 
@@ -8610,12 +8799,13 @@ command that built the game.
 | T0238 | A scene registers two `players().spawn(..)` lines. | Keep one character spawn line. |
 | T0239 | Two control lines can run in the same phase. | Give each phase one control line. |
 | T0240 | A spawn function or condition takes a parameter that writes. | Only read the world there, and move the write to an ordinary rule. |
-| T0241 | A control function reads something a match cannot predict, its character's `Body2d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
+| T0241 | A control function reads something a match cannot predict, its character's `Body2d` or `Body3d` among them. | Add `.unpredicted()` to the control line, or move the read into a rule ([bodies](bodies.md)). |
 | T0242 | An `Aim` field has a wrong `#[aim(..)]` range or a source that cannot turn it, or `#[aim]` is on another kind of field. | Write `#[aim(pitch = -80.0..=80.0)]` on an `Aim` bound to `Mouse::look()`, `Touch::look()` or a stick ([input](input.md#look-up-down-and-around)). |
 | T0243 | Two looks in one action map turn with the same device, and one is an `Aim`. | Keep one look on each device, or move one to a map with its own context. |
 | T0244 | A `#[bind(..)]` names an input source that doesn't exist, or one that fills another kind of action, such as `Keys::WASD` on a `Button`. | Use the name the error suggests, or one from [the table](input.md) that fills the field's type. |
-| T0250 | A scene's rules name `physics::step` twice. | Name the step once ([bodies](bodies.md)). |
-| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0250 | A scene's rules name `physics::step` or `physics3d::step` twice. | Name the step once ([bodies](bodies.md)). |
+| T0251 | A body cannot be made: it has no collider, its collider has an offset, its polygon has more than eight points or is not convex, or a polygon has no body. In 3D: its collider has no parts, more than eight or one without a size. In both: its density or mass is not above zero. | Correct the prefab or the spawn the message names ([bodies](bodies.md)). |
+| T0252 | The step cannot move a body: it is outside the world, or its place, velocity or a push on it is not a finite number. The message names the entity. | Correct the rule that moved it last, and despawn what falls out of the level ([bodies](bodies.md#when-a-step-is-refused)). |
 
 ### While rules run: T03 and T04
 
@@ -9827,6 +10017,329 @@ pub fn wake(&mut self)
 Wake the body's island.
 ```rust
 fn rouse(body: &mut thrum::Body2d) { body.wake(); }
+```
+
+## `thrum::Body3d`
+
+```rust
+pub struct Body3d {
+    /* private fields */
+}
+```
+
+A rigid body: how the entity's [`Collider3d`] moves.
+
+`Body3d::dynamic()` is moved by the step, under gravity, forces and contacts.
+`Body3d::kinematic()` is moved by a rule, and pushes without being pushed.
+`Body3d::fixed()` never moves (`static` is a Rust keyword). The collider on the same
+entity is the body's shape, with its offset, its turn and its parts, and a collider that is
+a sensor makes a body that reports what it overlaps and touches nothing.
+
+A rule changes a body by calling it: each call wakes the body's island, and a mutable
+borrow that calls nothing wakes nothing, so a settled pile sleeps.
+```rust
+use thrum::prelude::*;
+fn rock(at: Vec3) -> impl Spawn {
+    (Transform3d::at(at.x, at.y, at.z), Body3d::dynamic().density(2).bounce(0.4), Collider3d::sphere(0.5))
+}
+let _ = rock(vec3(0, 4, 0));
+```
+
+Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `Body3d::dynamic`
+
+```rust
+pub fn dynamic() -> Self
+```
+
+A body moved by the step, under gravity, forces and contacts.
+```rust
+let _ = thrum::Body3d::dynamic();
+```
+
+### `Body3d::kinematic`
+
+```rust
+pub fn kinematic() -> Self
+```
+
+A body a rule moves, by its velocity or by writing its `Transform3d`. It pushes
+dynamic bodies and is not pushed or slowed by them.
+```rust
+let _ = thrum::Body3d::kinematic();
+```
+
+### `Body3d::fixed`
+
+```rust
+pub fn fixed() -> Self
+```
+
+A static body, which never moves unless a rule writes its `Transform3d`.
+```rust
+let _ = thrum::Body3d::fixed();
+```
+
+### `Body3d::density`
+
+```rust
+pub fn density(self, density: impl Into<Num>) -> Self
+```
+
+Set the density, which with the collider gives a dynamic body its mass, its centre of
+mass and its inertia. It is 1 unless said.
+```rust
+let _ = thrum::Body3d::dynamic().density(2);
+```
+
+### `Body3d::mass`
+
+```rust
+pub fn mass(self, mass: impl Into<Num>) -> Self
+```
+
+Set the mass, by setting the density that gives it with the collider.
+```rust
+let _ = thrum::Body3d::dynamic().mass(70);
+```
+
+### `Body3d::bounce`
+
+```rust
+pub fn bounce(self, bounce: impl Into<Num>) -> Self
+```
+
+Set the bounce: 0 keeps none of the speed of approach, 1 keeps all of it.
+```rust
+let _ = thrum::Body3d::dynamic().bounce(0.5);
+```
+
+### `Body3d::friction`
+
+```rust
+pub fn friction(self, friction: impl Into<Num>) -> Self
+```
+
+Set the friction; a pair uses the square root of the two products. 0.6 unless said.
+```rust
+let _ = thrum::Body3d::dynamic().friction(0.9);
+```
+
+### `Body3d::damping`
+
+```rust
+pub fn damping(self, linear: impl Into<Num>, angular: impl Into<Num>) -> Self
+```
+
+Set the damping of the linear and the angular velocity, per second.
+```rust
+let _ = thrum::Body3d::dynamic().damping(0.1, 0.5);
+```
+
+### `Body3d::gravity_scale`
+
+```rust
+pub fn gravity_scale(self, share: impl Into<Num>) -> Self
+```
+
+Set the body's share of gravity: 0 does not fall, 1 falls as the scene says.
+```rust
+let _ = thrum::Body3d::dynamic().gravity_scale(0);
+```
+
+### `Body3d::upright`
+
+```rust
+pub fn upright(self) -> Self
+```
+
+A dynamic body that never turns, for a character: contacts and forces move it and
+do not tip it, and it keeps the rotation it was given.
+```rust
+let _ = thrum::Body3d::dynamic().mass(70).upright();
+```
+
+### `Body3d::moving`
+
+```rust
+pub fn moving(self, velocity: Vec3) -> Self
+```
+
+Start with a velocity, in metres a second.
+```rust
+let _ = thrum::Body3d::dynamic().moving(thrum::vec3(2, 0, 0));
+```
+
+### `Body3d::spinning`
+
+```rust
+pub fn spinning(self, turns_a_second: Vec3) -> Self
+```
+
+Start with a spin: the axis it turns about, as long as the turns a second.
+```rust
+let _top = thrum::Body3d::dynamic().spinning(thrum::vec3(0, 0.5, 0));
+```
+
+### `Body3d::velocity`
+
+```rust
+pub fn velocity(&self) -> Vec3
+```
+
+The velocity of the body's centre of mass, in metres a second.
+```rust
+assert_eq!(thrum::Body3d::dynamic().velocity(), thrum::Vec3::ZERO);
+```
+
+### `Body3d::spin`
+
+```rust
+pub fn spin(&self) -> Vec3
+```
+
+The spin: the axis the body turns about, as long as the turns a second.
+```rust
+assert_eq!(thrum::Body3d::dynamic().spin(), thrum::Vec3::ZERO);
+```
+
+### `Body3d::mass_now`
+
+```rust
+pub fn mass_now(&self) -> Num
+```
+
+The mass of a dynamic body, from its collider and density or as given, or zero for
+a kinematic or fixed body. It is right from the spawn, before any step.
+```rust
+fn heavy(body: &thrum::Body3d) -> bool { body.mass_now() > 10 }
+```
+
+### `Body3d::asleep`
+
+```rust
+pub fn asleep(&self) -> bool
+```
+
+Whether the body sleeps: its island has rested and the step skips it.
+```rust
+assert!(!thrum::Body3d::dynamic().asleep());
+```
+
+### `Body3d::is_dynamic`
+
+```rust
+pub fn is_dynamic(&self) -> bool
+```
+
+Whether the body is dynamic.
+```rust
+assert!(thrum::Body3d::dynamic().is_dynamic());
+```
+
+### `Body3d::is_kinematic`
+
+```rust
+pub fn is_kinematic(&self) -> bool
+```
+
+Whether the body is kinematic.
+```rust
+assert!(thrum::Body3d::kinematic().is_kinematic());
+```
+
+### `Body3d::set_velocity`
+
+```rust
+pub fn set_velocity(&mut self, velocity: Vec3)
+```
+
+Set the velocity, in metres a second, and wake the body's island.
+```rust
+fn hop(body: &mut thrum::Body3d) { body.set_velocity(thrum::vec3(0, 5, 0)); }
+```
+
+### `Body3d::set_spin`
+
+```rust
+pub fn set_spin(&mut self, turns_a_second: Vec3)
+```
+
+Set the spin, about an axis as long as the turns a second, and wake the body's island.
+An upright body keeps no spin.
+```rust
+fn twirl(body: &mut thrum::Body3d) { body.set_spin(thrum::vec3(0, 1, 0)); }
+```
+
+### `Body3d::push`
+
+```rust
+pub fn push(&mut self, force: Vec3)
+```
+
+Push a dynamic body through its centre of mass for the next step, and wake its island.
+```rust
+fn blow(body: &mut thrum::Body3d) { body.push(thrum::vec3(3, 0, 0)); }
+```
+
+### `Body3d::push_at`
+
+```rust
+pub fn push_at(&mut self, force: Vec3, at: Vec3)
+```
+
+Push a dynamic body at a world point for the next step, which also turns it, and
+wake its island.
+```rust
+fn shove(body: &mut thrum::Body3d, at: thrum::Vec3) { body.push_at(thrum::vec3(3, 0, 0), at); }
+```
+
+### `Body3d::impulse`
+
+```rust
+pub fn impulse(&mut self, impulse: Vec3)
+```
+
+Change a dynamic body's velocity at once by an impulse through its centre of mass, and
+wake its island.
+```rust
+fn kick(body: &mut thrum::Body3d) { body.impulse(thrum::vec3(0, 6, 0)); }
+```
+
+### `Body3d::impulse_at`
+
+```rust
+pub fn impulse_at(&mut self, impulse: Vec3, at: Vec3)
+```
+
+Change a dynamic body's velocity at once by an impulse at a world point, which also
+turns it, and wake its island.
+```rust
+fn strike(body: &mut thrum::Body3d, at: thrum::Vec3) { body.impulse_at(thrum::vec3(4, 0, 0), at); }
+```
+
+### `Body3d::accelerate`
+
+```rust
+pub fn accelerate(&mut self, acceleration: Vec3)
+```
+
+Accelerate a dynamic body in the next step, whatever its mass, as gravity does, and
+wake its island. A planet that pulls reads no mass.
+```rust
+fn pull(body: &mut thrum::Body3d) { body.accelerate(thrum::vec3(-1, 0, 0)); }
+```
+
+### `Body3d::wake`
+
+```rust
+pub fn wake(&mut self)
+```
+
+Wake the body's island.
+```rust
+fn rouse(body: &mut thrum::Body3d) { body.wake(); }
 ```
 
 ## `thrum::BotInputs`
@@ -11430,6 +11943,69 @@ The entity `me` met, or `None` where it met the level or is not in the pair.
 fn partner(contact: &thrum::Contact2d, me: thrum::Entity) -> Option<thrum::Entity> { contact.other(me) }
 ```
 
+## `thrum::Contact3d`
+
+```rust
+pub struct Contact3d {
+    pub kind: ContactKind,
+    pub a: Entity,
+    pub b: Option<Entity>,
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub speed: Num,
+    pub impulse: Num,
+    pub sensor: bool,
+}
+```
+
+A contact the step reported, read with `Events<Contact3d>` in a rule after the step.
+
+`a` is the entity with the lower identity and `b` the other, or `None` where `a` met
+the level. Each carries a point, the normal from `a`, the speed of approach and the
+normal impulse of the tick, so `impulse` is how hard the two met on any kind. Where one of
+the two is a sensor, `sensor` is true and nothing pushed.
+```rust
+use thrum::prelude::*;
+fn hard(contacts: Events<'_, Contact3d>) -> usize {
+    contacts.read().filter(|c| c.kind == ContactKind::Pressed && c.impulse > 6).count()
+}
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Event`, `PartialEq`.
+
+### `Contact3d::entities`
+
+```rust
+pub fn entities(&self) -> impl Iterator<Item = Entity> + use<>
+```
+
+The one or two entities.
+```rust
+fn both(contact: &thrum::Contact3d) -> usize { contact.entities().count() }
+```
+
+### `Contact3d::involves`
+
+```rust
+pub fn involves(&self, entity: Entity) -> bool
+```
+
+Whether an entity is one of the pair.
+```rust
+fn mine(contact: &thrum::Contact3d, me: thrum::Entity) -> bool { contact.involves(me) }
+```
+
+### `Contact3d::other`
+
+```rust
+pub fn other(&self, me: Entity) -> Option<Entity>
+```
+
+The entity `me` met, or `None` where it met the level or is not in the pair.
+```rust
+fn partner(contact: &thrum::Contact3d, me: thrum::Entity) -> Option<thrum::Entity> { contact.other(me) }
+```
+
 ## `thrum::ContactKind`
 
 ```rust
@@ -11797,6 +12373,32 @@ Synchronize seat-indexed resource fields with the current roster.
 ```rust
 use thrum::{Data, PerPlayer, Players};
 fn update(tally: &mut PerPlayer<u32>, players: Players<'_>) { tally.update_players(players, true); }
+```
+
+### `Data::provided`
+
+```rust
+fn provided() -> Option<Self>
+```
+
+The value of a resource that comes with the SDK's rule that takes it.
+
+```rust
+use thrum::{Data, Num};
+assert!(Num::provided().is_none());
+```
+
+### `Data::rigid`
+
+```rust
+fn rigid() -> Option<&'static Hooks>
+```
+
+How a rigid body meets the collider and transform beside it. None for other values.
+
+```rust
+use thrum::{Body2d, Data, Num};
+assert!(Body2d::rigid().is_some() && Num::rigid().is_none());
 ```
 
 ### `Data::describe_control`
@@ -18569,6 +19171,119 @@ The sub-steps a tick.
 assert_eq!(thrum::Physics2d::default().substeps_now(), 4);
 ```
 
+## `thrum::Physics3d`
+
+```rust
+pub struct Physics3d {
+    /* private fields */
+}
+```
+
+What the step steps with: gravity and the report threshold, which a rule may change,
+and the sub-steps, which the scene sets.
+
+A scene sets it with one line, `scene.physics3d(..)`. A scene that names the step and
+sets nothing gets gravity of 9.81 metres a second a second downward, four sub-steps and
+no threshold, and with no threshold no press is reported.
+```rust
+use thrum::prelude::*;
+fn field(scene: &mut Scene) {
+    scene.physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
+    scene.rules(physics3d::step);
+}
+let _ = Game::new("Field").scene(field).test().unwrap();
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `Default`, `PartialEq`, `Resource`.
+
+### `Physics3d::gravity`
+
+```rust
+pub fn gravity(gravity: Vec3) -> Self
+```
+
+Gravity in metres a second a second, four sub-steps and no report threshold.
+```rust
+let _ = thrum::Physics3d::gravity(thrum::vec3(0, -9.81, 0));
+```
+
+### `Physics3d::report_above`
+
+```rust
+pub fn report_above(self, impulse: impl Into<Num>) -> Self
+```
+
+Report a pressed contact in each tick a pair's normal impulse is above this.
+```rust
+let _ = thrum::Physics3d::default().report_above(20);
+```
+
+### `Physics3d::substeps`
+
+```rust
+pub fn substeps(self, substeps: u8) -> Self
+```
+
+Set the sub-steps a tick, 1 to 64; part of the rule set, so no rule changes it.
+```rust
+let _ = thrum::Physics3d::default().substeps(8);
+```
+
+### `Physics3d::gravity_now`
+
+```rust
+pub fn gravity_now(&self) -> Vec3
+```
+
+The gravity the step uses.
+```rust
+assert_eq!(thrum::Physics3d::default().gravity_now(), thrum::vec3(0, -9.81, 0));
+```
+
+### `Physics3d::set_gravity`
+
+```rust
+pub fn set_gravity(&mut self, gravity: Vec3)
+```
+
+Change the gravity from the next step.
+```rust
+fn flip(mut physics: thrum::ResMut<'_, thrum::Physics3d>) { physics.set_gravity(thrum::vec3(0, 9.81, 0)); }
+```
+
+### `Physics3d::report_above_now`
+
+```rust
+pub fn report_above_now(&self) -> Option<Num>
+```
+
+The report threshold, if the scene set one.
+```rust
+assert_eq!(thrum::Physics3d::default().report_above_now(), None);
+```
+
+### `Physics3d::set_report_above`
+
+```rust
+pub fn set_report_above(&mut self, impulse: impl Into<Num>)
+```
+
+Change the report threshold from the next step.
+```rust
+fn louder(mut physics: thrum::ResMut<'_, thrum::Physics3d>) { physics.set_report_above(30); }
+```
+
+### `Physics3d::substeps_now`
+
+```rust
+pub fn substeps_now(&self) -> u8
+```
+
+The sub-steps a tick.
+```rust
+assert_eq!(thrum::Physics3d::default().substeps_now(), 4);
+```
+
 ## `thrum::Placed`
 
 ```rust
@@ -21239,6 +21954,20 @@ downward, four sub-steps and no threshold.
 ```rust
 use thrum::prelude::*;
 Scene::<()>::default().physics2d(Physics2d::gravity(vec2(0, -2)).report_above(6));
+```
+
+### `Scene::physics3d`
+
+```rust
+pub fn physics3d(&mut self, physics: Physics3d)
+```
+
+Set what the 3D rigid-body step steps with: gravity, the report threshold and the
+sub-steps. A scene that names `physics3d::step` and sets nothing gets gravity of 9.81
+downward, four sub-steps and no threshold.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
 ```
 
 ### `Scene::tiles`
@@ -28334,10 +29063,38 @@ const GRAVITY: Num = num(-30.0);
 assert_eq!(GRAVITY, Num::from(-30));
 ```
 
+## `thrum::physics3d::step`
+
+```rust
+pub fn step(bodies: Query<'_, (Entity, &mut Body3d, &mut Transform3d, &Collider3d)>, physics: Res<'_, Physics3d>, contacts: ResMut<'_, PhysicsContacts3d>, events: Emit<'_, Contact3d>, level: Level3d<'_>, tick: Tick) -> Result
+```
+
+The rigid-body step, named once in a scene's rules: `scene.rules((forces,
+physics3d::step, contacts))`. Forces a rule applies before it act in the same tick, and
+a rule after it reads that tick's [`Contact3d`]s. It moves every body a tick, meets
+the level's solid pieces, and writes each body's place and turn to its entity's
+`Transform3d`.
+
+A body that no step can move, as one that fell out of the world, stops the game with the
+entity and the reason.
+```rust
+use thrum::prelude::*;
+fn fall(scene: &mut Scene) {
+    scene.on_enter(|mut entities: Entities<'_>| {
+        entities.spawn((Transform3d::at(0, 5, 0), Body3d::dynamic(), Collider3d::sphere(0.5)));
+    });
+    scene.rules(physics3d::step);
+}
+let mut game = Game::new("Fall").scene(fall).test().unwrap();
+game.step().unwrap();
+```
+#### Errors
+A body is outside the world or is not a finite number.
+
 ## `thrum::physics::step`
 
 ```rust
-pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick)
+pub fn step(bodies: Query<'_, (Entity, &mut Body2d, &mut Transform2d, &Collider2d)>, physics: Res<'_, Physics2d>, contacts: ResMut<'_, PhysicsContacts>, events: Emit<'_, Contact2d>, level: Level2d<'_>, tick: Tick) -> Result
 ```
 
 The rigid-body step, named once in a scene's rules: `scene.rules((forces,
@@ -28356,6 +29113,8 @@ fn fall(scene: &mut Scene) {
 let mut game = Game::new("Fall").scene(fall).test().unwrap();
 game.step().unwrap();
 ```
+#### Errors
+A body is outside the world or is not a finite number.
 
 ## `thrum::prefabs`
 
