@@ -141,10 +141,11 @@ command that built the game.
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
-| T0614 | A sprite names an asset the cooked store lacks. | Add the art under `assets/` and run the game ([sprites](sprites.md)). |
+| T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
+| T0619 | A model under `assets/` cannot be read, or two files share one name. | Export it again as a `.glb` with triangles and no mesh compression, or rename one ([models](models.md)). |
 
 ### Matches: T08
 

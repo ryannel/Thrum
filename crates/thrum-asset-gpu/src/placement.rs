@@ -50,6 +50,10 @@ const MAX_DISTANCE: f64 = 1e6;
 /// it. Its scale must lie within 0.0001–10000 and its origin within 1,000 km of the world
 /// origin on each axis. [`crate::CookedAssets::new`] refuses any other transform with a
 /// [`PlacementError`] naming the placement, the cause and the fix.
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a choice of its own about one placement"
+)]
 #[derive(Clone, Debug)]
 pub struct MeshPlacement {
     /// Manifest name of the mesh product: its source path under the cooked folder without the
@@ -91,6 +95,8 @@ pub struct MeshPlacement {
     pub casts_shadows: bool,
     /// The model's own materials draw it, rather than `texture` and `material` alone.
     pub(crate) own_materials: bool,
+    /// It only makes a model resident for [`crate::ModelInstances`], and stands nowhere itself.
+    pub(crate) instanced: bool,
     pub(crate) foliage: Option<crate::FoliageBatch>,
     pub(crate) foliage_detail: Option<crate::FoliageDetailBand>,
     pub(crate) foliage_crossover_px: Option<f32>,
@@ -142,6 +148,7 @@ impl MeshPlacement {
             rest_on_ground: false,
             casts_shadows: true,
             own_materials: false,
+            instanced: false,
             foliage: None,
             foliage_detail: None,
             foliage_crossover_px: None,

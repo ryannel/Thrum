@@ -3,8 +3,9 @@ use std::{collections::BTreeMap, path::PathBuf};
 use serde::Deserialize;
 
 use crate::{
-    ClipAsset, Error, Result, Sprite, SpriteAsset,
+    ClipAsset, Error, Model, ModelAsset, ModelClip, Result, Sprite, SpriteAsset,
     data::{Stored, schema_id},
+    frame::model::Solid,
     prefab::Prepared,
     rule::access::Column,
 };
@@ -33,6 +34,8 @@ pub(super) struct Assets {
     pub(super) clips: BTreeMap<u128, Clip>,
     pub(super) tiles: BTreeMap<String, BTreeMap<String, Tile>>,
     pub(super) store: Option<PathBuf>,
+    /// The catalog's models, in the order the renderer is given them.
+    pub(super) models: Vec<CatalogModel>,
     /// The catalog's cooked sounds, by name.
     pub(crate) sounds: Vec<String>,
     /// The catalog's tracks, each with the layer names its `Music(..)` file lists.
@@ -53,6 +56,51 @@ enum Record {
     Shader(ShaderRecord),
     Effect(EffectRecord),
     Music { music: String, layers: Vec<String> },
+    Model(ModelRecord),
+}
+
+#[derive(Deserialize)]
+struct ModelRecord {
+    model: String,
+    low: [f32; 3],
+    high: [f32; 3],
+    clips: Vec<ModelClipRecord>,
+}
+
+#[derive(Deserialize)]
+struct ModelClipRecord {
+    name: String,
+}
+
+/// A model as its file was last cooked: the box it fills at rest, and its clips.
+pub(super) struct CatalogModel {
+    pub(super) name: String,
+    pub(super) id: u128,
+    pub(super) low: [f32; 3],
+    pub(super) high: [f32; 3],
+    pub(super) clips: Vec<CatalogClip>,
+}
+
+pub(super) struct CatalogClip {
+    pub(super) name: String,
+    pub(super) id: u128,
+}
+
+impl CatalogModel {
+    pub(super) fn new(name: String, low: [f32; 3], high: [f32; 3], clips: Vec<String>) -> Self {
+        let id = schema_id(&name, &[]);
+        let clip = |name: String| CatalogClip {
+            id: ModelClip::id(id, &name),
+            name,
+        };
+        Self {
+            name,
+            id,
+            low,
+            high,
+            clips: clips.into_iter().map(clip).collect(),
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -90,6 +138,8 @@ impl Record {
         } else if value.get("music").is_some() {
             let MusicRecord { music, layers } = serde_json::from_value(value)?;
             Ok(Self::Music { music, layers })
+        } else if value.get("model").is_some() {
+            serde_json::from_value(value).map(Self::Model)
         } else {
             serde_json::from_value(value).map(Self::Sheet)
         }
@@ -182,6 +232,11 @@ impl Assets {
         self.store == next.store
             && self.sheets == next.sheets
             && self.shaders == next.shaders
+            && self.models.len() == next.models.len()
+            && self.models.iter().zip(&next.models).all(|(old, new)| {
+                let ids = |clip: &CatalogClip| clip.id;
+                old.id == new.id && old.clips.iter().map(ids).eq(new.clips.iter().map(ids))
+            })
             && self.frames.is_empty() == next.frames.is_empty()
             && has_tiles(self) == has_tiles(next)
     }
@@ -238,6 +293,12 @@ impl Assets {
                 }
                 Record::Music { music, layers } => {
                     assets.tracks.push((music, layers));
+                    continue;
+                }
+                Record::Model(model) => {
+                    let clips = model.clips.into_iter().map(|clip| clip.name).collect();
+                    let model = CatalogModel::new(model.model, model.low, model.high, clips);
+                    assets.models.push(model);
                     continue;
                 }
             };
@@ -355,10 +416,16 @@ impl Assets {
                 {
                     result = self.sprite(&sprite.0, &format!("entity {}", identity.0));
                 }
+                if result.is_ok()
+                    && let Some(model) = page.component::<Stored<Model>>(handle)
+                {
+                    result = self.model(&model.0, &format!("entity {}", identity.0));
+                }
             });
             result?;
         }
-        if !self.sheets.is_empty() && !available(self.store.as_ref()) {
+        let cooked = !self.sheets.is_empty() || !self.models.is_empty();
+        if cooked && !available(self.store.as_ref()) {
             return Err(missing_store());
         }
         self.verify_music()
@@ -406,8 +473,34 @@ impl Assets {
         {
             self.sprite(sprite, &format!("prefab {}", prefab.name()))?;
         }
+        if let Some(model) = prefab
+            .field(Column::of::<Model>())
+            .and_then(|field| field.read().downcast_ref::<Model>())
+        {
+            self.model(model, &format!("prefab {}", prefab.name()))?;
+        }
         for child in &prefab.children {
             self.prefab(&child.value)?;
+        }
+        Ok(())
+    }
+
+    fn model(&self, model: &Model, owner: &str) -> Result {
+        let Solid::Asset(asset) = model.solid else {
+            return Ok(());
+        };
+        if self.models.is_empty() && !available(self.store.as_ref()) {
+            return Err(missing_store());
+        }
+        let file = self
+            .models
+            .iter()
+            .find(|model| model.id == asset.name.id)
+            .ok_or_else(|| missing_model(owner, asset))?;
+        if let Some(clip) = model.played.map(|played| played.clip())
+            && !file.clips.iter().any(|own| own.id == clip.clip.id)
+        {
+            return Err(missing_model_clip(owner, asset, clip));
         }
         Ok(())
     }
@@ -426,6 +519,26 @@ impl Assets {
         }
         Ok(())
     }
+}
+
+/// T0614: a model that the catalog does not have.
+pub(super) fn missing_model(owner: &str, asset: ModelAsset) -> Error {
+    Error::refused(
+        "T0614",
+        owner,
+        format!("missing model asset {:?}", asset.name),
+        "Use a constant of the generated asset catalog, or restore the file and run thrum run.",
+    )
+}
+
+/// T0614: a clip that the model it plays on does not have.
+pub(super) fn missing_model_clip(owner: &str, asset: ModelAsset, clip: ModelClip) -> Error {
+    Error::refused(
+        "T0614",
+        owner,
+        format!("model {:?} has no clip {:?}", asset.name, clip.clip),
+        "Play a clip from the model's own module of the generated asset catalog.",
+    )
 }
 
 fn missing_store() -> Error {

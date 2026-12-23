@@ -35,6 +35,34 @@ thrum-asset-gpu::it	skin_binding::skin_binding_rejects_reordered_clip_and_out_of
 thrum-asset-gpu::it	skin_binding::skin_detail_is_bound_and_refused_updates_keep_the_drawn_generation	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	skinned_motion::skinned_motion_skinning_paths_match_position_motion_and_reentry	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
 thrum-asset-gpu::it	texture_profiles::texture_profiles_select_recover_and_refuse_on_metal	feature:thrum-asset-gpu:draw-probe,fault-probe, workspace
+thrum-app::game_contract	game_receives_portable_keys_frame_edits_and_offscreen_readback	workspace
+thrum-asset-gpu	draw::tests::a_cloud_shadowed_cooked_volume_keeps_the_sky_when_empty_and_darkens_it_when_dense	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::cooked_fault_gpu	staging_fill_failure_frees_slot_retains_set_and_next_publication_recovers	feature:thrum-asset-gpu:fault-probe, workspace
+thrum-asset-gpu::cooked_texture_quality	every_compressed_product_level_clears_the_quality_floor_and_substitutes_do_not	workspace
+thrum-asset-gpu::it	await_drawn::a_loader_failure_ends_the_wait	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	await_drawn::waiting_draws_frames_until_content_is_drawn_and_reads_nothing_back	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::a_cooked_view_matches_the_ordinary_camera_on_each_draw_path	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::foliage_casters::wind_expanded_selection_keeps_off_screen_shadows_and_edge_tips	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::maps_fallback::first_submission_keeps_the_ordered_members_resident_maps_receiver	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_direct	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_burst_during_a_compile_draws_the_newest_hook_indirect	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_hook_that_writes_non_finite_factors_draws_the_placement_material_on_each_path_with_translucent_closure_gpu	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_direct	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::a_replaced_device_draws_the_last_accepted_hook_and_retires_the_old_request_indirect	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::material_reload::requests_before_the_first_frame_draw_the_newest_hook_on_each_path	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::model_instances::a_list_shows_each_copy_as_it_is_and_draws_a_thousand_at_once	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	cooked_view_gpu::model_materials::a_model_draws_the_materials_in_its_own_file	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	drawn_publication::remote_feed_reports_the_head_its_drawn_set_was_fetched_with	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	drawn_publication::stores_report_their_own_roots_and_a_reload_switches_on_submit	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	mapped_indices::metal_receives_the_mapped_index_bytes	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	placement_detail::apple_and_portable_share_one_detail_image_and_absence_costs_no_detail_upload	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	placement_detail::mapped_and_fetched_replacements_refuse_incomplete_detail_and_switch_atomically	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	skin_binding::rigid_relief_draws_with_independently_posed_skins	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	skin_binding::skin_admits_reachable_off_camera_shadow_and_skips_laterally_disjoint_casters	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	skin_binding::skin_binding_rejects_reordered_clip_and_out_of_range_skin_then_recovers_original	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	skin_binding::skin_detail_is_bound_and_refused_updates_keep_the_drawn_generation	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	skinned_motion::skinned_motion_skinning_paths_match_position_motion_and_reentry	feature:thrum-asset-gpu:draw-probe, workspace
+thrum-asset-gpu::it	texture_profiles::texture_profiles_select_recover_and_refuse_on_metal	feature:thrum-asset-gpu:draw-probe, workspace
 thrum-clouds	layer::tests::history::cloud_history_keeps_uniform_radiance_across_storage_changes	workspace
 thrum-clouds	layer::tests::sun::cumulative_depth_stays_monotone_without_ringing_or_negative_extinction	workspace
 thrum-clouds	noise::tests::heaped_material_is_invariant_to_sampling_origin_on_metal	workspace

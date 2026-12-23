@@ -39,6 +39,8 @@ pub(crate) struct Pipelines {
     /// Built only when the configuration places a model that wears its own materials.
     models: Option<Box<ModelPipelines>>,
     pub(crate) skin: Option<crate::skin::draw::Pipelines>,
+    /// Built only for a configuration with a list of models placed afresh each frame.
+    instances: Option<Box<dyn crate::instances::Stage>>,
     #[cfg(target_os = "macos")]
     measure_skin: bool,
     foliage: Option<foliage::Pipelines>,
@@ -74,6 +76,7 @@ pub(crate) struct Pipelines {
 /// Per-set GPU bindings, rebuilt whenever the set or the surface changes.
 pub(crate) struct Bound {
     pub(crate) skins: Vec<crate::skin::draw::Instance>,
+    pub(crate) instances: Option<Box<dyn crate::instances::BoundInstances>>,
     meshes: Vec<BoundMesh>,
     lods: Vec<crate::MeshLod>,
     /// Stitches of each surface in `lods`, re-addressed to bound meshes.
@@ -116,6 +119,9 @@ impl Bound {
                     mesh.ray_normals.as_ref(),
                 );
             }
+        }
+        if let Some(copies) = &self.instances {
+            copies.ray_instances(instances);
         }
     }
 
@@ -214,6 +220,7 @@ impl Bound {
     fn binds_material(&self) -> bool {
         !self.meshes.is_empty()
             || !self.skins.is_empty()
+            || self.instances.is_some()
             || self.volume.is_some()
             || !self.foliage.is_empty()
             || !self.impostors.is_empty()
@@ -738,9 +745,13 @@ impl Pipelines {
             models: config
                 .meshes
                 .iter()
-                .any(|placement| placement.own_materials)
+                .any(|placement| placement.own_materials && !placement.instanced)
                 .then(|| Box::new(model::rigid(surface, target))),
-            skin: (!config.skinned.is_empty()).then(|| {
+            instances: config
+                .instances
+                .as_ref()
+                .map(|list| list.stage(surface, target)),
+            skin: (config.skinned.iter().any(|skin| !skin.geometry.instanced)).then(|| {
                 let selection = config
                     .skinning
                     .resolve(&crate::SkinningCapabilities::from_surface(surface));
@@ -919,6 +930,7 @@ impl Pipelines {
                     .any(|(placed, placement)| {
                         let mesh = &placed.mesh;
                         placement.foliage.is_none()
+                            && !placement.instanced
                             && mesh.ranges.is_some()
                             && (self.stage_layout.is_none()
                                 || placement.own_materials
@@ -947,6 +959,7 @@ impl Pipelines {
             .iter()
             .zip(placements)
             .enumerate()
+            .filter(|(_, (_, placement))| !placement.instanced)
             .filter_map(|(placement_index, (placed, placement))| {
                 let level = membership[placement_index];
                 let mesh = &placed.mesh;
@@ -1161,6 +1174,11 @@ impl Pipelines {
         });
         Bound {
             skins: self.bind_skins(set, skinned),
+            instances: self
+                .instances
+                .as_ref()
+                .zip(config.instances.as_ref())
+                .map(|(stage, list)| stage.bind(self, set, list)),
             meshes,
             lods: bound_lods(lods, &slots),
             stitches: bound_stitches(config, &slots),
@@ -1244,6 +1262,7 @@ impl Pipelines {
                 .skins
                 .iter()
                 .zip(skinned)
+                .filter(|(_, placement)| !placement.geometry.instanced)
                 .map(|(placed, placement)| {
                     let look = match &placed.look {
                         ResidentLook::Model(resident) => {
@@ -1934,7 +1953,7 @@ fn world_caster_bounds(
 }
 
 /// World-space axis-aligned box of a placed local box, or `None` if a corner is not finite.
-fn world_box(
+pub(crate) fn world_box(
     model: glam::Mat4,
     min: glam::Vec3,
     max: glam::Vec3,

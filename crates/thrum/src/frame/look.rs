@@ -12,6 +12,76 @@ use crate::{
 
 use super::{EventCursor, FrameArgument, FrameContext};
 
+/// The printing, equality and encoding of a named asset, which is its identity.
+macro_rules! named {
+    ($kind:ident) => {
+        impl std::fmt::Debug for $kind {
+            fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                if let Some(label) = self.label {
+                    output.write_str(label)
+                } else {
+                    write!(output, "{:032x}", { self.id })
+                }
+            }
+        }
+
+        impl PartialEq for $kind {
+            fn eq(&self, other: &Self) -> bool {
+                let (id, other) = (self.id, other.id);
+                id == other
+            }
+        }
+
+        impl Data for $kind {
+            const SCHEMA: &'static str = concat!("thrum::", stringify!($kind));
+            const MAX_ENCODED_BYTES: usize = 16;
+
+            fn same_encoding(&self, other: &Self) -> bool {
+                self == other
+            }
+
+            fn write(&self, writer: &mut DataWriter<'_, '_>) {
+                { self.id }.write(writer);
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_read(&self) -> crate::dev::FieldValue {
+                // Both authored and decoded handles have the same stable identity.
+                format!("0x{:032x}", { self.id }).into()
+            }
+
+            #[cfg(feature = "dev")]
+            fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
+                let name = value
+                    .as_str()
+                    .filter(|name| !name.is_empty())
+                    .ok_or_else(|| {
+                        crate::Error::invalid(
+                            Self::SCHEMA,
+                            "expected an asset name or hex identity",
+                        )
+                    })?;
+                let id = if let Some(hex) = name.strip_prefix("0x") {
+                    u128::from_str_radix(hex, 16).map_err(|_| {
+                        crate::Error::invalid(Self::SCHEMA, "invalid asset identity")
+                    })?
+                } else {
+                    schema_id(name, &[])
+                };
+                Ok(Self { id, label: None })
+            }
+
+            fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
+                Ok(Self {
+                    id: u128::read(reader)?,
+                    label: None,
+                })
+            }
+        }
+    };
+}
+pub(crate) use named;
+
 macro_rules! assets {
     ($($kind:ident, $meaning:literal);+ $(;)?) => {$(
         #[doc = $meaning]
@@ -30,59 +100,7 @@ macro_rules! assets {
             }
         }
 
-        impl std::fmt::Debug for $kind {
-            fn fmt(&self, output: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-                if let Some(label) = self.label {
-                    output.write_str(label)
-                } else {
-                    write!(output, "{:032x}", self.id)
-                }
-            }
-        }
-
-        impl PartialEq for $kind {
-            fn eq(&self, other: &Self) -> bool {
-                self.id == other.id
-            }
-        }
-
-        impl Data for $kind {
-            const SCHEMA: &'static str = concat!("thrum::", stringify!($kind));
-            const MAX_ENCODED_BYTES: usize = 16;
-
-            fn same_encoding(&self, other: &Self) -> bool {
-                self == other
-            }
-
-            fn write(&self, writer: &mut DataWriter<'_, '_>) {
-                self.id.write(writer);
-            }
-
-            #[cfg(feature = "dev")]
-            fn dev_read(&self) -> crate::dev::FieldValue {
-                // Both authored and decoded handles have the same stable identity.
-                format!("0x{:032x}", self.id).into()
-            }
-
-            #[cfg(feature = "dev")]
-            fn dev_decode(value: &crate::dev::FieldValue) -> crate::Result<Self> {
-                let name = value.as_str().filter(|name| !name.is_empty()).ok_or_else(|| {
-                    crate::Error::invalid(Self::SCHEMA, "expected an asset name or hex identity")
-                })?;
-                let id = if let Some(hex) = name.strip_prefix("0x") {
-                    u128::from_str_radix(hex, 16).map_err(|_| {
-                        crate::Error::invalid(Self::SCHEMA, "invalid asset identity")
-                    })?
-                } else {
-                    schema_id(name, &[])
-                };
-                Ok(Self { id, label: None })
-            }
-
-            fn read(reader: &mut DataReader<'_, '_>) -> Result<Self, InvalidData> {
-                Ok(Self { id: u128::read(reader)?, label: None })
-            }
-        }
+        named!($kind);
     )+};
 }
 

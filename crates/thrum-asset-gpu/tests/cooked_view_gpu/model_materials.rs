@@ -25,8 +25,8 @@ use thrum_test_support::{Opened, Scratch, target::SIZE};
 
 use super::support::{Fixture, Scene, Witness, World, camera};
 
-const EXPOSURE: f32 = 0.0001;
-const SUN_LUX: f32 = 12_000.0;
+pub(super) const EXPOSURE: f32 = 0.0001;
+pub(super) const SUN_LUX: f32 = 12_000.0;
 /// The Sun stands to the right, above and in front of every panel.
 const SUN: [f64; 3] = [0.5, 0.5, 0.7];
 
@@ -192,7 +192,7 @@ fn cook(scratch: &Scratch) -> std::path::PathBuf {
     store.root().to_path_buf()
 }
 
-struct Models {
+pub(super) struct Models {
     host: FrameHost<World, Lit>,
     shot: Arc<Mutex<Shot>>,
 }
@@ -202,9 +202,21 @@ impl Models {
         queue: &wgpu::Queue,
         caps: &DeviceCapabilities,
         store: &Path,
-        [exposure, sun_lux]: [f32; 2],
+        light: [f32; 2],
         meshes: Vec<MeshPlacement>,
         skinned: Vec<SkinnedPlacement>,
+    ) -> Self {
+        let mut config = CookedConfig::new(store.to_path_buf(), meshes);
+        config.skinned = skinned;
+        Self::open(queue, caps, light, config)
+    }
+
+    /// A lit scene with only what `config` draws.
+    pub(super) fn open(
+        queue: &wgpu::Queue,
+        caps: &DeviceCapabilities,
+        [exposure, sun_lux]: [f32; 2],
+        config: CookedConfig,
     ) -> Self {
         let view = camera([0.0, 0.0, 4.0], [0.0; 3])
             .with_sun_shadow_profile(1, 32.0)
@@ -227,8 +239,6 @@ impl Models {
             exposure,
         ))
         .expect("host");
-        let mut config = CookedConfig::new(store.to_path_buf(), meshes);
-        config.skinned = skinned;
         let assets = CookedAssets::new(config).expect("cooked");
         let stats = assets.stats();
         host.set_scene_contribution(Box::new(assets))
@@ -238,7 +248,7 @@ impl Models {
     }
 
     /// The picture from `distance` in front of the point `at`, behind it when negative.
-    fn picture(&mut self, at: [f32; 3], distance: f32) -> Picture {
+    pub(super) fn picture(&mut self, at: [f32; 3], distance: f32) -> Picture {
         let view = camera([at[0], at[1], at[2] + distance], at)
             .with_sun_shadow_profile(1, 32.0)
             .expect("shadows");
@@ -251,7 +261,7 @@ impl Models {
     }
 }
 
-struct Picture {
+pub(super) struct Picture {
     view: SyntheticView,
     pixels: Vec<u8>,
 }
@@ -263,7 +273,7 @@ impl Picture {
         clippy::cast_sign_loss,
         reason = "a point in view lies within the picture"
     )]
-    fn at(&self, point: [f32; 3]) -> [f32; 3] {
+    pub(super) fn at(&self, point: [f32; 3]) -> [f32; 3] {
         let clip = glam::Mat4::from_cols_array_2d(&self.view.view_proj_columns())
             .project_point3(point.into());
         let texel = |clip: f32| ((clip * 0.5 + 0.5) * SIZE as f32) as usize;

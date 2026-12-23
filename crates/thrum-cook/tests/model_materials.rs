@@ -7,7 +7,7 @@ use thrum_asset::{
     AlphaMode, AssetStore, Ktx2, Ktx2Format, Manifest, MeshProduct, ModelMaterial, ModelMaterials,
     Profile, Sampling, Wrap, animation::Skin,
 };
-use thrum_cook::demo::{ModelWriter, Part, normal_texel, write_material_samples};
+use thrum_cook::demo::{Keys, ModelWriter, Node, Part, normal_texel, write_material_samples};
 use thrum_cook::{CookConfig, CookReport, Cooker, Durability, Quality};
 use thrum_test_support::Scratch;
 
@@ -306,7 +306,8 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
     assert_eq!(
         notes,
         [
-            "KHR_materials_clearcoat is ignored",
+            "KHR_materials_clearcoat is ignored; the surface keeps its colour, roughness, metalness \
+             and normals",
             "material 'glass' blends, which Thrum does not draw; it is cut out at half alpha \
              instead, and all of it is fainter than that, so it does not show",
             "material 'glass': the base colour map ignores KHR_texture_transform; it is drawn \
@@ -323,6 +324,52 @@ fn what_thrum_does_not_draw_is_reported_by_name() {
     // A strength beyond every number the engine holds still shines, as bright as it can.
     let star = table.of_submesh(1).expect("a material");
     assert_eq!(star.emissive[..2], [65_504.0, 0.0]);
+}
+
+#[test]
+fn a_model_with_clips_publishes_whole_and_owns_the_image_of_its_name() {
+    let mut kitchen = Kitchen::new();
+    let source = kitchen.scratch.join("src");
+    let gate = |clips: &[&str]| {
+        let mut gate = ModelWriter::default();
+        let bar = gate.node(Node::new("bar", None, [0.0; 3]));
+        gate.part(Part::cuboid([0.0; 3], [1.0, 0.1, 0.1]), None);
+        for clip in clips {
+            let rise = Keys::Move(vec![[0.0; 3], [0.0, 1.0, 0.0]]);
+            gate.animate(clip, bar, &[0.0, 1.0], rise);
+        }
+        gate.write_glb(&source.join("gate.glb")).expect("model");
+    };
+    gate(&["Open", "Close"]);
+    // An exporter's preview of the model, with the model's own name.
+    image::RgbaImage::new(4, 4)
+        .save(source.join("gate.png"))
+        .expect("image");
+    kitchen.cook();
+    let whole = [
+        "gate",
+        "gate#clip.Close",
+        "gate#clip.Open",
+        "gate#skeleton",
+        "gate#skin",
+    ];
+    assert_eq!(kitchen.names(), whole);
+    let (submeshes, _) = kitchen.mesh("gate");
+    assert_eq!(submeshes, 1);
+
+    fs::write(source.join("gate.glb"), "glTF").expect("interrupted save");
+    assert_eq!(kitchen.cooker.cook_all().expect("cycle").failed.len(), 1);
+    assert_eq!(
+        kitchen.names(),
+        whole,
+        "a broken save keeps the whole model"
+    );
+    gate(&["Open"]);
+    kitchen.cook();
+    assert_eq!(
+        kitchen.names(),
+        ["gate", "gate#clip.Open", "gate#skeleton", "gate#skin"]
+    );
 }
 
 #[test]

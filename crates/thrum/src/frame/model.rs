@@ -1,12 +1,18 @@
 //! The 3D shapes entities show, what they are made of, and one screen's changes to them.
 use std::{cell::RefCell, collections::HashMap, hash::BuildHasherDefault};
 
-use crate::{Color, Component, Data, Entity, Num, Pose3d, Seconds, Transform3d, Vec3, vec3};
+use crate::{
+    Collider3d, Color, Component, Data, Entity, Num, Pose3d, Seconds, Tick, Transform3d, Vec3, vec3,
+};
 
 use super::{
     EventCursor, FrameArgument, FrameContext,
     look::{IdentityHasher, Looks, Shown},
 };
+
+mod asset;
+pub use asset::{ModelAsset, ModelClip, Play};
+pub(crate) use asset::{Played, PlayedPose, Playing};
 
 #[derive(Data, Copy)]
 pub(crate) enum Solid {
@@ -15,12 +21,15 @@ pub(crate) enum Solid {
     Capsule,
     Cylinder,
     Cone,
+    Asset(ModelAsset),
 }
 
-/// A 3D shape an entity shows at its `Transform3d`, in metres.
+/// A 3D shape, or a model from the game's `assets/` folder, that an entity shows at its
+/// `Transform3d`, in metres.
 ///
-/// The transform is at the shape's centre, or at the middle of its foot with
-/// [`standing`](Self::standing). A shape with no size on one axis shows nothing.
+/// The transform is at a shape's centre and at the origin of a model's own file, or at the middle
+/// of either's foot with [`standing`](Self::standing). A shape with no size on one axis shows
+/// nothing.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -43,6 +52,8 @@ pub struct Model {
     /// fn burn(model: &mut Model) { model.material = Material::glowing(Color::hex(0xff7a30)); }
     /// ```
     pub material: Material,
+    /// What an asset's model plays.
+    pub(crate) played: Option<Played>,
 }
 
 impl Model {
@@ -52,6 +63,23 @@ impl Model {
             size,
             standing: false,
             material: Material::matte(Color::WHITE),
+            played: None,
+        }
+    }
+
+    /// A model from the game's `assets/` folder, in its own materials and at its own size. It
+    /// stands still until [`play`](Self::play) or [`playing`](Self::playing) names a clip.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # mod art { pub mod props { pub const CRATE: thrum::ModelAsset =
+    /// #     thrum::ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]); } }
+    /// let _crate = (Transform3d::at(2, 0, -3), Model::new(art::props::CRATE));
+    /// ```
+    pub fn new(asset: ModelAsset) -> Self {
+        Self {
+            material: Material::own(Color::WHITE),
+            ..Self::solid(Solid::Asset(asset), asset.size())
         }
     }
 
@@ -107,8 +135,8 @@ impl Model {
         Self::round(Solid::Cone, radius.into(), height.into())
     }
 
-    /// Put the transform at the middle of the shape's foot instead of at its centre, so a shape
-    /// at height zero stands on the ground and grows upward from it.
+    /// Put the transform at the middle of the model's foot instead of at its centre or its
+    /// file's origin, so a model at height zero stands on the ground and grows upward from it.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -120,7 +148,146 @@ impl Model {
         self
     }
 
-    /// Make the shape of a material, or of a colour for a matte one.
+    /// Stretch the model to a width, height and depth.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const PLANK: ModelAsset = ModelAsset::new("plank", [0.0; 3], [2.0, 0.1, 0.3]);
+    /// let _shelf = Model::new(PLANK).size(3, 0.1, 0.3);
+    /// ```
+    #[must_use]
+    pub fn size(
+        mut self,
+        width: impl Into<Num>,
+        height: impl Into<Num>,
+        depth: impl Into<Num>,
+    ) -> Self {
+        self.size = vec3(width, height, depth);
+        self
+    }
+
+    /// Grow or shrink the whole model until it is this tall.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const OAK: ModelAsset = ModelAsset::new("oak", [-2.0, 0.0, -2.0], [2.0, 5.0, 2.0]);
+    /// let _sapling = Model::new(OAK).height(1.5);
+    /// ```
+    #[must_use]
+    pub fn height(mut self, height: impl Into<Num>) -> Self {
+        if self.size.y > 0 {
+            self.size = self.size * (height.into() / self.size.y);
+        }
+        self
+    }
+
+    /// Begin with a clip that has played since the game's clock started, as a flag's or a
+    /// mill's does. For one that starts at some moment, use [`play`](Self::play).
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const MILL: ModelAsset = ModelAsset::new("mill", [-2.0, 0.0, -2.0], [2.0, 5.0, 2.0]);
+    /// # const TURN: ModelClip = ModelClip::new("mill", "Turn", 4.0);
+    /// let _mill = Model::new(MILL).playing(TURN.speed(0.5));
+    /// ```
+    #[must_use]
+    pub fn playing(mut self, play: impl Into<Play>) -> Self {
+        self.played = Some(Played::since_the_start(play.into()));
+        self
+    }
+
+    /// Play a clip from this tick on, blending out of the clip before it. A clip that plays
+    /// already goes on, at a new speed if that changed, so a rule can say in every tick what
+    /// should play.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
+    /// # const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+    /// #[derive(Component)] struct Fox { speed: Num }
+    /// fn gaits(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    ///     for (fox, mut model) in &mut foxes {
+    ///         if fox.speed > 0.1 {
+    ///             model.play(RUN.speed(fox.speed / 4), tick);
+    ///         } else {
+    ///             model.play(IDLE, tick);
+    ///         }
+    ///     }
+    /// }
+    /// ```
+    pub fn play(&mut self, play: impl Into<Play>, tick: Tick) {
+        Played::play(&mut self.played, play.into(), tick);
+    }
+
+    /// Stop playing and stand as the model's file has it at rest.
+    ///
+    /// ```
+    /// fn park(cart: &mut thrum::Model) { cart.rest(); }
+    /// ```
+    pub fn rest(&mut self) {
+        self.played = None;
+    }
+
+    /// Whether a clip played [`once`](ModelClip::once) has come to its end.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
+    /// fn after_the_bite(fox: &mut Model, tick: Tick) {
+    ///     if fox.finished(tick) { fox.play(IDLE, tick); }
+    /// }
+    /// ```
+    pub fn finished(&self, tick: Tick) -> bool {
+        self.played.is_some_and(|played| played.finished(tick))
+    }
+
+    /// A collider that fits the model where it is drawn, so that rays, moves and queries meet
+    /// it: a ball or capsule for those shapes, and a box around anything else.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const CRATE: ModelAsset = ModelAsset::new("crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+    /// let model = Model::new(CRATE);
+    /// assert_eq!(model.collider(), Collider3d::cuboid(1, 1, 1).standing());
+    /// let _crate = (Transform3d::at(0, 0, 0), model, model.collider());
+    /// ```
+    pub fn collider(&self) -> Collider3d {
+        let Vec3 { x, y, z } = self.size;
+        let shape = match self.solid {
+            Solid::Sphere => Collider3d::sphere(x / 2),
+            Solid::Capsule => Collider3d::capsule(x / 2, y),
+            _ => Collider3d::cuboid(x, y, z),
+        };
+        let centre = self.centre();
+        shape.offset(centre.x, centre.y, centre.z)
+    }
+
+    /// How far the size stretches an asset on each axis. An asset that is flat on an axis
+    /// stays flat.
+    pub(crate) fn stretch(&self, asset: ModelAsset) -> Vec3 {
+        let by = |size: Num, own: Num| if own > 0 { size / own } else { Num::ONE };
+        let own = asset.size();
+        vec3(
+            by(self.size.x, own.x),
+            by(self.size.y, own.y),
+            by(self.size.z, own.z),
+        )
+    }
+
+    /// The middle of the model's box from its transform, on the model's own axes.
+    pub(crate) fn centre(&self) -> Vec3 {
+        match self.solid {
+            _ if self.standing => Vec3::UP * (self.size.y / 2),
+            Solid::Asset(asset) => {
+                let (middle, by) = (asset.middle(), self.stretch(asset));
+                vec3(middle.x * by.x, middle.y * by.y, middle.z * by.z)
+            }
+            _ => Vec3::ZERO,
+        }
+    }
+
+    /// Make the shape of a material, or of a colour for a matte one. An asset takes it over
+    /// the whole model, and keeps its relief.
     ///
     /// ```
     /// use thrum::prelude::*;
@@ -149,6 +316,8 @@ pub struct Material {
     pub(crate) roughness: Num,
     pub(crate) metal: bool,
     pub(crate) glow: Num,
+    /// An asset's own materials, with the colour multiplied over theirs.
+    pub(crate) own: bool,
 }
 
 impl Material {
@@ -163,6 +332,23 @@ impl Material {
             roughness: Num::ratio(17, 20),
             metal: false,
             glow: Num::ZERO,
+            own: false,
+        }
+    }
+
+    /// The materials in an asset's own file, their colours multiplied by this one. White leaves
+    /// them as they are, which is how [`Model::new`] starts. Roughness and glow stay the file's.
+    /// A built-in shape has no materials of its own, and is matte.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const FLAG: ModelAsset = ModelAsset::new("flag", [0.0; 3], [1.0, 2.0, 0.1]);
+    /// let _blue_flag = Model::new(FLAG).material(Material::own(Color::BLUE));
+    /// ```
+    pub fn own(color: Color) -> Self {
+        Self {
+            own: true,
+            ..Self::matte(color)
         }
     }
 
@@ -237,6 +423,16 @@ pub(crate) struct ModelDressing {
     material: Option<Material>,
     flash_until: Option<f32>,
     hidden: bool,
+    playing: Option<Screened>,
+}
+
+/// A clip a frame function plays, on the screen's clock.
+#[derive(Clone, Copy)]
+struct Screened {
+    playing: Playing,
+    since: f32,
+    /// Whether this picture's frame functions asked for it.
+    asked: bool,
 }
 
 impl Default for ModelDressing {
@@ -249,6 +445,7 @@ impl Default for ModelDressing {
             material: None,
             flash_until: None,
             hidden: false,
+            playing: None,
         }
     }
 }
@@ -267,6 +464,13 @@ impl ModelDressing {
 
     pub(crate) const fn hides(&self) -> bool {
         self.hidden
+    }
+
+    /// The pose of the clip this screen plays at `time` on its clock.
+    pub(crate) fn pose(&self, time: f32) -> Option<PlayedPose> {
+        self.playing
+            .filter(|screened| screened.asked)
+            .map(|screened| screened.playing.pose(time - screened.since))
     }
 
     /// The material this picture shows for a model made of `own`.
@@ -298,16 +502,22 @@ pub(crate) struct ModelDressings {
 }
 
 impl ModelDressings {
-    /// Start a picture: everything but a flash that is still playing is as the world has it.
+    /// Start a picture: everything but a flash that is still playing is as the world has it. A
+    /// clip is kept for one more picture, for a frame function that asks for it again.
     pub(crate) fn begin(&mut self, time: f32) {
         self.index.clear();
         self.slots.retain_mut(|(_, dressing)| {
             let flash_until = dressing.flash_until.filter(|until| *until > time);
+            let playing = dressing.playing.filter(|screened| screened.asked);
             *dressing = ModelDressing {
                 flash_until,
+                playing: playing.map(|screened| Screened {
+                    asked: false,
+                    ..screened
+                }),
                 ..ModelDressing::default()
             };
-            flash_until.is_some()
+            flash_until.is_some() || playing.is_some()
         });
         for (slot, (entity, _)) in (0..).zip(&self.slots) {
             self.index.insert(*entity, slot);
@@ -478,6 +688,37 @@ impl ShownModel<'_> {
         self.set(|dressing| dressing.flash_until = Some(until));
     }
 
+    /// Play a clip on this screen in place of the one the world plays, blending out of the clip
+    /// the last picture's frame function asked for. Ask in every picture: a clip that plays
+    /// already goes on, and one no longer asked for gives way to the world's.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const WAVE: ModelClip = ModelClip::new("clerk", "Wave", 1.2);
+    /// #[derive(Component)] struct Clerk;
+    /// fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    ///     for clerk in &clerks {
+    ///         shown.of(clerk).play(WAVE);
+    ///     }
+    /// }
+    /// ```
+    pub fn play(&mut self, play: impl Into<Play>) {
+        let time = self.time;
+        self.set(|dressing| {
+            let old = dressing
+                .playing
+                .map(|old| (old.playing, crate::num((time - old.since).max(0.0))));
+            dressing.playing = match Playing::next(old, play.into()) {
+                Some(playing) => Some(Screened {
+                    playing,
+                    since: time,
+                    asked: true,
+                }),
+                None => dressing.playing.map(|old| Screened { asked: true, ..old }),
+            };
+        });
+    }
+
     /// Leave the model out of this picture, with its shadow.
     ///
     /// ```
@@ -529,15 +770,30 @@ pub struct ModelLook {
     /// fn hidden(look: thrum::ModelLook) -> bool { look.hidden }
     /// ```
     pub hidden: bool,
+    /// The clip an asset's model plays and the seconds into it, or `None` at rest.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// # const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+    /// fn runs(look: thrum::ModelLook) -> bool { look.clip.is_some_and(|(clip, _)| clip == RUN) }
+    /// ```
+    pub clip: Option<(ModelClip, f32)>,
 }
 
 impl ModelDressings {
-    pub(crate) fn look(&self, entity: Entity, model: Model, at: Transform3d) -> ModelLook {
+    pub(crate) fn look(
+        &self,
+        entity: Entity,
+        model: Model,
+        at: Transform3d,
+        pose: Option<PlayedPose>,
+    ) -> ModelLook {
         let dressing = self.get(entity).copied().unwrap_or_default();
         ModelLook {
             material: dressing.material(model.material),
             scale: dressing.scale.map(|axis| axis * at.scale.float()),
             hidden: dressing.hidden,
+            clip: pose.map(|pose| (pose.to.0, pose.to.1)),
         }
     }
 }

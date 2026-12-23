@@ -143,6 +143,7 @@ impl Source {
         let solids = self.solids()?;
         self.draw(source, alpha, extent)
             .map_err(FrameError::Scene)?;
+        self.show_props(source, alpha);
         solids.frame(&self.game.borrow_mut(), extent)
     }
 

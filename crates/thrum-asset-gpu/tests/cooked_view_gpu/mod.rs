@@ -3,6 +3,7 @@ mod foliage_casters;
 mod foliage_material;
 mod material_occlusion;
 mod material_reload;
+mod model_instances;
 mod model_materials;
 mod support;
 mod tier_dissolve;

@@ -12,6 +12,7 @@ use super::{
 use crate::CookError;
 
 mod effect;
+pub(crate) mod model;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub(crate) enum Kind {
@@ -634,6 +635,7 @@ pub(crate) fn catalog_with_limit(
     let mut directories = vec![root.to_path_buf()];
     let mut audio = Vec::new();
     let mut effects = Vec::new();
+    let mut models = Vec::new();
     while let Some(folder) = directories.pop() {
         for entry in fs::read_dir(folder)? {
             let entry = entry?;
@@ -644,6 +646,8 @@ pub(crate) fn catalog_with_limit(
                 audio.push(path);
             } else if effect::is_effect(&path) {
                 effects.push(path);
+            } else if model::is_model(&path) {
+                models.push(path);
             } else if super::is_sdk_description(&path) {
                 let text = fs::read_to_string(&path)?;
                 let sheet = match load(&path, &text) {
@@ -713,8 +717,13 @@ pub(crate) fn catalog_with_limit(
         Ok(sounds) => sounds,
         Err(error) => return Ok((serde_json::to_string(&error)?, false)),
     };
+    let models = match model::records(root, models)? {
+        Ok(models) => models,
+        Err(error) => return Ok((serde_json::to_string(&error)?, false)),
+    };
     let mut document = serde_json::to_value(&records)?;
     if let Some(list) = document.as_array_mut() {
+        list.extend(models);
         list.extend(sounds);
         list.extend(effect_records);
     }

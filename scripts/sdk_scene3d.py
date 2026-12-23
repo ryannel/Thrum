@@ -10,14 +10,13 @@ the pixels of a submitted picture. It opens no window: Chrome runs headless. Run
 import argparse
 import json
 import math
-import os
 from pathlib import Path
 import shutil
 import tempfile
 
 from run_v1_showcase import read_png
-from sdk_frame_costs import pin_bindgen, serve, started
-from sdk_outside_game import ROOT, installed, run
+from sdk_outside_game import ROOT, run
+from sdk_session import pin_bindgen, serve, started, tool_for
 
 FIXTURE = ROOT / "tests/fixtures/game-sdk/scene3d"
 # Ticks before the rules plant the post.
@@ -128,9 +127,7 @@ def main():
         work = Path(work)
         log = output / "build.log"
         log.unlink(missing_ok=True)
-        tool, _, env, wasm = installed(work, log)
-        paths = [env["PATH"]] + ([str(Path(wasm).parent)] if wasm else [])
-        env["PATH"] = os.pathsep.join([*paths, "/usr/bin", "/bin"])
+        tool, env = tool_for(work, log)
         game = work / "yard"
         run(log, [tool, "new", game, "--template", "top-down"], work, env)
         for stem in ("lib", "rules"):

@@ -129,12 +129,14 @@ fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterator<Item = Pa
                 piece(Mesh::Tube as u32, 0.0, [across, straight, across]),
             ]
         }
+        // The cooked models draw it.
+        Solid::Asset(_) => [None, None, None],
         solid => {
             let mesh = match solid {
                 Solid::Cuboid => Mesh::Cuboid,
                 Solid::Sphere => Mesh::Ball,
                 Solid::Cylinder => Mesh::Tube,
-                Solid::Cone | Solid::Capsule => Mesh::Cone,
+                Solid::Cone | Solid::Capsule | Solid::Asset(_) => Mesh::Cone,
             };
             [piece(mesh as u32, 0.0, size), None, None]
         }
@@ -197,6 +199,15 @@ impl Solids {
 
     fn slot(&self, pool: u32, slot: u32) -> u32 {
         1 + pool * self.capacity + slot
+    }
+
+    /// The renderer's generation of an entity's model.
+    pub(super) fn life(&self, handle: thrum_core::Handle) -> u64 {
+        let cuts = &self.retained.borrow().cuts;
+        life(
+            handle.generation,
+            cuts.get(handle.slot as usize).copied().unwrap_or(0),
+        )
     }
 
     /// The scene to prepare: row 0 is the ground, and every other row waits for an entity.

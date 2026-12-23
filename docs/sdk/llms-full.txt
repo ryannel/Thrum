@@ -3219,6 +3219,9 @@ appear at any tick. A glowing model is bright by itself and lights nothing aroun
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
 
+A model from a glTF file is a `Model` too, with its own materials and clips:
+[show models from files](models.md).
+
 ## Change a look on the screen alone
 
 A frame function changes how one entity looks in this picture with `Shown<Model>`, as
@@ -3326,6 +3329,183 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.
+
+# Show models from files
+
+Put a glTF model, a `.glb` or a `.gltf` with its files beside it, anywhere under `assets/` and run
+the game. The tool cooks it with its materials, images, skins and clips, and writes a `ModelAsset`
+constant for it into `src/art.rs`: `assets/props/fox.glb` becomes `art::props::FOX`. One line shows it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn build(mut entities: Entities) {
+    entities.spawn((Transform3d::at(2, 0, -3), Model::new(art::props::CRATE)));
+}
+```
+
+The compiler checks the name. Rename or delete the file and every use of it is a compile error, which
+offers the nearest name there is:
+
+```text
+error[E0425]: cannot find value `CRAET` in module `art::props`
+  |
+9 |     entities.spawn((Transform3d::ORIGIN, Model::new(art::props::CRAET)));
+  |                                                                 ^^^^^ help: a constant with a similar name exists: `CRATE`
+```
+
+## Place and size
+
+A model stands on its entity's `Transform3d` by the origin of its own file, and faces `-z` if its
+author made it face `-z`. Everything a [shape](scenes3d.md) can do, a model can do:
+
+| Call | What it does |
+| --- | --- |
+| `.standing()` | Puts the entity at the middle of the model's foot, wherever its file's origin is. |
+| `.height(1.8)` | Grows or shrinks the whole model until it is that many metres tall. |
+| `.size(3, 0.1, 0.3)` | Stretches it to a width, height and depth. |
+| `.material(..)` | Paints the whole model in one material. Its relief and its cut-outs stay. |
+| `.material(Material::own(color))` | Keeps the file's materials and multiplies their colours. |
+| `.collider()` | Gives a `Collider3d` that fits the model where it is drawn. |
+
+`art::props::CRATE.size()` is the size the model has in its file. In a level, a model is as solid as
+the box around it.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn oak(at: Vec3, autumn: bool) -> impl Spawn {
+    let leaves = if autumn { Color::hex(0xffb060) } else { Color::WHITE };
+    let oak = Model::new(art::OAK).standing().height(6).material(Material::own(leaves));
+    (Transform3d::at(at.x, at.y, at.z), oak, oak.collider())
+}
+```
+
+The collider is what a ray from the pointer meets, so a model with one can be picked:
+`space.ray(..)` with [`camera.ray(point)`](scenes3d.md#cameras) finds it as it finds a shape
+([3D levels](levels3d.md)).
+
+A thousand copies of one model take one draw for each of its materials, so a forest of one tree costs
+little more to draw than its triangles.
+
+## Play a clip
+
+Each clip in the file is a constant in the model's own module: `Run` in `fox.glb` is
+`art::fox::RUN`. A model stands still until something names a clip.
+
+For a thing that always moves, name the clip where you make it:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+fn mill() -> impl Spawn {
+    (Transform3d::ORIGIN, Model::new(art::MILL).playing(art::mill::TURN.speed(0.5)))
+}
+```
+
+A rule changes what a model plays with `play`. Say in every tick what should play: a clip that plays
+already goes on, and a new one blends out of the old.
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+use art::fox;
+
+#[derive(Component)]
+struct Fox {
+    speed: Num,
+    bites: Timer,
+}
+
+fn move_foxes(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    for (fox, mut model) in &mut foxes {
+        if fox.bites.running(tick) {
+            model.play(fox::BITE.once().blend(seconds(0.05)), tick);
+        } else if fox.speed > 0.1 {
+            model.play(fox::RUN.speed(fox.speed / 4), tick);
+        } else {
+            model.play(fox::IDLE, tick);
+        }
+    }
+}
+```
+
+| Call on a clip | What it does |
+| --- | --- |
+| nothing | Plays over and over, after a blend of 0.2 seconds. |
+| `.once()` | Plays once and holds its end. `model.finished(tick)` then turns true. |
+| `.speed(1.5)` | Plays faster. Under zero, it plays backwards. |
+| `.blend(seconds(0.5))` | Takes that long to blend out of the clip before it. `Seconds::ZERO` cuts. |
+
+A clip with any of these calls on it is a `thrum::Play`, and a `ModelClip` alone turns into one.
+`clip.length()` is a clip's own length, for a timer or a cooldown that lasts as long. `model.rest()`
+stops the model and stands it as its file has it. The clip and its moment are part of the world, so
+every player, save and replay sees the same pose.
+
+A frame function plays a clip on one screen alone, in place of the world's:
+
+```rust
+use thrum::prelude::*;
+
+mod art;
+
+#[derive(Component)]
+struct Clerk;
+
+fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    for clerk in &clerks {
+        shown.of(clerk).play(art::clerk::WAVE);
+    }
+}
+```
+
+`shown.of(entity)` also turns, offsets, scales, tints, paints, flashes and hides a model, as it does a
+[shape](scenes3d.md#change-a-look-on-the-screen-alone). In a test, `model_look(entity)` has the
+`clip` the last picture showed and the seconds into it.
+
+## Edit while the game runs
+
+Save a model or one of its images while the game runs and the picture changes by itself. An edit that
+keeps the model's size and its clips needs no build. One that changes either, or adds or renames a
+file, changes `src/art.rs`, so the tool builds the game and puts it into the same window.
+
+An entity keeps the scale it was made with, so a crate whose file grew taller stands taller.
+
+## What a model may have
+
+Thrum draws triangles with one set of texture coordinates for each image, the metal and rough
+materials of glTF with normal, occlusion and emissive maps, cut-outs, and two-sided surfaces. It plays
+clips that move, turn or scale nodes, and skins of up to 255 joints.
+
+When the tool cooks a file that asks for more, it says so once, by the name of the model, with what to
+do about it:
+
+```text
+props/fox: vertex colours are ignored; bake them into the base colour texture
+```
+
+| In the file | What Thrum does |
+| --- | --- |
+| Blended transparency | Cuts it out where it is less than half opaque. Glass comes out as a hole or a solid. |
+| Morph targets (shape keys) | Leaves them out, in clips too. Use joints. |
+| Vertex colours | Leaves them out. Bake them into a texture. |
+| Mesh compression (Draco, meshopt) | Refuses the file with T0619. Export it without. |
+| Lights and cameras | Leaves them out. Place them in the scene. |
+| Points and lines | Leaves them out. |
+
+A file that cannot be read at all stops the tool with
+[T0619](errors.md), which names the file. A name with no file, or a clip of another model, is
+[T0614](errors.md) when it can be known at startup; a rule that makes the mistake later is told once in
+the tool's output, and the model stands at rest.
+
+A game with no models in `assets/` carries none of the code that draws them.
 
 # Levels and character moves in 3D
 
@@ -8487,10 +8667,11 @@ command that built the game.
 | T0610 | A rule reads `Placed` but is not a glyph spawn. | Register it as a tile set spawn. |
 | T0612 | `src/art.rs` is older than the assets. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them again; `thrum check` only checks them. |
 | T0613 | The game has no cooked assets yet. | Run `thrum run`, or `thrum shot frame.png` with no window, to cook them. |
-| T0614 | A sprite names an asset the cooked store lacks. | Add the art under `assets/` and run the game ([sprites](sprites.md)). |
+| T0614 | A sprite or model names an asset the cooked store lacks, or a model plays a clip of another. | Add the art under `assets/` and run the game, or play a clip from the model's own module ([sprites](sprites.md), [models](models.md)). |
 | T0615 | Music layers in the code and the cooked store differ. | Cook and rebuild together with `thrum run` ([sound](sound.md)). |
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
+| T0619 | A model under `assets/` cannot be read, or two files share one name. | Export it again as a `.glb` with triangles and no mesh compression, or rename one ([models](models.md)). |
 
 ### Matches: T08
 
@@ -15398,6 +15579,21 @@ A dull surface, such as cloth, soil or painted wood.
 let _clay = thrum::Material::matte(thrum::Color::hex(0xb5651d));
 ```
 
+### `Material::own`
+
+```rust
+pub fn own(color: Color) -> Self
+```
+
+The materials in an asset's own file, their colours multiplied by this one. White leaves
+them as they are, which is how [`Model::new`] starts. Roughness and glow stay the file's.
+A built-in shape has no materials of its own, and is matte.
+
+```rust
+use thrum::prelude::*;
+let _blue_flag = Model::new(FLAG).material(Material::own(Color::BLUE));
+```
+
 ### `Material::metal`
 
 ```rust
@@ -15504,10 +15700,12 @@ pub struct Model {
 }
 ```
 
-A 3D shape an entity shows at its `Transform3d`, in metres.
+A 3D shape, or a model from the game's `assets/` folder, that an entity shows at its
+`Transform3d`, in metres.
 
-The transform is at the shape's centre, or at the middle of its foot with
-[`standing`](Self::standing). A shape with no size on one axis shows nothing.
+The transform is at a shape's centre and at the origin of a model's own file, or at the middle
+of either's foot with [`standing`](Self::standing). A shape with no size on one axis shows
+nothing.
 
 ```rust
 use thrum::prelude::*;
@@ -15520,6 +15718,20 @@ fn stage(mut entities: Entities) {
 ```
 
 Implements `Clone`, `Component`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `Model::new`
+
+```rust
+pub fn new(asset: ModelAsset) -> Self
+```
+
+A model from the game's `assets/` folder, in its own materials and at its own size. It
+stands still until [`play`](Self::play) or [`playing`](Self::playing) names a clip.
+
+```rust
+use thrum::prelude::*;
+let _crate = (Transform3d::at(2, 0, -3), Model::new(art::props::CRATE));
+```
 
 ### `Model::cuboid`
 
@@ -15588,12 +15800,119 @@ let _tent = thrum::Model::cone(1.5, 2);
 pub const fn standing(self) -> Self
 ```
 
-Put the transform at the middle of the shape's foot instead of at its centre, so a shape
-at height zero stands on the ground and grows upward from it.
+Put the transform at the middle of the model's foot instead of at its centre or its
+file's origin, so a model at height zero stands on the ground and grows upward from it.
 
 ```rust
 use thrum::prelude::*;
 let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
+```
+
+### `Model::size`
+
+```rust
+pub fn size(self, width: impl Into<Num>, height: impl Into<Num>, depth: impl Into<Num>) -> Self
+```
+
+Stretch the model to a width, height and depth.
+
+```rust
+use thrum::prelude::*;
+let _shelf = Model::new(PLANK).size(3, 0.1, 0.3);
+```
+
+### `Model::height`
+
+```rust
+pub fn height(self, height: impl Into<Num>) -> Self
+```
+
+Grow or shrink the whole model until it is this tall.
+
+```rust
+use thrum::prelude::*;
+let _sapling = Model::new(OAK).height(1.5);
+```
+
+### `Model::playing`
+
+```rust
+pub fn playing(self, play: impl Into<Play>) -> Self
+```
+
+Begin with a clip that has played since the game's clock started, as a flag's or a
+mill's does. For one that starts at some moment, use [`play`](Self::play).
+
+```rust
+use thrum::prelude::*;
+let _mill = Model::new(MILL).playing(TURN.speed(0.5));
+```
+
+### `Model::play`
+
+```rust
+pub fn play(&mut self, play: impl Into<Play>, tick: Tick)
+```
+
+Play a clip from this tick on, blending out of the clip before it. A clip that plays
+already goes on, at a new speed if that changed, so a rule can say in every tick what
+should play.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Fox { speed: Num }
+fn gaits(mut foxes: Query<(&Fox, &mut Model)>, tick: Tick) {
+    for (fox, mut model) in &mut foxes {
+        if fox.speed > 0.1 {
+            model.play(RUN.speed(fox.speed / 4), tick);
+        } else {
+            model.play(IDLE, tick);
+        }
+    }
+}
+```
+
+### `Model::rest`
+
+```rust
+pub fn rest(&mut self)
+```
+
+Stop playing and stand as the model's file has it at rest.
+
+```rust
+fn park(cart: &mut thrum::Model) { cart.rest(); }
+```
+
+### `Model::finished`
+
+```rust
+pub fn finished(&self, tick: Tick) -> bool
+```
+
+Whether a clip played [`once`](ModelClip::once) has come to its end.
+
+```rust
+use thrum::prelude::*;
+fn after_the_bite(fox: &mut Model, tick: Tick) {
+    if fox.finished(tick) { fox.play(IDLE, tick); }
+}
+```
+
+### `Model::collider`
+
+```rust
+pub fn collider(&self) -> Collider3d
+```
+
+A collider that fits the model where it is drawn, so that rays, moves and queries meet
+it: a ball or capsule for those shapes, and a box around anything else.
+
+```rust
+use thrum::prelude::*;
+let model = Model::new(CRATE);
+assert_eq!(model.collider(), Collider3d::cuboid(1, 1, 1).standing());
+let _crate = (Transform3d::at(0, 0, 0), model, model.collider());
 ```
 
 ### `Model::material`
@@ -15602,12 +15921,148 @@ let _tree = (Transform3d::ORIGIN, Model::cone(1, 3).standing());
 pub fn material(self, material: impl Into<Material>) -> Self
 ```
 
-Make the shape of a material, or of a colour for a matte one.
+Make the shape of a material, or of a colour for a matte one. An asset takes it over
+the whole model, and keeps its relief.
 
 ```rust
 use thrum::prelude::*;
 let _grass = Model::cuboid(4, 1, 4).material(Color::GREEN);
 let _coin = Model::cylinder(0.3, 0.05).material(Material::metal(Color::GOLD));
+```
+
+## `thrum::ModelAsset`
+
+```rust
+pub struct ModelAsset {
+    /* private fields */
+}
+```
+
+One glTF or GLB file in the game's `assets/` folder, and the box around it at rest.
+
+The asset catalog has a constant for each: `art::props::CRATE` is `assets/props/crate.glb`.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("props/crate", [-0.5, 0.0, -0.5], [0.5, 1.0, 0.5]);
+let _crate = Model::new(CRATE);
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`.
+
+### `ModelAsset::new`
+
+```rust
+pub const fn new(name: &'static str, low: [f32; 3], high: [f32; 3]) -> Self
+```
+
+Name a model of the asset catalog and give the lowest and highest corners of its box, in
+metres. The catalog writes this.
+
+```rust
+const LAMP: thrum::ModelAsset =
+    thrum::ModelAsset::new("lamp", [-0.2, 0.0, -0.2], [0.2, 1.4, 0.2]);
+```
+
+### `ModelAsset::size`
+
+```rust
+pub fn size(self) -> Vec3
+```
+
+The model's width, height and depth in its file, in metres.
+
+```rust
+use thrum::prelude::*;
+const CRATE: ModelAsset = ModelAsset::new("crate", [-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]);
+assert_eq!(CRATE.size(), vec3(2, 1, 2));
+```
+
+## `thrum::ModelClip`
+
+```rust
+pub struct ModelClip {
+    /* private fields */
+}
+```
+
+One clip of a model in the asset catalog, such as `art::fox::RUN`.
+
+```rust
+use thrum::prelude::*;
+const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+assert_eq!(RUN.length(), seconds(0.8));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<ModelClip>`, `PartialEq`.
+
+### `ModelClip::new`
+
+```rust
+pub const fn new(model: &'static str, clip: &'static str, seconds: f64) -> Self
+```
+
+Name a clip of a model in the asset catalog and give its length in seconds. The catalog
+writes this.
+
+```rust
+const RUN: thrum::ModelClip = thrum::ModelClip::new("fox", "Run", 0.8);
+```
+
+### `ModelClip::length`
+
+```rust
+pub fn length(self) -> Seconds
+```
+
+How long the clip is at its own speed.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+fn bite(tick: Tick, cooldown: &mut Timer) { cooldown.start(tick, BITE.length()); }
+```
+
+### `ModelClip::once`
+
+```rust
+pub fn once(self) -> Play
+```
+
+Play the clip once and hold its end.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+fn bite(fox: &mut Model, tick: Tick) { fox.play(BITE.once(), tick); }
+```
+
+### `ModelClip::speed`
+
+```rust
+pub fn speed(self, speed: impl Into<Num>) -> Play
+```
+
+Play the clip at a multiple of its own speed. Under zero, it plays backwards.
+
+```rust
+use thrum::prelude::*;
+const RUN: ModelClip = ModelClip::new("fox", "Run", 0.8);
+fn hurry(fox: &mut Model, tick: Tick) { fox.play(RUN.speed(1.5), tick); }
+```
+
+### `ModelClip::blend`
+
+```rust
+pub fn blend(self, time: Seconds) -> Play
+```
+
+Play the clip, taking this long to blend out of the one before it.
+
+```rust
+use thrum::prelude::*;
+const IDLE: ModelClip = ModelClip::new("fox", "Idle", 2.0);
+fn settle(fox: &mut Model, tick: Tick) { fox.play(IDLE.blend(seconds(0.5)), tick); }
 ```
 
 ## `thrum::ModelLook`
@@ -15617,6 +16072,7 @@ pub struct ModelLook {
     pub material: Material,
     pub scale: [f32; 3],
     pub hidden: bool,
+    pub clip: Option<(ModelClip, f32)>,
 }
 ```
 
@@ -18131,6 +18587,67 @@ fn coin(placed: Placed) -> impl Spawn { (Transform2d::at(placed.at.x, placed.at.
 ```
 
 Implements `Clone`, `Copy`, `Debug`, `TrivialClone`.
+
+## `thrum::Play`
+
+```rust
+pub struct Play {
+    /* private fields */
+}
+```
+
+A clip with how to play it: over and over at its own speed, after a blend of a fifth of a
+second out of the clip before it, unless a call says otherwise.
+
+```rust
+use thrum::prelude::*;
+const JUMP: ModelClip = ModelClip::new("fox", "Jump", 0.6);
+let _jump: thrum::Play = JUMP.once().speed(1.2).blend(seconds(0.05));
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `From<ModelClip>`, `PartialEq`.
+
+### `Play::once`
+
+```rust
+pub const fn once(self) -> Self
+```
+
+Play the clip once and hold its end.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _bite = BITE.speed(2).once();
+```
+
+### `Play::speed`
+
+```rust
+pub fn speed(self, speed: impl Into<Num>) -> Self
+```
+
+Play the clip at a multiple of its own speed. Under zero, it plays backwards.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _quick = BITE.once().speed(2);
+```
+
+### `Play::blend`
+
+```rust
+pub fn blend(self, time: Seconds) -> Self
+```
+
+Take this long to blend out of the clip before it, or no time to cut.
+
+```rust
+use thrum::prelude::*;
+const BITE: ModelClip = ModelClip::new("fox", "Bite", 0.5);
+let _sudden = BITE.once().blend(Seconds::ZERO);
+```
 
 ## `thrum::PlaySound`
 
@@ -21836,6 +22353,26 @@ Light the model white for a duration on the screen's clock.
 
 ```rust
 fn hit(hero: &mut thrum::ShownModel) { hero.flash(thrum::seconds(0.1)); }
+```
+
+### `ShownModel::play`
+
+```rust
+pub fn play(&mut self, play: impl Into<Play>)
+```
+
+Play a clip on this screen in place of the one the world plays, blending out of the clip
+the last picture's frame function asked for. Ask in every picture: a clip that plays
+already goes on, and one no longer asked for gives way to the world's.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Clerk;
+fn greet(clerks: Query<Entity, With<Clerk>>, mut shown: Shown<Model>) {
+    for clerk in &clerks {
+        shown.of(clerk).play(WAVE);
+    }
+}
 ```
 
 ### `ShownModel::hide`

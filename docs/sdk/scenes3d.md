@@ -56,6 +56,9 @@ appear at any tick. A glowing model is bright by itself and lights nothing aroun
 Rules can change a `Model` as they change any component. Its colour, shape and size show from the
 next tick.
 
+A model from a glTF file is a `Model` too, with its own materials and clips:
+[show models from files](models.md).
+
 ## Change a look on the screen alone
 
 A frame function changes how one entity looks in this picture with `Shown<Model>`, as

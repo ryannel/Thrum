@@ -1,0 +1,77 @@
+use crate::art::props;
+use thrum::prelude::*;
+
+/// Which of the twenty an entity is.
+#[derive(Component)]
+pub struct Prop(pub u32);
+
+#[derive(Component)]
+pub struct Copy;
+
+/// How many more crates to stand in the yard.
+#[derive(Resource, Default)]
+pub struct Crowd {
+    pub crates: u32,
+}
+
+/// What the worm does.
+#[derive(Resource, Default)]
+pub struct Mood {
+    pub dancing: bool,
+}
+
+pub fn yard(scene: &mut Scene) {
+    scene.resource(Crowd::default());
+    scene.resource(Mood::default());
+    scene.on_enter(build);
+    scene.rules((crowd, mood));
+}
+
+fn build(mut entities: Entities) {
+    let still = [
+        props::CRATE, props::BARREL, props::LAMP, props::CONE, props::VASE,
+        props::CUP, props::SHRUB, props::PILLAR, props::BENCH, props::SNOWMAN,
+    ]
+    .map(Model::new);
+    let moving = [
+        Model::new(props::MILL).playing(props::mill::TURN),
+        Model::new(props::LIFT).playing(props::lift::RIDE),
+        Model::new(props::PUMP).playing(props::pump::PUMP),
+        Model::new(props::PENDULUM).playing(props::pendulum::SWING),
+        Model::new(props::CAROUSEL).playing(props::carousel::RIDE.speed(0.5)),
+        Model::new(props::DOOR),
+        Model::new(props::GEARS).playing(props::gears::TURN),
+        Model::new(props::RADAR).playing(props::radar::SWEEP),
+        Model::new(props::FLAG).playing(props::flag::WAVE),
+        Model::new(props::WORM).playing(props::worm::IDLE),
+    ];
+    for (index, model) in (0..).zip(still.into_iter().chain(moving)) {
+        let (column, row) = (index % 5, index / 5);
+        entities.spawn((
+            Prop(index),
+            Transform3d::at(Num::from(column * 2) - 4, 0, Num::from(row * 3) - 5),
+            model,
+        ));
+    }
+}
+
+fn crowd(mut entities: Entities, copies: Query<&Copy>, crowd: Res<Crowd>) {
+    let there = u32::try_from(copies.iter().count()).unwrap_or(0);
+    for index in there..crowd.crates {
+        let (column, row) = (index % 50, index / 50);
+        entities.spawn((
+            Copy,
+            Transform3d::at(Num::from(column) / 4 - 6, 0, Num::from(row) / 4 - 16),
+            Model::new(props::CRATE).height(0.2),
+        ));
+    }
+}
+
+fn mood(mut props: Query<(&Prop, &mut Model)>, mood: Res<Mood>, tick: Tick) {
+    for (prop, mut model) in &mut props {
+        if prop.0 == 19 {
+            let clip = if mood.dancing { props::worm::DANCE } else { props::worm::IDLE };
+            model.play(clip.blend(seconds(0.3)), tick);
+        }
+    }
+}

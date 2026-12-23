@@ -207,6 +207,50 @@ impl IdDeclaration {
     }
 }
 
+/// Run a function before `main` of the program or library that holds this code.
+///
+/// ```standalone_crate
+/// extern "C" fn early() {}
+/// thrum::__at_startup!(early);
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __at_startup {
+    ($register:ident) => {
+        // Each section contains C-ABI startup functions with static storage.
+        #[used]
+        #[cfg_attr(
+            target_vendor = "apple",
+            unsafe(link_section = "__DATA,__mod_init_func,mod_init_funcs")
+        )]
+        #[cfg_attr(
+            any(target_os = "linux", target_os = "android", target_family = "wasm"),
+            unsafe(link_section = ".init_array")
+        )]
+        #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
+        static REGISTER: extern "C" fn() = $register;
+    };
+}
+
+/// Link the drawing of cooked models. The generated asset catalog says this when it has one, so
+/// a game without models carries none of that code.
+///
+/// ```standalone_crate
+/// thrum::__models!();
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __models {
+    () => {
+        const _: () = {
+            extern "C" fn register() {
+                $crate::__derive::link_models();
+            }
+            $crate::__at_startup!(register);
+        };
+    };
+}
+
 /// Declare typed record names that startup checks even in untaken rule branches.
 ///
 /// ```standalone_crate
@@ -237,12 +281,7 @@ macro_rules! ids {
             );
             extern "C" fn register() { DECLARATION.register(); }
 
-            // Each section contains C-ABI startup functions with static storage.
-            #[used]
-            #[cfg_attr(target_vendor = "apple", unsafe(link_section = "__DATA,__mod_init_func,mod_init_funcs"))]
-            #[cfg_attr(any(target_os = "linux", target_os = "android", target_family = "wasm"), unsafe(link_section = ".init_array"))]
-            #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
-            static REGISTER: extern "C" fn() = register;
+            $crate::__at_startup!(register);
             <$ty>::__declared(&DECLARATION)
         };
     )+};

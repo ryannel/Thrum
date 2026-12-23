@@ -1,4 +1,5 @@
-//! The collision of a placed model: a box as it is, and a round solid by its triangles.
+//! The collision of a placed model: a box as it is, a round solid by its triangles, and
+//! an asset as the box around it.
 
 use thrum_sim3d::{MeshPlacement, MeshSource, Piece, PieceBuilder, SourceError};
 
@@ -21,20 +22,15 @@ pub(super) struct Placed {
     pose: Transform3d,
 }
 
-/// How far a model's centre is above its transform: half its height when it stands on its foot.
-fn lift(model: &Model) -> Vec3 {
-    if model.standing {
-        Vec3::UP * (model.size.y / 2)
-    } else {
-        Vec3::ZERO
-    }
-}
-
 impl Placed {
     pub(super) fn new(model: &Model, mut pose: Transform3d) -> Self {
-        pose.position += pose.rotation.rotate(lift(model) * pose.scale);
+        pose.position += pose.rotation.rotate(model.centre() * pose.scale);
         Self {
-            solid: model.solid,
+            // An asset is as solid as the box around it.
+            solid: match model.solid {
+                Solid::Asset(_) => Solid::Cuboid,
+                solid => solid,
+            },
             half: model.size * pose.scale.abs() / 2,
             pose,
         }
@@ -84,7 +80,7 @@ impl Placed {
         let (radius, tall) = (self.half.x, self.half.y);
         let across = local.x * local.x + local.z * local.z;
         let over = match self.solid {
-            Solid::Cuboid => {
+            Solid::Cuboid | Solid::Asset(_) => {
                 return local.x.abs() <= self.half.x
                     && local.y.abs() <= tall
                     && local.z.abs() <= self.half.z;
@@ -198,6 +194,23 @@ mod tests {
     }
 
     #[test]
+    fn an_asset_is_solid_as_its_box_about_its_own_origin() {
+        let shelf = crate::ModelAsset::new("shelf", [0.0, 1.0, 0.0], [4.0, 1.5, 1.0]);
+        let placed = Placed::new(&Model::new(shelf), Transform3d::at(10, 0, 0).scaled(2));
+        assert_eq!(placed.half, vec3(4, 0.5, 1));
+        for (at, inside) in [
+            (vec3(14, 2.5, 1), true),
+            (vec3(17.9, 2.9, 1.9), true),
+            (vec3(14, 1.9, 1), false),
+            (vec3(9.9, 2.5, 1), false),
+        ] {
+            assert_eq!(placed.holds(at), inside, "{at:?}");
+        }
+        let level = level(placed);
+        assert!(gap(&level, vec3(14, 3, 1)) <= num(0.007));
+    }
+
+    #[test]
     fn a_placed_model_is_solid_where_it_is_drawn() {
         let pose = Transform3d::at(3, 1, -2).facing(vec3(1, 2, -1)).scaled(2);
         for model in [
@@ -254,8 +267,11 @@ mod tests {
         let far = Transform3d::ORIGIN.moved(Vec3::UP * (Num::ONE / Num::ZERO));
         let lost = Placed::new(&Model::cuboid(1, 1, 1), far);
         assert!(lost.fault().unwrap().contains("pose"));
-        assert_eq!(lift(&Model::capsule(0.35, 1.8)), Vec3::ZERO);
-        assert_eq!(lift(&Model::capsule(0.35, 1.8).standing()), vec3(0, 0.9, 0));
+        assert_eq!(Model::capsule(0.35, 1.8).centre(), Vec3::ZERO);
+        assert_eq!(
+            Model::capsule(0.35, 1.8).standing().centre(),
+            vec3(0, 0.9, 0)
+        );
         assert_eq!(Rot3::IDENTITY.rotate(Vec3::UP), Vec3::UP);
     }
 }

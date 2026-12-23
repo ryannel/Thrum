@@ -1,0 +1,155 @@
+//! A game's models in the catalog: each glTF file with the box it fills at rest and its clips.
+
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
+
+use serde_json::{Value, json};
+
+use super::Diagnostic;
+use crate::{CookError, material::Model};
+
+pub(crate) fn is_model(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("glb") || extension.eq_ignore_ascii_case("gltf")
+        })
+        && !crate::face::is_source(path)
+}
+
+/// The catalog records, or the first mistake found.
+pub(super) fn records(
+    root: &Path,
+    mut paths: Vec<PathBuf>,
+) -> Result<Result<Vec<Value>, Diagnostic>, Box<dyn std::error::Error>> {
+    paths.sort_unstable();
+    let mut models = BTreeMap::<String, PathBuf>::new();
+    for path in paths {
+        let name = path
+            .with_extension("")
+            .strip_prefix(root)?
+            .to_str()
+            .ok_or("non-UTF-8 asset path")?
+            .replace(std::path::MAIN_SEPARATOR, "/");
+        if let Some(other) = models.insert(name.clone(), path.clone()) {
+            return Ok(Err(mistake(
+                &path,
+                format!(
+                    "model {name:?} has two files, {} and {}",
+                    other.display(),
+                    path.display()
+                ),
+                "Delete or rename one of them",
+            )));
+        }
+    }
+    let mut records = Vec::with_capacity(models.len());
+    for (name, path) in models {
+        match record(root, &name, &path) {
+            Ok((record, _)) => records.push(record),
+            Err(CookError::Io(error)) => return Err(error.into()),
+            Err(error) => {
+                let mut told = error.to_string();
+                if let CookError::MeshImport { source, .. } = &error {
+                    told = source.to_string();
+                }
+                return Ok(Err(mistake(
+                    &path,
+                    format!("model {name:?} cannot be read: {told}"),
+                    "Export it again as a .glb with triangles and no mesh compression",
+                )));
+            }
+        }
+    }
+    Ok(Ok(records))
+}
+
+fn mistake(path: &Path, message: String, fix: &str) -> Diagnostic {
+    Diagnostic {
+        code: "T0619",
+        file: path.display().to_string(),
+        line: 1,
+        column: 1,
+        message,
+        suggested_fix: Some(fix.into()),
+    }
+}
+
+/// One model's record and the files beside its own that it is read from.
+pub(crate) fn listed(
+    root: &Path,
+    path: &Path,
+) -> Result<Option<(String, Vec<PathBuf>)>, std::path::StripPrefixError> {
+    let name = path.with_extension("");
+    let name = name.strip_prefix(root)?.to_string_lossy().into_owned();
+    let Ok((record, model)) = record(root, &name, path) else {
+        return Ok(None);
+    };
+    let buffers = model.buffers.iter().map(|path| root.join(path)).collect();
+    Ok(Some((record.to_string(), buffers)))
+}
+
+fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookError> {
+    let bytes = std::fs::read(path)?;
+    let model = Model::read(root, path.strip_prefix(root).unwrap_or(path), &bytes)?;
+    let size = crate::mesh::measure(path, &model)?;
+    let clips: Vec<Value> = model
+        .clips
+        .iter()
+        .zip(size.seconds)
+        .map(|(clip, seconds)| json!({"name": clip.name, "seconds": short(seconds)}))
+        .collect();
+    let record = json!({
+        "model": name,
+        "low": size.low.map(short),
+        "high": size.high.map(short),
+        "clips": clips,
+    });
+    Ok((record, model))
+}
+
+/// A length or time to a tenth of a millimetre or millisecond, as short as it can be written.
+fn short(value: f32) -> f64 {
+    let rounded = (f64::from(value) * 10_000.0).round() / 10_000.0;
+    if rounded == 0.0 { 0.0 } else { rounded }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::demo::{Keys, ModelWriter, Node, Part};
+
+    #[test]
+    fn a_model_is_listed_with_its_box_and_clips_and_a_broken_one_is_named() {
+        let root = thrum_test_support::Scratch::new("sdk-model");
+        std::fs::create_dir(root.join("props")).expect("folder");
+        let mut lift = ModelWriter::default();
+        let deck = lift.node(Node::new("deck", None, [1.0, 0.5, 0.0]));
+        lift.part(Part::cuboid([0.0; 3], [1.0, 0.1, 0.5]), None);
+        let climb = Keys::Move(vec![[1.0, 0.5, 0.0], [1.0, 3.0, 0.0]]);
+        lift.animate("Climb", deck, &[0.0, 1.25], climb);
+        let path = root.join("props/lift.glb");
+        lift.write_glb(&path).expect("write");
+        let listed = records(root.path(), vec![path.clone()])
+            .expect("readable")
+            .expect("valid");
+        assert_eq!(
+            listed,
+            [json!({
+                "model": "props/lift", "low": [0.0, 0.4, -0.5], "high": [2.0, 0.6, 0.5],
+                "clips": [{"name": "Climb", "seconds": 1.25}],
+            })]
+        );
+
+        let twin = root.join("props/lift.gltf");
+        let twice = records(root.path(), vec![path, twin]).expect("readable");
+        assert!(twice.expect_err("two files").message.contains("two files"));
+        let broken = root.join("broken.glb");
+        std::fs::write(&broken, b"glTF").expect("write");
+        let refused = records(root.path(), vec![broken]).expect("readable");
+        let refused = refused.expect_err("broken").to_string();
+        assert!(refused.contains("broken.glb:1:1: T0619"), "{refused}");
+    }
+}

@@ -1,4 +1,5 @@
-//! Developer bundles repeatedly compress and transport submitted frames.
+//! Developer bundles repeatedly compress and transport submitted frames, and a debug `objc2`
+//! compares the type signature of every Metal call, which is most of a 3D frame's time.
 //! Set options only on the resolved SDK dependencies, never the game or a
 //! workspace package with a matching name.
 
@@ -10,10 +11,10 @@ pub(super) fn configure(cargo: &Cargo<'_>, build: &mut Command, web: bool) {
     let Ok(sdk) = source::resolved_thrum(cargo.metadata, cargo.game) else {
         return;
     };
-    for (id, level) in settings(cargo.metadata, sdk, web) {
+    for (id, option) in settings(cargo.metadata, sdk, web) {
         build
             .arg("--config")
-            .arg(format!("profile.dev.package.{id:?}.opt-level={level}"));
+            .arg(format!("profile.dev.package.{id:?}.{option}"));
     }
 }
 
@@ -31,8 +32,17 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
             && let Some(id) = package["id"].as_str()
             && id.starts_with("registry+")
         {
-            settings.push((id, "1"));
+            settings.push((id, "opt-level=1"));
         }
+    }
+    let metal = ["wgpu", "wgpu-hal", "objc2"]
+        .into_iter()
+        .try_fold(sdk, dependency);
+    if !web
+        && let Some(id) = metal.and_then(|package| package["id"].as_str())
+        && id.starts_with("registry+")
+    {
+        settings.push((id, "debug-assertions=false"));
     }
     if web {
         // The generated launcher links and binds this code on every save.
@@ -41,7 +51,7 @@ fn settings<'a>(info: &'a Value, sdk: &'a Value, web: bool) -> Vec<(&'a str, &'s
                 && let Some(id) = package["id"].as_str()
                 && (id.starts_with("git+") || id.starts_with("registry+"))
             {
-                settings.push((id, r#""s""#));
+                settings.push((id, r#"opt-level="s""#));
             }
         }
     }
@@ -77,7 +87,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn only_the_encoder_and_web_sdk_edges_are_tuned() {
+    fn only_the_encoder_the_metal_calls_and_web_sdk_edges_are_tuned() {
         let mut packages = Vec::new();
         let mut nodes = Vec::new();
         let sdk = json!({"id":"game-sdk"});
@@ -85,7 +95,7 @@ mod tests {
             (
                 "thrum-engine",
                 "game-sdk",
-                vec!["i", "git+renderer", "path+app"],
+                vec!["i", "git+renderer", "path+app", "w"],
             ),
             ("image", "i", vec!["p"]),
             ("png", "p", vec!["registry+miniz-old", "f"]),
@@ -93,6 +103,10 @@ mod tests {
             ("miniz_oxide", "registry+miniz", vec!["registry+adler"]),
             ("miniz_oxide", "registry+miniz-old", vec![]),
             ("simd-adler32", "registry+adler", vec![]),
+            ("wgpu", "w", vec!["h"]),
+            ("wgpu-hal", "h", vec!["registry+objc2"]),
+            ("objc2", "registry+objc2", vec![]),
+            ("objc2", "registry+objc2-old", vec![]),
             ("thrum-app", "path+app", vec![]),
             ("thrum-render", "git+renderer", vec![]),
             ("thrum-asset-gpu", "git+unrelated", vec![]),
@@ -102,10 +116,20 @@ mod tests {
             nodes.push(json!({"id":id,"deps":deps}));
         }
         let info = json!({"packages":packages,"resolve":{"nodes":nodes}});
-        let mut expected = vec![("registry+miniz", "1"), ("registry+adler", "1")];
-        assert_eq!(settings(&info, &sdk, false), expected);
-        expected.push(("git+renderer", r#""s""#));
-        assert_eq!(settings(&info, &sdk, true), expected);
+        let encoder = [
+            ("registry+miniz", "opt-level=1"),
+            ("registry+adler", "opt-level=1"),
+        ];
+        let metal = [("registry+objc2", "debug-assertions=false")];
+        assert_eq!(
+            settings(&info, &sdk, false),
+            [&encoder[..], &metal].concat()
+        );
+        let renderer = [("git+renderer", r#"opt-level="s""#)];
+        assert_eq!(
+            settings(&info, &sdk, true),
+            [&encoder[..], &renderer].concat()
+        );
     }
 
     #[test]
