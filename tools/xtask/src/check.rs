@@ -307,6 +307,7 @@ fn run_step(
     chosen: &CheckSelection,
     all: bool,
 ) -> TaskResult {
+    let depth = if all { Depth::All } else { Depth::Check };
     match step {
         Step::Profile2d => guard(
             &chosen.steps,
@@ -337,11 +338,19 @@ fn run_step(
         Step::ClippyWasm => check_web(),
         Step::CheckWindows => check_windows(),
         Step::ClippyFeatureTests => lint_feature_tests(root),
+        Step::BuildFeatureTests => {
+            cpu_tests::build_feature_lines(root, graph, chosen.packages.as_ref(), depth)
+        }
         Step::WorkspaceTests => {
             let names = chosen.packages.as_ref();
-            let depth = if all { Depth::All } else { Depth::Check };
-            cpu_tests::run(record, root, graph, names, depth)?;
-            cpu_tests::run_feature_lines(record, root, graph, names, depth)
+            let ran = cpu_tests::run(record, root, graph, names, depth);
+            if ran.is_err() && record.tests.is_empty() {
+                // It did not build, and neither will these.
+                return ran;
+            }
+            ran.and(cpu_tests::run_feature_lines(
+                record, root, graph, names, depth,
+            ))
         }
         Step::DocTests => cpu_tests::doc_tests(graph, chosen.packages.as_ref()),
     }
@@ -364,14 +373,7 @@ fn lint_feature_tests(root: &Path) -> TaskResult {
         if !args.contains(&entry.package) {
             args.extend(["--package".into(), entry.package.clone()]);
         }
-        // With several packages selected, a feature is named through its package.
-        features.extend(entry.features.iter().map(|feature| {
-            if feature.contains('/') {
-                feature.clone()
-            } else {
-                format!("{}/{feature}", entry.package)
-            }
-        }));
+        features.extend(entry.named_features());
     }
     if features.is_empty() {
         return Ok(());

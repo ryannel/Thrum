@@ -152,7 +152,7 @@ pub(crate) type NextestResult = Result<(TaskResult, String), Box<dyn Error>>;
 pub(crate) fn build(args: &[&str]) -> TaskResult {
     let mut full = vec!["nextest", "run", "--locked", "--offline", "--no-run"];
     full.extend_from_slice(args);
-    let status = crate::cargo_command().args(&full).status()?;
+    let status = crate::lane::status(crate::cargo_command().args(&full))?;
     if status.success() {
         Ok(())
     } else {

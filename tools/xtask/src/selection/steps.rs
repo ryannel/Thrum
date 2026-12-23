@@ -230,6 +230,7 @@ impl Selection {
             Step::ClippyWorkspace
             | Step::ClippyWasm
             | Step::ClippyFeatureTests
+            | Step::BuildFeatureTests
             | Step::WorkspaceTests
             | Step::DocTests => self.runs(Part::Compile),
             Step::Profile2d => {

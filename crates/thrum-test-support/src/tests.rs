@@ -76,7 +76,10 @@ fn cpu_only_lane_forbids_gpu_admission_and_logs_attempt() {
         .env("THRUM_GPU_ATTEMPT_LOG", &attempt_log)
         .env("NEXTEST_BINARY_ID", "engine::it")
         .env("NEXTEST_TEST_NAME", "water::draws")
-        .env("THRUM_TEST_CONFIGURATION", "feature:engine:probe")
+        .env(
+            "THRUM_TEST_CONFIGURATION",
+            "feature:core:trace feature:engine:probe",
+        )
         .env_remove("THRUM_REQUIRE_GPU")
         .output()
         .unwrap();

@@ -5,8 +5,8 @@
 //! one (`THRUM_FORBID_GPU=1`), and its message gives the command that lists it.
 //!
 //! A test binary that holds nothing a run would start is not built. A library or program with no unit
-//! test says `test = false` (the shape rule `test-flags`). Under a feature line [`accounted_for`] counts
-//! the tests in a target's source and leaves out one whose every CPU case the workspace's build has run.
+//! test says `test = false` (the shape rule `test-flags`). For the feature lines [`accounted_for`] counts the
+//! tests in a target's source and leaves out one that holds device cases alone.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -19,7 +19,8 @@ use crate::{
     TaskResult, cargo_command,
     check::CheckRecord,
     device_tests::{Inventory, TestCase},
-    long_tests::{FeatureTests, MainTierList},
+    lane,
+    long_tests::MainTierList,
     selection::{DECLARED_EDGES, Graph, Package, Rule, SHARED_INPUTS, TestTarget, matches, rule},
 };
 
@@ -277,8 +278,88 @@ pub(crate) fn run(
     record.nextest(root, &args, &[])
 }
 
-/// Runs the CPU cases that only a feature line's build has, for the lines of `names`' packages, or
-/// every line's.
+/// The feature lines a run covers, as one build with all their features on.
+struct FeatureBuild {
+    /// What cargo-nextest is told to build.
+    args: Vec<String>,
+    packages: BTreeSet<String>,
+    /// The lines' configurations in the device-test list, for [`CONFIGURATION_ENV`].
+    variants: String,
+}
+
+/// The folder under `target/lanes` that build goes to, so it is made while the workspace's tests run.
+pub(crate) const FEATURES_FOLDER: &str = "features";
+
+impl FeatureBuild {
+    /// The lines of `names`' packages, or every line's. `None` when they hold no CPU case to build for.
+    fn of(
+        root: &Path,
+        graph: &Graph,
+        inventory: &Inventory,
+        names: Option<&BTreeSet<String>>,
+        depth: Depth,
+    ) -> Result<Option<Self>, Box<dyn Error>> {
+        let mut packages = BTreeSet::new();
+        let (mut variants, mut features) = (Vec::new(), Vec::new());
+        let mut targets = BTreeSet::new();
+        for line in &MainTierList::read(root)?.features {
+            if names.is_some_and(|names| !names.contains(&line.package))
+                || (line.cpu_later && depth != Depth::All)
+            {
+                continue;
+            }
+            let package = graph
+                .packages
+                .iter()
+                .find(|package| package.name == line.package)
+                .ok_or_else(|| format!("{} is not a workspace package", line.package))?;
+            let cpu = package.test_targets.iter().filter(|target| {
+                let device = inventory.unignored_cases(&target.id);
+                line.covers(target) && !accounted_for(root, target, device.iter())
+            });
+            let mut cpu = cpu.map(TestTarget::selector).peekable();
+            if cpu.peek().is_none() {
+                continue;
+            }
+            targets.extend(cpu);
+            packages.insert(line.package.clone());
+            variants.push(line.variant());
+            features.extend(line.named_features());
+        }
+        if packages.is_empty() {
+            return Ok(None);
+        }
+        let mut args: Vec<String> = packages
+            .iter()
+            .flat_map(|name| ["-p".to_owned(), name.clone()])
+            .collect();
+        args.extend(["--features".to_owned(), features.join(",")]);
+        args.extend(targets.into_iter().flatten());
+        Ok(Some(Self {
+            args,
+            packages,
+            variants: variants.join(" "),
+        }))
+    }
+}
+
+/// Builds what [`run_feature_lines`] runs.
+pub(crate) fn build_feature_lines(
+    root: &Path,
+    graph: &Graph,
+    names: Option<&BTreeSet<String>>,
+    depth: Depth,
+) -> TaskResult {
+    let inventory = Inventory::read(root)?;
+    match FeatureBuild::of(root, graph, &inventory, names, depth)? {
+        Some(build) => {
+            crate::nextest::build(&build.args.iter().map(String::as_str).collect::<Vec<_>>())
+        }
+        None => Ok(()),
+    }
+}
+
+/// Runs the CPU cases that only the feature lines' build has.
 pub(crate) fn run_feature_lines(
     record: &mut CheckRecord,
     root: &Path,
@@ -287,63 +368,37 @@ pub(crate) fn run_feature_lines(
     depth: Depth,
 ) -> TaskResult {
     let inventory = Inventory::read(root)?;
-    for line in &MainTierList::read(root)?.features {
-        if names.is_some_and(|names| !names.contains(&line.package))
-            || (line.cpu_later && depth != Depth::All)
-        {
-            continue;
-        }
-        let package = graph
-            .packages
-            .iter()
-            .find(|package| package.name == line.package)
-            .ok_or_else(|| format!("{} is not a workspace package", line.package))?;
-        // The workspace's build has already run these.
-        let ran: Vec<TestCase> = record
-            .tests
-            .iter()
-            .filter_map(|test| TestCase::from_full_name(&test.name))
-            .filter(|case| case.package() == line.package)
-            .collect();
-        let targets = cpu_targets(root, &inventory, line, package, &ran);
-        if targets.is_empty() {
-            continue;
-        }
-        let variant = line.variant();
-        let mut args = line.package_args();
-        args.extend(targets.into_iter().flatten());
-        let names = BTreeSet::from([line.package.clone()]);
-        args.extend(["-E".into(), filter(&inventory, Some(&names), depth, &ran)?]);
-        args.push("--no-tests=pass".into());
-        writeln!(
-            std::io::stdout().lock(),
-            "{variant}: the CPU cases only this build has"
-        )?;
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        record.nextest(root, &args, &[(CONFIGURATION_ENV, &variant)])?;
-    }
-    Ok(())
-}
-
-/// The selectors of a feature line's targets that hold a CPU case the workspace's build, whose cases
-/// `ran`, does not.
-fn cpu_targets(
-    root: &Path,
-    inventory: &Inventory,
-    line: &FeatureTests,
-    package: &Package,
-    ran: &[TestCase],
-) -> BTreeSet<Vec<String>> {
-    package
-        .test_targets
+    let Some(build) = FeatureBuild::of(root, graph, &inventory, names, depth)? else {
+        return Ok(());
+    };
+    // The workspace's build has already run these.
+    let ran: Vec<TestCase> = record
+        .tests
         .iter()
-        .filter(|target| line.covers(target))
-        .filter(|target| {
-            let device = inventory.unignored_cases(&target.id);
-            !accounted_for(root, target, ran.iter().chain(&device))
-        })
-        .map(TestTarget::selector)
-        .collect()
+        .filter_map(|test| TestCase::from_full_name(&test.name))
+        .filter(|case| build.packages.contains(case.package()))
+        .collect();
+    let mut args = build.args;
+    args.extend([
+        "-E".into(),
+        filter(&inventory, Some(&build.packages), depth, &ran)?,
+        "--no-tests=pass".into(),
+    ]);
+    writeln!(
+        std::io::stdout().lock(),
+        "the CPU cases only a build with these features has: {}",
+        build.variants
+    )?;
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let folder = lane::folder(FEATURES_FOLDER)?;
+    let folder = folder
+        .to_str()
+        .ok_or("the build folder's path is not text")?;
+    let env = [
+        (CONFIGURATION_ENV, build.variants.as_str()),
+        ("CARGO_TARGET_DIR", folder),
+    ];
+    record.nextest(root, &args, &env)
 }
 
 /// The doc tests of `names` with the features the workspace build gives them, or the whole
@@ -470,24 +525,6 @@ mod tests {
             "#[test]\nfn draws() {}\n#[test]\nfn adds() {}\n",
         );
         assert!(!only("it"));
-        // The CPU case the workspace's build ran is not a reason to build it again under a feature.
-        let ran = TestCase {
-            binary: "sdk::it".into(),
-            name: "gpu::adds".into(),
-        };
-        assert!(accounted_for(
-            &root,
-            &target("it"),
-            cases.iter().chain([&ran])
-        ));
-        std::fs::create_dir_all(root.join(".config")).unwrap();
-        write(".config/long-tests.txt", "sdk features=probe it\n");
-        let line = &MainTierList::read(&root).unwrap().features[0];
-        let mut package = Package::simple("sdk", "", &[]);
-        package.test_targets = vec![target("it")];
-        let built = |ran: &[TestCase]| cpu_targets(&root, &inventory, line, &package, ran);
-        assert_eq!(built(&[ran]).len(), 0);
-        assert_eq!(built(&[]).len(), 1);
         write(
             "tests/it/gpu.rs",
             "#[test]\n#[cfg_attr(\nnot(target_os = \"macos\"),\nignore = \"Metal\"\n)]\nfn draws() {}\n",
@@ -497,6 +534,60 @@ mod tests {
         assert!(!only("it"));
         write("tests/plain.rs", "#[test]\nfn adds() {}\n");
         assert!(!only("plain"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn the_feature_lines_with_a_cpu_case_make_one_build() {
+        let root = std::env::temp_dir().join(format!("thrum-feature-lines-{}", std::process::id()));
+        let write = |path: &str, text: &str| std::fs::write(root.join(path), text).unwrap();
+        for folder in ["mix", "sdk", ".config"] {
+            std::fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        write(
+            ".config/long-tests.txt",
+            "sdk features=probe,mix/trace it\nmix features=loop it\nsea features=x cpu-later\n",
+        );
+        let package = |name: &str| {
+            let mut package = Package::simple(name, "", &[]);
+            package.test_targets = vec![TestTarget {
+                id: format!("{name}::it"),
+                kind: "test".into(),
+                name: "it".into(),
+                source: format!("{name}/it.rs"),
+                required_features: Vec::new(),
+            }];
+            package
+        };
+        let graph = Graph {
+            packages: vec![package("mix"), package("sdk")],
+        };
+        let inventory = Inventory::parse("mix::it\tplays\tworkspace\n").unwrap();
+        let build = |names: Option<&BTreeSet<String>>| {
+            FeatureBuild::of(&root, &graph, &inventory, names, Depth::Check).unwrap()
+        };
+        write("sdk/it.rs", "#[test]\nfn adds() {}\n");
+        write(
+            "mix/it.rs",
+            "#[test]\nfn plays() {}\n#[test]\nfn adds() {}\n",
+        );
+        let both = build(None).unwrap();
+        assert_eq!(
+            both.args.join(" "),
+            "-p mix -p sdk --features sdk/probe,mix/trace,mix/loop --test it"
+        );
+        assert_eq!(
+            both.variants,
+            "feature:sdk:probe,mix/trace feature:mix:loop"
+        );
+        // A target whose every test needs a device is no reason to build its line.
+        write("mix/it.rs", "#[test]\nfn plays() {}\n");
+        let sdk = build(None).unwrap();
+        assert_eq!(
+            sdk.args.join(" "),
+            "-p sdk --features sdk/probe,mix/trace --test it"
+        );
+        assert!(build(Some(&BTreeSet::from(["mix".to_owned()]))).is_none());
         std::fs::remove_dir_all(root).unwrap();
     }
 

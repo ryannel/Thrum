@@ -9,6 +9,7 @@ use std::{
 use crate::{
     TaskResult,
     check::CheckRecord,
+    cpu_tests,
     lane::{self, JobSlots},
 };
 
@@ -27,6 +28,7 @@ pub(crate) enum Step {
     ClippyWasm,
     CheckWindows,
     ClippyFeatureTests,
+    BuildFeatureTests,
     WorkspaceTests,
     DocTests,
 }
@@ -47,6 +49,7 @@ impl Step {
             Self::ClippyWasm => "Clippy, wasm",
             Self::CheckWindows => "type-check, windows",
             Self::ClippyFeatureTests => "Clippy, tests behind a feature",
+            Self::BuildFeatureTests => "building the tests behind a feature",
             Self::WorkspaceTests => "tests, side by side",
             Self::DocTests => "doc tests",
         }
@@ -81,6 +84,8 @@ const LANES: &[Lane] = &[
     building_in("windows", &[Step::CheckWindows]),
     building_in("lint", &[Step::ClippyWorkspace, Step::ClippyFeatureTests]),
     building_in("sdk", &[Step::Profile2d, Step::SdkSurface, Step::SdkGuides]),
+    // The tests lane runs these after the workspace's own.
+    building_in(cpu_tests::FEATURES_FOLDER, &[Step::BuildFeatureTests]),
     // The two share one build. The one that finds the folder locked waits, then runs beside the other.
     lane(&[Step::WorkspaceTests]),
     lane(&[Step::DocTests]),
@@ -93,7 +98,7 @@ const LANES: &[Lane] = &[
 const GUARDS: &[Step] = &[Step::ExactBaseline, Step::RepoGuards, Step::UndeclaredReads];
 
 /// The lanes that compile at the same time: those with a folder, and the two that share `target`.
-const COMPILING: usize = 6;
+const COMPILING: usize = 7;
 
 /// The line of a step the change leaves out.
 pub(crate) const NOT_RUN: &str = "not run, because the change reaches none of its inputs";

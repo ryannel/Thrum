@@ -38,15 +38,15 @@ helm-course it release # sweep_scale::two_thousand_one_hundred_*: a 2,100-trial 
 #
 # With no binary named it covers every test binary of the package and the library's own tests, so a
 # new gated file runs with no edit here; `lib` names the library's own tests. `./dev check` lints
-# these tests and runs their CPU cases when the package changes, and `./dev long-tests` runs their
-# device cases. `cpu-later` leaves the CPU cases to `./dev check-all`, for a build that costs more
-# than its few cases are worth in every check. A feature the workspace's own build turns on needs no
-# line.
+# these tests and runs their CPU cases when the package changes, in one build with every line's
+# features on, and `./dev long-tests` runs their device cases. `cpu-later` leaves the CPU cases to
+# `./dev check-all`, for a line whose few cases are not worth its build in every check. A feature the
+# workspace's own build turns on needs no line.
 #
 thrum-render features=creation-counters cpu-later
 thrum-asset-gpu features=draw-probe,fault-probe it lib
-v1-game features=draw-probe,creation-counters lib it
+v1-game features=draw-probe,creation-counters cpu-later lib it
 # Compares the named capabilities using the creation ledger.
-thrum-clouds features=thrum-render/creation-counters it
+thrum-clouds features=thrum-render/creation-counters cpu-later it
 thrum-transport features=native,conditioner lib it # Conditioner timing and loss, and ticket pinning on loopback.
 thrum-engine features=multiplayer,dev lib it

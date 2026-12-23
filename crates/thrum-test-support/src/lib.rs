@@ -106,7 +106,16 @@ fn listing(binary: Option<String>, case: Option<String>, build: Option<String>) 
                 command that adds it"
             .to_owned();
     };
-    let build = build.unwrap_or_else(|| "workspace".to_owned());
+    // One build may have the features of several packages' lines, `feature:<package>:<features>` each.
+    let package = binary.split("::").next();
+    let build = build
+        .as_deref()
+        .and_then(|builds| {
+            builds
+                .split(' ')
+                .find(|build| build.split(':').nth(1) == package)
+        })
+        .unwrap_or("workspace");
     // A command, because cargo-nextest drops the tabs of a line it shows.
     format!(
         "If this test needs a GPU, list it in .config/device-tests.tsv:\n\

@@ -31,11 +31,7 @@ impl Builds {
     pub(crate) fn here(folder: Option<&str>, slots: Option<&JobSlots>) -> io::Result<Self> {
         let mut variables = Vec::new();
         if let Some(folder) = folder {
-            let target = std::env::var_os("CARGO_TARGET_DIR")
-                .map_or_else(|| PathBuf::from("target"), PathBuf::from);
-            // A script may start Cargo in a folder of its own.
-            let folder = std::path::absolute(target.join("lanes").join(folder))?;
-            variables.push(("CARGO_TARGET_DIR", folder));
+            variables.push(("CARGO_TARGET_DIR", self::folder(folder)?));
         }
         if let Some(slots) = slots {
             variables.push(("CARGO_MAKEFLAGS", slots.flags()));
@@ -49,6 +45,13 @@ impl Drop for Builds {
     fn drop(&mut self) {
         LANE.with_borrow_mut(|lane| lane.variables.clear());
     }
+}
+
+/// The build folder `name` under `target/lanes`, whole, because a script may start Cargo elsewhere.
+pub(crate) fn folder(name: &str) -> io::Result<PathBuf> {
+    let target =
+        std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| PathBuf::from("target"), PathBuf::from);
+    std::path::absolute(target.join("lanes").join(name))
 }
 
 /// Gives `command` its lane's variables.

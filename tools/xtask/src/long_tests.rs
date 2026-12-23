@@ -86,6 +86,17 @@ impl FeatureTests {
         format!("feature:{}:{}", self.package, self.features.join(","))
     }
 
+    /// Its features as a command that builds several packages names them.
+    pub(crate) fn named_features(&self) -> impl Iterator<Item = String> {
+        self.features.iter().map(|feature| {
+            if feature.contains('/') {
+                feature.clone()
+            } else {
+                format!("{}/{feature}", self.package)
+            }
+        })
+    }
+
     pub(crate) fn package_args(&self) -> Vec<String> {
         vec![
             "-p".into(),
