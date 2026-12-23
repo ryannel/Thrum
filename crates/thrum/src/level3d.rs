@@ -171,9 +171,10 @@ impl Recipe {
 
     /// This level with the change that new code makes: `before` and `after` are what the old and
     /// the new code make on entering the scene. A piece that play took out stays out, one that play
-    /// put in stays in, and a piece that changed keeps its name. None when nothing changes.
+    /// put in stays in, and a piece that changed keeps its name. None when nothing changes, or when
+    /// a rule has since put another level in its place.
     #[cfg(feature = "dev")]
-    pub(crate) fn brought_up(&self, before: &Self, after: &Self, limit: usize) -> Option<Self> {
+    pub(crate) fn brought_up(&self, before: &Self, after: &Self) -> Option<Self> {
         let same = |a: &Piece, b: &Piece| a.solid == b.solid;
         let (old, new) = (&before.pieces, &after.pieces);
         let shorter = old.len().min(new.len());
@@ -210,6 +211,10 @@ impl Recipe {
                 solid: became.solid.clone(),
             });
         }
+        let another = next == 0 && !old.is_empty() && !self.pieces.is_empty();
+        if another {
+            return None;
+        }
         let mut level = Self {
             next: self.next,
             pieces: pieces.into_iter().flatten().collect(),
@@ -228,7 +233,12 @@ impl Recipe {
         if self.marks == before.marks {
             level.marks.clone_from(&after.marks);
         }
-        (level.pieces.len() <= limit).then_some(level)
+        Some(level)
+    }
+
+    #[cfg(feature = "dev")]
+    pub(crate) const fn piece_count(&self) -> usize {
+        self.pieces.len()
     }
 
     #[cfg(feature = "multiplayer")]
@@ -403,6 +413,15 @@ impl Built {
             .filter(|&(_, &layer)| filter.includes_layer(layer))
             .fold(0, |mask, (bit, _)| mask | 1 << bit)
     }
+}
+
+pub(crate) fn full(limit: usize, what: &str) -> Error {
+    Error::refused(
+        "T0607",
+        "level recipe",
+        format!("all {limit} {what} are in use"),
+        "Remove a piece or raise the scene's level_shapes limit.",
+    )
 }
 
 /// How deep the scene's own ground reaches, in metres, as half its thickness.
@@ -1216,12 +1235,7 @@ impl LevelMut3d<'_> {
     }
 
     fn full(&self, what: &str) {
-        self.refuse(Error::refused(
-            "T0607",
-            "level recipe",
-            format!("all {} {what} are in use", self.limit),
-            "Remove a piece or raise the scene's level_shapes limit.",
-        ));
+        self.refuse(full(self.limit, what));
     }
 
     fn push(&mut self, solid: Solid) -> LevelPiece {

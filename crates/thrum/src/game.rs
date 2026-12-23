@@ -760,6 +760,8 @@ impl Game {
             replay_finished: false,
             playback: None,
             initial_digest: None,
+            #[cfg(feature = "dev")]
+            level_behind: None,
             rules_digest: rules_module.and_then(RulesModule::digest),
             initial_entry: if installed_image {
                 None
@@ -1187,6 +1189,10 @@ pub struct TestGame {
     replay_finished: bool,
     playback: Option<recording::Playback>,
     initial_digest: Option<u64>,
+    /// The scene entry whose standing 3D level this code's own was refused in place of, and the
+    /// level the standing one was last brought up to.
+    #[cfg(feature = "dev")]
+    level_behind: Option<(u64, Vec<u8>)>,
     rules_digest: Option<&'static str>,
     initial_entry: Option<recording::Start>,
     #[cfg(all(
