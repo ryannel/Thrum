@@ -1141,7 +1141,7 @@ impl LevelMut3d<'_> {
     /// ```
     /// use thrum::prelude::*;
     /// fn bush(mut level: LevelMut3d) -> LevelPiece {
-    ///     level.place(Model::sphere(0.6).material(Color::GREEN), vec3(4, 0.4, 2))
+    ///     level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(4, 0.4, 2))
     /// }
     /// ```
     pub fn place(&mut self, model: Model, pose: impl Into<Transform3d>) -> LevelPiece {

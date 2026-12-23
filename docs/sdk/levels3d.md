@@ -25,7 +25,7 @@ fn build(mut level: LevelMut3d) {
     level.add(crate_model, Transform3d::at(3, 0.5, -4), GROUND);
     level.add(Model::cylinder(0.4, 6), Transform3d::at(-2, 3, -6), GROUND);
     // Drawn only, and solid only.
-    level.place(Model::sphere(0.6).material(Color::GREEN), vec3(5, 0.4, 2));
+    level.place(Model::sphere(0.6).material(Color::hex(0x4f7a3a)), vec3(5, 0.4, 2));
     level.add_box(vec3(0, 5, -20), vec3(40, 10, 1), GROUND);
     level.set_mark(START, vec3(0, 0, 6));
 }
@@ -59,7 +59,7 @@ fn dunes(mut level: LevelMut3d) {
 }
 ```
 
-A `Terrain` can also be a field of a content record, written as `Terrain(cell: 1, heights: [[0, 1], [1, 2]])`.
+A `Terrain` can also be a field of a content record, written as `(cell: 1.0, heights: [[0.0, 1.0], [1.0, 2.0]])`.
 
 ## Move a character
 
@@ -75,8 +75,8 @@ const PEOPLE: Layer = Layer::new("people");
 
 #[derive(Actions)]
 struct Steer {
-    #[bind(Keys::WASD, Pad::LeftStick)]
-    go: Axis2,
+    #[bind(Keys::WASD, Pad::LEFT_STICK)]
+    go: Stick,
     #[bind(Key::Space, Pad::A)]
     jump: Button,
 }
