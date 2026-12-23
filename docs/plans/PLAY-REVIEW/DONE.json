@@ -49,7 +49,7 @@
     {
       "id": "WP2",
       "name": "A designer copies a short marker for a moment of play, and any agent with the project finds the same frame from another session",
-      "status": "not_started",
+      "status": "ready_for_review",
       "quality_bar": "The owner's words: \"I think this can be as simple as a copy and paste reference to a point in the simulation.\" A marker is as plain as a Git commit hash with a line number: short, safe to paste anywhere, and either resolved exactly or reported as unavailable.",
       "items": [
         {
