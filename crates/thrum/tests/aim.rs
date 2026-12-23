@@ -528,6 +528,14 @@ fn wrong_looks_are_refused_where_the_map_is_compiled() {
             ],
         ),
         (
+            "#[bind(Mouse::look())] #[aim(pitch = LOW..=80.0)] look: Aim",
+            &["T0242", "Walk::look", "numbers and no constants"],
+        ),
+        (
+            "#[bind(Mouse::look())] #[aim(pitch = -80.0..=80.0)] #[aim(pitch = -9..=9)] look: Aim",
+            &["T0242", "Walk::look", "two #[aim]", "Keep one"],
+        ),
+        (
             "#[bind(Mouse::look_x())] #[aim(pitch = -80.0..=80.0)] turn: Heading",
             &["T0242", "Walk::turn", "not an Aim", "Remove #[aim]"],
         ),
