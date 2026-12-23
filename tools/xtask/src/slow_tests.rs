@@ -55,6 +55,10 @@ const TIERS: &[(&str, &str)] = &[
         "cross-target",
         "Linux, Windows, iPhone and the shipped configurations",
     ),
+    (
+        "audio-module",
+        "the Mac's and Chrome's sound mixes, sample for sample",
+    ),
 ];
 
 /// The last run's results, beside the build output they judged.
@@ -91,6 +95,7 @@ fn run_tier(root: &Path, tier: &str, only: &[String]) -> Result<Judged, Box<dyn 
             &["scripts/exact_baselines.py", "verify"],
         ),
         "cross-target" => command("bash", &["scripts/check_cross_target.sh"]),
+        "audio-module" => command(&python_executable(), &["scripts/audio.py", "module"]),
         other => Err(format!("no slow tier is named {other:?}").into()),
     }
 }
@@ -233,7 +238,8 @@ mod tests {
                 "gpu-tests p::it draws",
                 "long-tests",
                 "exact-images",
-                "cross-target"
+                "cross-target",
+                "audio-module"
             ]
         );
         assert_eq!(tiers(false, &["gpu-tests"]).unwrap(), ["gpu-tests"]);

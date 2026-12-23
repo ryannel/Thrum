@@ -49,7 +49,8 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         usage: "slow [<tier>...]",
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
-slow                        check-all, gpu-tests, long-tests, exact-images and cross-target
+slow                        check-all, gpu-tests, long-tests, exact-images, cross-target
+                            and audio-module
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
     },

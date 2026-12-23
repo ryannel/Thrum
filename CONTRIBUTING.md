@@ -19,7 +19,7 @@ rustup run stable cargo fetch --locked
 | --- | --- | --- |
 | While working | `./dev quick` | Formats what changed, lints and tests the changed packages with incremental compilation, runs the guards that read the changed files, and says in one line what it left out |
 | Before a push | `./dev check` | Every guard, `rustfmt`, Clippy on the workspace, wasm and feature builds, the Windows type-check, and the CPU tests, doc tests and script suites the branch can reach |
-| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images and the cross-target builds, in one table. Name tiers to run only those; `--continue` runs what did not pass |
+| When a change needs it | `./dev slow` | The GPU tests, the long tests, every CPU test, the exact images, the cross-target builds and the browser's sound mix against the Mac's, in one table. Name tiers to run only those; `--continue` runs what did not pass |
 
 Run `./dev slow gpu-tests` after changing a shader or GPU code, or `./dev gpu-tests --changed` for the changed packages
 alone. Edits to documents alone need `./dev check-docs`. `./dev help` lists every command.

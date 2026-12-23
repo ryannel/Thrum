@@ -15,7 +15,7 @@ Put guidance close to where it applies and enforce invariants in code, types, an
 - **Types, public SDK, and linters:** narrow public surfaces (`crates/thrum`), ownership/visibility boundaries,
   `rustfmt`, Clippy, and `.config/architecture.toml` dependency guards.
 - **Automated checks and headless capture:** `./dev check`, scheduled `main` checks (`gpu-tests`, `workspace-tests`,
-  `long-tests`, `exact-images`, `cross-target`), deterministic replay, and T2 engine capture.
+  `long-tests`, `exact-images`, `cross-target`, `audio-module`), deterministic replay, and T2 engine capture.
 
 ## How work runs
 
