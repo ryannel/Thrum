@@ -3964,6 +3964,7 @@ dependencies = [
 name = "thrum-rain-model"
 version = "0.1.0"
 dependencies = [
+ "glam",
  "thrum-cloud-model",
  "thrum-sea-model",
  "thrum-water-model",

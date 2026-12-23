@@ -11,6 +11,7 @@ mod fill;
 mod map;
 mod margins;
 mod marks;
+mod moving_receiver;
 mod point_test;
 mod rain_bands;
 mod receivers;
