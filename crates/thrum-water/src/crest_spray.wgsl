@@ -212,7 +212,7 @@ fn bow_sheet(parcel: SprayParcel, index: u32, vertex: u32, blank: SprayVertex) -
     let at = lane / 2u;
     if at + 1u >= BOW_STATIONS || source >= foam_settings.banks.z { return blank; }
     let hull = foam_settings.hulls[source];
-    if hull.extent_rate.w <= 0. || hull.extent_rate.z <= 0. { return blank; }
+    if !hull_driven(hull) { return blank; }
     let next = foam_stocks.spray[index + 2u];
     if next.drift_cover_seed.w != parcel.drift_cover_seed.w + 2. ||
        next.origin_time.w != parcel.origin_time.w { return blank; }

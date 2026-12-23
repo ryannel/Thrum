@@ -90,7 +90,8 @@ pub struct Propeller {
     pub depth: f32,
 }
 
-/// An immersed footprint for a powered hull. The dimensions on the hull
+/// An immersed footprint for a powered hull. Keep supplying it while the hub
+/// is briefly dry, so the water thrown at the bow carries on. The dimensions on the hull
 /// are half the length between its ends and its widest immersed half-beam.
 #[derive(Clone, Copy, Debug)]
 pub struct Waterline {

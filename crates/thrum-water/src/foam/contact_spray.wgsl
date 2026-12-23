@@ -17,6 +17,8 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     var stern=false;
     var sheet=false;
     var bow_fan=false;
+    // Launch speed of this station's last sheet and the seconds since.
+    var before=vec2(0.0,foam_settings.time_wind.x);
     if hit {
         let i=source-HULL_LIMIT;
         if i>=u32(foam_settings.hold.w) { return; }
@@ -38,12 +40,22 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
     } else {
         if source>=foam_settings.banks.z {return;}
         let hull=foam_settings.hulls[source];
-        if hull.extent_rate.z<=0.0 {return;}
         let old=foam_stocks.spray[slot];
+        if hull.extent_rate.z<=0.0 {
+            // Clear of the water. The next sheet starts from nothing.
+            if old.drift_cover_seed.w>=BOW_CODE {
+                foam_stocks.spray[slot]=SprayParcel(vec4(0.),vec4(0.));
+            }
+            return;
+        }
         let age=now-old.origin_time.w;
-        sheet = lane < 2u * BOW_STATIONS && hull.extent_rate.w > 0.0;
+        sheet = lane < 2u * BOW_STATIONS && hull_driven(hull);
         if sheet || old.drift_cover_seed.w >= BOW_CODE {
             // A dry or missing neighbour must break the sheet this step.
+            let station = BOW_CODE + f32(source * FAN_COUNT + lane);
+            if old.drift_cover_seed.w == station && age >= 0. && age <= BOW_MEMORY {
+                before = vec2(old.drift_cover_seed.z, age);
+            }
             foam_stocks.spray[slot] = SprayParcel(vec4(0.), vec4(0.));
         } else if old.drift_cover_seed.z>0.0 && age>=0.0 && age<spray_life(old.drift_cover_seed.w) {return;}
         seed=noise_hash(vec2(f32(source*FAN_COUNT+lane),floor(60.0*now)));
@@ -53,7 +65,7 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         let side=select(-1.0,1.0,(lane&1u)!=0u)*vec2(-axis.y,axis.x);
         let half_size=hull.extent_rate.xy;
         stern=lane>=48u;
-        bow_fan = !sheet && !stern && hull.extent_rate.w > 0.;
+        bow_fan = !sheet && !stern && hull_driven(hull);
         var theta=0.135+0.87*seed;
         if bow_fan {
             // One free parcel per sector on each quarter. Its departure
@@ -111,10 +123,11 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
         // inward normal component can be redirected out and up. Scale
         // it down when the reported dissipation cannot process a stream
         // one beam wide and one hub depth deep at the approach speed.
+        // A hub in the air leaves the thin stream that the bow still meets.
         let hull = foam_settings.hulls[source];
         let relative = hull_velocity - flow;
         let incoming = max(0., dot(relative, normal));
-        let power = 1000. * hull.extent_rate.y * hull.extent_rate.w * pow(length(relative), 3.);
+        let power = 1000. * hull.extent_rate.y * max(BOW_STREAM, hull.extent_rate.w) * pow(length(relative), 3.);
         let load = sqrt(min(1., hull.extent_rate.z / max(0.1, power)));
         let head = load * incoming;
         let tangent = incoming * normal - relative;
@@ -149,9 +162,13 @@ fn emit_contact_spray(@builtin(workgroup_id) group: vec3<u32>,
                 vec4(hull_velocity + run, opacity, BOW_FAN + bin + seed));
             return;
         }
+        // Thrown water climbs and falls under gravity, so the crown of
+        // the sheet cannot follow a slam or a lost supply at once.
+        let reach = 9.81 * before.y;
+        let crown = clamp(rise, max(0., before.x - reach), before.x + reach);
         let id = f32(source * FAN_COUNT + lane);
         foam_stocks.spray[slot] = SprayParcel(vec4(point.x, level, point.y, start),
-            vec4(run, rise, BOW_CODE + id));
+            vec4(run, crown, BOW_CODE + id));
         return;
     }
     var drift=flow;
