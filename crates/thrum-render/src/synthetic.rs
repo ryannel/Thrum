@@ -32,6 +32,7 @@ use wgpu::util::DeviceExt;
 mod after_opaque;
 mod air_shadow;
 mod buckets;
+pub(crate) mod late_compute_sun;
 pub(crate) use buckets::MAX_BUCKETS;
 pub(crate) mod camera_culling;
 mod cluster;
@@ -668,6 +669,7 @@ pub struct PreparedSynthetic {
     display: SdrToneStage,
     pub(crate) interface_inputs: Option<crate::sprite::interface::SpriteInputs>,
     view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
+    compute_sun: late_compute_sun::SunView,
     view_entries: Vec<wgpu::BindGroupLayoutEntry>,
     view_buffer: wgpu::Buffer,
     view_stride: u32,
@@ -2338,6 +2340,7 @@ pub struct OffscreenTarget {
     taau: Option<taau::TaauTarget>,
     display: PreparedPreToneInput,
     view_bind_group: wgpu::BindGroup,
+    compute_sun_group: Option<wgpu::BindGroup>,
     aux_buffer: wgpu::Buffer,
     shadow: Option<ShadowTarget>,
     air_shadow: Option<AirShadowTarget>,
@@ -2688,6 +2691,13 @@ impl OffscreenTarget {
             layout: &prepared.view_layout,
             entries: &view_entries,
         });
+        let compute_sun_group = prepared.compute_sun_layout.as_ref().map(|layout| {
+            device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("main view with Sun visibility in late compute"),
+                layout,
+                entries: &view_entries,
+            })
+        });
         let occlusion = camera_culling::prepass_view_group(
             device,
             &prepared.view_layout,
@@ -2732,6 +2742,7 @@ impl OffscreenTarget {
             taau,
             display,
             view_bind_group,
+            compute_sun_group,
             aux_buffer: aux,
             volume_group: prepared.prepare_target_volume(device, shadow.as_ref()),
             shadow,

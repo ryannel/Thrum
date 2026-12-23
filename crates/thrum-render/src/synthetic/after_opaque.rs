@@ -388,7 +388,7 @@ impl SyntheticTargetInputs {
                     .after_opaque
                     .iter()
                     .enumerate()
-                    .filter(|(_, pass)| pass.kind == crate::contribution::AfterOpaqueKind::Compute)
+                    .filter(|(_, pass)| pass.kind.is_compute())
                     .map(|(index, pass)| format!("effect after {index}: {}", pass.name)),
             )
             .map(Arc::from)
@@ -465,7 +465,9 @@ impl SceneContext<'_> {
         use crate::contribution::AfterOpaqueKind;
         let declaration = &self.prepared.effect_graph.after_opaque[index];
         let pre_tone = match declaration.kind {
-            AfterOpaqueKind::Compute => return self.after_opaque_compute(index, compiled),
+            AfterOpaqueKind::Compute | AfterOpaqueKind::ComputeSun => {
+                return self.after_opaque_compute(index, compiled);
+            }
             AfterOpaqueKind::Render | AfterOpaqueKind::LitRender => false,
             AfterOpaqueKind::PreTone => true,
         };
@@ -558,7 +560,12 @@ impl SceneContext<'_> {
             } else {
                 1
             };
-            pass.set_bind_group(0, &self.target.view_bind_group, &offsets[..count]);
+            let view = super::late_compute_sun::view_for_pass(
+                self.prepared.effect_graph.after_opaque[index].kind,
+                &self.target.view_bind_group,
+                self.target.compute_sun_group.as_ref(),
+            );
+            pass.set_bind_group(0, view, &offsets[..count]);
             pass.set_bind_group(1, &self.target.effects.groups[index], &[]);
             contribution.encode_after_opaque(index, &mut pass, &self.contribution_frame);
             drop(pass);

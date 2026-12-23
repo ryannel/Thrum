@@ -1948,7 +1948,8 @@ impl super::SyntheticTargetInputs {
                     crate::contribution::AfterOpaqueKind::Render
                     | crate::contribution::AfterOpaqueKind::LitRender
                     | crate::contribution::AfterOpaqueKind::PreTone => PassKind::Render,
-                    crate::contribution::AfterOpaqueKind::Compute => PassKind::Compute,
+                    crate::contribution::AfterOpaqueKind::Compute
+                    | crate::contribution::AfterOpaqueKind::ComputeSun => PassKind::Compute,
                 };
                 B::new(id, kind, move |frame, pass| frame.after_opaque(index, pass))
             }

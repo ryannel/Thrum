@@ -12,8 +12,17 @@ pub enum AfterOpaqueKind {
     LitRender,
     /// Read requested scene inputs and write declared effect-local resources.
     Compute,
+    /// Compute with the main view's point Sun visibility. Use
+    /// [`super::SceneSurface::compute_sun_view`] for group 0.
+    ComputeSun,
     /// Draw a diagnostic into the resolved linear colour before tone mapping.
     PreTone,
+}
+
+impl AfterOpaqueKind {
+    pub(crate) fn is_compute(self) -> bool {
+        matches!(self, Self::Compute | Self::ComputeSun)
+    }
 }
 
 /// View-sized, transient images shared within one contribution's late passes.

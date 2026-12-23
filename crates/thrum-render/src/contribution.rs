@@ -353,6 +353,7 @@ pub struct SceneSurface<'a> {
     pub view_layout: &'a wgpu::BindGroupLayout,
     /// The entries of [`Self::view_layout`], for counting a pipeline layout against the limits.
     pub view_entries: &'a [wgpu::BindGroupLayoutEntry],
+    pub(crate) compute_sun: &'a crate::synthetic::late_compute_sun::SunView,
     /// The main view's existing packed uniform at offset zero. Mesh-stage
     /// bindings apply the recording's `ContributionFrame::view_uniform_offset`.
     pub mesh_view_uniform: wgpu::BufferBinding<'a>,

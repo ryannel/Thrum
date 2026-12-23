@@ -669,6 +669,10 @@ impl PreparedSynthetic {
             .materials
             .iter()
             .any(|material| material.transmission[3] > 0.0);
+        let mapped_sun = scene_source::MappedSunFilter::for_main_view(
+            capabilities.adapter().backend,
+            shadow.is_some(),
+        );
         let prepare_shader = |wetness| {
             scene_source::prepare(
                 device,
@@ -687,10 +691,7 @@ impl PreparedSynthetic {
                     .map(crate::sun_path::SunPathTarget::source),
                 scene_source::SunShadows::from(shadow.is_some()),
                 shadow_selection,
-                scene_source::MappedSunFilter::for_main_view(
-                    capabilities.adapter().backend,
-                    shadow.is_some(),
-                ),
+                mapped_sun,
                 (
                     soft_sun.is_some(),
                     ambient_selection.method,
@@ -1136,6 +1137,7 @@ impl PreparedSynthetic {
             display,
             interface_inputs: None,
             view_layout,
+            compute_sun: super::late_compute_sun::SunView::new(mapped_sun),
             view_entries,
             view_buffer,
             view_stride,

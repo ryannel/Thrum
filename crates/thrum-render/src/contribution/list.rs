@@ -894,6 +894,46 @@ mod tests {
     type Seen = Arc<Mutex<Vec<&'static str>>>;
 
     #[test]
+    fn late_compute_sun_stays_on_its_own_pass_in_a_combined_graph() {
+        use super::super::{AfterOpaqueKind as Kind, AfterOpaquePass, EffectCadence, EffectGraph};
+        use crate::synthetic::late_compute_sun::requested;
+        let member = |kind, late_sun_visibility| EffectGraph {
+            late_sun_visibility,
+            after_opaque: vec![AfterOpaquePass {
+                name: "place".into(),
+                kind,
+                cadence: EffectCadence::EveryFrame,
+                accesses: vec![],
+                depth: false,
+                write_depth: false,
+                refraction: false,
+                images: super::super::AfterOpaqueImages::None,
+            }],
+            ..EffectGraph::default()
+        };
+        for request in [false, true] {
+            for fragment in [false, true] {
+                let kind = if request {
+                    Kind::ComputeSun
+                } else {
+                    Kind::Compute
+                };
+                let graph = SceneContributions::combined_graph([
+                    member(Kind::Compute, false),
+                    member(kind, request),
+                    member(Kind::Render, fragment),
+                ]);
+                graph.validate().unwrap();
+                assert_eq!(requested(&graph), request);
+                assert_eq!(graph.late_sun_visibility, request || fragment);
+                assert_eq!(graph.after_opaque[0].kind, Kind::Compute);
+                assert_eq!(graph.after_opaque[1].kind, kind);
+                assert_eq!(graph.after_opaque[2].kind, Kind::Render);
+            }
+        }
+    }
+
+    #[test]
     fn simulate_draw_rules_reject_an_index_into_the_next_member() {
         use super::super::{EffectAccess, EffectCadence, EffectGraph, EffectPass};
         use crate::{

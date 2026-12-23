@@ -23,7 +23,8 @@ pub(crate) const CONTRIBUTION_COMPUTE: &str = PassKey::ContributionCompute.const
 pub(super) const CONTRIBUTION_TOKEN_BYTES: u64 = 4;
 
 impl PreparedSynthetic {
-    pub(crate) fn set_effect_graph(&mut self, graph: crate::contribution::EffectGraph) {
+    pub(crate) fn set_effect_graph(&mut self, mut graph: crate::contribution::EffectGraph) {
+        graph.late_sun_visibility |= super::late_compute_sun::requested(&graph);
         self.effect_graph = graph;
     }
     pub(crate) fn effect_graph(&self) -> &crate::contribution::EffectGraph {
@@ -214,6 +215,7 @@ impl PreparedSynthetic {
             pipeline_layout: &self.surface.pipeline_layout,
             view_layout: &self.view_layout,
             view_entries: &self.view_entries,
+            compute_sun: &self.compute_sun,
             mesh_view_uniform: wgpu::BufferBinding {
                 buffer: &self.view_buffer,
                 offset: 0,

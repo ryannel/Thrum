@@ -263,7 +263,7 @@ impl EffectGraph {
         for (index, pass) in self.after_opaque.iter().enumerate() {
             match pass.images {
                 AfterOpaqueImages::Capture(formats)
-                    if formats.is_empty() || pass.kind != AfterOpaqueKind::Compute =>
+                    if formats.is_empty() || !pass.kind.is_compute() =>
                 {
                     return Err(Error::AfterOpaqueImages(pass.name.clone()));
                 }
@@ -300,7 +300,7 @@ impl EffectGraph {
             {
                 return Err(Error::AfterOpaqueUsesSceneAttachments(pass.name.clone()));
             }
-            if pass.kind != AfterOpaqueKind::Compute
+            if !pass.kind.is_compute()
                 && pass.accesses.iter().any(|access| {
                     matches!(
                         access.kind,
@@ -313,13 +313,13 @@ impl EffectGraph {
             {
                 return Err(Error::AfterOpaqueUsesSceneAttachments(pass.name.clone()));
             }
-            if pass.kind != AfterOpaqueKind::Compute
+            if !pass.kind.is_compute()
                 && pass.cadence != EffectCadence::EveryFrame
                 && !pass.skippable_composite()
             {
                 return Err(Error::CadenceRequiresRetainedOutput(pass.name.clone()));
             }
-            if pass.kind == AfterOpaqueKind::Compute
+            if pass.kind.is_compute()
                 && pass.accesses.iter().any(|access| {
                     matches!(
                         access.kind,
