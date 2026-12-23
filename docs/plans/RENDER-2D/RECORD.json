@@ -1970,7 +1970,59 @@
     },
     "WP17": {
       "definitions": "527360487c7913201d2e5e224b8c5b5761c84092feab4852c8bf8fad68492c3a",
-      "reviews": [],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "commit": "bbeab56fc1076c7d57a494988bc48c3c48cf6225",
+          "review": ".orchestrate/evidence/RENDER-2D/WP17-review.md",
+          "items": {
+            "WP17.1": "fail",
+            "WP17.2": "pass",
+            "WP17.3": "pass",
+            "WP17.4": "fail",
+            "WP17.5": "fail"
+          },
+          "findings": [
+            {
+              "name": "a stream's first picture gives births from before it was asked",
+              "item": "WP17.1",
+              "repeat": false
+            },
+            {
+              "name": "particles whose life is over still fill the cap",
+              "item": "WP17.1",
+              "repeat": false
+            },
+            {
+              "name": "the book's landing burst does not compile in the platformer",
+              "item": "WP17.4",
+              "repeat": false
+            },
+            {
+              "name": "the tail has a clump where its stream starts",
+              "item": "WP17.5",
+              "repeat": false
+            }
+          ],
+          "summary": "WP17 fails on three items. Rain, sparks, effect files, live reload and both targets work and look right, but a stream that starts after a scene's first picture is given births from before it was asked: it differs between picture rates (64 births instead of 60 at 15 pictures a second) and leaves a bright clump at the start of the comet's tail. The particle cap also refuses births because of particles whose life is over, and the book's landing burst doesn't compile in the platformer template.",
+          "host": "claude",
+          "model": "claude-opus-5-6",
+          "effort": "high",
+          "observed": {
+            "model": "claude-opus-5-6"
+          },
+          "cli": "2.1.354 (Claude Code)",
+          "path": "headless",
+          "usage": {
+            "input": 337952,
+            "cached": 11605111,
+            "output": 45025,
+            "cost_usd": 5.969802,
+            "turns": 1
+          },
+          "at": "2026-12-23T00:07:16Z"
+        }
+      ],
       "authorised": {
         "by": "plan",
         "task": "Engine requirements from three demo games, batch 2. The owner (19 Dec) asked for three demo games built on Thrum's SDK a",
