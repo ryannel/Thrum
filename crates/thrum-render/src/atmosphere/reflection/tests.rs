@@ -783,7 +783,7 @@ fn gpu_reflection_constant_all_faces_mips_independent_dfg_and_stage_harvest() {
         let mut capabilities = capabilities;
         #[cfg(native_pinned_metal)]
         let harvest = attach_stage_harvest(&mut capabilities);
-        let mut frame = [0.0_f32; 32];
+        let mut frame = [0.0_f32; 36];
         frame[19] = 2.0;
         frame[21] = 1.0;
         frame[28..32].copy_from_slice(&crate::atmosphere::model::sky_mapping(2.0));

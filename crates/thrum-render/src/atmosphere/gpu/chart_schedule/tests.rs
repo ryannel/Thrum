@@ -3,6 +3,7 @@ use super::*;
 fn sun(degrees: f32) -> Inputs {
     let (y, x) = degrees.to_radians().sin_cos();
     Inputs {
+        ground: crate::atmosphere::PLANET_GROUND,
         direction: [x, y, 0.0],
         altitude: 50.0,
         illuminance: 100.0,

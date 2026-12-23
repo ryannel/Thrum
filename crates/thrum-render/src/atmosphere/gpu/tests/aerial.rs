@@ -327,7 +327,7 @@ fn aerial_storage_matches_float32_transport_and_consumer_units() {
         queue.submit([encoder.finish()]);
         let mut diagnostics = String::new();
         for degrees in [2.0_f32, 0.0, -2.0, -4.0, -6.0, -9.0] {
-            let mut packed = [0.0_f32; 32];
+            let mut packed = [0.0_f32; 36];
             // Inverse project to rays near +X: ±26.5deg azimuth, ±1.1deg
             // elevation, with camera fixed at 245m. No renderer camera helper.
             packed[2] = 500.0;

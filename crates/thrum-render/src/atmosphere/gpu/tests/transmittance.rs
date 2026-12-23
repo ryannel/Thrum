@@ -82,7 +82,7 @@ fn observe(
     shader: &wgpu::ShaderModule,
     size: [u32; 2],
     queries: &[[f32; 4]],
-    frame: Option<[f32; 32]>,
+    frame: Option<[f32; 36]>,
 ) -> Vec<[f32; 12]> {
     let [width, height] = size;
     let texture = device.create_texture(&wgpu::TextureDescriptor {
@@ -392,7 +392,7 @@ fn check_receiver_case(
                 ]
             })
             .collect();
-        let mut frame = [0.0_f32; 32];
+        let mut frame = [0.0_f32; 36];
         frame[16..20].copy_from_slice(&[eye[0], eye[1], eye[2], physical_camera_height]);
         frame[20..24].copy_from_slice(&[sun[0], sun[1], sun[2], lux]);
         frame[24..28].copy_from_slice(&[colours[0], colours[1], colours[2], 0.125]);

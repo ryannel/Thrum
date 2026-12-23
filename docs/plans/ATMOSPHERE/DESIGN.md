@@ -3987,11 +3987,11 @@ for on 20 December 2026, which the lead lifts. It has no items until both are me
 Added 22 December 2026 from the [22 December review](../NORTH-STAR.md#where-the-additions-come-from), items 8 and 9. They are one work package because both change the sky's
 charts and one set of takes judges both.
 
-**The ground.** `ground_radiance` in `atmosphere/lut_sky_transport.wgsl` gives every scene a 10% grey plane below the horizon.
-Shaded slopes over grass come out blue. The scene's ground colour replaces the constant in the sky's lower half, and through it in
-the ambient light and the sky reflection. Its effect on ambient light is a linear change to coefficients the engine already has. A
-change of colour rebuilds the lower half of the sky view and refilters the reflection cube, and no other chart. A new scene gets a
-muted grass and soil, about (0.18, 0.17, 0.10) in linear colour. That is the starting guess, and the takes judge it.
+**The ground.** Over a 10% grey plane, shaded slopes above grass come out blue. `AtmosphereFrame::with_ground_colour` names the land
+the sky sees below the horizon. It scales the light the planet reflects into the sky's lower half (`atmosphere/lut_sky_transport.wgsl`),
+and through it the ambient light and the sky reflection. A change of colour redraws the sky view, the diffuse light and the reflection
+cube, and none of the profile's charts. A frame that names no ground keeps the 10% grey exactly. A sky kit scene passes the colour of
+the ground it draws.
 
 | Other place that holds 0.1 | After WP33 |
 |---|---|
@@ -4001,15 +4001,14 @@ muted grass and soil, about (0.18, 0.17, 0.10) in linear colour. That is the sta
 Beneath cloud the plane is lit by what the cloud lets through, which `CLOUDS` already lends.
 
 **The probes' miss.** A ray that misses (`synthetic/raytrace/batch.wgsl`) returns the sky's radiance in the ray's direction, with the
-ground colour below the horizon. It returns the sky's diffuse light today, which is already averaged over a hemisphere, and
-`blend.wgsl` averages it again: tops come out too dark and undersides too bright. A slightly blurred sky is enough, because it keeps
-the probes quiet. WP33 makes this change for the hardware rays, and any later ray provider returns the same light, as
+ground colour below the horizon, from the reflection cube at a roughness of 0.5. The sky's diffuse light is already averaged over a
+hemisphere, and `blend.wgsl` would average it again: tops too dark and undersides too bright. A slightly blurred sky is enough, because
+it keeps the probes quiet. Any later ray provider returns the same light, as
 [`LIGHTING`'s probe volume](../LIGHTING/DESIGN.md#the-probe-volume-wp2-and-wp5-in-chrome) says.
 
-**The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 244 km, and an Ångström exponent of 0. A ridge 5 km
-off keeps 91% of its light, against 57 to 72% in ordinary air. The trial compares that air with 100, 60 and 30 km at an exponent of
-1.3, the value that would ship. The starting guess is 60 km. The named airs are built whatever the trial finds, because a game needs
-them to choose from. The trial decides only which one a new scene gets.
+**The air.** `Aerosol::default()` has 4.4e-6 extinction a metre, a visual range of 218 km with the profile's own molecules, and an
+Ångström exponent of 0. A ridge 5 km off keeps 91% of its light, against 57 to 72% in ordinary air. `Aerosol::CLEAR`, `ORDINARY` and
+`HAZY` are 100, 60 and 30 km at an exponent of 1.3. A new scene gets ordinary air.
 
 **Where distance is judged.** Air shows only over kilometres. The hills of the lake and river bend walks end under 800 m away and keep
 95% of their light even at 60 km, so neither walk judges distance. The weather passages draw a larger terrain, with peaks 3.4 km off

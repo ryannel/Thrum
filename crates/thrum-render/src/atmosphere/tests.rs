@@ -25,6 +25,33 @@ fn sample_admission_and_direct_transport_have_physical_limits() {
             .iter()
             .all(|x| (*x - 1.0).abs() < 2e-7)
     );
+    for ground in [[1.1, 0.0, 0.0], [0.0, -0.1, 0.0], [f32::NAN; 3]] {
+        assert!(frame.with_ground_colour(ground).is_err());
+    }
+}
+
+/// The named airs give the visual range they promise against the profile's own molecules, and
+/// the profile's default stays the near-clean air exact scenes were captured in.
+#[test]
+fn named_airs_hold_their_visual_range() {
+    assert!((super::spectrum::WAVELENGTHS_NM[4] - 550.0).abs() < 1.0);
+    let range = |air: super::Aerosol| {
+        3.912 / (air.extinction_at(550.0) + super::CLEAN_AIR_550_PER_M) / 1_000.0
+    };
+    for (air, kilometres) in [
+        (super::Aerosol::CLEAR, 100.0),
+        (super::Aerosol::ORDINARY, 60.0),
+        (super::Aerosol::HAZY, 30.0),
+        (super::Aerosol::default(), 218.1),
+    ] {
+        assert!(
+            (range(air) - kilometres).abs() < 0.5,
+            "{air:?}: {} km",
+            range(air)
+        );
+    }
+    let blue_over_red = |air: super::Aerosol| air.extinction_at(450.0) / air.extinction_at(650.0);
+    assert!(blue_over_red(super::Aerosol::ORDINARY) > 1.5);
 }
 
 #[test]

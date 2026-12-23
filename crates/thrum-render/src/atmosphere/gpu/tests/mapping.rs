@@ -85,7 +85,7 @@ fn observe(
     queries: &[[f32; 4]],
     texture: &wgpu::Texture,
 ) -> Vec<[f32; 12]> {
-    let mut frame = [0.0_f32; 32];
+    let mut frame = [0.0_f32; 36];
     frame[19] = height;
     frame[20..23].copy_from_slice(&sun);
     frame[28..32].copy_from_slice(&model::sky_mapping(height));

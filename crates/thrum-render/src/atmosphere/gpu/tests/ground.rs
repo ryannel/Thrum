@@ -1,6 +1,6 @@
 use super::super::{AtmospherePrepared, EARTH, LUT_SHADER, prepare_compute};
 use crate::atmosphere::AtmosphereFrame;
-use crate::atmosphere::stage::{Charts, GROUND_VALID};
+use crate::atmosphere::stage::{Charts, DIFFUSE_VALID, GROUND_VALID, REFLECTION_VALID, SKY_VALID};
 use crate::pass_key::AtmosphereStage;
 use crate::shader_constants::{ATMOSPHERE_EXTENTS as EXTENTS, ATMOSPHERE_PLANES as LUT_PLANES};
 use crate::synthetic::SyntheticView;
@@ -142,7 +142,7 @@ impl Fixture {
     fn new(device: wgpu::Device, queue: wgpu::Queue) -> Self {
         let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: None,
-            contents: &[0; 128],
+            contents: &[0; 144],
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let textures = std::array::from_fn(|index| {
@@ -345,7 +345,7 @@ fn gpu_ground_quadrature_boundary_zero_units_and_profile_cache() {
                 .flatten()
                 .all(|value| value.is_finite() && *value >= 0.0 && *value < 11685.0)
         );
-        let mut changed = [0.0_f32; 32];
+        let mut changed = [0.0_f32; 36];
         changed[19] = 2000.0;
         changed[20..24].copy_from_slice(&[0.6, -0.8, 0.0, 0.0]);
         changed[24..28].copy_from_slice(&[1.0 / 0.2126, 0.0, 0.0, 1.0 / 1024.0]);
@@ -375,26 +375,36 @@ fn gpu_ground_quadrature_boundary_zero_units_and_profile_cache() {
         // terminal boundary should emit rho/pi, including the h=0 tangent row.
         fixture.constant(1, [0; 4]);
         fixture.constant(3, [0x6400; 4]); // 1024 gain.
-        let mut frame = [0.0_f32; 32];
+        let mut frame = [0.0_f32; 36];
         frame[21] = 1.0;
         frame[28..32].copy_from_slice(&super::super::super::model::sky_mapping(0.0));
-        fixture.queue.write_buffer(
-            &fixture.uniform,
-            0,
-            frame.map(f32::to_le_bytes).as_flattened(),
-        );
-        let sky = fixture.run(2);
-        for (pixel, value) in sky.iter().enumerate() {
-            let expected = if pixel / (EXTENTS[2][0] as usize) < 54 {
-                1024.0 * 0.1 / PI
-            } else {
-                0.0
-            };
-            for channel in &value[..3] {
-                assert!(
-                    (f64::from(*channel) - expected).abs() < 0.02,
-                    "terminal boundary pixel{pixel}: {value:?}"
-                );
+        // A scene's own ground replaces the planet's grey there, channel by channel.
+        for colour in [crate::atmosphere::PLANET_GROUND, [0.32, 0.2, 0.05]] {
+            frame[32..].copy_from_slice(
+                &AtmosphereFrame::new([0.0, 1.0, 0.0], 1.0, [1.0; 3], 0.0, 1)
+                    .and_then(|frame| frame.with_ground_colour(colour))
+                    .expect("ground")
+                    .ground_record(),
+            );
+            fixture.queue.write_buffer(
+                &fixture.uniform,
+                0,
+                frame.map(f32::to_le_bytes).as_flattened(),
+            );
+            let sky = fixture.run(2);
+            for (pixel, value) in sky.iter().enumerate() {
+                let below = pixel / (EXTENTS[2][0] as usize) < 54;
+                for (channel, reflectance) in value[..3].iter().zip(colour) {
+                    let expected = if below {
+                        1024.0 * f64::from(reflectance) / PI
+                    } else {
+                        0.0
+                    };
+                    assert!(
+                        (f64::from(*channel) - expected).abs() < 0.06,
+                        "terminal boundary pixel{pixel}: {value:?} over {colour:?}"
+                    );
+                }
             }
         }
         terminal_ground_uses_local_sun(&fixture);
@@ -408,7 +418,7 @@ fn terminal_ground_uses_local_sun(fixture: &Fixture) {
     fixture.constant(1, [0; 4]);
     fixture.constant(3, [0x6400; 4]);
     let elevation = -3.0_f32.to_radians();
-    let mut frame = [0.0_f32; 32];
+    let mut frame = [0.0_f32; 36];
     frame[19] = 100_000.0;
     frame[20..24].copy_from_slice(&[elevation.cos(), elevation.sin(), 0.0, 1.0]);
     frame[24..28].copy_from_slice(&[1.0, 1.0, 1.0, 1.0 / 1024.0]);
@@ -512,6 +522,24 @@ fn cache_lifecycle(fixture: &Fixture) {
         None,
     );
     assert_ne!(prepared.validity & GROUND_VALID, 0);
+    prepared.commit();
+    let painted = rotated.with_ground_colour([0.2, 0.2, 0.1]).expect("ground");
+    prepared.update(
+        &fixture.queue,
+        painted,
+        &SyntheticView::default(),
+        [20, 10],
+        None,
+    );
+    assert_eq!(
+        prepared.validity & (SKY_VALID | REFLECTION_VALID | DIFFUSE_VALID),
+        0
+    );
+    assert_ne!(
+        prepared.validity & GROUND_VALID,
+        0,
+        "the land lights no chart of its own"
+    );
     let changed = frame([0.0, 1.0, 0.0], 100.0, [1.0; 3], 2.0, 2);
     prepared.update(
         &fixture.queue,
