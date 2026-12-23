@@ -9,7 +9,9 @@
 //! check then executes no build script.
 
 use std::{
-    env, fs,
+    env,
+    ffi::OsString,
+    fs,
     io::{self, Write},
     os::unix::fs::{PermissionsExt, symlink},
     path::{Path, PathBuf},
@@ -47,6 +49,10 @@ for a in "$@"; do
 done
 exit 0
 "#;
+
+/// Runs rustc through the caller's `RUSTC_WRAPPER` under a name `cc` does not know. Given
+/// `sccache` by name, `cc` also wraps the C compiler with it, and `sccache` refuses the stand-in.
+const RUSTC_CACHE: &str = "#!/bin/sh\nexec \"$THRUM_RUSTC_WRAPPER\" \"$@\"\n";
 
 /// Tool names build scripts look up on `PATH`, each a link to the stand-in compiler.
 const LINKED_TOOLS: [&str; 3] = ["x86_64-linux-gnu-gcc", "x86_64-linux-gnu-g++", "ml64.exe"];
@@ -139,6 +145,7 @@ pub(crate) fn prepare(dir: &Path, sdk_config_site: &str) -> io::Result<usize> {
     let mut written = 0;
     written += usize::from(put_file(dir, "fakecc", FAKE_CC.as_bytes(), 0o755)?);
     written += usize::from(put_file(dir, "fakear", FAKE_AR.as_bytes(), 0o755)?);
+    written += usize::from(put_file(dir, "rustc-cache", RUSTC_CACHE.as_bytes(), 0o755)?);
     let cc = dir.join("fakecc");
     for tool in LINKED_TOOLS {
         written += usize::from(put_link(dir, tool, &cc)?);
@@ -175,6 +182,18 @@ pub(crate) fn environment(dir: &Path, sdk: &Path) -> Environment {
         ),
     ));
     vars
+}
+
+/// The variables that send rustc through the caller's `wrapper` by way of the stand-in in `dir`.
+fn wrapper_environment(dir: &Path, wrapper: Option<OsString>) -> Vec<(&'static str, OsString)> {
+    wrapper
+        .filter(|wrapper| !wrapper.is_empty())
+        .map_or_else(Vec::new, |wrapper| {
+            vec![
+                ("THRUM_RUSTC_WRAPPER", wrapper),
+                ("RUSTC_WRAPPER", dir.join("rustc-cache").into_os_string()),
+            ]
+        })
 }
 
 fn sdk_path() -> Result<PathBuf, Box<dyn std::error::Error>> {
@@ -220,6 +239,7 @@ pub(crate) fn check_windows() -> TaskResult {
         .into());
     }
     let (dir, vars) = prepared()?;
+    let wrapper = wrapper_environment(&dir, env::var_os("RUSTC_WRAPPER"));
     let path = env::var_os("PATH").unwrap_or_default();
     let path = env::join_paths(std::iter::once(dir).chain(env::split_paths(&path)))?;
     let status = crate::cargo_command()
@@ -233,6 +253,7 @@ pub(crate) fn check_windows() -> TaskResult {
             WINDOWS,
         ])
         .envs(vars)
+        .envs(wrapper)
         .env("PATH", path)
         .status()?;
     if !status.success() {
