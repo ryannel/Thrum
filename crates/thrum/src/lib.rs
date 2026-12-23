@@ -331,8 +331,8 @@ pub mod __derive {
     pub use crate::frame::pad::{FieldBinding, PadReading};
     pub use crate::frame::touch::TouchBinding;
     pub use crate::frame::{
-        EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameTime,
-        MakeValue,
+        EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
+        FrameTime, MakeValue,
     };
     pub use crate::game::{FirstScene, GamePart, Steering};
     pub use crate::input::aim::AimLimits;

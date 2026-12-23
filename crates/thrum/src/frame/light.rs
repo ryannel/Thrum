@@ -397,8 +397,8 @@ pub(crate) struct LightScene<'a> {
     /// This screen's ambient colour.
     pub(crate) ambient: Color,
     pub(crate) page: &'a PublicationPage,
-    /// The pose this picture shows for an entity's transform.
-    pub(crate) pose: &'a dyn Fn(Entity, Transform2d, Option<Transform2d>) -> crate::Pose2d,
+    /// Where this picture shows an entity.
+    pub(crate) pose: &'a dyn Fn(Entity) -> crate::Pose2d,
 }
 
 impl ScreenLights {
@@ -428,7 +428,7 @@ impl ScreenLights {
             let Some(entity) = page.stable_id(slot).map(|id| Entity(id.0)) else {
                 continue;
             };
-            let (Some(light), Some(at)) = (
+            let (Some(light), Some(_)) = (
                 page.component::<Stored<Light2d>>(handle),
                 page.component::<Stored<Transform2d>>(handle),
             ) else {
@@ -442,10 +442,7 @@ impl ScreenLights {
                 dropped = dropped.saturating_add(1);
                 continue;
             }
-            let previous = page
-                .previous_component::<Stored<Transform2d>>(handle)
-                .map(|at| at.0);
-            let pose = (scene.pose)(entity, at.0, previous);
+            let pose = (scene.pose)(entity);
             let mut look = LightLook::of(&light.0, Some(entity), pose.position, pose.turn);
             if let Some(strength) = dressing.strength {
                 look.strength = strength;

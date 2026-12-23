@@ -3,8 +3,9 @@
 //! Every picture of a 3D scene settles the camera here, as `camera` does for 2D: before the frame
 //! functions, so that they read this picture's view, and again after them when one changed the
 //! rig. Nothing here touches the world.
+use super::stage::Stage;
 use crate::{
-    Camera3d, Pose3d, Transform3d,
+    Camera3d, Transform3d,
     data::Stored,
     frame::{
         ScreenState,
@@ -53,21 +54,20 @@ impl Picture<'_> {
             screen.drawn_camera_character = Some(entity);
         }
         let handle = self.runtime.handle(entity.stable())?;
-        let at = self.page.component::<Stored<Transform3d>>(handle)?.0;
-        let previous = self
-            .page
-            .previous_component::<Stored<Transform3d>>(handle)
-            .map(|at| at.0);
-        let cut = self.state.cuts.contains(&entity);
-        let pose = || Pose3d::sample(at, previous, self.alpha, cut, false);
-        #[cfg(feature = "multiplayer")]
-        let pose = screen.prediction.pose3d(entity).unwrap_or_else(pose);
-        #[cfg(not(feature = "multiplayer"))]
-        let pose = pose();
+        self.page.component::<Stored<Transform3d>>(handle)?;
+        let stage = Stage {
+            state: self.state,
+            runtime: self.runtime,
+            page: self.page,
+            alpha: self.alpha,
+            #[cfg(feature = "multiplayer")]
+            prediction: &screen.prediction,
+        };
         let replaced = mine && screen.submitted_camera_character != Some(entity);
+        let mut family = stage.family(entity);
         Some(Followed {
-            pose,
-            snap: replaced || screen.pending_camera_cuts.contains(&entity),
+            pose: stage.stood3d(entity, None).pose,
+            snap: replaced || family.any(|entity| screen.pending_camera_cuts.contains(&entity)),
         })
     }
 

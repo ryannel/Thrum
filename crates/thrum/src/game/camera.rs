@@ -7,6 +7,7 @@
 //! picture's before any shake, and `finish_after_frame` after them so a frame function's rig
 //! edits, cuts, retargets and shakes land in the same picture. Nothing here touches the world:
 //! a rule never reads a camera and the digest never depends on one.
+use super::stage::Stage;
 use crate::{
     Camera2d, Entity, Player, Rect, Transform2d,
     data::Stored,
@@ -57,28 +58,28 @@ fn sample_followed(
     screen.drawn_camera_character = target.and_then(|(entity, mine)| mine.then_some(entity));
     let (target, mine) = target?;
     let handle = runtime.handle(target.stable())?;
-    let at = page.component::<Stored<Transform2d>>(handle)?;
-    let previous = page.previous_component::<Stored<Transform2d>>(handle);
-    let cut = state.cuts.contains(&target);
-    let pose = || crate::Pose2d::sample(at.0, previous.map(|at| at.0), alpha, cut, false);
-    #[cfg(feature = "multiplayer")]
-    let pose = screen.prediction.pose2d(target).unwrap_or_else(pose);
-    #[cfg(not(feature = "multiplayer"))]
-    let pose = pose();
+    page.component::<Stored<Transform2d>>(handle)?;
+    let stage = Stage {
+        state,
+        runtime,
+        page,
+        alpha,
+        #[cfg(feature = "multiplayer")]
+        prediction: &screen.prediction,
+    };
+    let (at, from) = stage.world::<Transform2d>(target);
     let replaced = mine && screen.submitted_camera_character != Some(target);
     #[expect(clippy::cast_precision_loss, reason = "tick rates are small integers")]
     let rate = rate as f32;
-    let velocity = match previous {
-        Some(before) if !cut => [
-            (at.0.position.x - before.0.position.x).float() * rate,
-            (at.0.position.y - before.0.position.y).float() * rate,
-        ],
-        _ => [0.0; 2],
-    };
+    let velocity = [
+        (at.position.x - from.position.x).float() * rate,
+        (at.position.y - from.position.y).float() * rate,
+    ];
+    let mut family = stage.family(target);
     Some(Followed {
-        position: pose.position,
+        position: stage.stood2d(target, None).pose.position,
         velocity,
-        snap: snap || replaced || screen.pending_camera_cuts.contains(&target),
+        snap: snap || replaced || family.any(|entity| screen.pending_camera_cuts.contains(&entity)),
     })
 }
 

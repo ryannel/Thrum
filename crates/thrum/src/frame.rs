@@ -42,6 +42,7 @@ pub struct Frame {
     behind: f32,
     age: f32,
     dt: f32,
+    mine: Option<crate::Entity>,
 }
 
 impl Frame {
@@ -55,7 +56,24 @@ impl Frame {
             },
             age,
             dt,
+            mine: None,
         }
+    }
+
+    /// The character of this screen's player, as the world has it. `None` while it has none.
+    ///
+    /// A view from the character's own eyes hides its body from the one screen it belongs to:
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
+    ///     if let Some(me) = frame.my_character() {
+    ///         shown.of(me).hide();
+    ///     }
+    /// }
+    /// ```
+    pub const fn my_character(self) -> Option<crate::Entity> {
+        self.mine
     }
 
     /// Seconds since this screen began producing pictures.
@@ -342,6 +360,56 @@ pub trait FrameFunction<M> {
 }
 
 #[doc(hidden)]
+/// A frame function, or a nested tuple of them that run in the written order.
+///
+/// ```
+/// use thrum::{Frame, Scene};
+/// fn draw(_: Frame) {}
+/// Scene::<()>::default().each_frame((draw, || {}));
+/// ```
+#[diagnostic::on_unimplemented(
+    message = "this function takes a parameter unavailable to a frame function",
+    note = "A frame function can read the published world and edit the screen. Move world writes to rules.",
+    note = "For a transform in a frame query, ask for `&Pose2d` or `&Pose3d`.",
+    note = "A frame function takes up to eight parameters, and a tuple holds up to seven functions."
+)]
+pub trait FrameFunctions<M> {
+    /// Compile each function, in the written order.
+    ///
+    /// ```
+    /// use thrum::__derive::FrameFunctions;
+    /// let mut all = Vec::new();
+    /// (|| {}, || {}).compile_into(&mut all);
+    /// assert_eq!(all.len(), 2);
+    /// ```
+    fn compile_into(self, out: &mut Vec<FrameCallback>);
+}
+
+impl<M, F: FrameFunction<M>> FrameFunctions<crate::rule::Function<M>> for F {
+    fn compile_into(self, out: &mut Vec<FrameCallback>) {
+        out.push(self.compile());
+    }
+}
+
+macro_rules! function_tuples {
+    ($(($($ty:ident $marker:ident $binding:ident),+)),+ $(,)?) => {$(
+        impl<$($ty: FrameFunctions<$marker>, $marker,)+>
+            FrameFunctions<crate::rule::Group<($($marker,)+)>> for ($($ty,)+)
+        {
+            fn compile_into(self, out: &mut Vec<FrameCallback>) {
+                let ($($binding,)+) = self;
+                $($binding.compile_into(out);)+
+            }
+        }
+    )+};
+}
+
+function_tuples!((A MA a), (A MA a, B MB b), (A MA a, B MB b, C MC c),
+    (A MA a, B MB b, C MC c, D MD d), (A MA a, B MB b, C MC c, D MD d, E ME e),
+    (A MA a, B MB b, C MC c, D MD d, E ME e, F MF f),
+    (A MA a, B MB b, C MC c, D MD d, E ME e, F MF f, G MG g));
+
+#[doc(hidden)]
 /// Published state and screen-local outputs for one frame invocation.
 ///
 /// ```
@@ -354,6 +422,7 @@ pub struct FrameContext<'a> {
     pub(crate) world: &'a State,
     pub(crate) events: &'a EventRing,
     pub(crate) committed_tick: u64,
+    pub(crate) runtime: &'a Runtime,
     pub(crate) page: &'a thrum_core::sim::PublicationPage,
     pub(crate) alpha: f32,
     #[cfg(feature = "multiplayer")]
@@ -381,6 +450,22 @@ pub struct FrameContext<'a> {
     input: &'a input::ScreenInput,
     looks: &'a RefCell<look::Looks>,
     pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
+}
+
+type Runtime = thrum_core::sim::GameRuntime<crate::runtime::Authority>;
+
+impl FrameContext<'_> {
+    /// Where the picture has the world's entities, before any is dressed.
+    pub(crate) fn stage(&self) -> crate::game::stage::Stage<'_> {
+        crate::game::stage::Stage {
+            state: self.world,
+            runtime: self.runtime,
+            page: self.page,
+            alpha: self.alpha,
+            #[cfg(feature = "multiplayer")]
+            prediction: self.prediction,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -532,7 +617,11 @@ impl FrameArgument for Frame {
     type Item<'a> = Self;
 
     fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Self> {
-        Ok(context.frame)
+        let mine = crate::Players(&context.world.roster).character(context.player);
+        Ok(Self {
+            mine,
+            ..context.frame
+        })
     }
 }
 
@@ -1071,6 +1160,7 @@ impl ScreenState {
         events: &EventRing,
         tick: u64,
         frame: Frame,
+        runtime: &Runtime,
         page: &thrum_core::sim::PublicationPage,
         alpha: f32,
         saves: (
@@ -1105,6 +1195,7 @@ impl ScreenState {
                 world,
                 events,
                 committed_tick: tick,
+                runtime,
                 page,
                 alpha,
                 #[cfg(feature = "multiplayer")]

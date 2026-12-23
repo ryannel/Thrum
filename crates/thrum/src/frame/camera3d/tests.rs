@@ -226,3 +226,47 @@ fn eyes_with_no_look_lean_with_the_body() {
     camera.settle(Some(followed), Room::default(), false, 0.0);
     near(camera.view().up(), [-1.0, 0.0, 0.0]);
 }
+
+#[test]
+fn a_yaw_turns_the_view_on_top_of_the_character_and_the_look() {
+    let settle = |mut camera: Camera3d| {
+        camera.settle(Some(at([0.0; 3], 90.0)), Room::default(), false, 0.0);
+        camera
+    };
+    // A quarter turn faces -x, and another faces +z.
+    for camera in [
+        Camera3d::eyes_of_my_character(),
+        Camera3d::orbiting_my_character().pitch(0.0),
+    ] {
+        near(settle(camera.yaw(90.0)).direction(), [0.0, 0.0, 1.0]);
+        assert!(!camera.same_rig(&camera.yaw(90.0)));
+        near(settle(camera.yaw(f32::NAN)).direction(), [-1.0, 0.0, 0.0]);
+    }
+}
+
+#[test]
+fn a_camera_with_no_place_keeps_the_last_one_and_a_far_one_stays_in_reach() {
+    let nowhere = f32::NAN;
+    for eye in [
+        [nowhere, 0.0, 0.0],
+        [0.0, f32::INFINITY, 0.0],
+        [0.0, 0.0, f32::NEG_INFINITY],
+    ] {
+        let mut camera = Camera3d::looking_at([1.0, 2.0, 3.0], [1.0, 2.0, 0.0]);
+        camera.settle(None, Room::default(), false, 0.0);
+        let good = camera.view();
+        let mut lost = Camera3d::looking_at(eye, [0.0; 3]);
+        lost.carry_view(&camera);
+        lost.settle(None, Room::default(), false, 0.0);
+        assert_eq!(lost.view(), good, "{eye:?}");
+        // A first view with no place at all still has one.
+        let first = Camera3d::looking_at(eye, [0.0; 3]).view();
+        assert!(first.eye.iter().all(|axis| axis.is_finite()) && first.rotation.is_finite());
+    }
+    let far = Camera3d::looking_at([1e30, 2e6, 0.0], [0.0; 3]).view();
+    assert_eq!(
+        far.eye.map(f32::to_bits),
+        [FURTHEST, FURTHEST, 0.0].map(f32::to_bits)
+    );
+    assert!(far.rotation.is_finite());
+}

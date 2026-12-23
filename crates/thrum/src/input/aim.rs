@@ -166,6 +166,9 @@ impl AimLimits {
 
 impl ActionField for Aim {
     #[cfg(feature = "dev")]
+    const DEV_KIND: &'static str = "aim";
+
+    #[cfg(feature = "dev")]
     fn dev_control(&mut self, edit: &crate::dev::ActionEdit) -> Result<crate::dev::ActionEdit> {
         use crate::dev::ActionEdit;
 

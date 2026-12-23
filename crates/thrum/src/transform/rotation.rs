@@ -276,6 +276,15 @@ impl Rot3 {
         ))
     }
 
+    /// The rotated right, up and back axes. A plain turn takes one sine and cosine for all three.
+    pub(crate) fn axes(self) -> [Vec3; 3] {
+        let back = self.rotate(vec3(0, 0, 1));
+        match self.0 {
+            Orientation::Yaw(_) => [vec3(back.z, 0, -back.x), Vec3::UP, back],
+            Orientation::Tilt(_) => [self.rotate(vec3(1, 0, 0)), self.rotate(vec3(0, 1, 0)), back],
+        }
+    }
+
     pub(crate) fn inverse(self) -> Self {
         match self.0 {
             Orientation::Yaw(angle) => Self::about_y(angle.inverse()),
@@ -343,6 +352,20 @@ mod tests {
         let mut bytes = StateBytes::new(Rot3::MAX_ENCODED_BYTES);
         bytes.record(|digest| data.write(&mut DataWriter::new(digest)));
         bytes.into_bytes().unwrap()
+    }
+
+    #[test]
+    fn the_axes_are_the_turned_axes() {
+        let turn = Rot3::about_y(Angle::degrees(37));
+        for rotation in [turn, turn * Rot3::turned([0.4, 0.0, -0.9])] {
+            let axes = [vec3(1, 0, 0), Vec3::UP, vec3(0, 0, 1)].map(|axis| rotation.rotate(axis));
+            for (axis, turned) in rotation.axes().into_iter().zip(axes) {
+                assert!(
+                    axis.distance(turned) < crate::num(0.0001),
+                    "{axis:?}, not {turned:?}"
+                );
+            }
+        }
     }
 
     #[cfg(feature = "dev")]

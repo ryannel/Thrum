@@ -15,7 +15,7 @@ pub(in crate::game::recording) fn changes(before: &Value, after: &Value) -> Vec<
         .collect()
 }
 
-use crate::{Data, Pose2d, Shape2d, Sprite, Transform2d};
+use crate::{Data, Pose2d, Shape2d, Sprite, Transform2d, data::Stored};
 
 struct Projection {
     centre: [f32; 2],
@@ -135,6 +135,10 @@ impl Screen {
         let mut entities = Vec::new();
         crate::runtime::collect_entities(&world, &mut entities);
         let looks = game.screen.looks.borrow();
+        let Some(page) = game.runtime.latest() else {
+            return;
+        };
+        let stage = game.stage(&page, 1.0);
         let elapsed = crate::Seconds::from_ticks(
             state.tick_number(game.committed_tick()),
             game.authority.program.rate(),
@@ -145,10 +149,20 @@ impl Screen {
             if state.tree.is_disabled(entity) {
                 continue;
             }
-            let Ok(at) = game.get::<Transform2d>(entity) else {
+            let place = |entity| game.get::<Transform2d>(entity).ok();
+            if place(entity).is_none() {
                 continue;
+            }
+            let (pose, hidden) = if page.component::<Stored<Transform2d>>(handle).is_some() {
+                stage.undressed2d(entity, Some(&looks.dressing))
+            } else {
+                // A game with no camera and no frame function publishes nothing to draw from.
+                let at = state.tree.world(entity, place);
+                (Pose2d::sample(at, None, 1.0, false, false), false)
             };
-            let pose = Pose2d::sample(at, None, 1.0, false, false);
+            if hidden {
+                continue;
+            }
             let prefab = super::solids::prefab(game, &world, handle);
             let id = format!("{:032x}", entity.0);
             if let Ok(shape) = game.get::<Shape2d>(entity) {

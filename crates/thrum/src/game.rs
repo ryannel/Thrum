@@ -58,6 +58,7 @@ pub(crate) mod save;
 mod screen;
 mod screen_events;
 mod settings;
+pub(crate) mod stage;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
@@ -871,6 +872,11 @@ impl Game {
 
 /// A window is prepared for sprites or for models, so every scene of a game shows one of them.
 fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
+    // A scene that no type names is the only one of its game.
+    let named = |scene: &Definition| match scene.label {
+        "()" => "the game's one scene",
+        label => label,
+    };
     let mut all = scenes.iter().map(|(_, scene)| scene);
     let flat = all.clone().find(|scene| scene.camera.is_some());
     let deep = all.find(|scene| scene.is_3d());
@@ -887,12 +893,12 @@ fn check_dimensions<Names>(scenes: &[(Names, Definition)]) -> Result {
     } else {
         format!(
             "the scene has a Camera2d and scene {} has a {what}; one game is 2D or 3D throughout",
-            deep.label
+            named(deep)
         )
     };
     Err(Error::refused(
         "T0215",
-        flat.label,
+        named(flat),
         problem,
         "Give every scene that shows a world a Camera3d, or every one a Camera2d. A scene with only an interface, such as a menu, needs no camera.",
     ))

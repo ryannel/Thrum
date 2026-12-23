@@ -701,10 +701,16 @@ pub(crate) trait Transform: Component + Copy {
     fn local(self, world: Self) -> Self;
     fn scale(self) -> Num;
     fn residual(self, expected: Self, parent: Self) -> (Num, Num);
+    /// Whether both turn and size what is attached to them alike.
+    fn keeps_frame(self, other: Self) -> bool;
 }
 
 impl Transform for Transform2d {
     const ORIGIN: Self = Self::ORIGIN;
+
+    fn keeps_frame(self, other: Self) -> bool {
+        self.turn == other.turn && self.scale == other.scale
+    }
 
     fn compose(self, local: Self) -> Self {
         Self {
@@ -745,6 +751,10 @@ impl Transform for Transform2d {
 
 impl Transform for Transform3d {
     const ORIGIN: Self = Self::ORIGIN;
+
+    fn keeps_frame(self, other: Self) -> bool {
+        self.rotation == other.rotation && self.scale == other.scale
+    }
 
     fn compose(self, local: Self) -> Self {
         Self {

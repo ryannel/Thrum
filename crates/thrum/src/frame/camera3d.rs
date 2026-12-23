@@ -112,6 +112,15 @@ pub struct Camera3d {
     /// fn look_down(mut view: Screen<Camera3d>) { view.pitch = -40.0; }
     /// ```
     pub pitch: f32,
+    /// How far an orbiting camera or a view from the eyes turns to the left, in degrees, on top of
+    /// the player's look or the character's own heading: a starting direction, or a gun's kick.
+    /// Rules that read the player's look add the same angle to it.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// fn glance_behind(mut view: Screen<Camera3d>) { view.yaw = 180.0; }
+    /// ```
+    pub yaw: f32,
     /// Where the camera stands from the point it follows, in metres: along the world's axes for a
     /// camera made by `following_my_character` or `following`, and to the right, up and back of
     /// the view for the others, as for a camera over the shoulder.
@@ -259,6 +268,8 @@ const JUMP_RADIANS: f32 = 0.5;
 const CLEARANCE: f32 = 0.2;
 /// The time an orbiting camera takes to go most of the way back once nothing is behind it.
 const BACK_OUT: f32 = 0.3;
+/// The renderer places nothing further than this from the world's origin, in metres.
+const FURTHEST: f32 = 1e6;
 /// The degrees a shake of one metre turns the view, so that far things shake too.
 const SHAKE_TURN: f32 = 4.0;
 /// Short of straight up, where a view has no upright.
@@ -285,6 +296,7 @@ impl Camera3d {
             distance: 5.0,
             height: 0.0,
             pitch: 0.0,
+            yaw: 0.0,
             offset: [0.0; 3],
             shake_time: Seconds::lit(0.4),
             track: None,
@@ -437,6 +449,18 @@ impl Camera3d {
     #[must_use]
     pub const fn pitch(mut self, degrees: f32) -> Self {
         self.pitch = degrees;
+        self
+    }
+
+    /// Turn this far to the left on top of the player's look, in degrees, or to the right for a
+    /// negative angle.
+    ///
+    /// ```
+    /// let _camera = thrum::Camera3d::eyes_of_my_character().yaw(90.0);
+    /// ```
+    #[must_use]
+    pub const fn yaw(mut self, degrees: f32) -> Self {
+        self.yaw = degrees;
         self
     }
 
@@ -603,11 +627,8 @@ impl Camera3d {
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// #[derive(Command)] struct GoTo(Vec3);
-    /// fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
-    ///     if let Some(place) = camera.ray(pointer.position()).at_height(0) {
-    ///         outbox.send(GoTo(place));
-    ///     }
+    /// fn under(camera: Screen<Camera3d>, pointer: Pointer, mut aimed: Screen<Option<Vec3>>) {
+    ///     *aimed = camera.ray(pointer.position()).at_height(0);
     /// }
     /// ```
     pub fn ray(&self, point: [f32; 2]) -> Ray3d {
@@ -650,6 +671,7 @@ impl Camera3d {
                 view.distance,
                 view.height,
                 view.pitch,
+                view.yaw,
                 x,
                 y,
                 z,
@@ -808,6 +830,7 @@ impl Camera3d {
     ) -> View {
         let offset = Point::from_array(self.offset.map(|axis| finite(axis, 0.0)));
         let pivot = point + Point::Y * finite(self.height, 0.0);
+        let aside = finite(self.yaw, 0.0).to_radians();
         let turned = |pitch: f32| {
             let [yaw, lift] = match self.look {
                 Some(_) => self.turn,
@@ -815,7 +838,7 @@ impl Camera3d {
             };
             let limit = STEEPEST.to_radians();
             let pitch = (lift + finite(pitch, 0.0).to_radians()).clamp(-limit, limit);
-            Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.0)
+            Quat::from_euler(EulerRot::YXZ, yaw + aside, pitch, 0.0)
         };
         let (eye, rotation) = match (self.rig, body) {
             (Rig::Fixed { eye, target }, _) => {
@@ -831,7 +854,8 @@ impl Camera3d {
             }
             (Rig::Eyes, Some(body)) if self.look.is_none() => {
                 let lift = finite(self.pitch, 0.0).to_radians();
-                let rotation = quaternion(body) * Quat::from_rotation_x(lift);
+                let turn = Quat::from_euler(EulerRot::YXZ, aside, lift, 0.0);
+                let rotation = quaternion(body) * turn;
                 (pivot + rotation * offset, rotation)
             }
             (Rig::Eyes, _) => {
@@ -839,9 +863,18 @@ impl Camera3d {
                 (pivot + rotation * offset, rotation)
             }
         };
+        // A division by zero in a fly-by keeps the last place the camera had.
+        let (eye, rotation) = if eye.is_finite() && rotation.is_finite() {
+            let lean = Quat::from_rotation_z(finite(self.roll, 0.0).to_radians());
+            (eye, rotation * lean)
+        } else {
+            (Point::from_array(self.shown.eye), self.shown.rotation)
+        };
         View {
-            eye: eye.to_array(),
-            rotation: rotation * Quat::from_rotation_z(finite(self.roll, 0.0).to_radians()),
+            eye: eye
+                .clamp(Point::splat(-FURTHEST), Point::splat(FURTHEST))
+                .to_array(),
+            rotation,
             fov: finite(self.fov, 50.0).clamp(1.0, 170.0),
             near: finite(self.near, 0.1).clamp(0.001, 100.0),
         }
@@ -920,13 +953,8 @@ fn facing(direction: Point) -> Quat {
 }
 
 fn quaternion(rotation: crate::Rot3) -> Quat {
-    let axis = |x, y, z| Point::from_array(rotation.rotate(vec3(x, y, z)).f32());
-    Quat::from_mat3(&glam::Mat3::from_cols(
-        axis(1, 0, 0),
-        axis(0, 1, 0),
-        axis(0, 0, 1),
-    ))
-    .normalize()
+    let [right, up, back] = rotation.axes().map(|axis| Point::from_array(axis.f32()));
+    Quat::from_mat3(&glam::Mat3::from_cols(right, up, back)).normalize()
 }
 
 /// A line that starts at a point and runs on in one direction, as `Camera3d::ray` gives.

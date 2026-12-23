@@ -2162,13 +2162,17 @@ impl Source {
         .num()
         .float();
         let mut changes = std::mem::take(&mut self.changes);
-        #[cfg(feature = "multiplayer")]
-        if let Ok(entity) = game.my_character()
-            && let Some(pose) = game.screen.prediction.pose2d(entity)
-            && !state.tree.is_disabled(entity)
-            && let Some(handle) = game.runtime.handle(entity.stable())
-            && let Some(shape) = page.component::<Stored<Shape2d>>(handle)
-        {
+        let retained = self.retained.borrow();
+        let stage = game.stage(&page, alpha);
+        let places = retained.picture_places(&game, &looks, &stage);
+        for &entity in &places {
+            let Some(handle) = game.runtime.handle(entity.stable()) else {
+                continue;
+            };
+            let Some(shape) = page.component::<Stored<Shape2d>>(handle) else {
+                continue;
+            };
+            let (pose, hidden) = stage.undressed2d(entity, Some(&looks.dressing));
             changes.push(SpriteAppearanceChange {
                 slot: handle.slot,
                 generation: handle.generation,
@@ -2189,23 +2193,21 @@ impl Source {
                 turn: None,
                 flip_x: false,
                 flip_y: false,
-                hidden: false,
+                hidden,
             });
         }
-        for sprite in self.retained.borrow().picture_sprites(&game, &looks) {
+        for sprite in retained.picture_sprites(&game, &looks, &places) {
             let dressing = looks.dressing.get(&sprite.entity);
-            #[cfg(feature = "multiplayer")]
-            let pose = game
-                .screen
-                .prediction
-                .pose2d(sprite.entity)
-                .map(|pose| SpritePose {
-                    position: pose.position.map(f64::from),
-                    rotation: pose.turn,
-                    scale: [pose.scale; 2],
-                });
-            #[cfg(not(feature = "multiplayer"))]
-            let pose = None;
+            let placed = places
+                .binary_search(&sprite.entity)
+                .is_ok()
+                .then(|| stage.undressed2d(sprite.entity, Some(&looks.dressing)));
+            let hidden = placed.is_some_and(|(_, hidden)| hidden);
+            let pose = placed.map(|(pose, _)| SpritePose {
+                position: pose.position.map(f64::from),
+                rotation: pose.turn,
+                scale: [pose.scale; 2],
+            });
             if pose.is_none() && dressing.is_none() && sprite.clip.is_none() {
                 continue;
             }
@@ -2235,7 +2237,7 @@ impl Source {
                 turn: dressing.and_then(|value| value.turn),
                 flip_x: dressing.is_some_and(|value| value.flip),
                 flip_y: dressing.is_some_and(|value| value.flip_y),
-                hidden: dressing.is_some_and(|value| value.hidden),
+                hidden: hidden || dressing.is_some_and(|value| value.hidden),
             });
         }
         self.dropped_drawn +=

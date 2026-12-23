@@ -1,5 +1,7 @@
 use crate::{Frame, Key, PointerCapture, Result, Seconds, Tick, TickNumber, frame::EventRing};
 
+use crate::data::Stored;
+
 use super::{
     TestGame,
     screen_events::{Contact, ScreenEvent as Raw},
@@ -486,6 +488,7 @@ impl TestGame {
             self.frames_events.as_ref().unwrap_or(&empty),
             committed,
             frame,
+            &self.runtime,
             &page,
             alpha,
             (
@@ -1588,15 +1591,15 @@ impl TestGame {
             .value::<crate::Lighting2d>()
             .unwrap_or_default()
             .ambient;
-        #[cfg(feature = "multiplayer")]
-        let prediction = &screen.prediction;
-        let pose = |entity: crate::Entity, at, previous| {
+        let stage = super::stage::Stage {
+            state,
+            runtime: &self.runtime,
+            page,
+            alpha,
             #[cfg(feature = "multiplayer")]
-            if let Some(pose) = prediction.pose2d(entity) {
-                return pose;
-            }
-            crate::Pose2d::sample(at, previous, alpha, state.cuts.contains(&entity), false)
+            prediction: &screen.prediction,
         };
+        let pose = |entity| stage.stood2d(entity, None).pose;
         let mut diagnostics = Vec::new();
         screen.looks.get_mut().lights.gather(
             &crate::frame::light::LightScene {
@@ -1620,76 +1623,35 @@ impl TestGame {
     fn gather_sprite_poses(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
         let screen = &mut self.screen;
-        #[cfg(feature = "multiplayer")]
-        let prediction = &screen.prediction;
+        let stage = super::stage::Stage {
+            state,
+            runtime: &self.runtime,
+            page,
+            alpha,
+            #[cfg(feature = "multiplayer")]
+            prediction: &screen.prediction,
+        };
         let looks = screen.looks.get_mut();
         looks.entity_poses.clear();
         for slot in 0..u32::try_from(page.slot_capacity()).unwrap_or(u32::MAX) {
-            let Some(handle) = page.handle(slot) else {
-                continue;
-            };
-            let Some(stable) = page.stable_id(slot) else {
+            let (Some(handle), Some(stable)) = (page.handle(slot), page.stable_id(slot)) else {
                 continue;
             };
             let entity = crate::Entity(stable.0);
-            if state.tree.is_disabled(entity) {
+            let drawn = page.component::<Stored<crate::Sprite>>(handle).is_some()
+                || page.component::<Stored<crate::Shape2d>>(handle).is_some();
+            if !drawn
+                || state.tree.is_disabled(entity)
+                || page
+                    .component::<Stored<crate::Transform2d>>(handle)
+                    .is_none()
+            {
                 continue;
             }
-            let has_sprite = page
-                .component::<crate::data::Stored<crate::Sprite>>(handle)
-                .is_some();
-            let has_shape = page
-                .component::<crate::data::Stored<crate::Shape2d>>(handle)
-                .is_some();
-            if !has_sprite && !has_shape {
-                continue;
+            let stood = stage.stood2d(entity, Some(&looks.dressing));
+            if !stood.hidden {
+                looks.entity_poses.insert(entity, stood.pose);
             }
-            let Some(at) = page.component::<crate::data::Stored<crate::Transform2d>>(handle) else {
-                continue;
-            };
-            let previous = if state.cuts.contains(&entity) {
-                None
-            } else {
-                page.previous_component::<crate::data::Stored<crate::Transform2d>>(handle)
-                    .map(|at| at.0)
-            };
-            let mut pose = {
-                #[cfg(feature = "multiplayer")]
-                {
-                    prediction.pose2d(entity).unwrap_or_else(|| {
-                        crate::Pose2d::sample(
-                            at.0,
-                            previous,
-                            alpha,
-                            state.cuts.contains(&entity),
-                            false,
-                        )
-                    })
-                }
-                #[cfg(not(feature = "multiplayer"))]
-                {
-                    crate::Pose2d::sample(
-                        at.0,
-                        previous,
-                        alpha,
-                        state.cuts.contains(&entity),
-                        false,
-                    )
-                }
-            };
-            if let Some(dressing) = looks.dressing.get(&entity) {
-                if dressing.hidden {
-                    continue;
-                }
-                if let Some(offset) = dressing.offset {
-                    pose.position[0] += offset[0];
-                    pose.position[1] += offset[1];
-                }
-                if let Some(turn) = dressing.turn {
-                    pose.turn += turn;
-                }
-            }
-            looks.entity_poses.insert(entity, pose);
         }
     }
 }

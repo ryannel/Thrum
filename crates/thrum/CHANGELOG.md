@@ -7,15 +7,20 @@
 
 ## Unreleased
 
-- `thrum new --template 3d` and `--template first-person` start a 3D game with something to do, sounds, a
-  display and tests. See [the chapter](../../docs/sdk/first3d.md).
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of what the level shows, and goes gently back.
 - A saved change to the code that builds a 3D level shows in the running world.
 - `Aim::walk` turns the push of a stick into the way it means to a player who looks along it.
 - A rule and a frame function take up to eight parameters.
-- A 3D entity attached to another is drawn at its place on its parent.
+- An entity attached to another is drawn at its place on its parent, in 2D and 3D. It turns with it between
+  ticks, goes where a frame function shows it and is hidden with it. Its `Pose2d` or `Pose3d` in a frame query,
+  a camera that follows it, its light and a test's readings agree.
+- A 3D model is drawn between the last two ticks, as a sprite is, when a picture covers more than one.
+- Drawn level ground reaches the horizon wherever the camera is, and a camera with no place, or one above the
+  air, no longer ends the game.
+- `scene.each_frame` takes a tuple of functions. `Frame::my_character` is this screen's own character, and
+  `Camera3d` has a `yaw` beside its `pitch`.
 - Rules can use 3D space. `Collider3d`, `Space3d`, `Level3d` and `LevelMut3d` are the 2D calls with a
   `Vec3`: a character walks, jumps, climbs steps and is stopped by walls with one `move_shape`, and
   rules ask what is near, in sight or underfoot. `Ground::on` makes flat ground solid, `Terrain` is

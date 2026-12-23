@@ -1,6 +1,6 @@
 //! A 3D scene's looks, camera and light behave as a 2D scene's do, picture by picture.
 use std::sync::{
-    Arc,
+    Arc, Mutex,
     atomic::{AtomicU32, Ordering},
 };
 
@@ -465,5 +465,110 @@ fn a_part_is_shown_where_its_parent_is_shown() -> Result {
     let screen = game.screen();
     let hat = screen.model_pose(hat).expect("a hat");
     assert!(close(hat.position, [3.0, 2.0, 2.0]), "{hat:?}");
+    Ok(())
+}
+
+/// Between ticks a part goes round with its parent, and a camera that follows it, a frame
+/// function's `Pose3d` and the picture agree on where it is.
+#[test]
+fn a_part_a_camera_and_a_frame_function_agree_between_ticks() -> Result {
+    #[derive(Component)]
+    struct Wheel;
+
+    #[derive(Component)]
+    struct Valve;
+
+    fn turn(mut wheels: Query<'_, &mut Transform3d, With<Wheel>>) {
+        for at in &mut wheels {
+            at.position.x += num(1.0);
+            at.rotation = at.rotation * Rot3::about_y(Angle::degrees(90));
+        }
+    }
+
+    fn follow(valves: Query<'_, Entity, With<Valve>>, mut camera: Screen<'_, Camera3d>) {
+        for valve in &valves {
+            camera.follow(valve);
+        }
+    }
+
+    let seen = Arc::new(Mutex::new([0.0; 3]));
+    let kept = Arc::clone(&seen);
+    let see = move |valves: Query<'_, &Pose3d, With<Valve>>| {
+        for valve in &valves {
+            *kept.lock().expect("a pose") = valve.position;
+        }
+    };
+
+    let mut game = Game::new("Wheel")
+        .component::<Wheel>()
+        .component::<Valve>()
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::following_my_character().offset(0.0, 0.0, 6.0));
+            scene.rules(turn);
+            scene.each_frame((follow, see));
+        })
+        .test()?;
+    let wheel = game.spawn((Transform3d::ORIGIN, Model::sphere(1), Wheel))?;
+    let valve = game.run(move |mut entities: Entities<'_>| {
+        let valve = entities.spawn((Transform3d::ORIGIN, Model::sphere(0.1), Valve));
+        let out = Transform3d::at(2, 0, 0);
+        entities.attach(valve).to(wheel).keep_local(out);
+        valve
+    })?;
+    game.step_ticks(2)?;
+    for _ in 0..4 {
+        game.screen().advance(seconds(0.025))?;
+        let screen = game.screen();
+        let shown = screen.model_pose(valve).expect("a valve").position;
+        let [x, _, z] = screen.model_pose(wheel).expect("a wheel").position;
+        let eye = screen.camera3d().eye();
+        assert!(
+            close(eye, [shown[0], shown[1], shown[2] + 6.0]),
+            "{eye:?} from {shown:?}"
+        );
+        let seen = *seen.lock().expect("a pose");
+        assert!(close(seen, shown), "{seen:?}, not {shown:?}");
+        // It stays two metres from the hub all the way round, wherever the hub is drawn.
+        let out = (shown[0] - x).hypot(shown[2] - z);
+        assert!((out - 2.0).abs() < 1e-3, "{out} m from the hub");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_view_from_the_eyes_hides_the_body_it_belongs_to() -> Result {
+    fn body() -> impl Spawn {
+        (Transform3d::ORIGIN, Model::capsule(0.3, 1.8))
+    }
+
+    fn no_own_body(mut shown: Shown<'_, Model>, frame: Frame) {
+        if let Some(me) = frame.my_character() {
+            shown.of(me).hide();
+        }
+    }
+
+    /// Runs after `no_own_body`, in the written order.
+    fn wave(mut shown: Shown<'_, Model>, frame: Frame) {
+        if let Some(me) = frame.my_character() {
+            shown.of(me).scale(2.0);
+        }
+    }
+
+    let mut game = Game::new("Eyes")
+        .scene(|scene: &mut Scene| {
+            scene.camera(Camera3d::eyes_of_my_character().height(1.7));
+            scene.players().spawn(body);
+            scene.each_frame((no_own_body, (wave, || {})));
+        })
+        .test()?;
+    game.step()?;
+    game.screen().advance(seconds(0.02))?;
+    let me = game.character(Player::FIRST)?;
+    let look = game.screen().model_look(me).expect("a body");
+    assert!(
+        look.hidden && look.scale.map(f32::to_bits) == [2.0_f32.to_bits(); 3],
+        "{look:?}"
+    );
     Ok(())
 }

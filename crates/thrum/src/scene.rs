@@ -327,12 +327,14 @@ impl<S: SceneType> Default for Scene<S> {
 }
 
 impl<S: SceneType> Scene<S> {
-    /// Run a function once for each picture of this scene.
+    /// Run a function, or a tuple of them in the written order, once for each picture of this
+    /// scene.
     ///
     /// ```
     /// use thrum::{Frame, Scene};
     /// fn draw(_: Frame) {}
     /// Scene::<()>::default().each_frame(draw);
+    /// Scene::<()>::default().each_frame((draw, |_: Frame| {}));
     /// ```
     ///
     /// ```compile_fail
@@ -340,8 +342,8 @@ impl<S: SceneType> Scene<S> {
     /// fn change(_: PlayersMut) {}
     /// Scene::<()>::default().each_frame(change);
     /// ```
-    pub fn each_frame<M>(&mut self, function: impl crate::frame::FrameFunction<M>) {
-        self.definition.frames.push(function.compile());
+    pub fn each_frame<M>(&mut self, functions: impl crate::frame::FrameFunctions<M>) {
+        functions.compile_into(&mut self.definition.frames);
     }
 
     /// Allow this scene's local screen to request entry to `T`.

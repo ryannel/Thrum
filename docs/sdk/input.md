@@ -260,7 +260,8 @@ Notice:
   with `advance` to let time pass.
 - The look belongs to the player's hand, so no rule sets it. To face a set way at a start or after a
   teleport, or to add recoil, keep an offset in a component and add it to `look.yaw` or `look.pitch`
-  wherever rules and the camera read the look.
+  wherever rules read the look. A frame function gives a [`Camera3d`](scenes3d.md#cameras) the same
+  offset in its `yaw` and `pitch`, in degrees.
 - A frame function that takes `MyInput<Walk>` reads this screen's look as it is now, ahead of the
   tick. A test reads the same value from `game.screen().look(Walk::LOOK)`.
 - One device turns one look in a map. Two looks bound to the same device are the compile error T0243,

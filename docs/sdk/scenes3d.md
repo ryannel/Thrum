@@ -84,6 +84,25 @@ fn bob(apples: Query<Entity, With<Apple>>, mut shown: Shown<Model>, frame: Frame
 it, flash it or hide it. In a test, `game.screen().model_look(entity)` returns the `ModelLook` the
 last picture used and `model_pose(entity)` where it stood.
 
+A frame function that dresses models or lights takes angles in radians, as it does in 2D. The camera's
+and the sky's own numbers are in degrees.
+
+`frame.my_character()` is the character of this screen's player. A view from its eyes hides its body
+from that one screen:
+
+```rust
+use thrum::prelude::*;
+
+fn no_own_body(mut shown: Shown<Model>, frame: Frame) {
+    if let Some(me) = frame.my_character() {
+        shown.of(me).hide();
+    }
+}
+```
+
+An entity that is [attached](prefabs.md#attach-and-detach-things) to another is drawn at its place on it: it turns, moves and
+hides as its parent does, between ticks and after a frame function has dressed the parent.
+
 ## Cameras
 
 | Camera | What it does |
@@ -131,12 +150,14 @@ is behind it, it stands closer, and it goes gently back once the way is clear. E
 neither does a box from `level.add_box`, which nobody sees.
 
 A frame function changes the camera through `Screen<Camera3d>`: its `fov` in degrees, `roll`,
-`distance` and `near` are fields, and `shake`, `cut`, `ease_to` and `follow` are the calls that
+`distance` and `near` are fields. So are `yaw` and `pitch`, the degrees it turns to the left and up on top
+of the player's look, for a starting direction or a gun's kick. `shake`, `cut`, `ease_to` and `follow` are the calls that
 [effects](effects.md) teach for a `Camera2d`. Teleport a character with `Transform3d::teleport` and
 the camera lands with it.
 
 `camera.ray(point)` gives the `Ray3d` under a point of the screen. `ray.at_height(0)` is where it
-meets the ground:
+meets the ground. A [local action](input.md#keep-menu-keys-on-the-screen) says when to pick, and a
+command carries the choice to the rules:
 
 ```rust
 use thrum::prelude::*;
@@ -144,9 +165,18 @@ use thrum::prelude::*;
 #[derive(Command)]
 struct GoTo(Vec3);
 
-fn click(camera: Screen<Camera3d>, pointer: Pointer, mut outbox: Outbox) {
-    if let Some(place) = camera.ray(pointer.position()).at_height(0) {
-        outbox.send(GoTo(place));
+#[derive(LocalActions)]
+struct Pick {
+    #[bind(Mouse::LEFT, Touch::tap())]
+    pick: Button,
+}
+
+fn click(camera: Screen<Camera3d>, pick: MyInput<Pick>, pointer: Pointer, mut outbox: Outbox) {
+    if pick.pick.pressed
+        && let Some(place) = camera.ray(pointer.position()).at_height(0)
+    {
+        // A match that is over takes no more commands.
+        let _ = outbox.send(GoTo(place));
     }
 }
 ```
@@ -167,6 +197,7 @@ fn daylight(mut sky: Screen<Sky>, light: Res<Light>) {
 }
 ```
 
-A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk.
+A picture is exposed for its light, as an eye adapts. Dusk still reads as dusk. There is no Moon or
+starlight yet: with the Sun far below the horizon, only a glowing model shows.
 
 `Draw2d`, sprites, tile levels and 2D lights do not show in a 3D scene.

@@ -1199,7 +1199,7 @@ impl ReadProjection for () {
 }
 
 macro_rules! screen_pose {
-    ($pose:ident, $transform:ident, $prediction:ident) => {
+    ($pose:ident, $transform:ident, $undressed:ident) => {
         impl QueryData for &$pose {
             type RowData = $pose;
             type Read<'a> = &'a $pose;
@@ -1242,28 +1242,20 @@ macro_rules! screen_pose {
             fn bind_frame(_: &PublicationPage) {}
 
             fn sample(context: &FrameContext<'_>, handle: Handle, entity: Entity) -> Option<$pose> {
-                #[cfg(feature = "multiplayer")]
-                if let Some(pose) = context.prediction.$prediction(entity) {
-                    return Some(pose);
-                }
-                let at = context.page.component::<Stored<$transform>>(handle)?.0;
-                let before = context
-                    .page
-                    .previous_component::<Stored<$transform>>(handle);
-                Some($pose::sample(
-                    at,
-                    before.map(|previous| previous.0),
-                    context.alpha,
-                    context.world.cuts.contains(&entity),
-                    context.pose_cuts.contains(&entity),
-                ))
+                context.page.component::<Stored<$transform>>(handle)?;
+                let stage = context.stage();
+                let mut pose = stage.$undressed(entity, None).0;
+                pose.cut |= stage
+                    .family(entity)
+                    .any(|entity| context.pose_cuts.contains(&entity));
+                Some(pose)
             }
         }
     };
 }
 
-screen_pose!(Pose2d, Transform2d, pose2d);
-screen_pose!(Pose3d, Transform3d, pose3d);
+screen_pose!(Pose2d, Transform2d, undressed2d);
+screen_pose!(Pose3d, Transform3d, undressed3d);
 
 fn frame_columns<D: ReadProjection, F: Filter>(columns: &mut Vec<Column>) {
     let mut projection = Projection::default();

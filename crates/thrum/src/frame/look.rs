@@ -620,11 +620,6 @@ impl Dressings {
         (!dressing.is_plain()).then_some(dressing)
     }
 
-    #[cfg(feature = "multiplayer")]
-    pub(crate) fn contains_key(&self, entity: &Entity) -> bool {
-        self.get(entity).is_some()
-    }
-
     /// The dressed entities, in the order they were first dressed.
     pub(crate) fn keys(&self) -> impl Iterator<Item = &Entity> + '_ {
         self.slots

@@ -28,6 +28,10 @@ mod rules;
 mod proof;
 
 #[cfg(target_os = "macos")]
+mod moving;
+#[cfg(target_os = "macos")]
+mod outdoors;
+#[cfg(target_os = "macos")]
 mod scene3d;
 
 #[cfg(target_os = "macos")]
@@ -779,12 +783,11 @@ fn check_live_reload(device: &OpenedDevice, output: &std::path::Path, log: &mut 
     Ok(())
 }
 
+/// The folder a proof leaves its pictures in, a Metal device and the proof's log.
 #[cfg(target_os = "macos")]
-#[test]
-#[ignore = "device: cooks a sheet and reads submitted Metal pixels for drawn shapes"]
-fn draw_shapes_on_metal() -> Outcome {
+fn opened(folder: &str) -> Outcome<(PathBuf, OpenedDevice, String)> {
     let output = std::env::var_os("THRUM_DRAW_SHAPES_OUTPUT").map_or_else(
-        || std::env::temp_dir().join(format!("thrum-draw-shapes-{}", std::process::id())),
+        || std::env::temp_dir().join(format!("{folder}-{}", std::process::id())),
         PathBuf::from,
     );
     std::fs::create_dir_all(&output)?;
@@ -792,7 +795,15 @@ fn draw_shapes_on_metal() -> Outcome {
     descriptor.backends = wgpu::Backends::METAL;
     let instance = wgpu::Instance::new(descriptor);
     let device = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
-    let mut log = format!("device={}\n", device.capabilities.adapter().name);
+    let log = format!("device={}\n", device.capabilities.adapter().name);
+    Ok((output, device, log))
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "device: cooks a sheet and reads submitted Metal pixels for drawn shapes"]
+fn draw_shapes_on_metal() -> Outcome {
+    let (output, device, mut log) = opened("thrum-draw-shapes")?;
     check_rects(&device, &output, &mut log)?;
     check_hairlines(&device, &output, &mut log)?;
     check_geometry(&device, &output, &mut log)?;
@@ -802,8 +813,19 @@ fn draw_shapes_on_metal() -> Outcome {
     check_distance_zoom_out(&device, &output, &mut log)?;
     #[cfg(feature = "dev")]
     check_live_reload(&device, &output, &mut log)?;
-    scene3d::check(&device, &output, &mut log)?;
     print!("{log}");
     std::fs::write(output.join("readings.txt"), &log)?;
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+#[ignore = "device: reads submitted Metal pixels of 3D scenes and of attached things"]
+fn draw_scenes_3d_on_metal() -> Outcome {
+    let (output, device, mut log) = opened("thrum-draw-scenes-3d")?;
+    scene3d::check(&device, &output, &mut log)?;
+    moving::check(&device, &output, &mut log)?;
+    outdoors::check(&device, &output, &mut log)?;
+    print!("{log}");
     Ok(())
 }

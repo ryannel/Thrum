@@ -326,7 +326,8 @@ impl super::TestGame {
             })
     }
 
-    /// Return the local player's current character.
+    /// Return the local player's current character. This needs the `multiplayer` feature; a game
+    /// for one player asks for `character(Player::FIRST)`.
     ///
     /// # Errors
     /// The local player has not entered or has no character.
