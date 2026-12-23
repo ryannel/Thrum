@@ -8,9 +8,9 @@
 //! `far` frame as an overlap of cutout and impostor, then as impostors alone. The arms:
 //! - `assigned`: the left neighbour wears [`RUST`], the middle one [`MOSS`], the right one none
 //! - `swapped`: the left and middle colours change places
-//! - `white`, `rust`, `moss`, `black`: every plant takes one colour from its material's factor
-//! - `hook-assigned`, `hook-white`, `hook-rust`, `hook-moss`: the same under a hook that replaces
-//!   the base colour; the uniform arms put the colour in the hook
+//! - `white`, `rust`, `moss`: every plant takes one colour from its material's factor
+//! - `hook-` before any of them: the same under a hook that replaces the plants' base colour; the
+//!   uniform arms put the colour in the hook
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -52,12 +52,12 @@ fn mix(a: Colour, b: Colour, t: f32) -> Colour {
     std::array::from_fn(|c| (b[c] - a[c]).mul_add(t, a[c]).clamp(0.0, 1.0))
 }
 
-/// A mixed-age stand: young trees fresh and yellow-green, old ones deep and blue-green, and a few
-/// drying out.
+/// A mixed-age stand: young trees bright and yellow-green, old ones dark and blue-green, and a few
+/// drying to straw.
 fn mixed_age_stand(trees: &BTreeMap<u64, FoliageInstance>) -> Vec<(u64, Colour)> {
-    const YOUNG: Colour = [1.0, 0.98, 0.58];
-    const OLD: Colour = [0.50, 0.68, 0.66];
-    const DRY: Colour = [1.0, 0.70, 0.42];
+    const YOUNG: Colour = [1.0, 0.96, 0.50];
+    const OLD: Colour = [0.36, 0.50, 0.50];
+    const DRY: Colour = [1.0, 0.78, 0.46];
     trees
         .values()
         .map(|tree| {
@@ -65,7 +65,7 @@ fn mixed_age_stand(trees: &BTreeMap<u64, FoliageInstance>) -> Vec<(u64, Colour)>
                 fraction(tree.id, 1),
                 0.4 * ((tree.scale - 0.8) / 0.5).clamp(0.0, 1.0),
             );
-            let colour = if fraction(tree.id, 2) < 0.06 {
+            let colour = if fraction(tree.id, 2) < 0.08 {
                 DRY
             } else {
                 mix(YOUNG, OLD, age)
@@ -123,7 +123,6 @@ fn uniform(arm: &str) -> Option<Colour> {
         "white" => Some(WHITE),
         "rust" => Some(RUST),
         "moss" => Some(MOSS),
-        "black" => Some([0.0; 3]),
         _ => None,
     }
 }
@@ -183,6 +182,8 @@ fn hook(arm: &str) -> MaterialHook {
         name: "wp13/replace-base.wgsl".into(),
         source: format!(
             "fn cooked_surface(surface: CookedSurface, at: CookedSurfacePoint) -> CookedSurface {{
+    // The earth is rougher than any plant and keeps its own colour.
+    if surface.roughness > 0.9 {{ return surface; }}
     var out = surface;
     out.base_colour = vec4({r:?}, {g:?}, {b:?}, surface.base_colour.a);
     return out;
