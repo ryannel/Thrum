@@ -1208,10 +1208,10 @@ impl Batch {
                 stats,
             );
             if out.write_buffer {
-                let bytes = bytemuck::cast_slice(stage.main_uploaded_slice());
+                let bytes: &[u8] = bytemuck::cast_slice(stage.main_uploaded_slice());
                 queue.write_buffer(&self.instances, 0, bytes);
-                stats.instance_buffer_writes += 1;
-                stats.instance_bytes_written += bytes.len() as u64;
+                let visible = out.visible_count as usize * size_of::<Instance>();
+                stats.wrote_main(visible, bytes.len() - visible);
             }
             self.fading.set(out.fading);
             self.whole_drops.set(out.whole_drops);
@@ -1274,10 +1274,9 @@ impl Batch {
                 let (write, active_count) =
                     stage.stage_secondary_slot(slot, selection_view, cell_visible, stats);
                 if write {
-                    let bytes = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
+                    let bytes: &[u8] = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
                     queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
-                    stats.instance_buffer_writes += 1;
-                    stats.instance_bytes_written += bytes.len() as u64;
+                    stats.wrote_secondary(bytes.len());
                 }
                 self.secondary_active_counts[slot].set(active_count);
             } else if cell_visible {

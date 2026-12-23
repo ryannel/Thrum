@@ -801,16 +801,14 @@ impl BoundImpostorBatch {
             stats,
         );
         if out.write_main {
-            let bytes = bytemuck::cast_slice(stage.main_uploaded_slice());
+            let bytes: &[u8] = bytemuck::cast_slice(stage.main_uploaded_slice());
             queue.write_buffer(&self.main_instances, 0, bytes);
-            stats.instance_buffer_writes += 1;
-            stats.instance_bytes_written += bytes.len() as u64;
+            stats.wrote_main(bytes.len(), 0);
         }
         if out.write_shadow {
-            let bytes = bytemuck::cast_slice(stage.shadow_uploaded_slice());
+            let bytes: &[u8] = bytemuck::cast_slice(stage.shadow_uploaded_slice());
             queue.write_buffer(&self.shadow_instances, 0, bytes);
-            stats.instance_buffer_writes += 1;
-            stats.instance_bytes_written += bytes.len() as u64;
+            stats.wrote_main(0, bytes.len());
         }
 
         self.main_count.set(out.main_count);
@@ -875,10 +873,9 @@ impl BoundImpostorBatch {
                 stats,
             );
             if write {
-                let bytes = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
+                let bytes: &[u8] = bytemuck::cast_slice(stage.secondary_uploaded_slice(slot));
                 queue.write_buffer(&self.secondary_instances[slot], 0, bytes);
-                stats.instance_buffer_writes += 1;
-                stats.instance_bytes_written += bytes.len() as u64;
+                stats.wrote_secondary(bytes.len());
             }
             self.secondary_counts[slot].set(active_count);
             self.secondary_transitions[slot].set(transition_count);
