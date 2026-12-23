@@ -65,8 +65,8 @@
           "statement": "The arithmetic is right on known frame times. (1) Two series that take turns give the median of their paired differences, the 95% confidence interval of that median, and each version's own median GPU and processor time. (2) What the run can resolve is the end of the self-comparison's interval that lies further from zero. (3) The answer is faster or slower only when the whole interval lies beyond that. Otherwise it is cannot tell, with what the run could resolve, and never zero or a win. (4) Swapping the two versions swaps the answer. (5) On the lab's retained tables the disk bound at dawn is faster in both orders, the shadow bypass is faster, and the disk bound at the crossing is cannot tell in both orders. (6) Versions that drew a different number of frames, or a frame at a different pose or size, are refused by name. Different draw calls are reported and not refused. Guard: CPU tests of `thrum-bench` in `./dev check`.",
           "check": "cargo nextest run --locked --offline -p thrum-bench --test it -E 'test(/^paired::/)' --no-tests=fail",
           "target": "mac-metal",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BENCHMARKS/WP9/tests.log",
           "verdict": "",
           "review": ""
         },
@@ -77,8 +77,8 @@
           "ask": "1. Are the two versions separate processes from separate builds, each reading its frame times from the GPU? 2. Do they take turns frame by frame, with the GPU finished with one before the other starts? 3. Is every frame counted, with none dropped for being slow? 4. Does the run decide when to stop from the self-comparison alone?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BENCHMARKS/WP9/prove.json",
           "verdict": "",
           "review": ""
         },
@@ -89,8 +89,8 @@
           "ask": "Take the part of `CULLING` WP6's builder. 1. From the help and the page alone, could you time the forest walk and the river walk against `main` on both recipes? 2. Could you add the exchange to a program that has none? 3. Does the report say that it times drawing and not how steadily frames reach a display?",
           "target": "mac-metal",
           "lock": "gpu",
-          "builder_result": "open",
-          "evidence": "",
+          "builder_result": "pass",
+          "evidence": ".orchestrate/evidence/BENCHMARKS/WP9/walks.json",
           "verdict": "",
           "review": ""
         }
