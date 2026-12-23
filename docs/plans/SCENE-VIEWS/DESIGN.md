@@ -1,6 +1,6 @@
 # Scene views: the scene drawn again from another camera
 
-14 November 2026. [done-when file](DONE.json) ·
+14 November 2026.
 [module list](../ARCHITECTURE.md) · [the first consumer, `WATERS`](../WATERS/DESIGN.md#mirror-views-scenery-the-camera-cannot-see).
 C04, C06, C07, C08 and C12 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.

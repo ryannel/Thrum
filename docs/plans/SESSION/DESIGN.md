@@ -1,6 +1,6 @@
 # SESSION: two to four players share one run and keep seeing the same crowd
 
-13 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C02, C03 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
 the networking design, [the A0 decision](../../design/decisions/A0-N1-TRANSPORT-CODEC.md),
 [the input wire](../../design/decisions/A5-INPUT-WIRE.md) and
@@ -825,9 +825,9 @@ For Cooked Draw and T2 capture, the waiting supervisor owns admission and cleanu
 handoff and passes its selected UDID to the attributed launcher and driver. Keep the existing permission
 preflights and their launcher-to-driver attribution.
 
-The outer check declarations for [HOST WP4.5](../HOST/DONE.json),
-[APPLE-PRESENTATION D6.7](../APPLE-PRESENTATION/DONE.json), [CULLING WP2.2](../CULLING/DONE.json),
-[COOKED-DRAW WP1.7–WP1.9](../COOKED-DRAW/DONE.json), [PLATFORM-RUNTIME-IOS WP7.2](../PLATFORM-RUNTIME-IOS/DONE.json)
+The outer check declarations for HOST WP4.5,
+APPLE-PRESENTATION D6.7, CULLING WP2.2,
+COOKED-DRAW WP1.7–WP1.9, PLATFORM-RUNTIME-IOS WP7.2
 and [the T2 capture guide's command](../../CAPTURE.md#ios-simulator-submitted-output-workflow) already take
 `simulator`. WP5 adapts those entry points to reuse that admission through verified shutdown. Update the Culling,
 Cooked Draw, V1 route and T2 script usage text to match, and update the capture guide when reuse lands.

@@ -1,6 +1,6 @@
 # Post-process: what the camera does to the picture
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-14-lighting-and-the-camera-as-one-design) ·
 [the decision](../../design/decisions/LIGHTING-AND-CAMERA.md), which holds the comparison with Unreal, Unity,
 Godot and Bevy for every request and what a game builds itself.

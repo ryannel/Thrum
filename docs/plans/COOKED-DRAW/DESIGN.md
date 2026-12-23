@@ -10,7 +10,6 @@ This is a child design of
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4),
 [C12](../../design/CONTRACTS.md#c12-budgets-evidence-and-acceptance--t2-with-all-owners) and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md). Brief: brief.
-Plan: plan. Done when: [done-when file](DONE.json).
 
 ## WP1 purpose and scope
 

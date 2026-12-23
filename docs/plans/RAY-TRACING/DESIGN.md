@@ -3,7 +3,7 @@
 19 November 2026. Revised 12 December 2026 for the owner's decision of that day: reflections by ray are
 wanted, so this module [shades what a ray hits](#radiance-at-a-hit-wp8). Revised the same day after that
 revision's review: [a scene with water in it admits ray demand](#water-scenes-admit-ray-demand-wp9), from WP9.
-Revised 13 December 2026 for the code review of 12 December: [the governor steps the ray effects](#the-ray-effects-under-the-governor-wp10), from WP10. [done-when file](DONE.json) ·
+Revised 13 December 2026 for the code review of 12 December: [the governor steps the ray effects](#the-ray-effects-under-the-governor-wp10), from WP10.
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 planning probes: [the API](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md),
 [the ray's origin](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/OFFSET.md) and

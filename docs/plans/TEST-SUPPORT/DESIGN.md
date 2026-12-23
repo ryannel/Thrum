@@ -8,7 +8,7 @@ WP1 is held to changed. Revised 21 November, when [writing a test](#writing-a-te
 that day after WP3's first review: [Proof](#proof) says how a test another module removed counts. Revised 22
 December, when [fast shader record reflection](#fast-shader-record-reflection-wp10) and WP10 were added, and again
 that day after its design review.
-[done-when file](DONE.json) ·
+
 [module list](../ARCHITECTURE.md#track-4-the-code-review-and-the-games-separation) ·
 [the code review](../../../.orchestrate/evidence/code-review-2026-11-14/CODE-REVIEW.md), theme T6 ·
 [patterns: tests](../../../.agents/skills/thrum-engineering/references/patterns.md#tests)

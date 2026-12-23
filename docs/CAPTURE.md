@@ -72,8 +72,6 @@ be registered in `tests/fixtures/platform-runtime-mac/lease-sites.json`.
   slept, and only for that run. The Mac never locks: `CGSSessionScreenIsLocked` reads true while the display sleeps or
   idles. Wake it with `caffeinate -u -t 3`. If the flag is still true, run `pmset displaysleepnow`, wait three seconds and
   run `caffeinate -u -t 3` again. Never ask the owner to unlock it, and let it sleep afterwards.
-- **Night report (`scripts/night_report.py`):** reads `pmset -g log` (or `--log FILE`) to audit what lit the display
-  overnight and verify unattributed lit stretches stay within `margin_s + 30 s`.
 
 **Display host commands:**
 - `python3 scripts/display_host.py status` — shows creation count, budget/threshold, host/areas, `pointer_guard`, and

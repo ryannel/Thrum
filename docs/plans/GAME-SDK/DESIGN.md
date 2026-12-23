@@ -9,7 +9,7 @@ design of 26 November, and was revised again that day from [a third round of gam
 added to the core without reshaping it. On 28 November, after three failed reviews of WP1,
 [a rule's identity](#3-rules-and-the-tick) and [what a resumed phase restores](#4-scenes-phases-time-and-pause)
 were settled, as the log records, and a design review that day closed seven places
-in the two, which the log lists. [done-when file](DONE.json) ·
+in the two, which the log lists.
 log · [module list](../ARCHITECTURE.md#track-7-the-game-sdk) · [glossary](../GLOSSARY.md) ·
 the creator guide, whose ambition this module builds ·
 [the performance policy](../../design/AI-PERFORMANCE.md#performance-investment-from-the-first-design) ·
@@ -7031,7 +7031,7 @@ measurement or a collapse:
 
 ## The work packages
 
-The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. The plan names each in build order, last changed on 20 December 2026 as set out below, and [the done-when file](DONE.json) holds
+The original release outline follows. WP46–WP56 cover the review fixes. WP86 tries the material interface once round one is Done. WP87 follows WP65 and `TERRAIN:WP4`, and WP88 follows WP84. The plan names each in build order, last changed on 20 December 2026 as set out below, and the done-when file holds
 the items of each package as it is planned. Package numbers are stable across replans. The owner's yeses (O8) added WP15 to WP19, widened WP13 and WP5, and ask for two
 engine modules, `SIM-3D` and `AUDIO`, which [the module list](../ARCHITECTURE.md#track-7-the-game-sdk) names
 and whose own planners plan them. A work package builds an entry of
@@ -7165,7 +7165,7 @@ each capture by its own two ticks and fraction.
 | WP15 | [Gamepads](#gamepads): a pad as a binding for every action kind, a trigger, a modal worked by pad, the prompt's glyph for the device last used, remapping, a `Heading`'s sensitivity and inversion, and rumble, on the Mac and in Chrome | Its own WP6. Pad input in the shells is its own to build, under ruling 3 |
 | WP18 | [Audio](#audio): sounds and music cooked into the catalog, `Audio`, the `Sound` look with `Shown<Sound>`, `Screen<Music>` and `Mix`, on the Mac and in Chrome, with function on the simulator, with [layers and saved sounds](#layers-and-saved-sounds), the `sound` feature and the book's chapter; `Mix`, the first local setting the SDK registers itself, over the local settings WP28 built | `AUDIO:WP4`, Done, for the mix on the three targets, and `AUDIO:WP5` for music in layers. Its own WP7, for the simulator output |
 | WP86, WP87, WP88 | [Surface layers](#authoring-surface-layers) | After round one, after WP65 and TERRAIN WP4, then after WP84 respectively |
-| WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. Provider prerequisites are listed per package in DONE.json |
+| WP57–WP84 | [External terrain and capture](#external-terrain-and-capture), followed by the reach, weather, planted families and route costs | After the review fixes. |
 | WP4 | 3D on screen: section 9 in 3D, with entities' models drawn as entity rows that turn, scale and take a texture, placements, and the settings' panel for a 3D scene, over the settings WP28 built, plus 3D `Scene::shader` live reload (`cooked_surface` over `COOKED-DRAW`'s `MaterialReload`) and 3D `Camera3d`/`Model` Stage 3 input-trace presentation diffs. The starter, stones and the lighthouse are written on the SDK as new kit games, alongside the `3d` template and chapter | For its change to the instance passes, the V1 work packages that hold them (`RAY-TRACING:WP6` and `MESH-SHADING:WP3` among its `depends_on`; reopened in its slot after WP18 on 8 December 2026) |
 | WP14 | A 3D match on screen (O6): the 3D starter hosted on the Mac and joined from Chrome and a second Mac process through the standard lobby, each player's ball answering at once on their own screen | Its own WP4 and WP5 |
 | WP16 | [3D space](#3d-space-and-a-kinematic-character) with no window: reusing `DYNAMICS-3D` WP6's `Collider3d` in `Space3d`, `Level3d` and `LevelMut3d` over `SIM-3D`, wiring `Level3d`'s `FixedLevel` and stable `LevelPiece` IDs (and `LevelMut3d::remove` island wake) into `physics3d::step`, a terrain as content, the character move, a 3D character run ahead against the level in a rehearsed match, and `LevelMut3d` piece edits in Stage 2/3 input-trace diffs | `SIM-3D` (Done) and `DYNAMICS-3D:WP6` for `Collider3d` and `physics3d::step`. Its own WP60 for the ground queries it extends, and WP4 for the 3D screen diff WP16.5 extends |

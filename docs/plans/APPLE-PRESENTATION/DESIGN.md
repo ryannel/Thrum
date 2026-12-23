@@ -42,7 +42,7 @@ entries, so no builder can be given them, and SHOWCASE WP7-WP8 (the V1 exit) sit
 done-when items and plans so they can be built, with honest dependencies. Do not change APPLE-PRESENTATION WP3,
 which a builder holds."
 [The module list](../ARCHITECTURE.md) places this module and settles seams 1–9 below; every work package is in
-[the done-when file](DONE.json).
+the done-when file.
 
 **The owner's answer on full screen, 27 November 2026.** Asked how V1 should run at full screen on the built-in
 display, where the route cannot hold 120 Hz at the panel's pixel size, the owner said, word for word: "So the

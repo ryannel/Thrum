@@ -1,6 +1,6 @@
 # BENCHMARKS: how long a change takes to become playable, and what a scene costs, measured the same way twice
 
-20 December 2026. [done-when file](DONE.json) ·
+20 December 2026.
 [module list](../ARCHITECTURE.md#track-15-creative-development-and-first-class-3d-physics) ·
 the brief, whose labels
 B1 to B4, U6, I9, I13 and H30 the work packages carry. C12 in [CONTRACTS](../../design/CONTRACTS.md),

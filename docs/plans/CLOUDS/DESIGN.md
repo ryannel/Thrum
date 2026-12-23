@@ -3,7 +3,7 @@
 The [5 December running-scene diagnosis and forest valley design](#the-forest-valley-cloudscape) governs the next CLOUDS milestones.
 
 13 November 2026, revised 14 November, judged again from first principles the same day, and revised after
-[its second review](../../../.orchestrate/evidence/CLOUDS/design-review.md). [done-when file](DONE.json) · brief ·
+[its second review](../../../.orchestrate/evidence/CLOUDS/design-review.md).
 [module list](../ARCHITECTURE.md). C02, C04, C06, C07, C08, C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md),
 ENVIRONMENT and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.
@@ -3093,7 +3093,7 @@ WebGPU at `trial/clouds-wp26-replacement@628b0d2d3`, form digest
 `a0ba7187aa541a143e6a230d30773dba869b2bb30649efa7cdf5affa488dc448`. The 21:41 UTC reply
 on 30 November in WP26.2 is the decision the builder uses to close that item and merge the verified
 checkpoint. The held sunsets at that same digest supply the starting comparison for WP27.
-[Replacement clips and replay](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md) · [Owner feedback](RECORD.json).
+[Replacement clips and replay](../../../.orchestrate/evidence/CLOUDS/WP26/replacement/README.md) · Owner feedback.
 
 #### The forest valley cloudscape
 
@@ -3163,7 +3163,7 @@ trials](../../../.orchestrate/evidence/CLOUDS/WP29-handoff.md)
 
 **Visual delivery.** Each of WP37–39 ends with a playable launch and an unmarked T2 realtime take on both
 targets. The builder and independent reviewer each give the whole-view verdict first at normal player size,
-then use the specific yes/no list in DONE.json and original-pixel crops to name failures. The lead can run the
+then use a specific yes/no list and original-pixel crops to name failures. The lead can run the
 same checkpoint and send the owner the clips asynchronously. The current cooked valley supplies the ridge, Sun
 and weather from the first package. SHOWCASE uses the qualified sky in the forest sightline through the
 existing WP27 dependency. Judge against shipped-game quality in words. The owner’s crop and recorded controls

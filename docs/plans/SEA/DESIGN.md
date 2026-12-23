@@ -1,7 +1,7 @@
 # Sea: the wind's waves, one field for every body of water
 
 13 November 2026, judged again from first principles on 14 November, and narrowed the same day to the wave field
-when water was designed as one system. [done-when file](DONE.json) ·
+when water was designed as one system.
 brief · [module list](../ARCHITECTURE.md) · [the water system, `WATERS`](../WATERS/DESIGN.md). C02, C04
 and C06 in [CONTRACTS](../../design/CONTRACTS.md) and
 [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md) govern.

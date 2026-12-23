@@ -1,6 +1,5 @@
 # Unattended frame evidence — T2 capture
 
-Brief · [criteria](DONE.json) · log.
 This is a child of Diagnostics and delivery, not a new engine subsystem or package.
 The author inspected current capture code before completing this design; this is not a blind study.
 

@@ -1,6 +1,6 @@
 # Effect graph: engine modules run their own passes inside the one frame
 
-11 November 2026. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+11 November 2026. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C02, C04, C06, C07 and C12 in [CONTRACTS](../../design/CONTRACTS.md), the
 [graph decision](../../design/decisions/G3-EXECUTING-RENDER-GRAPH.md) and
 [the port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md) govern. Revised 16 November 2026: a fourth

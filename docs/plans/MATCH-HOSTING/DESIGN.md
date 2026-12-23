@@ -1,6 +1,6 @@
 # MATCH-HOSTING: friends play one match over the internet from an invite code
 
-2 December 2026. [done-when file](DONE.json) ·
+2 December 2026.
 [module list](../ARCHITECTURE.md#track-8-what-the-first-outside-game-asked-for) · [glossary](../GLOSSARY.md) ·
 [the vision and scope document](../VISION.md). C11, C12 and C13 in [CONTRACTS](../../design/CONTRACTS.md) govern
 what a host admits, and [TRANSPORT](../TRANSPORT/DESIGN.md#3-the-hosts-identity-and-the-join-ticket) owns the
@@ -512,7 +512,7 @@ an operator can size a machine from. Nothing here is a budget.
 
 ## The work packages
 
-The plan gives the build order. [The done-when file](DONE.json) holds the local checks and the
+The plan gives the build order. The done-when file holds the local checks and the
 owner’s parking decision for both hosted work packages.
 
 | Work package | Builds | Waits for |

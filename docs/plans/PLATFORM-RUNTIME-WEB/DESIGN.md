@@ -1,6 +1,6 @@
 # Web shell: the engine carries the browser platform runtime (G3b)
 
-8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so [the done-when file](DONE.json) has no entry for it and starts at WP2; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and the log the reviews. The sections below are unchanged.
+8 November 2026. Moved from the web shell plan on 11 November 2026, when the plans took the orchestrate 1.7.0 shape. The web shell was designed, built and reviewed before the loop, so the done-when file has no entry for it and starts at WP2; [the record](../../../.orchestrate/evidence/PLATFORM-RUNTIME-WEB/WP1-record.md) holds what was accepted and the log the reviews. The sections below are unchanged.
 
 Family design: PLATFORM-RUNTIME.md,
 contracts [C02](../../design/CONTRACTS.md#c02-time-and-committed-state--f1-coordinator-w1-world),

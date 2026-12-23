@@ -3,7 +3,7 @@
 9 November 2026. **Selected design; WP7 implementation and independent design review owed.**
 Child of PLATFORM-RUNTIME.
 The existing [shell design and M1–M6 history](DESIGN.md#shell-design) retain lifecycle ownership.
-[done when](DONE.json).
+
 Contracts: [C06](../../design/CONTRACTS.md#c06-gpu-execution-and-lifetime--v1) and
 [C07](../../design/CONTRACTS.md#c07-render-scene-views-and-temporal-data--v2-with-p4v3v4).
 

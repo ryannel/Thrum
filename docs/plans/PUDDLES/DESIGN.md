@@ -3,7 +3,7 @@
 14 November 2026; the rule for ground a puddle rises over and leaves, 16 November 2026; rain on held ground,
 17 November 2026; the rain's share of a query, 26 November 2026; connected wind-driven weather, impacts,
 runoff, canopy drips, moving decks and wet footfalls, 22 December 2026.
-[done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+[module list](../ARCHITECTURE.md) ·
 [the water system, `WATERS`](../WATERS/DESIGN.md) · [rivers, `RIVERS`](../RIVERS/DESIGN.md) ·
 [clouds, `CLOUDS`](../CLOUDS/DESIGN.md). C02, C04, C05, C07, C08,
 C09, C10 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water; C09 gives rain its units
@@ -1277,7 +1277,7 @@ dependencies. In addition:
   up so the change fits the sequence; it says the rates it used.
 - **Maturity.** Capability row `rain_and_puddles` (`responsibility: "E1.rain"` in `docs/design/maturity.json`)
   was added in WP3 and is updated in place by the five rules (`WP14` records `rests_on` for `WP14` and any
-  already-Done siblings among `WP10`–`WP13`, and `waits_on` only for siblings in `DONE.json` still open at
+  already-Done siblings among `WP10`–`WP13`, and `waits_on` only for siblings still open at
   that landing).
 
 ## Open questions

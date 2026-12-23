@@ -1,6 +1,6 @@
 # TRANSPORT: two processes exchange messages over real internet protocols, one of them a browser
 
-13 November 2026, revised the same day and on 15 November after its design reviews, which the log lists. [done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+13 November 2026, revised the same day and on 15 November after its design reviews, which the log lists. [module list](../ARCHITECTURE.md) ·
 [the brief](../VISION.md). C11, C12 and C13 in [CONTRACTS](../../design/CONTRACTS.md),
 the networking design,
 [the A0 decision](../../design/decisions/A0-N1-TRANSPORT-CODEC.md) and

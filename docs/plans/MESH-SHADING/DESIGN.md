@@ -1,6 +1,6 @@
 # Mesh shading: meshlets culled and drawn by the object and mesh stages on the Mac
 
-17 November 2026, revised 18 November 2026. [done-when file](DONE.json) ·
+17 November 2026, revised 18 November 2026.
 [module list](../ARCHITECTURE.md#track-5-ray-tracing-and-mesh-shaders-on-the-mac) · [the brief](../VISION.md) ·
 [planning probe](../../../.orchestrate/evidence/RAY-TRACING/planning-probe/README.md). C04, C05, C06, C07 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md), [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md),
@@ -112,7 +112,7 @@ This module has four proofs.
   shows where the pixels it does not judge lie (a triangle's edge, a depth tie) and counts them. No bound is
   measured first and asserted later, and the difference images are kept as the diagnostic.
 - **The look.** One inspection in the valley on the mesh-stage path, against the list in
-  [WP2's done-when item](DONE.json), with the existing path's stops beside it.
+  WP2's done-when item, with the existing path's stops beside it.
 - **The speed.** Tripwire records under load, in WP2 and in WP3's pair, which pass on their check. Nothing is
   performance-qualified here, so no sitting with other builders paused is asked for.
 
@@ -340,7 +340,7 @@ So a pass rasterises only the meshlets that reach it, and what it stores is what
 - **This Mac's record (WP3).** It is written for a person deciding whether to opt a machine in, and nothing in
   the engine reads it. It holds the machine as the OS reports it (chip, GPU core count, memory, OS version)
   with the registry's digest, the commit, the launch line, the look, and the paired timing. The look is WP3's
-  inspection of the final build against [WP2's list](DONE.json).
+  inspection of the final build against WP2's list.
 - **The paired timing is a tripwire.** On the final build with capture off, with the Sun's shadows as maps,
   at 1280×720 and at 1920×1080, the valley's route runs from two launches. One is the opt-in launch as the
   record's launch line gives it, with no recipe named. The other is the same launch without the selection

@@ -25,7 +25,7 @@ by a planner of the whole project: particles belong to [`PARTICLES`](../PARTICLE
 [the radiance at a hit](../RAY-TRACING/DESIGN.md#radiance-at-a-hit-wp8), and WP38, WP40 and WP39 have their
 items. Revised the same day after `RAY-TRACING`'s review: [where reflection by ray runs](#reflection-by-ray-wp39)
 names candidate preparation and who gives it.
-Plan · [done-when file](DONE.json) · log · [module list](../ARCHITECTURE.md) ·
+Plan · log · [module list](../ARCHITECTURE.md) ·
 [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C06, C07, C08, C09 and C12 in
 [CONTRACTS](../../design/CONTRACTS.md) and [the hardware-native decision](../../design/decisions/HARDWARE-NATIVE-ENGINE.md)
 govern. [The water decision](../../design/decisions/E1-GPU-WATER.md), [the port decision](../../design/decisions/SEA-AND-CLOUD-PORT.md)
@@ -2839,7 +2839,6 @@ is in view and has no mirror view, for the scene's reflection, and while the len
 design's economy on a tile GPU. Where shallow or mirror-still water fills the view it is the screen, and the copy
 is then `EFFECT-GRAPH`'s refraction copy in all but name. Opaque geometry outside every rectangle is neither
 reflected nor seen through the water, and takes the environment.
-
 
 *The source.* Before the surface pass, a gather pass copies opaque colour and linear depth inside the union of
 those rectangles. A registered body's **source rectangle** is the screen bounds of its box, padded by the
@@ -5793,7 +5792,7 @@ hourly `gpu-tests` check is where the fix is confirmed, and no item waits on it.
 
 Moved here from the plan on 22 December 2026. Use [Water in play](#water-in-play-16-december-2026).
 
-1. Preserve [WP41's reviewed cost check](RECORD.json) and its consumers.
+1. Preserve WP41's reviewed cost check and its consumers.
    Trim follows dynamic pressure.
    The immersed triangles set the displacement and the [turning contact](../../../.orchestrate/evidence/CLOUDS/crossing-light/turn/README.md).
    Keep the [three-speed Metal check](../../../.orchestrate/evidence/CLOUDS/crossing-light/gale/README.md)

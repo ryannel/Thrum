@@ -1,7 +1,7 @@
 # Rivers: streams, rivers and waterfalls in the one water
 
 14 November 2026.
-[done-when file](DONE.json) · [module list](../ARCHITECTURE.md) ·
+[module list](../ARCHITECTURE.md) ·
 [the water system, `WATERS`](../WATERS/DESIGN.md) · [the wave field, `SEA`](../SEA/DESIGN.md). C02, C04, C07, C08,
 C09 and C12 in [CONTRACTS](../../design/CONTRACTS.md) govern, as they do for all water.
 [The module list's brief](../ARCHITECTURE.md#rivers-and-puddles) and
@@ -522,7 +522,7 @@ water takes to reach each, the discharge for each metre of lip, and the launch d
 body below; and stable IDs for its segments.
 
 The river file holds the loss in watts a square metre. It is handed to the map's chart in the units that chart
-documents ([`WATERS` WP9.6](../WATERS/DONE.json)); its meaning is fixed here.
+documents (`WATERS` WP9.6); its meaning is fixed here.
 
 ### One surveyed reach (WP16)
 

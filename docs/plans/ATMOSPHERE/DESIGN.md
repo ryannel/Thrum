@@ -1,7 +1,7 @@
 # Atmosphere for the V1 outdoor scene
 
 [Rendering contract](../../design/RENDER-SPEC.md#5-initial-atmosphere-fog-and-transport-operator) ·
-Environment source · Work packages · [Done when](DONE.json) ·
+Environment source · Work packages ·
 [Module list](../ARCHITECTURE.md)
 
 **The owner's request** for the work added on 10 November (WP5 and WP6), word for word from that day's planning
@@ -2986,7 +2986,7 @@ frequency with the CPU and admission repairs and owns the remaining whole-frame 
 At the quiet 120 Hz sitting, APPLE-PRESENTATION D17.6 reports the median paired GPU-time difference
 (redraw parent minus WP16) for the producer and affected readers on matched mandatory exit refreshes at
 67% output. A saving, a cost increase or zero satisfies D17.6. D17.2 decides cadence and output scale.
-[WP17 acceptance items](../APPLE-PRESENTATION/DONE.json)
+WP17 acceptance items
 [Combined frame repair](../V1-FRAME-COST/DESIGN.md#combined-frame-repair-at-67-wp7)
 
 Run WP12’s CPU schedule and GPU reader probes and check the protected references. On shared paths cover
