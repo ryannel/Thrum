@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet, HashMap},
     fmt,
     hash::BuildHasherDefault,
@@ -307,12 +308,27 @@ impl Tree {
             entity: Entity,
             local: &impl Fn(Entity) -> Option<T>,
         ) -> T {
+            count(1);
             let place = local(entity).unwrap_or(T::ORIGIN);
             tree.parent(entity)
                 .map_or(place, |parent| world(tree, parent, local).compose(place))
         }
         world(self, entity, &local)
     }
+}
+
+thread_local! {
+    static WORKED: Cell<usize> = const { Cell::new(0) };
+}
+
+fn count(places: usize) {
+    WORKED.set(WORKED.get().wrapping_add(places));
+}
+
+/// How many places of things on or under a parent this thread has worked out, by any route. It
+/// says what attached things cost where a time would say how busy the machine is.
+pub(crate) fn places_worked() -> usize {
+    WORKED.get()
 }
 
 /// Answers about entities that each follow from the answer about what the entity is attached to.
@@ -361,6 +377,7 @@ impl<R: Copy> Climb<R> {
             lowest = parent;
             above = self.known.get(&parent).copied();
         }
+        count(self.walk.len());
         while let Some(entity) = self.walk.pop() {
             let answer = work(entity, above);
             self.known.insert(entity, answer);

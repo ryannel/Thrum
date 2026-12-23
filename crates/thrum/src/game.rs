@@ -53,6 +53,8 @@ pub(crate) mod reload;
 #[cfg(all(feature = "dev", feature = "play", target_os = "macos"))]
 pub use play::{__dev_deliver_game, __dev_run_mac_host};
 pub(crate) mod restart;
+#[cfg(test)]
+mod rope_tests;
 mod rules_module;
 pub(crate) mod save;
 mod screen;
@@ -1975,6 +1977,21 @@ impl TestGame {
     pub fn space_index_builds(&self) -> u64 {
         self.candidate.space.lock().expect("test space").builds()
             + self.candidate.space3d.lock().expect("test space").builds()
+    }
+
+    /// Count the places worked out for things on or under a parent, by every game of this thread.
+    /// A chain costs a few for each of its links in a tick or a picture, however long it is.
+    ///
+    /// ```
+    /// use thrum::{TestGame, prelude::*};
+    /// let mut game = Game::new("Loose").scene(|_: &mut Scene| {}).test().unwrap();
+    /// game.spawn((Transform2d::ORIGIN,)).unwrap();
+    /// let before = TestGame::attached_places();
+    /// game.step().unwrap();
+    /// assert_eq!(TestGame::attached_places(), before);
+    /// ```
+    pub fn attached_places() -> usize {
+        crate::entity::family::places_worked()
     }
 
     /// Count builds of one layer's spatial grid during this test.

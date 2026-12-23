@@ -1,4 +1,5 @@
 use std::{
+    cell::RefCell,
     collections::BTreeMap,
     ops::Range,
     sync::{Arc, LazyLock, Mutex},
@@ -14,7 +15,7 @@ use thrum_sim3d::{BuildError, Collider, ColliderIndex, QueryError};
 use crate::{
     Entity, Error, Layer, Num, Result, Rot3, Transform3d, Vec3,
     data::Stored,
-    entity::family::Tree,
+    entity::family::{Climb, Tree},
     level3d,
     rule::{
         access::{Bindings, Parameter},
@@ -354,6 +355,8 @@ struct SpaceColumns<'t> {
     tree: &'t Tree,
     colliders: ColumnRead<'t, Stored<Collider3d>>,
     transforms: ColumnRead<'t, Stored<Transform3d>>,
+    /// Where what colliders are attached to stands, each worked out once.
+    worlds: RefCell<Climb<Transform3d>>,
 }
 
 impl<'t> SpaceColumns<'t> {
@@ -367,6 +370,7 @@ impl<'t> SpaceColumns<'t> {
             transforms: world
                 .column(bindings.read())
                 .expect("declared 3D transform read"),
+            worlds: RefCell::default(),
         }
     }
 
@@ -381,7 +385,8 @@ impl<'t> SpaceColumns<'t> {
             .at_slot(handle.slot)
             .map_or(Transform3d::ORIGIN, |stored| stored.0);
         let (pose, parent) = if let Some(parent) = self.tree.parent(entity) {
-            let parent = self.tree.world(parent, |entity| {
+            let worlds = &mut self.worlds.borrow_mut();
+            let parent = worlds.world(self.tree, parent, |entity| {
                 self.transforms
                     .at_slot(self.world.handle(entity.stable())?.slot)
                     .map(|stored| stored.0)

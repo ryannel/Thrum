@@ -8,7 +8,11 @@ use super::super::{
     Assets, Hosted,
     sprite_looks_tests::{cooked, readback},
 };
-use crate::prelude::*;
+use crate::{
+    TestGame,
+    game::rope_tests::{assert_in_proportion, things},
+    prelude::*,
+};
 
 pub(super) type Outcome<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -123,8 +127,39 @@ pub(super) fn parts() -> Outcome {
     let instance = wgpu::Instance::new(descriptor);
     let device = pollster::block_on(DeviceRecipe::default().open(&instance, None))?;
     drives(&device)?;
+    a_rope_costs_its_length(&device)?;
     the_last_part_let_go_moves_once(&device)?;
     follows_its_dressed_parent(&device)
+}
+
+/// Everything a picture does with a rope, from its rows to what it hears, places each link a few
+/// times and not once for every link below it.
+fn a_rope_costs_its_length(device: &OpenedDevice) -> Outcome {
+    for (flat, what) in [
+        (true, "a hosted picture in 2D"),
+        (false, "a hosted picture in 3D"),
+    ] {
+        let mut failed = None;
+        assert_in_proportion(what, |links, hung| {
+            let cost = || -> Outcome<usize> {
+                let mut host = host(device, things(links, hung, flat), Assets::default())?;
+                let mut cost = 0;
+                for millis in [50, 150, 250, 350] {
+                    let before = TestGame::attached_places();
+                    assert!(host.step_at(Duration::from_millis(millis))?.submitted);
+                    cost = TestGame::attached_places() - before;
+                    readback(&mut host)?;
+                }
+                Ok(cost)
+            };
+            Ok(cost().unwrap_or_else(|error| {
+                failed = Some(error);
+                0
+            }))
+        })?;
+        failed.map_or(Ok(()), Err)?;
+    }
+    Ok(())
 }
 
 fn play(
@@ -132,10 +167,14 @@ fn play(
     assets: Assets,
     scene: fn(&mut Scene),
 ) -> Outcome<Offscreen<Hosted>> {
-    let game = Game::new("Tank yard").tick_rate(10).scene(scene).test()?;
+    let game = Game::new("Tank yard").tick_rate(10).scene(scene);
+    host(device, game, assets)
+}
+
+fn host(device: &OpenedDevice, game: Game, assets: Assets) -> Outcome<Offscreen<Hosted>> {
     let cooked = assets.store.clone().map(Into::into);
     let mut host = Offscreen::new(
-        Hosted::new(game, assets, cooked)?,
+        Hosted::new(game.test()?, assets, cooked)?,
         &device.device,
         &device.capabilities,
         &device.queue,
