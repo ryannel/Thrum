@@ -1353,7 +1353,17 @@
         "at": "2026-12-22T23:35:32Z"
       },
       "ends_stretch": true,
-      "label": "visual-battery"
+      "label": "visual-battery",
+      "ready_for_review": {
+        "commit": "d23995a55a45c9b6dfff827d1d79dbcaffebca32",
+        "checked": "d23995a55a45c9b6dfff827d1d79dbcaffebca32",
+        "at": "2026-12-23T07:19:19Z",
+        "host": "codex",
+        "model": "gpt-6.3-astra",
+        "effort": "low",
+        "observed": {},
+        "cli": "codex-cli 0.180.0-alpha.5"
+      }
     }
   },
   "decisions": [
