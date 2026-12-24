@@ -22,11 +22,12 @@ fn adapt_world_light_ev(raw_ev: f32, caught: f32) -> vec2<f32> {
             // Estimate the light across the whole sky using its projected
             // open fraction. A small cloud crossing the solar disc should
             // not re-key the scene. Follow broad loss of daylight, and leave
-            // the picture darker by half of it in stops. Where the low-light
-            // key darkens it too, take the darker of the two, not both.
+            // the picture darker by half of it in stops. As night falls the
+            // low-light key takes over, so a dusk is darker than the day
+            // before it, and the two never add up to a black picture.
             open = clamp(diffuse + direct * (1.0 - cover), 1e-8, clear);
             darker = min(0.5 * log2(clear / open), 1.6);
-            if low_light { darker = max(0.0, darker - key_stops(open)); }
+            if low_light { darker *= 1.0 - smoothstep(1.5, 3.5, key_stops(open)); }
         }
         eye.ground_lux = open;
         eye.covered = cover;

@@ -149,8 +149,9 @@ Sun to a flat disc. Fixed exposure and failed readings keep 1/1024 (`synthetic/e
 With a sky overlay, the meter compares against the open sky, so a cloud crossing the Sun does not pump the exposure. A
 view-volume frame built by hand must declare `with_overlay_exposure_adaptation` to get this. `with_overcast_adaptation`
 follows broad cloud instead, in display gain only: it exposes for the light under the whole sky and leaves the picture
-darker by half the loss of daylight, in stops, and by 1.6 at most (`atmosphere/overlay_exposure.wgsl`). Where the
-low-light key darkens a dim scene too, the darker of the two counts, not both: at dusk their sum was a black picture.
+darker by half the loss of daylight, in stops, and by 1.6 at most (`atmosphere/overlay_exposure.wgsl`). As night
+falls the low-light key takes over from this. With the darker of the two instead, a closed sky grew brighter as the Sun
+set, and with their sum the dusk was black.
 The camera's eye is held against that same light. A deck outshines the ground it lights by 2.5 stops in any view, as it
 does in a photograph of such a day. The eye goes a tenth of the way to it, which keeps the deck's shape and leaves the
 ground softly lit. What outshines the deck itself is a lamp, and the eye follows that whole (`seen_light` in
