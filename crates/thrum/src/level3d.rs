@@ -807,7 +807,7 @@ impl<'t> Level3d<'t> {
     /// ```
     /// use thrum::prelude::*;
     /// fn grip(level: Level3d, wheel: Vec3) -> Num {
-    ///     if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1) }
+    ///     if level.soil_at(wheel) == Some(SoilAsset::MUD) { num(0.5) } else { num(1.0) }
     /// }
     /// ```
     pub fn soil_at(&self, point: Vec3) -> Option<SoilAsset> {
