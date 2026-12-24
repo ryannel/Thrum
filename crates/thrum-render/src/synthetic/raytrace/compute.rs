@@ -56,27 +56,35 @@ struct State {
 const LABELS: [&str; 3] = ["ray tree", "ray tree things", "ray tree triangles"];
 const SIZES: [usize; 3] = [size_of::<RayNode>(), size_of::<RayThing>(), TRIANGLE_BYTES];
 
+/// How many of an array's records one buffer of the device holds.
+fn most(device: &wgpu::Device, array: usize) -> usize {
+    let limits = device.limits();
+    let bytes = (limits.max_storage_buffer_binding_size).min(limits.max_buffer_size);
+    usize::try_from(bytes).unwrap_or(usize::MAX) / SIZES[array]
+}
+
 fn buffer(device: &wgpu::Device, array: usize, count: usize) -> wgpu::Buffer {
     device.create_buffer(&wgpu::BufferDescriptor {
         label: Some(LABELS[array]),
-        size: (count.max(1) * SIZES[array]) as u64,
+        size: (count * SIZES[array]) as u64,
         usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     })
 }
 
 impl SceneTree {
-    /// Trees for a scene with `slots` rows, empty until the first picture.
+    /// Trees for a scene with `slots` rows, empty until the first picture, which makes the room it
+    /// needs.
     pub(in crate::synthetic) fn new(device: &wgpu::Device, slots: u32) -> Self {
-        let slots = slots as usize;
-        // A node parts two things, and each of the two trees has one node at least.
-        let counts = [slots + 3, slots, 1];
+        // The things' own nodes stand in the same array as the meshes' and keep a quarter of it.
+        let meshes = [most(device, 0) / 4 * 3, most(device, 2)];
+        let meshes = meshes.map(|most| u32::try_from(most).unwrap_or(u32::MAX));
         Self {
-            slots,
+            slots: slots as usize,
             state: Mutex::new(State {
-                things: Things::default(),
+                things: Things::new(meshes),
                 contributed: Vec::new(),
-                buffers: std::array::from_fn(|array| buffer(device, array, counts[array])),
+                buffers: std::array::from_fn(|array| buffer(device, array, 1)),
                 group: None,
             }),
         }
@@ -159,8 +167,10 @@ impl SceneTree {
             (0..3).any(|array| (lengths[array] * SIZES[array]) as u64 > buffers[array].size());
         let changes = if outgrown {
             for (array, held) in buffers.iter_mut().enumerate() {
-                if (lengths[array] * SIZES[array]) as u64 > held.size() {
-                    *held = buffer(device, array, lengths[array] + lengths[array] / 2);
+                let needs = lengths[array];
+                if (needs * SIZES[array]) as u64 > held.size() {
+                    let roomy = (needs + needs / 2).min(most(device, array));
+                    *held = buffer(device, array, roomy.max(needs));
                 }
             }
             *group = None;

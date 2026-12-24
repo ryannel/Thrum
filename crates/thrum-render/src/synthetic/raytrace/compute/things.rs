@@ -68,8 +68,8 @@ enum Place {
 
 struct Known {
     thing: Thing,
-    /// Where its mesh's nodes and triangles start.
-    address: [u32; 2],
+    /// Where its mesh's nodes and triangles start, or none if the device has no room for them.
+    address: Option<[u32; 2]>,
     place: Place,
     /// The pictures it was last offered in and last moved in. The second is none for one that has
     /// not moved since it came.
@@ -101,8 +101,9 @@ impl Side {
             let Some(known) = &known[key as usize] else {
                 continue;
             };
-            if let Some((to_shape, bounds)) = known.thing.shape.place(known.thing.to_world) {
-                placed.push((key, known.thing.record(to_shape, known.address)));
+            let at = known.thing.shape.place(known.thing.to_world);
+            if let Some(((to_shape, bounds), address)) = at.zip(known.address) {
+                placed.push((key, known.thing.record(to_shape, address)));
                 boxes.push(bounds);
             }
         }
@@ -116,28 +117,43 @@ impl Side {
 }
 
 /// The meshes that things of the scene are made of, each in one place however many share it.
-#[derive(Default)]
 struct Meshes {
-    held: HashMap<u64, (RayShape, [u32; 2])>,
-    /// Nodes and triangles held, and how many there is room for.
+    held: HashMap<u64, (RayShape, Option<[u32; 2]>)>,
+    /// Nodes and triangles held, how many there is room for, and how many the device can hold.
     used: [u32; 2],
     room: [u32; 2],
+    most: [u32; 2],
 }
 
 impl Meshes {
+    fn new(most: [u32; 2]) -> Self {
+        Self {
+            held: HashMap::new(),
+            used: [0; 2],
+            room: [0; 2],
+            most,
+        }
+    }
+
     /// Where a shape's nodes and triangles start. A new one goes after the rest, past the room
-    /// there is if need be.
-    fn address(&mut self, shape: &RayShape) -> [u32; 2] {
+    /// there is if need be, and has no place where the device can hold no more.
+    fn address(&mut self, shape: &RayShape) -> Option<[u32; 2]> {
         let Form::Mesh(mesh) = &shape.shape().form else {
-            return [0; 2];
+            return Some([0; 2]);
         };
         self.held
             .entry(shape.id())
             .or_insert_with(|| {
                 let start = self.used;
-                self.used[0] += count(mesh.nodes.len());
-                self.used[1] += count(mesh.triangles.len());
-                (shape.clone(), start)
+                let end = [
+                    start[0].saturating_add(count(mesh.nodes.len())),
+                    start[1].saturating_add(count(mesh.triangles.len())),
+                ];
+                let fits = end[0] <= self.most[0] && end[1] <= self.most[1];
+                if fits {
+                    self.used = end;
+                }
+                (shape.clone(), fits.then_some(start))
             })
             .1
     }
@@ -148,11 +164,14 @@ impl Meshes {
 
     /// Forget the meshes no thing is made of, close the gaps and make room to grow.
     fn pack(&mut self, known: &mut [Option<Known>]) {
-        *self = Self::default();
+        *self = Self::new(self.most);
         for known in known.iter_mut().flatten() {
             known.address = self.address(&known.thing.shape);
         }
-        self.room = self.used.map(|used| (used + used / 4).next_power_of_two());
+        self.room = std::array::from_fn(|at| {
+            let used = self.used[at];
+            (used + used / 4).next_power_of_two().min(self.most[at])
+        });
     }
 }
 
@@ -191,7 +210,6 @@ pub(super) enum Array {
 }
 
 /// Everything in the scene that a ray may meet.
-#[derive(Default)]
 pub(super) struct Things {
     known: Vec<Option<Known>>,
     held: usize,
@@ -207,6 +225,21 @@ pub(super) struct Things {
 }
 
 impl Things {
+    /// Nothing yet, for a device that can hold this many nodes and triangles of meshes.
+    pub(super) fn new(most: [u32; 2]) -> Self {
+        Self {
+            known: Vec::new(),
+            held: 0,
+            picture: 0,
+            offered: 0,
+            resting: Side::default(),
+            moving: Side::default(),
+            left: 0,
+            meshes: Meshes::new(most),
+            changes: Changes::default(),
+        }
+    }
+
     /// Offer what stands in the scene in this picture. `key` names a thing from picture to picture.
     pub(super) fn offer(&mut self, key: usize, shape: &RayShape, to_world: Affine3A, look: Look) {
         self.offered += 1;
@@ -371,8 +404,8 @@ impl Things {
 
     /// Hand what a picture changed to `write`: the array, the first that is new, and the bytes.
     pub(super) fn send(&self, changes: &Changes, mut write: impl FnMut(Array, usize, &[u8])) {
-        let mut mesh = |(shape, [nodes, triangles]): &(RayShape, [u32; 2])| {
-            if let Form::Mesh(mesh) = &shape.shape().form {
+        let mut mesh = |(shape, start): &(RayShape, Option<[u32; 2]>)| {
+            if let (Form::Mesh(mesh), Some([nodes, triangles])) = (&shape.shape().form, start) {
                 write(Array::Nodes, *nodes as usize, cast_slice(&mesh.nodes));
                 write(
                     Array::Triangles,
@@ -654,7 +687,7 @@ mod tests {
     fn a_ray_meets_what_stands_there_now_after_any_change() {
         let mut dice = Dice(7);
         let mut pieces: Vec<Option<Piece>> = Vec::new();
-        let (mut things, mut device) = (Things::default(), Device::default());
+        let (mut things, mut device) = (Things::new([u32::MAX; 2]), Device::default());
         let (mut met, mut most) = (0, 0);
         for picture in 0..260_u32 {
             // A level arrives, pieces of it move, change colour, go and come, and then all is quiet.
@@ -724,6 +757,38 @@ mod tests {
             (things.held, device.first(Vec3::splat(30.0), Vec3::NEG_ONE)),
             (0, None)
         );
+    }
+
+    #[test]
+    fn a_mesh_that_the_device_cannot_hold_stops_no_ray_and_the_rest_do() {
+        let faces = turned(
+            9,
+            &[[0.0, 0.5], [0.5, 0.5], [0.3, 0.0], [0.5, -0.5], [0.0, -0.5]],
+        );
+        let shapes = [(); 3].map(|()| RayShape::from_triangles(&faces.0, &faces.1));
+        let look = Look {
+            color: [1.0; 3],
+            emission: [0.0; 3],
+            mask: RAY_MASK_OPAQUE,
+        };
+        let Form::Mesh(vase) = &shapes[0].shape().form else {
+            panic!("a vase fills no solid")
+        };
+        let room_for_two = [1000, count(vase.triangles.len()) * 5 / 2];
+        let (mut things, mut device) = (Things::new(room_for_two), Device::default());
+        for picture in 0..=SETTLED {
+            for (key, shape) in shapes.iter().enumerate() {
+                let to_world = Affine3A::from_translation(Vec3::X * key as f32 * 3.0);
+                things.offer(key, shape, to_world, look);
+            }
+            let changes = things.finish();
+            device.take(&things, changes);
+            let met = [0.0, 3.0, 6.0].map(|x| {
+                let above = Vec3::new(x + 0.01, 5.0, 0.01);
+                device.first(above, Vec3::NEG_Y).is_some()
+            });
+            assert_eq!(met, [true, true, false], "picture {picture}");
+        }
     }
 
     /// Whether a ray meets some piece at a distance once it is moved by the width of a joint.
