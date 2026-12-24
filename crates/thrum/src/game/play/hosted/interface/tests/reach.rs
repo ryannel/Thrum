@@ -182,6 +182,18 @@ fn a_pad_alone_goes_down_a_long_menu_and_back_with_its_line_in_sight() {
 }
 
 #[test]
+fn a_column_stops_where_a_row_begins_with_the_heading_over_it() {
+    // Four rows of 44 points, 8 apart, with a heading over the third.
+    let rows = [0.0, 52.0, 130.0, 182.0].map(|top| (0, [top, top + 44.0]));
+    let to = |row, at| super::super::reach::in_sight(&rows, row, 96.0, at);
+    let walk = [(1, 0.0, 0.0), (2, 0.0, 104.0), (3, 104.0, 130.0)];
+    let back = [(2, 130.0, 104.0), (1, 104.0, 52.0), (0, 52.0, 0.0)];
+    for (row, at, there) in walk.into_iter().chain(back) {
+        assert_eq!(to(row, at).to_bits(), f64::to_bits(there), "{row} from {at}");
+    }
+}
+
+#[test]
 fn a_direction_held_on_the_pad_goes_on_and_stops_when_let_go() {
     let mut shown = Shown::new(long, [1280, 720], 1.0);
     let game = &mut shown.game;

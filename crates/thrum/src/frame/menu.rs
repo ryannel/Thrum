@@ -111,6 +111,8 @@ struct Standing {
     catch: Option<Catch>,
     /// What had the focus where the menu goes back to.
     focus: Option<u64>,
+    /// The same, once the player went back and until that is drawn again.
+    returns: Option<u64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

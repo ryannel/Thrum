@@ -364,4 +364,14 @@ fn a_title_opens_the_options_and_has_the_picture_back() {
     tap(&mut game, Key::Escape);
     game.screen().picture(true).unwrap();
     assert!(game.screen().has_text("Skylark"));
+    // Whoever goes there by keys has the focus back on the button that opened them.
+    tap(&mut game, Key::Down);
+    for _ in 0..2 {
+        tap(&mut game, Key::Enter);
+        game.screen().picture(true).unwrap();
+        assert!(!game.screen().has_text("Skylark"));
+        click_on(&mut game, "Back");
+        game.screen().picture(true).unwrap();
+        assert!(game.screen().has_text("Skylark"));
+    }
 }

@@ -248,6 +248,9 @@ fn a_tool_works_the_options_menu_by_its_words() {
     let paused = shown.screen(json!({"pad": ["EAST"]}));
     assert_eq!(focused(&paused)["button"], "Options", "{paused}");
     shown.screen(json!({"pad": ["SOUTH"]}));
+    let paused = shown.screen(json!({"click": "Back"}));
+    assert_eq!(focused(&paused)["button"], "Options", "{paused}");
+    shown.screen(json!({"pad": ["SOUTH"]}));
     let page = shown.screen(json!({"click": "Game"}));
     // A page begins at its first row, not at the button that took the vanished row's place.
     assert_eq!(focused(&page)["slider"], "Salt", "{page}");

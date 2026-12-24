@@ -90,9 +90,7 @@ impl Reaching {
             if let Some(row) = row.filter(|_| self.follow || first) {
                 let [_, _, _, high] = band.view;
                 let [top, bottom] = band.rows[row].1;
-                let room = (high * 0.12).min(bottom - top);
-                let seen = going.clamp((bottom + room - high).min(top), (top - room).max(0.0));
-                *going = seen.clamp(0.0, band.most);
+                *going = in_sight(&band.rows, row, high, *going).clamp(0.0, band.most);
                 // What stands over the first control and under the last is read with them.
                 if row == 0 && bottom <= high {
                     *going = 0.0;
@@ -109,6 +107,27 @@ impl Reaching {
         }
         self.follow &= bands.is_empty();
         again
+    }
+}
+
+/// Where a column scrolls to for one of its rows to be in sight. It stops where a row begins, so that
+/// none is left half faded, and a row brings the heading over it.
+pub(super) fn in_sight(rows: &[(u64, [f64; 2])], row: usize, high: f64, at: f64) -> f64 {
+    let apart = rows.windows(2).map(|pair| pair[1].1[0] - pair[0].1[1]);
+    let apart = apart.fold(f64::INFINITY, f64::min);
+    let begins = |row: usize| match row.checked_sub(1) {
+        Some(before) => rows[row].1[0].min(rows[before].1[1] + apart),
+        None => 0.0,
+    };
+    let [top, bottom] = rows[row].1;
+    if bottom - high > at {
+        let mut starts = (0..=row).flat_map(|row| [begins(row), rows[row].1[0]]);
+        starts.find(|start| *start >= bottom - high).unwrap_or(top)
+    } else if begins(row) < at {
+        // A heading is given up before the row itself.
+        begins(row).max((bottom - high).min(top))
+    } else {
+        at
     }
 }
 

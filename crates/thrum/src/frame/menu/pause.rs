@@ -170,15 +170,21 @@ impl PauseMenu {
             Some(_) if toggled => {
                 // Escape goes one step back, and the pad's menu button leaves at once.
                 if input.pad_went_down(Pad::START) {
-                    standing.close(options);
+                    standing.close();
                 } else {
-                    standing.back(options);
+                    standing.back();
                 }
             }
             Some(_) if input.pad_went_down(Pad::EAST) && standing.catch.is_none() => {
-                standing.back(options);
+                standing.back();
             }
             _ => {}
+        }
+        // What the player left has the focus again in the first picture that shows it.
+        if standing.open != Some(Level::Options)
+            && let Some(focus) = standing.returns.take()
+        {
+            options.interface.borrow_mut().focus = Some(focus);
         }
         match standing.open {
             None => Ok(None),
@@ -198,12 +204,12 @@ impl PauseMenu {
         let mut run = None;
         ui.menu("Paused", |ui| {
             if ui.button("Resume").key("resume").clicked() {
-                standing.close(options);
+                standing.close();
             }
             for (index, (label, _)) in self.buttons.iter().enumerate() {
                 if ui.button(label.as_str()).key(("own", index)).clicked() {
                     run = Some(index);
-                    standing.close(options);
+                    standing.close();
                 }
             }
             if !self.pages(options).is_empty() && ui.button("Options").key("options").clicked() {
@@ -286,7 +292,7 @@ impl PauseMenu {
                 options.put_back(ui, part);
             }
             if ui.button("Back").key("back").clicked() {
-                standing.back(options);
+                standing.back();
             }
         });
         result
@@ -295,20 +301,22 @@ impl PauseMenu {
 
 impl Standing {
     /// Go back to what the options were opened from.
-    fn back(&mut self, options: &Options<'_>) {
+    fn back(&mut self) {
         if self.open == Some(Level::Options) && self.from_pause {
-            options.interface.borrow_mut().focus = self.focus;
             *self = Self {
                 open: Some(Level::Pause),
+                returns: self.focus,
                 ..Self::default()
             };
         } else {
-            self.close(options);
+            self.close();
         }
     }
 
-    fn close(&mut self, options: &Options<'_>) {
-        options.interface.borrow_mut().focus = self.focus.filter(|_| !self.from_pause);
-        *self = Self::default();
+    fn close(&mut self) {
+        *self = Self {
+            returns: self.focus.filter(|_| !self.from_pause),
+            ..Self::default()
+        };
     }
 }
