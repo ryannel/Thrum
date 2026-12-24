@@ -363,6 +363,28 @@ fn a_body_in_a_scene_that_never_steps_is_told_of_once() {
 }
 
 #[test]
+fn a_body_that_falls_through_a_ground_that_is_only_drawn_is_told_of_once() {
+    let falls = |scene: &mut Scene, ground: Ground| {
+        scene.camera(deep());
+        scene.ground(ground);
+        scene.rules((tagged, physics3d::step));
+        scene.on_enter(|mut entities: Entities<'_>| {
+            let (place, ball) = (Transform3d::at(0, 1, 0), Collider3d::sphere(1));
+            entities.spawn((Tag, place, ball, Body3d::dynamic()));
+        });
+    };
+    told(
+        &[
+            "Ground: an entity with Tag fell through",
+            "Ground::flat().on(",
+        ],
+        move |scene| falls(scene, Ground::flat()),
+    );
+    let solid = said(move |scene| falls(scene, Ground::flat().on(Layer::new("ground"))));
+    assert_eq!(solid, [""; 0]);
+}
+
+#[test]
 fn a_dressing_on_something_that_is_not_shown_is_told_of_once() {
     fn room(scene: &mut Scene) {
         scene.camera(deep());

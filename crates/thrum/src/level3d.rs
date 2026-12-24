@@ -316,6 +316,16 @@ impl Floor {
     }
 }
 
+impl crate::Ground {
+    /// How high the ground lies above or below a place, whether or not it is solid.
+    pub(crate) fn height_at(&self, at: Vec3) -> Option<Num> {
+        match self.land() {
+            Some(land) => land.surface(at),
+            None => Some(Num::ZERO),
+        }
+    }
+}
+
 /// What built a piece of collision, so that a changed level builds only what changed.
 struct Source {
     solid: Solid,
