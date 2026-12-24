@@ -7,8 +7,8 @@ use crate::Light3d;
 /// [`Game::look`](crate::Game::look) to turn a part off or up. Each device draws what it can: the
 /// `status` tool of `thrum mcp` says what was asked for, what was chosen and why.
 ///
-/// Every part together costs about 10 to 16 milliseconds of an M3 Max's graphics time for each
-/// picture at 1920 by 1080, and [`Look::plain`] 4 to 6. Each part below says its share of that.
+/// Every part together costs about 9 to 14 milliseconds of an M3 Max's graphics time for each
+/// picture at 1920 by 1080, and [`Look::plain`] 3 to 5. Each part below says its share of that.
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -259,7 +259,7 @@ impl Look {
     }
 
     /// Show what the camera sees in smooth surfaces. Without it they show only the sky. It costs
-    /// about 0.5 to 3 milliseconds, more where much of the floor is smooth.
+    /// about 0.5 to 2.5 milliseconds, more where much of the floor is smooth.
     ///
     /// ```
     /// let _dull = thrum::Look::standard().reflections(false);
@@ -271,7 +271,7 @@ impl Look {
     }
 
     /// Let things cast shadows from a [`Light3d`]. It needs a device with rays; elsewhere a lamp
-    /// shines through what is in its way. It costs about 1 millisecond in a
+    /// shines through what is in its way. It costs about 0.6 milliseconds in a
     /// street of 12 lamps.
     ///
     /// ```
