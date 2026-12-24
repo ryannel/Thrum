@@ -131,7 +131,7 @@ pub use view::{JITTER_FRAMES, Reconstruction};
 
 pub(crate) use air_shadow::AIR_SHADOW_PASS;
 
-use air_shadow::{AirShadowPrepared, AirShadowTarget};
+use air_shadow::AirShadowPrepared;
 use cluster::ClusterTable;
 pub use cluster::{LightCone, MAX_CANDELA, MAX_LIGHT_RADIUS, SyntheticPointLight};
 use cluster_gpu::ClusterCompute;
@@ -773,20 +773,18 @@ impl SceneContext<'_> {
     }
 
     fn air_shadow(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
-        let (air, target) = (self.prepared.air_shadow.as_ref())
-            .zip(self.target.air_shadow.as_ref())
-            .ok_or(RenderError::GraphPassMismatch)?;
+        self.record_sun()?;
+        let air = (self.prepared.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
+        if !self.sun.as_ref().is_some_and(shadow::Recording::heights) {
+            if let Some(timings) = self.timings.as_deref_mut() {
+                timings.record_cleared_pass(self.generation, &pass.name, pass.timing)?;
+            }
+            return Ok(());
+        }
         let resource =
             (self.graph_ids.air_shadow.as_ref()).ok_or(RenderError::GraphPassMismatch)?;
         let timings = self.timings.as_deref_mut();
-        air.encode(
-            self.encoder,
-            target,
-            self.generation,
-            pass,
-            resource,
-            timings,
-        )
+        air.encode(self.encoder, self.generation, pass, resource, timings)
     }
 
     fn cluster(&mut self, pass: &CompiledPass) -> Result<(), RenderError> {
@@ -1512,7 +1510,6 @@ impl PreparedSynthetic {
         if let Some(shadow) = self.shadow.as_mut() {
             shadow.update(
                 &view,
-                (&scene.instances, self.caster_boxes.as_deref()),
                 packed_light_direction(&light_data),
                 presentation_alpha,
             )?;
@@ -1715,7 +1712,7 @@ impl PreparedSynthetic {
             let mut kept = shadow.kept();
             let rows = self.caster_rows();
             for &slot in changed_slots {
-                kept.follow(slot, rows.row(slot));
+                kept.follow(slot, &rows);
             }
         }
         if let Some(visibility) = &mut self.visibility {
@@ -2203,7 +2200,7 @@ pub struct OffscreenTarget {
     view_bind_group: wgpu::BindGroup,
     aux_buffer: wgpu::Buffer,
     shadow: Option<ShadowTarget>,
-    air_shadow: Option<AirShadowTarget>,
+    air_shadow: Option<wgpu::Texture>,
     volume_group: Option<wgpu::BindGroup>,
     visibility: Option<VisibilityTarget>,
     occlusion: Option<camera_culling::PrepassCulling>,
@@ -2252,7 +2249,7 @@ impl OffscreenTarget {
     #[cfg(all(feature = "creation-counters", target_os = "macos"))]
     #[must_use]
     pub fn air_shadow_witness(&self) -> Option<&wgpu::Texture> {
-        let texture = self.textures.texture(self.ids.air_shadow.as_ref()?)?;
+        let texture = self.air_shadow.as_ref()?;
         texture
             .usage()
             .contains(wgpu::TextureUsages::COPY_SRC)
@@ -2483,7 +2480,6 @@ impl OffscreenTarget {
                 .pack_aux(width, height),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
-        let air_shadow = prepared.prepare_target_air_shadow(device, &textures, &ids)?;
         let prepass_depth = ids
             .prepass_depth
             .as_ref()
@@ -2548,7 +2544,12 @@ impl OffscreenTarget {
                 },
             ]);
         }
-        view_entries.extend(air_shadow.as_ref().map(AirShadowTarget::view_entry));
+        view_entries.extend(
+            prepared
+                .air_shadow
+                .as_ref()
+                .map(AirShadowPrepared::view_entry),
+        );
         let secondary = prepared
             .secondary
             .iter()
@@ -2607,7 +2608,10 @@ impl OffscreenTarget {
             aux_buffer: aux,
             volume_group: prepared.prepare_target_volume(device),
             shadow: prepared.shadow.as_ref().map(|sun| sun.maps.clone()),
-            air_shadow,
+            air_shadow: prepared
+                .air_shadow
+                .as_ref()
+                .map(|air| air.heights().clone()),
             visibility,
             occlusion,
             culling_stats: camera_culling::CullingStats::new(

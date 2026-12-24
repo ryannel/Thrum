@@ -12,7 +12,7 @@
 use glam::{Mat4, Vec3, Vec4};
 
 use super::super::InstanceRecord;
-use super::{CasterBox, MAPS};
+use super::{CasterBox, HEIGHT_LAYER, MAPS};
 use crate::contribution::{CasterChanges, ShadowBounds};
 
 /// Every cascade, the height map, and the near view under water.
@@ -165,6 +165,10 @@ impl Raster {
     }
 }
 
+/// What the air's shadow heights are made from beside the height map: the way to the Sun, and how
+/// the map lies.
+pub(super) type HeightsFrom = (Vec3, Mat4, [f32; 4]);
+
 /// One map as the last submitted picture left it.
 #[derive(Clone, Copy, Debug)]
 struct Sheet {
@@ -187,12 +191,16 @@ impl Sheet {
     };
 }
 
+/// What a slot casts: the box that holds it all tick and its width in metres, or nothing.
+type Stand = Option<(ShadowBounds, f32)>;
+
 /// A row as the last submitted picture drew it.
 #[derive(Clone, Copy)]
 struct Was {
     slot: u32,
     record: InstanceRecord,
     caster: CasterBox,
+    stand: Stand,
     /// The mesh under the row has new geometry.
     reshaped: bool,
 }
@@ -219,6 +227,18 @@ struct Changes {
 }
 
 impl Changes {
+    fn stood(&mut self, stand: Stand, moved: f32) {
+        if let Some((bounds, width)) = stand {
+            let (low, high) = corners(bounds);
+            self.push(Change {
+                low,
+                high,
+                moved,
+                width,
+            });
+        }
+    }
+
     fn push(&mut self, change: Change) {
         self.all = Some(self.all.map_or(change, |all| Change {
             low: all.low.min(change.low),
@@ -241,6 +261,15 @@ pub(in crate::synthetic) struct Rows<'a> {
     pub(in crate::synthetic) two_sided: bool,
 }
 
+/// What changes the depths of every map at once.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Manner {
+    /// The pipelines that cull a caster's far side leave other depths than the ones that draw both.
+    two_sided: bool,
+    /// A contribution draws casters. One that is gone cannot say which it had.
+    contributed: bool,
+}
+
 impl Rows<'_> {
     pub(in crate::synthetic) fn row(&self, slot: u32) -> &InstanceRecord {
         &self.records[self.places[slot as usize] as usize]
@@ -249,17 +278,30 @@ impl Rows<'_> {
     fn caster(&self, slot: u32) -> CasterBox {
         super::super::caster_box(self.casters, slot as usize)
     }
+
+    fn stand(&self, slot: u32) -> Stand {
+        let (row, caster) = (self.row(slot), self.caster(slot));
+        let width = CasterBox::world_cast_width(caster.cast_width, row);
+        Some((caster.world(row)?, width))
+    }
 }
 
 struct Planned {
     sheets: [Sheet; SHEETS],
+    heights: Option<HeightsFrom>,
     drew: [bool; SHEETS],
     alpha: f32,
-    two_sided: bool,
+    manner: Manner,
 }
 
 pub(in crate::synthetic) struct Kept {
     sheets: [Sheet; SHEETS],
+    /// What the air's shadow heights were made from. `None` when what they hold is not known.
+    heights: Option<HeightsFrom>,
+    stands: Vec<Stand>,
+    /// Round every caster, unless one has moved since it was measured.
+    bounds: Option<ShadowBounds>,
+    measured: bool,
     /// Rows that were uploaded since the last submitted picture, each once.
     was: Vec<Was>,
     noted: Vec<bool>,
@@ -269,27 +311,48 @@ pub(in crate::synthetic) struct Kept {
     /// The moment between ticks that this picture shows, and that the last one showed.
     alpha: f32,
     drawn_alpha: f32,
-    drawn_two_sided: bool,
+    drawn_manner: Manner,
     planned: Option<Planned>,
 }
 
 impl Kept {
-    pub(super) fn new(instances: &[InstanceRecord]) -> Self {
+    /// `casters` holds the box of each row, in the rows' order.
+    pub(super) fn new(instances: &[InstanceRecord], casters: Option<&[CasterBox]>) -> Self {
         let mut kept = Self {
             sheets: [Sheet::UNKNOWN; SHEETS],
+            heights: None,
+            stands: vec![None; instances.len()],
+            bounds: None,
+            measured: false,
             was: Vec::new(),
             noted: vec![false; instances.len()],
             moving: Vec::new(),
             in_motion: vec![false; instances.len()],
             alpha: 1.0,
             drawn_alpha: 1.0,
-            drawn_two_sided: false,
+            drawn_manner: Manner::default(),
             planned: None,
         };
-        for (slot, instance) in (0..).zip(instances) {
-            kept.follow(slot, instance);
+        let places: Vec<_> = (0..).take(instances.len()).collect();
+        let rows = Rows {
+            records: instances,
+            places: &places,
+            casters,
+            two_sided: false,
+        };
+        for &slot in &places {
+            kept.follow(slot, &rows);
         }
         kept
+    }
+
+    /// Round every caster of the rows, at every moment of the tick.
+    pub(super) fn bounds(&mut self) -> Option<ShadowBounds> {
+        if !std::mem::replace(&mut self.measured, true) {
+            let boxes = self.stands.iter().flatten().map(|(bounds, _)| *bounds);
+            self.bounds = boxes.reduce(ShadowBounds::union);
+        }
+        self.bounds
     }
 
     pub(in crate::synthetic) fn present(&mut self, alpha: f32) {
@@ -311,19 +374,23 @@ impl Kept {
             slot,
             record: *rows.row(slot),
             caster: rows.caster(slot),
+            stand: self.stands[slot as usize],
             reshaped,
         });
     }
 
-    /// Follow a row that was uploaded.
-    pub(in crate::synthetic) fn follow(&mut self, slot: u32, now: &InstanceRecord) {
-        let moves = now.is_active()
-            && (now.previous[3].map(f32::to_bits) != now.current[3].map(f32::to_bits)
-                || now.basis_blends());
-        if let Some(moving) = self.in_motion.get_mut(slot as usize)
-            && !std::mem::replace(moving, moves)
-            && moves
-        {
+    /// Follow a row that was uploaded, or whose mesh was.
+    pub(in crate::synthetic) fn follow(&mut self, slot: u32, rows: &Rows<'_>) {
+        let Some(stand) = self.stands.get_mut(slot as usize) else {
+            return;
+        };
+        *stand = rows.stand(slot);
+        self.measured = false;
+        let now = rows.row(slot);
+        let stays = now.previous[3].map(f32::to_bits) == now.current[3].map(f32::to_bits)
+            && !now.basis_blends();
+        let moves = stand.is_some() && !stays;
+        if !std::mem::replace(&mut self.in_motion[slot as usize], moves) && moves {
             self.moving.push(slot);
         }
     }
@@ -331,6 +398,7 @@ impl Kept {
     /// Draw every map whole next time.
     pub(in crate::synthetic) fn forget(&mut self) {
         self.sheets = [Sheet::UNKNOWN; SHEETS];
+        self.heights = None;
         self.planned = None;
     }
 
@@ -339,7 +407,7 @@ impl Kept {
         &mut self,
         rasters: &[Option<Raster>; SHEETS],
         rows: &Rows<'_>,
-        contributed: &CasterChanges,
+        contributed: Option<&CasterChanges>,
     ) -> [Redraw; SHEETS] {
         if let Some(lost) = self.planned.take() {
             for (sheet, _) in self
@@ -350,12 +418,19 @@ impl Kept {
             {
                 *sheet = Sheet::UNKNOWN;
             }
+            if lost.heights != self.heights {
+                self.heights = None;
+            }
         }
-        // The pipelines that cull a caster's far side leave other depths than the ones that draw both.
-        let two_sided = rows.two_sided;
-        if two_sided != self.drawn_two_sided {
+        let manner = Manner {
+            two_sided: rows.two_sided,
+            contributed: contributed.is_some(),
+        };
+        if manner != self.drawn_manner {
             self.sheets = [Sheet::UNKNOWN; SHEETS];
         }
+        let nothing = CasterChanges::default();
+        let contributed = contributed.unwrap_or(&nothing);
         let changes = self.changes(rows, contributed);
         let mut sheets = self.sheets;
         let redraws = std::array::from_fn(|index| {
@@ -377,11 +452,28 @@ impl Kept {
         });
         self.planned = Some(Planned {
             sheets,
+            heights: self
+                .heights
+                .filter(|_| redraws[HEIGHT_LAYER] == Redraw::Keep),
             drew: redraws.map(|redraw| redraw != Redraw::Keep),
             alpha: self.alpha,
-            two_sided,
+            manner,
         });
         redraws
+    }
+
+    /// Say whether the picture just planned makes the air's shadow heights anew.
+    pub(super) fn plan_heights(&mut self, from: HeightsFrom) -> bool {
+        self.planned
+            .as_mut()
+            .is_none_or(|planned| planned.heights.replace(from) != Some(from))
+    }
+
+    /// Whether the picture just planned draws a map.
+    pub(in crate::synthetic) fn draws(&self, sheet: usize) -> bool {
+        self.planned
+            .as_ref()
+            .is_some_and(|planned| planned.drew[sheet])
     }
 
     /// The last plan's commands are on their way to the device.
@@ -390,8 +482,9 @@ impl Kept {
             return;
         };
         self.sheets = planned.sheets;
+        self.heights = planned.heights;
         self.drawn_alpha = planned.alpha;
-        self.drawn_two_sided = planned.two_sided;
+        self.drawn_manner = planned.manner;
         for was in self.was.drain(..) {
             self.noted[was.slot as usize] = false;
         }
@@ -404,29 +497,31 @@ impl Kept {
         let mut changes = Changes::default();
         for was in &self.was {
             let now = rows.row(was.slot);
-            let caster = rows.caster(was.slot);
+            let stand = self.stands[was.slot as usize];
             let same = !was.reshaped
-                && was.caster == caster
-                && was.record.mesh() == now.mesh()
-                && was.record.is_active() == now.is_active()
-                && was.record.casts_shadow() == now.casts_shadow();
-            push_row(
-                &mut changes,
-                (&was.record, was.caster, self.drawn_alpha),
-                (now, caster, self.alpha),
-                same,
-            );
+                && was.caster == rows.caster(was.slot)
+                && was.record.mesh() == now.mesh();
+            if same && let (Some((before, was_width)), Some((after, width))) = (was.stand, stand) {
+                let moved = moved(
+                    was.record.presented(self.drawn_alpha),
+                    now.presented(self.alpha),
+                    was.caster,
+                );
+                if moved > 0.0 {
+                    let both = (before.union(after), was_width.max(width));
+                    changes.stood(Some(both), moved);
+                }
+            } else {
+                changes.stood(was.stand, f32::INFINITY);
+                changes.stood(stand, f32::INFINITY);
+            }
         }
-        if self.alpha.to_bits() != self.drawn_alpha.to_bits() {
+        let passed = (self.alpha - self.drawn_alpha).abs();
+        if passed > 0.0 {
             for &slot in &self.moving {
                 if self.in_motion[slot as usize] && !self.noted[slot as usize] {
-                    let (row, caster) = (rows.row(slot), rows.caster(slot));
-                    push_row(
-                        &mut changes,
-                        (row, caster, self.drawn_alpha),
-                        (row, caster, self.alpha),
-                        true,
-                    );
+                    let farthest = farthest_in_a_tick(rows.row(slot), rows.caster(slot));
+                    changes.stood(self.stands[slot as usize], farthest * passed);
                 }
             }
         }
@@ -458,55 +553,31 @@ fn corners(bounds: ShadowBounds) -> (Vec3, Vec3) {
     bounds.corners().map(Vec3::from_array).into()
 }
 
-/// Add a row's box where it was and where it is, unless it stands where it stood.
-fn push_row(
-    changes: &mut Changes,
-    (was, was_box, then): (&InstanceRecord, CasterBox, f32),
-    (now, now_box, alpha): (&InstanceRecord, CasterBox, f32),
-    same: bool,
-) {
-    let models = [was.presented(then), now.presented(alpha)];
-    let moved = if same {
-        let [before, after] = models.map(|model| Mat4::from_cols_array_2d(&model));
-        let side = now_box.axis_reach();
-        let turned: f32 = (0..3)
-            .map(|axis| (after.col(axis) - before.col(axis)).truncate().length() * side[axis])
-            .sum();
-        turned + (after.w_axis - before.w_axis).truncate().length()
-    } else {
-        f32::INFINITY
+/// At least as far as any point of the box moved between two models.
+fn moved(before: [[f32; 4]; 4], after: [[f32; 4]; 4], caster: CasterBox) -> f32 {
+    let by = Mat4::from_cols_array_2d(&after) - Mat4::from_cols_array_2d(&before);
+    let turned: f32 = [by.x_axis, by.y_axis, by.z_axis]
+        .iter()
+        .zip(caster.axis_reach())
+        .map(|(column, side)| column.truncate().length() * side)
+        .sum();
+    turned + by.w_axis.truncate().length()
+}
+
+/// At least as far as any point of a row's box goes in a whole tick, at an even pace.
+fn farthest_in_a_tick(row: &InstanceRecord, caster: CasterBox) -> f32 {
+    let vector = |lanes: [f32; 4]| Vec4::from_array(lanes).truncate();
+    let went = vector(row.current[3]).distance(vector(row.previous[3]));
+    let Some(reach) = caster.swept(row) else {
+        return went;
     };
-    if moved == 0.0 {
-        return;
-    }
-    let mut boxes = [(was, was_box), (now, now_box)]
-        .into_iter()
-        .zip(models)
-        .filter(|((record, _), _)| record.is_active() && record.casts_shadow())
-        .map(|((record, caster), model)| {
-            let [x, y, z, at] = model.map(|column| Vec4::from_array(column).truncate());
-            let [a, b, c] = caster.half;
-            let half = x.abs() * a + y.abs() * b + z.abs() * c;
-            let centre = at + x * caster.center[0] + y * caster.center[1] + z * caster.center[2];
-            Change {
-                low: centre - half,
-                high: centre + half,
-                moved,
-                width: CasterBox::world_cast_width(caster.cast_width, record),
-            }
-        });
-    match (boxes.next(), boxes.next()) {
-        (Some(one), Some(other)) if same => changes.push(Change {
-            low: one.low.min(other.low),
-            high: one.high.max(other.high),
-            moved,
-            width: one.width.max(other.width),
-        }),
-        (one, other) => one
-            .into_iter()
-            .chain(other)
-            .for_each(|change| changes.push(change)),
-    }
+    // The previous basis is stored turned to face the current one, with half the turn beside it.
+    let half_turn = Vec3::from_array(std::array::from_fn(|axis| row.previous[axis][3]));
+    let stretched: f32 = (0..3)
+        .zip(caster.axis_reach())
+        .map(|(axis, side)| vector(row.current[axis]).distance(vector(row.previous[axis])) * side)
+        .sum();
+    went + 2.0 * half_turn.length() * reach + stretched
 }
 
 impl Sheet {

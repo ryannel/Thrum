@@ -25,18 +25,21 @@ struct World {
     sun: Vec3,
     /// The matrices the last picture asked for.
     wanted: [Option<Raster>; SHEETS],
+    /// Whether the last picture made the air's shadow heights.
+    heights: bool,
 }
 
 impl World {
     fn new(rows: Vec<InstanceRecord>) -> Self {
         Self {
             places: (0..u32::try_from(rows.len()).unwrap()).collect(),
-            kept: Kept::new(&rows),
+            kept: Kept::new(&rows, None),
             rows,
             eye: Vec3::new(3.1, 1.7, -2.4),
             ahead: Vec3::NEG_Z,
             sun: Vec3::new(0.35, 0.6, 0.4).normalize(),
             wanted: [None; SHEETS],
+            heights: false,
         }
     }
 
@@ -49,10 +52,16 @@ impl World {
         };
         self.kept.note(slot, &rows, false);
         self.rows[slot as usize] = row;
-        self.kept.follow(slot, &self.rows[slot as usize]);
+        let rows = Rows {
+            records: &self.rows,
+            places: &self.places,
+            casters: None,
+            two_sided: false,
+        };
+        self.kept.follow(slot, &rows);
     }
 
-    fn record(&mut self, contributed: &CasterChanges) -> [Redraw; SHEETS] {
+    fn record(&mut self, contributed: Option<&CasterChanges>) -> [Redraw; SHEETS] {
         let view = SyntheticView::perspective(
             self.eye.to_array(),
             (self.eye + self.ahead).to_array(),
@@ -63,8 +72,7 @@ impl World {
             4000.0,
         )
         .unwrap();
-        let fit = FitInputs::new(&view, (&self.rows, None), self.sun, DepthStore::Held)
-            .unwrap()
+        let fit = FitInputs::new(&view, self.kept.bounds(), self.sun, DepthStore::Held)
             .fit(None)
             .unwrap();
         self.wanted = fit.sheets(true);
@@ -74,11 +82,13 @@ impl World {
             casters: None,
             two_sided: false,
         };
-        self.kept.plan(&self.wanted, &rows, contributed)
+        let redraws = self.kept.plan(&self.wanted, &rows, contributed);
+        self.heights = self.kept.plan_heights(fit.heights_from(self.sun));
+        redraws
     }
 
     fn picture(&mut self) -> [Redraw; SHEETS] {
-        let drawn = self.record(&CasterChanges::default());
+        let drawn = self.record(Some(&CasterChanges::default()));
         self.kept.submitted();
         drawn
     }
@@ -252,7 +262,7 @@ fn sun_maps_kept_a_discarded_recording_leaves_what_it_drew_unknown() {
     let mut world = World::new(vec![body(0, Vec3::ZERO, 0.4)]);
     world.picture();
     world.change(0, body(0, Vec3::X * 0.2, 0.4));
-    let lost = world.record(&CasterChanges::default());
+    let lost = world.record(Some(&CasterChanges::default()));
     assert!(matches!(lost[0], Redraw::Part(_)));
     let again = world.picture();
     for sheet in 0..DRAWN {
@@ -265,13 +275,41 @@ fn sun_maps_kept_a_discarded_recording_leaves_what_it_drew_unknown() {
 }
 
 #[test]
+fn sun_maps_kept_the_air_reads_its_shadow_heights_again_when_they_changed() {
+    let mut world = World::new(vec![body(0, Vec3::ZERO, 4.0), body(1, Vec3::X * 9.0, 9.0)]);
+    let mut made = |change: &dyn Fn(&mut World)| {
+        change(&mut world);
+        world.picture();
+        world.heights
+    };
+    assert!(made(&|_| ()));
+    assert!(!made(&|world| world.ahead = Vec3::X));
+    // Too little for the coarse height map to show, and then enough.
+    assert!(!made(&|world| world.change(0, body(0, Vec3::X, 4.0))));
+    assert!(made(&|world| world.change(0, body(0, Vec3::X * 12.0, 4.0))));
+    assert!(!made(&|_| ()));
+    assert!(made(
+        &|world| world.sun = Vec3::new(0.35, 0.61, 0.4).normalize()
+    ));
+    assert!(!made(&|_| ()));
+    // A recording nobody submitted may have made them of another Sun.
+    assert!(made(&|world| {
+        let sun = world.sun;
+        world.sun = Vec3::Y;
+        world.record(Some(&CasterChanges::default()));
+        world.sun = sun;
+    }));
+    assert!(!made(&|_| ()));
+}
+
+#[test]
 fn sun_maps_kept_a_contribution_answers_for_its_own_casters() {
     let mut world = World::new(vec![body(0, Vec3::ZERO, 1.0)]);
     world.picture();
     let bounds = ShadowBounds::new([4.0, 0.0, 4.0], [5.0, 2.0, 5.0]).unwrap();
     let mut moved = CasterChanges::default();
     moved.moved(bounds, 0.05);
-    let redraws = world.record(&moved);
+    let redraws = world.record(Some(&moved));
     world.kept.submitted();
     assert!(matches!(redraws[0], Redraw::Part(_)));
     assert_eq!(
@@ -281,7 +319,7 @@ fn sun_maps_kept_a_contribution_answers_for_its_own_casters() {
     );
     let mut replaced = CasterChanges::default();
     replaced.replaced(bounds);
-    let redraws = world.record(&replaced);
+    let redraws = world.record(Some(&replaced));
     world.kept.submitted();
     assert_eq!(drawn(&redraws), DRAWN);
     assert!(
@@ -292,7 +330,7 @@ fn sun_maps_kept_a_contribution_answers_for_its_own_casters() {
     // Another level of detail is no hurry, and the maps do not all take it up in one picture.
     let mut detail = CasterChanges::default();
     detail.other_detail(bounds);
-    assert_eq!(drawn(&world.record(&detail)), 0);
+    assert_eq!(drawn(&world.record(Some(&detail))), 0);
     world.kept.submitted();
     let waits: Vec<_> = (0..40).map(|_| drawn(&world.picture())).collect();
     assert_eq!(waits.iter().sum::<usize>(), DRAWN, "{waits:?}");
@@ -300,11 +338,14 @@ fn sun_maps_kept_a_contribution_answers_for_its_own_casters() {
     // One that cannot say is drawn whole now and in the next picture.
     let mut unknown = CasterChanges::default();
     unknown.everything();
-    let redraws = world.record(&unknown);
+    let redraws = world.record(Some(&unknown));
     world.kept.submitted();
     assert_eq!(redraws[..DRAWN], [Redraw::Whole; DRAWN]);
     assert_eq!(drawn(&world.picture()), DRAWN);
     assert_eq!(drawn(&world.picture()), 0);
+    // Nor can one that is gone.
+    let redraws = world.record(None);
+    assert_eq!(redraws[..DRAWN], [Redraw::Whole; DRAWN]);
 }
 
 #[test]

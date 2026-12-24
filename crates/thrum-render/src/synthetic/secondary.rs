@@ -790,7 +790,9 @@ impl PreparedSynthetic {
     pub(super) fn upload_secondary_views(&self) -> Result<UploadViews, RenderError> {
         upload_views(
             self.secondary.iter().map(|slot| slot.handle.asked()),
-            self.shadow.as_ref().map(|world| &world.inputs),
+            self.shadow
+                .as_ref()
+                .map(super::shadow::ShadowPrepared::inputs),
             |index, request| {
                 let camera = SecondaryPrepared::camera(self, request);
                 let record = self.secondary[index].upload(
@@ -811,7 +813,7 @@ impl PreparedSynthetic {
 /// Compact only after assigning the stable surface index.
 pub(super) fn upload_views(
     requests: impl Iterator<Item = Option<SecondaryViewRequest>>,
-    world: Option<&super::shadow::FitInputs>,
+    world: Option<super::shadow::FitInputs>,
     mut upload: impl FnMut(
         usize,
         &SecondaryViewRequest,
@@ -832,7 +834,7 @@ pub(super) fn upload_views(
             sun_casters,
             shadow_count: request.cascades,
             shadow_reach: request.shadow_reach,
-            sun_layers: match world {
+            sun_layers: match &world {
                 Some(inputs) => inputs
                     .for_secondary(&request.camera, (request.cascades, request.shadow_reach))
                     .local_layers(index)?,

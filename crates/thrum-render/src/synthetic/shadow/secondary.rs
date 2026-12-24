@@ -49,7 +49,7 @@ impl ShadowPrepared {
             },
             maps,
             // A view is drawn whole each time it is drawn.
-            kept: Arc::new(Mutex::new(Kept::new(&[]))),
+            kept: Arc::new(Mutex::new(Kept::new(&[], None))),
             fitted: self.fitted.clone(),
             filter_sampler: self.filter_sampler.clone(),
             sample_buffer: device.create_buffer(&wgpu::BufferDescriptor {
@@ -68,10 +68,10 @@ impl ShadowPrepared {
         profile: (u32, f32),
         bounds: Option<ShadowBounds>,
     ) -> Result<[super::Mat4; SECONDARY_LAYERS as usize], RenderError> {
-        let bounds = bounds.filter(|bounds| world.inputs.fit(Some(*bounds)).is_ok());
-        let inputs = world.inputs.for_secondary(camera, profile);
-        let mut fitted = inputs.fit(bounds)?;
-        let world_fit = world.inputs.fit(bounds)?;
+        let world = world.inputs();
+        let bounds = bounds.filter(|bounds| world.fit(Some(*bounds)).is_ok());
+        let mut fitted = world.for_secondary(camera, profile).fit(bounds)?;
+        let world_fit = world.fit(bounds)?;
         fitted.matrices[super::HEIGHT_LAYER] = world_fit.matrices[super::HEIGHT_LAYER];
         fitted.samples.height_view_proj = world_fit.samples.height_view_proj;
         fitted.samples.horizon = world_fit.samples.horizon;

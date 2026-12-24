@@ -135,6 +135,7 @@ fn main() {
             ("AIR_SHADOW_SIZE", AIR_SHADOW_SIZE),
             ("SHADOW_HEIGHT_LAYER", SHADOW_HEIGHT_LAYER),
             ("SHADOW_HEIGHT_SIZE", SHADOW_HEIGHT_SIZE),
+            ("SHADOW_REFRACTED_SIZE", SHADOW_REFRACTED_SIZE),
         ],
         &[],
     );

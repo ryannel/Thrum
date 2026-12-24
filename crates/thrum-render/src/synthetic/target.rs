@@ -1,7 +1,7 @@
 //! Target preparation and late surface rebinding; no frame recording.
 use super::{
-    AirShadowTarget, GraphTextures, OffscreenTarget, PreToneViews, PreparedPreToneInput,
-    PreparedSynthetic, RenderError, TargetResources, temporal,
+    GraphTextures, OffscreenTarget, PreToneViews, PreparedPreToneInput, PreparedSynthetic,
+    RenderError, TargetResources, temporal,
 };
 impl OffscreenTarget {
     pub(crate) fn bind_surface_graph(
@@ -205,26 +205,6 @@ impl super::SyntheticTargetInputs {
                 exposure: &self.exposure_samples,
             },
         )
-    }
-
-    pub(super) fn prepare_target_air_shadow(
-        &self,
-        device: &wgpu::Device,
-        textures: &GraphTextures,
-        ids: &TargetResources,
-    ) -> Result<Option<AirShadowTarget>, RenderError> {
-        match (&self.air_shadow, &ids.air_shadow) {
-            (Some(air), Some(id)) => air
-                .target(
-                    device,
-                    textures.texture(id).ok_or(RenderError::GraphPassMismatch)?,
-                    self.shadow.as_ref().map(|sun| (&sun.samples, &sun.maps)),
-                    &self.directional_buffer,
-                )
-                .map(Some),
-            (None, None) => Ok(None),
-            _ => Err(RenderError::GraphPassMismatch),
-        }
     }
 
     pub(super) fn prepare_target_volume(&self, device: &wgpu::Device) -> Option<wgpu::BindGroup> {

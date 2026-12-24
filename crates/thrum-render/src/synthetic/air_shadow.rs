@@ -3,7 +3,7 @@
 //! height below which air is hidden from the Sun, sampled by the shadowed aerial
 //! perspective. Prepared with the shadow recipe when atmosphere lighting is on.
 
-use super::shadow::ShadowTarget;
+use super::shadow::ShadowPrepared;
 use super::{DIRECTIONAL_BYTES, RenderError, shadow};
 use crate::binding;
 use crate::graph::PassBody;
@@ -20,6 +20,7 @@ pub(crate) const AIR_SHADOW_PASS: &str = PassKey::AirShadow.constant_name();
 /// Output columns per side: two caster height texels each, the same footprint.
 pub(super) use crate::shader_constants::AIR_SHADOW_SIZE as SIZE;
 pub(super) const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg32Float;
+const HEIGHTS_OWNER: u64 = 0x4149_5253;
 
 /// The forward pass's binding of the heights (view group, binding 4).
 pub(super) const VIEW_ENTRY: wgpu::BindGroupLayoutEntry = binding::texture(
@@ -68,13 +69,7 @@ fn clear_aerial_source(atmosphere: bool, shadowed: bool) -> &'static str {
     }
 }
 
-/// A target's heights and the compute bindings that write them.
-pub(super) struct AirShadowTarget {
-    view: wgpu::TextureView,
-    group: wgpu::BindGroup,
-}
-
-impl AirShadowTarget {
+impl AirShadowPrepared {
     pub(super) fn view_entry(&self) -> wgpu::BindGroupEntry<'_> {
         wgpu::BindGroupEntry {
             binding: VIEW_ENTRY.binding,
@@ -83,14 +78,15 @@ impl AirShadowTarget {
     }
 }
 
-/// Declare the heights and their compute pass, which reads the shadow samples, the caster maps
-/// and the directional light; the forward pass (`accesses`) samples the heights.
+/// Declare the heights and the pass that fills them, which reads the shadow samples, the caster
+/// maps and the directional light; the forward pass (`accesses`) samples the heights. Every frame
+/// has the same heights and fills them only when what they were made from has changed.
 pub(super) fn append_graph(
     graph: &mut FrameGraph,
     key: PipelineKey,
+    prepared: &AirShadowPrepared,
     [maps, directional]: [ResourceId; 2],
     accesses: &mut Vec<Access>,
-    copy_heights: bool,
 ) -> Result<ResourceId, RenderError> {
     let sample = graph.resource(
         ResourceDescriptor::Buffer {
@@ -100,23 +96,12 @@ pub(super) fn append_graph(
         ResourceScope::Imported { initialized: true },
     )?;
     let heights = graph.resource(
-        ResourceDescriptor::Texture {
-            dimension: crate::graph::TextureKind::D2,
-            width: SIZE,
-            height: SIZE,
-            layers: 1,
-            mips: 1,
-            samples: 1,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                | wgpu::TextureUsages::TEXTURE_BINDING
-                | if copy_heights {
-                    wgpu::TextureUsages::COPY_SRC
-                } else {
-                    wgpu::TextureUsages::empty()
-                },
+        ResourceDescriptor::of_texture(prepared.heights()),
+        ResourceScope::Persistent {
+            owner: HEIGHTS_OWNER,
+            epoch: key.device_generation,
+            initialized: true,
         },
-        ResourceScope::Transient,
     )?;
     let read = |resource, range, kind| Access::new(resource, range, kind);
     graph.declare(
@@ -148,28 +133,30 @@ pub(super) fn append_graph(
 #[derive(Clone)]
 pub(super) struct AirShadowPrepared {
     pipeline: crate::runtime::RenderPipeline,
-    layout: wgpu::BindGroupLayout,
+    view: wgpu::TextureView,
+    group: wgpu::BindGroup,
 }
 
 impl AirShadowPrepared {
     pub(super) fn new(
         device: &crate::runtime::DeviceSite,
-        sample_bytes: u64,
-        light_bytes: u64,
+        shadow: &ShadowPrepared,
+        light: &wgpu::Buffer,
+        copy_heights: bool,
     ) -> Self {
         let uniform =
             |binding, bytes| binding::uniform(binding, wgpu::ShaderStages::FRAGMENT, bytes);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("synthetic Sun air shadow heights"),
             entries: &[
-                uniform(0, sample_bytes),
+                uniform(0, shadow::SAMPLE_BYTES as u64),
                 binding::texture(
                     1,
                     wgpu::ShaderStages::FRAGMENT,
                     wgpu::TextureSampleType::Depth,
                     wgpu::TextureViewDimension::D2Array,
                 ),
-                uniform(2, light_bytes),
+                uniform(2, DIRECTIONAL_BYTES),
             ],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -204,33 +191,36 @@ impl AirShadowPrepared {
             multiview_mask: None,
             cache: None,
         });
-        Self {
-            pipeline,
-            layout: layout.into_raw(),
-        }
-    }
-
-    pub(super) fn target(
-        &self,
-        device: &wgpu::Device,
-        texture: &wgpu::Texture,
-        shadow: Option<(&wgpu::Buffer, &ShadowTarget)>,
-        light: &wgpu::Buffer,
-    ) -> Result<AirShadowTarget, RenderError> {
-        let (samples, maps) = shadow.ok_or(RenderError::GraphPassMismatch)?;
-        let maps = &maps.array_view;
-        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let heights = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("synthetic Sun air shadow heights"),
+            size: wgpu::Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: if copy_heights {
+                usage | wgpu::TextureUsages::COPY_SRC
+            } else {
+                usage
+            },
+            view_formats: &[],
+        });
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("synthetic Sun air shadow heights"),
-            layout: &self.layout,
+            layout: &layout,
             entries: &[
                 wgpu::BindGroupEntry {
                     binding: 0,
-                    resource: samples.as_entire_binding(),
+                    resource: shadow.sample_buffer.as_entire_binding(),
                 },
                 wgpu::BindGroupEntry {
                     binding: 1,
-                    resource: wgpu::BindingResource::TextureView(maps),
+                    resource: wgpu::BindingResource::TextureView(&shadow.maps().array_view),
                 },
                 wgpu::BindGroupEntry {
                     binding: 2,
@@ -238,13 +228,20 @@ impl AirShadowPrepared {
                 },
             ],
         });
-        Ok(AirShadowTarget { view, group })
+        Self {
+            pipeline,
+            view: heights.create_view(&wgpu::TextureViewDescriptor::default()),
+            group,
+        }
+    }
+
+    pub(super) fn heights(&self) -> &wgpu::Texture {
+        self.view.texture()
     }
 
     pub(super) fn encode(
         &self,
         encoder: &mut wgpu::CommandEncoder,
-        target: &AirShadowTarget,
         generation: u64,
         compiled: &CompiledPass,
         resource: &ResourceId,
@@ -256,7 +253,7 @@ impl AirShadowPrepared {
                 [Some(GraphColorAttachment {
                     resource,
                     range: 0..1,
-                    view: &target.view,
+                    view: &self.view,
                     clear: wgpu::Color::BLACK,
                 })],
                 None,
@@ -265,7 +262,7 @@ impl AirShadowPrepared {
             )?
             .ok_or(RenderError::GraphPassMismatch)?;
         pass.set_pipeline(&self.pipeline);
-        pass.set_bind_group(0, &target.group, &[]);
+        pass.set_bind_group(0, &self.group, &[]);
         pass.draw(0..3, 0..1);
         Ok(())
     }

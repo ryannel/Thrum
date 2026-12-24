@@ -134,7 +134,6 @@ fn sun_cascades_gpu_handover_keeps_wide_casters_and_fades_fine_only_casters() {
     let count = SUN_CASCADE_COUNT - 1;
     let mut scene = scene(2 * count);
     let fit = fit_inputs(&scene.view, (&[], None), Vec3::Y)
-        .unwrap()
         .fit(None)
         .unwrap();
     let mut receivers = Vec::new();
@@ -220,10 +219,7 @@ fn contact_beside_distant_penumbra(device: &wgpu::Device, queue: &wgpu::Queue) {
     let mut scene = scene(2);
     let (y, z) = 23.0_f32.to_radians().sin_cos();
     let sun = Vec3::new(0.0, y, z);
-    let fit = fit_inputs(&scene.view, (&[], None), sun)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&scene.view, (&[], None), sun).fit(None).unwrap();
     let texel = fit.samples.cascade_metrics[0][1];
     let split = 8.0 * texel / SUN_ANGULAR_RADIUS.tan();
     // At 1.5 times the split the solar disc spans twelve texels either
@@ -272,10 +268,7 @@ fn solid_wall_across_search_split(device: &wgpu::Device, queue: &wgpu::Queue) {
     let mut scene = scene(3);
     let (y, z) = 23.0_f32.to_radians().sin_cos();
     let sun = Vec3::new(0.0, y, z);
-    let fit = fit_inputs(&scene.view, (&[], None), sun)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&scene.view, (&[], None), sun).fit(None).unwrap();
     let split = 8.0 * fit.samples.cascade_metrics[0][1] / SUN_ANGULAR_RADIUS.tan();
     // The wall's sunward face crosses the eight-texel search boundary.
     // Every ray from the central strip to the solar disc still hits it.
@@ -423,7 +416,6 @@ fn sun_cascades_gpu_threshold_casts_at_quarter_texel_grid_placements() {
     };
     let mut scene = scene(16);
     let fit = fit_inputs(&scene.view, (&[], None), Vec3::Y)
-        .unwrap()
         .fit(None)
         .unwrap();
     let texel = fit.samples.cascade_metrics[0][1];

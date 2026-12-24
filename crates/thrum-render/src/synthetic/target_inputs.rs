@@ -272,15 +272,20 @@ impl PreparedSynthetic {
         }
     }
 
+    /// Draw the Sun's maps whole in the next picture.
+    pub(crate) fn forget_sun_maps(&self) {
+        if let Some(shadow) = &self.shadow {
+            shadow.kept().forget();
+        }
+    }
+
     /// Reset temporal correspondence when the authoritative world or replay
     /// timeline changes. A later submitted view establishes fresh history.
     pub fn synchronize_history(&mut self, queue: &wgpu::Queue, epoch: u128, timeline: u64) {
         let source = (epoch, timeline);
         if self.history_source != Some(source) {
             self.history.reset(queue);
-            if let Some(shadow) = &self.shadow {
-                shadow.kept().forget();
-            }
+            self.forget_sun_maps();
             if let Some(probes) = &mut self.probe_volume {
                 probes.invalidate();
             }

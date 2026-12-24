@@ -92,6 +92,10 @@ impl FitInputs {
 
 impl ShadowPrepared {
     pub(in crate::synthetic) fn main_layers(&self, cascades: bool) -> SunLayers<MAIN_LAYERS> {
-        self.fitted.main_layers(cascades)
+        self.inputs()
+            .fit(None)
+            .as_ref()
+            .unwrap_or(&self.fitted)
+            .main_layers(cascades)
     }
 }

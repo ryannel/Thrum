@@ -1832,20 +1832,11 @@ impl super::SyntheticTargetInputs {
     ) -> Result<Option<ResourceId>, RenderError> {
         let key = self.air_shadow_key();
         shadow
-            .filter(|_| self.air_shadow.is_some())
-            .map(|maps| {
+            .zip(self.air_shadow.as_ref())
+            .map(|(maps, prepared)| {
                 keys.insert(key);
-                #[cfg(all(feature = "creation-counters", target_os = "macos"))]
-                let copy_heights = self.capabilities.observe_ray_preparation;
-                #[cfg(not(all(feature = "creation-counters", target_os = "macos")))]
-                let copy_heights = false;
-                air_shadow::append_graph(
-                    graph,
-                    key,
-                    [maps.clone(), directional.clone()],
-                    accesses,
-                    copy_heights,
-                )
+                let read = [maps.clone(), directional.clone()];
+                air_shadow::append_graph(graph, key, prepared, read, accesses)
             })
             .transpose()
     }

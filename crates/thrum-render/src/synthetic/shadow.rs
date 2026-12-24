@@ -220,6 +220,31 @@ impl CasterBox {
         })
     }
 
+    /// The box in the world that holds all of it at every moment of the tick, or `None` for a row
+    /// that casts nothing.
+    fn world(self, instance: &InstanceRecord) -> Option<ShadowBounds> {
+        if !instance.is_active() || !instance.casts_shadow() {
+            return None;
+        }
+        let vector = |row: &[f32; 4]| Vec3::new(row[0], row[1], row[2]);
+        let (half, offset) = if let Some(reach) = self.swept(instance) {
+            (Vec3::splat(reach), Vec3::ZERO)
+        } else {
+            let [x, y, z, _] = &instance.current;
+            let (x, y, z) = (vector(x), vector(y), vector(z));
+            (
+                x.abs() * self.half[0] + y.abs() * self.half[1] + z.abs() * self.half[2],
+                x * self.center[0] + y * self.center[1] + z * self.center[2],
+            )
+        };
+        let [from, to] =
+            [&instance.previous[3], &instance.current[3]].map(|at| vector(at) + offset);
+        ShadowBounds::new(
+            (from.min(to) - half).to_array(),
+            (from.max(to) + half).to_array(),
+        )
+    }
+
     /// The box's half-extent along `axis` and its centre at each translation
     /// endpoint, both in world units. The unit box reproduces the legacy cube
     /// arithmetic exactly. A turning or scaling box counts as its
@@ -362,6 +387,16 @@ impl FittedShadow {
         }
     }
 
+    /// What the air's shadow heights are made from. The tallest caster is not among it: the map
+    /// it was read with stands with it, and it only ends a search early.
+    fn heights_from(&self, to_sun: Vec3) -> kept::HeightsFrom {
+        (
+            to_sun,
+            Mat4::from_cols_array_2d(&self.samples.height_view_proj),
+            self.samples.horizon,
+        )
+    }
+
     /// Every sheet this fit draws, by its place in [`kept::Kept`].
     fn sheets(&self, cascades: bool) -> [Option<kept::Raster>; kept::SHEETS] {
         std::array::from_fn(|sheet| {
@@ -422,6 +457,7 @@ pub(super) struct ShadowPrepared {
     queue: wgpu::Queue,
     view_layout: crate::runtime::PipelineInput<wgpu::BindGroupLayout>,
     pub(super) inputs: FitInputs,
+    /// The last fit of the scene's own casters, for a contribution whose casters no map can hold.
     fitted: Box<FittedShadow>,
     pub(super) sample_buffer: wgpu::Buffer,
     pub(super) filter_sampler: wgpu::Sampler,
@@ -465,7 +501,11 @@ impl ShadowPrepared {
         cascades: bool,
     ) -> Result<Self, RenderError> {
         let store = DepthStore::of(device.features());
-        let mut inputs = FitInputs::new(view, (instances, casters), light_direction, store)?;
+        if casters.is_some_and(|casters| casters.len() != instances.len()) {
+            return Err(RenderError::ShadowCasterCount);
+        }
+        let mut kept = kept::Kept::new(instances, casters);
+        let mut inputs = FitInputs::new(view, kept.bounds(), light_direction, store);
         inputs.refraction = refraction;
         let fitted = inputs.fit(None)?;
         let view_layout = caster_view_layout(device);
@@ -627,7 +667,7 @@ impl ShadowPrepared {
                 ..Default::default()
             }),
             maps,
-            kept: Arc::new(Mutex::new(kept::Kept::new(instances))),
+            kept: Arc::new(Mutex::new(kept)),
         })
     }
 
@@ -691,17 +731,30 @@ impl ShadowPrepared {
     pub(super) fn update(
         &mut self,
         view: &SyntheticView,
-        casters: (&[InstanceRecord], Option<&[CasterBox]>),
         light_direction: Vec3,
         presentation_alpha: f32,
     ) -> Result<(), RenderError> {
-        let mut inputs = FitInputs::new(view, casters, light_direction, self.store)?;
-        inputs.profile = self.inputs.profile;
-        inputs.refraction = self.inputs.refraction;
+        let casters = {
+            let mut kept = self.kept();
+            kept.present(presentation_alpha);
+            kept.bounds()
+        };
+        let inputs = FitInputs {
+            profile: self.inputs.profile,
+            refraction: self.inputs.refraction,
+            ..FitInputs::new(view, casters, light_direction, self.store)
+        };
         *self.fitted = inputs.fit(None)?;
         self.inputs = inputs;
-        self.kept().present(presentation_alpha);
         Ok(())
+    }
+
+    /// What the maps are fitted to, with the scene's casters as they are now.
+    pub(super) fn inputs(&self) -> FitInputs {
+        FitInputs {
+            casters: self.kept().bounds(),
+            ..self.inputs
+        }
     }
 
     pub(super) fn receiver_casters(&self, view: Mat4) -> SunCasterVolume {
@@ -720,19 +773,30 @@ impl ShadowPrepared {
         contribution: Option<&dyn SceneContribution>,
         cascades: bool,
     ) -> Recording {
-        let cooked = contribution
+        let inputs = self.inputs();
+        let contributed = contribution
             .and_then(SceneContribution::shadow_bounds)
-            .and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
-        let contributes = cooked.is_some();
-        let fit = cooked.unwrap_or_else(|| FittedShadow::clone(&self.fitted));
-        let mut changes = CasterChanges::default();
-        if let Some(contribution) = contribution {
+            .and_then(|bounds| inputs.fit(Some(bounds)).ok());
+        let contributes = contributed.is_some();
+        let fit = contributed
+            .or_else(|| inputs.fit(None).ok())
+            .unwrap_or_else(|| FittedShadow::clone(&self.fitted));
+        let changes = contribution.map(|contribution| {
+            let mut changes = CasterChanges::default();
             contribution.caster_changes(&mut changes);
-        }
+            changes
+        });
+        let (redraws, heights) = {
+            let mut kept = self.kept();
+            let redraws = kept.plan(&fit.sheets(cascades), rows, changes.as_ref());
+            let to_sun = inputs.rotation.row(2).truncate();
+            (redraws, kept.plan_heights(fit.heights_from(to_sun)))
+        };
         let recording = Recording {
-            redraws: self.kept().plan(&fit.sheets(cascades), rows, &changes),
-            contributes,
             fit,
+            redraws,
+            heights,
+            contributes,
         };
         let (count, outlines) = if cascades {
             (self.count(), self.outline_count())
@@ -772,7 +836,7 @@ impl ShadowPrepared {
         &self,
         bounds: Option<ShadowBounds>,
     ) -> Vec<SecondaryShadowCascade> {
-        let cooked = bounds.and_then(|bounds| self.inputs.fit(Some(bounds)).ok());
+        let cooked = bounds.and_then(|bounds| self.inputs().fit(Some(bounds)).ok());
         let fit = cooked.as_ref().unwrap_or(&self.fitted);
         (0..fit.count as usize)
             .chain(std::iter::once(HEIGHT_LAYER))
@@ -832,11 +896,17 @@ impl ShadowPrepared {
             let [left, size] = sheet_place(sheet.sheet);
             let [x, y, width, height] = sheet.patch.texels(size);
             render.set_viewport(left as f32, 0.0, size as f32, size as f32, 0.0, 1.0);
+            // The pass empties a layer that it renews. One texel is drawn even so: a tile-based GPU
+            // writes no timestamps for a pass in which every caster turns out to be elsewhere.
+            let [emptied_width, emptied_height] = if layer.renewed {
+                [1, 1]
+            } else {
+                [width, height]
+            };
+            render.set_scissor_rect(left + x, y, emptied_width, emptied_height);
+            render.set_pipeline(&self.blank);
+            render.draw(0..3, 0..1);
             render.set_scissor_rect(left + x, y, width, height);
-            if !layer.renewed {
-                render.set_pipeline(&self.blank);
-                render.draw(0..3, 0..1);
-            }
             contributed |= Self::draw_casters(&mut render, pipeline, cascade, instances, sheet);
         }
         Ok(contributed)
@@ -926,10 +996,16 @@ fn maps_usage(device: &wgpu::Device, view: &SyntheticView) -> wgpu::TextureUsage
 pub(super) struct Recording {
     fit: FittedShadow,
     redraws: [kept::Redraw; kept::SHEETS],
+    heights: bool,
     contributes: bool,
 }
 
 impl Recording {
+    /// Whether the air's shadow heights are due.
+    pub(super) fn heights(&self) -> bool {
+        self.heights
+    }
+
     /// The part of a sheet this picture draws, if any.
     pub(super) fn patch(&self, sheet: usize) -> Option<kept::Patch> {
         self.redraws[sheet].patch()
@@ -1014,61 +1090,48 @@ impl ShadowTarget {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 pub(super) struct FitInputs {
     camera: Vec3,
     /// The light's space for the Sun where it is now.
     rotation: Mat4,
-    caster_depth: Option<(f32, f32)>,
-    caster_height: Option<(f32, f32)>,
+    /// Round every caster of the scene's own rows, wherever it is in this tick.
+    casters: Option<ShadowBounds>,
     profile: Option<(u32, f32)>,
     refraction: Option<f32>,
     store: DepthStore,
 }
 
 impl FitInputs {
-    /// Refuses a box list that does not cover every slot.
     fn new(
         view: &SyntheticView,
-        (instances, casters): (&[InstanceRecord], Option<&[CasterBox]>),
+        casters: Option<ShadowBounds>,
         light_direction: Vec3,
         store: DepthStore,
-    ) -> Result<Self, RenderError> {
-        if casters.is_some_and(|casters| casters.len() != instances.len()) {
-            return Err(RenderError::ShadowCasterCount);
-        }
-        let rotation = light_rotation(light_direction);
-        let set = (instances, casters);
-        Ok(Self {
+    ) -> Self {
+        Self {
             camera: Vec3::from_array(view.camera_position()),
-            rotation,
-            caster_depth: caster_depth_bounds(rotation, set),
-            caster_height: caster_depth_bounds(light_rotation(Vec3::NEG_Y), set),
+            rotation: light_rotation(light_direction),
+            casters,
             profile: view.sun_shadow_profile(),
             refraction: None,
             store,
-        })
+        }
     }
 
+    /// Lay the maps out round the camera. `bounds` holds what a contribution casts.
     fn fit(&self, bounds: Option<ShadowBounds>) -> Result<FittedShadow, RenderError> {
         let (count, reach) = self.profile.unwrap_or((SUN_CASCADE_COUNT, RECEIVER_REACH));
-        let caster_depth = match (self.caster_depth, bounds) {
-            (depth, None) => depth,
-            (depth, Some(bounds)) => {
-                let (lo, hi) = bounds.depth_interval(depth_axis(self.rotation).to_array());
-                if !lo.is_finite() || !hi.is_finite() {
-                    return Err(RenderError::InvalidView);
-                }
-                Some(depth.map_or((lo, hi), |(a, b)| (a.min(lo), b.max(hi))))
-            }
+        let casters = match (self.casters, bounds) {
+            (Some(own), Some(contributed)) => Some(own.union(contributed)),
+            (own, contributed) => own.or(contributed),
         };
-        let caster_height = bounds.map_or(self.caster_height, |bounds| {
-            let height = bounds.depth_interval(Vec3::Y.to_array());
-            Some(
-                self.caster_height
-                    .map_or(height, |(lo, hi)| (lo.min(height.0), hi.max(height.1))),
-            )
-        });
+        let along = |axis: Vec3| casters.map(|casters| casters.depth_interval(axis.to_array()));
+        let caster_depth = along(depth_axis(self.rotation));
+        if caster_depth.is_some_and(|(near, far)| !near.is_finite() || !far.is_finite()) {
+            return Err(RenderError::InvalidView);
+        }
+        let caster_height = along(Vec3::Y);
         let (heights, height_span) = height_matrix(self.camera, caster_height)?;
         debug_assert!((heights.row(2).y * height_span - 1.0).abs() < 1e-3);
         let mut matrices = [Mat4::IDENTITY; MAPS];
@@ -1298,32 +1361,6 @@ fn depth_axis(rotation: Mat4) -> Vec3 {
     -rotation.row(2).truncate()
 }
 
-/// Exact affine-box extent along light depth, shared by all cascades.
-/// XY texel snapping does not change this depth axis. Each caster's box is
-/// its mesh bounds, or the unit cube when the scene selects no meshes.
-fn caster_depth_bounds(
-    rotation: Mat4,
-    (instances, casters): (&[InstanceRecord], Option<&[CasterBox]>),
-) -> Option<(f32, f32)> {
-    if instances.is_empty() {
-        return None;
-    }
-    let depth_axis = depth_axis(rotation);
-    let offset = -rotation.w_axis.z;
-    let mut minimum = f32::INFINITY;
-    let mut maximum = f32::NEG_INFINITY;
-    for (slot, instance) in instances.iter().enumerate() {
-        let caster = casters.map_or(CasterBox::UNIT, |casters| casters[slot]);
-        let (extent, centers) = caster.along(depth_axis, instance, caster.swept(instance));
-        for center in centers {
-            let depth = depth_axis.dot(center) + offset;
-            minimum = minimum.min(depth - extent);
-            maximum = maximum.max(depth + extent);
-        }
-    }
-    Some((minimum, maximum))
-}
-
 #[cfg(test)]
 mod tests {
     mod disk;
@@ -1343,8 +1380,22 @@ mod tests {
         view: &SyntheticView,
         set: (&[InstanceRecord], Option<&[CasterBox]>),
         sun: Vec3,
-    ) -> Result<FitInputs, RenderError> {
-        FitInputs::new(view, set, sun, DepthStore::Held)
+    ) -> FitInputs {
+        FitInputs::new(view, casters_of(set), sun, DepthStore::Held)
+    }
+
+    fn casters_of(
+        (instances, casters): (&[InstanceRecord], Option<&[CasterBox]>),
+    ) -> Option<ShadowBounds> {
+        kept::Kept::new(instances, casters).bounds()
+    }
+
+    /// The depth of a set of casters along the light.
+    fn caster_depth_bounds(
+        rotation: Mat4,
+        set: (&[InstanceRecord], Option<&[CasterBox]>),
+    ) -> Option<(f32, f32)> {
+        Some(casters_of(set)?.depth_interval(depth_axis(rotation).to_array()))
     }
 
     #[test]

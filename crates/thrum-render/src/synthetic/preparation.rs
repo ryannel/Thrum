@@ -15,7 +15,7 @@ use super::{
     SyntheticScene, TextureClasses, TransformHistory, VIEW_BYTES, VIEW_SLOTS, abi, admit_meshes,
     camera_culling, checked_display_gain, cluster, draw_witness_usage, forward, history_gpu,
     mesh_arena, mesh_rows, native_witness, pack_frame_lighting, packed_light_direction, raytrace,
-    scene_source, shadow, storage_buffer, taau, temporal,
+    scene_source, storage_buffer, taau, temporal,
 };
 use crate::abi::AbiError;
 use crate::atmosphere::{AtmospherePrepared, CloudPrepared, ground_band};
@@ -572,9 +572,14 @@ impl PreparedSynthetic {
         } else {
             None
         };
-        let air_shadow = (shadow.is_some() && atmosphere.is_some() && !view_volume).then(|| {
-            AirShadowPrepared::new(device, shadow::SAMPLE_BYTES as u64, DIRECTIONAL_BYTES)
-        });
+        #[cfg(all(feature = "creation-counters", target_os = "macos"))]
+        let copy_heights = capabilities.observe_ray_preparation;
+        #[cfg(not(all(feature = "creation-counters", target_os = "macos")))]
+        let copy_heights = false;
+        let air_shadow = shadow
+            .as_ref()
+            .filter(|_| atmosphere.is_some() && !view_volume)
+            .map(|shadow| AirShadowPrepared::new(device, shadow, &directional, copy_heights));
         let views: Vec<wgpu::TextureView> = classes
             .arrays()
             .iter()

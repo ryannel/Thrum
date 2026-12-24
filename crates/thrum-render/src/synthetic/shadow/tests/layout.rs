@@ -36,7 +36,6 @@ fn sun_cascade_layout_is_radial_steps_by_whole_texels_and_measures_upstream() {
         .unwrap();
         let fit = |camera: &SyntheticView| {
             fit_inputs(camera, (&[], None), sun)
-                .unwrap()
                 .fit(Some(bounds))
                 .unwrap()
         };
@@ -113,7 +112,6 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
             (&[], None),
             sun,
         )
-        .unwrap()
     };
     let review_eye = Vec3::new(0.0, 0.0, -0.001_945_409_6);
     check(&input(review_eye, Vec3::Y).fit(None).unwrap(), review_eye);
@@ -142,10 +140,7 @@ fn sun_cascade_layout_preserves_the_guard_in_every_drawing() {
 #[test]
 fn sun_cascade_layout_places_the_four_drawings_on_a_rotated_grid() {
     let camera = view(Vec3::ZERO, Vec3::NEG_Z, 0.7, 0.1, 100.0);
-    let fit = fit_inputs(&camera, (&[], None), Vec3::Y)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&camera, (&[], None), Vec3::Y).fit(None).unwrap();
     assert_eq!(outline_count(SUN_CASCADE_COUNT, RECEIVER_REACH), 3);
     assert_eq!(outline_count(1, 128.0), 0);
     assert_eq!(outline_count(2, 16.0), 2);
@@ -183,7 +178,6 @@ fn sun_cascade_layout_profiles_and_bias() {
     for count in [0, 1, 3, SUN_CASCADE_COUNT] {
         let selected = camera.with_sun_shadow_profile(count, 128.0).unwrap();
         let fit = fit_inputs(&selected, (&[], None), Vec3::Y)
-            .unwrap()
             .fit(None)
             .unwrap();
         assert_eq!(fit.samples.profile[..2], [count as f32, 128.0]);
@@ -556,10 +550,7 @@ fn sun_cascade_layout_membership_uses_smallest_axis_instead_of_bounds() {
     let selection = selection.unwrap();
     let caster = CasterBox::from_mesh(arena.row(selection.slots[0]).unwrap());
     let width = CasterBox::world_cast_width(caster.cast_width, &InstanceRecord::identity(0, 0));
-    let fit = fit_inputs(&camera, (&[], None), Vec3::Y)
-        .unwrap()
-        .fit(None)
-        .unwrap();
+    let fit = fit_inputs(&camera, (&[], None), Vec3::Y).fit(None).unwrap();
     let rejected = 7;
     let texel = fit.samples.cascade_metrics[rejected][1];
     let view = Mat4::from_cols_array_2d(&fit.caster_view(rejected, MAPS).light_view_proj);
@@ -636,7 +627,6 @@ fn sun_cascade_layout_packs_height_support_and_solar_lower_limb() {
     let direction = Vec3::ONE.normalize();
     let bounds = ShadowBounds::new([-100.0; 3], [100.0, 2000.0, 100.0]).unwrap();
     let fit = fit_inputs(&camera, (&[], None), direction)
-        .unwrap()
         .fit(Some(bounds))
         .unwrap();
     let [height, lower, up_the_light, _] = fit.samples.height_support;
