@@ -12,6 +12,49 @@ impl<G: WindowGame + 'static> App<G> {
         self.set_pointer_capture(capture);
     }
 
+    /// Do what the game and its player ask of the pointer and the window.
+    pub(super) fn follow_player(&mut self) {
+        self.apply_pointer_capture();
+        self.follow_window_ask();
+    }
+
+    /// Tell the game how its window stands, and do what its player asks of it.
+    fn follow_window_ask(&mut self) {
+        let Some(native) = &self.window_mode else {
+            return;
+        };
+        // A window an unattended run opened stays where it was put.
+        let full_screen = self
+            .placement
+            .unattended()
+            .is_none()
+            .then(|| native.fullscreen());
+        let state = crate::WindowState {
+            full_screen,
+            paces: self.panel_hz() > 60.5 && self.config.mac_frame_rate.is_none(),
+            closes: true,
+        };
+        let ask = self.game.window_ask();
+        let paces = self.asked.sixty != ask.sixty;
+        self.asked.sixty = ask.sixty;
+        self.asked.close = ask.close;
+        // The window moves between the two for a while, and is neither.
+        if !self.output_mode.held() {
+            if self.told != Some(state) {
+                self.told = Some(state);
+                self.game.window_is(state);
+            } else if self.asked.full_screen != ask.full_screen {
+                self.asked.full_screen = ask.full_screen;
+                if ask.full_screen.is_some() && ask.full_screen != full_screen {
+                    native.toggle();
+                }
+            }
+        }
+        if paces {
+            self.ask_for_rate();
+        }
+    }
+
     pub(super) fn window_key(
         &mut self,
         code: KeyCode,

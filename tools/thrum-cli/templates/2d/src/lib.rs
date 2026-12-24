@@ -15,4 +15,6 @@ fn play(scene: &mut Scene) {
     scene.background(Color::NIGHT);
     scene.camera(Camera2d::exactly(24.0, 18.0));
     scene.players().spawn(rules::ship).control(rules::steer);
+    // Escape, a pad's menu button or the button on a phone pauses, with the player's options.
+    scene.pause_menu(PauseMenu::new());
 }

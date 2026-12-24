@@ -40,7 +40,7 @@ fn close(menu: MyInput<'_, Menu>, mut closed: Screen<'_, u32>) {
 fn build(more: bool) -> Game {
     let game = Game::new("Progress")
         .saved::<Records>(RECORDS)
-        .local_settings::<View>()
+        .local_options::<View>()
         .scene(|scene: &mut Scene| {
             scene.rules(bank);
             scene.each_frame(close);
@@ -99,7 +99,7 @@ fn a_saved_change_keeps_what_the_player_keeps() {
             .screen()
             .edit_setting("view.shake", false)
             .expect("a setting");
-        let close = crate::frame::pad::field_key::<Menu>("close");
+        let close = crate::frame::pad::field_key(crate::names::type_name::<Menu>(), "close");
         let remap = first.screen.input.remap.get_mut();
         remap.bindings.push((close, vec!["Key::Q".to_owned()]));
         remap.changed = true;

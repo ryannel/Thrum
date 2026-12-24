@@ -16,6 +16,7 @@
 
 extern crate self as thrum;
 
+mod choice;
 mod content;
 mod data;
 #[cfg(feature = "dev")]
@@ -65,6 +66,7 @@ mod transform;
 pub mod walkers3d;
 mod weather;
 
+pub use choice::Choice;
 pub use content::{Content, ContentType, Id, test_id};
 pub use data::{Component, Data, Event, PhaseType, Resource, SceneType};
 pub use entity::family::{Family, Part};
@@ -91,12 +93,13 @@ pub use frame::shader::{ShaderInput, ShaderInputs, ShaderValue};
 pub use frame::shape::{DrawnShape, DrawnShapeKind, LineDraw, RingDraw, ShapeDraw};
 pub use frame::sky::{Ground, Sky};
 pub use frame::spot::Spot3d;
-pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use frame::{
-    Binding, Bindings, ButtonView, Device, Frame, InputContext, LocalPlayer, LocalSeats, Me, Modal,
-    MyInput, Pad, PadId, Pause, Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request,
-    Rumble, RumblePulse, Screen, TextView, Ui,
+    Accessibility, Binding, Bindings, ButtonView, ChoiceView, Device, Frame, Holding, InputContext,
+    LocalPlayer, LocalSeats, Me, Modal, MyInput, Options, OptionsPart, Pad, PadId, Pause,
+    PauseMenu, Pointer, PointerCapture, Pose2d, Pose3d, PromptView, Request, Rumble, RumblePulse,
+    Screen, SliderView, TextSize, TextView, ToggleView, Ui,
 };
+pub use frame::{Align, Panel, ShownText, Size, Style, Theme};
 pub use game::{
     Game, LocalPlayers, NewGame, Playtest, PlaytestNumber, Recording, RulesModule, Split, TestGame,
     TestPad, TestPlayer, TestScreen, TestSetup,
@@ -300,24 +303,25 @@ pub use thrum_derive::Save;
 pub mod prelude {
     pub use crate::rule::Scheduling as _;
     pub use crate::{
-        Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away, Axis, Binding,
-        Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d, CharacterSpawned,
-        ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d, ContactKind,
-        Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset, Emit, Entities,
-        Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading, Id,
-        InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece, Light2d,
-        Light3d, Lighting2d, List, LocalActions, LocalPlayer, LocalPlayers, LocalSeats, Look, Mark,
-        Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset, MusicLayer, MyInput,
-        MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Outbox, Pad, PadId, Panel, Params, Part,
-        Pause, Pending, PerPlayer, Phase, PhaseClock, PhaseMut, Physics2d, Placed, Player,
-        PlayerAway, PlayerBack, PlayerJoined, PlayerLeft, PlayerStatus, Players, PlayersMut,
-        Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query, Random, Ray3d, Rect, Request, Res,
-        ResMut, Resource, Result, Rot3, Rules, Rumble, Scene, Scenes, Screen, Seconds, Settings,
-        ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown, Side, Single, Size, Sky, Sound,
-        SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset, Stick, Style, Tally, Text, Theme,
-        Tick, TickNumber, TileAsset, Tilemap, TilesAsset, Tileset, Timer, Transform2d, Transform3d,
-        Ui, Unheard, Vec2, Vec3, Weather, With, WithDisabled, Without, ids, num, physics, prefabs,
-        rules_module, seconds, test_id, vec2, vec3,
+        Accessibility, Acoustics, Action, Actions, Aim, Align, Angle, Answer, Asked, Audio, Away,
+        Axis, Binding, Bindings, Body2d, BotInputs, Bundle, Button, Camera2d, Camera3d,
+        CharacterSpawned, ClipAsset, Collider2d, Color, Command, Commands, Component, Contact2d,
+        ContactKind, Content, Cooldown, Data, Delivery, Device, Disabled, Draw2d, EffectAsset,
+        Emit, Entities, Entity, Error, Event, Events, Family, Figure, Frame, Game, Ground, Heading,
+        Id, InputContext, Inputs, Joined, Key, Layer, Layers, Level2d, LevelMut2d, LevelPiece,
+        Light2d, Light3d, Lighting2d, List, LocalActions, LocalPlayer, LocalPlayers, LocalSeats,
+        Look, Mark, Material, Mix, Model, ModelAsset, ModelClip, Music, MusicAsset, MusicLayer,
+        MyInput, MyOffer, Num, Offer, OfferId, OfferStatus, Offers, Options, OptionsPart, Outbox,
+        Pad, PadId, Panel, Params, Part, Pause, PauseMenu, Pending, PerPlayer, Phase, PhaseClock,
+        PhaseMut, Physics2d, Placed, Player, PlayerAway, PlayerBack, PlayerJoined, PlayerLeft,
+        PlayerStatus, Players, PlayersMut, Pointer, Pose2d, Pose3d, Prefab, PrefabDef, Query,
+        Random, Ray3d, Rect, Request, Res, ResMut, Resource, Result, Rot3, Rules, Rumble, Scene,
+        Scenes, Screen, Seconds, Settings, ShaderAsset, ShaderInput, ShaderInputs, Shape2d, Shown,
+        Side, Single, Size, Sky, Sound, SoundAsset, Space2d, Spawn, Split, Sprite, SpriteAsset,
+        Stick, Style, Tally, Text, Theme, Tick, TickNumber, TileAsset, Tilemap, TilesAsset,
+        Tileset, Timer, Transform2d, Transform3d, Ui, Unheard, Vec2, Vec3, Weather, With,
+        WithDisabled, Without, ids, num, physics, prefabs, rules_module, seconds, test_id, vec2,
+        vec3,
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
@@ -369,7 +373,7 @@ pub mod __derive {
         DataReader, DataWriter, FrameComponent, InvalidData, WritableComponent, schema_id,
     };
     pub use crate::entity::{Changes, family::FamilyRows};
-    pub use crate::frame::aim::AimMap;
+    pub use crate::frame::actions::ActionMap;
     pub use crate::frame::input::{BoundField, DeviceInput, Field, Look, ScreenActions};
     pub use crate::frame::pad::{FieldBinding, PadReading};
     pub use crate::frame::touch::TouchBinding;
