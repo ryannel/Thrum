@@ -299,11 +299,43 @@ fn sky_light() -> FrameLighting {
     light(0.0, 2.0)
 }
 
+/// A box 0.2 m from the eye, 0.4 m in front of a wall: something that floats there darkens the wall
+/// beside it, and something in the player's hand does not.
+fn leaves_the_wall_behind_a_held_thing_clean(gpu: &crate::test_device::Opened) {
+    let mut scene = scene();
+    scene.instances = vec![
+        cube(0, Vec3::new(0.0, 0.0, 0.1), Vec3::new(4.0, 4.0, 0.1)),
+        cube(1, Vec3::new(0.06, 0.0, -0.4), Vec3::splat(0.03)),
+    ];
+    scene.view = SyntheticView::perspective(
+        [0.0, 0.0, -0.6],
+        [0.0; 3],
+        [0.0, 1.0, 0.0],
+        0.85,
+        1.0,
+        0.003,
+        50.0,
+    )
+    .unwrap();
+    let beside = Vec3::new(0.01, 0.0, 0.0);
+    let clean = Draw::new(gpu, scene.clone(), sky_light()).frame(true);
+    scene.ambient_occlusion = request(RADIUS);
+    let floating = Draw::new(gpu, scene.clone(), sky_light()).settled();
+    scene.view = scene.view.with_hand(0.3);
+    let held = Draw::new(gpu, scene.clone(), sky_light()).settled();
+    let [clean, floating, held] =
+        [&clean, &floating, &held].map(|bytes| sample(&scene.view, bytes, beside));
+    println!("A wall behind a box: off {clean}, floating {floating}, held {held}");
+    assert!(clean.saturating_sub(floating) >= 2);
+    assert!(clean.abs_diff(held) <= 1);
+}
+
 #[test]
 fn screen_occlusion_gpu_respects_radius_and_leaves_an_empty_plane_equal() {
     let Some(gpu) = portable("screen-space occlusion radius") else {
         return;
     };
+    leaves_the_wall_behind_a_held_thing_clean(&gpu);
     let mut scene = scene();
     let point = Vec3::new(0.45, 0.0, -0.60);
     let reference = Draw::new(&gpu, scene.clone(), sky_light()).frame(true);

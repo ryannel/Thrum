@@ -89,6 +89,7 @@ pub struct SyntheticView {
     sun_shadow_profile: Option<(u32, f32)>,
     camera_effects: crate::capabilities::CameraEffects,
     picture_seconds: f32,
+    hand: f32,
     #[cfg(feature = "creation-counters")]
     sun_shadow_readback: SunShadowReadback,
 }
@@ -128,6 +129,7 @@ impl Default for SyntheticView {
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
+            hand: 0.0,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         }
@@ -295,6 +297,7 @@ impl SyntheticView {
             sun_shadow_profile: None,
             camera_effects: crate::capabilities::CameraEffects::default(),
             picture_seconds: PICTURE_SECONDS,
+            hand: 0.0,
             #[cfg(feature = "creation-counters")]
             sun_shadow_readback: SunShadowReadback::Disabled,
         })
@@ -676,6 +679,18 @@ impl SyntheticView {
     pub fn with_picture_seconds(mut self, seconds: f32) -> Self {
         self.picture_seconds = seconds;
         self
+    }
+
+    /// Say that what is closer to the eye than this many metres is in the player's hand, drawn there
+    /// at a quarter of its size. It darkens no surface of the world behind it, and none darkens it.
+    #[must_use]
+    pub fn with_hand(mut self, metres: f32) -> Self {
+        self.hand = metres;
+        self
+    }
+
+    pub(super) const fn hand(&self) -> f32 {
+        self.hand
     }
 
     pub(super) const fn eye(&self) -> Vec3 {

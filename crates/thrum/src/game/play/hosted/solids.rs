@@ -716,6 +716,12 @@ impl Solids {
             far,
         )?
         .with_history_epoch(game.screen.view3d_cuts);
+        let holds = shown && game.screen.looks.borrow().models.held().next().is_some();
+        let seen = if holds {
+            seen.with_hand(crate::frame::held::LAMP)
+        } else {
+            seen
+        };
         let mut seen = device_picture::meter_daylight(&seen, self.asked.exposure, DARKEST_EV)?;
         // By day the sky outshines every star, and a view with none does not draw their pass.
         if sky.toward_sun()[1] < 0.0 {

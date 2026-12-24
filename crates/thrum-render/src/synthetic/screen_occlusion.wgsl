@@ -102,6 +102,10 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
         store_contact(texel, vec4(1.0, 0.0, 0.0, 0.0));
         return;
     }
+    // A held thing and the world do not darken each other, for it is not where it is drawn. It is
+    // drawn at a quarter of its size, and so are its own creases.
+    let in_hand = depth.x < frame.hand;
+    let radius = select(frame.radius, 0.25 * frame.radius, in_hand);
     let pixel = vec2<f32>(ambient_sample_pixel(texel, frame)) + 0.5;
     let point = point_at(pixel, depth.y);
     let dx = derivative(vec2<i32>(pixel), vec2(1, 0), depth.y, point);
@@ -119,21 +123,21 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     // Once the radius spans less than a half-resolution texel, there is no
     // reliable contact sample. Fade before that limit so smooth distant
     // terrain does not acquire a line as it moves through the sampling grid.
-    let resolved_radius = 1.0 - smoothstep(frame.radius / 5.0, frame.radius / 2.0, perspective_size);
+    let resolved_radius = 1.0 - smoothstep(radius / 5.0, radius / 2.0, perspective_size);
     if resolved_radius == 0.0 {
         store_contact(texel, vec4(1.0, depth.y, oct_encode(normal)));
         return;
     }
-    let undersampled = smoothstep(frame.radius / 18.0, frame.radius / 8.0, perspective_size);
+    let undersampled = smoothstep(radius / 18.0, radius / 8.0, perspective_size);
     let footprint_size = length(footprint_axis);
     let footprint = footprint_axis / max(footprint_size, 1e-5);
-    let reach = min(6.0 * frame.radius, footprint_size) * undersampled;
+    let reach = min(6.0 * radius, footprint_size) * undersampled;
     // A reconstructed tangent is least reliable at a grazing angle. Use
     // the local sightline, which is oblique to the view axis at the edges.
     let incidence = dot(normal, normalize(-point));
     let grazing = 1.0 - smoothstep(0.1, 0.5, incidence);
     let bias_angle = mix(0.13 + 0.16 * grazing, 0.035, undersampled);
-    let bias_metres = mix(0.0325, 0.0125, undersampled) * frame.radius;
+    let bias_metres = mix(0.0325, 0.0125, undersampled) * radius;
 
     let slices = array(2u, 3u, 4u)[frame.quality];
     let steps = array(4u, 5u, 6u)[frame.quality];
@@ -143,7 +147,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
         let theta = PI * (f32(slice) + seed) / f32(slices);
         let direction = vec2(cos(theta), sin(theta));
         let tangent_step = direction.x * right + direction.y * down;
-        let max_step = min(96.0, frame.radius / max(1e-5, length(tangent_step)));
+        let max_step = min(96.0, radius / max(1e-5, length(tangent_step)));
         let tangent = normalize(tangent_step);
         for (var side = -1; side <= 1; side += 2) {
             let along = tangent * f32(side);
@@ -173,17 +177,19 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
                 if sample.y == 0.0 { continue; }
                 // Reconstruct the texel that supplied the depth. A min-depth
                 // mip interpreted at the requested tap would bend flat slopes.
-                let centre_delta = point_at(sample.zw, sample.y) - point;
+                let found = point_at(sample.zw, sample.y);
+                if (length(found) < frame.hand) != in_hand { continue; }
+                let centre_delta = found - point;
                 let delta = centre_delta - footprint * clamp(dot(centre_delta, footprint), -reach, reach);
                 let span = length(delta);
                 let height = dot(normal, delta);
                 let receiver_bias = max(bias_angle * span, bias_metres);
-                let falloff = (1.0 - smoothstep(mix(0.2, 0.4, undersampled) * frame.radius, frame.radius, span))
+                let falloff = (1.0 - smoothstep(mix(0.2, 0.4, undersampled) * radius, radius, span))
                     * smoothstep(receiver_bias, 2.0 * receiver_bias, height);
                 if falloff == 0.0 { continue; }
                 let opposite = max(1e-5, dot(delta, along));
                 let elevation = dot(delta, toward_eye);
-                let back = elevation - min(0.2, frame.radius * 0.2);
+                let back = elevation - min(0.2, radius * 0.2);
                 let front_angle = atan2(elevation, opposite);
                 let back_angle = atan2(back, opposite);
                 let mask = sectors((back_angle + HALF_PI) * (16.0 / PI), (front_angle + HALF_PI) * (16.0 / PI));
@@ -202,7 +208,7 @@ fn gather(@builtin(global_invocation_id) id: vec3<u32>) {
     // silhouette can dominate a depth-derived tangent. Distant contacts
     // already account for the receiver's extended raster footprint.
     let reliable_tangent = max(smoothstep(0.09, 0.18, incidence),
-        smoothstep(frame.radius / 64.0, frame.radius / 24.0, perspective_size));
+        smoothstep(radius / 64.0, radius / 24.0, perspective_size));
     let visibility = 1.0 - min(0.72, contact_strength * obscurance / f32(slices))
         * reliable_tangent * resolved_radius * smoothstep(0.0, 16.0, edge_distance);
     store_contact(texel, vec4(visibility, depth.y, oct_encode(normal)));

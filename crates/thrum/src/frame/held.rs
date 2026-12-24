@@ -18,8 +18,9 @@ use super::{
 const NEARER: f32 = 0.25;
 /// The nearest a held thing can come and still show, in metres of its own.
 const NEAR: f32 = 0.02;
-/// How far from the eye a held lamp stands at most, in metres, so that no wall is between them.
-const LAMP: f32 = 0.3;
+/// How far from the eye a held thing is drawn at most, in metres, and a held lamp stands. A game
+/// keeps its walls further off than that.
+pub(crate) const LAMP: f32 = 0.3;
 
 /// What a frame function said of a thing it holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
