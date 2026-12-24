@@ -71,10 +71,12 @@ mod rules_module;
 pub(crate) mod save;
 mod screen;
 mod screen_events;
+pub(crate) mod seating;
 mod settings;
 pub use input::{Steering, TestPlayer};
 pub use rules_module::RulesModule;
 pub use screen::TestScreen;
+pub use seating::{LocalPlayers, Split, TestPad};
 
 macro_rules! example {
     ($description:literal; $fence:literal; $($code:expr),+ $(,)?) => {
@@ -123,6 +125,8 @@ struct Description {
     /// How a 3D game says its scenes are drawn, if it does.
     look: Option<crate::Look>,
     theme: crate::Theme,
+    /// How many may play at one machine, if the game says.
+    local_players: Option<LocalPlayers>,
     rate: u32,
     library_set: usize,
     rules_module: Option<RulesModule>,
@@ -239,6 +243,22 @@ impl Game {
     /// ```
     pub const DEFAULT_MAX_ENTITIES: u32 = 256;
 
+    /// Say how many people may play at one machine. A game with
+    /// [`multiplayer`](Self::multiplayer) seats as many as its matches do unless it says otherwise,
+    /// and any other game seats one.
+    ///
+    /// Somebody presses Start on a second pad and says yes to the card that asks. They are then one
+    /// more player: the scene's `spawn` runs for them, and their pad drives its `control`.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+    /// ```
+    pub fn local_players(mut self, players: LocalPlayers) -> Self {
+        self.description.local_players = Some(players);
+        self
+    }
+
     /// Report the declaration on the returned game for the rules checker.
     ///
     /// ```
@@ -312,6 +332,7 @@ impl Game {
             capacity: Self::DEFAULT_MAX_ENTITIES,
             look: None,
             theme: crate::Theme::new(),
+            local_players: None,
             rate: 60,
             library_set: crate::library::current(),
             rules_module: None,
@@ -414,6 +435,7 @@ impl Game {
             capacity,
             look,
             theme,
+            local_players,
             rate,
             library_set,
             prefabs,
@@ -576,6 +598,7 @@ impl Game {
                 background: scene.background.unwrap_or(crate::Color::NIGHT),
                 context: scene.context.unwrap_or_default(),
                 lighting: scene.lighting,
+                players: scene.players,
                 max_particles: scene
                     .max_particles
                     .unwrap_or(crate::frame::particle::DEFAULT_MAX_PARTICLES),
@@ -610,7 +633,8 @@ impl Game {
                 }
             }
         }
-        let frames: Vec<_> = scenes
+        let party = crate::scene::check::together::Party::of(&scenes, local_players)?;
+        let mut frames: Vec<_> = scenes
             .iter_mut()
             .map(|scene| std::mem::take(&mut scene.frames))
             .collect();
@@ -686,6 +710,17 @@ impl Game {
         characters?;
         for (scene, frames) in frames.iter().enumerate() {
             crate::scene::check::frames(&program, scene, frames, &global)?;
+        }
+        #[cfg(feature = "multiplayer")]
+        let match_seats = multiplayer.as_ref().map(Multiplayer::seat_limit);
+        #[cfg(not(feature = "multiplayer"))]
+        let match_seats = None;
+        let local_players = party.seats(&program.input, match_seats)?;
+        if local_players.most > 1 && visible {
+            for frames in &mut frames {
+                let card = crate::frame::seats::card;
+                frames.push(crate::__derive::FrameFunction::<_>::compile(card));
+            }
         }
         if visible {
             register_picture_columns(&mut registry, frame_columns, deep)?;
@@ -875,6 +910,8 @@ impl Game {
             recorded_file: None,
             replay_finished: false,
             playback: None,
+            #[cfg(feature = "dev")]
+            carried: None,
             initial_digest: None,
             #[cfg(feature = "dev")]
             level_behind: None,
@@ -922,6 +959,8 @@ impl Game {
             shown_scene: None,
             input_scene: None,
             test_picture_discarded: false,
+            pretended: Vec::new(),
+            pads_made: 0,
             frames_events: events,
             hosted: false,
             screen: crate::frame::ScreenState::default(),
@@ -959,6 +998,7 @@ impl Game {
             dev_key,
         };
         game.screen.figures.know(&assets);
+        game.screen.seats.seating = seating::Seating::new(local_players);
         #[cfg(feature = "multiplayer")]
         {
             game.screen.session.enabled = game.multiplayer.is_some();
@@ -1054,6 +1094,17 @@ impl<S: SceneType + Default> FirstScene for S {
 }
 
 impl NewGame {
+    /// Say how many people may play at one machine, as [`Game::local_players`] does.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _duel = Game::new("Duel").local_players(LocalPlayers::up_to(2)).scene(|_: &mut Scene| {});
+    /// ```
+    pub fn local_players(mut self, players: LocalPlayers) -> Self {
+        self.0.local_players = Some(players);
+        self
+    }
+
     /// Register the first scene, whose type supplies the starting value.
     ///
     /// ```
@@ -1304,6 +1355,8 @@ pub struct TestGame {
     recorded_file: Option<recording::Stream>,
     replay_finished: bool,
     playback: Option<recording::Playback>,
+    #[cfg(feature = "dev")]
+    carried: Option<recording::carried::Carried>,
     initial_digest: Option<u64>,
     /// The scene entry whose standing 3D level this code's own was refused in place of, and the
     /// level the standing one was last brought up to.
@@ -1345,6 +1398,9 @@ pub struct TestGame {
     shown_scene: Option<u64>,
     input_scene: Option<u64>,
     test_picture_discarded: bool,
+    /// The pads a test or a tool plugged in, beside those of the machine.
+    pretended: Vec<(crate::PadId, crate::__derive::PadReading)>,
+    pads_made: u64,
     frames_events: Option<crate::frame::EventRing>,
     hosted: bool,
     screen: crate::frame::ScreenState,
@@ -1535,11 +1591,11 @@ impl TestGame {
         self.request_pause(crate::runtime::PauseAsk::Switch(false));
     }
 
-    /// Queue a local pause request. Alone it is the first player's; in a match
+    /// Queue a local pause request. Alone it is that of the player whose window this is; in a match
     /// the host admits it for the seat it came from.
     pub(crate) fn request_pause(&mut self, ask: crate::runtime::PauseAsk) {
         self.inputs.pause.push(crate::runtime::PauseRequest {
-            player: crate::Player::FIRST,
+            player: self.first_here(),
             ask,
         });
     }
@@ -1559,15 +1615,17 @@ impl TestGame {
         #[cfg(all(feature = "dev", feature = "play"))]
         let tool_stepped = self.inputs.time_step;
         #[cfg(feature = "dev")]
+        let carried = self.admit_carried()?;
+        #[cfg(feature = "dev")]
         let samples_dev_actions =
             self.inputs.time_step || !self.authority.state.paused_after(&self.inputs.pause);
-        let poll =
-            self.screen.input.physical && !self.authority.state.paused_after(&self.inputs.pause);
+        let played = self.screen.input.anybody_played();
+        let poll = played && !self.authority.state.paused_after(&self.inputs.pause);
         #[cfg(feature = "dev")]
-        let poll = poll || (self.screen.input.physical && self.inputs.time_step);
+        let poll = !carried && (poll || (played && self.inputs.time_step));
         #[cfg(not(feature = "dev"))]
         if poll {
-            self.sampler.poll_devices(&self.screen.input);
+            self.poll_devices();
         }
         #[cfg(feature = "dev")]
         self.sample_dev_actions(poll)?;
@@ -1660,12 +1718,16 @@ impl TestGame {
         self.inputs.pause.clear();
         self.inputs.scene = None;
         self.sampler.finish();
+        self.settle_seats();
         self.sync_input_state();
         if poll {
             self.screen.input.finish_tick();
         }
         #[cfg(feature = "dev")]
-        self.publish_dev_tick();
+        {
+            self.follow_carried();
+            self.publish_dev_tick();
+        }
         self.save_committed_requests(saves);
         self.storage.confirmed(
             &self.authority.state,
@@ -2054,6 +2116,7 @@ impl TestGame {
         self.inputs.scene = None;
         *self.screen.requested_scene.get_mut() = None;
         self.sampler.resume(&self.authority.state.input);
+        self.settle_seats();
         self.sync_input_state();
         Ok(())
     }

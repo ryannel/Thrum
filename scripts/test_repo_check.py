@@ -151,6 +151,7 @@ class PublishedManifests(unittest.TestCase):
         self.assertIn("must use a range", check("engine", exact, declared, {}, {"1.2.3"}))
         self.assertIsNone(check("engine", exact, declared, {"outside": "Backend ABI"}, {"1.2.3"}))
         self.assertIsNone(check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.3"}))
+        self.assertIsNone(check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.3+spec-1.1.0"}))
         self.assertIn("must resolve", check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.4"}))
 
     def test_mixed_engine_versions_and_missing_changelog_are_refused(self):

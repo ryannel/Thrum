@@ -171,12 +171,12 @@ pub(super) struct Hosted {
     last_particles: std::rc::Rc<Cell<(u64, usize)>>,
 }
 
-/// A shell's gamepad route: the pad's current reading each frame, and the sink for rumble.
+/// A shell's gamepad route: what every pad says each frame, and the sink for rumble.
 pub(super) trait PadRoute: Send {
-    /// The pad as it reads now; a disconnected reading when no pad is connected.
-    fn read(&mut self) -> crate::__derive::PadReading;
-    /// Play a rumble pulse the game asked for while a pad was connected.
-    fn rumble(&mut self, pulse: crate::frame::RumblePulse);
+    /// Every pad that is plugged in, as it reads now.
+    fn read(&mut self) -> Vec<(crate::PadId, crate::__derive::PadReading)>;
+    /// Play a rumble pulse the game asked for on one pad.
+    fn rumble(&mut self, pad: crate::PadId, pulse: crate::frame::RumblePulse);
 }
 
 #[cfg(all(feature = "ui", feature = "multiplayer", target_os = "macos"))]
@@ -1219,6 +1219,10 @@ impl TestGame {
     }
 
     fn presentation_paused(&self) -> bool {
+        #[cfg(feature = "dev")]
+        if self.carry_waits() {
+            return true;
+        }
         self.frozen_trace() || self.authority.state.paused()
     }
 }
@@ -1697,14 +1701,15 @@ impl FrameWorld for World {
                         interface.borrow_mut().route(event, now, game);
                         continue;
                     }
-                    if let Some(key) = mouse_key(button) {
-                        game.observe_input(|| {
+                    if let Some(key) = mouse_key(button)
+                        && let Some((place, _)) = game.hand_key(key, pressed)
+                    {
+                        game.observe_input_at(place, || {
                             super::super::screen_events::ScreenEvent::Key(
                                 format!("{key:?}"),
                                 pressed,
                             )
                         });
-                        game.screen.input.key(key, pressed);
                     }
                 }
                 DeviceEvent::FocusLost => {
@@ -1751,25 +1756,23 @@ impl FrameWorld for World {
                 }
             }
         }
-        if let Some(pad) = &mut self.pad {
-            let reading = pad.read();
+        if let Some(route) = &mut self.pad {
+            let pads = route.read();
             #[cfg(feature = "dev")]
-            let reading = game.tool_pad(reading);
+            let pads = game.with_tool_pads(pads);
             #[cfg(feature = "ui")]
             if let Some(interface) = &self.interface {
-                game.observe_pad(reading);
-                let intents = game.screen.input.pad(reading);
                 let mut display = interface.borrow_mut();
-                for (intent, down) in intents {
+                game.hand_pads(&pads, &mut |game, intent, down| {
                     display.route_pad(intent, down, now, game);
-                }
+                });
             } else {
-                game.screen_pad(reading);
+                game.hand_pads(&pads, &mut crate::game::seating::hands::bare);
             }
             #[cfg(not(feature = "ui"))]
-            game.screen_pad(reading);
-            for pulse in crate::frame::pad::take_rumble(&game.screen.input.remap) {
-                pad.rumble(pulse);
+            game.hand_pads(&pads, &mut crate::game::seating::hands::bare);
+            for (pad, pulse) in game.take_rumbles() {
+                route.rumble(pad, pulse);
             }
         }
         #[cfg(feature = "dev")]
@@ -1903,7 +1906,7 @@ impl FrameWorld for World {
         }
         self.held = opens_now;
         #[cfg(feature = "dev")]
-        let tool_steps = game.hands_step();
+        let tool_steps = game.hands_step() || game.carry_waits();
         #[cfg(not(feature = "dev"))]
         let tool_steps = false;
         let request = !game.inputs.pause.is_empty();

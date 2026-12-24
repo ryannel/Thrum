@@ -60,6 +60,13 @@ impl TestGame {
         let remap = self.screen.input.remap.get_mut();
         if std::mem::take(&mut remap.changed) {
             self.bindings_store.write(remap.encode());
+            // The controls are this machine's, so everybody at it has them.
+            for friend in &mut self.screen.input.friends {
+                let own = friend.input.remap.get_mut();
+                let pulses = std::mem::take(&mut own.rumble);
+                *own = remap.shared();
+                own.rumble = pulses;
+            }
         }
         if let Some(why) = self.bindings_store.failure() {
             self.storage

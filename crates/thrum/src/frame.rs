@@ -16,6 +16,7 @@ pub(crate) mod particle;
 mod pose;
 pub(crate) mod rendering;
 mod request;
+pub(crate) mod seats;
 pub(crate) mod shader;
 pub(crate) mod shape;
 pub(crate) mod sight;
@@ -25,9 +26,10 @@ pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
-pub use pad::{Binding, Bindings, Device, Pad, Rumble, RumblePulse};
+pub use pad::{Binding, Bindings, Device, Pad, PadId, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
+pub use seats::{LocalPlayer, LocalSeats};
 pub use ui::{
     Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
 };
@@ -460,7 +462,8 @@ pub struct FrameContext<'a> {
     pub(crate) requested_restore: &'a RefCell<Option<crate::save::params::RestoreRequest>>,
     #[cfg(feature = "multiplayer")]
     pub(crate) match_saves: &'a crate::save::params::ScreenSaveAccess,
-    input: &'a input::ScreenInput,
+    pub(crate) input: &'a input::ScreenInput,
+    seats: &'a seats::Seats,
     pub(crate) looks: &'a RefCell<look::Looks>,
     pub(crate) speaker: &'a RefCell<crate::sound::Speaker>,
 }
@@ -1170,6 +1173,8 @@ pub(crate) struct ScreenState {
     pub(crate) trace: Option<Box<HandlerTrace>>,
     values: Values,
     pub(crate) input: input::ScreenInput,
+    /// Who sits at this machine, and the devices each has.
+    pub(crate) seats: seats::Seats,
     pub(crate) looks: RefCell<look::Looks>,
     places: standing::Kept,
     pub(crate) speaker: RefCell<crate::sound::Speaker>,
@@ -1392,6 +1397,7 @@ impl ScreenState {
         self.looks.get_mut().begin(frame.seconds());
         self.speaker.get_mut().begin();
         self.interface.get_mut().begin();
+        self.seats.own.set(false);
         let (kind, initialize) = input::context_value();
         self.values.entry(kind).or_insert_with(initialize);
         for callback in callbacks {
@@ -1439,6 +1445,7 @@ impl ScreenState {
                 session: &self.session,
                 replies: &self.replies,
                 input: &self.input,
+                seats: &self.seats,
                 looks: &self.looks,
                 speaker: &self.speaker,
             };

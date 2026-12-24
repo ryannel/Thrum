@@ -1,13 +1,13 @@
 //! Persist an experiment turn into the project's content-addressed take store.
 
-use std::path::Path;
+use std::{collections::BTreeMap, path::Path};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Value, json};
 use thrum_asset::ContentHash;
 use thrum_review::{
     BuildIdentity, CameraDescriptor, CaptureRef, ContentIdentity, FrameInput, Sequence, StartState,
-    StartStateKind, TakeEvent, TakeId, TakeInput, TakeReading, TakeStore,
+    StartStateKind, TakeEvent, TakeId, TakeInput, TakeReading, TakeStore, rule_set_to_hex,
 };
 
 use super::{Plan, Result};
@@ -172,6 +172,11 @@ pub(crate) fn keep(
     for frame in &mut kept.frames {
         frame.drawn_publication = content;
     }
+    let (source, source_kept) =
+        match crate::edition::as_built(project_dir, &rule_set_to_hex(rule_set)) {
+            Ok(files) => (files, Value::from("kept")),
+            Err(why) => (BTreeMap::new(), Value::from(format!("not kept: {why}"))),
+        };
     let events: Vec<TakeEvent> = context
         .events
         .into_iter()
@@ -204,6 +209,7 @@ pub(crate) fn keep(
         readings: kept.readings,
         sequence: kept.sequence,
         frames: kept.frames,
+        source,
     };
 
     let id = store.add_take(&input).map_err(|err| err.to_string())?;
@@ -215,6 +221,7 @@ pub(crate) fn keep(
         "pinned": input.pinned,
         "mode": input.sequence.mode(),
         "stored_bytes": stored_bytes,
+        "files": source_kept,
     });
     Ok((id, reply))
 }

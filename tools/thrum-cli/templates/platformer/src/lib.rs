@@ -8,9 +8,10 @@ mod screen;
 
 use thrum::prelude::*;
 
-/// Describe Skylark and its authored levels.
+/// Describe Skylark and its authored levels. A second player joins with Start on another pad.
 pub fn game() -> Game {
     Game::new("Skylark")
+        .local_players(LocalPlayers::up_to(2))
         .add(rules_module!(crate::rules))
         .settings::<rules::Feel>()
         .content::<rules::LevelDef>("levels")
@@ -66,6 +67,39 @@ mod tests {
             left && right,
             "the hero reached the left end: {left}, the right end: {right}"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn a_second_player_joins_with_a_pad_and_goes_home_again() -> Result {
+        let mut game = game().test()?;
+        game.screen().key(Key::D, true);
+        game.step_ticks(30)?;
+        let pad = game.plug_in_pad();
+        for button in [Pad::START, Pad::SOUTH] {
+            game.pad(pad).press(button);
+            game.step()?;
+        }
+        let friend = game.players().iter().nth(1).expect("a second player");
+        let place = |game: &thrum::TestGame, player| -> Result<Num> {
+            Ok(game.get::<Transform2d>(game.character(player)?)?.position.x)
+        };
+        game.screen().key(Key::D, false);
+        let (mine, theirs) = (place(&game, Player::FIRST)?, place(&game, friend)?);
+        game.pad(pad).stick(Pad::LEFT_STICK, 1.0, 0.0);
+        game.step_ticks(20)?;
+        assert_eq!(place(&game, Player::FIRST)?, mine);
+        assert!(place(&game, friend)? > theirs + 1);
+
+        game.pad(pad).press(Pad::START);
+        game.step()?;
+        game.screen().advance(seconds(0.02))?;
+        game.step()?;
+        game.screen().click("Player 2 goes home")?;
+        game.screen().advance(seconds(0.02))?;
+        game.screen().key(Key::Escape, true);
+        game.step_ticks(3)?;
+        assert_eq!(game.players().count(), 1);
         Ok(())
     }
 }
