@@ -325,7 +325,9 @@ impl Write for Writer {
         let kept = &mut *self.kept.borrow_mut();
         kept.renew(self.lease.as_ref(), catalog);
         game.screen.with_value::<UsesDraw3d, _>(|uses| {
-            uses.map(|uses| uses.shapes.replace(Arc::clone(&kept.shapes)))
+            if let Some(uses) = uses {
+                *uses.shapes.borrow_mut() = Arc::clone(&kept.shapes);
+            }
         });
         let mut picture = self.shared.picture();
         let picture = &mut *picture;

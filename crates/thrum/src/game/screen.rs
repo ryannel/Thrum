@@ -670,9 +670,7 @@ impl TestGame {
             self.hosted,
         );
         self.gather_lights(&page, alpha);
-        if space {
-            self.gather_lamps(&page, alpha);
-        }
+        self.gather_lamps(&page, alpha);
         if !self.hosted {
             self.gather_sprite_poses(&page, alpha);
         }
@@ -2029,6 +2027,9 @@ impl TestGame {
     )]
     fn gather_lamps(&mut self, page: &thrum_core::sim::PublicationPage, alpha: f32) {
         let state = &self.authority.state;
+        if self.views[state.scene].camera3d.is_none() {
+            return;
+        }
         let screen = &mut self.screen;
         let mut lamps = std::mem::take(&mut screen.looks.get_mut().lamps);
         let looks = screen.looks.borrow();
