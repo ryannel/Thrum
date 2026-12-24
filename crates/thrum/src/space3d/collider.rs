@@ -340,7 +340,7 @@ impl Collider3d {
         &self.parts.held[..Parts::used(self.parts.count)]
     }
 
-    pub(super) const fn layer(&self) -> Layer {
+    pub(crate) const fn layer(&self) -> Layer {
         self.layer
     }
 

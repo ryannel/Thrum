@@ -160,7 +160,14 @@ pub(crate) enum Request {
         #[serde(default)]
         field: Vec<String>,
     },
+    /// What one walker, or everybody who walks or has senses, has in mind, in words.
+    Minds {
+        #[serde(default)]
+        entity: Option<String>,
+    },
     WatchProfile,
+    /// Draw what they have in mind over the running game until this is stopped.
+    WatchMinds,
     Stop {
         subscription: u64,
     },
@@ -273,6 +280,8 @@ pub(crate) struct Connection {
     pub(crate) picture_steps: u32,
     /// Whether the picture shows what the walkers have in mind.
     pub(crate) picture_minds: bool,
+    /// Who has the running game draw the minds.
+    pub(crate) minds: BTreeSet<u64>,
     /// Solo sessions without a display sample the screen on each game tick.
     #[cfg(all(feature = "play", target_os = "macos"))]
     pub(crate) offscreen_extent: Option<[u32; 2]>,
@@ -347,6 +356,7 @@ impl Connection {
             picture: None,
             picture_steps: 0,
             picture_minds: false,
+            minds: BTreeSet::new(),
             #[cfg(all(feature = "play", target_os = "macos"))]
             offscreen_extent: None,
             #[cfg(feature = "play")]

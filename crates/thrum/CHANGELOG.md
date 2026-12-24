@@ -61,7 +61,14 @@
   among the scene's rules moves it round walls and other walkers, and `Walkable3d` tells a rule where one can walk. The
   ground is made from the level's solid pieces and follows every edit. See
   [the chapter](../../docs/sdk/minds.md).
-- `thrum mcp`'s `picture` with `minds` draws the walkers' ground and ways over the game.
+- `Senses3d` lets a character see, hear and remember, with or without a `Walker3d`. `sees`, `lost` and `heard` answer a
+  rule, an order that is given the whole of what they say is kept in mind until he gets there, and `walk_round` and
+  `search` go from place to place by themselves. `Noises3d` carries a noise, or a cry that says where somebody is.
+- `Key::Shift` can be bound, and is either of the two.
+- `thrum new night --template stealth` starts a game with two guards to sneak past.
+- `thrum mcp` has a tool `minds`, and F1's page a view Minds: what every character has in mind, in words, with the line of
+  the rule that gave each order and why he does not see the others. Meanwhile the game draws the ground they know, their
+  ways, what they see and the places they remember, and so does `picture` with `minds`.
 - A tuple of up to eight components can be spawned.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.

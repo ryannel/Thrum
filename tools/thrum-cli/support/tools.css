@@ -58,6 +58,9 @@ summary { cursor: pointer; color: var(--accent) }
 .field small { grid-column: 2 }
 #profile .caption { margin-top: 1.2rem }
 #profile tr.slow td { color: var(--accent); background: #24352b }
+.minds td { white-space: normal; vertical-align: top; padding-block: .4rem; font-size: 13px }
+.minds td:first-child { white-space: nowrap; color: var(--accent) }
+.minds td div + div { margin-top: .3rem; color: var(--quiet) }
 #controls { border: 1px solid var(--line); border-top: 0 }
 .control { display: grid; grid-template-columns: minmax(160px, 1.2fr) minmax(100px, 1fr) minmax(4rem, auto); align-items: center; gap: .6rem; padding: .6rem; border-bottom: 1px solid var(--line) }
 .control small { color: var(--quiet); display: block }

@@ -3,9 +3,10 @@ pub(crate) mod hands;
 #[cfg(test)]
 #[cfg(feature = "play")]
 mod held_tests;
+mod minds;
 
 use super::recording::DevEdit;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde_json::{Value, json};
 use thrum_core::{Handle, sim::WorldRead};
@@ -836,6 +837,13 @@ impl TestGame {
         ))
     }
 
+    /// Begin one of the attached tool's watches, under the ID of the request that asked for it.
+    fn watch(&mut self, of: impl FnOnce(&mut Connection) -> &mut BTreeSet<u64>, id: u64) -> Reply {
+        of(self.dev_link.as_mut().expect("attached tool")).insert(id);
+        self.sync_profile_activity();
+        Reply::Now(Value::Null)
+    }
+
     fn dev_request(&mut self, id: u64, request: Request) -> Result<Reply> {
         match request {
             #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
@@ -921,6 +929,8 @@ impl TestGame {
             } => self
                 .dev_named_entity(&entity, &components, &field)
                 .map(Reply::Now),
+            Request::Minds { entity } => self.dev_minds(entity.as_deref()).map(Reply::Now),
+            Request::WatchMinds => Ok(self.watch(|link| &mut link.minds, id)),
             Request::Resource { name, field } => self
                 .authority
                 .state
@@ -967,19 +977,12 @@ impl TestGame {
                     );
                 Ok(Reply::Now(Value::Null))
             }
-            Request::WatchProfile => {
-                self.dev_link
-                    .as_mut()
-                    .expect("attached tool")
-                    .profiles
-                    .insert(id);
-                self.sync_profile_activity();
-                Ok(Reply::Now(Value::Null))
-            }
+            Request::WatchProfile => Ok(self.watch(|link| &mut link.profiles, id)),
             Request::Stop { subscription } => {
                 let link = self.dev_link.as_mut().expect("attached tool");
                 link.watches.remove(&subscription);
                 link.profiles.remove(&subscription);
+                link.minds.remove(&subscription);
                 self.sync_profile_activity();
                 Ok(Reply::Now(Value::Null))
             }
@@ -1207,6 +1210,7 @@ impl TestGame {
             "can_edit_shared": can_edit_shared,
             "can_edit_world": can_edit_world,
             "seat": seat,
+            "minds": self.dev_has_minds(),
             "sound": self.sound_status(),
         });
         if let Some(parts) = self.dev_link.as_ref().and_then(|link| link.look.as_ref()) {
@@ -1800,13 +1804,6 @@ impl TestGame {
             }
         }
         (counts.into_values().collect(), unassigned)
-    }
-
-    /// Everything that is in the world.
-    #[cfg(feature = "play")]
-    pub(super) fn dev_lives(&self) -> Vec<Entity> {
-        let world = self.runtime.read();
-        lives(&world).map(|(entity, _)| entity).collect()
     }
 
     pub(super) fn dev_origin(&self, world: &WorldRead<'_>, handle: Handle) -> Option<u128> {

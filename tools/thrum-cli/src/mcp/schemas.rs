@@ -430,6 +430,16 @@ fn world_tools() -> Vec<(&'static str, McpEntry)> {
             &[],
         ),
         tool(
+            "minds",
+            "What a 3D game's characters have in mind, in words: their orders and the lines that gave them, how it goes, whom they know and why they don't see the others.",
+            vec![(
+                "entity",
+                text("One entity's ID. Default: everybody."),
+                false,
+            )],
+            &[],
+        ),
+        tool(
             "resource",
             "Read one resource.",
             vec![
@@ -674,7 +684,7 @@ fn measure_tools() -> Vec<(&'static str, McpEntry)> {
             "Picture what the game shows, with the ticks it was drawn from.",
             vec![
                 ("step", whole("First step a paused solo game this many ticks.", 0, Some(120)), false),
-                ("minds", flag("Draw what the walkers of a 3D game have in mind: their ground and ways."), false),
+                ("minds", flag("Draw what a 3D game's characters have in mind: ground, ways, sight and memory."), false),
                 ("costs", flag("Add this frame's costs."), false),
                 ("gpu", flag(GPU), false),
             ],

@@ -206,9 +206,9 @@ impl Broker {
             return;
         }
         let watch = match request {
-            Some("watch_entity" | "watch_profile") => true,
+            Some("watch_entity" | "watch_profile" | "watch_minds") => true,
             Some(
-                "catalog" | "census" | "entities" | "entity" | "settings" | "set_setting"
+                "catalog" | "census" | "entities" | "entity" | "minds" | "settings" | "set_setting"
                 | "set_component" | "status" | "resource" | "picture" | "trace_prepare"
                 | "trace_commit" | "trace_inspect" | "trace_range" | "trace_recording" | "input"
                 | "pause" | "resume" | "step" | "mark" | "rewind" | "set_resource" | "spawn"

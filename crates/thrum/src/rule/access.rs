@@ -283,6 +283,10 @@ pub(crate) fn unregistered(rule: &str, component: &'static str) -> Error {
             "no scene of the game moves a Body3d".to_owned(),
             "Add physics3d::step to scene.rules(..), after the rules that push.",
         ),
+        Some("Walker3d" | "Senses3d") => (
+            format!("no scene of the game has the walkers' step, which is what uses a {short}"),
+            "Add walkers3d::step to scene.rules(..), after the rules that give orders.",
+        ),
         Some("Collider2d") => (
             "no rule of the game reads a Collider2d".to_owned(),
             "Take Space2d in the rule that asks what it touches, or add physics::step to scene.rules(..).",

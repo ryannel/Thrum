@@ -487,7 +487,7 @@ impl<'a> Session<'a> {
         let action = input["operation"].as_str().unwrap_or_default();
         let request = match (name, action) {
             (
-                "status" | "entities" | "entity" | "resource" | "input" | "picture"
+                "status" | "entities" | "entity" | "minds" | "resource" | "input" | "picture"
                 | "watch_entity" | "pixel",
                 _,
             ) => name,

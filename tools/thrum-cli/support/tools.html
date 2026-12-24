@@ -14,6 +14,7 @@
 </header>
 <nav aria-label="Game tools">
   <button data-view="entities" aria-current="page">Entities</button>
+  <button data-view="minds" id="nav-minds" hidden>Minds</button>
   <button data-view="profile">Profile</button>
   <button data-view="settings">Settings</button>
   <button data-view="review">Review</button>
@@ -45,6 +46,11 @@
         <div id="entity-detail" class="empty">Pick a row to watch and edit its fields.</div>
       </aside>
     </div>
+  </section>
+  <section id="minds" hidden>
+    <p class="intro">What each walker and watcher has in mind. While this view is open the game draws the ground, their ways, what each one sees (red when that is somebody) and the places they remember.</p>
+    <div class="caption"><strong>Minds</strong><span id="minds-tick"></span></div>
+    <table class="minds"><thead><tr><th>Who</th><th>Order, and how it goes</th><th>Knows</th><th>Looks</th><th>Before</th></tr></thead><tbody id="mind-rows"></tbody></table>
   </section>
   <section id="profile" hidden>
     <p class="intro">Rule times in written order. The slowest rule in the tick is highlighted.</p>
