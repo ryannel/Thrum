@@ -79,6 +79,19 @@ const SHORTEST_LEG_SECONDS: f32 = 0.1;
 /// close above the height its loop gives it, in metres at unit scale.
 pub const LAND_HEIGHT: f32 = 5e-3;
 
+/// A body in the air draws its feet up by this share of the leg's length.
+pub const TUCK_SHARE: f32 = 0.24;
+/// Legs draw up and reach down again with this half-life, in seconds.
+const TUCK_HALF_LIFE: f32 = 0.05;
+/// A falling body's legs reach for the ground this long before it lands, in seconds.
+const REACH_SECONDS: f32 = 0.16;
+/// How far a tucked foot's toes point down, in radians.
+const TUCK_POINT: f32 = 0.5;
+/// The hips give under a landing and rise again with this half-life, in seconds.
+const DIP_HALF_LIFE: f32 = 0.075;
+/// The fastest fall the hips give more for, in metres a second at unit scale.
+const HARDEST_LANDING: f32 = 9.0;
+
 const GRAVITY: f32 = 9.81;
 
 /// What one presentation sample cost.
@@ -236,6 +249,12 @@ struct Fit {
     grounds: [Damped; MAX_FEET],
     /// Normal of the ground under each foot, limited and eased.
     normals: [Vec3; MAX_FEET],
+    /// How far the legs of a body in the air are drawn up, from 0 to 1.
+    tuck: Damped,
+    /// How far the hips have given under a landing, in world metres.
+    dip: Damped,
+    /// How fast the body fell at this tick, in world metres a second.
+    fall: f32,
 }
 
 /// An activity a body is doing: the clip of it that plays and the tick that clip took the
@@ -695,23 +714,83 @@ impl Body {
         self.step::<true>(locomotion, next);
     }
 
+    /// Advance as [`Playback`] does, without posing: for a body too small in the picture for its
+    /// feet to show. It is posed again after [`Body::stand`].
+    pub fn coast(&mut self, locomotion: &Locomotion, next: Published) {
+        self.step::<false>(locomotion, next);
+    }
+
+    /// Put the feet of a body that coasted down where its loop has them at the current tick.
+    pub fn stand(&mut self, locomotion: &Locomotion) {
+        self.current.transition = None;
+        self.current.feet = [Foot::default(); MAX_FEET];
+        self.current.fit = Fit::default();
+        self.stop = settle::Stop::default();
+        (self.current.feet, self.current.fit) = self.plant(locomotion, &self.current.clone());
+        self.previous = self.current.clone();
+    }
+
+    /// Move everything the body remembers by `by`, as something under or around it moved: it
+    /// counts as no walking.
+    pub fn carry(&mut self, by: Vec3) {
+        for snapshot in [&mut self.previous, &mut self.current] {
+            snapshot.at.position += by;
+            for foot in &mut snapshot.feet {
+                if let Some((position, _)) = &mut foot.held {
+                    *position += by;
+                }
+                if let Some(position) = &mut foot.clip {
+                    *position += by;
+                }
+                if let Some(height) = &mut foot.left_ground {
+                    *height += by.y;
+                }
+            }
+            for ground in &mut snapshot.fit.grounds {
+                ground.value += by.y;
+            }
+        }
+        self.stop.carry(by);
+    }
+
+    /// The clip the body shows at `alpha` between its last two ticks, for a body that coasts.
+    #[must_use]
+    pub fn clip(&self, locomotion: &Locomotion, alpha: f32) -> ClipPhase {
+        let from = &self.previous;
+        let phase = from.phase + (self.current.reached - from.phase) * alpha.clamp(0.0, 1.0);
+        let phase = if locomotion.set().loops()[from.playing].role() == LoopRole::Once {
+            phase.clamp(0.0, ONCE_END)
+        } else {
+            phase.rem_euclid(1.0)
+        };
+        ClipPhase {
+            clip: from.playing,
+            phase,
+        }
+    }
+
     fn step<const POSE: bool>(&mut self, locomotion: &Locomotion, next: Published) {
         let set = locomotion.set();
         let now = self.current.clone();
         let tick = now.tick + 1;
-        // A held body, and one in the air, advances no gait whatever distance it achieves.
+        // A held body, and one in the air, advances no gait whatever distance it achieves. One in
+        // the air keeps its pace, to land running.
         let grounded = next.support == Support::Ground;
+        let airborne = next.support == Support::Air;
         let step = next.position - now.at.position;
-        let (distance, turn) = if grounded {
-            (
-                Vec3::new(step.x, 0.0, step.z).length(),
-                wrap(next.yaw - now.at.yaw),
-            )
-        } else {
-            (0.0, 0.0)
+        let achieved = |counts: bool| {
+            if counts {
+                (
+                    Vec3::new(step.x, 0.0, step.z).length(),
+                    wrap(next.yaw - now.at.yaw),
+                )
+            } else {
+                (0.0, 0.0)
+            }
         };
-        let speed = distance / self.dt;
-        let rate = turn / self.dt;
+        let (distance, turn) = achieved(grounded);
+        let (speed, rate) = achieved(grounded || airborne);
+        let (speed, rate) = (speed / self.dt, rate / self.dt);
         let reached = now.phase + self.advance_of(locomotion, now.playing, distance, turn);
         let pace = now.pace.step(speed, self.dt, PACE_HALF_LIFE);
         let swing = now.swing.step(rate, self.dt, PACE_HALF_LIFE);
@@ -726,8 +805,12 @@ impl Body {
             .filter(|_| stands)
             .map(|activity| self.doing(locomotion, now.doing, activity, tick));
         let clip = doing.filter(|d| !d.ended);
+        // In the air a gait holds the stride it left the ground with.
+        let strides = |i: usize| set.loops()[i].role() == LoopRole::Travel;
         let gait = if grounded {
             gait
+        } else if airborne && strides(now.playing) && set.set_of(now.playing) == set_index {
+            now.playing
         } else {
             set.idle_in(set_index).unwrap_or(gait)
         };
@@ -1035,12 +1118,12 @@ impl Body {
         down && !state.wait
     }
 
-    /// How far a turn has carried the body sideways off its held foot `i`, whose clip has it at
-    /// `clip`: nothing unless every other foot is down to stand on.
-    fn aside(feet: &[Foot], i: usize, at: &Snapshot, clip: Vec3) -> f32 {
+    /// How far a turn has carried the body along `lateral` off its held foot `i`, whose clip has it
+    /// at `clip`: nothing unless every other foot is down to stand on.
+    fn aside(feet: &[Foot], i: usize, lateral: Vec3, clip: Vec3) -> f32 {
         match feet[i].held {
             Some((position, _)) if feet.iter().all(|f| f.held.is_some()) => {
-                (at.at.rotation().inverse() * (position - clip)).z.abs()
+                (position - clip).dot(lateral).abs()
             }
             _ => 0.0,
         }
@@ -1072,6 +1155,22 @@ impl Body {
             [None; MAX_FEET]
         };
         self.watch(locomotion, at, &pose, &mut fit);
+        if at.at.support == Support::Air {
+            let feet = self.leave(locomotion, at, &world, world_rotation, &clip_feet, &heights);
+            self.fly(at, &mut fit);
+            // The floor its clips stand on goes with the body.
+            for (i, _) in set.legs().iter().enumerate() {
+                let (leaned, _) = clip_feet[i];
+                let stood = Vec3::new(leaned.x, locomotion.grounds()[i], leaned.z);
+                fit.grounds[i] = Damped {
+                    value: world.transform_point3(stood).y,
+                    rate: 0.0,
+                };
+                fit.normals[i] = Vec3::Y;
+            }
+            self.scratch[0] = pose;
+            return (feet, fit);
+        }
         if at.at.support != Support::Ground {
             // Nothing holds a held body's feet, and the ground under it says nothing of them.
             let fit = Fit {
@@ -1082,10 +1181,21 @@ impl Body {
             self.scratch[0] = pose;
             return ([Foot::default(); MAX_FEET], fit);
         }
+        if self.current.at.support == Support::Air {
+            // The hips give by as much as the body fell.
+            fit.dip.rate = self
+                .current
+                .fit
+                .fall
+                .clamp(0.0, HARDEST_LANDING * self.scale);
+        }
+        fit.dip = fit.dip.step(0.0, self.dt, DIP_HALF_LIFE);
+        fit.tuck = Damped::default();
         let mut feet = at.feet;
         let mut landed = [None; MAX_FEET];
         let changed = self.current.playing != at.playing;
         let travels = set.loops()[at.playing].role() == LoopRole::Travel;
+        let lateral = world_rotation * locomotion.forward().cross(Vec3::Y);
         for (i, l) in set.legs().iter().enumerate() {
             let (leaned, clip_model_rotation) = clip_feet[i];
             let flat = world
@@ -1100,7 +1210,7 @@ impl Body {
             let clip_position = world.transform_point3(Vec3::new(leaned.x, heights[i], leaned.z))
                 + Vec3::Y * offset;
             let clip_rotation = turn * world_rotation * clip_model_rotation;
-            let aside = Self::aside(&feet[..set.legs().len()], i, at, clip_position);
+            let aside = Self::aside(&feet[..set.legs().len()], i, lateral, clip_position);
             let state = &mut feet[i];
             let down = self.contact_down(locomotion, at, i, state, heights[i] - floors[i]);
             let clip_rate = state
@@ -1269,6 +1379,69 @@ impl Body {
         (feet, fit)
     }
 
+    /// The feet of a body in the air: one that was held or solved to the ground at the tick
+    /// before eases from there to its clip.
+    fn leave(
+        &self,
+        locomotion: &Locomotion,
+        at: &Snapshot,
+        world: &Mat4,
+        world_rotation: Quat,
+        clip_feet: &[(Vec3, Quat); MAX_FEET],
+        heights: &[f32; MAX_FEET],
+    ) -> [Foot; MAX_FEET] {
+        let mut feet = [Foot::default(); MAX_FEET];
+        for (i, foot) in feet
+            .iter_mut()
+            .enumerate()
+            .take(locomotion.set().legs().len())
+        {
+            let (leaned, rotation) = clip_feet[i];
+            let clip = world.transform_point3(Vec3::new(leaned.x, heights[i], leaned.z));
+            let before = &at.feet[i];
+            foot.clip = Some(clip);
+            foot.release = if let Some((position, held)) = before.held {
+                let rate = before
+                    .clip
+                    .map_or(Vec3::ZERO, |last| (clip - last) / self.dt);
+                Some(Release {
+                    start: at.tick,
+                    offset: Decay::new(position - clip, -rate, RELEASE_SECONDS),
+                    turn: held * (world_rotation * rotation).inverse(),
+                    seconds: RELEASE_SECONDS,
+                    lift: 0.0,
+                })
+            } else {
+                let over = |r: &Release| self.ticks_since(r.start, at.tick, 0.0) >= r.seconds;
+                before.release.filter(|r| !over(r))
+            };
+        }
+        feet
+    }
+
+    /// How a body in the air is posed at `at`'s tick: what the ground asked of it eases away, and
+    /// its legs draw up until it nears the ground again.
+    fn fly(&self, at: &Snapshot, fit: &mut Fit) {
+        let position = at.at.position;
+        fit.fall = (self.current.at.position.y - position.y) / self.dt;
+        let below = self.ground.as_ref().and_then(|ground| {
+            let hit = ground.probe(position.x, position.z, position.y + 0.1 * self.scale)?;
+            Some((position.y - hit.height).max(0.0))
+        });
+        let lands = below.is_some_and(|height| height < fit.fall * REACH_SECONDS);
+        // A clip that plays in the air has its own legs.
+        let clip = at.doing.is_some_and(|doing| !doing.ended);
+        let goal = f32::from(u8::from(!clip && !lands));
+        fit.tuck = fit.tuck.step(goal, self.dt, TUCK_HALF_LIFE);
+        for eased in [&mut fit.pitch, &mut fit.roll] {
+            *eased = eased.step(0.0, self.dt, ground::BODY_HALF_LIFE);
+        }
+        for eased in [&mut fit.rise, &mut fit.drop, &mut fit.dip] {
+            *eased = eased.step(0.0, self.dt, TUCK_HALF_LIFE);
+        }
+        fit.probed = false;
+    }
+
     /// Fit `pose`, the body at `at`'s tick before any leg is solved, to `ground`: ask for the
     /// ground under each foot and under the stance, pitch and roll the body to the stance's
     /// plane, ease a step's change of height, and lower the hips until every foot's target is in
@@ -1430,7 +1603,7 @@ impl Body {
             locomotion,
             0.0,
             0.0,
-            Vec3::Y * (-fit.drop.value / self.scale),
+            Vec3::Y * (-(fit.drop.value + fit.dip.value) / self.scale),
             pose,
         );
         fit.probed = true;
@@ -1561,9 +1734,12 @@ impl Body {
         let grounded = self.ground.is_some() && from.at.support == Support::Ground;
         let shift = inverse_rotation * self.stop.shift(alpha);
         let mut fitted = shift != Vec3::ZERO;
-        if grounded {
+        let airborne = from.at.support == Support::Air;
+        if grounded || airborne {
             let (a, b) = (&from.fit, &to.fit);
-            let rise = lerp(a.rise.value, b.rise.value) - lerp(a.drop.value, b.drop.value);
+            let rise = lerp(a.rise.value, b.rise.value)
+                - lerp(a.drop.value, b.drop.value)
+                - lerp(a.dip.value, b.dip.value);
             let (pitch, roll) = (
                 lerp(a.pitch.value, b.pitch.value),
                 lerp(a.roll.value, b.roll.value),
@@ -1656,6 +1832,18 @@ impl Body {
                     }),
                 Foot { .. } => None,
             };
+            if airborne {
+                let up = lerp(from.fit.tuck.value, to.fit.tuck.value).max(0.0);
+                if fitted || up > 1e-4 || target.is_some() {
+                    let (point, turn, _) = target.unwrap_or((clip, clip_rotation, false));
+                    let point = point + Vec3::Y * up * TUCK_SHARE * locomotion.leg_reach();
+                    let lateral = locomotion.forward().cross(Vec3::Y);
+                    let turn = Quat::from_axis_angle(lateral, -up * TUCK_POINT) * turn;
+                    solve(pose, point, turn);
+                    report.legs_solved += 1;
+                }
+                continue;
+            }
             // A change's decaying difference or a release may carry a swinging foot under the
             // ground its clips stand on: it is drawn on the ground instead. On the ground, a
             // swinging foot is solved to the clip's foot moved onto the ground under it.
@@ -1822,16 +2010,6 @@ impl Playback {
     /// The clip shown during the last interval, including the part before a gait change.
     #[must_use]
     pub fn sample(&self, locomotion: &Locomotion, alpha: f32) -> ClipPhase {
-        let from = &self.0.previous;
-        let phase = from.phase + (self.0.current.reached - from.phase) * alpha.clamp(0.0, 1.0);
-        let phase = if locomotion.set().loops()[from.playing].role() == LoopRole::Once {
-            phase.clamp(0.0, ONCE_END)
-        } else {
-            phase.rem_euclid(1.0)
-        };
-        ClipPhase {
-            clip: from.playing,
-            phase,
-        }
+        self.0.clip(locomotion, alpha)
     }
 }
