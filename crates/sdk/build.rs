@@ -2,6 +2,7 @@
 //! and link.
 
 mod engine;
+mod objects;
 mod release;
 
 use std::{

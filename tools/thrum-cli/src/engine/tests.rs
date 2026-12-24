@@ -4,7 +4,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use super::{Checkout, Fit, Set, Settings, Stage, brings, parts, release::Release, set::setting};
+use super::{
+    Checkout, Fit, Set, Settings, Stage, brings, parts, release::Release, remove_old_objects,
+    set::setting,
+};
 
 struct Folder(PathBuf);
 
@@ -374,4 +377,43 @@ fn a_computer_the_release_was_not_compiled_for_fetches_nothing() {
     assert_eq!(parts::of_this_computer(&release(&sets[..1])), None);
     let elsewhere = sets.map(|name| name.replace("apple-darwin", "elsewhere"));
     assert_eq!(parts::of_this_computer(&release(&elsewhere)), None);
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn only_the_last_builds_object_files_stay() {
+    let root = Folder::new("objects");
+    let out = "debug/build/game/0123/out";
+    let object = |name: &str, made: u64| {
+        root.write(&format!("{out}/{name}"), name);
+        let file = File::open(root.0.join(out).join(name)).unwrap();
+        let made = SystemTime::UNIX_EPOCH + Duration::from_secs(made);
+        file.set_modified(made).unwrap();
+    };
+    object("game-0123.one.first.rcgu.o", 1);
+    object("game-0123.two.first.rcgu.o", 1);
+    object("game-0123.one.second.rcgu.o", 2);
+    // The second part did not change.
+    let part = |build| root.0.join(format!("{out}/game-0123.two.{build}.rcgu.o"));
+    fs::hard_link(part("first"), part("second")).unwrap();
+    // From a build that was not incremental, and of another crate.
+    object("game-0123.game.4567-cgu.0.rcgu.o", 0);
+    object("other-89ab.one.first.rcgu.o", 0);
+    object("game-0123", 0);
+
+    remove_old_objects(&root.0.join("debug"));
+    let left = fs::read_dir(root.0.join(out)).unwrap();
+    let mut left: Vec<_> = left
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect();
+    left.sort();
+    assert_eq!(
+        left,
+        [
+            "game-0123",
+            "game-0123.one.second.rcgu.o",
+            "game-0123.two.second.rcgu.o",
+            "other-89ab.one.first.rcgu.o",
+        ]
+    );
 }

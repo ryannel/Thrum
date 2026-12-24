@@ -53,8 +53,7 @@ pub(crate) struct Edge {
     pub(crate) reader: &'static str,
 }
 
-// The only readers of these inputs in the CLI are SDK fixtures. They run
-// on main. Keep the edges for dependency reach and the undeclared-read guard.
+// Edges for dependency reach and the undeclared-read guard. A change here does not choose the CLI's tests.
 const SDK_FIXTURE_EDGES: &[Edge] = &[
     Edge {
         path: "crates/sdk/",
@@ -900,7 +899,7 @@ pub(crate) struct CheckSelection {
 }
 
 const LATER: &str = "left for ./dev check-all: the tests of other packages that depend on these, SDK \
-     fixture cases, guard controls, the external game rules and the display-host drills";
+     fixture cases, guard controls and the display-host drills";
 
 impl CheckSelection {
     /// The selection for this checkout's change against `main`. A checkout with no change, or

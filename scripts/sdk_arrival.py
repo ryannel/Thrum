@@ -83,7 +83,7 @@ def drawing(timed=False):
     try:
         for name in device_lock.DEVICES if timed else ["gpu"]:
             if name not in device_lock.held():
-                taken = device_lock.take(name, 3600, timed, 0 if files else device_lock.PATIENCE)
+                taken = device_lock.take(name, 3600, timed, device_lock.TURN if name == "gpu" else None)
                 if taken is None:
                     sys.exit(device_lock.UNJUDGED)
                 files += taken

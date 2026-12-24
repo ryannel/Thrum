@@ -128,6 +128,7 @@ impl Scratch {
             "README.md",
             "build.rs",
             "engine.rs",
+            "objects.rs",
             "release.rs",
             "src/lib.rs",
         ] {

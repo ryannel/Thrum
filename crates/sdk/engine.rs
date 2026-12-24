@@ -390,6 +390,7 @@ impl Checkout {
         let features = fit.features();
         let options = ["--profile", fit.profile(), "--features", &features];
         let messages = self.cargo(fit, target, library.iter().chain(&options))?;
+        super::objects::remove_old(&target.join(&fit.target).join(fit.profile()));
         crates.read(&messages, &target.join(&fit.target));
         let front = crates
             .engine()

@@ -88,6 +88,7 @@ mod level_pieces;
 mod move2d;
 mod move3d;
 mod one_way_platform;
+mod outside_rules;
 mod placed_glyphs;
 mod refused_glyph;
 mod tiled_geometry;

@@ -18,29 +18,13 @@ import sim2d_profile
 
 
 class RuleProfile(unittest.TestCase):
-    def test_a_checked_game_leaves_a_receipt_only_when_it_was_built_from_these_rules(self):
-        import game_rules
-        with tempfile.TemporaryDirectory() as work:
-            folder = Path(work)
-            with (patch.object(game_rules, "metadata", return_value={"target_directory": work}),
-                  patch.object(game_rules, "checked_rules") as rules):
-                module = unittest.mock.Mock()
-                module.digest.return_value = "expected"
-                rules.return_value = (module, "wrong", None)
-                with self.assertRaisesRegex(ValueError, "compiled digest"):
-                    game_rules.check(folder, outcomes=[])
-                self.assertFalse((folder / "checked-rules").exists())
-                rules.return_value = (module, "expected", None)
-                self.assertEqual(game_rules.check(folder, outcomes=[]), "expected")
-                self.assertEqual((folder / "checked-rules/expected").read_text(), "expected\n")
-
-    def test_a_merge_lints_each_package_once_for_each_build_its_source_can_tell_apart(self):
+    def test_each_package_is_linted_once_for_each_build_its_source_can_tell_apart(self):
         sources = {
             "base": "",
             "plain": '#[cfg(test)] mod tests {} // cfg says nothing of a target',
             "browser": 'if cfg!(target_arch = "wasm32") {}\n#[cfg(not(target_arch="wasm32"))] fn native() {}',
             "every": '#[cfg(all(target_os = "ios", not(debug_assertions)))] fn device() {}',
-            "game": "pub fn game() -> Game { Game::new() }",
+            "game": "",
         }
         with tempfile.TemporaryDirectory() as work, patch.object(sim2d_profile, "ROOT", Path(work)):
             for name, source in sources.items():
@@ -48,12 +32,13 @@ class RuleProfile(unittest.TestCase):
                 (Path(work) / name / "src/lib.rs").write_text(source)
             checked = {name: {"manifest": f"{name}/Cargo.toml", "rules_module": name == "game"} for name in sources}
             with (patch.object(sim2d_profile, "validated", return_value=checked),
-                  patch("game_rules.lint_module") as game,
+                  patch.object(sim2d_profile, "lint_rules_modules") as games,
                   patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
-                sim2d_profile.check_merge()
-                game.assert_called_once_with(Path(work) / "game")
+                rows = sim2d_profile.check()
+                games.assert_called_once_with({"game": Path(work) / "game"})
                 ran = {call.args[1:3]: call.kwargs["members"] for call in lint.call_args_list}
                 self.assertEqual(lint.call_count, len(ran))
+                self.assertEqual(len(rows), 1 + sum(map(len, ran.values())))
                 self.assertEqual(ran.pop(("native", "dev")), ["base", "plain", "browser", "every"])
                 self.assertEqual(ran.pop(("wasm32-unknown-unknown", "dev")), ["browser", "every"])
                 self.assertEqual(ran, {pair: ["every"] for pair in (
@@ -61,10 +46,46 @@ class RuleProfile(unittest.TestCase):
                     ("aarch64-apple-ios-sim", "dev"), ("aarch64-apple-ios-sim", "release"))})
                 lint.return_value = 1, "a raw float"
                 with self.assertRaisesRegex(RuntimeError, "a raw float"):
-                    sim2d_profile.check_merge()
-                (Path(work) / "game/src/lib.rs").write_text("")
-                with self.assertRaisesRegex(RuntimeError, "game: a game's crate needs"):
-                    sim2d_profile.check_merge()
+                    sim2d_profile.check()
+
+    def test_a_games_rules_are_linted_apart_from_the_game(self):
+        with tempfile.TemporaryDirectory() as work, patch.object(sim2d_profile, "ROOT", Path(work)):
+            write = lambda path, text: ((Path(work) / path).parent.mkdir(parents=True, exist_ok=True),
+                                        (Path(work) / path).write_text(text))
+            write("Cargo.lock", "")
+            write("arena/src/lib.rs", "mod rules; mod art; fn game() { add(rules_module!(crate::rules)) }")
+            write("arena/src/rules.rs", "pub mod score;")
+            write("arena/src/rules/score.rs", "pub fn add() {}")
+            write("arena/src/art.rs", 'const MUD: &[u8] = include_bytes!("../assets/mud.map.png");')
+            write("arena/clippy.toml", "")
+            seen = {}
+
+            def lint(manifest, *_):
+                for path in manifest.parent.rglob("*"):
+                    if path.is_file():
+                        seen[path.relative_to(manifest.parent).as_posix()] = path.read_text()
+                return 1, " --> arena/src/rules.rs:1:1"
+
+            with (patch.object(sim2d_profile, "PROFILE", Path(work) / "arena/clippy.toml"),
+                  patch.object(sim2d_profile, "clippy", side_effect=lint)):
+                with self.assertRaisesRegex(RuntimeError, " --> arena/src/rules.rs:1:1"):
+                    sim2d_profile.lint_rules_modules({"arena": Path(work) / "arena"})
+                self.assertEqual(seen["arena/src/rules/score.rs"], "pub fn add() {}")
+                self.assertNotIn("fn game", seen["arena/src/lib.rs"])
+                self.assertIn(f'include_bytes!("{Path(work).resolve()}/arena/assets/mud.map.png")', seen["arena/src/art.rs"])
+                write("arena/src/lib.rs", "fn game() { add(rules_module!(crate::other)) }")
+                with self.assertRaisesRegex(RuntimeError, "arena: a game here declares"):
+                    sim2d_profile.lint_rules_modules({"arena": Path(work) / "arena"})
+
+    def test_a_package_that_breaks_the_profile_stops_the_check_before_any_lint(self):
+        packages = {name: {"manifest": f"{name}/Cargo.toml", "rule_package": True} for name in ("first", "last")}
+        with (patch.object(sim2d_profile, "packages", return_value=packages),
+              patch.object(sim2d_profile, "package_configuration_errors",
+                           side_effect=[[], ["missing profile configuration"]]),
+              patch.object(sim2d_profile, "clippy") as lint):
+            with self.assertRaisesRegex(RuntimeError, "last: missing profile configuration"):
+                sim2d_profile.check()
+            lint.assert_not_called()
 
     def test_refusal_probes_share_dependencies_but_each_compiles_its_own_library(self):
         names, builds = {}, set()
@@ -92,34 +113,6 @@ class RuleProfile(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "expected refusal"):
                     sim2d_profile.controls()
             self.assertEqual([], list((Path(work) / "tmp/sim2d").iterdir()))
-
-    def test_only_ordinary_rules_share_clippy_across_all_targets_and_profiles(self):
-        packages = {
-            "base": {"manifest": "base/Cargo.toml", "profile_base": True},
-            "first": {"manifest": "first/Cargo.toml", "rule_package": True},
-            "game": {"manifest": "game/Cargo.toml", "rule_package": True, "rules_module": True},
-            "last": {"manifest": "last/Cargo.toml", "rule_package": True},
-        }
-        matrix = [(target, mode) for target in sim2d_profile.TARGETS for mode in sim2d_profile.PROFILES]
-        with (patch.object(sim2d_profile, "packages", return_value=packages),
-              patch.object(sim2d_profile, "package_configuration_errors", return_value=[]) as validate,
-              patch("game_rules.check") as game,
-              patch.object(sim2d_profile, "clippy", return_value=(0, "pass")) as lint):
-            rows = sim2d_profile.check()
-            self.assertEqual(validate.call_count, len(packages))
-            game.assert_called_once_with(sim2d_profile.ROOT / "game", outcomes=[])
-            self.assertEqual([c.kwargs["members"] for c in lint.call_args_list],
-                             [()] * len(matrix) + [["first", "last"]] * len(matrix))
-            self.assertCountEqual([(r["package"], r["target"], r["profile"]) for r in rows],
-                                  [(name, *pair) for name in ("base", "first", "last") for pair in matrix])
-            lint.side_effect = [(0, "pass")] * len(matrix) + [(1, "bad member")]
-            with self.assertRaisesRegex(RuntimeError, "first, last"):
-                sim2d_profile.check()
-            lint.reset_mock()
-            validate.side_effect = [[], [], [], ["missing profile configuration"]]
-            with self.assertRaisesRegex(RuntimeError, "last: missing profile configuration"):
-                sim2d_profile.check()
-            lint.assert_not_called()
 
 
 class DevLauncher(unittest.TestCase):

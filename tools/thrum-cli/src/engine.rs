@@ -8,6 +8,7 @@
 //! linked from its crates, once.
 
 mod fetch;
+mod objects;
 pub(crate) mod parts;
 pub(crate) mod release;
 mod set;
@@ -23,6 +24,7 @@ use std::{
 
 use crate::{Result, refusal::Refusal, rules::Cargo, source, stages};
 
+pub(crate) use objects::remove_old as remove_old_objects;
 pub use set::compile_one;
 pub(crate) use set::{Checkout, Fit, Set, Stage};
 
