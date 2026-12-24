@@ -74,7 +74,7 @@ pub(in crate::game) enum RunningGame {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 pub(in crate::game) struct Listen {
-    session: Host<MatchWorld, Wire>,
+    pub(super) session: Host<MatchWorld, Wire>,
     #[cfg(feature = "dev")]
     conditioned: Vec<(u64, thrum_transport::conditioner::ConditionedLink)>,
     started: bool,
@@ -85,7 +85,7 @@ pub(in crate::game) struct Listen {
     /// Links handed to the session, until it lets each go.
     links: Vec<u64>,
     // Dropped last: a session that goes closes its links with the reason, which this carries.
-    carrier: thrum_transport::native::Host,
+    pub(super) carrier: thrum_transport::native::Host,
 }
 
 /// What a match needs from its machine before it takes the game over.
@@ -525,9 +525,7 @@ impl Guest {
         }
         let returning = self.returning.is_some();
         let state = &mut self.session_mut().world_mut().game.screen.session.state;
-        if asking
-            || (returning && matches!(state, super::SessionState::Joining { .. }))
-        {
+        if asking || (returning && matches!(state, super::SessionState::Joining { .. })) {
             *state = super::SessionState::Joining {
                 progress: super::closing::RETURNING,
             };
@@ -538,18 +536,6 @@ impl Guest {
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 impl Listen {
-    /// Seats kept for players who have not finished joining.
-    #[cfg(test)]
-    pub(super) fn reserved(&self) -> usize {
-        self.session.joining()
-    }
-
-    /// Links and handshakes the socket still serves.
-    #[cfg(test)]
-    pub(super) fn served(&self) -> u64 {
-        self.carrier.counters().active
-    }
-
     fn advance(&mut self, now: u64) -> Result {
         if !self.ticket_announced
             && let Some(ticket) = self.carrier.ticket()

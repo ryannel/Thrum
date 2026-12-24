@@ -221,7 +221,7 @@ fn a_cancelled_join_leaves_no_link_or_seat_behind() {
         let RunningGame::Listen(host) = table.host.as_mut().unwrap() else {
             unreachable!("a listen host")
         };
-        host.reserved() == 1
+        host.session.joining() == 1
     });
     Table::leaves(&mut table.guests[guest]);
     let left = Instant::now();
@@ -229,7 +229,7 @@ fn a_cancelled_join_leaves_no_link_or_seat_behind() {
         let RunningGame::Listen(host) = table.host.as_mut().unwrap() else {
             unreachable!("a listen host")
         };
-        host.reserved() == 0 && host.served() == 0
+        host.session.joining() == 0 && host.carrier.counters().active == 0
     });
     assert!(left.elapsed() < Duration::from_secs(3), "{left:?}");
 }

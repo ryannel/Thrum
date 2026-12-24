@@ -77,3 +77,28 @@ fn a_cancelled_connection_gives_its_socket_back_at_once() {
         UdpSocket::bind(port).ok()
     });
 }
+
+#[test]
+fn a_process_that_quits_closes_its_links_first() {
+    const TICKET: &str = "THRUM_TEST_QUITTING_CLIENT";
+    if let Ok(ticket) = std::env::var(TICKET) {
+        // The process below: it holds an open link when it quits, and quitting drops nothing.
+        let link = native::connect(&ticket.parse().expect("ticket"), Profile::default());
+        let link = link.expect("client");
+        until("the link opens", LONG, || link.is_open().then_some(()));
+        std::process::exit(0);
+    }
+    let (host, ticket) = host(Profile::default());
+    let mut quitting = std::process::Command::new(std::env::current_exe().expect("this program"))
+        .args([
+            "--exact",
+            "link_life::a_process_that_quits_closes_its_links_first",
+        ])
+        .env(TICKET, ticket.to_string())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .expect("a second process");
+    let served = until("a link", LONG, || host.accept());
+    assert_eq!(end(&served), CloseReason::Peer(0));
+    assert!(quitting.wait().expect("its end").success());
+}

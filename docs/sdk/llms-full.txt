@@ -10328,7 +10328,7 @@ Somebody else can press **Start** on a second pad and [play at the same screen](
 In a fresh Mac lobby, choose **Host**. The roster shows how many seats are held and the seat limit.
 Choose **Copy match ticket** and paste the complete ticket into a message to the other players.
 In another Mac lobby, choose **Join** and paste that ticket. If joining
-is refused, the lobby explains why and offers **Try again** or **Back**. A Chrome player can
+is refused, the lobby explains why and offers **Back**, and **Try again** when that could help. A Chrome player can
 open the game with the ticket using the command below. Once the players are seated, the host
 presses **Start**.
 
@@ -10600,6 +10600,9 @@ A dropped player is away, not gone. Their seat is held for the match's grace, 30
 sets `Multiplayer::grace`, and a return inside it is a `PlayerBack` with the same player and character.
 After the grace the stay ends with `PlayerLeft`. The longest grace is 65,535 ticks, about 18 minutes at 60
 ticks a second, and `thrum check` refuses a longer one.
+
+A player who chooses to leave gives the seat back at once. When the host leaves or quits, the match ends, and
+the lobby of every other player says so.
 
 ## Keep a value for each player
 
@@ -11225,9 +11228,9 @@ never write these yourself:
 | `host_did_not_start` | The match service could not start a match. Try again shortly. |
 | `other_build` | This match runs a different version of the game. Update to the host's version to join. |
 | `no_such_match` | No match has that code. Check the code and try again. |
-| `too_large` | The game could not ask the match service (too_large). Update the game, or tell its makers. |
+| `too_large` | This game asked too much of the match service at once. Update the game, or tell its makers. |
 | `too_slow` | The request was too slow to reach the match service. Try again shortly. |
-| `not_understood` | The game could not ask the match service (not_understood). Update the game, or tell its makers. |
+| `not_understood` | The match service did not understand this game. Update the game, or tell its makers. |
 | `busy` | The match service is busy. Try again shortly. |
 | no answer, or a page that is not the service's | The match service could not be reached. Try again shortly. |
 | a certificate this device does not trust | This device does not trust the match service's certificate. Tell the game's makers. |
@@ -11237,7 +11240,7 @@ Each line comes with **Back**. When asking again could help, it also offers **Ho
 cannot read, or an untrusted certificate, asking again cannot help, so the lobby offers only **Back**.
 
 Once a match is found, the host itself can still refuse a join: "The match is full. Try again when a seat
-is free." when every seat is taken.
+is free." when every seat is taken, or "This match has ended. Host a new one, or join another."
 
 ## Test against a service in a test
 
@@ -12501,6 +12504,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0802 | The match runs another build of the rules. | Join with the same build as the host. |
 | T0803 | The match speaks another protocol. | Update the tool and SDK together. |
 | T0804 | The match service refused a request; the lobby shows its line. | Press the lobby's button to ask again ([invites](invites.md)). |
+| T0805 | The match has ended. | Host a new match, or join another. |
 
 ### Traces: T09
 
