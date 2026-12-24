@@ -675,6 +675,14 @@ impl Display {
         if self.routes.is_some() {
             self.note_route(&event, now, game);
         }
+        // A finger on a button is a finger in use, though the game never sees it.
+        if let Event::Press {
+            contact: Contact::Touch(_),
+            ..
+        } = &event
+        {
+            game.screen.input.device = crate::Device::Touch;
+        }
         let Some(event) = self.reach(event, now, game) else {
             return;
         };

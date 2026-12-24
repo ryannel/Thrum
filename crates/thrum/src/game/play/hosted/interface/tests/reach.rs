@@ -251,6 +251,8 @@ fn a_finger_slides_across_and_scrolls_up_and_down() {
         shown.scrolled()
     );
     assert_eq!(shown.level(1), "0%");
+    // What the game shows for a finger, it shows after one that only touched a menu.
+    assert_eq!(shown.game.screen.input.device, Device::Touch);
     assert!(
         shown
             .game
