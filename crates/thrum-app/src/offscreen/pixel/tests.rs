@@ -81,6 +81,27 @@ fn a_shadowed_pixel_says_which_part_darkens_it() {
 }
 
 #[test]
+fn bloom_is_judged_by_colour_and_its_light_reading_shows_how_far_the_pixel_moves() {
+    let mut bloom = part(PicturePart::Bloom, 94.0);
+    // Its light moved six percent with nothing changed, so four percent says nothing.
+    let quiet = explained(vec![part(PicturePart::ContactShading, 96.0), bloom.clone()]);
+    let report = quiet.report();
+    assert_eq!(report["parts"][0]["effect"], "nothing");
+    assert_eq!(report["parts"][1]["effect"], "nothing");
+    assert_eq!(
+        report["says"],
+        "None of the parts that can be left out changes this pixel."
+    );
+    bloom.without.as_mut().unwrap().displayed = [20, 28, 190];
+    let report = explained(vec![part(PicturePart::ContactShading, 96.0), bloom]).report();
+    assert_eq!(report["parts"][1]["effect"], "brightens");
+    assert_eq!(
+        report["says"],
+        "Only bloom changes this pixel: without it the pixel shows #141cbe."
+    );
+}
+
+#[test]
 fn a_pixel_with_no_light_says_what_took_it() {
     let mut pixel = explained(vec![part(PicturePart::SunShadows, 5.0)]);
     pixel.whole = reading(0.0);

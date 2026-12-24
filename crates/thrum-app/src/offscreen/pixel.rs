@@ -153,15 +153,38 @@ fn ratio(without: f32, whole: f32) -> Option<f32> {
 }
 
 impl ExplainedPixel {
-    /// How far the pixel moves with nothing changed, as a share of its light.
+    /// How far the pixel moves with nothing changed, as a share of its light. Bloom joins after the
+    /// light is read, so the reading without it is one more of an unchanged pixel.
     fn drift(&self) -> f32 {
+        let bloom = self
+            .parts
+            .iter()
+            .find(|part| part.part == PicturePart::Bloom);
         self.again
-            .and_then(|again| ratio(again.luminance(), self.whole.luminance()))
-            .map_or(0.0, |ratio| (ratio - 1.0).abs())
+            .iter()
+            .chain(bloom.and_then(|bloom| bloom.without.as_ref().ok()))
+            .filter_map(|same| ratio(same.luminance(), self.whole.luminance()))
+            .map(|ratio| (ratio - 1.0).abs())
+            .fold(0.0, f32::max)
     }
 
-    fn effect(&self, without: &Reading) -> (Option<f32>, &'static str) {
+    /// What `part` does to the displayed colour, which is all that bloom changes.
+    fn shown_effect(&self, without: &Reading) -> &'static str {
+        let sum = |reading: &Reading| reading.displayed.iter().map(|code| i32::from(*code)).sum();
+        let (whole, without): (i32, i32) = (sum(&self.whole), sum(without));
+        match whole - without {
+            // Two codes a channel is within what the pixel moves by itself.
+            -6..=6 => "nothing",
+            7.. => "brightens",
+            _ => "darkens",
+        }
+    }
+
+    fn effect(&self, part: PicturePart, without: &Reading) -> (Option<f32>, &'static str) {
         let ratio = ratio(without.luminance(), self.whole.luminance());
+        if part == PicturePart::Bloom {
+            return (ratio, self.shown_effect(without));
+        }
         // Preparing the scene again moves a sampled pixel by about a hundredth, which says nothing.
         let floor = (self.drift() * 1.5).max(0.02);
         let effect = match ratio {
@@ -179,21 +202,27 @@ impl ExplainedPixel {
             .parts
             .iter()
             .filter_map(|part| Some((part.part, part.without.as_ref().ok()?)))
-            .filter(|(_, without)| self.effect(without).1 != "nothing");
-        let strength = |without: &Reading| match self.effect(without).0 {
+            .filter(|(part, without)| self.effect(*part, without).1 != "nothing");
+        let strength = |part: PicturePart, without: &Reading| match self.effect(part, without).0 {
+            // Bloom changes the colour and not the light, so it is the answer only when it is alone.
+            _ if part == PicturePart::Bloom => 0.0,
             Some(ratio) if ratio > 0.0 => ratio.ln().abs(),
             _ => f32::INFINITY,
         };
-        let largest =
-            shown.max_by(|(_, left), (_, right)| strength(left).total_cmp(&strength(right)));
+        let largest = shown
+            .max_by(|left, right| strength(left.0, left.1).total_cmp(&strength(right.0, right.1)));
         match largest {
             None if self.parts.is_empty() => {
                 "The picture was read whole, with nothing left out.".into()
             }
             None => "None of the parts that can be left out changes this pixel.".into(),
+            Some((PicturePart::Bloom, without)) => format!(
+                "Only bloom changes this pixel: without it the pixel shows {}.",
+                hex(without.displayed)
+            ),
             Some((part, without)) => {
-                let part = part.name();
-                match self.effect(without).0 {
+                let (light, part) = (self.effect(part, without).0, part.name());
+                match light {
                     Some(ratio) => format!(
                         "The largest effect here is {part}: without it this pixel has {ratio:.2} \
                          times the light."
@@ -247,7 +276,7 @@ impl ExplainedPixel {
                 let mut row = json!({"part": part.part.name()});
                 match &part.without {
                     Ok(without) => {
-                        let (ratio, effect) = self.effect(without);
+                        let (ratio, effect) = self.effect(part.part, without);
                         row["effect"] = effect.into();
                         row["light_without"] = json!(ratio);
                         row["without"] = without.colours();

@@ -43,6 +43,11 @@ impl AskedPixel {
                 game.borrow_mut().dev_say(ask.id, part);
             }
         };
+        // A game paused a moment ago may still be building its picture up.
+        for _ in 0..settle {
+            told("the whole picture");
+            output.draw_at(now)?;
+        }
         let explained = output.explain_pixel(ask.pixel, now, settle, ask.parts, &mut told);
         match explained {
             Ok(pixel) => game.borrow_mut().dev_answer(ask.id, Ok(pixel.report())),
