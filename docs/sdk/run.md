@@ -31,9 +31,9 @@ still calls it.
 
 ## Run in Chrome
 
-To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
-`wasm-bindgen-cli`. If either is missing the tool prints the installation command. Open the loopback
-address the tool prints.
+To play in Chrome, run `rustup target add wasm32-unknown-unknown` in the game's folder, which names its
+own Rust, and install the matching `wasm-bindgen-cli`. If either is missing the tool prints the
+installation command. Open the loopback address the tool prints.
 
 ```sh
 thrum run --web
@@ -50,7 +50,7 @@ game's tool and both lockfiles. The same lookup applies to `thrum mcp`.
 `thrum run --ios` builds the game for the iPhone simulator and starts it on the iPhone simulator that
 is already running. It needs three things, and names whichever is missing:
 
-- the Rust target, added with `rustup target add aarch64-apple-ios-sim`;
+- the Rust target, added with `rustup target add aarch64-apple-ios-sim` in the game's folder;
 - Xcode with its iOS Simulator SDK, selected with `xcode-select`;
 - a booted iPhone simulator: open one in Simulator.app.
 

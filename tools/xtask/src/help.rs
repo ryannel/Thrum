@@ -23,8 +23,10 @@ const COMMANDS: &[Entry] = &[
 quick                 What is not committed yet, or in a clean checkout what the branch changed
 quick --since <rev>   What differs from another revision
 
-Formats what changed, lints and tests the changed packages with incremental compilation, runs the
-guards that read a changed file, and says in one line what it left for ./dev check.",
+Formats what changed, lints and tests the changed packages with incremental compilation, lints
+them again with the features .config/long-tests.txt names, such as the SDK's dev and
+multiplayer, runs the guards that read a changed file, and says in one line what it left for
+./dev check.",
     },
     Entry {
         usage: "check",
@@ -49,8 +51,8 @@ check-all --replay <filterset> Run just the workspace tests a nextest filterset 
         usage: "slow [<tier>...]",
         line: "The slower tiers that check leaves out, in one table",
         detail: "\
-slow                        check-all, gpu-tests, long-tests, pictures, cross-target
-                            and audio-module
+slow                        check-all, gpu-tests, long-tests, pictures, cross-target,
+                            audio-module and page-sound
 slow <tier>...              Only these
 slow --continue [<tier>...] What did not pass the last time",
     },
@@ -72,7 +74,7 @@ origin/main. ./dev check-all compiles them for every whole run.",
 gpu-tests --changed            The packages this checkout changes
 gpu-tests -p <package>...      These packages
 gpu-tests --short              The shared render and GPU crates' cases, in under a minute
-gpu-tests --case '<binary-id> <case>'...   Exactly these cases
+gpu-tests --case '<binary-id> <case>'...   Exactly these cases, a long or ignored one too
 gpu-tests --workspace                      Every device test
 
 Options: --paths (read changed paths on standard input) or --path <p>..., and --list.
@@ -109,6 +111,16 @@ selection --paths   For the paths on standard input, one to a line, instead of t
         usage: "fmt",
         line: "Format the Rust code",
         detail: "fmt\n\nApplies rustfmt to the workspace.",
+    },
+    Entry {
+        usage: "compiler [<version>]",
+        line: "Say which Rust everything here uses, or move it to another",
+        detail: "\
+compiler             Which compiler rust-toolchain.toml names, and whether every tool agrees
+compiler 1.101.0     Put another on this computer and name it here and in new games
+compiler install     Put the named one on this computer, which ./dev does when it is missing
+
+One that rustup already has under another name, such as stable, is copied instead of downloaded.",
     },
     Entry {
         usage: "scene <folder>",

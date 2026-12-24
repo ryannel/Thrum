@@ -12,8 +12,18 @@ case "${ORCHESTRATE_ATTEMPT_LEASE:-}" in
     export CARGO_INCREMENTAL=0
     ;;
 esac
-# Use rustup explicitly: some machines put a standalone Cargo ahead of its shims.
-thrum_rustc="$(rustup which --toolchain stable rustc)"
+# rust-toolchain.toml names the compiler, and this command prints it, moves it or puts it on this computer.
+if [[ "${1:-}" == compiler ]]; then
+  shift
+  exec "${THRUM_PYTHON:-python3}" scripts/rust_compiler.py "$@"
+fi
+thrum_channel="$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
+# Use rustup explicitly: some machines put a standalone Cargo ahead of its shims. It would download a compiler that
+# is missing, though this computer may hold it under another name.
+if ! thrum_rustc="$(RUSTUP_AUTO_INSTALL=0 rustup which --toolchain "$thrum_channel" rustc 2>/dev/null)"; then
+  "${THRUM_PYTHON:-python3}" scripts/rust_compiler.py install
+  thrum_rustc="$(rustup which --toolchain "$thrum_channel" rustc)"
+fi
 export PATH="$(dirname -- "$thrum_rustc"):$PATH"
 # Cargo with the compiler the checks use: another one ahead of rustup's on PATH builds everything a second
 # time. Builds are incremental here (a renderer edit costs a game rebuild 7 CPU-seconds instead of 48), and
@@ -56,6 +66,6 @@ if [ -n "$scene_folder" ]; then
   "${THRUM_PYTHON:-python3}" scripts/scene_package.py --lock "$scene_folder" >/dev/null || exit 1
 fi
 if [[ "${1:-}" == play ]]; then
-  exec rustup run stable cargo run --locked --offline --quiet --package xtask -- "$@"
+  exec rustup run "$thrum_channel" cargo run --locked --offline --quiet --package xtask -- "$@"
 fi
-exec rustup run stable cargo run --locked --offline --quiet --package xtask --no-default-features -- "$@"
+exec rustup run "$thrum_channel" cargo run --locked --offline --quiet --package xtask --no-default-features -- "$@"

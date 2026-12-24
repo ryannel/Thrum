@@ -47,7 +47,7 @@ pub(crate) fn run(
     };
     let (metadata, _) = metadata::matched(directory, legacy, mode)?;
     let game = metadata::package(&metadata, directory)?;
-    let compiler = rules::compiler(environment.rustc.clone());
+    let compiler = rules::compiler(environment.rustc.clone(), directory)?;
     let path = crate::prepared_path(&compiler, environment.path.as_ref());
     let web = if target == ExportTarget::Web {
         Some(crate::web_tool::Tool::check(

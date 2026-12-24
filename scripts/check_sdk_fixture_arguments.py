@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 
 from sdk_release_name import sdk_package_name
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 STALE_UNITS = 6_363
@@ -37,7 +38,7 @@ os.execv(compiler, [compiler, *sys.argv[1:]])
 
 
 def build_test(scratch, rustc):
-    command = ["rustup", "run", "stable", "cargo", "test", "--offline", "--locked",
+    command = ["rustup", "run", CHANNEL, "cargo", "test", "--offline", "--locked",
                "-p", sdk_package_name(), "--no-default-features", "--test", "it",
                "--no-run", "--message-format=json"]
     messages = subprocess.check_output(
@@ -96,7 +97,7 @@ def record_launches(binary, env, log, label):
 
 def main():
     rustc = Path(subprocess.check_output(
-        ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
+        ["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip())
     print(platform.platform(), flush=True)
     subprocess.run([rustc, "--version"], check=True)
 

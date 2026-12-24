@@ -13,6 +13,7 @@ import shape_rules
 
 
 from sdk_release_name import sdk_package_name
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ('[package]\nname = "external-game"\nversion = "0.1.0"\nedition = "2024"\n'
@@ -37,7 +38,7 @@ class ExternalRules(unittest.TestCase):
         cls.addClassCleanup(scratch.cleanup)
         cls.scratch = Path(scratch.name)
         rustc = Path(subprocess.check_output(
-            ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
+            ["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip())
         # Keep Cargo's intermediate artifacts within this checkout. Final
         # binaries and rustdoc JSON belong to this run's scratch games.
         build = cls.scratch / "intermediates"
@@ -97,7 +98,7 @@ class ExternalRules(unittest.TestCase):
 
     def step(self, *diagnostics):
         result = subprocess.run(
-            ["rustup", "run", "stable", "cargo", "test", "--offline", "--quiet"],
+            ["rustup", "run", CHANNEL, "cargo", "test", "--offline", "--quiet"],
             cwd=self.game, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment,
         )
         if diagnostics:
@@ -170,7 +171,7 @@ fn length() -> Seconds { seconds(1) }
         self.check_startup_routes(DECLARATION, "rules::score")
         self.root.write_text("mod rules;\n" + BODY.replace("crate::rules", "crate::missing_rules"))
         result = subprocess.run(
-            ["rustup", "run", "stable", "cargo", "check", "--offline", "--quiet"],
+            ["rustup", "run", CHANNEL, "cargo", "check", "--offline", "--quiet"],
             cwd=self.game, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=self.environment,
         )
         self.assertNotEqual(result.returncode, 0, result.stdout)
@@ -282,7 +283,7 @@ fn length() -> Seconds { seconds(1) }
             ' Ok(mut game) => { game.step().unwrap(); println!("sketch stepped"); }'
             ' Err(error) => println!("{error}"), } }'
         )
-        command = ["rustup", "run", "stable", "cargo", "build", "--offline", "--release", "--quiet"]
+        command = ["rustup", "run", CHANNEL, "cargo", "build", "--offline", "--release", "--quiet"]
         result = subprocess.run(command, cwd=self.game, text=True, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, env=self.environment)
         self.assertEqual(result.returncode, 0, result.stdout)

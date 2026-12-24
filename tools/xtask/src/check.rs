@@ -1,6 +1,7 @@
 //! `./dev check` and `./dev check-all`: every step a change needs, each timed, with one verdict.
 
 use std::{
+    collections::BTreeSet,
     error::Error,
     io::Write,
     path::Path,
@@ -14,7 +15,7 @@ use crate::{
     cpu_tests::{self, Depth},
     device_tests, lane,
     load_verdict::{self, Verdict},
-    long_tests::MainTierList,
+    long_tests::{FeatureTests, MainTierList},
     nextest::{self, PoolWidth, SLOW_TEST_SECONDS, TestTime},
     python_cpu_only, script_suites,
     selection::{
@@ -336,7 +337,9 @@ fn run_step(
         Step::ClippyWorkspace => clippy(&["--workspace", "--all-targets"]),
         Step::ClippyWasm => check_web(),
         Step::CheckWindows => check_windows(),
-        Step::ClippyFeatureTests => lint_feature_tests(root),
+        Step::ClippyFeatureTests => feature_lint(root, None)?.map_or(Ok(()), |args| {
+            clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
+        }),
         Step::BuildFeatureTests => {
             cpu_tests::build_feature_lines(root, graph, chosen.packages.as_ref(), depth)
         }
@@ -362,23 +365,25 @@ pub(crate) fn clippy(args: &[&str]) -> TaskResult {
     cargo(&full)
 }
 
-/// Lints every target of each package a feature line names, with all their features on at once, so
-/// the dependency graph is resolved once.
-fn lint_feature_tests(root: &Path) -> TaskResult {
+/// The arguments that lint every target of each package a feature line names, with all their features on
+/// at once, so the dependency graph is resolved once. With `names`, only those packages' lines count, and
+/// there may be none.
+pub(crate) fn feature_lint(
+    root: &Path,
+    names: Option<&BTreeSet<String>>,
+) -> Result<Option<Vec<String>>, Box<dyn Error>> {
     let list = MainTierList::read(root)?;
     let mut args: Vec<String> = vec!["--all-targets".into()];
     let mut features = Vec::new();
-    for entry in &list.features {
+    let chosen = |entry: &&FeatureTests| names.is_none_or(|names| names.contains(&entry.package));
+    for entry in list.features.iter().filter(chosen) {
         if !args.contains(&entry.package) {
             args.extend(["--package".into(), entry.package.clone()]);
         }
         features.extend(entry.named_features());
     }
-    if features.is_empty() {
-        return Ok(());
-    }
     args.extend(["--features".into(), features.join(",")]);
-    clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
+    Ok((!features.is_empty()).then_some(args))
 }
 
 /// What a guard step runs: its check, and in `./dev check-all` the controls that prove it still

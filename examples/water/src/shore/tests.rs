@@ -44,28 +44,34 @@ fn sky_turn_follows_walk_progress_with_manual_aim() {
     );
 }
 
+// A test of its own for each site: a shore takes seconds to survey. The full river walk is built in the discharge
+// and storage test, so its first run cooks the reach just once.
 #[test]
-fn each_walk_builds_with_the_shipping_water_profile() {
-    // The full river walk is built in the discharge and storage test so its
-    // first run cooks the reach just once.
-    for site in [Site::Lake, Site::Sea, Site::Reef(super::Reef::default())] {
-        let scene = super::shore(site, true, None, None).expect("shore");
-        let chart = scene.map.lock().unwrap();
-        if site == Site::Sea {
-            let run = chart.surf_profile().unwrap().section.breaker().unwrap();
-            let [_, s, _, _, drop, span] = run.strike().expect("a plunging beach wave");
-            let (origin, axis) = run.transect();
-            let x = origin[0] + axis[0] * s;
-            let (incident, _) = run.incident();
-            swash(&chart, std::f64::consts::TAU / incident.frequency());
-            let swell = bed::forcing(site).swells.remove(0);
-            let height = 8.0_f64.sqrt() * incident.amplitude;
-            assert!((height - swell.significant_height).abs() < 1e-10);
-            assert!(x > 3.0 && x < origin[0] && drop > 0.0 && span > 0.0);
-            let clouds = crate::clouds::Selection::from_query("clouds=fair").unwrap();
-            let _game = clouds.over_walk(scene.game).expect("open-sky clouds");
-        }
-    }
+fn the_lake_walk_builds_with_the_shipping_water_profile() {
+    super::shore(Site::Lake, true, None, None).expect("lake shore");
+}
+
+#[test]
+fn the_reef_walk_builds_with_the_shipping_water_profile() {
+    super::shore(Site::Reef(super::Reef::default()), true, None, None).expect("reef shore");
+}
+
+#[test]
+fn the_sea_walk_builds_with_the_shipping_water_profile() {
+    let scene = super::shore(Site::Sea, true, None, None).expect("sea shore");
+    let chart = scene.map.lock().unwrap();
+    let run = chart.surf_profile().unwrap().section.breaker().unwrap();
+    let [_, s, _, _, drop, span] = run.strike().expect("a plunging beach wave");
+    let (origin, axis) = run.transect();
+    let x = origin[0] + axis[0] * s;
+    let (incident, _) = run.incident();
+    swash(&chart, std::f64::consts::TAU / incident.frequency());
+    let swell = bed::forcing(Site::Sea).swells.remove(0);
+    let height = 8.0_f64.sqrt() * incident.amplitude;
+    assert!((height - swell.significant_height).abs() < 1e-10);
+    assert!(x > 3.0 && x < origin[0] && drop > 0.0 && span > 0.0);
+    let clouds = crate::clouds::Selection::from_query("clouds=fair").unwrap();
+    let _game = clouds.over_walk(scene.game).expect("open-sky clouds");
 }
 
 // Follow one period through the shipping query. The centre transect

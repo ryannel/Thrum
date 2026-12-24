@@ -1,6 +1,6 @@
 # Install Thrum
 
-Install stable Rust with Cargo and Clippy. For a release available in your
+Install Rust with [rustup](https://rustup.rs). For a release available in your
 registry, install the same version your game uses.
 
 ```sh

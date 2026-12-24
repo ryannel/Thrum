@@ -3,7 +3,7 @@ use std::{
     path::{Component, Path},
 };
 
-use crate::source::{PACKAGED, REVISION, SDK, URL, VERSION, patches};
+use crate::source::{COMPILER, PACKAGED, REVISION, SDK, URL, VERSION, VERSIONS, patches};
 
 type TemplateFile = (&'static str, &'static [u8]);
 
@@ -220,11 +220,17 @@ pub(crate) fn create(
             }
         }
         put(folder, "Cargo.toml", manifest.as_bytes())?;
-        if let Some(lockfile) = engine.lockfile(&manifest, name) {
-            put(folder, "Cargo.lock", lockfile.as_bytes())?;
-        }
+        let resolved = engine.lockfile(&manifest, name);
+        let versions = resolved.as_deref().unwrap_or(VERSIONS);
+        put(folder, "Cargo.lock", versions.as_bytes())?;
         put(folder, "src/main.rs", entry.as_bytes())?;
         put(folder, "tests/game.rs", test.as_bytes())?;
+        let toolchain = format!(
+            "# The Rust this version of Thrum is tested with. rustup downloads it if it is missing.\n\
+             [toolchain]\nchannel = {COMPILER:?}\nprofile = \"minimal\"\n\
+             components = [\"clippy\", \"rustfmt\"]\n"
+        );
+        put(folder, "rust-toolchain.toml", toolchain.as_bytes())?;
         put(folder, ".gitignore", b"/target/\n/export/\n")?;
         put(
             folder,

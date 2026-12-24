@@ -19,7 +19,8 @@ impl Water {
     }
     pub(super) fn velocity(self) -> [f64; 2] {
         let scale = self.inverse();
-        self.flux.map(|q| q * scale)
+        let [u, v] = self.flux;
+        [u * scale, v * scale]
     }
 }
 
@@ -33,11 +34,13 @@ struct State {
 
 impl State {
     fn new(w: Water, bed: f64) -> Self {
+        let scale = w.inverse();
+        let [u, v] = w.flux;
         Self {
             bed,
             h: w.h,
-            velocity: w.velocity(),
-            energy: w.churn * w.inverse(),
+            velocity: [u * scale, v * scale],
+            energy: w.churn * scale,
         }
     }
     fn mechanical(self) -> f64 {
@@ -110,7 +113,8 @@ impl Transfer {
         let plus = share * a * (u + down);
         let minus = (1. - share) * b * (v - up);
         let mass = plus + minus;
-        let mut momentum = std::array::from_fn(|j| plus * l.velocity[j] + minus * r.velocity[j]);
+        let along = |j: usize| plus * l.velocity[j] + minus * r.velocity[j];
+        let mut momentum = [along(0), along(1)];
         momentum[N] += share * pressure[0] + (1. - share) * pressure[1];
         let transported = mass * if mass > 0. { l.energy } else { r.energy };
         let head = |h: f64, [p, q]: [f64; 2]| f64::midpoint(p * p, q * q) + G * (0.5 * h + floor);
@@ -217,11 +221,13 @@ impl Beach {
         let stride = if N == 0 { 1 } else { width };
         let weight = 1. / self.step[N];
         for i in stride..self.water.len() {
-            if N == 0 && i % width == 0 {
+            let j = i - stride;
+            let (l, r) = (self.state[j], self.state[i]);
+            // Most of the strip is dry sand, which exchanges nothing.
+            if (l.h <= 0. && r.h <= 0.) || (N == 0 && i % width == 0) {
                 continue;
             }
-            let j = i - stride;
-            let f = Transfer::between::<N>(self.state[j], self.state[i]);
+            let f = Transfer::between::<N>(l, r);
             f.move_to::<N>(&mut self.balance[j], 0, -weight);
             f.move_to::<N>(&mut self.balance[i], 1, weight);
         }
@@ -271,7 +277,8 @@ impl Beach {
             let [u, v] = state.velocity;
             let damp = dt * self.drag * (u * u + v * v).sqrt() * cell.inverse();
             let keep = 1. / (1. + damp);
-            cell.flux = cell.flux.map(|x| x * keep);
+            cell.flux[0] *= keep;
+            cell.flux[1] *= keep;
         }
         let share = (lost / positive.max(1.0e-24)).clamp(0., 1.);
         for ((cell, balance), spent) in self

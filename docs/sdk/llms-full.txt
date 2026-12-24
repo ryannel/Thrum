@@ -4,7 +4,7 @@
 
 # Install Thrum
 
-Install stable Rust with Cargo and Clippy. For a release available in your
+Install Rust with [rustup](https://rustup.rs). For a release available in your
 registry, install the same version your game uses.
 
 ```sh
@@ -92,6 +92,11 @@ Each game has the same layout:
   runs and writes `src/art.rs`, which names each sheet and clip.
 - `tests/game.rs` starts the game without a window, so `cargo test` checks it.
 - `Cargo.toml` pins the SDK to the revision the tool was built for.
+- `Cargo.lock` starts from the versions this engine is tested with. Commit it
+  after the first `thrum check`, which drops what the game does not use.
+- `rust-toolchain.toml` names the exact Rust this version of Thrum is tested
+  with, for `thrum`, a plain `cargo` and your editor alike. rustup downloads it
+  if you do not have it, and a newer Rust on your Mac changes nothing.
 - `AGENTS.md` tells an agent working on the game where to start: `thrum docs`
   for this book, `thrum check` and `thrum mcp`.
 
@@ -4812,9 +4817,9 @@ still calls it.
 
 ## Run in Chrome
 
-To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
-`wasm-bindgen-cli`. If either is missing the tool prints the installation command. Open the loopback
-address the tool prints.
+To play in Chrome, run `rustup target add wasm32-unknown-unknown` in the game's folder, which names its
+own Rust, and install the matching `wasm-bindgen-cli`. If either is missing the tool prints the
+installation command. Open the loopback address the tool prints.
 
 ```sh
 thrum run --web
@@ -4831,7 +4836,7 @@ game's tool and both lockfiles. The same lookup applies to `thrum mcp`.
 `thrum run --ios` builds the game for the iPhone simulator and starts it on the iPhone simulator that
 is already running. It needs three things, and names whichever is missing:
 
-- the Rust target, added with `rustup target add aarch64-apple-ios-sim`;
+- the Rust target, added with `rustup target add aarch64-apple-ios-sim` in the game's folder;
 - Xcode with its iOS Simulator SDK, selected with `xcode-select`;
 - a booted iPhone simulator: open one in Simulator.app.
 

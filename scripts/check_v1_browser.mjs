@@ -21,6 +21,7 @@ import { createHash } from 'node:crypto';
 import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHANNEL } from './rust_compiler.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const cases = ['temporal', 'effect-state', 'environment-off-parity', 'environment-cost', 'environment', 'normal', 'pause', 'resize', 'overload', 'input', 'controls', 'tabs', 'params', 'device-loss', 'late-device-loss', 'device-recovery', 'device-recovery-retry', 'device-recovery-acquire', 'sky-reflections', 'valley', 'valley-recovery', 'valley-late-attach', 'material', 'material-disabled', 'field', 'field-direct', 'field-occlusion', 'field-oracle', 'route', 'moving-route', 'moving-route-controls', 'g4-route'];
@@ -2742,7 +2743,7 @@ async function main() {
     if (proving) args['web-root'] = 'target/v1-game-web-proving';
   }
   if (['exit-scene', 'rain', 'scale', 'g4-route', 'no-compile', 'interface-text', 'interface-text-visual', 'interface-status', 'interface-status-cost', 'interface-modal'].includes(args.case) && args.cook === 'target/debug/thrum-cook') {
-    execFileSync('rustup', ['run', 'stable', 'cargo', 'build', '--locked', '--offline', '--target-dir', 'target', '-p', 'thrum-cook', '--bin', 'thrum-cook'],
+    execFileSync('rustup', ['run', CHANNEL, 'cargo', 'build', '--locked', '--offline', '--target-dir', 'target', '-p', 'thrum-cook', '--bin', 'thrum-cook'],
       { cwd: repo, env: { ...process.env, RUSTC_WRAPPER: '' }, stdio: 'inherit' });
   }
   if (args.case === 'content-edits' && args.cook === 'target/debug/thrum-cook') {
@@ -2844,7 +2845,7 @@ async function main() {
         ? 'exit-flythrough.json' : undefined);
     }
     const temporalDefinition = modes.includes('temporal')
-      ? execFileSync('rustup', ['run', 'stable', 'cargo', 'run', '--locked', '--offline', '--quiet', '-p', 'thrum-render', '--example', 'temporal_witness'], { cwd: repo })
+      ? execFileSync('rustup', ['run', CHANNEL, 'cargo', 'run', '--locked', '--offline', '--quiet', '-p', 'thrum-render', '--example', 'temporal_witness'], { cwd: repo })
       : undefined;
     let assetsOrigin;
     let assetsSource;
@@ -2945,7 +2946,7 @@ async function main() {
           }
           if (mode === 'effect-after-opaque') {
             await cdp.call('Page.navigate', { url: 'about:blank' }, sessionId);
-            if (args.cook === 'target/debug/thrum-cook') execFileSync('rustup', ['run', 'stable', 'cargo', 'build', '--locked', '--offline', '-p', 'thrum-cook'], { cwd: repo, stdio: 'inherit' });
+            if (args.cook === 'target/debug/thrum-cook') execFileSync('rustup', ['run', CHANNEL, 'cargo', 'build', '--locked', '--offline', '-p', 'thrum-cook'], { cwd: repo, stdio: 'inherit' });
             const fixed = path.join(output, 'effect-after-opaque-fixed');
             const log = await fs.open(path.join(output, 'effect-fixed.log'), 'w');
             try {

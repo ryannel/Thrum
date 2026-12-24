@@ -17,6 +17,7 @@ import time
 import tomllib
 
 from sdk_release_name import sdk_package_name
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 EVIDENCE = ROOT / ".orchestrate" / "evidence" / "GAME-SDK" / "WP23"
@@ -67,7 +68,7 @@ def isolated_path(folder):
     directory = folder / "path"
     directory.mkdir()
     rustc = Path(subprocess.check_output(
-        ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip())
+        ["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip())
     for name in ("cargo", "cargo-clippy", "clippy-driver", "rustc", "rustdoc"):
         (directory / name).symlink_to(rustc.parent / name)
     for name in ("git", "cc", "c++", "clang", "clang++", "ar", "ranlib", "xcrun", "xcode-select",

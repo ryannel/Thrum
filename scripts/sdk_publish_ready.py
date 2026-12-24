@@ -21,10 +21,11 @@ from repo_check import published_closure
 from sdk_outside_game import (ROOT, fixed_native, isolated_path, leased, mac_window,
                               process, ready_window, run, steering, wait_for)
 from sdk_publish_registry import serve, package_index
+from rust_compiler import CHANNEL
 
 EVIDENCE = ROOT / ".orchestrate/evidence/GAME-SDK/WP24"
 WORK = ROOT / "tmp/wp24-proof"
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 WASM = "wasm32-unknown-unknown"
 HOST = "aarch64-apple-darwin"
 PINS = {"metal-shader-passthrough", "metal-pipeline-archive"}
@@ -117,7 +118,7 @@ def unpack(archives, destination):
 
 def normal_env(scratch):
     toolchain = Path(subprocess.check_output(
-        ["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip()).parent
+        ["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip()).parent
     return dict(os.environ, RUSTC=str(toolchain / "rustc"),
                 PATH=str(toolchain) + os.pathsep + os.environ["PATH"],
                 CARGO_TARGET_DIR=str(scratch / "built"),

@@ -2,7 +2,14 @@
 //! what the edit reaches with incremental compilation on, runs the guards that read a changed file,
 //! and says what it left for `./dev check`.
 
-use std::{collections::BTreeSet, error::Error, io::Write, path::Path, time::Instant};
+use std::{
+    collections::BTreeSet,
+    error::Error,
+    io::Write,
+    path::Path,
+    thread,
+    time::{Duration, Instant},
+};
 
 use crate::{
     check::{self, CheckRecord},
@@ -111,7 +118,7 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
     let mut left = vec![
         "Clippy on the packages that depend on these",
         "Windows and wasm",
-        "feature lines",
+        "the tests of the feature lines",
         "doc tests",
         "the whole-repository guards",
     ];
@@ -133,6 +140,37 @@ pub(crate) fn run(root: &Path, since: Option<&str>) -> Result<u8, Box<dyn Error>
         left.join(", ")
     )?;
     code
+}
+
+/// Long enough for the tests' build to be first at the build folder, which one Cargo uses at a time.
+const AFTER_THE_TESTS: Duration = Duration::from_secs(3);
+
+/// Runs `tests`, and Clippy on the code that `packages` hide behind the features of a line of
+/// `.config/long-tests.txt`, such as the SDK's `dev`. It waits for the tests to be built and lints
+/// while they run, so it costs a run little time.
+fn lint_features_beside(
+    record: &mut CheckRecord,
+    root: &Path,
+    packages: &BTreeSet<String>,
+    tests: impl FnOnce(&mut CheckRecord) -> crate::TaskResult,
+) -> crate::TaskResult {
+    let Some(args) = check::feature_lint(root, Some(packages))? else {
+        return tests(record);
+    };
+    let mut beside = record.beside();
+    let (ran, linted) = thread::scope(|scope| {
+        let lint = scope.spawn(|| {
+            thread::sleep(AFTER_THE_TESTS);
+            let step = beside.captured_step("Clippy with the feature lines' features", |_| {
+                check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
+            });
+            step.map_err(|error| error.to_string())
+        });
+        (tests(record), lint.join())
+    });
+    record.add(beside);
+    ran?;
+    Ok(linted.map_err(|_| "the lint's thread panicked")??)
 }
 
 fn steps(
@@ -169,8 +207,10 @@ fn steps(
             args.push("--all-targets".into());
             check::clippy(&args.iter().map(String::as_str).collect::<Vec<_>>())
         })?;
-        record.step("tests", |record| {
-            cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
+        lint_features_beside(record, root, &scope.packages, |record| {
+            record.step("tests", |record| {
+                cpu_tests::run(record, root, graph, Some(&scope.packages), Depth::Check)
+            })
         })?;
     }
     if !matches!(&scope.suites, suites::Selection::Suites(names) if names.is_empty()) {
