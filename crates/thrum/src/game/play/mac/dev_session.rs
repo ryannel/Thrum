@@ -17,7 +17,7 @@ pub(super) fn run(
         ..
     } = pollster::block_on(open_device(&game))?;
     let rate = u64::from(game.rate());
-    let mut output = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
+    let mut output = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
     super::at_density(&mut output, extent, density)?;
     let step = Duration::from_nanos(1_000_000_000_u64.div_ceil(rate));
     let mut elapsed = Duration::ZERO;

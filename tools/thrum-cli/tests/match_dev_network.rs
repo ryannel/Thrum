@@ -14,16 +14,6 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::match_rehearsal::rehearsal;
-
-#[test]
-fn real_loopback_conditioner_raises_rtt_and_preserves_digests() {
-    rehearsal(
-        "game::multiplayer::tests::dev_network::real_loopback_conditioner_raises_rtt_preserves_digests_and_reports_metrics",
-        "loopback_conditioner_verified",
-    );
-}
-
 #[test]
 fn conditioner_feature_is_absent_when_dev_is_off() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -104,22 +94,8 @@ fn conditioner_feature_is_absent_when_dev_is_off() {
 #[expect(clippy::too_many_lines, reason = "end-to-end MCP network tool test")]
 #[test]
 fn mcp_network_tool_sets_and_reads_conditions_and_figures() {
-    // 1. Locate the prebuilt dev+multiplayer SDK fixture executable.
-    let fixture_exe = std::env::var_os("THRUM_SDK_MATCH_DEV_FIXTURE").unwrap_or_else(|| {
-        let output = Command::new("python3")
-            .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/build_sdk_match_dev_fixture.py"))
-            .output()
-            .expect("build SDK match dev fixture");
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout)
-            .expect("utf8 path")
-            .trim()
-            .into()
-    });
+    // 1. The SDK's own unit tests, which play a match when asked for one of them.
+    let fixture_exe = super::sdk_programs::sdk_program("THRUM_SDK_TESTS");
 
     // 2. Start a minimal loopback bridge: game dev link <-> HTTP /poll for `thrum mcp`.
     let dev_listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();

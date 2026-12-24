@@ -457,15 +457,20 @@ impl<S: SceneType> Scene<S> {
         self.definition.sky = Some(sky);
     }
 
-    /// Lay the ground a 3D scene stands on.
+    /// Lay the ground a 3D scene stands on: level to the horizon, or a [`Terrain`](crate::Terrain).
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let mut scene = thrum::Scene::<()>::default();
-    /// scene.ground(Ground::flat().material(Color::GREEN).on(Layer::new("ground")));
+    /// const GROUND: Layer = Layer::new("ground");
+    /// const LAND: Noise = Noise::new(3);
+    /// fn height(x: Num, z: Num) -> Num { LAND.hills(x, z, 200) * 20 }
+    /// let mut yard = thrum::Scene::<()>::default();
+    /// yard.ground(Ground::flat().material(Color::GREEN).on(GROUND));
+    /// let mut valley = thrum::Scene::<()>::default();
+    /// valley.ground(Terrain::shaped(1_024, 1, height).material(SoilAsset::GRASS).on(GROUND));
     /// ```
-    pub fn ground(&mut self, ground: crate::Ground) {
-        self.definition.ground = Some(ground);
+    pub fn ground(&mut self, ground: impl Into<crate::Ground>) {
+        self.definition.ground = Some(ground.into());
     }
 
     /// Say what the place of this 3D scene does to its sounds. The screen's `Screen<Acoustics>`

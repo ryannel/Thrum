@@ -943,12 +943,3 @@ fn check_breaking_save_leaves_old_game_running_and_prints_finding() -> Result {
     );
     Ok(())
 }
-
-/// WP30.1(g): Requesting a code reload in a match is refused with the reason.
-#[test]
-fn code_reload_in_a_match_is_refused_with_reason() {
-    crate::match_rehearsal::rehearsal(
-        "game::multiplayer::tests::dev_authority::code_reload_in_match_is_refused_with_reason",
-        "code_reload_match_refused_verified",
-    );
-}

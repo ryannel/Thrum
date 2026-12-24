@@ -74,13 +74,10 @@ pub(crate) const GUARDS: &[Guard] = &[
     Guard {
         script: "scripts/sim2d_profile.py",
         check: Part::Profile2dCheck,
-        // The registry of rule packages, the profile and its fixtures, and the rules compiler
-        // wrapper that `game_rules.py` builds for the SDK rules modules.
+        // The registry of rule packages, and the profile and its fixtures.
         paths: &[
             ".config/architecture.toml",
             ".config/sim2d-profile/",
-            "tools/thrum-cli/support/rules-rustc.rs",
-            "tools/thrum-cli/support/rules-rustdoc.rs",
             "crates/thrum-derive/support/portable-profile.toml",
         ],
         // The SDK package name (headless closure, default-features = false), and the crates a
@@ -219,7 +216,6 @@ impl Selection {
     pub(crate) fn runs_step_for(&self, step: Step, run_controls: bool) -> bool {
         match step {
             Step::RepoGuards | Step::UndeclaredReads | Step::ScriptSuites => true,
-            Step::GameRulesSuite => run_controls,
             Step::Format => self.runs(Part::Format),
             Step::CheckWindows => {
                 windows_type_check_runs(cfg!(target_os = "macos"), self.runs(Part::Compile))

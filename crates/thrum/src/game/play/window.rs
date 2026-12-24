@@ -59,6 +59,7 @@ mod tests {
         look: Aim,
     }
 
+    #[expect(clippy::needless_pass_by_value, reason = "the engine supplies it")]
     fn walk(input: Inputs<'_, Walk>) {
         let walk = input.of(Player::FIRST);
         let _ = (walk.go, walk.jump, walk.run, walk.look);

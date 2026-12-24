@@ -1,5 +1,5 @@
 //! What surrounds a 3D scene: the Sun and the air, and the ground.
-use crate::{Color, Layer};
+use crate::{Color, Layer, Terrain};
 
 use super::model::Material;
 
@@ -190,7 +190,7 @@ impl Default for Sky {
     }
 }
 
-/// The ground of a 3D scene.
+/// The ground of a 3D scene: level to the horizon, or a [`Terrain`].
 ///
 /// ```
 /// use thrum::prelude::*;
@@ -198,10 +198,16 @@ impl Default for Sky {
 ///     scene.ground(Ground::flat().material(Color::hex(0x6f8f4a)));
 /// }
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Ground {
-    pub(crate) material: Material,
+    pub(crate) shape: GroundShape,
     pub(crate) layer: Option<Layer>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum GroundShape {
+    Flat(Material),
+    Land(Terrain),
 }
 
 impl Ground {
@@ -213,9 +219,14 @@ impl Ground {
     /// ```
     pub fn flat() -> Self {
         Self {
-            material: Material::matte(Color::GREY),
+            shape: GroundShape::Flat(Self::plain()),
             layer: None,
         }
+    }
+
+    /// What ground is made of until it is given a material.
+    pub(crate) fn plain() -> Material {
+        Material::matte(Color::GREY)
     }
 
     /// Make the ground of a material, or of a colour for a matte one.
@@ -225,9 +236,15 @@ impl Ground {
     /// let _ice = Ground::flat().material(Material::matte(Color::hex(0xcfe3ee)).roughness(0.2));
     /// ```
     #[must_use]
-    pub fn material(mut self, material: impl Into<Material>) -> Self {
-        self.material = material.into();
-        self
+    pub fn material(self, material: impl Into<Material>) -> Self {
+        let material = material.into();
+        Self {
+            shape: match self.shape {
+                GroundShape::Flat(_) => GroundShape::Flat(material),
+                GroundShape::Land(land) => GroundShape::Land(land.material(material)),
+            },
+            layer: self.layer,
+        }
     }
 
     /// Make the ground solid on this layer. Without a layer it is only drawn.
@@ -238,9 +255,42 @@ impl Ground {
     /// let _solid = Ground::flat().on(LAND);
     /// ```
     #[must_use]
-    pub const fn on(mut self, layer: Layer) -> Self {
+    pub fn on(mut self, layer: Layer) -> Self {
         self.layer = Some(layer);
         self
+    }
+
+    /// The hills it is made of, or none for level ground.
+    pub(crate) const fn land(&self) -> Option<&Terrain> {
+        match &self.shape {
+            GroundShape::Land(land) => Some(land),
+            GroundShape::Flat(_) => None,
+        }
+    }
+
+    /// Its colour from far off, which the air takes a little of.
+    pub(crate) fn colour(&self) -> Color {
+        match &self.shape {
+            GroundShape::Flat(material) => material.color,
+            GroundShape::Land(land) => land.colour(),
+        }
+    }
+
+    /// What level ground is made of, or none for hills.
+    pub(crate) const fn level(&self) -> Option<Material> {
+        match self.shape {
+            GroundShape::Flat(material) => Some(material),
+            GroundShape::Land(_) => None,
+        }
+    }
+}
+
+impl From<Terrain> for Ground {
+    fn from(land: Terrain) -> Self {
+        Self {
+            shape: GroundShape::Land(land),
+            layer: None,
+        }
     }
 }
 

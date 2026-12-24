@@ -119,7 +119,10 @@ pub use level::{
     Cell, FoundTiles, Level2d, LevelMut2d, LevelPiece, Mark, Placed, Tile, TileLoad, Tilemap,
     Tileset,
 };
-pub use level3d::{Bounds3d, FoundPieces3d, Level3d, LevelMut3d, Terrain, Touched3d};
+pub use level3d::{
+    Bounds3d, FoundPieces3d, Level3d, LevelMut3d, MapAsset, Noise, Soil, SoilAsset, Terrain,
+    Touched3d,
+};
 pub use list::List;
 pub use number::{Num, Vec2, num, vec2};
 pub use physics::{Body2d, Contact2d, ContactKind, Physics2d};
@@ -321,8 +324,8 @@ pub mod prelude {
     };
     pub use crate::{
         Ball3d, Body3d, Bounds3d, Broke3d, Collider3d, Contact3d, Hinge3d, Hit3d, Kick, KickParts,
-        Level3d, LevelMut3d, Me, Physics3d, Slide3d, Space3d, Spot3d, Spring, Terrain, Tether3d,
-        Weld3d, physics3d,
+        Level3d, LevelMut3d, Me, Noise, Physics3d, Slide3d, Soil, SoilAsset, Space3d, Spot3d,
+        Spring, Terrain, Tether3d, Weld3d, physics3d,
     };
     pub use crate::{Goal3d, Going, Walkable3d, Walker3d, Walkers3d, walkers3d};
     #[cfg(feature = "multiplayer")]

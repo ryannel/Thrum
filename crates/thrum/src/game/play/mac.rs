@@ -653,7 +653,7 @@ fn shot(
         ..
     } = pollster::block_on(open_device(&game))?;
     let target = u64::from(game.rate()) * 3 / 4;
-    let mut offscreen = Offscreen::new(game.offscreen(), &device, &capabilities, &queue, extent)?;
+    let mut offscreen = Offscreen::new(game.still(), &device, &capabilities, &queue, extent)?;
     at_density(&mut offscreen, extent, density)?;
     // The camera takes its place for the shot. A 3D picture builds up over the frames after a cut.
     let snap = if offscreen.host().world().is_3d() {
