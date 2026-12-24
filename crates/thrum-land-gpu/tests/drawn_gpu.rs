@@ -11,6 +11,7 @@ use thrum_core::{
 use thrum_land::{Heights, Land, Noise, Number, Soil};
 use thrum_land_gpu::{Feed, Ground, MadeSoil, Pictures, Shown, SoilLook};
 use thrum_render::{
+    contribution::SceneContribution as _,
     extract::{ExtractReport, RenderExtractor, SourceTick},
     runtime::{FrameConfig, FrameError, FrameHost, FrameWorld, SceneFrame, SceneSource},
     synthetic::{FrameLighting, PhotometricEnvironment, SyntheticScene, SyntheticView},
@@ -189,6 +190,19 @@ impl Stage {
     /// Light it by this from the next picture on.
     pub(crate) fn light(&mut self, light: FrameLighting) {
         self.camera.lock().expect("camera").1 = light;
+    }
+
+    /// Have the picture give way: so many hundredths of the blades from the next picture on. A
+    /// capture takes no control that was set since the last frame, so the ground begins with it.
+    pub(crate) fn blades(&mut self, share: u32) {
+        let mut ground = Ground::new(self.feed.clone());
+        let steps = ground.quality_knobs()[0].governor_steps;
+        assert!(steps.expect("steps").contains(&share));
+        ground.set_quality_knob("grass", share).expect("a share");
+        ground.commit_quality_knobs();
+        self.host
+            .set_scene_contribution(Box::new(ground))
+            .expect("ground");
     }
 
     pub(crate) fn picture(&mut self, eye: [f32; 3], target: [f32; 3]) -> Vec<u8> {

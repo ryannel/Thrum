@@ -129,9 +129,35 @@ fn no_blade_comes_or_goes_at_once() {
     }
     // One blade that came whole would change some piece by ten.
     let whole = most(&first, &runs(4.6));
-    println!("{worst} in a step and {whole} in four metres");
     assert!(whole > 15.0, "{whole}");
     assert!(worst < 5.0, "{worst}");
+}
+
+#[test]
+fn a_meadow_that_gives_way_keeps_its_colour() {
+    let Some(mut stage) = Stage::of("fewer blades", [480, 270], meadow()) else {
+        return;
+    };
+    stage.feed.wait(true);
+    stage.light(sun(45.0, 120.0));
+    let mut runs = |share| {
+        stage.blades(share);
+        stage.picture([0.0, 1.7, 0.0], [0.0, 0.4, -9.0])
+    };
+    let [full, fewer, least] = [100, 60, 35].map(&mut runs);
+    for (share, picture) in [(60, &fewer), (35, &least)] {
+        let (whole, now) = (mean(&full), mean(picture));
+        let apart = [0, 1, 2].map(|c| now[c] / whole[c] - 1.0);
+        assert!(
+            apart.iter().all(|apart| apart.abs() < 0.1),
+            "{share}: {apart:?}"
+        );
+        assert!(
+            changed(&full, picture, 12) > 480 * 270 / 20,
+            "{share} changed nothing"
+        );
+    }
+    assert_eq!(changed(&full, &runs(100), 12), 0, "what gave way is back");
 }
 
 #[test]
@@ -193,12 +219,9 @@ fn a_meadow_has_one_colour_from_near_and_from_far() {
             };
             let (near, afar) = (from(1.7), from(70.0));
             let apart = [0, 1, 2].map(|c| afar[c] / near[c] - 1.0);
-            println!(
-                "Sun {high} high {round} round, down {falls}: near {near:.3?} far {afar:.3?} {apart:.2?}"
-            );
             assert!(
                 apart[..2].iter().all(|apart| apart.abs() < 0.25),
-                "{apart:?}"
+                "Sun {high} high {round} round, down {falls}: {near:.3?} near by, {afar:.3?} from afar"
             );
         }
     }

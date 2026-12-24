@@ -118,6 +118,14 @@ fn ground_widened(dx: vec2<f32>, dy: vec2<f32>, more: f32) -> mat2x2<f32> {
         vec2(-along.y, along.x) * sqrt(max(middle - apart, more * more)));
 }
 
+// How light a page's ground is within so much of its picture, and how open to the sky.
+fn ground_mean(layer: u32, cells: vec2<f32>, wide: f32) -> vec2<f32> {
+    let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
+    let mean = textureSampleGrad(ground_painted, ground_paint_sampler, uv, layer * 2u,
+        vec2(wide, 0.0), vec2(0.0, wide));
+    return vec2(dot(mean.rgb * mean.rgb, vec3(0.3, 0.6, 0.1)), min(mean.a / 0.75, 1.0));
+}
+
 // How a page's ground leans within so much of its picture.
 fn ground_leans(layer: u32, cells: vec2<f32>, wide: f32) -> vec3<f32> {
     let uv = (cells + 2.0) * 4.0 / GROUND_TEXELS;
@@ -166,6 +174,8 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         * max(0.85 / max(place.normal.y, 0.1), 1.0);
     let steep = smoothstep(0.80, 0.50, place.normal.y);
     let v = normalize(view.camera_xyz_time.xyz - input.world_position);
+    // How far it is from being seen along: nothing or all.
+    let squarely = smoothstep(0.15, 0.75, dot(place.normal, v));
     var surface: GroundSurface;
     if level == 0u {
         // Whole pictures of soils from the world's own middle, so that pages meet.
@@ -207,21 +217,31 @@ fn ground_surface(input: GroundOutput) -> GroundSurface {
         surface.grown = mix(surface.grown, coarse.grown, input.slid);
     }
     let painted = select(1.0, input.slid, level == 0u);
-    if steep * painted > 0.0 {
-        // So are its gullies, which are as deep in a page's own normals. A cliff leans as a wider
-        // piece of it does.
+    // A blotch that is round on a rock face is a streak to who looks along it. On real rock what
+    // stands out hides what is dark, so there it shows its mean.
+    let rock = saturate(surface.varies * 2.0 - 0.5);
+    let dull = rock * (1.0 - squarely);
+    if max(steep, dull) * painted > 0.0 {
         let page = select(vec2(input.picture.y, level), vec2(input.picture.z, level + 1u), level == 0u);
         let inside = vec2<f32>(input.corner & vec2(i32(64u << page.y) - 1)) + input.uv;
-        let leans = ground_leans(page.x, inside / f32(1u << page.y), 6.0 / GROUND_TEXELS);
-        surface.normal = normalize(mix(surface.normal, leans, 0.85 * steep * painted));
+        let cells = inside / f32(1u << page.y);
+        // So are a cliff's gullies, which are as deep in a page's own normals. It leans as a wider
+        // piece of it does.
+        let leans = ground_leans(page.x, cells, 6.0 / GROUND_TEXELS);
+        surface.normal = normalize(mix(surface.normal, leans, 0.85 * max(steep, dull) * painted));
+        let mean = ground_mean(page.x, cells, 14.0 / GROUND_TEXELS);
+        let light = max(dot(surface.colour, vec3(0.3, 0.6, 0.1)), 1e-3);
+        surface.colour *= mix(1.0, clamp(mean.x / light, 0.4, 2.5), 0.9 * dull * painted);
+        surface.occlusion = mix(surface.occlusion, mean.y, 0.9 * dull * painted);
     }
     if surface.varies > 0.0 {
         // Near and far alike, so nothing in it changes as ground comes near.
-        let shows = mix(mix(0.2, 0.5, surface.grass), 1.0,
-            smoothstep(0.05, mix(0.7, 0.5, surface.grass), dot(place.normal, v)));
+        let shows = mix(mix(mix(0.2, 0.05, rock), 0.5, surface.grass), 1.0, mix(squarely,
+            smoothstep(0.05, 0.5, dot(place.normal, v)), surface.grass));
         let vary = ground_vary(ground_evened(place), surface.varies, surface.grass, painted, shows);
         surface.colour *= vary.tint;
-        surface.normal = normalize(surface.normal - vary.bends * (1.0 - 0.7 * surface.grass));
+        surface.normal = normalize(surface.normal - vary.bends * (1.0 - 0.7 * surface.grass)
+            * mix(1.0, shows, rock * painted));
     }
     surface.normal = ground_lit(surface.normal, place.normal);
     if surface.grass > 0.0 {

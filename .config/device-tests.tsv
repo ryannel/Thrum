@@ -113,6 +113,7 @@ thrum-land-gpu	grass::tests::a_blade_leans_in_the_gust_that_a_rule_reads_there	w
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace
 thrum-land-gpu::it	drawn_gpu::ground_that_comes_late_has_no_hole	workspace
 thrum-land-gpu::it	grass_gpu::a_meadow_has_one_colour_from_near_and_from_far	workspace
+thrum-land-gpu::it	grass_gpu::a_meadow_that_gives_way_keeps_its_colour	workspace
 thrum-land-gpu::it	grass_gpu::grass_stands_on_no_rock_and_no_steep_face	workspace
 thrum-land-gpu::it	grass_gpu::no_blade_comes_or_goes_at_once	workspace
 thrum-render	atmosphere::gpu::tests::aerial::aerial_storage_matches_float32_transport_and_consumer_units	feature:thrum-render:creation-counters, workspace
