@@ -7,6 +7,13 @@
 
 ## Unreleased
 
+- A 3D game holds the screen's rate by itself, in a window, in full screen at 120 Hz, in Chrome and on an
+  iPhone. When the graphics chip is too slow for a scene, parts of the picture give way in an order that
+  `Look::gives_way` sets, never below two thirds of the screen's size. `status` says in `look.rate` what gave way
+  and why. See [when a device cannot keep up](../../docs/sdk/light3d.md#when-a-device-cannot-keep-up).
+- A 3D game draws only the solids that its picture shows, and only those into each layer of the Sun's shadows
+  that can cast into it.
+- `--thrum-full-screen SECONDS` holds a game at full screen and prints every late picture.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

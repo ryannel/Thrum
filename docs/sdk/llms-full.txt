@@ -6330,7 +6330,48 @@ four. A part's row is what the picture saves without it.
 | `contact` | 0.2 | 0.3 | 0.3 | Things seem to float a little. |
 | `Look::plain()` | 3.6 | 6.1 | 6.2 | What is left with every part off. |
 
-With `Edges::Smooth` a Mac draws the picture smaller when it must, to hold the display's rate.
+### When a device cannot keep up
+
+A game with `Edges::Smooth`, as every 3D game has unless it says otherwise, holds the rate of the screen
+it is on: 120 pictures a second on a fast Mac or iPhone, 60 on most others, and the same in Chrome. When
+the graphics chip takes too long, parts of the picture give way one after another, each as far as it goes,
+and come back when there is room.
+
+| `GivesWay` | What a player sees |
+| --- | --- |
+| `Size` | The picture is drawn at 85, 75 and then 67 parts of a hundred of the screen's size in each direction and rebuilt to fit it. It is a little softer in motion. It never goes lower. |
+| `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
+| `LampShadows` | The shadow of something quick beside a lamp lags. |
+| `Contact` | Shade in corners is coarser. |
+| `Reflections` | A dull floor loses its reflections, then a smooth one too. |
+
+That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
+and an empty list gives nothing up:
+
+```rust
+use thrum::prelude::*;
+use thrum::GivesWay;
+
+fn game() -> Game {
+    // A puzzle told in mirrors: keep them, and give up size last.
+    Game::new("Looking glass")
+        .look(Look::standard().gives_way(&[GivesWay::Air, GivesWay::Contact, GivesWay::Size]))
+        .scene(|_: &mut Scene| {})
+}
+```
+
+A slow rule or a slow frame function costs no quality, because a plainer picture would not make it
+quicker. When a screen of more than 90 Hz cannot be kept up with at all, the game shows every second
+refresh, evenly.
+
+The `status` tool of `thrum mcp` says what gave way. In its `look`, `rate` has the screen's rate, the
+`order`, what `gave_way` and how far, what the pictures are `limited_by` (the graphics chip, the rules,
+making pictures ready, or something outside the game) and `why`. An offscreen picture always has its full
+size and quality.
+
+To see that a finished game holds the rate, run its release build with `--thrum-full-screen 60`. It
+covers the screen for a minute, prints every picture that came late and what held it up, and fails if one
+did.
 
 Each device draws what it can. The `status` tool of `thrum mcp` answers with a `look`: what the game
 asked for of each part, what this device chose, and why when they differ. It also counts the lamps
@@ -7070,7 +7111,7 @@ code up with `docs`. The [error chapter](errors.md) lists them all.
 |---|---|
 | `start`, `stop` | Start paused for solo (`target` of `offscreen`, `mac-metal`, or `chrome-webgpu`), start a live match with `host` set to `true` or `join` set to a ticket, record a Mac session to a file with `record`, or attach to a running tools server with `target: "attach"` and an optional `tools_url`. Stop releases the game or detaches. |
 | `check` | Validate the game in this folder. A rules finding gives its code, source span and suggested fix. This checks source on disk, not the running world. |
-| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
+| `status` | Read the pause state, committed tick and game tick, and for a 3D game what each part of its [look](light3d.md#the-look) became on this device, and what [gave way](light3d.md#when-a-device-cannot-keep-up) to hold the screen's rate. A paused edit can commit without advancing the game tick. `sound` says whether a device plays the mix, what is sounding, and how many plays were not heard and [why](sound.md#find-out-why-a-sound-was-not-heard). |
 | `catalog` | [The game's own names](#find-your-way-around): scenes, prefabs, components, resources, actions and settings, or one `section` or `name` of them. |
 | `docs`, `describe` | [Look something up](#find-your-way-around) in this book, or list what Thrum offers. |
 | `entities`, `entity`, `resource` | Copy committed fields, with the read's tick. Filter a bounded entity list by prefab or component, then use an entity's stable ID to read its fields directly. A read's `has` names every component the entity has. |
@@ -7574,7 +7615,7 @@ list of nested field names.
 
 | Request (v1) | Fields after `id` and `request` | Result |
 |---|---|---|
-| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, and `lamps`, with `shown`, `left_out` and `most` |
+| `status` | — | `version`, `scene`, `paused`, `game_tick`, `sound`, `profile_work`, `frame_cost_work`, `frame_costs`. A drawn 3D game adds `look`: `parts`, each with `part`, `asked`, `chosen` and `why`, `lamps`, with `shown`, `left_out` and `most`, and `rate`, with `governed` and, when it is, `screen_hertz`, `pictures_a_second`, `picture_may_take_ms`, `order`, `gave_way`, `all_given`, `limited_by` and `why` |
 | `picture` | `step?` | `session`, `submission`, `device_generation`, `world_epoch`, `timeline`, `older_tick`, `newer_tick`, `fraction`, `extent`, `png` (base64) |
 | `frame_costs` | `operation?`, `gpu?`, `session?`, `submission?` | `start` and `stop` acknowledge with `armed`. A read (the default) returns the [frame cost report](#read-what-a-frame-cost) of one pictured submission. |
 | `reload_content` | — | Rebuild the content catalog with the running game module at the next frame boundary. |
@@ -14980,6 +15021,41 @@ Set the number of ticks per simulated second.
 let _builder = builder.tick_rate(30);
 ```
 
+## `thrum::GivesWay`
+
+```rust
+pub enum GivesWay {
+    Size,
+    Air,
+    LampShadows,
+    Contact,
+    Reflections,
+}
+```
+
+A part of the picture that can give way when a device cannot draw it in time: see
+[`Look::gives_way`].
+
+```rust
+use thrum::GivesWay;
+assert_eq!(GivesWay::STANDARD[0], GivesWay::Size);
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+### `GivesWay::STANDARD`
+
+```rust
+pub const STANDARD: [Self; 5]
+```
+
+The order of a look that names none. What a player notices least goes first.
+
+```rust
+use thrum::GivesWay;
+assert_eq!(GivesWay::STANDARD.last(), Some(&GivesWay::Reflections));
+```
+
 ## `thrum::Ground`
 
 ```rust
@@ -17078,6 +17154,33 @@ Choose how edges are drawn. Smooth ones cost about 1 to 2 milliseconds.
 
 ```rust
 let _pixels = thrum::Look::standard().edges(thrum::Edges::Rough);
+```
+
+### `Look::gives_way`
+
+```rust
+pub const fn gives_way(self, parts: &[GivesWay]) -> Self
+```
+
+Say what gives way, first to last, when a device cannot draw the picture in time. A part that
+is not named never does.
+
+Smooth edges hold the display's rate this way by themselves: up to 120 pictures a second on
+a Mac or an iPhone whose screen shows them, and the screen's rate in a browser. Each part
+goes as far as it can before the next one starts, and comes back when there is room. Only
+what the graphics chip is late with gives way, because a plainer picture does nothing for
+rules that take too long. When nothing is left to give, a fast screen shows every second
+picture, evenly. The `status` tool of `thrum mcp` says what gave way and why.
+
+```rust
+use thrum::{GivesWay, Look};
+// A mirror maze: keep its reflections, whatever it takes.
+let _maze = Look::standard().gives_way(&[
+    GivesWay::Air,
+    GivesWay::Contact,
+    GivesWay::LampShadows,
+    GivesWay::Size,
+]);
 ```
 
 ### `Look::contact`

@@ -257,7 +257,10 @@ true, run `pmset displaysleepnow`, wait three seconds and wake it again. Let it 
 exists; `THRUM_DISPLAY=0` lists them. Work on the panel's own cadence, or on full screen, runs outside a lease with
 somebody there:
 `env -u THRUM_DISPLAY -u THRUM_VIRTUAL_DISPLAY_ID THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 <command>`.
-`scripts/qualify_mac_m2.py --preflight-display ID` checks the panel first. A window kept behind the owner's windows is
+`scripts/qualify_mac_m2.py --preflight-display ID` checks the panel first. For the rate of a game made with the SDK,
+build it for release and give it `--thrum-full-screen 60`:
+`THRUM_BACKGROUND=0 THRUM_REQUIRE_BUILTIN_DISPLAY=1 python3 scripts/background_launch.py --existing -- <game> --thrum-full-screen 60`.
+It covers the panel for just over a minute, prints every refresh that got no new picture and exits with 1 if one did not. A window kept behind the owner's windows is
 no way out: AppKit stops presenting a covered window, and the measurement's outcome is `keep`
 (`tests/fixtures/platform-runtime-mac/covered-window-measurement.json`).
 

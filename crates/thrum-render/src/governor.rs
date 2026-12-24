@@ -587,7 +587,7 @@ impl Governor {
         // Only passes sized to the subrectangle spend its pixels.
         let pixels = cost.scale_dependent.min(cost.elapsed);
         let share = f64::from(scale.percent()) / f64::from(self.state().scale.percent());
-        cost.elapsed - pixels + pixels.mul_f64(share.powi(2))
+        cost.elapsed.saturating_sub(pixels) + pixels.mul_f64(share.powi(2))
     }
 
     /// The smallest the picture may be drawn.

@@ -36,6 +36,18 @@ pub(super) fn row(frame: &FrameSample) -> serde_json::Value {
                 .map(|pass| (pass.name.to_string(), pass.nanoseconds.into()))
                 .collect::<serde_json::Map<_, _>>()
         }),
+        // Passes overlap on a tile GPU, so their times add up to more than the frame's. Where each
+        // began and ended says what the frame waited for.
+        "pass_from_to_ns": timing.map(|timing| {
+            timing
+                .passes()
+                .iter()
+                .zip(timing.pass_endpoints())
+                .map(|(pass, at)| {
+                    (pass.name.to_string(), serde_json::json!([at.begin, at.end]))
+                })
+                .collect::<serde_json::Map<_, _>>()
+        }),
         "timing_submission": timing
             .and_then(SceneGpuTimings::frame)
             .map(|timed| timed.submission_order),
