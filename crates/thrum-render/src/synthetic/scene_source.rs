@@ -500,20 +500,14 @@ fn compose_probes(mut source: String, has_environment: bool) -> String {
         );
         source = surf_parts.join(surf_replacement);
 
-        let unocc_marker = "diffuse+ao*environment*ess";
-        let unocc_replacement = "diffuse+ao*(environment_open_sky*environment)*ess";
-        let unocc_parts: Vec<&str> = source.split(unocc_marker).collect();
-        assert_eq!(
-            unocc_parts.len(),
-            surf_count,
+        // Both the whole of the reflection and what contact leaves of it, or a room has no
+        // contact shade.
+        let reflections: Vec<&str> = source.split("*environment*ess").collect();
+        assert!(
+            reflections.len() >= surf_count,
             "probe composition must scale every environment reflection site"
         );
-        source = unocc_parts.join(unocc_replacement);
-        // What contact leaves of the reflection is dimmed too, or a room has no contact shade.
-        source = source.replace(
-            "min(ao, specular)*environment*ess",
-            "min(ao, specular)*(environment_open_sky*environment)*ess",
-        );
+        source = reflections.join("*(environment_open_sky*environment)*ess");
     }
     source
 }

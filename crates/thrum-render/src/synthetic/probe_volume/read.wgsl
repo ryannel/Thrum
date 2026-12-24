@@ -78,10 +78,21 @@ fn probe_encoded_irradiance(cascade_idx: u32, storage: vec3<u32>, normal: vec3<f
     );
 }
 
+// How much further a point is from a probe than the probe sees towards it.
+fn probe_overshoot(cascade_idx: u32, storage: vec3<u32>, from_probe: vec3<f32>) -> f32 {
+    let distance = length(from_probe);
+    if distance <= 1e-4 {
+        return 0.0;
+    }
+    let uv = probe_atlas_uv(storage, probe_config.dims_frame.xyz, from_probe / distance,
+        PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
+    return max(distance - textureSampleLevel(probe_distance_atlas, probe_sampler, uv, i32(cascade_idx), 0.0).r, 0.0);
+}
+
 // In a tight corner every probe round a point may be out of sight, some of them on the other side
-// of the wall. The dimmest of those the surface faces is the best guess at the point's own side, so
-// that daylight does not run along the joints of a closed room.
-fn probe_dimmest(cascade_idx: u32, cell: vec3<i32>, alpha: vec3<f32>, point: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+// of the wall. The best guess at the point's own side is the probe that comes nearest to seeing it,
+// and of those as near the dimmest, so that daylight does not run along the joints of a closed room.
+fn probe_unseen(cascade_idx: u32, cell: vec3<i32>, alpha: vec3<f32>, point: vec3<f32>, biased: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     let spacing = probe_config.cascades[cascade_idx].spacing;
     var sum = vec3<f32>(0.0);
     var weights = 0.0;
@@ -92,11 +103,14 @@ fn probe_dimmest(cascade_idx: u32, cell: vec3<i32>, alpha: vec3<f32>, point: vec
         if (st.state & 0xffu) != PROBE_STATE_ACTIVE {
             continue;
         }
-        let ahead = dot((vec3<f32>(cell + off) + vec3<f32>(0.5)) * spacing + st.offset - point, normal);
+        let probe = (vec3<f32>(cell + off) + vec3<f32>(0.5)) * spacing + st.offset;
+        let ahead = dot(probe - point, normal);
         let near = mix(vec3<f32>(1.0) - alpha, alpha, vec3<f32>(off));
         let encoded = probe_encoded_irradiance(cascade_idx, storage, normal);
         let light = dot(encoded, vec3<f32>(0.2126, 0.7152, 0.0722));
-        let weight = near.x * near.y * near.z * select(1e-6, 1.0, ahead > 0.0) / (pow(light, 8.0) + 1e-8);
+        let past = probe_overshoot(cascade_idx, storage, biased - probe) / 0.1;
+        let weight = (near.x * near.y * near.z + 0.05) * select(1e-6, 1.0, ahead > 0.0)
+            / ((pow(light, 8.0) + 1e-8) * (1.0 + pow(past, 6.0)));
         sum += encoded * weight;
         weights += weight;
     }
@@ -162,30 +176,15 @@ fn probe_sample_cascade(
 
         // Chebyshev visibility test from biased_pos.
         let from_probe = biased_pos - probe_pos;
-        let dist = length(from_probe);
-        var w_vis = 1.0;
-        if dist > 1e-4 {
-            let dir_from_probe = from_probe / dist;
-            let dist_uv = probe_atlas_uv(sc, dims, dir_from_probe, PROBE_DIST_INTERIOR, PROBE_DIST_TILE);
-            let sees = textureSampleLevel(
-                probe_distance_atlas,
-                probe_sampler,
-                dist_uv,
-                i32(cascade_idx),
-                0.0,
-            ).r;
-            if dist > sees {
-                // The spread allows for the blur of a 10x10 map in a corner of a room, and stays
-                // below the thickness of a wall.
-                let variance = min(0.015 * spacing * spacing, 0.015);
-                let diff = dist - sees;
-                let cheb = variance / (variance + diff * diff);
-                w_vis = cheb * cheb * cheb;
-                // Majercik 2019 crush threshold: drive tiny occluded weights to zero.
-                if w_vis < 0.2 {
-                    w_vis = w_vis * (w_vis * w_vis) / 0.04;
-                }
-            }
+        let past = probe_overshoot(cascade_idx, sc, from_probe);
+        // The spread allows for the blur of a 10x10 map in a corner of a room, and stays below the
+        // thickness of a wall.
+        let variance = min(0.015 * spacing * spacing, 0.015);
+        let cheb = variance / (variance + past * past);
+        var w_vis = cheb * cheb * cheb;
+        // Majercik 2019 crush threshold: drive tiny occluded weights to zero.
+        if w_vis < 0.2 {
+            w_vis = w_vis * (w_vis * w_vis) / 0.04;
         }
 
         let w = w_tri * w_facing * w_vis;
@@ -203,8 +202,8 @@ fn probe_sample_cascade(
     }
     var avg_encoded = sum_irr / max(sum_w, SEEN_WEIGHT);
     if sum_w < SEEN_WEIGHT {
-        avg_encoded += probe_dimmest(cascade_idx, c.origin_cell + base_cell, alpha,
-            world_position, normal) * (1.0 - sum_w / SEEN_WEIGHT);
+        avg_encoded += probe_unseen(cascade_idx, c.origin_cell + base_cell, alpha,
+            world_position, biased_pos, normal) * (1.0 - sum_w / SEEN_WEIGHT);
     }
     // Decode from gamma-5 storage back to linear physical irradiance (3 multiplies).
     let e2 = avg_encoded * avg_encoded;
