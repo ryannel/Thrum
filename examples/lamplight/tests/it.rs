@@ -56,8 +56,9 @@ fn the_fire_wavers_and_the_yard_holds_no_lamp() -> Result {
 fn the_door_swings_shut_and_out_into_the_day_again() -> Result {
     let mut game = lamplight::game().test_in(Doorway::default())?;
     let door = game.single::<With<Door>>()?;
-    game.step()?;
     let open = game.get::<Transform3d>(door)?;
+    game.step()?;
+    assert_eq!(game.get::<Transform3d>(door)?, open, "it stands open first");
     game.step_for(seconds(5))?;
     let shut = game.get::<Transform3d>(door)?;
     assert_eq!(shut.position.z, num(-3.6), "it lies against the wall");

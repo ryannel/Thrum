@@ -64,6 +64,17 @@ pub struct Door {
     pub wide: Num,
 }
 
+impl Door {
+    /// As far as it goes.
+    const WIDEST: i32 = 100;
+
+    /// Where the door is when it stands open by an angle.
+    fn open(&self, by: Angle) -> Transform3d {
+        let middle = self.hinge + vec3(by.cos(), 0, -by.sin()) * (self.wide / 2);
+        Transform3d::at(middle.x, middle.y, middle.z).turned_y(by)
+    }
+}
+
 const WARM: Color = Color::rgb(1.0, 0.72, 0.42);
 const FIRE: Color = Color::rgb(1.0, 0.45, 0.16);
 const PLASTER: Color = Color::rgb(0.72, 0.68, 0.6);
@@ -92,10 +103,9 @@ pub fn swing(mut doors: Query<'_, (&mut Transform3d, &Door)>, tick: Tick) {
     let time = tick.in_scene().num();
     let into = time - (time / 10).floor() * 10;
     let moved = |from: i32| ((into - from) * num(0.8)).clamp(0, 1);
-    let open = Angle::degrees(100) * (moved(6) + 1 - moved(2));
+    let open = Angle::degrees(Door::WIDEST) * (moved(6) + 1 - moved(2));
     for (at, door) in &mut doors {
-        at.position = door.hinge + vec3(open.cos(), 0, -open.sin()) * (door.wide / 2);
-        at.face(vec3(-open.sin(), 0, -open.cos()));
+        *at = door.open(open);
     }
 }
 
@@ -331,16 +341,18 @@ pub fn build_doorway(mut entities: Entities<'_>) {
     slab(all, [0, 0, 350], [900, 270, 15], PLASTER);
     slab(all, [-440, 0, 0], [15, 270, 715], PLASTER);
     slab(all, [440, 0, 0], [15, 270, 715], PLASTER);
-    // The door lies against the wall's outer face and is a hand wider than its opening.
+    // The door shuts against the wall's outer face and is a hand wider than its opening. It stands
+    // open from the first picture on.
+    let door = Door {
+        hinge: at([-140, 2, -360]).position,
+        wide: cm(120),
+    };
     all.spawn((
-        at([-80, 2, -360]),
+        door.open(Angle::degrees(Door::WIDEST)),
         Model::cuboid(cm(120), cm(212), cm(5))
             .standing()
             .material(WOOD),
-        Door {
-            hinge: at([-140, 2, -360]).position,
-            wide: cm(120),
-        },
+        door,
     ));
     shelves(all);
     slab(all, [-300, 5, -60], [80; 3], Color::hex(0xa1_2a_1e));
