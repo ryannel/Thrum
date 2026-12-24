@@ -12,6 +12,9 @@ enum Stage {
     Play,
 }
 
+/// Sets a scene up.
+type Setup = fn(&mut Scene);
+
 fn outside() {}
 
 fn arrives() -> impl Spawn {}
@@ -24,7 +27,7 @@ fn length() -> Seconds {
     seconds(1)
 }
 
-fn refused(scene: fn(&mut Scene)) -> Error {
+fn refused(scene: Setup) -> Error {
     let game = Game::new("Checked").add(rules_module!(crate::outside_rules::rules));
     let started = game.scene(scene).test();
     started.err().expect("a function from outside is refused")
@@ -32,7 +35,7 @@ fn refused(scene: fn(&mut Scene)) -> Error {
 
 #[test]
 fn every_way_to_register_a_function_refuses_one_from_outside_the_rules_module() {
-    let ways: [(&str, &str, fn(&mut Scene)); 6] = [
+    let ways: [(&str, &str, Setup); 6] = [
         ("rule", "outside", |scene| scene.rules(outside)),
         ("control", "outside", |scene| {
             scene.players().control(outside);
