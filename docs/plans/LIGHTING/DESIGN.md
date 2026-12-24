@@ -149,10 +149,15 @@ method is Majercik and others' dynamic diffuse probes, with the 2021 paper's pro
   that one ray in hundreds meets, so the light in a still room jumped whenever one did. The lamp's light on a hit is
   spread over the patch, as if the lamp were further from the wall, and all the rays together bring nearly what they
   did.
-- **A new place is lit in its first picture.** A new volume, a cut, a live mesh or shader edit and a jump of five of the
-  finest cells take the rest of a fill at once (`VolumeSchedule::prepare`): five sweeps of all the probes, each carrying
-  light one bounce further. The first three only pass light on, and the last three keep to the two inner grids. A resize
-  keeps the light it has. The sweeps take 40 steps where an ordinary picture takes one, so a cut costs one long picture.
+- **A new place is lit in its first picture.** A new volume, a cut, a live mesh or shader edit and a jump take the rest
+  of a fill at once (`VolumeSchedule::prepare`): five sweeps of all the probes, each carrying light one bounce further.
+  The first three only pass light on, and the last three keep to the two inner grids. A resize keeps the light it has.
+  The sweeps take 40 steps where an ordinary picture takes one, so a cut costs one long picture: 21 to 25 ms of an M3
+  Max's GPU, against 0.7 ms.
+- **A jump is a break in how the camera moves**: five of the finest cells in a picture, and over four times what it
+  crossed in those just before. A camera that drives or flies that fast in every picture pays for no more than one fill.
+  The cells it enters have no light for up to eight pictures, and take it from the next grid out until then. The SDK
+  tells a replaced camera's cut from its travel by the same rule (`Camera3d::settle`).
 - **It repeats exactly.** Ray directions and the choice of probes follow the frame count, never the clock, and a
   discarded frame changes nothing.
 

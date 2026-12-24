@@ -7,6 +7,8 @@
 
 ## Unreleased
 
+- A `Camera3d` that a frame function replaces in every picture may go faster than two metres a picture. Only the
+  start of that is a cut, and not every picture of it.
 - What a rule adds to a `Level3d` is drawn with its material as well as solid, a `Terrain` included, whose
   `material` sets how it looks. It goes from the picture when it is taken out.
 - An orbiting `Camera3d` stays out of the ground and of the pieces of the level that are both drawn and solid,

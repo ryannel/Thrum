@@ -45,8 +45,11 @@ const WIDE_SWEEPS: u32 = 2;
 pub(crate) const MAX_STEPS: u32 = FILL_SWEEPS * UPDATE_STRIDE;
 /// Probes of the two inner cascades updated in one step.
 const INNER_PROBES_PER_FRAME: u32 = 2 * PROBES_PER_CASCADE / UPDATE_STRIDE;
-/// A camera that crosses this many of the finest cells between two pictures has jumped.
+/// A camera has jumped if it crosses this many of the finest cells between two pictures, and more
+/// than this many times as many as in the pictures just before. One that drives or flies as fast as
+/// that in every picture has not: it would pay for a fill in each.
 const JUMP_CELLS: u32 = 5;
+const JUMP_PACE: u32 = 4;
 /// Irradiance atlas width per cascade layer.
 pub(crate) const IRRADIANCE_ATLAS_WIDTH: u32 = GRID_DIMS[0] * IRRADIANCE_TILE;
 /// Irradiance atlas height per cascade layer.
@@ -142,10 +145,10 @@ impl CascadeState {
         }
     }
 
-    /// The most cells the last scroll moved along one axis.
-    fn crossed(&self) -> u32 {
+    /// The most cells along one axis from where the grid was at `before`.
+    fn crossed_since(&self, before: &Self) -> u32 {
         (0..3)
-            .map(|axis| self.origin_cell[axis].abs_diff(self.prev_origin_cell[axis]))
+            .map(|axis| self.origin_cell[axis].abs_diff(before.origin_cell[axis]))
             .max()
             .unwrap_or(0)
     }
@@ -167,6 +170,8 @@ impl CascadeState {
 pub(crate) struct VolumeSchedule {
     cascades: [CascadeState; CASCADE_COUNT],
     frame_index: u32,
+    /// Cells of the finest grid the camera has lately crossed in a picture.
+    pace: u32,
     initialized: bool,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
@@ -179,6 +184,7 @@ pub(crate) struct VolumeSchedule {
 struct PendingStep {
     cascades: [CascadeState; CASCADE_COUNT],
     frame_index: u32,
+    pace: u32,
     last_sun_dir: Vec3,
     last_sun_irradiance: Vec3,
     sun_adapt_frames: u32,
@@ -199,6 +205,7 @@ impl VolumeSchedule {
         Self {
             cascades,
             frame_index: 0,
+            pace: 0,
             initialized: false,
             last_sun_dir: Vec3::Y,
             last_sun_irradiance: Vec3::ZERO,
@@ -233,7 +240,12 @@ impl VolumeSchedule {
             cascade.scroll(camera, force_reset);
         }
         let reset_all = force_reset;
-        let jumped = next_cascades[0].reset || next_cascades[0].crossed() >= JUMP_CELLS;
+        let crossed = if reset_all {
+            0
+        } else {
+            next_cascades[0].crossed_since(&self.cascades[0])
+        };
+        let jumped = crossed >= JUMP_CELLS && crossed > self.pace.saturating_mul(JUMP_PACE);
         let next_frame = if reset_all { 0 } else { self.frame_index };
 
         // Keep hysteresis high (0.97) when lighting is steady so dark interiors never
@@ -334,6 +346,7 @@ impl VolumeSchedule {
         self.pending = Some(PendingStep {
             cascades: next_cascades,
             frame_index: next_frame.wrapping_add(steps),
+            pace: crossed.max(self.pace / 2),
             last_sun_dir: next_sun_dir,
             last_sun_irradiance: next_sun_irr,
             sun_adapt_frames: next_adapt_frames,
@@ -347,6 +360,7 @@ impl VolumeSchedule {
         if let Some(step) = self.pending.take() {
             self.cascades = step.cascades;
             self.frame_index = step.frame_index;
+            self.pace = step.pace;
             self.last_sun_dir = step.last_sun_dir;
             self.last_sun_irradiance = step.last_sun_irradiance;
             self.sun_adapt_frames = step.sun_adapt_frames;
@@ -802,6 +816,38 @@ mod tests {
         let jump = Vec3::X * 12.0;
         assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
         assert_eq!(steps(jump, false, noon).len(), 1);
+    }
+
+    #[test]
+    fn a_camera_that_keeps_travelling_fast_pays_for_one_fill() {
+        // Cells crossed in successive pictures: at one speed, with uneven picture times, with every
+        // other picture shown twice, and at more than the whole grid in a picture.
+        for pictures in [&[7_u8][..], &[4, 7, 5, 16, 6], &[0, 7], &[25, 60]] {
+            let mut volume = VolumeSchedule::new();
+            let mut at = 0.0;
+            let mut fills = 0;
+            for &cells in pictures.iter().cycle().take(120) {
+                at += f32::from(cells);
+                let steps = volume.prepare(Vec3::X * at, false, Vec3::Y, Vec3::ONE);
+                volume.submitted();
+                fills += usize::from(steps.len() > 1);
+            }
+            assert!(
+                fills <= 2,
+                "a new volume and the start: {fills} of {pictures:?}"
+            );
+            // A cut is one however fast the camera goes, and so is a jump soon after it stops.
+            let mut fills_at = |x: f32, cut| {
+                let steps = volume.prepare(Vec3::X * x, cut, Vec3::Y, Vec3::ONE);
+                volume.submitted();
+                steps.len() > 1
+            };
+            assert!(fills_at(at + 7.0, true));
+            for _ in 0..6 {
+                assert!(!fills_at(at + 7.0, false));
+            }
+            assert!(fills_at(at - 30.0, false), "{pictures:?}");
+        }
     }
 
     #[test]

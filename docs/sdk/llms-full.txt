@@ -11714,7 +11714,8 @@ pub fn looking_at(eye: [f32; 3], target: [f32; 3]) -> Self
 Stand at one point and look at another.
 
 A frame function that moves the camera along a path of its own puts one of these in the
-screen for every picture. A move of more than two metres in one picture is a cut.
+screen for every picture. A move of more than two metres in one picture is a cut, unless the
+camera has been going about as fast.
 
 ```rust
 use thrum::prelude::*;
