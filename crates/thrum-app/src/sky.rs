@@ -1319,7 +1319,8 @@ impl SkyGame {
         self
     }
 
-    /// Use recipe-selected reconstruction, with the governor enabled on Apple.
+    /// Use recipe-selected reconstruction, with the governor started on every recipe that can
+    /// rebuild a picture over frames, the portable one included.
     #[must_use]
     pub fn with_apple_quality_governor(mut self) -> Self {
         self.look.sampling = Sampling::Governed;
