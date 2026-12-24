@@ -503,7 +503,9 @@ fn fallback_reason(reason: RayStructureSelection) -> &'static str {
         RayStructureSelection::Enabled => "ray structure enabled",
         RayStructureSelection::MissingRayQuery => "no ray queries on this device",
         RayStructureSelection::UnsupportedRecipe => "recipe has no ray effects",
-        RayStructureSelection::UnsupportedContribution => "a contribution could not be prepared beside rays",
+        RayStructureSelection::UnsupportedContribution => {
+            "a contribution could not be prepared beside rays"
+        }
         RayStructureSelection::PreparationFailed => "ray structure preparation failed",
     }
 }

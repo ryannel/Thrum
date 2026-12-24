@@ -782,12 +782,22 @@ mod tests {
         let frames: Vec<_> = first.iter().map(|step| step.dims_frame[3]).collect();
         assert_eq!(frames, (0..MAX_STEPS).collect::<Vec<_>>());
         assert!(first[0].cascades.iter().all(|cascade| cascade.reset == 1));
-        assert!(first[1..].iter().all(|step| step.schedule[3] == 0
-            && step.cascades.iter().all(|cascade| cascade.reset == 0)));
+        assert!(
+            first[1..].iter().all(|step| step.schedule[3] == 0
+                && step.cascades.iter().all(|cascade| cascade.reset == 0))
+        );
         assert_eq!(steps(Vec3::ZERO, false, noon).len(), 1, "a still camera");
         assert_eq!(steps(Vec3::X, false, noon).len(), 1, "a walk");
-        assert_eq!(steps(Vec3::X, false, Vec3::X).len(), 1, "a change of the Sun");
-        assert_eq!(steps(Vec3::X, true, noon).len(), MAX_STEPS as usize, "a cut");
+        assert_eq!(
+            steps(Vec3::X, false, Vec3::X).len(),
+            1,
+            "a change of the Sun"
+        );
+        assert_eq!(
+            steps(Vec3::X, true, noon).len(),
+            MAX_STEPS as usize,
+            "a cut"
+        );
         let jump = Vec3::X * 12.0;
         assert_eq!(steps(jump, false, noon).len(), MAX_STEPS as usize, "a jump");
         assert_eq!(steps(jump, false, noon).len(), 1);

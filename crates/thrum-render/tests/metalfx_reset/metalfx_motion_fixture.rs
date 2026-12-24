@@ -160,11 +160,7 @@ fn arm(
     assert_eq!(host.reconstruction(), mode);
     host.enable_submitted_capture_from(0, CaptureLimits::default(), CaptureSource::Sdr)
         .expect("submitted SDR tap");
-    let frames = if held.is_some() {
-        HELD_FRAMES
-    } else {
-        FRAMES
-    };
+    let frames = if held.is_some() { HELD_FRAMES } else { FRAMES };
     (1..=frames)
         .map(|tick| {
             let report = host
@@ -217,9 +213,8 @@ fn box_reference(image: &[u8]) -> Vec<u8> {
             (0..4).map(move |channel| {
                 let total: f64 = (y..y + STRIDE)
                     .flat_map(|yy| {
-                        (x..x + STRIDE).map(move |xx| {
-                            light(image[(yy * EDGE * STRIDE + xx) * 4 + channel])
-                        })
+                        (x..x + STRIDE)
+                            .map(move |xx| light(image[(yy * EDGE * STRIDE + xx) * 4 + channel]))
                     })
                     .sum();
                 step(total / 16.0)
@@ -367,7 +362,14 @@ pub(super) fn metalfx_motion_and_jitter_signs_match_translating_edges() {
         MetalFxProbe::ReverseJitterX,
     ]
     .map(|probe| {
-        let frames = arm(&caps, &opened.queue, Reconstruction::MetalFx, probe, 1, None);
+        let frames = arm(
+            &caps,
+            &opened.queue,
+            Reconstruction::MetalFx,
+            probe,
+            1,
+            None,
+        );
         let errors = [
             edge_error(&frames, &reference, &reference),
             edge_error(&frames, &twin, &reference),

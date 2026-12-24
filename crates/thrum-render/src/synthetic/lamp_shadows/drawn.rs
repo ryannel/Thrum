@@ -629,10 +629,7 @@ impl super::super::SceneContext<'_> {
             .filter(|refresh| refresh.count[0] > 0)
             .filter(|_| contribution.is_some() || !recorded.casters.is_empty());
         // Tile-based GPUs write no trustworthy time for a pass that draws nothing.
-        let timings = self
-            .timings
-            .as_deref_mut()
-            .filter(|_| refresh.is_some());
+        let timings = self.timings.as_deref_mut().filter(|_| refresh.is_some());
         let mut render = pass
             .begin_render(
                 self.encoder,
@@ -754,7 +751,11 @@ mod tests {
             assert_eq!(drawn(&[still, gone], false), 1, "the walker has left it");
         }
         assert_eq!(drawn(&[still, gone], false), 0);
-        assert_eq!(drawn(&[still, gone], true), 2, "nobody knows what an effect casts");
+        assert_eq!(
+            drawn(&[still, gone], true),
+            2,
+            "nobody knows what an effect casts"
+        );
     }
 
     #[test]
@@ -769,7 +770,11 @@ mod tests {
         let refresh = recorded.place(&due, [caster(4, &a), caster(9, &moved)].into_iter(), false);
         assert_eq!(refresh.count[0], 1);
         assert_eq!(refresh.maps[0][0][0].to_bits(), 20.0_f32.to_bits());
-        let filed: Vec<_> = recorded.casters.iter().map(|placed| (placed.tile, placed.entry)).collect();
+        let filed: Vec<_> = recorded
+            .casters
+            .iter()
+            .map(|placed| (placed.tile, placed.entry))
+            .collect();
         assert_eq!(filed, [(0, 9)], "the only row drawn, the lamp's first face");
     }
 }
