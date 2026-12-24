@@ -132,6 +132,8 @@ fn wav_and_ogg_sounds_and_a_four_layer_track_are_typed_constants() {
         br#"Music(loop_from: 0.25, layers: ["calm.wav", "hunt.wav", "horde.wav", "boss.wav"])"#,
     );
     let art = catalog(&scratch);
+    // A long line is broken as rustfmt has it.
+    let lines = art.split_whitespace().collect::<Vec<_>>().join(" ");
     for expected in [
         r#"pub const KICK: ::thrum::SoundAsset = ::thrum::SoundAsset::new("sounds/kick");"#,
         r#"pub const RAIN: ::thrum::SoundAsset = ::thrum::SoundAsset::new("sounds/rain");"#,
@@ -141,7 +143,7 @@ fn wav_and_ogg_sounds_and_a_four_layer_track_are_typed_constants() {
         r#"pub const HORDE: ::thrum::MusicLayer = ::thrum::MusicLayer::new("music/night", 2);"#,
         r#"pub const BOSS: ::thrum::MusicLayer = ::thrum::MusicLayer::new("music/night", 3);"#,
     ] {
-        assert!(art.contains(expected), "{expected}\n{art}");
+        assert!(lines.contains(expected), "{expected}\n{art}");
     }
     assert!(art.contains("pub mod r#sounds"), "{art}");
     assert!(art.contains("pub mod r#night"), "{art}");
