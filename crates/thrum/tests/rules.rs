@@ -356,3 +356,71 @@ fn four_entry_read_only_query_and_entity_single_use_the_reference_spelling() -> 
     assert_eq!(game.count::<()>(), 0);
     Ok(())
 }
+
+#[derive(Component)]
+struct Armour(i32);
+
+#[test]
+fn a_spawn_is_born_with_what_its_rule_changed_after_it() -> Result {
+    let mut game = Game::new("changed births")
+        .component::<Health>()
+        .component::<Marker>()
+        .component::<Armour>()
+        .component::<Hero>()
+        .component::<Body2d>()
+        .component::<Collider2d>()
+        .scene(|_: &mut Scene| {})
+        .test()?;
+    let (owner, gone) = game.run(|mut entities: Entities<'_>| {
+        let owner = entities.spawn((Health(2), Hero));
+        entities.insert(owner, Health(7));
+        entities.insert(owner, Armour(1));
+        entities.insert(owner, Armour(4));
+        entities.remove::<Hero>(owner);
+        entities.insert(owner, Marker);
+        entities.remove::<Marker>(owner);
+        let gone = entities.spawn((Health(1),));
+        entities.insert(gone, Armour(1));
+        assert!(entities.despawn(gone));
+        (owner, gone)
+    })?;
+    assert_eq!(game.get::<Health>(owner)?.0, 7);
+    assert_eq!(game.get::<Armour>(owner)?.0, 4);
+    assert!(game.get::<Hero>(owner).is_err() && game.get::<Marker>(owner).is_err());
+    assert!(!game.alive(gone));
+
+    // A transform and a place in a family follow the order the rule wrote them in.
+    let (first, last) = game.run(move |mut entities: Entities<'_>| {
+        let first = entities.spawn((Transform2d::ORIGIN,));
+        entities.insert(first, Transform2d::at(3, 0));
+        entities.attach(first).to(owner).keep_world();
+        let last = entities.spawn((Transform2d::ORIGIN,));
+        let child = entities.attach(last).to(owner);
+        child.keep_local(Transform2d::at(1, 0));
+        entities.insert(last, Transform2d::at(4, 0));
+        (first, last)
+    })?;
+    assert_eq!(game.get::<Transform2d>(first)?, Transform2d::at(3, 0));
+    assert_eq!(game.get::<Transform2d>(last)?, Transform2d::at(4, 0));
+
+    // A body made this way is shaped and checked like one that was spawned whole.
+    let place = Transform2d::at(0, 5);
+    let body = game.run(move |mut entities: Entities<'_>| {
+        let body = entities.spawn((place, Collider2d::rect(1, 1)));
+        entities.insert(body, Body2d::dynamic());
+        entities.insert(body, Collider2d::rect(2, 2));
+        body
+    })?;
+    let whole = game.spawn((place, Collider2d::rect(2, 2), Body2d::dynamic()))?;
+    let made = game.get::<Body2d>(body)?;
+    assert!(made.same_encoding(&game.get::<Body2d>(whole)?));
+    let refused = game.run(|mut entities: Entities<'_>| {
+        let body = entities.spawn((Transform2d::ORIGIN,));
+        entities.insert(body, Body2d::dynamic());
+    });
+    assert_eq!(
+        refused.expect_err("a body with no collider").code(),
+        "T0251"
+    );
+    Ok(())
+}

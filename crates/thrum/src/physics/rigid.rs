@@ -77,7 +77,7 @@ pub struct Hooks {
     pub(crate) transform: fn() -> Column,
     remedy: &'static str,
     fault: fn(&Prepared) -> Option<String>,
-    spawn_fault: fn(&Birth) -> Option<String>,
+    spawn_fault: fn(&Birth, &Mutex<Staging>) -> Option<String>,
     /// Write a new entity's body, shaped by the collider born with it, if it has both.
     pub(crate) spawn: fn(
         &Birth,
@@ -122,8 +122,13 @@ impl Hooks {
     }
 
     /// Refuse a rule's spawn whose body cannot be made.
-    pub(crate) fn check_spawn(&self, birth: &Birth, rule: &str) -> Result {
-        (self.spawn_fault)(birth).map_or(Ok(()), |fault| {
+    pub(crate) fn check_spawn(
+        &self,
+        birth: &Birth,
+        staging: &Mutex<Staging>,
+        rule: &str,
+    ) -> Result {
+        (self.spawn_fault)(birth, staging).map_or(Ok(()), |fault| {
             Err(self.refuse(rule, format!("spawned {fault}")))
         })
     }

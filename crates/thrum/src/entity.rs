@@ -1,7 +1,7 @@
 pub(crate) mod family;
 
 use std::{
-    any::Any,
+    any::{Any, TypeId},
     sync::{Arc, Mutex},
 };
 
@@ -155,7 +155,7 @@ impl Entities<'_> {
         self.0.retire(entity)
     }
 
-    /// Insert or replace a component.
+    /// Insert or replace a component. An entity spawned earlier in the same rule is born with it.
     /// ```
     /// use thrum::{Component, Entities, Entity};
     /// #[derive(Component)] struct Health(u32);
@@ -166,7 +166,8 @@ impl Entities<'_> {
             .set_explicit(entity, ComponentChange::<T>(Some(Stored(value))));
     }
 
-    /// Remove a component from an entity when the rule finishes.
+    /// Remove a component from an entity when the rule finishes. An entity spawned earlier in the
+    /// same rule is born without it.
     /// ```
     /// use thrum::{Component, Entities, Entity};
     /// #[derive(Component)] struct Wounded;
@@ -512,6 +513,7 @@ impl Changes {
             entity,
             Birth {
                 value: BirthValue::Prefab(prepared.map(Arc::clone)),
+                changes: Vec::new(),
                 two: None,
                 three: None,
                 part: placement.part,
@@ -572,7 +574,9 @@ impl Changes {
     }
 
     fn set<T: Data>(&mut self, entity: Entity, change: ComponentChange<T>) {
-        if let Some((_, stored)) = self.sets.iter_mut().find(|(known, change)| {
+        if let Some(index) = self.birth_index(entity) {
+            self.spawns[index].1.set(change, &self.pool);
+        } else if let Some((_, stored)) = self.sets.iter_mut().find(|(known, change)| {
             *known == entity && change.column().key == Column::of::<T>().key
         }) {
             *stored
@@ -720,7 +724,7 @@ impl Changes {
         }
         for (_, birth) in &self.spawns {
             for hooks in crate::physics::bodies(columns) {
-                hooks.check_spawn(birth, rule)?;
+                hooks.check_spawn(birth, &self.staging, rule)?;
             }
         }
         for hooks in crate::physics::bodies(columns) {
@@ -890,7 +894,11 @@ pub(crate) trait QueuedComponent: Send + Sync {
         bindings: &Bindings,
         index: usize,
     ) -> Option<Edit<Candidate>>;
+    /// Give an entity that is being born the new value, if there is one.
+    fn fill(&self, writer: &mut EntityWriter<'_>) -> Written;
 }
+
+type Written = core::result::Result<(), RegisteredWorldError>;
 
 struct ComponentChange<T: Data>(Option<Stored<T>>);
 
@@ -933,6 +941,12 @@ impl<T: Data> QueuedComponent for ComponentChange<T> {
             (None, true) => Some(Edit::remove(permit, handle)),
             (None, false) => None,
         }
+    }
+    fn fill(&self, writer: &mut EntityWriter<'_>) -> Written {
+        if let Some(Stored(value)) = &self.0 {
+            writer.add(Stored(value.clone()))?;
+        }
+        Ok(())
     }
 }
 
@@ -1058,7 +1072,7 @@ impl EditPool {
 pub(crate) fn contains_entities(signature: &crate::rule::access::Signature) -> bool {
     signature.0.iter().any(|parameter| {
         if let crate::rule::access::Parameter::Exclusive(_, access) = parameter {
-            access.id == std::any::TypeId::of::<Changes>()
+            access.id == TypeId::of::<Changes>()
         } else {
             false
         }
@@ -1081,6 +1095,9 @@ struct Placement {
 
 pub(crate) struct Birth {
     value: BirthValue,
+    /// What the spawning rule inserted or removed after the spawn: the last change to each component.
+    changes: Vec<Box<dyn QueuedComponent>>,
+    /// Where the family put it, after any transform among the changes.
     two: Option<Transform2d>,
     three: Option<Transform3d>,
     part: Option<Part>,
@@ -1094,6 +1111,7 @@ impl Birth {
     fn tuple(value: Box<dyn SpawnValue>) -> Self {
         Self {
             value: BirthValue::Tuple(value),
+            changes: Vec::new(),
             two: None,
             three: None,
             part: None,
@@ -1104,46 +1122,74 @@ impl Birth {
         }
     }
 
-    pub(crate) fn recycle(self, pool: &mut EditPool) {
+    pub(crate) fn recycle(mut self, pool: &mut EditPool) {
+        pool.components.append(&mut self.changes);
         if let BirthValue::Tuple(value) = self.value {
             pool.births.push(value);
         }
     }
 
+    fn set<T: Data>(&mut self, change: ComponentChange<T>, pool: &Mutex<EditPool>) {
+        let column = change.column();
+        if column.type_id == TypeId::of::<Transform2d>() {
+            self.two = None;
+        } else if column.type_id == TypeId::of::<Transform3d>() {
+            self.three = None;
+        }
+        self.changes
+            .retain(|known| known.column().key != column.key);
+        let change = pool.lock().expect("structural edit pool").component(change);
+        self.changes.push(change);
+    }
+
+    fn change(&self, column: Column) -> Option<&dyn QueuedComponent> {
+        let found = self
+            .changes
+            .iter()
+            .find(|known| known.column().key == column.key);
+        found.map(|change| &**change)
+    }
+
     fn columns(&self, check: &mut impl FnMut(Column)) {
-        match &self.value {
-            BirthValue::Tuple(value) => value.columns(check),
-            BirthValue::Prefab(_) => {} // Prepared and staged components were registered before this rule.
+        // Prepared and staged components were registered before this rule.
+        if let BirthValue::Tuple(value) = &self.value {
+            value.columns(check);
+        }
+        for change in &self.changes {
+            check(change.column());
         }
     }
 
-    /// What is wrong with a rigid body this spawn would make, if anything. A prefab's
-    /// faults are refused at startup, so only a tuple's are found here.
-    pub(crate) fn body_fault<B: Rigid>(&self) -> Option<String> {
-        let BirthValue::Tuple(value) = &self.value else {
+    /// What is wrong with a rigid body this spawn would make, if anything. A prefab as it was
+    /// declared was checked at startup.
+    pub(crate) fn body_fault<B: Rigid>(&self, staging: &Mutex<Staging>) -> Option<String> {
+        let declared = matches!(self.value, BirthValue::Prefab(_)) && !self.overridden;
+        if declared && self.changes.is_empty() {
             return None;
-        };
-        let mut body = None;
-        let mut collider = None;
-        let mut at = B::Transform::ORIGIN;
-        value.fields(&mut |field| {
-            if let Some(&found) = field.read().downcast_ref::<B>() {
-                body = Some(found);
-            }
-            if let Some(&found) = field.read().downcast_ref::<B::Transform>() {
-                at = found;
-            }
-            if let Some(&found) = field.read().downcast_ref::<B::Collider>() {
-                collider = Some(found);
-            }
-        });
-        B::fault(body, collider, at)
+        }
+        let body = self.get::<B>(staging);
+        let collider = self.get::<B::Collider>(staging);
+        if body.is_none() && collider.is_none() {
+            return None;
+        }
+        B::fault(
+            body,
+            collider,
+            self.get(staging).unwrap_or(B::Transform::ORIGIN),
+        )
     }
 
     fn get<T: Component>(&self, staging: &Mutex<Staging>) -> Option<T> {
         let two = self.two.and_then(|pose| Pose::Two(pose).get());
         let three = self.three.and_then(|pose| Pose::Three(pose).get());
-        two.or(three).or_else(|| match &self.value {
+        if let Some(pose) = two.or(three) {
+            return Some(pose);
+        }
+        if let Some(change) = self.change(Column::of::<T>()) {
+            let value = change.value()?.downcast_ref::<Stored<T>>();
+            return value.map(|value| value.0);
+        }
+        match &self.value {
             BirthValue::Prefab(value) => {
                 if self.overridden {
                     let staging = staging.lock().expect("prefab spawn staging");
@@ -1164,7 +1210,7 @@ impl Birth {
                 });
                 result
             }
-        })
+        }
     }
 
     /// Write this entity's body, if it has one. A rigid body meets its collider as it is born:
@@ -1201,17 +1247,19 @@ impl Birth {
             }
         }
         let bodies = bodies.map(|hooks| hooks.map(|hooks| (hooks.body)()));
-        let at = |column: Column| {
+        let placed = |column: Column| {
             bodies.iter().flatten().any(|body| body.key == column.key)
                 || poses
                     .iter()
                     .flatten()
                     .any(|pose| pose.column().key == column.key)
         };
+        let at = |column: Column| placed(column) || self.change(column).is_some();
         match &self.value {
             BirthValue::Tuple(value)
                 if self.two.is_none()
                     && self.three.is_none()
+                    && self.changes.is_empty()
                     && bodies.iter().all(Option::is_none) =>
             {
                 value.fill(writer)?;
@@ -1233,16 +1281,17 @@ impl Birth {
                         at(column) || staging.get(entity, column).is_some()
                     })?;
                 }
-                let omitted = poses.map(|pose| pose.and_then(|pose| staging.index(pose.column())));
-                let shaped = bodies.map(|body| body.and_then(|body| staging.index(body)));
-                staging.fill(entity, writer, |index| {
-                    omitted.contains(&Some(index)) || shaped.contains(&Some(index))
-                })?;
+                staging.fill(entity, writer, at)?;
             }
             BirthValue::Prefab(value) => {
                 if let Some(value) = value {
                     value.fill(writer, self.defined_child, self.part, at)?;
                 }
+            }
+        }
+        for change in &self.changes {
+            if !placed(change.column()) {
+                change.fill(writer)?;
             }
         }
         for pose in poses.into_iter().flatten() {

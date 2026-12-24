@@ -173,6 +173,7 @@ fn main() -> Result {
     allocations()?;
     flat_transform_writes()?;
     reuse_a_cancelled_birth()?;
+    changes_after_a_spawn()?;
     retry_after_tweak_panic()
 }
 
@@ -444,5 +445,32 @@ fn retry_after_tweak_panic() -> Result {
             .tweak(|shot: &mut Shot| shot.0 += 1),
     )?;
     assert_eq!(game.get::<Shot>(shot)?, Shot(11));
+    Ok(())
+}
+
+fn changes_after_a_spawn() -> Result {
+    let mut game = prefabs(
+        Game::new("changed prefab births")
+            .component::<SpawnOnly>()
+            .scene(|_: &mut Scene| {}),
+    )
+    .test()?;
+    let (declared, patched) = game.run(|mut entities: Entities<'_>| {
+        let declared = entities.spawn(BAT.at(1, 1));
+        entities.insert(declared, SpawnOnly(5));
+        entities.remove::<Appearance>(declared);
+        entities.insert(declared, Transform2d::at(6, 6));
+        let patched = entities.spawn(BAT.at(2, 2).with(Health(8)).with(SpawnOnly(1)));
+        entities.insert(patched, Health(9));
+        entities.remove::<SpawnOnly>(patched);
+        (declared, patched)
+    })?;
+    assert_eq!(game.get::<SpawnOnly>(declared)?, SpawnOnly(5));
+    assert!(game.get::<Appearance>(declared).is_err());
+    assert_eq!(game.get::<Health>(declared)?, Health(4));
+    assert_eq!(game.get::<Transform2d>(declared)?, Transform2d::at(6, 6));
+    assert_eq!(game.get::<Health>(patched)?, Health(9));
+    assert!(game.get::<SpawnOnly>(patched).is_err());
+    assert_eq!(game.get::<Transform2d>(patched)?, Transform2d::at(2, 2));
     Ok(())
 }

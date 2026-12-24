@@ -12,6 +12,7 @@ use crate::{
 use super::{Field, FieldTweak, PlacementEdits, Prepared, SpawnPatches};
 
 pub(crate) trait StagedColumn: Send + Sync {
+    fn column(&self) -> Column;
     fn append(&mut self, entity: Entity, value: &dyn Any);
     fn get(&self, entity: Entity) -> Option<&dyn Any>;
     fn fill(
@@ -36,6 +37,10 @@ impl<T: Data> Values<T> {
 }
 
 impl<T: Data> StagedColumn for Values<T> {
+    fn column(&self) -> Column {
+        Column::of::<T>()
+    }
+
     fn append(&mut self, entity: Entity, value: &dyn Any) {
         let value = value
             .downcast_ref::<T>()
@@ -135,17 +140,18 @@ impl Staging {
         &self,
         entity: Entity,
         writer: &mut EntityWriter<'_>,
-        omitted: impl Fn(usize) -> bool,
+        omitted: impl Fn(Column) -> bool,
     ) -> std::result::Result<(), RegisteredWorldError> {
         for &index in &self.touched {
-            if !omitted(index) {
-                self.columns[index].fill(entity, writer)?;
+            let values = &self.columns[index];
+            if !omitted(values.column()) {
+                values.fill(entity, writer)?;
             }
         }
         Ok(())
     }
 
-    pub(crate) fn index(&self, column: Column) -> Option<usize> {
+    fn index(&self, column: Column) -> Option<usize> {
         self.by_type.get(&column.type_id).copied()
     }
 
