@@ -42,6 +42,7 @@ arguments! {
     ["sound"] "--thrum-sound-tap-seconds" "<seconds>": "How much of the mix to write.";
     "--thrum-entry-in" "<file>": "Enter the scene a stopped game was in.";
     "--thrum-entry-out" "<file>": "Keep the scene being played for the next start.";
+    ["dev"] "--thrum-turn" "<file.run>": "Play a kept run's hands as a turn of this game, whatever its rules are.";
     ["dev"] "--thrum-dev-session" "<offscreen|mac-metal>": "Start paused for a tool.";
     ["dev"] "--thrum-dev-link" "<address>": "Answer the tools that listen there.";
     ["dev"] "--thrum-check-candidate" "<receipt>": "Start without a device, check and end.";

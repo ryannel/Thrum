@@ -121,7 +121,8 @@ pub(crate) fn hit_indirect_wgsl(group: u32) -> String {
 /// Layout entries for the probe volume in forward light group 1 (slots 35..=39).
 pub(in crate::synthetic) fn forward_layout_entries() -> [wgpu::BindGroupLayoutEntry; 5] {
     use crate::light_group as slots;
-    let vis = wgpu::ShaderStages::FRAGMENT;
+    // A late draw asks once for each particle, in its vertex stage.
+    let vis = wgpu::ShaderStages::VERTEX_FRAGMENT;
     [
         binding::uniform(
             slots::PROBE_CONFIG,

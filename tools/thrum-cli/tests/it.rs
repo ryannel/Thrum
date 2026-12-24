@@ -5,6 +5,7 @@
     reason = "a failed test names its own line"
 )]
 
+mod arrival;
 mod book;
 mod change_and_see;
 mod cloth;

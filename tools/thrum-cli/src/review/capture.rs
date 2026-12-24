@@ -133,7 +133,7 @@ impl Run<'_> {
 
     fn launch(&self, command: &GameCommand) -> Result<launch::AgentGame> {
         prepared_game(self.game, command, None, self.environment, |cargo, path| {
-            launch::agent_game(cargo, command, path)
+            launch::agent_game(cargo, command, path, &self.environment.browser)
         })
     }
 

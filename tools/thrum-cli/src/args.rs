@@ -231,6 +231,8 @@ pub(crate) struct GameCommand {
     pub(crate) cook: Cook,
     /// Where `thrum shot` writes its picture.
     pub(crate) shot: Option<PathBuf>,
+    /// The folder of its own that a game keeps its files in, while another runs from the same place.
+    pub(crate) apart: Option<&'static str>,
 }
 
 /// What a check does about assets that changed since they were cooked.

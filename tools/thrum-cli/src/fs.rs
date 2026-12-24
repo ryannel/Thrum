@@ -40,6 +40,7 @@ on_one_path! {
     create_dir -> (): "make the folder";
     create_dir_all -> (): "make the folder";
     remove_file -> (): "remove";
+    remove_dir -> (): "remove the folder";
     remove_dir_all -> (): "remove the folder";
 }
 

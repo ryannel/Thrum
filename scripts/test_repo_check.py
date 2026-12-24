@@ -151,6 +151,7 @@ class PublishedManifests(unittest.TestCase):
         self.assertIn("must use a range", check("engine", exact, declared, {}, {"1.2.3"}))
         self.assertIsNone(check("engine", exact, declared, {"outside": "Backend ABI"}, {"1.2.3"}))
         self.assertIsNone(check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.3"}))
+        self.assertIsNone(check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.3+spec-1.1.0"}))
         self.assertIn("must resolve", check("engine", dict(exact, req="^1.2.3"), declared, {}, {"1.2.4"}))
 
     def test_mixed_engine_versions_and_missing_changelog_are_refused(self):
@@ -393,15 +394,17 @@ class RepositoryChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
             (root / "Cargo.toml").write_text("[workspace.package]\nversion = '0.2.0'\n")
-            apart = root / repo_check.APART
-            apart.parent.mkdir(parents=True)
             metadata = {"workspace_members": [], "packages": []}
-            apart.write_text("[package]\nname = 'thrum'\nversion = '0.2.0'\n[workspace]\n")
-            self.assertEqual(repo_check.check_manifest_inventory(root, metadata), [])
-            apart.write_text("[package]\nname = 'thrum'\nversion = '0.1.0'\n[dependencies]\nlog = '1'\n")
-            errors = repo_check.check_manifest_inventory(root, metadata)
-            self.assertEqual(len(errors), 2)
-            self.assertIn("version must be the engine's, 0.2.0", errors[0])
+            for name in repo_check.APART:
+                apart = root / name
+                apart.parent.mkdir(parents=True)
+                apart.write_text("[package]\nname = 'thrum'\nversion = '0.2.0'\n[workspace]\n")
+                self.assertEqual(repo_check.check_manifest_inventory(root, metadata), [])
+                apart.write_text("[package]\nname = 'thrum'\nversion = '0.1.0'\n[dependencies]\nlog = '1'\n")
+                errors = repo_check.check_manifest_inventory(root, metadata)
+                self.assertEqual(len(errors), 2)
+                self.assertIn("version must be the engine's, 0.2.0", errors[0])
+                apart.unlink()
 
     def test_long_test_must_sit_in_a_listed_binary_that_holds_only_long_tests(self):
         with tempfile.TemporaryDirectory() as directory:

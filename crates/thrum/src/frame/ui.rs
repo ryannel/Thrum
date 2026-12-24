@@ -13,6 +13,7 @@ use super::{
 
 mod style;
 mod theme;
+mod value;
 #[cfg(all(
     test,
     feature = "dev",
@@ -28,6 +29,9 @@ pub use theme::Theme;
     any(target_os = "macos", target_os = "ios", target_arch = "wasm32")
 ))]
 pub(crate) use theme::linear;
+use value::Handle;
+pub use value::{ChoiceView, SliderView, ToggleView};
+pub(crate) use value::{Edit, Works};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub(crate) enum Place {
@@ -124,6 +128,19 @@ pub(crate) enum Glyph {
     Pad,
 }
 
+impl Glyph {
+    pub(crate) fn of(pad: Option<super::pad::Pad>) -> Self {
+        match pad.map(super::pad::Pad::name) {
+            None => Self::Key,
+            Some("SOUTH") => Self::Face(0),
+            Some("EAST") => Self::Face(1),
+            Some("WEST") => Self::Face(2),
+            Some("NORTH") => Self::Face(3),
+            Some(_) => Self::Pad,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Control {
     pub(crate) id: u64,
@@ -133,19 +150,40 @@ pub(crate) struct Control {
     pub(crate) label: String,
     pub(crate) detail: Option<String>,
     pub(crate) enabled: bool,
+    pub(crate) works: Works,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Group {
     pub(crate) place: Place,
     pub(crate) elements: Vec<Element>,
+    /// The element from which on the group stays in sight, however long what is before it.
+    pub(crate) foot: Option<usize>,
+    /// Whether it is the game's menu, which stands in place of everything else.
+    pub(crate) menu: bool,
+    /// The buttons of a pad that turn its pages, while its player holds one.
+    pub(crate) turns: Option<[Prompt; 2]>,
+    /// Whether it is one button that stands on the scene with no panel round it.
+    pub(crate) lone: bool,
 }
 
 impl Group {
+    pub(crate) const fn new(place: Place) -> Self {
+        Self {
+            place,
+            elements: Vec::new(),
+            foot: None,
+            menu: false,
+            turns: None,
+            lone: false,
+        }
+    }
+
     /// What this group says about the look of its texts.
     pub(crate) fn setting<'a>(&self, theme: &'a Theme) -> Setting<'a> {
         // A page, and a group round a banner, stand on the scene.
-        let bare = matches!(self.place, Place::Page | Place::Cover)
+        let bare = self.lone
+            || matches!(self.place, Place::Page | Place::Cover)
             || self.place != Place::Modal
                 && self.elements.iter().any(|element| match element {
                     Element::Text(_, rank, style) => style
@@ -170,7 +208,12 @@ pub(crate) enum TestTarget<S = String> {
 impl<S: AsRef<str>> TestTarget<S> {
     pub(crate) fn matches(&self, control: &Control) -> bool {
         match self {
-            Self::Label(label) => control.label == label.as_ref(),
+            Self::Label(label) => {
+                let label = label.as_ref();
+                // A menu's pages are one control, and each has its own name.
+                control.label == label
+                    || matches!(&control.works, Works::Tabs(names, _) if names.iter().any(|name| name == label))
+            }
             Self::Key(_, key) => control.key == Some(*key),
         }
     }
@@ -181,7 +224,12 @@ impl<S: AsRef<str>> TestTarget<S> {
         }
     }
 
-    pub(crate) fn resolve(&self, interface: &Interface) -> Result<u64> {
+    /// The control it names, and what to do to it to press it or to have a value.
+    pub(crate) fn resolve(
+        &self,
+        interface: &Interface,
+        value: Option<&str>,
+    ) -> Result<(u64, Edit)> {
         let mut matches = interface.controls().filter(|control| self.matches(control));
         let Some(control) = matches.next() else {
             // Search behind the modal only to explain a refusal. A background
@@ -205,13 +253,26 @@ impl<S: AsRef<str>> TestTarget<S> {
                 "the control is disabled",
             ));
         }
-        Ok(control.id)
+        let refused = |why| crate::Error::invalid(self.label(), why);
+        let edit = match (&control.works, value) {
+            (works, Some(value)) => works.set_to(value).map_err(refused)?,
+            (tabs @ Works::Tabs(..), None) => tabs.set_to(self.label()).map_err(refused)?,
+            (Works::Slider(track), None) => {
+                return Err(refused(format!(
+                    "a slider is not pressed. It has a value, now {}: set it to another",
+                    track.shown()
+                )));
+            }
+            _ => Edit::Press,
+        };
+        Ok((control.id, edit))
     }
 }
 
 pub(crate) struct TestActivation {
     pub(crate) target: TestTarget,
     pub(crate) id: u64,
+    pub(crate) edit: Edit,
     pub(crate) consumed: bool,
 }
 
@@ -224,8 +285,15 @@ pub(crate) struct Interface {
     /// The modal hold this screen last asked for, and the committed tick it asked at.
     pub(crate) asked_hold: Option<(bool, u64)>,
     pub(crate) activation: Option<u64>,
+    /// What was done to controls that hold a value since the last picture.
+    pub(crate) edits: Vec<(u64, Edit)>,
     pub(crate) test_activation: Option<TestActivation>,
     pub(crate) focus: Option<u64>,
+    /// The group that a part of a menu describes itself in, and what tells its controls from those of
+    /// another part.
+    within: Option<(usize, usize)>,
+    /// What a frame function could not do, which stops the game as a refused parameter does.
+    pub(crate) fault: Option<crate::Error>,
     /// The action maps whose keys this screen has shown to the player.
     pub(crate) prompted: Vec<(std::any::TypeId, &'static str)>,
 }
@@ -236,15 +304,49 @@ impl Interface {
         self.draft_pause = false;
     }
 
+    /// The game's menu stands alone. What the scene says beside it waits until it is closed.
+    pub(crate) fn settle(&mut self) {
+        if self.draft.iter().any(|group| group.menu) {
+            self.draft.retain(|group| group.menu);
+        }
+    }
+
     pub(crate) fn submit(&mut self) {
         std::mem::swap(&mut self.submitted, &mut self.draft);
-        let mut controls = self.controls().filter(|control| control.enabled);
-        let first = controls.next().map(|control| control.id);
-        let focus = self
-            .focus
-            .filter(|id| first == Some(*id) || controls.any(|control| control.id == *id));
-        drop(controls);
-        self.focus = focus.or(first).filter(|_| self.modal());
+        let enabled = || self.controls().filter(|control| control.enabled);
+        // A menu's pages come before what is on them, and the focus begins on the page.
+        let first = enabled()
+            .find(|control| !matches!(control.works, Works::Tabs(..)))
+            .or_else(|| enabled().next())
+            .map(|control| control.id);
+        let there = |id: &u64| enabled().any(|control| control.id == *id);
+        // The one after a control that is gone has its focus, as when a player buys the last of a
+        // thing.
+        let before = self.draft.iter().flat_map(|group| &group.elements);
+        let mut after = before
+            .filter_map(|element| match element {
+                Element::Control(control) => Some(control.id),
+                _ => None,
+            })
+            .skip_while(|id| Some(*id) != self.focus)
+            .skip(1);
+        let focus = self.focus.filter(there);
+        let focus = focus.or_else(|| after.find(there)).or(first);
+        self.focus = focus.filter(|_| self.modal());
+    }
+
+    /// Whether the focus is on the names of a menu's pages.
+    pub(crate) fn on_tabs(&self) -> bool {
+        self.controls().any(|control| {
+            Some(control.id) == self.focus && matches!(control.works, Works::Tabs(..))
+        })
+    }
+
+    /// Whether something other than the game's menu asks for the player's whole attention.
+    pub(crate) fn others(&self) -> bool {
+        self.submitted
+            .iter()
+            .any(|group| group.place.exclusive() && !group.menu)
     }
 
     pub(crate) fn modal(&self) -> bool {
@@ -289,11 +391,36 @@ impl Interface {
             })
     }
 
+    /// Whether a control waits for the key or button it is to have, so none of them works the menu.
+    pub(crate) fn waits_for_binding(&self) -> bool {
+        self.controls()
+            .any(|control| matches!(&control.works, Works::Binding(caps, _) if caps.is_empty()))
+    }
+
+    /// Move a control's value by steps. False if it holds none.
+    pub(crate) fn step(&mut self, id: u64, steps: i16) -> bool {
+        let holds = self
+            .controls()
+            .any(|control| control.id == id && control.enabled && control.works.holds_value());
+        if holds {
+            self.edits.push((id, Edit::Step(steps)));
+        }
+        holds
+    }
+
     pub(crate) fn key(&mut self, key: crate::Key) {
-        use crate::Key::{Down, Enter, Space, Tab, Up};
+        use crate::Key::{Down, Enter, Left, Right, Space, Tab, Up};
+        if self.waits_for_binding() {
+            return;
+        }
         match key {
             Enter | Space => self.activation = self.focus,
-            // SDK modals are columns. Left and Right have no candidate.
+            // SDK modals are columns, so these are for a value.
+            Left | Right => {
+                if let Some(id) = self.focus {
+                    self.step(id, if key == Left { -1 } else { 1 });
+                }
+            }
             Up | Down | Tab if self.modal() => {
                 let ids: Vec<_> = self
                     .controls()
@@ -365,10 +492,7 @@ impl<'a> Ui<'a> {
             .filter(|group| group.place == place)
             .count();
         let index = state.draft.len();
-        state.draft.push(Group {
-            place,
-            elements: Vec::new(),
-        });
+        state.draft.push(Group::new(place));
         drop(state);
         content(&mut Ui {
             place: Some(index),
@@ -388,10 +512,7 @@ impl<'a> Ui<'a> {
             .iter()
             .filter(|group| group.place == Place::Center)
             .count();
-        state.draft.push(Group {
-            place: Place::Center,
-            elements: Vec::new(),
-        });
+        state.draft.push(Group::new(Place::Center));
         self.place = Some(index);
         index
     }
@@ -570,21 +691,42 @@ impl<'a> Ui<'a> {
     /// fn hint(mut ui: Ui) { ui.bottom_center(|ui| ui.prompt(Walk::JUMP).caption("Jump")); }
     /// ```
     pub fn prompt<A: ScreenActions, T>(&mut self, action: Action<A, T>) -> PromptView<'_> {
-        let (label, device, pad) = self.input.prompt_glyph(action);
-        let glyph = match pad.map(super::pad::Pad::name) {
-            None => Glyph::Key,
-            Some("SOUTH") => Glyph::Face(0),
-            Some("EAST") => Glyph::Face(1),
-            Some("WEST") => Glyph::Face(2),
-            Some("NORTH") => Glyph::Face(3),
-            Some(_) => Glyph::Pad,
-        };
-        let index = self.index();
-        let mut state = self.state.borrow_mut();
         let map = (std::any::TypeId::of::<A>(), crate::names::type_name::<A>());
+        let mut state = self.state.borrow_mut();
         if !state.prompted.contains(&map) {
             state.prompted.push(map);
         }
+        drop(state);
+        let (label, device, pad) = self.input.prompt_glyph(action);
+        self.glyph(label, device, pad)
+    }
+
+    /// Show one button of a pad, whatever device was used last.
+    pub(super) fn pad_prompt(&mut self, pad: crate::Pad) -> PromptView<'_> {
+        self.glyph(pad.glyph().to_owned(), crate::Device::Pad, Some(pad))
+    }
+
+    /// Show one key, whatever device was used last.
+    pub(super) fn key_prompt(&mut self, key: crate::Key) -> PromptView<'_> {
+        let label = super::pad::Binding::Key(key).label();
+        self.glyph(label, crate::Device::Keys, None)
+    }
+
+    /// Whether this picture already describes a menu over play.
+    pub(super) fn has_a_modal(&self) -> bool {
+        let state = self.state.borrow();
+        state.draft.iter().any(|group| group.place.exclusive())
+    }
+
+    fn glyph(
+        &mut self,
+        label: String,
+        device: super::pad::Device,
+        pad: Option<crate::Pad>,
+    ) -> PromptView<'_> {
+        let glyph = Glyph::of(pad);
+        let index = self.index();
+        let mut state = self.state.borrow_mut();
         let group = &mut state.draft[index];
         group.elements.push(Element::Prompt(Prompt {
             label,
@@ -606,7 +748,7 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Resume").clicked(); }
     /// ```
     pub fn button(&mut self, label: impl Into<String>) -> ButtonView<'_> {
-        self.control(label.into(), None)
+        self.pressed(label.into(), None)
     }
 
     /// Describe a card and check whether it was chosen.
@@ -615,10 +757,56 @@ impl<'a> Ui<'a> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.card("Heal", "Restore health").key(2).chosen(); }
     /// ```
     pub fn card(&mut self, title: impl Into<String>, detail: impl Into<String>) -> ButtonView<'_> {
-        self.control(title.into(), Some(detail.into()))
+        self.pressed(title.into(), Some(detail.into()))
     }
 
-    fn control(&mut self, label: String, detail: Option<String>) -> ButtonView<'_> {
+    fn pressed(&mut self, label: String, detail: Option<String>) -> ButtonView<'_> {
+        ButtonView {
+            handle: self.control(label, detail),
+            input: self.input,
+            pressed: false,
+        }
+    }
+
+    /// Stop the game over what this picture could not do, as a refused parameter does.
+    pub(super) fn fail(&self, error: crate::Error) {
+        self.state.borrow_mut().fault.get_or_insert(error);
+    }
+
+    /// Describe a modal of the game's menu, which stands in place of what else asks for attention.
+    pub(super) fn menu(&mut self, title: &str, content: impl FnOnce(&mut Ui<'a>)) {
+        let group = self.state.borrow().draft.len();
+        self.modal(title, content).pausing();
+        self.state.borrow_mut().draft[group].menu = true;
+    }
+
+    /// Describe the button in a corner that opens the game's menu, and check whether it was pressed.
+    pub(super) fn corner(&mut self, label: &str) -> bool {
+        let group = self.state.borrow().draft.len();
+        let mut pressed = false;
+        self.top_right(|ui| pressed = ui.button(label).key("menu").clicked());
+        self.state.borrow_mut().draft[group].lone = true;
+        pressed
+    }
+
+    /// Keep what comes next at the foot of the group, in sight while the rest of it scrolls.
+    pub(super) fn foot(&mut self) {
+        let index = self.index();
+        let group = &mut self.state.borrow_mut().draft[index];
+        group.foot = Some(group.elements.len());
+    }
+
+    /// Lend this group to the [`Ui`]s that are made while `content` runs. `part` tells its controls
+    /// from those of another part that stood in their place.
+    pub(super) fn lend<R>(&mut self, part: usize, content: impl FnOnce() -> R) -> R {
+        let index = self.index();
+        self.state.borrow_mut().within = Some((index, part));
+        let result = content();
+        self.state.borrow_mut().within = None;
+        result
+    }
+
+    fn control(&mut self, label: String, detail: Option<String>) -> Handle<'a> {
         let index = self.index();
         let mut state = self.state.borrow_mut();
         let group = &mut state.draft[index];
@@ -632,14 +820,26 @@ impl<'a> Ui<'a> {
             label,
             detail,
             enabled: true,
+            works: Works::Press,
         }));
-        ButtonView {
+        Handle {
             state: self.state,
-            input: self.input,
             group: index,
             element: number,
             ordinal: self.ordinal,
-            pressed: false,
+        }
+    }
+}
+
+impl<'a> Ui<'a> {
+    pub(super) fn of(context: &'a FrameContext<'_>) -> Self {
+        let within = context.interface.borrow().within;
+        Self {
+            state: context.interface,
+            input: context.input,
+            place: within.map(|(group, _)| group),
+            ordinal: within.map_or(0, |(_, part)| part),
+            style: None,
         }
     }
 }
@@ -650,13 +850,7 @@ impl FrameArgument for Ui<'_> {
     const USES_UI: bool = true;
 
     fn item<'a>((): &'a mut (), context: &'a FrameContext<'_>, _: &EventCursor) -> Result<Ui<'a>> {
-        Ok(Ui {
-            state: context.interface,
-            input: context.input,
-            place: None,
-            ordinal: 0,
-            style: None,
-        })
+        Ok(Ui::of(context))
     }
 }
 
@@ -749,22 +943,12 @@ impl Modal<'_> {
 /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Buy").enabled(false).clicked(); }
 /// ```
 pub struct ButtonView<'a> {
-    state: &'a RefCell<Interface>,
+    handle: Handle<'a>,
     input: &'a ScreenInput,
-    group: usize,
-    element: usize,
-    ordinal: usize,
     pressed: bool,
 }
 
 impl ButtonView<'_> {
-    fn control<'a>(&self, state: &'a mut Interface) -> &'a mut Control {
-        let Element::Control(control) = &mut state.draft[self.group].elements[self.element] else {
-            unreachable!("button builder points to its own control")
-        };
-        control
-    }
-
     /// Give a control a stable identity within its group.
     ///
     /// ```
@@ -772,21 +956,7 @@ impl ButtonView<'_> {
     /// ```
     #[must_use]
     pub fn key(self, key: impl std::fmt::Debug) -> Self {
-        let name = format!("{key:?}");
-        let key = key_id(&name);
-        {
-            let mut state = self.state.borrow_mut();
-            let id = key_id((state.draft[self.group].place, self.ordinal, true, key));
-            let control = self.control(&mut state);
-            control.id = id;
-            control.key = Some(key);
-            // Keep the text already formatted for this key. Trace reports
-            // can name it without reversing or publishing an internal hash.
-            #[cfg(feature = "dev")]
-            {
-                control.choice_key = Some(name);
-            }
-        }
+        self.handle.key(key);
         self
     }
 
@@ -797,7 +967,7 @@ impl ButtonView<'_> {
     /// ```
     #[must_use]
     pub fn enabled(self, enabled: bool) -> Self {
-        self.control(&mut self.state.borrow_mut()).enabled = enabled;
+        self.handle.control(|control| control.enabled = enabled);
         self
     }
 
@@ -822,32 +992,7 @@ impl ButtonView<'_> {
     /// fn show(mut ui: thrum::Ui) { let _ = ui.button("Back").clicked(); }
     /// ```
     pub fn clicked(self) -> bool {
-        let state = &mut *self.state.borrow_mut();
-        let group = &state.draft[self.group];
-        let Element::Control(control) = &group.elements[self.element] else {
-            unreachable!("button builder points to its own control")
-        };
-        let id = control.id;
-        if !control.enabled {
-            return false;
-        }
-        let in_modal = group.place.exclusive();
-        if state.modal() && !in_modal {
-            return false;
-        }
-        if let Some(action) = &mut state.test_activation
-            && !action.consumed
-            && action.id == id
-            && action.target.matches(control)
-        {
-            action.consumed = true;
-            return true;
-        }
-        if state.activation == Some(id) {
-            state.activation = None;
-            return true;
-        }
-        self.pressed
+        !self.handle.edits().is_empty() || self.pressed && self.handle.reachable()
     }
 
     /// Read and consume this card's activation.

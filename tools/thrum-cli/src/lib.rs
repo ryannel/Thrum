@@ -17,9 +17,12 @@ pub mod command_table;
 mod describe;
 pub mod dev_link;
 mod direct;
+mod edition;
+mod editor;
 mod engine;
 mod export;
 mod fs;
+mod get;
 mod inspect;
 mod launch;
 mod mcp;
@@ -59,7 +62,6 @@ pub struct ProcessEnvironment {
     rustc: Option<std::ffi::OsString>,
     path: Option<std::ffi::OsString>,
     fixture: Option<std::ffi::OsString>,
-    registry: Option<std::ffi::OsString>,
     web_debug_names: bool,
     schedule: BuildSchedule,
     cargo_home: Option<std::path::PathBuf>,
@@ -95,7 +97,6 @@ impl ProcessEnvironment {
                 Some("CARGO_HOME") if !value.is_empty() => selected.cargo_home = Some(value.into()),
                 Some("HOME") => default_cargo_home = Some(Path::new(&value).join(".cargo")),
                 Some("THRUM_PROOF_ASSETS") => selected.fixture = Some(value),
-                Some("THRUM_REGISTRY") => selected.registry = Some(value),
                 Some("THRUM_WEB_DEBUG_NAMES") => selected.web_debug_names = value == "1",
                 Some("CARGO_BUILD_JOBS" | "CARGO_MAKEFLAGS") => {
                     selected.schedule = BuildSchedule::Sequential;
@@ -142,6 +143,7 @@ impl ProcessEnvironment {
             };
         }
         selected.browser.unattended = background.unwrap_or(automation);
+        selected.browser.vars = vars.into();
         if let Some(tap) = tap {
             selected.sound_tap = vec!["--thrum-sound-tap".into(), tap];
             if let Some(seconds) = tap_seconds {
@@ -220,22 +222,9 @@ pub fn entry_with_table(
             &format!("thrum {} ({})", source::VERSION, source::REVISION),
             json,
         ),
-        Action::New { folder, template } => template::create(
-            &folder,
-            &template,
-            environment
-                .registry
-                .as_deref()
-                .and_then(std::ffi::OsStr::to_str),
-        )
-        .map_err(Into::into)
-        .and_then(|()| {
-            let made = json!({
-                "success": true, "folder": folder, "template": template,
-                "next": ["thrum check", "thrum run"],
-            });
-            answer(stdout, &made, "", json)
-        }),
+        Action::New { folder, template } => template::create(&folder, &template)
+            .map_err(Into::into)
+            .and_then(|()| made(&folder, &template, environment, json, stdout)),
         Action::Tools => std::env::current_dir()
             .map_err(Into::into)
             .and_then(|directory| tools_page::open_running(&directory, &environment.browser))
@@ -355,6 +344,36 @@ pub fn entry_with_table(
         Ok(code) => code,
         Err(error) => fail_to(error.as_ref(), json, stdout, stderr),
     }
+}
+
+/// Finish a new game, with its first picture where the engine arrives compiled.
+fn made(
+    folder: &Path,
+    template: &str,
+    environment: &ProcessEnvironment,
+    json: bool,
+    stdout: &mut dyn Write,
+) -> Result<ExitCode> {
+    let mut made = json!({
+        "success": true, "folder": folder, "template": template,
+        "next": ["thrum check", "thrum run"],
+    });
+    let mut text = String::new();
+    let picture = get::first_picture(folder, environment).map_err(|why| {
+        let folder = folder.display();
+        format!("{folder} is made, and its first picture is not drawn yet: {why}\nThe next command in it tries again")
+    })?;
+    if let Some(picture) = picture {
+        made["picture"] = json!(picture);
+        let folder = folder.display();
+        text = format!(
+            "{folder} is made, and {folder}/target/first.png shows it. Play it with: cd {folder} && thrum run"
+        );
+    } else {
+        // A help for an editor, and nothing the game needs.
+        let _unwritten = editor::describe_new(folder, environment);
+    }
+    answer(stdout, &made, &text, json)
 }
 
 /// Print a finished command's answer: one JSON document, or its text when it has any.
@@ -543,6 +562,9 @@ fn prepared_game<T>(
         output.join("mcp-trace")
     } else if command.mcp && command.mode == Mode::Check && command.cook != Cook::All {
         output.join("mcp-check")
+    } else if let Some(folder) = command.apart {
+        // Two versions of one game run at once, each with a cooked store and saves of its own.
+        output.join(folder)
     } else {
         output
     };

@@ -187,7 +187,7 @@ impl Game {
         let shared = || self.description.shared_settings.iter().copied();
         for setting in shared() {
             panel.register(Owner::Shared(setting), |panel| {
-                setting.declare(&world, panel)
+                setting.declare(&world, &[], panel)
             })?;
         }
         let mut changed = Vec::new();

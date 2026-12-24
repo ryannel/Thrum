@@ -132,6 +132,21 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "The folder that keeps the compiled engine for every game. It is .thrum in your home folder otherwise.",
     ),
     (
+        "THRUM_BUILD",
+        true,
+        "source compiles a released engine on this computer, for a compiler or a computer it does not come compiled for.",
+    ),
+    (
+        "THRUM_DOWNLOADS",
+        true,
+        "The address or the folder to fetch a released engine from, in place of the release's own.",
+    ),
+    (
+        "THRUM_LAUNCHER",
+        false,
+        "The thrum that started this one and starts the tool of any version. It sets this itself.",
+    ),
+    (
         "THRUM_BROWSER",
         true,
         "The browser program that opens a page.",
@@ -165,11 +180,6 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "THRUM_HOST_LONGEST_SECONDS",
         true,
         "With `thrum serve`, how long a match can last.",
-    ),
-    (
-        "THRUM_REGISTRY",
-        false,
-        "The package registry that `thrum new` writes into a manifest.",
     ),
     (
         "THRUM_PROOF_ASSETS",
@@ -586,7 +596,7 @@ mod tests {
         let reach = |id| capability(id).unwrap().reach();
         assert_eq!(reach("game_ui"), "in the SDK: `thrum docs interface`");
         assert!(reach("open_sea").starts_with("not in the SDK; engine crate thrum-water"));
-        assert_eq!(reach("split_screen"), "does not exist yet");
+        assert_eq!(reach("identity_and_schemas"), "does not exist yet");
         assert_eq!(reach("merge_checks"), "a game cannot use it");
         for row in CAPABILITIES {
             if row.level() == "sdk" {

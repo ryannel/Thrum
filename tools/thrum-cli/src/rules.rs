@@ -94,7 +94,7 @@ impl Cargo<'_> {
 }
 
 /// The compiler of the game in `directory`: the one its `rust-toolchain.toml` names, which rustup
-/// downloads when it is missing, saying so. Without rustup it is the `rustc` on PATH.
+/// installs when it is missing, saying so. Without rustup it is the `rustc` on PATH.
 pub(crate) fn compiler(
     explicit: Option<std::ffi::OsString>,
     directory: &Path,
@@ -102,14 +102,27 @@ pub(crate) fn compiler(
     if let Some(compiler) = explicit {
         return Ok(compiler);
     }
-    let Ok(found) = Command::new("rustup")
-        .args(["which", "rustc"])
-        .current_dir(directory)
-        .stderr(std::process::Stdio::inherit())
-        .run_and_read()
-    else {
+    let which = || {
+        // To install one here is something that rustup is going to stop doing.
+        Command::new("rustup")
+            .args(["which", "rustc"])
+            .env("RUSTUP_AUTO_INSTALL", "0")
+            .current_dir(directory)
+            .run_and_read()
+    };
+    let Ok(mut found) = which() else {
         return Ok("rustc".into());
     };
+    if !found.status.success() {
+        let installed = Command::new("rustup")
+            .args(["toolchain", "install"])
+            .current_dir(directory)
+            .stdout(std::process::Stdio::null())
+            .run();
+        if installed.is_ok_and(|ended| ended.success()) {
+            found = which()?;
+        }
+    }
     if !found.status.success() {
         return Err(crate::refusal::Refusal::new(
             "missing-tool",
@@ -345,6 +358,25 @@ fn read_local(
         files.insert("lib.rs".to_owned(), "pub mod rules;\n".to_owned());
     }
     Ok(expanded_root)
+}
+
+/// The identity that a game compiled from these saved rules records in its runs, read from the files
+/// alone. `library` is the root of the crate that holds them, and `package` says that it is a
+/// package of rules.
+pub(crate) fn saved_identity(library: &Path, package: bool) -> Result<String> {
+    let mut selected = BTreeMap::new();
+    if package {
+        let folder = library.parent().ok_or("rules target has no folder")?;
+        read_sources(folder, folder, &mut selected)?;
+    } else {
+        read_local(
+            library,
+            &fs::read_to_string(library)?,
+            &mut BTreeMap::new(),
+            &mut selected,
+        )?;
+    }
+    Ok(source_identity(&selected))
 }
 
 // Trust built-ins and the SDK's inert derives. An arbitrary derive or
@@ -985,7 +1017,7 @@ fn clippy_refusal(
     report.trim_end().to_owned().into()
 }
 
-fn sha256(text: &str) -> String {
+pub(crate) fn sha256(text: &str) -> String {
     use sha2::{Digest as _, Sha256};
     format!("{:x}", Sha256::digest(text))
 }

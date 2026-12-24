@@ -5,7 +5,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use super::{Checkout, Fit, Set, Settings, Stage, brings, remove_old_objects, set::setting};
+use super::{
+    Checkout, Fit, Set, Settings, Stage, brings, parts, release::Release, remove_old_objects,
+    set::setting,
+};
 
 struct Folder(PathBuf);
 
@@ -68,8 +71,9 @@ impl Engine {
             wrapper: None,
             home: self.0.0.join("home"),
             shows: false,
+            here: false,
         };
-        let checkout = Checkout::around(&self.0.0.join("thrum/crates/sdk")).unwrap();
+        let checkout = Checkout::around(&self.0.0.join("thrum/crates/sdk"), &fit.home).unwrap();
         checkout.set(&fit).unwrap()
     }
 }
@@ -87,10 +91,15 @@ fn an_engine_is_compiled_once_and_again_after_an_edit() {
     let first = mac();
     // The game's one dependency names the engine, and leads to it a second time.
     for folder in ["front", "deps"] {
-        for file in ["libthrum_engine-00aa.rmeta", "libthrum_engine-00aa.rlib"] {
-            assert!(first.folder.join(folder).join(file).is_file(), "{file}");
-        }
+        let files: Vec<_> = fs::read_dir(first.folder.join(folder)).unwrap().collect();
+        let [Ok(file)] = &files[..] else {
+            panic!("{files:?}")
+        };
+        assert_eq!(file.file_name(), "libthrum_engine-00aa.rlib");
     }
+    // It says where an editor finds its source, and nothing of other people's crates.
+    let about = "thrum_engine|2024|crates/thrum/src/lib.rs|dev,play|";
+    assert_eq!(first.lines("crate"), [about]);
     let when = made(&first);
     assert_eq!((mac(), made(&mac())), (first.clone(), when));
 
@@ -239,6 +248,144 @@ fn the_engine_is_kept_in_the_persons_folder_or_the_one_they_name() {
         home(&[("THRUM_HOME", "beside/me")]).unwrap_err(),
         "THRUM_HOME is beside/me, which is not a full path"
     );
+}
+
+/// A release in a folder, with one compiled engine to fetch out of the same folder. Its macro library
+/// is a download of its own.
+#[cfg(unix)]
+struct Released {
+    folder: Folder,
+    archive: Vec<u8>,
+}
+
+#[cfg(unix)]
+impl Released {
+    fn new(name: &str) -> Self {
+        let folder = Folder::new(name);
+        folder.write("engine/0a/set.txt", "engine 0.2.0\n");
+        folder.write("engine/0a/made", "");
+        folder.write("engine/0a/deps/libthrum_engine-1.rlib", "");
+        folder.write("macros/0a/deps/libmarks-1.dylib", "");
+        let packed = |name: &str| {
+            let mut tar = std::process::Command::new("tar");
+            let tar = tar
+                .args(["-cf", "-", "0a"])
+                .current_dir(folder.0.join(name));
+            zstd::encode_all(&fs::Run::run_and_read(tar).unwrap().stdout[..], 1).unwrap()
+        };
+        fs::write(folder.0.join("macros.tar.zst"), packed("macros")).unwrap();
+        let archive = packed("engine");
+        let released = Self { folder, archive };
+        released.offers(&released.archive);
+        released
+    }
+
+    /// Say that these bytes are what the release has.
+    fn offers(&self, bytes: &[u8]) {
+        self.sends(bytes);
+        let from = self.folder.0.display();
+        let mut says = format!(
+            "engine 0.2.0\nrust 1.0.0\ncompiler rustc 1.0.0 (a)\ncompiler release: 1.0.0\ndownloads {from}\n"
+        );
+        for (name, file) in [
+            ("computer-dev-macros", "macros.tar.zst"),
+            ("computer-dev", "engine.tar.zst"),
+        ] {
+            use {
+                sha2::{Digest as _, Sha256},
+                std::fmt::Write as _,
+            };
+            let sum = Sha256::digest(fs::read(self.folder.0.join(file)).unwrap());
+            writeln!(says, "part {name} 1 {sum:x} {file}").unwrap();
+        }
+        self.folder.write("crate/release.txt", &says);
+    }
+
+    fn sends(&self, bytes: &[u8]) {
+        fs::write(self.folder.0.join("engine.tar.zst"), bytes).unwrap();
+    }
+
+    fn arrive(&self, compiler: &str) -> Result<Set, String> {
+        let fit = Fit {
+            target: "computer".to_owned(),
+            stage: Stage::Making,
+            abort: false,
+            compiler: "rustc".into(),
+            identity: format!("rustc 1.0.0 ({compiler})\nrelease: 1.0.0\n"),
+            cargo: "cargo".into(),
+            wrapper: None,
+            home: self.folder.0.join("home"),
+            shows: false,
+            here: false,
+        };
+        let checkout = Checkout::around(&self.folder.0.join("crate"), &fit.home)?;
+        parts::arrive(&checkout, &fit).map_err(|why| why.to_string())?;
+        checkout.set(&fit)
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn a_released_engine_arrives_whole_or_not_at_all() {
+    let release = Released::new("arrives");
+    let nothing_is_here = || {
+        let version = release.folder.0.join("home/0.2.0");
+        assert!(!version.join("parts").exists());
+        let mut coming = fs::read_dir(version.join("incoming")).unwrap().flatten();
+        assert!(coming.all(|entry| !entry.path().is_dir()));
+    };
+    let mut damaged = release.archive.clone();
+    damaged[0] ^= 1;
+    release.sends(&damaged);
+    let why = release.arrive("a").unwrap_err();
+    assert!(why.contains("not what 0.2.0 was released with"), "{why}");
+    nothing_is_here();
+    // As if the disk had filled up in the middle.
+    release.offers(&release.archive[..release.archive.len() / 2]);
+    let why = release.arrive("a").unwrap_err();
+    assert!(why.contains("could not unpack the engine"), "{why}");
+    nothing_is_here();
+
+    release.offers(&release.archive);
+    let set = release.arrive("a").unwrap();
+    assert_eq!(set.mark, "0a");
+    let mut deps: Vec<_> = fs::read_dir(set.folder.join("deps")).unwrap().collect();
+    deps.sort_by_key(|file| file.as_ref().unwrap().file_name());
+    let deps: Vec<_> = deps
+        .iter()
+        .map(|file| file.as_ref().unwrap().file_name())
+        .collect();
+    assert_eq!(deps, ["libmarks-1.dylib", "libthrum_engine-1.rlib"]);
+    let macros = release.folder.0.join("home/0.2.0/macros");
+    assert_eq!(fs::read_dir(macros).unwrap().count(), 0);
+    // The next build needs no download.
+    fs::remove_file(release.folder.0.join("engine.tar.zst")).unwrap();
+    assert_eq!(release.arrive("a").unwrap(), set);
+    // The same number from another maker is another compiler.
+    let why = release.arrive("b").unwrap_err();
+    assert!(why.contains("0.2.0 needs Rust 1.0.0"), "{why}");
+    assert!(why.contains("THRUM_BUILD=source"), "{why}");
+}
+
+#[test]
+fn a_computer_the_release_was_not_compiled_for_fetches_nothing() {
+    let sets =
+        ["dev", "ship"].map(|kind| format!("{}-apple-darwin-{kind}", std::env::consts::ARCH));
+    let release = |names: &[String]| {
+        let lines: Vec<_> = names
+            .iter()
+            .map(|name| format!("part {name} 1 0 file"))
+            .collect();
+        Release {
+            folder: PathBuf::new(),
+            says: lines.join("\n"),
+        }
+    };
+    let whole = parts::of_this_computer(&release(&sets));
+    assert_eq!(whole, cfg!(target_os = "macos").then(|| sets.clone()));
+    assert_eq!(parts::of_this_computer(&release(&sets[..1])), None);
+    let elsewhere = sets.map(|name| name.replace("apple-darwin", "elsewhere"));
+    assert_eq!(parts::of_this_computer(&release(&elsewhere)), None);
 }
 
 #[test]

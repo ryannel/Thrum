@@ -110,7 +110,7 @@ impl Session<'_> {
         }
         let [width, height] = viewport(query).ok_or("a viewport of 1 to 16384 pixels")?;
         if query["live"] == true && self.running.is_none() {
-            let attached = self.start(&json!({"target":"attach"}))?;
+            let attached = self.start(json!({"target":"attach"}))?;
             if attached["status"].get("error").is_some() {
                 return Ok(attached["status"].clone());
             }
@@ -167,8 +167,11 @@ impl Session<'_> {
         let mut replay = Session::new(self.table, self.game, self.environment);
         let started = replay.start_game(
             &json!({"target":target,"width":width,"height":height}),
-            Some(&path),
-            owner,
+            &super::Purpose {
+                replay: Some(&path),
+                owner,
+                ..super::Purpose::default()
+            },
         )?;
         let prepared = replay.wire("trace_prepare", request)?;
         if prepared.get("error").is_some() {

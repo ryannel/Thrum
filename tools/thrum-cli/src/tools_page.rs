@@ -24,6 +24,7 @@ use serde_json::{Value, json};
 use crate::{
     Result,
     dev_link::{Client, Listener},
+    mcp::Stage,
     refusal::Refusal,
 };
 use broker::Broker;
@@ -41,6 +42,20 @@ const HEALTH: &str = "Thrum tools ready";
 pub(super) struct Browser {
     pub(super) program: Option<OsString>,
     pub(super) unattended: bool,
+    /// What the tool was started with, for the games that its page starts.
+    pub(super) vars: Arc<[(OsString, OsString)]>,
+}
+
+impl Browser {
+    /// For a game that an agent started: nothing opens by itself, and the games that its page
+    /// starts are built as this one was.
+    pub(super) fn for_agent(&self) -> Self {
+        Self {
+            program: None,
+            unattended: true,
+            vars: Arc::clone(&self.vars),
+        }
+    }
 }
 
 #[derive(Clone, Default)]
@@ -231,8 +246,8 @@ impl Server {
             .push(thread::Builder::new().name("tools HTTP".into()).spawn({
                 let bridge = server.bridge.clone();
                 let stop = Arc::clone(&server.stop);
-                let game = game.to_path_buf();
-                move || serve(&http, socket, &bridge, &stop, &game)
+                let stage = Stage::new(game, &browser.vars);
+                move || serve(&http, socket, &bridge, &stop, stage)
             })?);
         fs::create_dir_all(game.join("target"))?;
         let staged = server
@@ -442,7 +457,7 @@ fn serve(
     address: SocketAddr,
     bridge: &Bridge,
     stop: &AtomicBool,
-    game: &Path,
+    mut stage: Stage,
 ) -> io::Result<()> {
     let mut pending = polls::Pending::default();
     while !stop.load(Ordering::Relaxed) {
@@ -454,7 +469,7 @@ fn serve(
         pending.respond(bridge);
         match http.accept() {
             Ok((socket, _)) => {
-                drop(respond(socket, address, bridge, &mut pending, game));
+                drop(respond(socket, address, bridge, &mut pending, &mut stage));
             }
             Err(error) if error.kind() == io::ErrorKind::WouldBlock => pending.wait(bridge),
             Err(error) => return Err(error),
@@ -468,7 +483,7 @@ fn respond(
     address: SocketAddr,
     bridge: &Bridge,
     pending: &mut polls::Pending,
-    game: &Path,
+    stage: &mut Stage,
 ) -> io::Result<()> {
     socket.set_nonblocking(false)?;
     socket.set_read_timeout(Some(Duration::from_secs(1)))?;
@@ -517,8 +532,16 @@ fn respond(
         reader.read_exact(&mut payload)?;
         return pending.poll(socket, bridge, &payload);
     }
+    if (&*method, &*path) == ("POST", "/review/beside") && local && length <= 1024 {
+        let mut payload = vec![0; length];
+        reader.read_exact(&mut payload)?;
+        stage.ask(serde_json::from_slice(&payload)?);
+        return reply(&mut socket, "200 OK", "application/json", "{}");
+    }
     if method == "GET"
-        && let Some((mime, body)) = crate::review::page::get(game, &path)
+        && let Some((mime, body)) = stage
+            .get(&path)
+            .or_else(|| crate::review::page::get(stage.game(), &path))
     {
         return reply_bytes(&mut socket, "200 OK", mime, &body);
     }
@@ -550,6 +573,18 @@ fn reply_bytes(socket: &mut TcpStream, status: &str, mime: &str, body: &[u8]) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_page_of_an_agents_game_builds_with_what_the_tool_was_started_with() {
+        let owner = Browser {
+            program: Some("a browser".into()),
+            unattended: false,
+            vars: [("PATH".into(), "/usr/bin".into())].into(),
+        };
+        let agent = owner.for_agent();
+        assert_eq!(agent.vars, owner.vars);
+        assert!(agent.unattended && agent.program.is_none());
+    }
 
     #[test]
     fn native_requests_do_not_wait_for_an_unfinished_reply() -> io::Result<()> {

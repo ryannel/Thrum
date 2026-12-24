@@ -118,6 +118,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_players_page_has_nothing_of_the_makers() {
+        for word in ["settings", "controls", "profile", "exchangeDev"] {
+            assert!(!PAGE.contains(word), "{word}");
+        }
+    }
+
+    #[test]
     fn the_page_waits_in_the_games_name_and_colours_and_knows_its_files() {
         let face = json!({"name": "Salt & <Smoke>", "panel": "#102030", "ink": "#fff6e6", "accent": "#e08a2b"});
         let files = json!({"game_bg.wasm": 9_000_000, "sound/mix.wasm": 0, "store": 31_000_000});

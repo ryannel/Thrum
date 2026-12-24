@@ -1,11 +1,11 @@
-use serde_json::json;
-
-use super::{Cargo, GameCommand, Mode, development, editor, mac_reload, startup_jobs};
-
 /// One of this repository's own examples compiles the engine with itself, and its saves still reach
 /// the running game.
+#[cfg(target_os = "macos")]
 #[test]
 fn an_example_of_the_repository_reloads_its_saves() {
+    use super::{Cargo, GameCommand, Mode, development, editor, mac_reload, startup_jobs};
+    use serde_json::json;
+
     let scratch = thrum_test_support::Scratch::new("example-reload");
     let root = scratch.path();
     let package = |id: &str, kind: &str| {

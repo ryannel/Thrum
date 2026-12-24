@@ -6,10 +6,10 @@
 //!
 //! The build script beside this file finds the set for a game's own Cargo. The `thrum` tool compiles
 //! this file too, and finds the same set without waiting for a script to be compiled. So it uses
-//! nothing but Rust's own library.
+//! nothing but Rust's own library. A [release](super::release) brings its sets compiled.
 
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     env,
     ffi::{OsStr, OsString},
     fs::{self, File},
@@ -20,7 +20,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-pub(crate) type Result<T> = std::result::Result<T, String>;
+use super::release::{Release, Result, lines, say};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -65,10 +65,6 @@ pub fn compile_one() -> Option<ExitCode> {
     })
 }
 
-fn say(what: std::fmt::Arguments<'_>) {
-    let _written = writeln!(io::stderr().lock(), "{what}");
-}
-
 fn is(file: &str, extension: &str) -> bool {
     Path::new(file).extension() == Some(OsStr::new(extension))
 }
@@ -103,17 +99,23 @@ pub(crate) struct Fit {
     pub(crate) home: PathBuf,
     /// Show what Cargo says while it compiles. A build script has nobody to show it to.
     pub(crate) shows: bool,
+    /// The person asked for an engine compiled here, with `THRUM_BUILD=source`.
+    pub(crate) here: bool,
 }
 
+/// Asks for a released engine to be compiled here, when its value is `source`.
+pub(crate) const BUILD: &str = "THRUM_BUILD";
+
 impl Fit {
-    /// The release of the compiler.
-    fn release(&self) -> &str {
+    /// The number of the compiler.
+    fn rust(&self) -> &str {
         let mut lines = self.identity.lines();
         let release = lines.find_map(|line| line.strip_prefix("release: "));
         release.unwrap_or("rust")
     }
 
-    fn name(&self) -> String {
+    /// What a set for it is called, on a computer and among the downloads.
+    pub(crate) fn name(&self) -> String {
         let kind = match self.stage {
             Stage::Making => "dev",
             Stage::Shipping => "ship",
@@ -187,24 +189,6 @@ fn mark(of: &(impl Hash + ?Sized)) -> String {
     let mut hash = DefaultHasher::new();
     of.hash(&mut hash);
     format!("{:016x}", hash.finish())
-}
-
-/// Where sets are kept: `THRUM_HOME`, or `.thrum` in the person's folder.
-pub(crate) fn home(variable: impl Fn(&str) -> Option<OsString>) -> Result<PathBuf> {
-    let named = |name: &str| variable(name).filter(|value| !value.is_empty());
-    let home = match named("THRUM_HOME") {
-        Some(home) => PathBuf::from(home),
-        None => named("HOME")
-            .or_else(|| named("USERPROFILE"))
-            .map(|home| Path::new(&home).join(".thrum"))
-            .ok_or("no home folder to keep the compiled engine in. Set THRUM_HOME to one")?,
-    };
-    if home.is_absolute() {
-        Ok(home)
-    } else {
-        let home = home.display();
-        Err(format!("THRUM_HOME is {home}, which is not a full path"))
-    }
 }
 
 /// The person's Cargo folder.
@@ -291,41 +275,86 @@ pub(crate) fn panic_variable(profile: &str) -> String {
     format!("CARGO_PROFILE_{profile}_PANIC")
 }
 
-/// The engine's source, in a checkout of its repository.
+/// The engine's source, in a checkout of its repository or as a release brought it.
 pub(crate) struct Checkout {
     root: PathBuf,
-    /// Cargo made it from a revision, and nobody edits it.
+    /// Cargo made it from a revision or it was released, and nobody edits it.
     fixed: bool,
+    pub(crate) release: Option<Release>,
 }
 
 impl Checkout {
-    /// The checkout that holds a copy of this package.
-    pub(crate) fn around(package: &Path) -> Result<Self> {
+    /// The engine that belongs to a copy of this package. What is kept of a release is in `home`.
+    pub(crate) fn around(package: &Path, home: &Path) -> Result<Self> {
+        if let Some(release) = Release::of(package, home) {
+            return Ok(Self {
+                root: package.to_owned(),
+                fixed: true,
+                release: Some(release),
+            });
+        }
         let root = package.ancestors().nth(2).unwrap_or(package).to_owned();
         if !root.join("crates/thrum/Cargo.toml").is_file() {
-            return Err(format!("the engine for {VERSION} is not here"));
+            let root = root.display();
+            return Err(format!("the engine's source is not in {root}"));
         }
         Ok(Self {
             fixed: root.join(".cargo-ok").is_file(),
             root,
+            release: None,
         })
     }
 
-    /// The set that fits, compiled as far as the source has changed since it was last made.
+    /// The folder of the source, which a release unpacks the first time.
+    pub(crate) fn source(&self) -> Result<PathBuf> {
+        match &self.release {
+            Some(release) => release.source(&self.root),
+            None => Ok(self.root.clone()),
+        }
+    }
+
+    /// The folder of what is compiled here for a build. A checkout has one for each compiler, and one
+    /// that is no longer used goes by itself.
+    fn compiled(&self, fit: &Fit) -> PathBuf {
+        let rust = fit.rust();
+        if let Some(release) = &self.release {
+            let both = mark(&fit.identity);
+            return release.folder.join("built").join(format!("{rust}-{both}"));
+        }
+        let name = self.root.file_name().unwrap_or_default().display();
+        let both = mark(&(&self.root, &fit.identity));
+        let checkouts = fit.home.join("checkouts");
+        checkouts.join(format!("{name}-{rust}-{both}"))
+    }
+
+    /// The set that is here for a build, whatever has changed in a checkout since it was made.
+    pub(crate) fn latest(&self, fit: &Fit) -> Option<Set> {
+        let name = fit.name();
+        Set::latest(&self.compiled(fit).join(&name)).or_else(|| {
+            let release = self.release.as_ref()?;
+            let fits = !fit.here && fits(release, fit);
+            Set::latest(&release.folder.join("parts").join(&name)).filter(|_| fits)
+        })
+    }
+
+    /// The set that fits: of a release the one that arrived or was compiled when somebody asked, and of
+    /// a checkout one compiled as far as the source has changed since it was last made.
     pub(crate) fn set(&self, fit: &Fit) -> Result<Set> {
         let failed = |why: io::Error| format!("could not keep the compiled engine: {why}");
-        let checkouts = fit.home.join("checkouts");
-        let name = self.root.file_name().unwrap_or_default().display();
-        // A checkout has a folder for each compiler, and one that is no longer used goes by itself.
-        let both = mark(&(&self.root, &fit.identity));
-        let own = checkouts.join(format!("{name}-{}-{both}", fit.release()));
+        let own = self.compiled(fit);
         let sets = own.join(fit.name());
-        if let Some(set) = Set::latest(&sets).filter(Set::holds) {
-            used(&own.join(SOURCE));
+        if let Some(set) = self.latest(fit).filter(Set::holds) {
+            if self.release.is_none() {
+                used(&own.join(SOURCE));
+            }
             return Ok(set);
         }
+        if let Some(release) = self.release.as_ref().filter(|_| !fit.here) {
+            return Err(lacking(release, fit));
+        }
+        let root = self.source()?;
         fs::create_dir_all(&own).map_err(failed)?;
-        fs::write(own.join(SOURCE), self.root.as_os_str().as_encoded_bytes()).map_err(failed)?;
+        fs::write(own.join(SOURCE), root.as_os_str().as_encoded_bytes()).map_err(failed)?;
         // A second game that asks meanwhile waits, and finds the set made.
         let lock = File::create(own.join("lock")).map_err(failed)?;
         lock.lock().map_err(failed)?;
@@ -340,17 +369,25 @@ impl Checkout {
                 "thrum: compiling the engine, once for every game on this computer"
             ));
         }
-        let set = self.compile(fit, &folder, &sets)?;
+        let source = Self {
+            root,
+            fixed: self.fixed,
+            release: None,
+        };
+        let set = source.compile(fit, &folder, &sets)?;
         set.made(started).map_err(failed)?;
         if self.fixed {
             // The set links the files it needs. Macro libraries serve the other targets.
             let _deleted = fs::remove_dir_all(folder.join(&fit.target).join(fit.profile()));
         }
-        tidy(&checkouts, &own, &sets, &set);
+        if self.release.is_none() {
+            tidy(&fit.home.join("checkouts"), &own, &sets, &set);
+        }
         Ok(set)
     }
 
     fn compile(&self, fit: &Fit, target: &Path, sets: &Path) -> Result<Set> {
+        let failed = |why: io::Error| format!("could not read the engine's source: {why}");
         let mut crates = Crates::default();
         let library = [
             "build",
@@ -373,11 +410,75 @@ impl Checkout {
             self.sound(fit, target, &folder)?;
             sound = Some(folder);
         }
-        let set = Set::make(sets, &front, &crates, sound.as_deref(), self);
+        let mut about = Vec::new();
+        if !fit.ships() && !fit.for_a_page() {
+            about = self.own_crates(fit, &messages)?;
+        }
+        for input in self.inputs(&crates.packages).map_err(failed)? {
+            about.push(format!("source {}", input.display()));
+        }
+        let set = Set::make(sets, &front, &crates, sound.as_deref(), &about);
         set.map_err(|why| {
             let sets = sets.display();
             format!("could not put the compiled engine in {sets}: {why}")
         })
+    }
+
+    /// What an editor needs to read the engine, a line for each of its own crates: the name, the edition,
+    /// the first source file, the features and the others of these crates it uses.
+    fn own_crates(&self, fit: &Fit, messages: &str) -> Result<Vec<String>> {
+        // Cargo names files by where a folder is, and a person's path to it may lead through links.
+        let root = fs::canonicalize(&self.root);
+        let root = root.unwrap_or_else(|_| self.root.clone());
+        let mut sources = BTreeMap::new();
+        for line in messages.lines().filter(|line| line.starts_with(ARTIFACT)) {
+            let say = |key| value(line, key).unwrap_or_default();
+            let source = PathBuf::from(say("src_path"));
+            // The changed crates of other people are in the checkout too.
+            if let Ok(source) = source.strip_prefix(&root)
+                && !source.starts_with("vendor")
+            {
+                let source = source.display().to_string();
+                sources.insert(say("name"), (say("edition"), source));
+            }
+        }
+        // Cargo says what it made and not what uses what.
+        let mut tree = self.command(fit)?;
+        tree.args(["tree", "--locked", "--package", "thrum-engine"])
+            .args(["--no-default-features", "--features", &fit.features()])
+            .args(["--target", &fit.target, "--edges", "normal"])
+            .args(["--prefix", "depth", "--format", "|{lib}|{f}|"]);
+        let tree = output(&mut tree, &self.root)?;
+        let mut crates: BTreeMap<&str, (&str, BTreeSet<&str>)> = BTreeMap::new();
+        let mut above = Vec::new();
+        for line in tree.lines() {
+            let mut parts = line.split('|');
+            let depth = parts.next().and_then(|depth| depth.parse().ok());
+            let (Some(depth), Some(name), Some(features)) = (depth, parts.next(), parts.next())
+            else {
+                return Err(format!("Cargo said {line:?} of the engine's crates"));
+            };
+            above.truncate(depth);
+            above.push(name);
+            if !sources.contains_key(name) {
+                continue;
+            }
+            // A crate below one of other people's is not one the engine's own source can name.
+            let user = depth.checked_sub(1).and_then(|user| above.get(user));
+            if let Some((_, uses)) = user.and_then(|user| crates.get_mut(user)) {
+                uses.insert(name);
+            }
+            crates.entry(name).or_default().0 = features;
+        }
+        let lines = crates.into_iter().map(|(name, (features, uses))| {
+            let (edition, source) = &sources[name];
+            let uses: Vec<_> = uses.into_iter().collect();
+            format!(
+                "crate {name}|{edition}|{source}|{features}|{}",
+                uses.join(",")
+            )
+        });
+        Ok(lines.collect())
     }
 
     /// Put the module that mixes a page's sound in a folder, with the scripts that load it. It runs
@@ -401,13 +502,8 @@ impl Checkout {
         copied.map_err(|why| format!("could not write {}: {why}", folder.display()))
     }
 
-    /// Run the engine's own Cargo, and return what it says it made.
-    fn cargo<'a>(
-        &self,
-        fit: &Fit,
-        folder: &Path,
-        arguments: impl Iterator<Item = &'a &'a str>,
-    ) -> Result<String> {
+    /// The engine's own Cargo.
+    fn command(&self, fit: &Fit) -> Result<Command> {
         let failed = |why: io::Error| format!("could not run the engine's own build: {why}");
         let mut cargo = Command::new(&fit.cargo);
         // What Cargo tells this script is about the game's build. The person's Cargo folder, proxy,
@@ -431,18 +527,30 @@ impl Checkout {
         }
         cargo
             .current_dir(&self.root)
-            .args(arguments)
-            .args(["--locked", "--target", &fit.target])
-            .args(["--message-format", "json-render-diagnostics"])
-            .arg("--target-dir")
-            .arg(folder)
-            .env("CARGO_BUILD_BUILD_DIR", folder)
             // Set and empty, it also turns off what a configuration file says.
             .env("CARGO_ENCODED_RUSTFLAGS", "")
             .env("RUSTC", &fit.compiler)
             .env("RUSTC_WRAPPER", env::current_exe().map_err(failed)?)
             .env(NEXT_WRAPPER, fit.wrapper.clone().unwrap_or_default())
             .env(OPTIONS, self.options(fit).join("\x1f"));
+        Ok(cargo)
+    }
+
+    /// Run the engine's own build, and return what it says it made.
+    fn cargo<'a>(
+        &self,
+        fit: &Fit,
+        folder: &Path,
+        arguments: impl Iterator<Item = &'a &'a str>,
+    ) -> Result<String> {
+        let mut cargo = self.command(fit)?;
+        cargo
+            .args(arguments)
+            .args(["--locked", "--target", &fit.target])
+            .args(["--message-format", "json-render-diagnostics"])
+            .arg("--target-dir")
+            .arg(folder)
+            .env("CARGO_BUILD_BUILD_DIR", folder);
         if self.fixed || fit.ships() {
             // Nobody will edit it and build it again.
             cargo.args(["--config", "build.incremental=false"]);
@@ -467,14 +575,7 @@ impl Checkout {
         if fit.shows {
             cargo.stderr(Stdio::inherit());
         }
-        let output = cargo.stdin(Stdio::null()).output().map_err(failed)?;
-        if output.status.success() {
-            Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-        } else {
-            let said = String::from_utf8_lossy(&output.stderr);
-            let root = self.root.display();
-            Err(format!("the engine in {root} did not compile\n{said}"))
-        }
+        output(&mut cargo, &self.root)
     }
 
     fn options(&self, fit: &Fit) -> Vec<String> {
@@ -510,7 +611,43 @@ impl Checkout {
     }
 }
 
-/// Variables that describe the game's build, beside the families [`Checkout::cargo`] names.
+/// Whether what a release brings compiled fits a compiler, by all that the compiler says of itself.
+pub(crate) fn fits(release: &Release, fit: &Fit) -> bool {
+    lines(&release.says, "compiler").eq(fit.identity.lines())
+}
+
+/// Why a released engine is not there for a build, and what brings it.
+fn lacking(release: &Release, fit: &Fit) -> String {
+    let (version, rust, needs) = (release.version(), fit.rust(), release.line("rust"));
+    let source = "THRUM_BUILD=source in front of the same command once, which compiles the engine here and takes a few minutes";
+    if !fits(release, fit) {
+        return format!(
+            "no compiled engine for this Rust {rust}: {version} comes compiled for Rust {needs} from rustup. Run thrum in the game's folder, which brings that Rust, or put {source}"
+        );
+    }
+    let name = fit.name();
+    if !lines(&release.says, "part").any(|part| part.split(' ').next() == Some(&name)) {
+        return format!("{version} does not come compiled as {name}. Put {source}");
+    }
+    format!(
+        "the engine for {version} is not here. Run thrum get, which fetches it, or put {source}"
+    )
+}
+
+/// What a run of the engine's own Cargo printed.
+fn output(cargo: &mut Command, root: &Path) -> Result<String> {
+    let output = cargo.stdin(Stdio::null()).output();
+    let output = output.map_err(|why| format!("could not run the engine's own build: {why}"))?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        let said = String::from_utf8_lossy(&output.stderr);
+        let root = root.display();
+        Err(format!("the engine in {root} did not compile\n{said}"))
+    }
+}
+
+/// Variables that describe the game's build, beside the families [`Checkout::command`] names.
 const ABOUT_THE_GAME: [&str; 17] = [
     "CARGO",
     "CARGO_MAKEFLAGS",
@@ -530,6 +667,9 @@ const ABOUT_THE_GAME: [&str; 17] = [
     "RUSTDOC",
     "TARGET",
 ];
+
+/// How Cargo's message about a crate it made begins.
+const ARTIFACT: &str = "{\"reason\":\"compiler-artifact\"";
 
 /// The compiled crates that Cargo reported.
 #[derive(Default)]
@@ -583,7 +723,7 @@ impl Crates {
     /// only build scripts and macros use is left out.
     fn read(&mut self, messages: &str, compiled: &Path) {
         for line in messages.lines() {
-            if !line.starts_with("{\"reason\":\"compiler-artifact\"") {
+            if !line.starts_with(ARTIFACT) {
                 continue;
             }
             let package = value(line, "package_id").unwrap_or_default();
@@ -598,8 +738,8 @@ impl Crates {
             let files: Vec<_> = files
                 .filter(|file| macros || file.starts_with(compiled))
                 .collect();
-            // Cargo names some libraries without the mark that the compiler looks for. A library's
-            // description always has it.
+            // Cargo names some libraries without the mark that the compiler looks for. The file with
+            // a library's description always has it.
             let marked = files
                 .iter()
                 .find(|file| file.extension() == Some("rmeta".as_ref()));
@@ -648,13 +788,14 @@ pub(crate) const CONTENTS: &str = "set.txt";
 const MADE: &str = "made";
 
 impl Set {
-    /// Put a finished build in a folder named after what is in it.
+    /// Put a finished build in a folder named after what is in it. `about` is what the set will say of
+    /// itself.
     fn make(
         sets: &Path,
         front: &str,
         crates: &Crates,
         sound: Option<&Path>,
-        source: &Checkout,
+        about: &[String],
     ) -> io::Result<Self> {
         let mut hash = DefaultHasher::new();
         for (file, name) in &crates.libraries {
@@ -687,6 +828,10 @@ impl Set {
         fs::create_dir_all(staged.join("front"))?;
         fs::create_dir_all(staged.join("deps"))?;
         for (file, name) in &crates.libraries {
+            // A library holds its description too, and that is a third of the whole.
+            if is(name, "rmeta") {
+                continue;
+            }
             link(file, &staged.join("deps").join(name))?;
             if name.starts_with(front) {
                 link(file, &staged.join("front").join(name))?;
@@ -698,8 +843,8 @@ impl Set {
             fs::copy(&file, folder.join(file.file_name().unwrap_or_default()))?;
         }
         let mut said = format!("engine {VERSION}\n").into_bytes();
-        for input in source.inputs(&crates.packages)? {
-            writeln!(said, "source {}", input.display())?;
+        for line in about {
+            writeln!(said, "{line}")?;
         }
         let contents = staged.join(CONTENTS);
         fs::write(&contents, said)?;
@@ -821,7 +966,7 @@ fn by_age(sets: &Path) -> Vec<PathBuf> {
 }
 
 /// Put a file in another folder without copying it, where the volume allows that.
-fn link(from: &Path, to: &Path) -> io::Result<()> {
+pub(crate) fn link(from: &Path, to: &Path) -> io::Result<()> {
     if fs::hard_link(from, to).is_err() && !to.exists() {
         fs::copy(from, to)?;
     }

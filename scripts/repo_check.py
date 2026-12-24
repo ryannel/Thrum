@@ -177,7 +177,8 @@ def published_external_error(name, dep, declared, exceptions, resolved):
         return f"{name}: published external dependency must use a range: {dependency}"
     elif dep["req"] != "^" + pin.removeprefix("="):
         return f"{name}: published external dependency must start at {pin}: {dependency}"
-    if pin.removeprefix("=") not in resolved:
+    # Cargo matches a version without its build metadata, as in 0.25.17+spec-1.1.0.
+    if pin.removeprefix("=") not in {version.partition("+")[0] for version in resolved}:
         return f"{name}: published external dependency must resolve to {pin}: {dependency}"
     return None
 
@@ -299,22 +300,24 @@ def check_unused_direct_dependencies(metadata, policy):
     return errors
 
 
-# The crate a game names. The game's own Cargo compiles it, so it is in no workspace but its own.
-APART = "crates/sdk/Cargo.toml"
+# The two crates a release has in a registry: the one a game names, and the one a person installs. A person's own
+# Cargo compiles them, so each is in no workspace but its own.
+APART = ("crates/sdk/Cargo.toml", "tools/thrum-start/Cargo.toml")
 
 
-def check_crate_apart(root):
-    """It says which engine it brings, and brings no other crate into a game."""
-    path = root / APART
-    if not path.is_file():
-        return []
-    manifest = tomllib.loads(path.read_text())
-    engine = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+def check_crates_apart(root):
+    """They say which engine they belong to, and bring no other crate."""
     errors = []
-    if manifest["package"]["version"] != engine:
-        errors.append(f"{APART}: version must be the engine's, {engine}")
-    if manifest.get("workspace") != {} or manifest.keys() & {"dependencies", "build-dependencies", "features"}:
-        errors.append(f"{APART}: a workspace of its own, no dependencies and no features")
+    for name in APART:
+        path = root / name
+        if not path.is_file():
+            continue
+        manifest = tomllib.loads(path.read_text())
+        engine = tomllib.loads((root / "Cargo.toml").read_text())["workspace"]["package"]["version"]
+        if manifest["package"]["version"] != engine:
+            errors.append(f"{name}: version must be the engine's, {engine}")
+        if manifest.get("workspace") != {} or manifest.keys() & {"dependencies", "build-dependencies", "features"}:
+            errors.append(f"{name}: a workspace of its own, no dependencies and no features")
     return errors
 
 
@@ -330,8 +333,8 @@ def check_manifest_inventory(root, metadata):
             names[:] = [n for n in names if n not in {"target", "tmp", ".git"}]
             if "Cargo.toml" in files:
                 discovered.add((Path(directory) / "Cargo.toml").resolve())
-    errors = check_crate_apart(root)
-    for path in sorted(discovered - registered - {(root / APART).resolve()}):
+    errors = check_crates_apart(root)
+    for path in sorted(discovered - registered - {(root / name).resolve() for name in APART}):
         display = path.relative_to(root.resolve()).as_posix() if path.is_relative_to(root.resolve()) else str(path)
         errors.append(f"unregistered package manifest: {display}")
     return errors

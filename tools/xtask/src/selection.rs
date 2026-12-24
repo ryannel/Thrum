@@ -37,8 +37,9 @@ const NO_TEST_FOLDERS: &[&str] = &[
     "scripts/",
     ".config/",
     "tests/fixtures/",
-    // The crate a game names is in no workspace, because it goes into the game's own.
+    // The two crates of a release, which are in no workspace.
     "crates/sdk/",
+    "tools/thrum-start/",
 ];
 
 /// A test that reads another package's files or root test data, which Cargo's graph cannot show: a
@@ -85,6 +86,11 @@ pub(crate) const DECLARED_EDGES: &[Edge] = &[
         path: "crates/sdk/",
         package: "thrum-cli",
         reader: "the tool compiles that crate's engine.rs, and the one_engine test builds games with it",
+    },
+    Edge {
+        path: "tools/thrum-start/",
+        package: "thrum-cli",
+        reader: "the tool compiles that program's fetch.rs, and the arrival test starts the program",
     },
     Edge {
         path: "crates/thrum-asset-gpu/src/",
