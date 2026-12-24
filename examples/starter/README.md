@@ -14,7 +14,7 @@ On a Mac, from the repository root:
 ./dev starter
 ```
 
-If this is a fresh checkout, first run `rustup run stable cargo fetch --locked` once (see
+If this is a fresh checkout, first run `./dev cargo fetch --locked` once (see
 [CONTRIBUTING](../../CONTRIBUTING.md)). `./dev starter` is `./dev scene examples/starter`, which:
 
 1. builds `thrum-starter` and the `thrum-cook` cooker in release mode;
@@ -101,9 +101,9 @@ After that first run, rebuild, format and lint without opening a window (before 
 package is not in `Cargo.lock` yet):
 
 ```sh
-rustup run stable cargo build --locked --release -p thrum-<name>
-rustup run stable cargo fmt -p thrum-<name>
-rustup run stable cargo clippy --locked -p thrum-<name> --all-targets -- -D warnings
+./dev cargo build --locked --release -p thrum-<name>
+./dev cargo fmt -p thrum-<name>
+./dev cargo clippy --locked -p thrum-<name> --all-targets -- -D warnings
 ```
 
 Count your lines after formatting, since rustfmt can add some.
@@ -301,8 +301,8 @@ Wasm, cooks and watches `assets/`, and serves the page and asset store on loopba
 Install the matching tools first, from the repository root:
 
 ```sh
-rustup target add --toolchain stable wasm32-unknown-unknown
-rustup run stable cargo install wasm-bindgen-cli --version 0.2.129 --locked
+rustup target add wasm32-unknown-unknown
+./dev cargo install wasm-bindgen-cli --version 0.2.129 --locked
 ```
 
 Keep the scene command running while the page is open; Ctrl-C stops both servers and the watcher.
@@ -410,7 +410,7 @@ shells. Its Rust package owns the world, scene, cooked font and interface. Its
    paths, executable and bundle ID with your own values.
 
    ```sh
-   rustup target add --toolchain stable aarch64-apple-ios-sim
+   rustup target add aarch64-apple-ios-sim
    crates/thrum-app/ios/build-simulator.sh my-game-ios examples/my-game-ios/ios target/my-game-ios-sim
    xcrun simctl install booted target/my-game-ios-sim/MyGame.app
    xcrun simctl launch booted org.example.my-game

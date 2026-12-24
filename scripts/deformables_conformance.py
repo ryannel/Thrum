@@ -14,16 +14,17 @@ import tempfile
 
 from sim2d_conformance import ROOT, command, device_command, identity
 import simulator_lifecycle
+from rust_compiler import CHANNEL
 
 SCRATCH = ROOT / "tmp/deformables"
 RETAINED = ROOT / "tests/fixtures/deformables/wp1-digests.txt"
-CARGO = ["rustup", "run", "stable", "cargo"]
+CARGO = ["rustup", "run", CHANNEL, "cargo"]
 TRIPLES = {"chrome-webgpu": "wasm32-unknown-unknown", "ios-sim": "aarch64-apple-ios-sim"}
 TARGETS = ("mac-metal", *TRIPLES)
 
 
 def cargo_environment():
-    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", "stable", "rustc"]).strip())
+    env = dict(os.environ, RUSTC=command(["rustup", "which", "--toolchain", CHANNEL, "rustc"]).strip())
     env.setdefault("RUSTC_WRAPPER", "")
     return env
 

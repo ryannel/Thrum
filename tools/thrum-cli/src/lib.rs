@@ -512,7 +512,7 @@ fn prepared_game<T>(
         metadata::matched(directory, legacy, command.mode)
     })?;
     let game = metadata::package(&metadata, directory)?;
-    let compiler = rules::compiler(environment.rustc.clone());
+    let compiler = rules::compiler(environment.rustc.clone(), directory)?;
     let path = prepared_path(&compiler, environment.path.as_ref());
     let web = if command.mode == Mode::Web {
         Some(web_tool::Tool::check(
@@ -595,7 +595,7 @@ pub fn export_features(
         metadata::matched(directory, Some(checkout), Mode::Check).map_err(|e| e.to_string())?;
     let game = metadata::package(&metadata, directory).map_err(|e| e.to_string())?;
     let assets = catalog::Assets::empty(directory);
-    let compiler = rules::compiler(None);
+    let compiler = rules::compiler(None, directory).map_err(|e| e.to_string())?;
     let path = prepared_path(&compiler, None);
     let cargo = rules::Cargo {
         directory,

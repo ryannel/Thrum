@@ -1,12 +1,20 @@
 $ErrorActionPreference = "Stop"
+# rust-toolchain.toml names the compiler. This command prints it, moves it or puts it on this computer.
+if ($args[0] -eq "compiler") {
+    $python = if ($env:THRUM_PYTHON) { $env:THRUM_PYTHON } else { "python3" }
+    $rest = @($args | Select-Object -Skip 1)
+    & $python (Join-Path $PSScriptRoot "scripts/rust_compiler.py") @rest
+    exit $LASTEXITCODE
+}
 Push-Location $PSScriptRoot
 $previousPath = $env:PATH
 $previousIncremental = $env:CARGO_INCREMENTAL
 $previousForbidGpu = $env:THRUM_FORBID_GPU
 $previousRequireGpu = $env:THRUM_REQUIRE_GPU
 try {
-    $compiler = & rustup which --toolchain stable rustc
-    if ($LASTEXITCODE -ne 0) { throw "Install stable Rust first; see README.md" }
+    $channel = [regex]::Match((Get-Content rust-toolchain.toml -Raw), '(?m)^channel = "([^"]+)"').Groups[1].Value
+    $compiler = & rustup which --toolchain $channel rustc
+    if ($LASTEXITCODE -ne 0) { throw "Rust $channel is not installed: run ./dev.ps1 compiler install" }
     $env:PATH = "$(Split-Path $compiler)$([IO.Path]::PathSeparator)$previousPath"
     # The checks that judge a commit do not reuse rustc's incremental query cache. The rest build with it.
     if ($args[0] -in "check", "check-all", "gpu-tests", "long-tests", "slow") {
@@ -23,11 +31,11 @@ try {
     }
     if ($args[0] -eq "cargo") {
         $rest = @($args | Select-Object -Skip 1)
-        & rustup run stable cargo --config build.incremental=true @rest
+        & rustup run $channel cargo --config build.incremental=true @rest
     } elseif ($args[0] -eq "play") {
-        & rustup run stable cargo run --locked --offline --quiet --package xtask -- @args
+        & rustup run $channel cargo run --locked --offline --quiet --package xtask -- @args
     } else {
-        & rustup run stable cargo run --locked --offline --quiet --package xtask --no-default-features -- @args
+        & rustup run $channel cargo run --locked --offline --quiet --package xtask --no-default-features -- @args
     }
     $result = $LASTEXITCODE
 } finally {

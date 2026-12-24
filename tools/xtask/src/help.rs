@@ -112,6 +112,16 @@ selection --paths   For the paths on standard input, one to a line, instead of t
     },
     Entry {
         usage: "scene <folder>",
+    Entry {
+        usage: "compiler [<version>]",
+        line: "Say which Rust everything here uses, or move it to another",
+        detail: "\
+compiler             Which compiler rust-toolchain.toml names, and whether every tool agrees
+compiler 1.101.0     Put another on this computer and name it here and in new games
+compiler install     Put the named one on this computer, which ./dev does when it is missing
+
+One that rustup already has under another name, such as stable, is copied instead of downloaded.",
+    },
         line: "Build, cook and open a scene package, and watch its assets",
         detail: "\
 scene <folder>         Open the scene's window (macOS)

@@ -40,6 +40,7 @@ import webbrowser
 import zlib
 from pathlib import Path
 
+from rust_compiler import CHANNEL
 
 REPO = Path(__file__).resolve().parent.parent
 PARAMS = REPO / 'examples/v1-game/params'
@@ -56,7 +57,6 @@ CHECKER = REPO / 'scripts/check_v1_browser.mjs'
 EXIT_FLYTHROUGH = REPO / 'examples/v1-game/routes/exit-flythrough.json'
 EXIT_HELD = EXIT_FLYTHROUGH.with_name('exit-held.json')
 M5_RUNS = REPO / 'tmp/showcase-m5'
-TOOLCHAIN = 'stable'
 
 # Route order. Each stop's frame on both targets comes from applying its preset: native capture with
 # THRUM_CAPTURE_PARAMS, Chrome through the checker's route case. Values live only in the presets.
@@ -142,7 +142,7 @@ def build(run, web, *, proving=True, creation_counters=False):
     """Build release thrum-cook and v1-game, plus the selected web bundle if asked."""
     started = time.monotonic()
     with open(run / 'build.log', 'w') as log:
-        native = ['rustup', 'run', TOOLCHAIN, 'cargo', 'build', '--release', '--locked',
+        native = ['rustup', 'run', CHANNEL, 'cargo', 'build', '--release', '--locked',
                   '-p', 'thrum-cook', '-p', 'v1-game', '--bin', 'thrum-cook', '--bin', 'v1-game']
         if creation_counters:
             native.extend(('--features', 'v1-game/creation-counters'))

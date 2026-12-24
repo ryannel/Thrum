@@ -18,6 +18,7 @@ import tomllib
 from urllib.parse import unquote, urlsplit
 
 import ledger as maturity_ledger
+import rust_compiler
 import shape_rules
 from shape_matchers import mask, text_of
 import sim2d_profile
@@ -936,6 +937,7 @@ def only(paths):
     errors, _ = check_links(ROOT, markdown, shape_rules.files_in(ROOT))
     errors += shape_rules.check_files(ROOT, paths)
     errors += check_skills(ROOT)
+    errors += rust_compiler.disagreements(ROOT, files)
     errors += check_script_imports(ROOT, tracked_scripts())
     rust = [ROOT / path for path in files if path.endswith(".rs") and path.startswith(RUST_ROOTS)]
     errors += check_rust_layout(ROOT, rust)[0]
@@ -969,6 +971,7 @@ def main():
     errors, links = check_links(ROOT, files)
     errors += shape_rules.check(ROOT)
     errors += check_skills(ROOT)
+    errors += rust_compiler.disagreements(ROOT, shape_rules.files_in(ROOT))
     errors += check_script_imports(ROOT, tracked_scripts())
     layout_errors, notes = check_rust_layout(ROOT, rust_files(ROOT))
     errors += layout_errors

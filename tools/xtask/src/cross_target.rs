@@ -215,7 +215,7 @@ pub(crate) fn prepared() -> Result<(PathBuf, Environment), Box<dyn std::error::E
     Ok((dir, vars))
 }
 
-/// The rustc beside the Cargo that built this tool, which `./dev` takes from the stable toolchain.
+/// The rustc beside the Cargo that built this tool, which `./dev` takes from the toolchain `rust-toolchain.toml` names.
 fn rustc() -> PathBuf {
     let beside = Path::new(env!("CARGO")).with_file_name("rustc");
     if beside.is_file() {
@@ -235,7 +235,7 @@ pub(crate) fn check_windows() -> TaskResult {
         && Path::new(String::from_utf8_lossy(&libdir.stdout).trim_end()).is_dir();
     if !installed {
         return Err(format!(
-            "the {WINDOWS} standard library is not installed; run: rustup target add --toolchain stable {WINDOWS}"
+            "the {WINDOWS} standard library is not installed; run: rustup target add {WINDOWS}"
         )
         .into());
     }

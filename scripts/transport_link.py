@@ -15,10 +15,11 @@ import time
 import tomllib
 
 import simulator_lifecycle as simulator
+from rust_compiler import CHANNEL
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRATCH = ROOT / "tmp/transport"
-RUST_BIN = Path(subprocess.check_output(["rustup", "which", "--toolchain", "stable", "rustc"], text=True).strip()).parent
+RUST_BIN = Path(subprocess.check_output(["rustup", "which", "--toolchain", CHANNEL, "rustc"], text=True).strip()).parent
 ENV = {**os.environ, "PATH": str(RUST_BIN) + os.pathsep + os.environ["PATH"], "RUSTC_WRAPPER": ""}
 SIM = None
 

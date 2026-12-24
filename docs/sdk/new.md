@@ -32,6 +32,11 @@ Each game has the same layout:
   runs and writes `src/art.rs`, which names each sheet and clip.
 - `tests/game.rs` starts the game without a window, so `cargo test` checks it.
 - `Cargo.toml` pins the SDK to the revision the tool was built for.
+- `Cargo.lock` starts from the versions this engine is tested with. Commit it
+  after the first `thrum check`, which drops what the game does not use.
+- `rust-toolchain.toml` names the exact Rust this version of Thrum is tested
+  with, for `thrum`, a plain `cargo` and your editor alike. rustup downloads it
+  if you do not have it, and a newer Rust on your Mac changes nothing.
 - `AGENTS.md` tells an agent working on the game where to start: `thrum docs`
   for this book, `thrum check` and `thrum mcp`.
 

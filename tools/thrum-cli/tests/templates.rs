@@ -15,6 +15,18 @@ impl Drop for Scratch {
     }
 }
 
+fn engine(file: &str) -> String {
+    let path = format!("{}/../../{file}", env!("CARGO_MANIFEST_DIR"));
+    fs::read_to_string(path).expect("the engine's own file")
+}
+
+fn channel(toolchain: &str) -> String {
+    let named = toolchain
+        .lines()
+        .find(|line| line.starts_with("channel = "));
+    named.expect("a named compiler").to_owned()
+}
+
 #[test]
 fn each_template_writes_a_game_and_pins_the_tool_revision() {
     let path = std::env::temp_dir().join(format!(
@@ -28,6 +40,8 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
             .current_dir(&scratch.0)
             .args(["new", "game", "--template", name])
+            // A game made before with this tool may have kept its own.
+            .env("THRUM_ENGINE_CACHE", "off")
             .output()
             .expect("run the installed tool");
         assert!(
@@ -38,6 +52,8 @@ fn each_template_writes_a_game_and_pins_the_tool_revision() {
         let game = scratch.0.join("game");
         let text = |file: &str| fs::read_to_string(game.join(file)).expect("template file");
         assert!(text("Cargo.toml").contains(env!("THRUM_TOOL_REVISION")));
+        assert_eq!(text("Cargo.lock"), engine("Cargo.lock"), "{name}");
+        assert!(engine("rust-toolchain.toml").contains(&channel(&text("rust-toolchain.toml"))));
         assert!(text("src/lib.rs").contains("pub fn game() -> Game"));
         assert!(text("tests/game.rs").contains("game().test()"));
         if name == "platformer" {
