@@ -1,53 +1,14 @@
 # The world outside
 
-Part 1 is the book page as it will read when this is built. It becomes `docs/sdk/outdoors.md`. Part 2 is for the builder.
+Weather, clouds and wind are built: [the outdoors chapter](../../sdk/outdoors.md) teaches them. Part 1 is what that chapter will gain as the rest is. Part 2 is for the builder.
 
-# Part 1. Weather, water and trees
+# Part 1. Rain, water and trees
 
-A 3D scene can stand outdoors: clouds that drift, wind, rain, a lake, a river and a wood. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second.
+An outdoor scene gains rain that falls, a lake, a river and a wood. Rules set them and ask about them, so what a player sees is what the rules know. Lengths are metres and speeds are metres a second. Drawing water takes the `outdoors` [feature](../../sdk/manifest.md), as drawing weather does.
 
-```rust
-use thrum::prelude::*;
+## Keep out of the rain
 
-fn field(scene: &mut Scene) {
-    scene.ground(Ground::flat().material(Color::hex(0x6f8f4a)));
-    scene.camera(Camera3d::looking_at([0.0, 2.0, 8.0], [0.0, 4.0, 0.0]));
-    scene.weather(Weather::fair());
-}
-```
-
-Drawing weather and water takes the SDK's `outdoors` [feature](../../sdk/manifest.md). The 3D templates turn it on. In a game made another way, the `play` line of `Cargo.toml` reads `play = ["thrum/play", "thrum/ui", "thrum/sound", "thrum/outdoors"]`, and the next run builds the engine once more. Rules and tests need no feature.
-
-## Choose the weather
-
-| Weather | Cloud | Wind | Rain |
-|---|---|---|---|
-| `Weather::clear()` | none | 2 | none |
-| `Weather::fair()` | scattered heaps | 4 | none |
-| `Weather::cloudy()` | broken banks | 6 | none |
-| `Weather::overcast()` | a closed grey deck | 5 | none |
-| `Weather::rainy()` | a closed deck | 8 | 6 mm an hour |
-| `Weather::storm()` | a low dark deck | 16 | 30 mm an hour |
-
-Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast. `.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward `+x`.
-
-The weather is the resource `Weather`. `turn_to` changes it over a time, and saying the same thing every tick is fine: the turn keeps the time it was first given.
-
-```rust
-use thrum::prelude::*;
-
-#[derive(Resource)]
-struct Boss { angry: bool }
-
-fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
-    let next = if boss.angry { Weather::storm() } else { Weather::fair() };
-    weather.turn_to(next, seconds(40));
-}
-```
-
-`*weather = Weather::storm()` changes it at once, so do that behind a cut. `set_wind`, `set_rain` and `set_cover` change one thing, at any tick, and leave the rest of a turn alone: `weather.set_wind(weather.wind_now() + push * tick.dt())` is a staff that raises the wind while it is held. None of these moves a cloud that is already there. Every game opens under the same clouds, and the wind takes them from there.
-
-## Ask what the weather is doing
+`level.open_sky(point)` says whether rain can fall at a place. Rain stops at a solid piece of the level, so a roof keeps a floor dry in the picture and in `open_sky`. An entity stops no rain.
 
 ```rust
 use thrum::prelude::*;
@@ -64,43 +25,9 @@ fn burn(weather: Res<Weather>, level: Level3d, mut fires: Query<(&Transform3d, &
         }
     }
 }
-
-fn hud(mut ui: Ui, weather: Res<Weather>) {
-    if weather.rain_now() > 0 {
-        ui.top_left(|ui| { ui.text("Rain"); });
-    }
-}
 ```
 
-| Question | Call |
-|---|---|
-| How hard it rains, in mm an hour | `weather.rain_now()` |
-| The wind here, with its gusts | `weather.wind_at(point)`, a `Vec3` |
-| The wind without gusts | `weather.wind_now()` |
-| How much of the sky is cloud, 0 to 1 | `weather.cover_now()` |
-| How wet open ground is, 0 to 1 | `weather.wetness_now()` |
-| Whether rain can fall here | `level.open_sky(point)` |
-
-There is one wind. It moves the clouds, bends the trees, slants the rain and raises waves on a lake. A gust that a rule reads is the gust that crosses the trees. Rain stops at a solid piece of the level, so a roof keeps a floor dry in the picture and in `open_sky`. An entity stops no rain.
-
-Wetness rises in minutes of rain and takes longer to dry. It is a good number for how a tyre grips. The Sun, haze, dusk and stars stay with [`Sky`](../../sdk/scenes3d.md).
-
-Weather belongs to a scene, so a cabin that is a scene of its own needs its own `scene.weather`. To carry a storm through the door, keep it in a resource of the game, `Game::resource(Outside(Weather::fair()))`. Give both scenes `scene.on_enter(resume)` and `scene.rules(remember)`, and the storm goes on while the player is indoors.
-
-```rust
-use thrum::prelude::*;
-
-#[derive(Resource)]
-struct Outside(Weather);
-
-fn remember(weather: Res<Weather>, mut outside: ResMut<Outside>) {
-    outside.0 = *weather;
-}
-
-fn resume(mut weather: ResMut<Weather>, outside: Res<Outside>) {
-    *weather = outside.0;
-}
-```
+The one wind also bends the trees, slants the rain and raises waves on a lake. A gust that a rule reads is the gust that crosses the trees.
 
 ## Pour a lake
 
@@ -292,11 +219,9 @@ The level in `thrum tools` and `thrum mcp` lists each lake with its brim, each r
 
 | Code | What happened | What to do |
 |---|---|---|
-| T0201 | A rule reads `Weather` in a scene that has none | Give that scene `scene.weather(..)` |
 | T0620 | A lake has no hollow to fill, or would run over; or `set_height` was given a piece that is not a lake | The message gives the highest `.height` that holds. Use it, or `.dug` |
 | T0621 | A river is less than four terrain cells wide, falls more than 1 m in 8, or must cut more than 6 m through a hill | The message names the place. Move that point, widen the river or use a finer terrain |
 | T0622 | Water or plants with no `Terrain`, or in a scene that has `scene.ground`; a `load` after a `pour` or `plant` in one rule; more than 20,000 plants in a planting | The message says which, with the `Terrain` line to write or the least `.apart` that fits |
-| T0623 | The game draws weather or water without the `outdoors` feature | Add `"thrum/outdoors"` to the `play` line in `Cargo.toml` |
 
 Not here yet: grass, a sea, waterfalls, a pool in a floor, water of another colour, ground mist, puddles, thunder and snow.
 
@@ -313,8 +238,8 @@ An outside valley (the owner's `valley-showcase`) wrote 1,730 lines to reach the
 | Level recipe: pieces, image, undo, reuse of collision | kit3d `thrum/src/level3d.rs:87-360`, `level3d/image.rs` | Change what is reused and drawn: [the level contract](#the-level-contract) |
 | Terrain drawn as the triangles it is stood on, a mesh for each grid id | kit3d `game/play/hosted/level_models.rs` | Same |
 | A setting that is a scene line and a resource | `Scene::physics2d`, `thrum/src/scene.rs:510` | Copy the shape |
-| Clouds from a tick state | `thrum-cloud-model/src/state.rs:58`, `thrum-clouds/src/shade.rs:57-92` | Needs `State::at` |
-| Cloud settings and preset values | `examples/v1-game/src/clouds.rs`: `WeatherPreset`, `shade_config`, `CloudSelection::profile` | Move into the host |
+| Weather, its step and its air | `thrum/src/weather.rs` | Read `wind_at` for waves and plants |
+| The clouds the host draws | `thrum/src/game/play/hosted/outdoors.rs`, `outdoors/clouds.rs` | Water joins the same list of contributions |
 | Lake and river map with joins | `thrum-water-model/src/map.rs`: `Chart` `:86`, `End` `:57`, `set_stage` `:352`, `row` `:703` | Drawing only |
 | A river from given levels and currents | `examples/water/examples/surveyed_river.rs` | The recipe for the host, then delete it |
 | The wave surface at a point, two or three ticks late | `thrum-water/src/query.rs:355` `QueryMailbox` | For `ride_waves` only |
@@ -337,21 +262,33 @@ Agree this with kit3d before slice 2. Today collision reuse compares the raw gri
 
 ## Weather
 
-`Weather` is `Data` and `Copy`: `from` and `to` (cover, kind, wind, rain as `Num`), `total` and `left` in ticks, and a copy of the air for reading. Its present value is worked out from those, so nothing drifts and a turn lands exactly.
+Built in `thrum/src/weather.rs`. What the later slices need to know, and where the code proved this design wrong:
 
-- **The air** is one engine value in the world state: `travel` and `before` as `[i64; 2]` in 1/1024 m, `age` in ticks, and `wetness`. It starts with the first scene that has weather and outlives scenes, and only the step writes it. The step copies it into `Weather`, and so does `ResMut<Weather>`'s write (`thrum/src/rule/params.rs:574`), so a fresh `Weather::storm()` moves no cloud and dries nothing.
-- **Step.** At the start of a tick, beside `phase_clock.advance()` (`scene/program.rs:1887`), and in predicted ticks (`scene/program/prediction.rs`). Only `+ - * /`.
-- **`turn_to`** with the `to` it already has returns at once. Setters write the field in both `from` and `to`.
-- **How a turn runs.** Moving cover and kind together grows new heaps in the last patches of a dissolving deck (the comments in `WeatherSequence::target` say so). With smoothstep: toward a deck, cover arrives at 0.8 of the time and kind at the end. From a deck to heaps, cover falls to nothing by 0.6, kind changes by 0.7, and the new cover grows to the end. To a clear sky, use V1's three-part curve. Rain starts in the second half of a turn and stops in the first third. Wind is straight.
-- **Presets.** Add a rain deck as a first row of V1's type table: base 900 m, 2.5 to 3 km deep. Three rows become four, so an old kind `k` is `(1 + 2k) / 3`: clear (0, 1), fair (0.50, 1), cloudy (0.726, 0.61), overcast (1, 0.33), rainy (1, 0.17), storm (1, 0).
-- **Gusts** are three sines with fixed wave vectors, at `point - travel`, the phase reduced in integers before `Angle::sin` (`transform.rs:373`, portable), from 0.6 to 1.4 of the mean. They ride with the air, so a change of wind does not make them jump. One WGSL function repeats them for plants. A test compares the two at 1,000 points to 1 %. Clouds take twice the ground's wind and travel.
-- **`State::at(tick, parameters, travel, previous, age)`** in `thrum-cloud-model`: `State::new` starts at tick 0 and `step` takes only the next tick, so today a rewind, a load or a late joiner has no clouds. Leave the air history empty: only rolling mist reads it (`ground/rolling.rs`). A test steps 10,000 ticks and compares positions with `at`.
-- **Wetness** gains `rain / 6` of what is still dry each minute, and loses a tenth each minute without rain. Chosen by eye.
+- **The air** is one engine value in the world state. It starts with the first scene that has weather, outlives scenes, and only the step writes it. Its travel is counted in 1/65,536 m: at 1/1024 a light wind lost a fifth of its speed to rounding.
+- **`turn_to`** compares with the weather last *asked* for, not with where the turn ends. A setter moves the end, and a rule that says `turn_to` every tick would otherwise start the turn again.
+- **Gusts** are three sines with fixed wave vectors in `weather.rs`, at `point - travel`, and repeat every 1,024 m. Plants need the same function in WGSL: slice 4 writes it, with a test that compares the two at 1,000 points to 1 %.
+- **The turn is not even.** From fair to storm in 40 s, most of the sky closes between 24 and 28 s, and it brightens a little as the deep heaps give way to a thinner deck. An easing of cover and kind in `outdoors/clouds.rs` is the place to spread it.
+- **Presets.** `fair` and `cloudy` are heaps 0.7 to 1.9 km deep. V1's reach 3.8 km, and one of those overhead hid most of a small view.
 - **`open_sky`** casts from 0.1 m above the point to above `bounds().max`, on all layers. From the point itself it would fail for anything standing on the ground, because a ray that starts on a triangle's plane or a box's face hits at once (`thrum-sim3d/src/ray.rs:88`, `:444`). Test it on a box, a terrain and the scene's floor.
 
-**Which cloud renderer.** The engine has two. `HeapedForm::Plumes` takes any cover and kind at any tick, which the page needs. `Front` draws the better storm for about a quarter of the price, but is fixed to one sounding and cannot come out of fair weather. Use Plumes and accept a flat dark deck as the storm. Leave ground mist out: it turns off the sparse refresh, which cost 73 of 138 ms in a view up from the river (the audit). Nothing public names the renderer.
+**Which cloud renderer.** `HeapedForm::Plumes`, because it takes any cover and kind at any tick. `Front` draws the better storm for about a quarter of the price, but is fixed to one sounding and cannot come out of fair weather. Ground mist is left out: it turns off the sparse refresh. Nothing public names the renderer.
 
-It is also the dearest part of the picture, and nobody has timed it in Chrome. So slice 1 starts with a day of timing: V1's local volumes against the outside valley's `lean` settings at half resolution, on both targets, at 1280 × 720, from 2 m up looking 30° above the horizon. Take the cheaper one that looks right. If it adds more than 10 ms in Chrome, a small trace in `Front`'s style (filtered 3D reads, one light model) becomes the next slice, ahead of the river. The review of 22 December estimates 1 to 2 ms for it. The calls and the rules do not wait for it.
+**What they cost.** Timed on 24 December 2026 at 1280 × 720, from 2 m up looking 30° above the horizon, in two paired rounds beside about ten other builders (load 36 to 96). Figures are the median GPU time that the clouds add to a picture, in headless Chrome:
+
+| Sky | Added | Of it, the trace |
+|---|---|---|
+| Fair, at V1's settings | 14 to 16 ms | 16 ms |
+| Fair, as the SDK draws it | 8.2 and 9.3 ms | 7.8 and 11.2 ms |
+| Cloudy | 5 to 7 ms | 4.6 ms |
+| A closed deck | 4 to 6 ms | 5.3 ms |
+| While the weather turns | 7 to 9 ms | 8.5 ms |
+| Fair, one texel in 16 a picture | 3.4 to 6 ms | 5.9 ms |
+
+- That is inside the 10 ms this page allowed, and there is little room beside it for water and woods in Chrome. A few rays that pass many distant clouds set the trace's time: a picture with a quarter of the pixels took 60 % of it, and tracing a quarter as many of those saved nothing more. So the settings lengthen a long ray's step, and the first thing to give way is the refresh, from one texel in 4 to one in 16. It is the one cloud control the governor may move (`Shade::with_governed_refresh`).
+- While the weather turns, one picture in 20 takes 20 ms, and Chrome shows about 48 a second instead of 60.
+- Processor time in Chrome is 2.4 ms a picture under heaps and 1.0 under a deck. Much of it is walking the table of cloud bricks several times a picture, whether or not it changed.
+- **The first start in Chrome took 60 s**, twice, while the browser compiled the cloud shaders. Later starts took a second. No page in the book should ask a player for that: find which shader it is before a game with weather is put on the web.
+- A trace in `Front`'s style (filtered 3D reads, one light model) stays the way to make room for a river. `Front`'s own storm added 2 to 6 ms in the same view.
 
 ## Water
 
@@ -389,10 +326,10 @@ Engine changes, all in `thrum-water` and `thrum-water-model`:
 
 ## Host and engine
 
-- **One member at a time.** The host has one contribution slot. Attaching rebuilds everything in it, and `replace_scene` drops it (`thrum-render/src/runtime/scene_replace.rs:70`), so a live reload would lose the sky. Slice 1 changes `thrum-render`: `SceneContributions` members get names, `FrameHost::replace_member(name, Option<Box<..>>)` swaps one and rebuilds that one, as `rebuild_members` already does for staged members, and `replace_scene` keeps the contribution and rebuilds it. When frames are in flight (`pending_frames`, `runtime.rs:1863`) the swap waits: the last picture stays up for at most two frames while the world runs on. That is the only way in Chrome, where the host cannot block. `Draw3d` in [the feel design](feel.md) uses the same list.
-- `picture.rs:48 prepare3d` fixes `sky_overlay`, `sun_optical_depth`, `sun_path` and `wetness` once for the game. If any scene has weather, set all four, with providers that answer "clear" and "dry" elsewhere. Wetness is one value for the scene.
+- **One member at a time.** The host has one contribution slot. Attaching rebuilds everything in it, and `replace_scene` drops it (`thrum-render/src/runtime/scene_replace.rs:70`), so a live reload would lose the sky. A saved rule does not reach it: the host stays, and the sky with it. When code that builds the scene changes, the host is made again and its clouds with it. Slice 2, where a rule can pour a lake at any tick, changes `thrum-render`: `SceneContributions` members get names, `FrameHost::replace_member(name, Option<Box<..>>)` swaps one and rebuilds that one, as `rebuild_members` already does for staged members, and `replace_scene` keeps the contribution and rebuilds it. When frames are in flight (`pending_frames`, `runtime.rs:1863`) the swap waits: the last picture stays up for at most two frames while the world runs on. That is the only way in Chrome, where the host cannot block. `Draw3d` in [the feel design](feel.md) uses the same list.
+- `prepare3d` in `picture.rs` fixes what the scene's shaders read once for the game. If any scene has weather it sets `sky_overlay` and `sun_optical_depth`, and a scene without weather posts none and stays clear. Slice 5 adds `wetness` in the same place, with a provider that answers "dry" elsewhere. Wetness is one value for the scene.
 - **Rain** becomes a pass of its own, with a 256² height map of the solids within 64 m of the camera so that roofs stop it. Rings on the water stay with the water. A part that fails is detached and reported through the notice the host already has.
-- **The feature** is `outdoors = ["play", "dep:thrum-clouds", "dep:thrum-cloud-model", "dep:thrum-water", "dep:thrum-water-model"]`. With `thrum-sea`, `thrum-sea-model` and `thrum-rain-model`, which the water needs, seven crates want registry versions and entries in `.config/architecture.toml`. It is a feature and not a function that the linker drops, because every 2D game would compile the seven, and because a joiner receives water it never poured. The shared engine build is keyed by features (`tools/thrum-cli/src/engine.rs:271`), so all 3D template games still share one. The cloud volumes copied from Broadsides carry an owner-only licence and must not enter it.
+- **The feature** `outdoors` gains `dep:thrum-water` and `dep:thrum-water-model`. With `thrum-sea`, `thrum-sea-model` and `thrum-rain-model`, which the water needs, five more crates want registry versions and entries in `.config/architecture.toml`. It is a feature and not a function that the linker drops, because every 2D game would compile the seven, and because a joiner receives water it never poured. The shared engine build is keyed by features (`tools/thrum-cli/src/engine.rs:271`), so all 3D template games still share one. The cloud volumes copied from Broadsides carry an owner-only licence and must not enter it.
 - The rules half is always compiled: about 1,200 lines (estimate). Compare a 2D export's size before and after slice 3. Over 40 KB, put the survey behind the feature and refuse `pour` without it.
 
 ## What it must not break
@@ -400,34 +337,30 @@ Engine changes, all in `thrum-water` and `thrum-water-model`:
 - **Replay, rewind, saves, digests.** Weather, air and recipe are world state. Old recordings keep their digests, because the air and the new codes are written only when used.
 - **Late joiners** get the recipe and compile the land. Cut ground is never sent.
 - **Prediction.** A test: a control rule reads `wind_at` while the host calls `turn_to`, and no correction follows once both have seen it.
-- **Live reload.** A saved rule keeps the weather, the sky and the water on screen.
+- **Live reload.** A saved rule keeps the weather, the sky and the water on screen. The first two hold.
 
 ## What it costs
 
-An M3 Max, and none of it quiet.
+An M3 Max, and none of it quiet. [The clouds' cost](#weather) is above.
 
 | Part | Record |
 |---|---|
-| Plume clouds, Mac, 1080p, 643 × 362 layer | Trace 10.8 to 13.4 ms, 13 to 16 ms in all, load 18 to 55 (`.orchestrate/evidence/CLOUDS/WP29-handoff.md`). Refreshing one texel in 16 more than halved the trace, and cloud edges stepped in a fast pan (`docs/plans/CLOUDS/DESIGN.md`) |
-| The same, Chrome | No GPU time exists. In early December the V1 valley at 1080p presented 477 of 514 browser frames at noon and 88 of 529 at sunset (`CLOUDS/WP29/occupancy/lean/chrome-*/runtime.json`) |
-| Their memory | About 77 MiB of coarse volume and 102 MiB of light cache (CLOUDS log before `c719b002b`) |
-| Their processor time | About half of 12 to 13 ms a frame on the river (measured 23 December 2026) |
+| The clouds' memory at V1's settings | About 77 MiB of coarse volume and 102 MiB of light cache (CLOUDS log before `c719b002b`) |
 | Water, river walk, Mac, 720p | Surface 5.7 ms and shore film 5.3 of a 50 to 60 ms frame (same) |
 | Water map | 16 bytes a cell a layer: about 8 MiB for a lake and a river at 257², 128 MiB at 1,025² (calculated) |
 | Trees, forest walk, Mac, 720p | Plant shadows 12.5 ms of a 28 to 30 ms frame, all surfaces 10.8 (same audit) |
 | Compiling the land, 257² | Tens of milliseconds, once for each change (estimate) |
 
-**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames and shrinking the shore film, both in the roadmap's section 6, land before slice 3. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
+**Target.** The page's valley at 1280 × 720: 60 frames a second on this Mac and never under 30, in Chrome too, as the roadmap asks of River Bend. The parts above do not add up to that yet. Keeping cloud shapes between frames, a cheaper cloud trace and shrinking the shore film land before slice 3. Each device starts at fixed settings, and this is the order in which they go down: cloud refresh, the water preset (`Medium` on the Mac, `Low` in Chrome), plant shadows past 60 m, the distance plants are drawn to. The governor then lowers resolution, never below 67 %. A water box over 64 MiB is drawn at twice the cell, and the host says so. Time each slice in three views: along the shore, into the wood, and up at the sky.
 
 ## Slices
 
-Each lands alone, with its part of the page. A look review by somebody who did not build it closes slices 1, 3 and 4, in motion, at noon and low Sun.
+Slice 1, weather, clouds and wind, is built. Each of the rest lands alone, with its part of the page. A look review by somebody who did not build it closes slices 3 and 4, in motion, at noon and low Sun.
 
-1. **Weather, clouds and wind.** The timing day, `State::at`, `replace_member`, `Weather`, the feature in the 3D templates. Judge a still of the storm deck before building the rest: if it does not read as a storm, the page says "a closed deck". *Proof:* 60 seconds on both targets, fair to storm, with a flag that a rule drives; rewind from 40 s to 20 s and the same clouds are there; save a rule and the sky stays.
-2. **A lake.** The level contract, `Terrain::flat` and `shaped`, `.shore`, `.steep`, `pour`, `level.water`, waves by wind. *Proof:* a walker wades in to the neck, and the waterline on the model is where the rule says; remove the lake and the ground closes.
+2. **A lake.** The level contract, `replace_member`, `Terrain::flat` and `shaped`, `.shore`, `.steep`, `pour`, `level.water`, waves by wind. *Proof:* a walker wades in to the neck, and the waterline on the model is where the rule says; remove the lake and the ground closes.
 3. **A river.** *Proof:* the page's valley, with 50 leaves that ride from the source to the lake and never stop on a bank; one digest on the Mac and in Chrome; a late joiner sees the same.
 4. **Trees.** *Proof:* a gust crosses the wood as a kite that a rule drives lifts; none stands in the river or the cabin, and removing a crate moves none.
-5. **Rain.** Streaks, wet ground, rings, `open_sky`. *Proof:* a shed in a storm: dry floor, wet yard, a fire outside that dies and one inside that does not.
+5. **Rain.** Streaks, wet ground, rings, `open_sky`. Say in the outdoors chapter that the picture shows rain. *Proof:* a shed in a storm: dry floor, wet yard, a fire outside that dies and one inside that does not.
 6. **A moving lake and a boat.** `set_height`, `ride_waves`. *Proof:* a boat rides a storm while the lake climbs 2 m, and its deck stays dry.
 7. **Ports.** `examples/starter` moves to the SDK with `scene.weather`; its models and lamp come from the other branches. The page's valley becomes `examples/valley` and replaces `examples/water/examples/surveyed_river.rs`, whose 246 lines build a bed, levels and currents by hand. The rest of `examples/water` stays: it tests what the SDK does not offer. Move what is still true in `docs/sdk/water.md` and `rain.md` to `docs/ENGINE-SCENES.md`, delete both and `ENGINE_PAGES` in `scripts/sdk_book.py`. *Proof:* neither example names `thrum-app`.
 
@@ -447,4 +380,4 @@ Each lands alone, with its part of the page. A look review by somebody who did n
 | Rules reading `Map` or the wave queries | Tied to drawing, or late and different on each machine |
 | A pointer that `pour` leaves for the host | A joiner runs no `pour` |
 
-**Not checked:** what an idle sky overlay costs a menu scene (slice 1 measures it), that no water pipeline depends on the map's size (I read `shader_settings` and `sampling_source`, not every pass), and how a `Model` from a file will be spelt.
+**Not checked:** that no water pipeline depends on the map's size (I read `shader_settings` and `sampling_source`, not every pass), and how a `Model` from a file will be spelt.

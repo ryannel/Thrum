@@ -33,6 +33,7 @@ fn moonless(scene: &mut Scene) {
 ```
 
 With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
+Clouds and wind are the scene's [weather](outdoors.md).
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:

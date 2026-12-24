@@ -146,13 +146,15 @@ and tests need none of them, so a headless test build stays small.
 | `play` | The window, drawing, cooked assets and game pads: what `thrum run` needs. |
 | `ui` | Frame functions that draw an interface with `Ui`. Turns on `play`. |
 | `sound` | Sounds and music. |
+| `outdoors` | The clouds of a 3D scene's [weather](outdoors.md). Turns on `play`. |
 | `multiplayer` | Matches: hosting, joining, the lobby and match services. |
 | `dev` | The development link that `thrum run`, `thrum tools` and `thrum mcp` use. |
 | `pinned-metal` | The Mac's pinned Metal backend, which gets a scene's shaders ready several at a time. Turns on `play` and needs the patches above. |
 
 `default` is `play`, `ui` and `sound`. A template turns the SDK's defaults off,
 names `pinned-metal` (or `multiplayer`) on the dependency, and gathers `play`,
-`ui` and `sound` in a `play` feature of the game's own, which is on by default.
+`ui` and `sound` in a `play` feature of the game's own, which is on by default. The 3D templates
+add `outdoors` to it.
 Leave `dev` out of the game's manifest: `thrum run` turns it on for development,
 and `thrum export --mac` refuses a game that turns it on itself, because an export
 would then carry the development link.
@@ -6199,6 +6201,7 @@ fn moonless(scene: &mut Scene) {
 ```
 
 With `moon: 0.0` the sky is full of stars and the land under it is black wherever no lamp shines.
+Clouds and wind are the scene's [weather](outdoors.md).
 
 `Screen<Sky>` changes the light from a frame function. Keep the time of day in a resource, so every
 player sees the same one:
@@ -6335,6 +6338,158 @@ With `Edges::Smooth` a Mac draws the picture smaller when it must, to hold the d
 Each device draws what it can. The `status` tool of `thrum mcp` answers with a `look`: what the game
 asked for of each part, what this device chose, and why when they differ. It also counts the lamps
 shown and left out.
+
+# Set the weather outdoors
+
+A 3D scene can stand under a sky with clouds that drift and a wind that blows. Rules set the weather
+and ask about it, so what a player sees is what the rules know. Speeds are metres a second.
+
+```rust
+use thrum::prelude::*;
+
+fn field(scene: &mut Scene) {
+    scene.ground(Ground::flat().material(Color::hex(0x6f8f4a)));
+    scene.camera(Camera3d::looking_at([0.0, 2.0, 8.0], [0.0, 4.0, 0.0]));
+    scene.weather(Weather::fair());
+}
+```
+
+Drawing the weather takes the SDK's `outdoors` [feature](manifest.md). The 3D templates turn it on. In a
+game made another way, the `play` line of `Cargo.toml` reads
+`play = ["thrum/play", "thrum/ui", "thrum/sound", "thrum/outdoors"]`, and the next run builds the engine
+once more. Rules and tests need no feature.
+
+## Choose the weather
+
+| Weather | Cloud | Wind | Rain |
+|---|---|---|---|
+| `Weather::clear()` | none | 2 | none |
+| `Weather::fair()` | scattered heaps | 4 | none |
+| `Weather::cloudy()` | broken banks | 6 | none |
+| `Weather::overcast()` | a closed grey deck | 5 | none |
+| `Weather::rainy()` | a closed deck | 8 | 6 mm an hour |
+| `Weather::storm()` | a low dark deck | 16 | 30 mm an hour |
+
+Each is a value to start from. `.wind(vec3(8, 0, 0))` is the way the air moves and how fast.
+`.rain(mm_an_hour)` and `.cover(share)`, from 0 to 1, set the rest. The winds in the table blow toward
+`+x`. The picture does not show falling rain yet: `rain_now` and `wetness_now` are for your rules.
+
+The weather is the resource `Weather`. `turn_to` changes it over a time. Say it every tick if that is
+simplest: asking for the same weather again changes nothing, and the turn keeps the time it was first given.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Boss { angry: bool }
+
+fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
+    let next = if boss.angry { Weather::storm() } else { Weather::fair() };
+    weather.turn_to(next, seconds(40));
+}
+```
+
+`*weather = Weather::storm()` changes it at once, so do that behind a cut. `set_wind`, `set_rain` and
+`set_cover` change one thing, at any tick, and leave the rest of a turn alone:
+`weather.set_wind(weather.wind_now() + push * tick.dt())` is a staff that raises the wind while it is held.
+None of these moves a cloud that is already there. Every game opens under the same clouds, and the wind
+takes them from there.
+
+## Ask what the weather is doing
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Component)]
+struct Flag { lift: Num }
+
+fn stream(weather: Res<Weather>, mut flags: Query<(&Transform3d, &mut Flag)>) {
+    for (at, flag) in &mut flags {
+        // A flag hangs in still air and stands straight out in a gale.
+        flag.lift = (weather.wind_at(at.position).length() / 16).min(Num::ONE);
+    }
+}
+
+fn hud(mut ui: Ui, weather: Res<Weather>) {
+    if weather.rain_now() > 0 {
+        ui.top_left(|ui| { ui.text("Rain"); });
+    }
+}
+```
+
+| Question | Call |
+|---|---|
+| The wind here, with its gusts | `weather.wind_at(point)`, a `Vec3` |
+| The wind without gusts | `weather.wind_now()` |
+| How much of the sky is cloud, 0 to 1 | `weather.cover_now()` |
+| How hard it rains, in mm an hour | `weather.rain_now()` |
+| How wet open ground is, 0 to 1 | `weather.wetness_now()` |
+
+There is one wind, and it is the wind that moves the clouds. A gust is 0.6 to 1.4 of it and rides with the
+air. Wetness rises in minutes of rain and takes longer to dry, which makes it a good number for how a tyre
+grips. The Sun, haze, dusk and stars stay with [`Sky`](light3d.md).
+
+Weather belongs to a scene, so a cabin that is a scene of its own needs its own `scene.weather`. To carry a
+storm through the door, keep it in a resource of the game, `Game::resource(Outside(Weather::fair()))`. Give
+both scenes `scene.on_enter(resume)` and `scene.rules(remember)`, and the storm goes on while the player is
+indoors.
+
+```rust
+use thrum::prelude::*;
+
+#[derive(Resource)]
+struct Outside(Weather);
+
+fn remember(weather: Res<Weather>, mut outside: ResMut<Outside>) {
+    outside.0 = *weather;
+}
+
+fn resume(mut weather: ResMut<Weather>, outside: Res<Outside>) {
+    *weather = outside.0;
+}
+```
+
+The weather is part of the world. A save, a recording, a rewind and a player who joins a match late all have
+the same clouds in the same places, and a saved rule leaves the sky as it is.
+
+## Test it
+
+A test reads the weather as it reads any resource, with no window and no feature.
+
+```rust
+use thrum::prelude::*;
+
+fn worsen(mut weather: ResMut<Weather>) {
+    weather.turn_to(Weather::storm(), seconds(40));
+}
+
+#[test]
+fn a_storm_takes_forty_seconds() -> Result {
+    let mut game = Game::new("Field")
+        .scene(|scene: &mut Scene| {
+            scene.weather(Weather::fair());
+            scene.rules(worsen);
+        })
+        .test()?;
+    game.step_for(seconds(20))?;
+    let half = game.resource::<Weather>()?.wind_now().x;
+    assert!(half > 4 && half < 16);
+    game.step_for(seconds(21))?;
+    assert_eq!(game.resource::<Weather>()?.wind_now(), vec3(16, 0, 0));
+    Ok(())
+}
+```
+
+## When something goes wrong
+
+| What you see | Why, and what to do |
+|---|---|
+| `T0201` for `Weather` | A rule asks for the weather in a scene that has none. Add `scene.weather(Weather::fair())` to the scene. |
+| `T0623` when the game starts | The game is built without the part of the SDK that draws weather. Add `"thrum/outdoors"` to the `play` line of `Cargo.toml`. |
+| A new turn starts at every tick and never arrives | The rule asks for a different weather each tick, such as one with a new `.wind`. Ask for one weather, and use `set_wind` for the wind. |
+| The storm is over at once | Another rule still says `turn_to(Weather::fair(), ..)`. One rule should choose the weather. |
+
+[Save progress and replays](saves.md)
 
 # Save progress and replays
 
@@ -9483,6 +9638,7 @@ command that built the game.
 | T0617 | The scene's shader is missing from the cooked assets, or fails its check. | Restore the `.wgsl` file or change the scene's shader ([effects](effects.md)). |
 | T0618 | The game's sprite sheets need more than a scene's seven sheet slots. | Give sheets of the same kind one `unit` so they pack into one slot ([sprites](sprites.md)). |
 | T0619 | A model under `assets/` cannot be read, or two files share one name. | Do what the message says: most often, export it again as a `.glb` with triangles, PNG or JPEG images and no mesh compression, or rename one ([models](models.md)). |
+| T0623 | A 3D scene has weather, and the game is built without the part of the SDK that draws it. | Add `"thrum/outdoors"` to the `play` line of `Cargo.toml` ([outdoors](outdoors.md)). |
 
 ### Matches: T08
 
@@ -23163,6 +23319,21 @@ use thrum::prelude::*;
 Scene::<()>::default().physics3d(Physics3d::gravity(vec3(0, -2, 0)).report_above(6));
 ```
 
+### `Scene::weather`
+
+```rust
+pub fn weather(&mut self, weather: Weather)
+```
+
+Give this scene weather: the clouds, the wind and the rain that it opens under.
+
+Rules read it as `Res<Weather>` and change it as `ResMut<Weather>`. Drawing it takes the
+SDK's `outdoors` feature; rules and tests need none.
+```rust
+use thrum::prelude::*;
+Scene::<()>::default().weather(Weather::fair().wind(vec3(0, 0, 8)));
+```
+
 ### `Scene::tiles`
 
 ```rust
@@ -30445,6 +30616,252 @@ Rules keep a [`Vec3`]; `thrum check` refuses `.f32()` in rules.
 ```rust
 use thrum::prelude::*;
 assert_eq!(vec3(1.5, -2.5, 4.0).f32(), [1.5_f32, -2.5_f32, 4.0_f32]);
+```
+
+## `thrum::Weather`
+
+```rust
+pub struct Weather {
+    /* private fields */
+}
+```
+
+The weather of a scene: its clouds, its wind, its rain and how wet the ground is.
+
+A scene has weather when its description says `scene.weather(..)`. Rules then read it as
+`Res<Weather>` and change it as `ResMut<Weather>`.
+```rust
+use thrum::prelude::*;
+#[derive(Resource)] struct Boss { angry: bool }
+fn field(scene: &mut Scene) {
+    scene.weather(Weather::fair());
+    scene.rules(mood);
+}
+fn mood(mut weather: ResMut<Weather>, boss: Res<Boss>) {
+    let next = if boss.angry { Weather::storm() } else { Weather::fair() };
+    weather.turn_to(next, seconds(40));
+}
+let mut game = Game::new("Field").resource(Boss { angry: true }).scene(field).test().unwrap();
+game.advance(seconds(41)).unwrap();
+assert_eq!(game.resource::<Weather>().unwrap().rain_now(), 30);
+```
+
+Implements `Clone`, `Copy`, `Data`, `Debug`, `PartialEq`, `Resource`.
+
+### `Weather::clear`
+
+```rust
+pub fn clear() -> Self
+```
+
+No cloud, and a wind of 2 metres a second.
+```rust
+assert_eq!(thrum::Weather::clear().cover_now(), 0);
+```
+
+### `Weather::fair`
+
+```rust
+pub fn fair() -> Self
+```
+
+Scattered heaps of cloud, and a wind of 4 metres a second.
+```rust
+use thrum::prelude::*;
+assert_eq!(Weather::fair().wind_now(), vec3(4, 0, 0));
+```
+
+### `Weather::cloudy`
+
+```rust
+pub fn cloudy() -> Self
+```
+
+Broken banks of cloud, and a wind of 6 metres a second.
+```rust
+use thrum::Weather;
+assert!(Weather::cloudy().cover_now() > Weather::fair().cover_now());
+```
+
+### `Weather::overcast`
+
+```rust
+pub fn overcast() -> Self
+```
+
+A closed grey deck, and a wind of 5 metres a second.
+```rust
+assert_eq!(thrum::Weather::overcast().cover_now(), 1);
+```
+
+### `Weather::rainy`
+
+```rust
+pub fn rainy() -> Self
+```
+
+A closed deck, a wind of 8 metres a second and 6 mm of rain an hour.
+```rust
+assert_eq!(thrum::Weather::rainy().rain_now(), 6);
+```
+
+### `Weather::storm`
+
+```rust
+pub fn storm() -> Self
+```
+
+A low dark deck, a wind of 16 metres a second and 30 mm of rain an hour.
+```rust
+assert_eq!(thrum::Weather::storm().rain_now(), 30);
+```
+
+### `Weather::wind`
+
+```rust
+pub fn wind(self, wind: Vec3) -> Self
+```
+
+This weather with another wind: the way the air moves, in metres a second. Its height is ignored.
+```rust
+use thrum::prelude::*;
+assert_eq!(Weather::fair().wind(vec3(0, 0, -8)).wind_now(), vec3(0, 0, -8));
+```
+
+### `Weather::rain`
+
+```rust
+pub fn rain(self, mm_an_hour: impl Into<Num>) -> Self
+```
+
+This weather with this much rain, in millimetres an hour.
+```rust
+use thrum::Weather;
+assert_eq!(Weather::storm().rain(0).rain_now(), 0);
+```
+
+### `Weather::cover`
+
+```rust
+pub fn cover(self, share: impl Into<Num>) -> Self
+```
+
+This weather with this share of the sky in cloud, from 0 to 1.
+```rust
+use thrum::{Weather, num};
+assert_eq!(Weather::fair().cover(0.25).cover_now(), num(0.25));
+```
+
+### `Weather::turn_to`
+
+```rust
+pub fn turn_to(&mut self, next: Self, over: Seconds)
+```
+
+Turn to another weather over a time. Asking again for the weather it was last asked for
+changes nothing, so a rule may say this every tick, and what a setter changed stays changed.
+```rust
+use thrum::prelude::*;
+fn worsen(mut weather: ResMut<Weather>) { weather.turn_to(Weather::storm(), seconds(40)); }
+```
+
+### `Weather::set_wind`
+
+```rust
+pub fn set_wind(&mut self, wind: Vec3)
+```
+
+Change the wind from this tick, and leave the rest of a turn alone.
+```rust
+use thrum::prelude::*;
+fn call_wind(mut weather: ResMut<Weather>, tick: Tick) {
+    let raised = weather.wind_now() + vec3(3, 0, 0) * tick.dt();
+    weather.set_wind(raised);
+}
+```
+
+### `Weather::set_rain`
+
+```rust
+pub fn set_rain(&mut self, mm_an_hour: impl Into<Num>)
+```
+
+Change the rain from this tick, in millimetres an hour, and leave the rest of a turn alone.
+```rust
+fn stop(mut weather: thrum::ResMut<'_, thrum::Weather>) { weather.set_rain(0); }
+```
+
+### `Weather::set_cover`
+
+```rust
+pub fn set_cover(&mut self, share: impl Into<Num>)
+```
+
+Change the share of the sky in cloud from this tick, and leave the rest of a turn alone.
+```rust
+fn part(mut weather: thrum::ResMut<'_, thrum::Weather>) { weather.set_cover(0.3); }
+```
+
+### `Weather::rain_now`
+
+```rust
+pub fn rain_now(&self) -> Num
+```
+
+How hard it rains, in millimetres an hour.
+```rust
+fn wet(weather: thrum::Res<'_, thrum::Weather>) -> bool { weather.rain_now() > 0 }
+```
+
+### `Weather::wind_now`
+
+```rust
+pub fn wind_now(&self) -> Vec3
+```
+
+The mean wind in metres a second, without its gusts.
+```rust
+use thrum::prelude::*;
+assert_eq!(Weather::storm().wind_now(), vec3(16, 0, 0));
+```
+
+### `Weather::wind_at`
+
+```rust
+pub fn wind_at(&self, point: Vec3) -> Vec3
+```
+
+The wind at a place in metres a second, with its gusts, from 0.6 to 1.4 of the mean.
+A gust rides with the air. The height of the place is ignored.
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Kite;
+fn fly(weather: Res<Weather>, mut kites: Query<&mut Transform3d, With<Kite>>, tick: Tick) {
+    for at in &mut kites { at.position += weather.wind_at(at.position) * tick.dt(); }
+}
+```
+
+### `Weather::cover_now`
+
+```rust
+pub fn cover_now(&self) -> Num
+```
+
+How much of the sky is cloud, from 0 to 1.
+```rust
+assert_eq!(thrum::Weather::storm().cover_now(), 1);
+```
+
+### `Weather::wetness_now`
+
+```rust
+pub fn wetness_now(&self) -> Num
+```
+
+How wet open ground is, from 0 to 1. It rises in minutes of rain and takes longer to dry.
+```rust
+use thrum::prelude::*;
+fn grip(weather: Res<Weather>) -> Num { Num::ONE - weather.wetness_now() * 0.4 }
 ```
 
 ## `thrum::With`
