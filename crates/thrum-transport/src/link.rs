@@ -510,6 +510,8 @@ impl Link {
         let mut state = self.state.lock().expect("link state poisoned");
         state.check_alive();
         let now = state.time(now);
+        // An adapter that waits for room in its stack is not looking at the queue.
+        state.expire(now);
         let mut result = state.counts.clone();
         for (index, queue) in state.outbound.iter().enumerate() {
             result.lanes[index].oldest_ms = queue.front().map(|m| now.saturating_sub(m.at));
