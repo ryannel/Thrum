@@ -105,6 +105,28 @@ pub(crate) fn chosen<'n>(names: impl Iterator<Item = &'n str>) -> Option<Vec<(us
     })
 }
 
+/// What a model with clips of these names lacks to walk as a figure, or `None` for one that has it.
+pub(crate) fn lacks<'n>(names: impl Iterator<Item = &'n str>) -> Option<&'static str> {
+    let (mut idle, mut gait, mut any) = (false, false, false);
+    for name in names {
+        any = true;
+        match used_for(name) {
+            Some((Use::Idle, _)) => idle = true,
+            Some((Use::Gait(_), _)) => gait = true,
+            None => {}
+        }
+    }
+    match (idle, gait) {
+        (true, true) => None,
+        (true, false) => Some("it has no clip of a gait, such as Walk or Run"),
+        (false, true) => Some("it has no clip called Idle"),
+        (false, false) if any => {
+            Some("it has no clip called Idle and none of a gait, such as Walk")
+        }
+        (false, false) => Some("it has no clips"),
+    }
+}
+
 /// One clip of a model: seconds, and its poses with the last at its end.
 pub(crate) struct Motion<'m> {
     pub(crate) name: &'m str,

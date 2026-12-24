@@ -127,12 +127,16 @@ fn record(root: &Path, name: &str, path: &Path) -> Result<(Value, Model), CookEr
     }
     if !cloths.is_empty() {
         let cloth = |cloth: &crate::ClothFound| {
-            json!({
+            let mut record = json!({
                 "name": cloth.name,
                 "held_by": cloth.held_by,
                 "points": cloth.points,
                 "fabric": cloth.fabric,
-            })
+            });
+            if let Some(why) = &cloth.left {
+                record["left"] = json!(why);
+            }
+            record
         };
         record["cloths"] = cloths.iter().map(cloth).collect();
     }

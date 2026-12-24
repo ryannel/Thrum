@@ -21,7 +21,7 @@ mod net;
 use net::Surface;
 
 /// Version of what this finds and makes. It joins the product's key.
-pub(crate) const VERSION: u32 = 1;
+pub(crate) const VERSION: u32 = 2;
 /// How far apart the points of the coarse and the full net are, in metres, and the most each has:
 /// past that a large cloth has them further apart.
 const GAPS: [(f32, usize); 2] = [(0.10, 160), (0.06, 400)];
@@ -29,10 +29,15 @@ const GAPS: [(f32, usize); 2] = [(0.10, 160), (0.06, 400)];
 const REACH: f32 = 0.02;
 /// How far down from its highest place a cloth is held, in metres.
 const HELD: f32 = 0.05;
-/// A mesh with no vertex this far from every limb lies on the body all over, in metres.
-const LIES: f32 = 0.03;
+/// A mesh with no vertex this far from every limb lies on the body all over, in metres. The hair of
+/// the 3D template's person stands 5 cm off the cone of the head, and the cloak's hem 23 off a leg.
+const LIES: f32 = 0.06;
 /// The least vertices that a joint has to carry for a limb.
 const LEAST_CARRIED: usize = 12;
+/// The most limbs a cloth keeps out of: a body whose spine and arms have joints to spare, but not
+/// each of its fingers. Every point is held against each of them at every tick: these cost a tenth
+/// more than the 19 of the 3D template's person, and sixty would cost a quarter.
+const LIMBS: usize = 32;
 /// A joint with one child further off than this is a limb as far as that child, in metres.
 const LONG: f32 = 0.15;
 /// A limb covers this share of the vertices its joint carries. The rest stand out of it.
@@ -65,6 +70,8 @@ pub(crate) struct Wearer<'a> {
     /// The cloth that each submesh is part of, by its place in the model's.
     pub(crate) parts: &'a [Option<usize>],
     pub(crate) gaits: &'a LocomotionParts,
+    /// Why it cannot walk by them, when it cannot.
+    pub(crate) cannot: Option<&'a str>,
 }
 
 /// What was made of one part, for whoever asks.
@@ -78,15 +85,28 @@ pub struct ClothFound {
     pub points: [usize; 2],
     /// Its fabric.
     pub fabric: String,
+    /// Why it follows the bones, in whole sentences. A part that swings has none.
+    pub left: Option<String>,
 }
 
 impl ClothFound {
-    /// What `product` is.
+    /// The part called `name`, which is left to the bones.
+    pub(crate) fn left(name: &str, why: String) -> Self {
+        Self {
+            name: name.to_owned(),
+            held_by: String::new(),
+            points: [0; 2],
+            fabric: fabric(name).unwrap_or_default().to_owned(),
+            left: Some(why),
+        }
+    }
+
+    /// What was made of a part of a model whose joints have these names.
     ///
     /// # Errors
     /// It is no cloth.
-    pub(crate) fn new(product: &[u8], names: &[String]) -> Result<Self, CookError> {
-        let rig = ClothRig::open(ProductBytes::copy_from(product))?;
+    pub(crate) fn new(cloth: &Cloth, names: &[String]) -> Result<Self, CookError> {
+        let rig = ClothRig::open(ProductBytes::copy_from(&cloth.product))?;
         let mut carried = vec![0.0_f32; names.len()];
         for held in rig.held() {
             for (&joint, &weight) in held.joints.iter().zip(&held.weights) {
@@ -101,8 +121,21 @@ impl ClothFound {
                 .map_or_else(String::new, |joint| names[joint].clone()),
             points: [ClothLevel::Full, ClothLevel::Coarse].map(|level| rig.points(level)),
             fabric: rig.fabric().to_owned(),
+            left: cloth.left.clone(),
         })
     }
+}
+
+/// One cooked part.
+pub(crate) struct Cloth {
+    pub(crate) product: Vec<u8>,
+    /// Why its product has no points and it follows the bones, in whole sentences.
+    pub(crate) left: Option<String>,
+}
+
+/// Why a cloth of a model that cannot walk is left to the bones, `why` being what is wrong with it.
+pub(crate) fn only_a_figure(why: &str) -> String {
+    format!("Only a model that walks as a Figure has cloth so far, and this one cannot: {why}.")
 }
 
 /// One moment of a gait, as places in the posed model's space.
@@ -175,45 +208,62 @@ impl Wearer<'_> {
             .sum()
     }
 
-    /// Cook the part of this place in the model's list, called `name`.
-    pub(crate) fn cook(&self, part: usize, name: &str) -> Result<Vec<u8>, CookError> {
+    /// Cook the part of this place in the model's list, called `name`. One that no net can be made of
+    /// follows the bones, as it would under any other name: it never costs a game its model.
+    pub(crate) fn cook(&self, part: usize, name: &str) -> Result<Cloth, CookError> {
         let submeshes: Vec<u32> = (0..)
             .zip(self.parts)
             .filter_map(|(index, own)| (*own == Some(part)).then_some(index))
             .collect();
-        let mut parts = ClothParts {
+        let bare = ClothParts {
             binding: *self.skeleton.binding().as_bytes(),
             name: name.to_owned(),
             fabric: fabric(name).unwrap_or("WOOL").to_owned(),
             submeshes,
             ..ClothParts::default()
         };
-        let drawn = ClothRig::drawn(self.skin, &parts.submeshes).unwrap_or_default();
-        let idle = self.gaits.idle.map(|idle| self.gaits.loops[idle as usize]);
-        if let (Some(idle), false) = (idle, drawn.is_empty()) {
-            self.fill(&mut parts, &drawn, &idle)?;
-        }
-        let bytes = ClothRig::encode(&parts);
+        let mut parts = bare.clone();
+        let walks = self.cannot.map_or(Ok(()), |why| Err(only_a_figure(why)));
+        let made = walks.and_then(|()| self.fill(&mut parts)).and_then(|()| {
+            let no_net = |error: CookError| format!("No net could be made of it: {error}.");
+            self.product(&parts).map_err(no_net)
+        });
+        Ok(match made {
+            Ok(product) => Cloth {
+                product,
+                left: None,
+            },
+            Err(why) => Cloth {
+                product: self.product(&bare)?,
+                left: Some(why),
+            },
+        })
+    }
+
+    fn product(&self, parts: &ClothParts) -> Result<Vec<u8>, CookError> {
+        let bytes = ClothRig::encode(parts);
         let rig = ClothRig::open(ProductBytes::copy_from(&bytes))?;
         rig.bind(self.skeleton, self.skin)?;
         Ok(bytes)
     }
 
-    fn fill(
-        &self,
-        parts: &mut ClothParts,
-        drawn: &[u32],
-        idle: &LoopRecord,
-    ) -> Result<(), CookError> {
+    /// Find all there is to know of the cloth that `parts` names, or say to its maker why it has to
+    /// follow the bones.
+    fn fill(&self, parts: &mut ClothParts) -> Result<(), String> {
+        let drawn = ClothRig::drawn(self.skin, &parts.submeshes).unwrap_or_default();
+        let idle = self.gaits.idle.map(|idle| self.gaits.loops[idle as usize]);
+        let (Some(idle), false) = (idle, drawn.is_empty()) else {
+            return Err("It has no triangles.".into());
+        };
         let vertices = self.skin.vertices();
         let cloth: Vec<_> = drawn.iter().map(|&at| &vertices[at as usize]).collect();
-        let stands = self.moment(idle, 0.0);
+        let stands = self.moment(&idle, 0.0);
         // The skin may be bound in another unit than the posed model's metres.
         let heaviest = (0..4).max_by(|&a, &b| cloth[0].weights[a].total_cmp(&cloth[0].weights[b]));
         let by = self.moved(&stands, cloth[0].joints[heaviest.unwrap_or(0)] as usize);
         parts.scale = by.determinant().abs().cbrt();
         if !(parts.scale.is_finite() && parts.scale > 0.0) {
-            return Ok(());
+            return Err("Its bones are scaled to nothing.".into());
         }
         let metre = 1.0 / parts.scale;
         parts.reach = REACH * metre;
@@ -230,8 +280,7 @@ impl Wearer<'_> {
             .iter()
             .all(|vertex| off(Vec3::from(vertex.position)) < LIES * metre)
         {
-            parts.limbs.clear();
-            return Ok(());
+            return Err("It lies on the body all over.".into());
         }
 
         let index: std::collections::BTreeMap<u32, usize> =
@@ -287,11 +336,10 @@ impl Wearer<'_> {
             surface.net(&picked, &held)
         });
         if picked.len() > GAPS[1].1 {
-            return Err(CookError::Source(format!(
-                "the cloth {:?} is {} pieces; join them into one mesh",
-                parts.name,
+            return Err(format!(
+                "It is {} pieces that do not hang together. Join them into one sheet.",
                 tops.len()
-            )));
+            ));
         }
         parts.nets = nets;
         parts.rest = picked
@@ -307,6 +355,9 @@ impl Wearer<'_> {
             .filter(|&(_, &at)| heights[at] > heights[tops[&surface.pieces[at]]] - HELD)
             .map(|(point, &at)| self.held(point, cloth[first[at]]))
             .collect();
+        if parts.held.len() == picked.len() {
+            return Err("All of it is within 5 cm of its top, where it is held.".into());
+        }
         parts.room = limbs
             .iter()
             .flat_map(|limb| {
@@ -314,7 +365,7 @@ impl Wearer<'_> {
                 places.map(|at| (parts.reach - limb.outside(at)).max(0.0))
             })
             .collect();
-        self.shapes(parts, idle, |point, moment| {
+        self.shapes(parts, &idle, |point, moment| {
             self.posed(moment, cloth[first[picked[point]]])
         })
     }
@@ -339,7 +390,7 @@ impl Wearer<'_> {
         parts: &mut ClothParts,
         idle: &LoopRecord,
         posed: impl Fn(usize, &Moment) -> Vec3,
-    ) -> Result<(), CookError> {
+    ) -> Result<(), String> {
         let count = parts.nets[0].points;
         let gaits: Vec<_> = self
             .gaits
@@ -352,10 +403,12 @@ impl Wearer<'_> {
             .map(|of| of.name().to_owned())
             .collect();
         parts.shapes = vec![[0.0; 3]; count * parts.gaits.len()];
-        let rig = ClothRig::open(ProductBytes::copy_from(&ClothRig::encode(parts)))?;
-        let garment = Garment::new(rig, self.skeleton, self.skin)?;
-        let mut worn = Worn::new(&Arc::new(garment), 1.0)
-            .map_err(|error| CookError::Source(format!("cloth {:?}: {error}", parts.name)))?;
+        let no_net =
+            |error: &dyn std::fmt::Display| format!("No net could be made of it: {error}.");
+        let rig = ClothRig::open(ProductBytes::copy_from(&ClothRig::encode(parts)))
+            .and_then(|rig| Garment::new(rig, self.skeleton, self.skin))
+            .map_err(|error| no_net(&error))?;
+        let mut worn = Worn::new(&Arc::new(rig), 1.0).map_err(|error| no_net(&error))?;
         let forward = Vec3::from(self.gaits.forward.unwrap_or([0.0, 0.0, 1.0]));
         let dt = 1.0 / RATE;
         let mut shapes = Vec::with_capacity(parts.shapes.len());
@@ -403,11 +456,7 @@ impl Wearer<'_> {
                 }
             }
             if !worn.swings() {
-                return Err(CookError::Source(format!(
-                    "the cloth {:?} cannot hang on the clip {:?}",
-                    parts.name,
-                    of.name()
-                )));
+                return Err(format!("It cannot hang on the clip {}.", of.name()));
             }
             #[expect(clippy::cast_precision_loss, reason = "a cycle is few ticks")]
             let share = 1.0 / cycle as f32;
@@ -434,9 +483,11 @@ impl Wearer<'_> {
             .collect()
     }
 
-    /// A round cone for each joint that carries skin, over the vertices it carries most, without
-    /// those of cloth.
-    fn limbs(&self, metre: f32) -> Vec<ClothLimb> {
+    /// The vertices that each joint carries most, without those of cloth, for at most [`LIMBS`]
+    /// joints with enough of them for a limb. A hand has fingers in many files, and a head a jaw
+    /// and hair: the smallest limbs are taken as part of the one they hang from until so few are
+    /// left.
+    fn carried(&self) -> Vec<Vec<Vec3>> {
         let joints = self.skeleton.joints();
         let mut carried = vec![Vec::<Vec3>::new(); joints.len()];
         let mut seen = vec![false; self.skin.vertices().len()];
@@ -458,6 +509,35 @@ impl Wearer<'_> {
                 carried[joint].push(Vec3::from(vertex.position));
             }
         }
+        let size = |skin: &[Vec3]| {
+            let low = skin.iter().copied().fold(Vec3::INFINITY, Vec3::min);
+            let high = skin.iter().copied().fold(Vec3::NEG_INFINITY, Vec3::max);
+            low.distance(high)
+        };
+        loop {
+            let limb = |joint: usize| carried.get(joint).is_some_and(|skin| is_limb(skin));
+            let limbs: Vec<_> = (0..joints.len()).filter(|&joint| limb(joint)).collect();
+            if limbs.len() <= LIMBS {
+                return carried;
+            }
+            let sizes = limbs.iter().map(|&joint| (joint, size(&carried[joint])));
+            let Some((least, _)) = sizes.min_by(|a, b| a.1.total_cmp(&b.1)) else {
+                return carried;
+            };
+            let above = |joint: usize| joints.get(joint).map(|joint| joint.parent as usize);
+            let from =
+                std::iter::successors(above(least), |&joint| above(joint)).find(|&at| limb(at));
+            let skin = std::mem::take(&mut carried[least]);
+            // One that hangs from nothing with skin goes, as nothing takes it along.
+            if let Some(from) = from {
+                carried[from].extend(skin);
+            }
+        }
+    }
+
+    /// A round cone for each joint that carries enough skin, over what it carries.
+    fn limbs(&self, metre: f32) -> Vec<ClothLimb> {
+        let joints = self.skeleton.joints();
         let binds: Vec<_> = joints
             .iter()
             .map(|joint| Mat4::from_cols_array_2d(&joint.inverse_bind).inverse())
@@ -467,8 +547,8 @@ impl Wearer<'_> {
             (1..joints.len()).filter(move |&other| joints[other].parent as usize == joint)
         };
         let mut limbs = Vec::new();
-        for (joint, skin) in carried.iter().enumerate() {
-            if skin.len() < LEAST_CARRIED {
+        for (joint, skin) in self.carried().iter().enumerate() {
+            if !is_limb(skin) {
                 continue;
             }
             let mut children = below(joint);
@@ -490,6 +570,11 @@ impl Wearer<'_> {
         }
         limbs
     }
+}
+
+/// Whether what a joint carries is enough for a limb.
+fn is_limb(skin: &[Vec3]) -> bool {
+    skin.len() >= LEAST_CARRIED
 }
 
 /// A limb where the skin was bound.
