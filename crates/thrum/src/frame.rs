@@ -1,3 +1,4 @@
+pub(crate) mod actions;
 pub(crate) mod aim;
 pub(crate) mod camera;
 pub(crate) mod camera3d;
@@ -10,6 +11,7 @@ pub(crate) mod kick;
 pub(crate) mod light;
 pub(crate) mod light3d;
 pub(crate) mod look;
+pub(crate) mod menu;
 pub(crate) mod model;
 pub(crate) mod pad;
 pub(crate) mod particle;
@@ -25,13 +27,16 @@ pub(crate) mod spot;
 pub(crate) mod standing;
 pub(crate) mod touch;
 pub(crate) mod ui;
+pub(crate) mod window;
 pub use input::{InputContext, MyInput, Pointer, PointerCapture};
+pub use menu::{Accessibility, Holding, Options, OptionsPart, PauseMenu, TextSize};
 pub use pad::{Binding, Bindings, Device, Pad, PadId, Rumble, RumblePulse};
 pub use pose::{Pose2d, Pose3d};
 pub use request::{Request, SceneRequest};
 pub use seats::{LocalPlayer, LocalSeats};
 pub use ui::{
-    Align, ButtonView, Modal, Panel, PromptView, ShownText, Size, Style, TextView, Theme, Ui,
+    Align, ButtonView, ChoiceView, Modal, Panel, PromptView, ShownText, Size, SliderView, Style,
+    TextView, Theme, ToggleView, Ui,
 };
 
 use std::{
@@ -330,7 +335,7 @@ pub struct FrameCallback {
     pub(crate) needs: Vec<Need>,
     capture: Vec<(Option<InputContext>, bool)>,
     pub(crate) touch: Vec<(Option<InputContext>, &'static [touch::TouchBinding])>,
-    pub(crate) aims: Vec<aim::AimMap>,
+    pub(crate) actions: Vec<actions::ActionMap>,
 }
 
 #[doc(hidden)]
@@ -454,6 +459,9 @@ pub struct FrameContext<'a> {
     #[cfg(feature = "multiplayer")]
     pub(crate) session: &'a crate::game::multiplayer::screen::ScreenSession,
     interface: &'a RefCell<ui::Interface>,
+    offered: menu::Offered<'a>,
+    asked_options: &'a RefCell<Vec<crate::runtime::ValueRef>>,
+    window: &'a RefCell<window::Window>,
     requested_scene: &'a RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) saves: &'a crate::game::save::Storage,
     pub(crate) save_content: &'a crate::content::Catalog,
@@ -627,15 +635,15 @@ pub trait FrameArgument {
     fn touch_bindings(_bindings: &mut Vec<(Option<InputContext>, &'static [touch::TouchBinding])>) {
     }
 
-    /// The parameter's action map, when it declares an `Aim`.
+    /// The action maps the parameter reads.
     ///
     /// ```
     /// use thrum::__derive::FrameArgument;
-    /// let mut aims = Vec::new();
-    /// <thrum::Frame as FrameArgument>::aims(&mut aims);
-    /// assert!(aims.is_empty());
+    /// let mut maps = Vec::new();
+    /// <thrum::Frame as FrameArgument>::actions(&mut maps);
+    /// assert!(maps.is_empty());
     /// ```
-    fn aims(_aims: &mut Vec<aim::AimMap>) {}
+    fn actions(_maps: &mut Vec<actions::ActionMap>) {}
 
     /// Columns this argument reads from the published world.
     ///
@@ -960,14 +968,12 @@ impl FrameCallback {
     }
 }
 
-impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
-    fn compile(mut self) -> FrameCallback {
-        FrameCallback {
-            name: crate::names::type_name::<F>(),
-            call: Box::new(move |_, _| {
-                self();
-                Ok(())
-            }),
+impl FrameCallback {
+    /// One that does nothing and reads nothing yet.
+    fn named(name: &'static str) -> Self {
+        Self {
+            name,
+            call: Box::new(|_, _| Ok(())),
             screens: Vec::new(),
             needs: Vec::new(),
             cursor: EventCursor::default(),
@@ -980,7 +986,19 @@ impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
             columns: Vec::new(),
             capture: Vec::new(),
             touch: Vec::new(),
-            aims: Vec::new(),
+            actions: Vec::new(),
+        }
+    }
+}
+
+impl<F: FnMut() + Send + 'static> FrameFunction<()> for F {
+    fn compile(mut self) -> FrameCallback {
+        FrameCallback {
+            call: Box::new(move |_, _| {
+                self();
+                Ok(())
+            }),
+            ..FrameCallback::named(crate::names::type_name::<F>())
         }
     }
 }
@@ -1000,9 +1018,9 @@ macro_rules! functions {
                 let mut screens = Vec::new();
                 let mut capture = Vec::new();
                 let mut touch = Vec::new();
-                let mut aims = Vec::new();
+                let mut actions = Vec::new();
                 let mut needs = Vec::new();
-                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::aims(&mut aims); $p::needs(&mut needs);)+
+                $($p::columns(&mut columns); $p::screens(&mut screens); $p::captures(&mut capture); $p::touch_bindings(&mut touch); $p::actions(&mut actions); $p::needs(&mut needs);)+
                 FrameCallback {
                     name: crate::names::type_name::<F>(),
                     call: Box::new(move |context, cursor| {
@@ -1022,7 +1040,7 @@ macro_rules! functions {
                     columns,
                     capture,
                     touch,
-                    aims,
+                    actions,
                 }
             }
         }
@@ -1191,6 +1209,9 @@ pub(crate) struct ScreenState {
     #[cfg(feature = "multiplayer")]
     pub(crate) session: crate::game::multiplayer::screen::ScreenSession,
     pub(crate) interface: RefCell<ui::Interface>,
+    /// The options of the world with what waits to go there, as a menu of them changes them.
+    pub(crate) asked_options: RefCell<Vec<crate::runtime::ValueRef>>,
+    pub(crate) window: RefCell<window::Window>,
     pub(crate) requested_scene: RefCell<Option<crate::runtime::ValueRef>>,
     pub(crate) requested_restore: RefCell<Option<crate::save::params::RestoreRequest>>,
     #[cfg(feature = "multiplayer")]
@@ -1342,6 +1363,25 @@ impl ScreenState {
         made.ok().map(|made| *made)
     }
 
+    /// Change a value this screen holds, if it has one.
+    #[cfg(all(feature = "play", any(target_os = "macos", target_arch = "wasm32")))]
+    pub(crate) fn change_value<T: Send + 'static>(&mut self, change: impl FnOnce(&mut T)) {
+        let slot = self.values.get_mut(&std::any::TypeId::of::<T>());
+        if let Some(value) = slot.and_then(|slot| slot.get_mut().downcast_mut::<T>()) {
+            change(value);
+        }
+    }
+
+    /// What this player needs of the engine to play in comfort.
+    pub(crate) fn comfort(&self) -> Accessibility {
+        self.with_value(|comfort: Option<&Accessibility>| comfort.cloned().unwrap_or_default())
+    }
+
+    /// How much of a camera's shake the player wants to see.
+    pub(crate) fn shake(&self) -> f32 {
+        self.comfort().shake
+    }
+
     pub(crate) fn value<T: Copy + Send + 'static>(&self) -> Option<T> {
         let slot = self.values.get(&std::any::TypeId::of::<T>())?.borrow();
         slot.downcast_ref::<T>().copied()
@@ -1391,9 +1431,13 @@ impl ScreenState {
             &crate::content::Catalog,
             &crate::prefab::Catalog,
         ),
+        offered: menu::Offered<'_>,
     ) -> Result {
         let endpoint = (page.id(), page.timeline());
         self.last_page = Some(endpoint);
+        let comfort = self.comfort();
+        self.input.press_once(comfort.hold == Holding::PressOnce);
+        self.looks.get_mut().flashes = look::Flashes(comfort.flashes);
         self.looks.get_mut().begin(frame.seconds());
         self.speaker.get_mut().begin();
         self.interface.get_mut().begin();
@@ -1438,6 +1482,9 @@ impl ScreenState {
                 save_content: saves.1,
                 save_prefabs: saves.2,
                 interface: &self.interface,
+                offered,
+                asked_options: &self.asked_options,
+                window: &self.window,
                 player: self.player.unwrap_or(crate::Player::FIRST),
                 outbox: &self.outbox,
                 outbox_closed: self.outbox_closed,
@@ -1450,6 +1497,9 @@ impl ScreenState {
                 speaker: &self.speaker,
             };
             (callback.call)(&context, &mut callback.cursor)?;
+            if let Some(fault) = self.interface.get_mut().fault.take() {
+                return Err(fault);
+            }
             #[cfg(feature = "dev")]
             if let Some(before) = observation {
                 before.record(self);
@@ -1457,6 +1507,7 @@ impl ScreenState {
             callback.cursor.last_tick = Some(tick);
             callback.cursor.baseline = None;
         }
+        self.interface.get_mut().settle();
         let value = self.values[&kind].borrow();
         let context = *value.downcast_ref::<InputContext>().expect("typed context");
         self.input.context(if self.interface.get_mut().modal() {
@@ -1465,7 +1516,9 @@ impl ScreenState {
             context
         });
         self.input.finish_frame();
-        self.interface.get_mut().activation = None;
+        let interface = self.interface.get_mut();
+        interface.activation = None;
+        interface.edits.clear();
         self.pending_pose_cuts.clear();
         Ok(())
     }

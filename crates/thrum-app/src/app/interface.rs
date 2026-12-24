@@ -4,7 +4,7 @@ use objc2_app_kit::{NSPasteboard, NSPasteboardAccessBehavior, NSPasteboardTypeSt
 use objc2_foundation::NSString;
 use thrum_ui::{Contact, Event, TextSource};
 use winit::{
-    event::{ElementState, MouseButton, Touch, TouchPhase},
+    event::{ElementState, MouseButton, MouseScrollDelta, Touch, TouchPhase},
     keyboard::ModifiersState,
 };
 
@@ -139,6 +139,26 @@ impl<G: WindowGame + 'static> App<G> {
             Event::Release(contact, position)
         };
         self.interface_event(event)
+    }
+
+    /// A wheel or two fingers on a trackpad moved what is under the pointer.
+    pub(super) fn interface_wheel(&mut self, delta: MouseScrollDelta) -> Result<(), String> {
+        /// How far one notch of a wheel goes, in points.
+        const NOTCH: f64 = 40.0;
+        let Some(cursor) = self.interface_input.cursor else {
+            return Ok(());
+        };
+        let by = match delta {
+            MouseScrollDelta::LineDelta(x, y) => [x, y].map(|lines| f64::from(lines) * NOTCH),
+            MouseScrollDelta::PixelDelta(pixels) => {
+                let density = self
+                    .window
+                    .as_ref()
+                    .map_or(1.0, |window| window.scale_factor());
+                [pixels.x, pixels.y].map(|side| side / density)
+            }
+        };
+        self.interface_event(Event::Scroll(self.picture_point(cursor), by))
     }
 
     pub(super) fn interface_touch(&mut self, touch: Touch) -> Result<(), String> {

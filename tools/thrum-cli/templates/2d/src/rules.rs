@@ -3,7 +3,7 @@ use thrum::prelude::*;
 
 #[derive(Actions)]
 pub(crate) struct Pilot {
-    #[bind(Keys::A_D, Keys::LEFT_RIGHT)]
+    #[bind(Keys::A_D, Keys::LEFT_RIGHT, Pad::LEFT_STICK_X, Touch::stick_x())]
     steer: Axis,
 }
 

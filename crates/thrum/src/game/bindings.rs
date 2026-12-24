@@ -7,6 +7,17 @@ use crate::{frame::pad::Remap, save::file::KeptFile};
 #[cfg(all(feature = "play", target_arch = "wasm32"))]
 pub(crate) const SLOT: crate::Slot = crate::Slot::new("thrum-bindings");
 
+#[cfg(any(
+    test,
+    all(feature = "play", any(target_os = "macos", target_os = "ios"))
+))]
+impl super::Game {
+    /// Have the world begin with the options a player keeps in a folder.
+    pub(crate) fn begin_with_choices_in(&mut self, folder: &std::path::Path) {
+        self.begin_with(&KeptFile::at(folder.join("settings.json")));
+    }
+}
+
 impl TestGame {
     /// Keep what a player chose on this machine in its folder, and take up what that holds: the bindings and
     /// the local settings.

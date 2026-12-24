@@ -7,7 +7,10 @@ use smallvec::SmallVec;
 
 use crate::{
     Key, Player,
-    frame::pad::{PadId, PadReading, button_bit},
+    frame::{
+        input::{axis_keys, button_key, stick_keys},
+        pad::{PadId, PadReading, button_bit},
+    },
     player::SEAT_COUNT,
 };
 
@@ -119,6 +122,16 @@ pub(crate) const fn on_the_right(key: Key) -> bool {
             | Key::N
             | Key::M
     )
+}
+
+/// The half of the keyboard a source is on, and whether that is the right. The mouse is the first
+/// player's.
+pub(crate) fn side(source: &str) -> Option<bool> {
+    let keys = axis_keys(source).map(|keys| keys[0]);
+    let keys = keys.or_else(|| stick_keys(source).map(|keys| keys[0]));
+    let head = source.split("::").next().unwrap_or_default().trim();
+    let key = keys.or_else(|| matches!(head, "Key" | "Mouse").then(|| button_key(source)))?;
+    Key::named(key).map(on_the_right)
 }
 
 /// The part of the keyboard somebody has.
@@ -262,6 +275,12 @@ impl Seating {
 
     pub(crate) const fn most(&self) -> usize {
         self.most
+    }
+
+    /// Whether a second person may sit at the right half of the keyboard, so that each action has a
+    /// key on both.
+    pub(crate) const fn halves(&self) -> bool {
+        self.halves
     }
 
     pub(crate) fn people(&self) -> &[Person] {

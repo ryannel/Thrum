@@ -495,10 +495,43 @@ pub(crate) struct Playing {
     pub(crate) since: f32,
 }
 
+/// White laid over a sprite or a model until a time on the screen's clock.
+#[derive(Clone, Copy)]
+pub(crate) struct Flash {
+    until: f32,
+    /// How much of it covers what is below: all of it, unless the player wants less.
+    pub(crate) strength: f32,
+}
+
+impl Flash {
+    pub(crate) fn plays(self, time: f32) -> bool {
+        self.until > time
+    }
+}
+
+/// How bright this player wants a flash to be, from none to all of it.
+#[derive(Clone, Copy)]
+pub(crate) struct Flashes(pub(crate) f32);
+
+impl Default for Flashes {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
+
+impl Flashes {
+    pub(super) fn begin(self, time: f32, duration: Seconds) -> Option<Flash> {
+        (self.0 > 0.0).then_some(Flash {
+            until: time + duration.num().float().max(0.0),
+            strength: self.0.min(1.0),
+        })
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Dressing {
     pub(crate) playing: Option<Playing>,
-    pub(crate) flash_until: Option<f32>,
+    pub(crate) flash: Option<Flash>,
     pub(crate) scale: Option<[f32; 2]>,
     pub(crate) offset: Option<[f32; 2]>,
     pub(crate) tint: Option<Color>,
@@ -513,7 +546,7 @@ impl Dressing {
     /// Nothing dresses the sprite: it shows as the world gives it.
     fn is_plain(&self) -> bool {
         self.playing.is_none()
-            && self.flash_until.is_none()
+            && self.flash.is_none()
             && self.scale.is_none()
             && self.offset.is_none()
             && self.tint.is_none()
@@ -531,7 +564,7 @@ impl Dressing {
 
     /// Clear what lasts one picture; a clip and a flash outlast it.
     fn clear_picture(&mut self, time: f32) {
-        self.flash_until = self.flash_until.filter(|&until| until > time);
+        self.flash = self.flash.filter(|flash| flash.plays(time));
         self.scale = None;
         self.offset = None;
         self.tint = None;
@@ -717,6 +750,7 @@ impl Dressings {
 #[derive(Default)]
 pub(crate) struct Looks {
     pub(crate) dressing: Dressings,
+    pub(crate) flashes: Flashes,
     /// What frame functions change about 3D models in the current picture.
     pub(crate) models: super::model::ModelDressings,
     /// How much further round its own up axis this screen shows each figure than the rules have
@@ -1095,8 +1129,8 @@ impl ShownSprite<'_> {
     /// fn hit(sprite: &mut thrum::ShownSprite) { sprite.flash(thrum::seconds(0.3)); }
     /// ```
     pub fn flash(&mut self, duration: Seconds) {
-        self.looks.borrow_mut().dressing.at(self.slot).flash_until =
-            Some(self.time + duration.num().float().max(0.0));
+        let looks = &mut *self.looks.borrow_mut();
+        looks.dressing.at(self.slot).flash = looks.flashes.begin(self.time, duration);
     }
 
     /// Multiply both axes about the sprite's pivot for this picture.

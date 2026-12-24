@@ -19,7 +19,7 @@ struct View {
 /// The game as the Mac and the iPhone open it, on the folder they keep a player's choices in.
 fn opened(folder: &std::path::Path) -> TestGame {
     let mut game = Game::new("Remapped")
-        .local_settings::<View>()
+        .local_options::<View>()
         .scene(|scene: &mut Scene| {
             scene.each_frame(
                 |menu: MyInput<'_, Menu>,

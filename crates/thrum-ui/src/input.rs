@@ -76,6 +76,9 @@ pub enum Event<K> {
     Move(Contact<K>, [f64; 2]),
     /// Movement of a pointer with no button held.
     Hover([f64; 2]),
+    /// A wheel turned or two fingers moved over a pad, with the pointer here: how far what is under
+    /// it goes right and down, in points.
+    Scroll([f64; 2], [f64; 2]),
     /// A contact went up, with its final position when available.
     Release(Contact<K>, Option<[f64; 2]>),
     /// A contact was cancelled by the platform.
@@ -113,10 +116,13 @@ pub enum Routed<K> {
 }
 
 /// Per-button input policy.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Button {
     /// Whether activation is permitted.
     pub enabled: bool,
+    /// The part of the picture a pointer reaches it in, for a control that is scrolled partly out
+    /// of sight. Keys reach it wherever it is.
+    pub within: Option<Box2>,
     /// Explicit neighbours in left, right, up, down order.
     pub neighbours: [Option<NodeId>; 4],
 }
@@ -125,6 +131,7 @@ impl Default for Button {
     fn default() -> Self {
         Self {
             enabled: true,
+            within: None,
             neighbours: [None; 4],
         }
     }
@@ -379,7 +386,7 @@ impl<K: Copy + Ord> Router<K> {
             | Event::Move(contact, _)
             | Event::Release(contact, _)
             | Event::Cancel(contact) => Some(contact),
-            Event::Hover(_) | Event::Interrupted | Event::Text(_, _) => None,
+            Event::Hover(_) | Event::Scroll(..) | Event::Interrupted | Event::Text(_, _) => None,
         };
         if let Some(contact) = contact {
             self.show_focus = !matches!(contact, Contact::Touch(_));
@@ -390,6 +397,8 @@ impl<K: Copy + Ord> Router<K> {
                 Some(Routed::Interrupted)
             }
             Event::Text(value, source) => self.text(value, source, now),
+            // Whoever laid the interface out knows what of it scrolls.
+            Event::Scroll(..) => (!self.blocks_game()).then_some(Routed::Game(event)),
             Event::Press {
                 contact,
                 position,
