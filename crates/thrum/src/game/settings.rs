@@ -61,7 +61,6 @@ impl TestGame {
 
     /// The shared settings that stand elsewhere than these rules start them: each key with its value
     /// now and the one it would start with.
-    #[cfg(feature = "dev")]
     pub(super) fn settings_moved(&self) -> Result<Vec<(String, [serde_json::Value; 2])>> {
         let values = |resources: &crate::runtime::Resources| -> Result<Vec<serde_json::Value>> {
             let mut panel = Panel::collecting_clamps();
@@ -90,17 +89,9 @@ impl TestGame {
     }
 
     /// The keys of [`settings_moved`](Self::settings_moved), for a recording to keep.
-    pub(super) fn moved_settings(&self) -> Result<Option<Vec<String>>> {
-        #[cfg(feature = "dev")]
-        let moved = Some(
-            self.settings_moved()?
-                .into_iter()
-                .map(|(key, _)| key)
-                .collect(),
-        );
-        #[cfg(not(feature = "dev"))]
-        let moved = None;
-        Ok(moved)
+    pub(super) fn moved_settings(&self) -> Result<Vec<String>> {
+        let moved = self.settings_moved()?;
+        Ok(moved.into_iter().map(|(key, _)| key).collect())
     }
 
     pub(super) fn queue_clamped_shared_setting(&mut self, key: &str, value: f32) -> Result {

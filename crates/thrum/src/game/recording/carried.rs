@@ -87,6 +87,13 @@ impl Carried {
 impl Game {
     /// Start this game in the world of a recorded turn, with the turn's inputs still to be played.
     /// The world waits for a tool, which steps it.
+    #[cfg_attr(
+        not(any(test, all(feature = "play", target_os = "macos"))),
+        expect(
+            dead_code,
+            reason = "a tool starts such a game on the Mac, with no window"
+        )
+    )]
     pub(in crate::game) fn carry(self, Recording(run): Recording) -> Result<TestGame> {
         let same_rules = self.__rules_digest().ok_or_else(unchecked)? == run.rules;
         let recorded = run.initial_tick();
