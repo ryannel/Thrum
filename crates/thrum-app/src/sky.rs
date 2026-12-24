@@ -2375,6 +2375,7 @@ pub fn browser_query_param(name: &str) -> Option<String> {
 /// returns, are explained on standard error with a nonzero exit.
 #[cfg(target_os = "macos")]
 pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>) {
+    crate::arguments::admit(&config, &[DRAWN]);
     let named = move || {
         game().map(|mut game| {
             game.name = config.name;
@@ -2393,6 +2394,11 @@ pub fn run(config: Config, game: impl FnOnce() -> Result<SkyGame, SkyBuildError>
         (None, _) => crate::run_until_closed(config, named),
     }
 }
+
+/// What `--help` says of a scene beside its arguments.
+#[cfg(target_os = "macos")]
+const DRAWN: &str = "THRUM_CAPTURE_PNG=<file> draws one picture there and opens no window. ./dev scene <folder> cooks \
+the scene's assets and runs it.";
 
 /// How the environment asks a scene to run in place of its window.
 #[cfg(target_os = "macos")]

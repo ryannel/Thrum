@@ -29,6 +29,13 @@ any time. Set these variables to change it:
 If you use a compiler cache such as `sccache` through `RUSTC_WRAPPER` or Cargo's configuration, Thrum
 still calls it.
 
+### What a game's program takes
+
+`thrum run` starts the program it built. Started by hand, that program opens its window, so ask it
+first: `--help` lists every argument it takes and starts nothing. An argument it doesn't know is
+refused by name, before a window, a sound or a file is opened. What follows a lone `--` is left for the
+game's own code to read. The engine's examples answer the same way.
+
 ## Run in Chrome
 
 To play in Chrome, add the `wasm32-unknown-unknown` Rust target and install the matching
@@ -72,7 +79,14 @@ thrum run --scene Results
 thrum run --web --scene 'Results(points: 12)'
 ```
 
-A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has.
+A field the value leaves out takes its default, if it has one. The tool refuses a name no scene has. A
+scene named without the values it needs is refused with its fields, their types and an example you can
+copy:
+
+```text
+T0601: scene Results: it is entered with values, and none were given: points: u32. Write it as 'Results(points: 3)', quoted for the shell.
+```
+
 `--scene` works on the Mac, in Chrome and on the simulator, and can't be combined with `--replay` or a
 match.
 
