@@ -434,7 +434,7 @@ Each lands alone, with its part of the page. A look review by somebody who did n
 ## Left for later
 
 - **Grass**, the next slice after these: a compute pass picks roots near the camera from the height texture and a mask of wet, steep and planted cells, and draws curved strips.
-- **Streamed ground**, with the roadmap's layered terrain: tiles of 64 cells at strides 1, 2, 4 and 8, each keeping its outer edge at stride 1 so that neighbours meet. Heights, water and trunks stay whole, so a slow machine lets nobody fall through. Change the roadmap's World row to say so.
+- **Streamed ground**, soils and places are designed in [Large worlds](worlds.md).
 - **Water of another colour** needs a record for each body, where optics are one set today (`thrum-water/src/optics.rs:134`). **A sea** needs waves that rules can read, and the long ones use `sin` in `f64`.
 
 ## Considered and dropped

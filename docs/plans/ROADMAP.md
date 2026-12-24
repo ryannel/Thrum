@@ -167,7 +167,7 @@ In rough order, by what each does for the vision. Take one when the item before 
   of a game side by side for a person and an agent to compare.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented
   server is a cost to approve first.
-- **Layered terrain and streamed worlds** for places larger than one valley.
+- **Layered terrain and streamed worlds** ([design](next/worlds.md)) for places larger than one valley.
 - **Motion matching and a free motion library** for people.
 - **Drawing beyond Apple:** a run on a discrete GPU on Windows and Linux.
 
