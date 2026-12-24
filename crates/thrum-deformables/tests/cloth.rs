@@ -150,7 +150,7 @@ fn it_hangs_from_what_is_held_and_comes_to_rest() {
     for (&at, &rest) in cloth.places().iter().zip(net.rest()) {
         assert!(far(at, rest) < n(0.02), "{at:?} hung at {rest:?}");
     }
-    assert!(cloth.stretch(&net) < n(0.01));
+    assert!(cloth.stretches(&net).all(|by| by < n(0.01)));
     for (&point, &at) in net.held().iter().zip(&held) {
         assert_eq!(cloth.places()[point as usize], at);
     }
@@ -213,7 +213,7 @@ fn it_streams_and_never_flies_over_a_wearer_who_starts_harder_than_people_can() 
         }
     }
     assert!(
-        highest.iter().all(|&y| y < n(1.5)),
+        highest.iter().all(|&y| y < n(1.3)),
         "the hem rose to {highest:?}"
     );
 }

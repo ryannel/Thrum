@@ -93,7 +93,7 @@ pub struct ClothShare {
 pub struct ClothNet {
     /// How many points it has.
     pub points: usize,
-    /// Threads, which do not stretch, in the order they are solved.
+    /// Threads, which are pulled back to their length, in the order they are solved.
     pub threads: Vec<ClothLength>,
     /// Lengths across two faces, which give as the fabric bends.
     pub bends: Vec<ClothLength>,

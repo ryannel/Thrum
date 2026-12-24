@@ -35,9 +35,10 @@ const FLOOR_RUB: Number = number(0.5);
 const FLOOR_REACH: Number = number(0.01);
 /// Pairs of a point and a limb are gathered with this much to spare, in metres.
 const SPARE: Number = number(0.03);
-/// The most of a wearer's change of speed that cloth feels, in metres a second each second: a
-/// character in a game starts, stops and lands harder than people can.
-const FELT: Number = number(12.0);
+/// The most of a wearer's change of speed that cloth feels, in metres a second each second. A
+/// character in a game starts, stops and lands harder than people can, and wool that felt it all
+/// would fly up over the shoulders inside out.
+const FELT: Number = number(6.0);
 
 /// What cloth is made of.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -527,16 +528,13 @@ impl Cloth {
         }
     }
 
-    /// The worst of its threads: how much longer it is than in the file, as a share.
-    pub fn stretch(&self, net: &Net) -> Number {
-        net.lengths
-            .iter()
-            .filter(|length| !length.bends)
-            .map(|thread| {
-                let [a, b] = thread.points.map(|point| self.places[point as usize]);
-                length(b - a) / thread.rest - Number::ONE
-            })
-            .fold(Number::ZERO, Number::max)
+    /// How much longer each of its threads is than in the file, as a share: under zero, shorter.
+    pub fn stretches(&self, net: &Net) -> impl Iterator<Item = Number> {
+        let threads = net.lengths.iter().filter(|length| !length.bends);
+        threads.map(|thread| {
+            let [a, b] = thread.points.map(|point| self.places[point as usize]);
+            length(b - a) / thread.rest - Number::ONE
+        })
     }
 }
 

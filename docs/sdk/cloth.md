@@ -29,11 +29,12 @@ The tool reads the names of meshes a word at a time, whatever the capitals and n
 | In the file | It becomes |
 |---|---|
 | A mesh called Cloak or Cape | Cloth of wool, held where it is highest |
-| One of those that lies on the body all over | It follows the bones |
+| One of those that lies on the body all over, or hangs in hundreds of loose pieces | It follows the bones, and the tool says why |
 | Any other mesh | It follows the bones, as always |
 
 Make the cloak a mesh of its own, as detailed as you like and seen from both sides, with the skin under
-it left in. Weight it to the bones as you would without cloth. Its top 5 cm follow those weights at all
+it left in. Make it one sheet and not a thick one: a cloak with an inside and an outside swings too, but
+the two pull at each other. Weight it to the bones as you would without cloth. Its top 5 cm follow those weights at all
 times, and the rest does from far away. Thrum moves a coarse net of points, and the drawn cloak follows that.
 `thrum cloth person` prints what was found:
 
@@ -47,7 +48,8 @@ CLOAK  mesh  chest, top 5 cm  227     101  WOOL, by its name
 - **Model it as it hangs on somebody who stands.** A point that the file has close to the body, or in it,
   may stay that close. Everything else keeps 2 cm off the skin.
 - **The limbs are found from the body.** Each joint that carries skin is a limb, as thick as what it
-  carries, so there are no shapes to place by hand.
+  carries, so there are no shapes to place by hand. Past 32 of them the smallest, such as fingers, count as
+  part of what they hang from.
 - **Leave it open in front,** or wide enough for a stride. Cloth passes through itself.
 
 The template's `assets/person.py` writes a cloak as a sheet of points. Change its hoops, run the script,
@@ -59,8 +61,8 @@ and the running game shows the new cut.
   another kind of device the body's pose is rounded another way, so after a few seconds the folds differ.
 - It stands still in a pause, and goes along when `at.teleport(point)` puts its wearer elsewhere.
 - **When the camera cuts** to somebody who runs, their cloak already streams.
-- It feels at most 1.2 g of a character's start, stop or turn, for characters in games turn faster than
-  people can.
+- It feels at most 0.6 g of a character's start, stop or turn. Characters in games turn faster than people
+  can, and a cloak that felt it all would fly over their shoulders.
 - **It follows the bones** while its wearer is small in the picture, and while a clip has the whole body.
   It swings again after that from the shape it has in the wearer's gait.
 - A cloak costs about a fifth of a millisecond a tick on an M3 Max, on the Mac and in Chrome, for every
@@ -73,7 +75,8 @@ legs, and cloth that a rule can touch.
 ## Test that it stays outside the body
 
 `game.screen().cloth(entity, part)` reads how a cloth hung in the last picture, with no window. Each
-cloth is a constant in the module of its model:
+cloth is a constant in the module of its model. A cape beside a clip called Cape is `CAPE_CLOTH`, and
+`thrum cloth` prints the name:
 
 ```rust
 use thrum::{ClothLook, TestGame, prelude::*};
@@ -85,22 +88,28 @@ fn stays_out_of_the_legs(game: &mut TestGame, hero: Entity) -> Result {
         game.step()?;
         game.screen().picture(true)?;
         let cloak: ClothLook = game.screen().cloth(hero, art::person::CLOAK).expect("the hero wears it");
-        assert!(cloak.inside < 0.01, "{cloak:?}");
+        assert!(cloak.inside < 0.03 && cloak.stretch < 0.3, "{cloak:?}");
     }
     Ok(())
 }
 ```
 
-Call it after each `game.steer(Walk::GO, vec2(0, 1))`, with a few hard turns and a stop among them. A
-`ClothLook` has the `points` that move it, the `stretch` of its worst thread as a share of its length, how
-far its deepest vertex is `inside` a limb and which `limb` that is, and where its `lowest` vertex hangs.
-The constant is a `ClothPart`.
+Call it after each `game.steer(Walk::GO, vec2(0, 1))`, with a few hard turns and a stop among them. The
+constant is a `ClothPart`, and a `ClothLook` has:
+
+| Field | What it says | The template's cloak |
+|---|---|---|
+| `inside` | How far its deepest vertex is inside a limb, in metres, and `limb` which one. The edge that the bones hold does not count. At up to 2 cm next to none of the body shows | Under 0.5 cm in a run, up to 1.9 in quick turns and on steps |
+| `stretch` | How much longer its threads are than in the file, as a share. One in twenty is stretched further, mostly over a shoulder | 0.01 standing, 0.08 in a run, up to 0.22 when turned about three times a second |
+| `lowest` | Where its lowest vertex hangs, in the scene | 0.3 m over the floor |
+| `points` | How many move it | 227 |
 
 ## When it looks wrong
 
 | What you see | Usual cause |
 |---|---|
-| It does not swing | Run `thrum cloth`. Its mesh is not named Cloak or Cape, it lies on the body all over, or the model does not walk as a `Figure`. |
+| It does not swing | `thrum cloth` says why. Its mesh is not named Cloak or Cape, it lies on the body all over, or the model does not walk as a `Figure`: that takes a clip called Idle and one such as Walk. |
+| It looks strained or lumpy | It has an inside and an outside. Leave one sheet, seen from both sides. |
 | It stands off the body at the shoulders | The file has it further out there. It is held as it is in the file for its top 5 cm. |
 | A knee shows through | The skin under it was taken out, so the limb was found too thin. Leave the skin in. |
 | It hangs like a board | It is narrow, or closed in front. Give it a wider hem. |
