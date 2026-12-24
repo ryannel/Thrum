@@ -44,6 +44,10 @@ pub(crate) enum Place {
     /// A modal that takes the whole screen, with no panel.
     Page,
     /// The engine's own, over everything while a scene's models load.
+    #[cfg_attr(
+        all(feature = "play", not(feature = "ui")),
+        expect(dead_code, reason = "only a drawn interface covers the screen")
+    )]
     Cover,
 }
 

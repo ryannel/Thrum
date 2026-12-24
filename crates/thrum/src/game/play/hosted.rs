@@ -116,9 +116,12 @@ impl DevFrames {
 #[cfg(all(feature = "dev", target_os = "macos"))]
 struct FocusOnOpen;
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "the window's last readings are independent of one another"
+#[cfg_attr(
+    any(feature = "ui", target_os = "macos"),
+    expect(
+        clippy::struct_excessive_bools,
+        reason = "the window's last readings are independent of one another"
+    )
 )]
 pub(super) struct Hosted {
     game: Option<RunningGame>,
@@ -1430,7 +1433,7 @@ impl World {
         self.input.lock().expect("iOS platform input").push(event);
     }
 
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(all(feature = "ui", target_arch = "wasm32"))]
     pub(super) fn set_touch_visible(&self, visible: bool) {
         if visible {
             self.game.borrow_mut().screen.input.show_touch();
