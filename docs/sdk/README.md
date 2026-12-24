@@ -28,7 +28,7 @@ chapter with the SDK reference.
 19. [Add effects](effects.md): Bursts, screen effects and shaders that show what happened.
 20. [Light a scene at night](lights.md): A dark scene, lamps a rule lights, a light the player carries, flickers, flashes and glows.
 21. [Light a 3D scene](light3d.md): The sky, how a picture is exposed, lamps, and the parts of a 3D game's look.
-22. [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, and things the player holds in first person.
+22. [Make a 3D game feel good](feel.md): Kicks of the camera, a recoil, things the player holds in first person, and smoke, flashes, tracers and bullet holes.
 23. [Save progress and replays](saves.md): Save slots, what a save keeps, player progress and recordings.
 24. [Tune a running game](tools.md): The tools page: settings, timings and finding a wrong value.
 25. [Look into a running game with an agent](agent.md): `thrum mcp`: start, step, read, edit, experiment and trace a running game.

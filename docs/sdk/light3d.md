@@ -116,7 +116,8 @@ fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame
 
 `of` returns a `ShownLight3d`: `strength` multiplies the light, `reach` replaces the reach and `hide` puts
 the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
-`LightLook3d` with its place `at`, its `lumens` and its `reach`.
+`LightLook3d` with its place `at`, its `lumens`, its `reach` and its `entity`, which is `None` for a flash
+from [`Draw3d::light`](feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 
 One picture shows at most 64 lit lamps; one that is out does not count. When a scene holds more, the
 ones that matter least from the camera are left out, and the screen's diagnostics and the game's
@@ -180,6 +181,7 @@ and come back when there is room.
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `Contact` | Shade in corners is coarser. |
+| `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
 | `Reflections` | A dull floor loses its reflections, then a smooth one too. |
 
 That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
