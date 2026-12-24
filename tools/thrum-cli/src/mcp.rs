@@ -38,6 +38,10 @@ const REJOIN: Duration = Duration::from_secs(10);
 /// How long a trace's replay may commit no tick before the tool gives up on it. A replay of any
 /// length succeeds while it keeps committing ticks.
 const TRACE_SILENCE: Duration = Duration::from_secs(15);
+/// How long a game without a window may take to answer: its first picture is drawn before it does, and
+/// a program that is new to the computer compiles its shaders for that. Clouds and water took a minute
+/// beside other builds.
+const FIRST_ANSWER: Duration = Duration::from_secs(120);
 /// How long a started scene may take to answer: its first content draws before it does.
 const SCENE_START: Duration = Duration::from_secs(60);
 const WATCH_WAIT: Duration = Duration::from_secs(120);
@@ -685,6 +689,22 @@ impl<'a> Session<'a> {
         Ok(reply)
     }
 
+    /// The first status of a game that answers once its first picture is drawn, for as long as its
+    /// program runs and up to `timeout`.
+    fn first_picture(&mut self, timeout: Duration) -> Result<Value> {
+        let start = Instant::now();
+        loop {
+            let answer = self.first_status(DEADLINE);
+            let running = match &mut self.running {
+                Some(Connection::Owned(game)) => game.exited()?.is_none(),
+                _ => false,
+            };
+            if answer.is_ok() || !running || start.elapsed() >= timeout {
+                return answer;
+            }
+        }
+    }
+
     fn collect_replies(
         &mut self,
         mut pending: Vec<Value>,
@@ -1086,11 +1106,11 @@ impl<'a> Session<'a> {
         let tools = game.tools.address.clone();
         self.running = Some(Connection::Owned(Box::new(game)));
         let first = crate::stages::time("open_ms", || {
-            self.first_status(if mode == Mode::Mac {
-                Duration::from_secs(45)
+            if mode == Mode::Mac {
+                self.first_status(Duration::from_secs(45))
             } else {
-                DEADLINE
-            })
+                self.first_picture(FIRST_ANSWER)
+            }
         });
         let status = if hosting {
             let deadline = Instant::now() + Duration::from_secs(10);

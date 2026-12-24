@@ -266,6 +266,13 @@ enum FoamSource {
     Flow,
 }
 
+/// The Sun-path receiver for a scene that may get [`Water`] with caustics while it runs. It
+/// declares no shader binding until then.
+#[must_use]
+pub fn dormant_sun_path() -> thrum_render::sun_path::SunPathProvider {
+    caustics::provider().disabled()
+}
+
 /// A single contribution containing the ambient passes and the displaced surface.
 pub struct Water {
     report: Arc<Mutex<WaterReport>>,
@@ -1508,6 +1515,11 @@ impl SceneContribution for Water {
                 *target = next;
             }
             self.carried = self.prepared.take().map(|p| Box::new(p.into_carried()));
+        } else if self.prepared.is_none()
+            && let (Some(target), Some(next)) = (sun_path, self.sun_path_provider())
+        {
+            // Water that comes into a running scene has to bring its own field.
+            *target = next;
         }
     }
 

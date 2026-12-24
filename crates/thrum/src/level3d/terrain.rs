@@ -45,6 +45,8 @@ pub struct Terrain {
     soils: Arc<Vec<Soil>>,
     /// The ground made of both, once somebody asks. Every clone shares its tiles.
     land: Arc<OnceLock<Arc<Land>>>,
+    /// Where a shore's soil lies, once water has been poured over this ground.
+    shore: Option<Arc<thrum_land::Map>>,
 }
 
 struct Grid {
@@ -198,6 +200,26 @@ impl Terrain {
         })
     }
 
+    /// Level ground so many metres across, at height zero, to dig a lake or to run a river in.
+    ///
+    /// ```
+    /// use thrum::prelude::*;
+    /// let _meadow = Terrain::flat(128).material(Color::hex(0x6f8f4a));
+    /// ```
+    pub fn flat(across: impl Into<Num>) -> Self {
+        let across = across.into();
+        let cell = (across / 512).max(Num::ONE);
+        let cells = (across / cell).round();
+        if !(across > 0 && across <= 2 * FARTHEST) {
+            let size = format!("{} m is no size for level ground", across.float());
+            let fault = Some(Fault::Size(size, Num::from(1_024)));
+            return Self::new(cell, 0, 0, Arc::default(), fault);
+        }
+        let side = usize::try_from(cells.to_i32()).unwrap_or(0).max(1) + 1;
+        let heights = vec![Number::ZERO; side * side].into();
+        Self::new(across / Num::from(side - 1), side, side, heights, None)
+    }
+
     /// What a terrain is made of until it is given a material: the same as flat ground.
     pub(crate) fn plain() -> Material {
         Ground::plain()
@@ -225,6 +247,17 @@ impl Terrain {
             grid: Arc::new(grid),
             soils: Arc::new(vec![Soil::new(Self::plain())]),
             land: Arc::default(),
+            shore: None,
+        }
+    }
+
+    /// This ground at other heights, as many as it has, and with water over it.
+    pub(super) fn flooded(&self, heights: Arc<[Number]>, shore: thrum_land::Map) -> Self {
+        let (width, depth) = self.size();
+        Self {
+            soils: Arc::clone(&self.soils),
+            shore: Some(Arc::new(shore)),
+            ..Self::new(self.cell(), width, depth, heights, None)
         }
     }
 
@@ -236,6 +269,7 @@ impl Terrain {
             soils: laid,
             // The tiles know their soils.
             land: Arc::default(),
+            shore: self.shore,
         }
     }
 
@@ -278,16 +312,16 @@ impl Terrain {
         self.soil(Soil::new(made_of).steep(30, 42))
     }
 
-    /// Lay a soil along water that stands at height zero, and under it: short for
-    /// `.soil(Soil::new(made_of).below(1.5, 0.5))`.
+    /// Lay a soil beside the water that a rule [pours](crate::LevelMut3d::pour) over this ground, and
+    /// under it. It lies nowhere until then.
     ///
     /// ```
     /// use thrum::prelude::*;
-    /// let _beach = Terrain::from_heights([[-2, 0], [0, 9]], 8).shore(SoilAsset::SAND);
+    /// let _beach = Terrain::flat(128).material(SoilAsset::GRASS).shore(SoilAsset::SAND);
     /// ```
     #[must_use]
     pub fn shore(self, made_of: impl Into<SoilAsset>) -> Self {
-        self.soil(Soil::new(made_of).below(1.5, 0.5))
+        self.soil(Soil::beside_water(made_of))
     }
 
     /// Make this a scene's ground, solid on a layer.
@@ -438,7 +472,10 @@ impl Terrain {
                 cell.0,
                 [origin.x.0, origin.z.0],
                 heights,
-                self.soils.iter().map(Soil::lies).collect(),
+                self.soils
+                    .iter()
+                    .map(|soil| soil.lies(self.shore.as_ref()))
+                    .collect(),
             );
             Arc::new(land.expect("a terrain that was checked is sound"))
         })
@@ -462,6 +499,12 @@ impl Terrain {
             let seed = thrum_land::name(seed, &[self.grid.cell.0]);
             thrum_land::name(seed, &self.heights())
         })
+    }
+
+    /// Half of that name, for what has only so much room.
+    #[expect(clippy::cast_possible_truncation, reason = "half of a hash is a hash")]
+    pub(super) fn low_id(&self) -> u64 {
+        self.id() as u64
     }
 
     /// Distance between neighbouring heights.

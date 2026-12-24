@@ -389,7 +389,7 @@ mod tests {
         assert!(told.contains("thrum::Sprite"), "{told}");
         let told = find(&table, Some("clouds"), false).unwrap_err().to_string();
         assert!(told.contains("nearest are Weather::cloudy"), "{told}");
-        for (name, near) in [("water", "water_model"), ("sunset", "sunset_sky")] {
+        for (name, near) in [("puddles", "rain_and_puddles"), ("sunset", "sunset_sky")] {
             let told = find(&table, Some(name), false).unwrap_err().to_string();
             assert!(told.contains(near), "{told}");
             assert!(!told.contains("::"), "{told}");
