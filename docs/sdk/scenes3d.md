@@ -158,7 +158,8 @@ fn walk(at: &mut Transform3d, walk: &Walk, tick: Tick) {
 
 An orbiting camera never goes under the ground or into a piece of the [level](levels3d.md) that is both drawn
 and solid. While something is behind it, it stands closer; under a low roof it looks at the middle of the
-character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear.
+character's `Collider3d` instead of at its `.height(m)`; and it goes gently back once the way is clear. Where a
+ledge or a crate hides the character's legs for longer than a moment, it comes up to half as near to show them.
 Entities do not stop it, and neither does a piece from `level.place`, which is only drawn, or from
 `level.add_box`, which is only solid.
 

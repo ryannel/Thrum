@@ -14,7 +14,7 @@ use crate::{
     pair::near_pair,
     query::{Hits, center, order},
     ray::{ray_validated, validate_ray},
-    sweep::{sweep_validated, validate_motions},
+    sweep::{approach, sweep_validated, validate_motions},
     tree::{Bounds, Tree, compare},
 };
 
@@ -219,6 +219,33 @@ impl FixedLevel {
         let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
         self.visit(bounds, layers, |id, struck| {
             if let Some(found) = sweep_validated(shape, motion, struck, Vector3::ZERO, gap) {
+                hit(FixedHit { id, hit: found });
+            }
+        });
+        Ok(())
+    }
+
+    /// Give each shape on the selected layers that a sweep meets, with the fraction of the motion
+    /// at which the mover comes within the whole contact tolerance of it.
+    ///
+    /// The fraction of [`Self::each_sweep`] is anywhere within that tolerance and can jump by all
+    /// of it as the start moves. This one follows the start smoothly, for what a person watches.
+    ///
+    /// # Errors
+    /// Reports what [`Self::each_sweep`] reports.
+    pub fn each_approach(
+        &self,
+        shape: Shape,
+        motion: Vector3,
+        layers: u64,
+        mut hit: impl FnMut(FixedHit<Number>),
+    ) -> Result<(), QueryError> {
+        let gap = SweepGap::Tolerance;
+        shape.validate()?;
+        validate_motions(shape, motion, None, gap)?;
+        let bounds = Bounds::shape(shape).union(Bounds::shape(shape.translated(motion)));
+        self.visit(bounds, layers, |id, struck| {
+            if let Some(found) = approach(shape, motion, struck, gap) {
                 hit(FixedHit { id, hit: found });
             }
         });
