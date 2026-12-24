@@ -43,6 +43,7 @@ fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
         "3d",
         "3d-empty",
         "first-person",
+        "stealth",
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_thrum"))
             .current_dir(&scratch.0)
@@ -99,6 +100,14 @@ fn each_template_writes_a_game_that_names_the_engine_in_one_line() {
     }
 }
 
+/// The first-person template's tests play this guard, so what the chapter tells a reader to type works.
+#[test]
+fn the_guard_of_the_book_is_the_one_that_is_tested() {
+    let guard = engine("tools/thrum-cli/templates/guard.rs");
+    let chapter = engine("docs/sdk/minds.md");
+    assert!(chapter.contains(&format!("```rust\n{guard}```\n")));
+}
+
 #[test]
 fn every_template_agents_opens_with_the_book_then_check_then_mcp() {
     let path = std::env::temp_dir().join(format!(
@@ -115,6 +124,7 @@ fn every_template_agents_opens_with_the_book_then_check_then_mcp() {
         "3d",
         "3d-empty",
         "first-person",
+        "stealth",
         "multiplayer",
     ] {
         let output = Command::new(env!("CARGO_BIN_EXE_thrum"))

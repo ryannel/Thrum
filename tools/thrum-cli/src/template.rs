@@ -8,13 +8,14 @@ use crate::source::{COMPILER, GAME_CRATE, PACKAGED, VERSION, dependency};
 type TemplateFile = (&'static str, &'static [u8]);
 
 /// The templates `thrum new --template` makes, the default first.
-pub(crate) const NAMES: [&str; 7] = [
+pub(crate) const NAMES: [&str; 8] = [
     "2d",
     "platformer",
     "top-down",
     "3d",
     "3d-empty",
     "first-person",
+    "stealth",
     "multiplayer",
 ];
 
@@ -84,6 +85,20 @@ const FIRST_PERSON: &[TemplateFile] = &[
     file!("first-person", "assets/sounds/throw.wav"),
 ];
 
+const STEALTH: &[TemplateFile] = &[
+    file!("stealth", "src/lib.rs"),
+    file!("stealth", "src/rules.rs"),
+    file!("stealth", "src/screen.rs"),
+    file!("3d", "assets/person.glb"),
+    file!("3d", "assets/person.py"),
+    file!("stealth", "assets/sounds/away.wav"),
+    file!("stealth", "assets/sounds/bell.wav"),
+    file!("stealth", "assets/sounds/caught.wav"),
+    file!("stealth", "assets/sounds/clatter.wav"),
+    file!("stealth", "assets/sounds/step.wav"),
+    file!("stealth", "assets/sounds/throw.wav"),
+];
+
 const MULTIPLAYER: &[TemplateFile] = &[
     file!("multiplayer", "src/lib.rs"),
     file!("multiplayer", "src/rules.rs"),
@@ -129,6 +144,7 @@ pub(crate) fn create(folder: &Path, template: &str, registry: Option<&str>) -> R
             "3d" => THREE_D,
             "3d-empty" => THREE_D_EMPTY,
             "first-person" => FIRST_PERSON,
+            "stealth" => STEALTH,
             "multiplayer" => MULTIPLAYER,
             _ => TWO_D,
         };
