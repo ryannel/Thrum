@@ -187,7 +187,9 @@ impl Game {
         if index == 0 && !text.contains('(') {
             Ok((self.first)())
         } else {
-            (names.authored)(text)
+            (names.authored)(text).map_err(|why| {
+                crate::scene::authored::refused(label, text, &(names.fields)(), &why)
+            })
         }
     }
 
@@ -256,4 +258,120 @@ fn has_local_pass(digest: &str) -> bool {
 #[cfg(target_arch = "wasm32")]
 fn has_local_pass(_: &str) -> bool {
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Game, Id, Num, Scene, num, seconds};
+
+    #[derive(crate::Scene, Default)]
+    struct First;
+
+    #[derive(crate::Content, crate::Data)]
+    enum Ending {
+        Fell { depth: u32 },
+        Won,
+    }
+
+    #[derive(crate::Content)]
+    struct Crew;
+
+    #[derive(crate::Scene)]
+    struct Ended {
+        score: u32,
+        height: Num,
+        ending: Ending,
+    }
+
+    #[derive(crate::Scene)]
+    struct Ashore(Id<Crew>, bool);
+
+    impl Ashore {
+        fn read(&self) -> (Id<Crew>, bool) {
+            (self.0, self.1)
+        }
+    }
+
+    #[derive(crate::Data)]
+    enum Tide {
+        Low,
+    }
+
+    #[derive(crate::Scene)]
+    struct Sailed {
+        after: crate::Seconds,
+        tide: Tide,
+    }
+
+    fn refusal(text: &str) -> String {
+        described()
+            .authored_value(text)
+            .err()
+            .unwrap_or_else(|| panic!("{text} was accepted"))
+            .to_string()
+    }
+
+    fn described() -> Game {
+        Game::new("Authored scenes")
+            .scene(|_: &mut Scene<First>| {})
+            .scene(|_: &mut Scene<Ended>| {})
+            .scene(|_: &mut Scene<Ashore>| {})
+            .scene(|_: &mut Scene<Sailed>| {})
+    }
+
+    #[test]
+    fn a_scene_named_without_its_values_names_them_with_an_example_that_works() {
+        let example = "Ended(score: 3, height: 1.5, ending: Fell(depth: 3))";
+        let wants = "score: u32, height: Num, ending: Ending";
+        for text in ["Ended", "Ended(3, 4)", "Ended(score: \"three\")", "Ended("] {
+            let said = refusal(text);
+            assert!(said.starts_with("T0601: scene Ended:"), "{said}");
+            for part in [wants, example, "that has a default may be left out"] {
+                assert!(said.contains(part), "{part:?} is not in: {said}");
+            }
+            assert!(!said.contains("Expected opening"), "{said}");
+        }
+        assert!(refusal("Ended").contains("none were given"));
+        assert!(refusal("Ended(score: \"three\")").contains("field score"));
+        let value = described().authored_value(example).expect("the example");
+        let ended = value.any().downcast_ref::<Ended>().expect("Ended");
+        assert_eq!((ended.score, ended.height), (3, num(1.5)));
+        assert_eq!(ended.ending, Ending::Fell { depth: 3 });
+        assert_ne!(ended.ending, Ending::Won);
+        described()
+            .authored_value("Ended(ending: Won)")
+            .expect("a field with a default may be left out");
+    }
+
+    #[test]
+    fn a_misspelt_field_of_a_scene_is_not_left_at_its_default() {
+        let said = refusal("Ended(scor: 3, ending: Won)");
+        assert!(
+            said.contains("scor") && said.contains("\"score\""),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_scene_whose_values_only_the_game_knows_has_no_example() {
+        let said = refusal("Ashore");
+        for part in [
+            "Id<Crew>, bool",
+            "Give them in the parentheses of Ashore(..).",
+        ] {
+            assert!(said.contains(part), "{part:?} is not in: {said}");
+        }
+        let said = refusal("Sailed(after: 2.5)");
+        assert!(said.contains("tide: Tide"), "{said}");
+        assert!(refusal("First(3)").contains("write First alone"));
+        // The fields are read by nothing else here.
+        let sailed = Sailed {
+            after: seconds(2.5),
+            tide: Tide::Low,
+        };
+        assert_eq!((sailed.after, sailed.tide), (seconds(2.5), Tide::Low));
+        let ashore = described().authored_value("Ashore(\"mate\", true)");
+        let ashore = ashore.expect("a written scene");
+        assert!(ashore.any().downcast_ref::<Ashore>().unwrap().read().1);
+    }
 }

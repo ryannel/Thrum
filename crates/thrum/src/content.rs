@@ -14,7 +14,7 @@ use crate::{
 
 mod fields;
 mod input;
-pub use fields::{ContentField, FieldCheck};
+pub use fields::{ContentField, FieldCheck, written};
 pub use input::{ContentFields, ContentInput, ContentShape};
 
 /// A record read by the rules. Derive this on the type stored in a RON file.

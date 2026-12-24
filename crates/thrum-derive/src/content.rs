@@ -25,6 +25,14 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     }
     let mut bind = Vec::new();
     let mut references = Vec::new();
+    let sample = match &input.data {
+        Data::Struct(data) => sample(name, &data.fields),
+        Data::Enum(data) => data.variants.first().map_or_else(
+            || quote!(None),
+            |variant| sample(&variant.ident, &variant.fields),
+        ),
+        Data::Union(_) => quote!(None),
+    };
     let decode = match &input.data {
         Data::Struct(data) => {
             let shape = shape(&data.fields);
@@ -119,6 +127,10 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 #decode
             }
 
+            fn sample() -> ::core::option::Option<::std::string::String> {
+                #sample
+            }
+
             fn check(&mut self, check: &mut ::thrum::__derive::FieldCheck<'_>) -> ::thrum::Result {
                 #(#bind)*
                 let _ = check;
@@ -137,6 +149,17 @@ pub(super) fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             #validate
         }
     })
+}
+
+/// How a value with these fields is written.
+fn sample(name: &syn::Ident, fields: &Fields) -> Tokens {
+    let label = name.to_string();
+    let fields = fields.iter().map(|field| {
+        let ty = &field.ty;
+        let name = super::authored_name(field);
+        quote!((#name, <#ty as ::thrum::__derive::ContentField>::sample()))
+    });
+    quote!(::thrum::__derive::written(#label, &[#(#fields),*]))
 }
 
 fn shape(fields: &Fields) -> Tokens {

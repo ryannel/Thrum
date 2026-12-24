@@ -423,6 +423,17 @@ fn touch_binding_tokens(expr: &syn::Expr) -> Option<Tokens> {
     }
 }
 
+/// The name a field is written with in RON, or none for one of a tuple.
+fn authored_name(field: &syn::Field) -> Tokens {
+    field.ident.as_ref().map_or_else(
+        || quote!(::core::option::Option::None),
+        |name| {
+            let name = name.to_string();
+            quote!(::core::option::Option::Some(#name))
+        },
+    )
+}
+
 fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
     let Data::Struct(shape) = &input.data else {
         return None;
@@ -456,10 +467,23 @@ fn scene_authored(input: &DeriveInput) -> Option<Tokens> {
             }
         });
     let value = construct(quote!(Self), &shape.fields, &members, read);
+    let fields = shape.fields.iter().map(|field| {
+        let ty = &field.ty;
+        let name = authored_name(field);
+        let written = quote!(#ty).to_string().replace(' ', "");
+        quote!((&&::thrum::__derive::SceneField::<#ty>::default()).describe(#name, #written))
+    });
     Some(quote! {
+        fn __fields() -> ::std::vec::Vec<::thrum::__derive::AuthoredField> {
+            use ::thrum::__derive::ReadSceneField as _;
+            ::std::vec![#(#fields),*]
+        }
+
+
         fn __authored(text: &str) -> ::thrum::Result<Self> {
             use ::thrum::__derive::ReadSceneField as _;
             let fields = ::thrum::__derive::ContentInput::new(text).fields(stringify!(#type_name), #form)?;
+            fields.check(#form)?;
             Ok(#value)
         }
     })

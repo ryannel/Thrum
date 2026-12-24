@@ -335,7 +335,7 @@ pub mod __derive {
     pub use crate::__thrum_dev_fields as dev_fields;
     pub use crate::content::{
         Catalog as ContentCatalog, ContentField, ContentFields, ContentInput, ContentShape,
-        FieldCheck, IdDeclaration, ValidateContent,
+        FieldCheck, IdDeclaration, ValidateContent, written,
     };
     #[cfg(feature = "dev")]
     #[cfg_attr(docsrs, doc(cfg(feature = "dev")))]
@@ -379,7 +379,7 @@ pub mod __derive {
         Function, Group, Invocation, ReadFunction, Rule, RuleFunction, RuleOutput,
         ScheduledFunction,
     };
-    pub use crate::scene::authored::{ReadSceneField, SceneField};
+    pub use crate::scene::authored::{AuthoredField, ReadSceneField, SceneField};
     pub use crate::scene::{Duration, PhaseDuration, PlayerSpawn, SceneDescription, SpawnCallback};
     pub use crate::scene::{PhaseRequests, SceneRequests};
     pub use crate::settings::{
