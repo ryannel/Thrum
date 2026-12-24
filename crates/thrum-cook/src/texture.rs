@@ -30,7 +30,7 @@ const VOLUME_HEADER: usize = 16;
 pub(crate) struct TextureMips {
     linear: bool,
     has_alpha: bool,
-    levels: Vec<(u32, u32, Vec<u8>)>,
+    pub(crate) levels: Vec<(u32, u32, Vec<u8>)>,
 }
 
 pub(crate) fn prepare_texture(
@@ -83,6 +83,11 @@ pub(crate) fn data_mips(image: image::RgbaImage) -> TextureMips {
         true,
         mip_chain(width, height, image.into_raw(), false, false),
     )
+}
+
+/// A square picture of four independent values with no smaller mips, which whoever draws it makes.
+pub(crate) fn plain(side: u32, texels: Vec<u8>) -> TextureMips {
+    TextureMips::new(true, vec![(side, side, texels)])
 }
 
 /// A tangent-space normal map. Each mip stores the unit mean direction, and in alpha one less the

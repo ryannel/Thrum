@@ -16,6 +16,7 @@ pub(in crate::game) fn describe(game: &Game) -> Result<Identity> {
         thrum_core::SIMULATION_BUILD,
         thrum_sim2d::SIMULATION_BUILD,
         thrum_sim3d::SIMULATION_BUILD,
+        thrum_land::SIMULATION_BUILD,
         thrum_dynamics3d::SIMULATION_BUILD,
         thrum_network::SIMULATION_BUILD,
         thrum_derive::simulation_build!(),
@@ -237,7 +238,15 @@ impl Identity {
         self.data(&scene.away);
         self.data(&scene.space_cell.as_ref().map(|size| size.0));
         self.number(scene.level_limit());
-        self.data(&scene.ground.and_then(|ground| ground.layer));
+        self.data(&scene.ground.as_ref().and_then(|ground| ground.layer));
+        if let Some(land) = scene.ground.as_ref().and_then(crate::Ground::land) {
+            // The rules' source, which this names already, holds the function of its heights.
+            let (width, depth) = land.size();
+            self.field(b"land");
+            self.data(&land.cell());
+            self.data(&[width as u64, depth as u64]);
+            self.data(&land.soils_name());
+        }
         if let Some((position, name, prefab)) = scene.match_player_spawn() {
             self.number(position + 1);
             self.field(name.as_bytes());

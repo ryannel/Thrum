@@ -1,5 +1,7 @@
 # Large worlds
-Part 1 is the book page `docs/sdk/worlds.md` as it reads when the work is done. Part 2 is for the builder.
+One valley of layered ground is built: [its chapter](../../sdk/worlds.md) teaches it and
+[the ground's design](../TERRAIN/DESIGN.md#layered-ground) says how it is drawn. This page is the rest. Part 1 is that
+chapter as it reads when the work is done, and Part 2 is for the builder.
 
 # Part 1. Ground for kilometres, and places on it
 A scene can be a whole country: hills to the horizon, roads and rivers through them, and villages that are there when a
@@ -7,7 +9,8 @@ player comes near. You say what the ground is and where the places are. Lengths 
 and `const GROUND: Layer = Layer::new("ground");`.
 
 ## Shape the ground
-`scene.ground` takes a `Terrain` as well as `Ground::flat()`. This one is 4 km across with a height for every metre:
+[A valley](../../sdk/worlds.md) is a kilometre or two across and is held whole. A country is written in the same way, and
+is made only where somebody is near, or sees:
 
 ```rust
 const LAND: Noise = Noise::new(44);
@@ -18,43 +21,20 @@ fn height(x: Num, z: Num) -> Num {
 
 fn country(scene: &mut Scene) {
     let land = Terrain::shaped(4_096, 1, height)
-        .material(art::soils::GRASS)
-        .soil(Soil::new(art::soils::ROCK).steep(24, 34))
-        .soil(Soil::new(art::soils::SNOW).above(220, 260))
-        .soil(Soil::new(art::soils::MUD).painted(art::MUD_MAP));
+        .material(SoilAsset::GRASS)
+        .soil(Soil::new(SoilAsset::ROCK).steep(24, 34))
+        .soil(Soil::new(SoilAsset::MUD).painted(art::MUD_MAP));
     scene.ground(land.on(GROUND));
 }
 ```
 
-- `height` is asked only for the ground somebody is near, or sees. It must give the same answer to the same question, so
-  it may use its arguments and constants and nothing else.
-- `hills` are round and `ridges` have crests. Both give -1 to 1, as wide as you say, with smaller shapes upon them.
 - **From a picture:** put a square, grey 16-bit PNG in `assets/` as `valley.height.png`, and write
   `Terrain::image(art::VALLEY, 1).heights(-20, 600)`: a pixel a metre, black at -20 m and white at 600. Its side is a
-  multiple of 64 pixels, such as 4,096, or one more, such as 4,097.
+  multiple of 64 pixels, such as 4,096, or one more, such as 4,097. Save it, and the running game shows it.
 - Ground reaches at most 8,192 m from the middle of the world on each side, on 8,192 cells: 8 km at a height a metre, 16
   km at one every 2 m. [Farther out](#how-far-a-world-may-go) numbers grow coarse: the next country is another scene.
 
 A small `Terrain` from a rule or a content record still goes in with [`level.load`](../../sdk/levels3d.md), soils too.
-
-## Paint it
-A soil is what the ground is made of. Put a folder with its pictures under `assets/`, named as the free libraries name
-them: a colour, and any of a normal, a roughness, an occlusion and a height or displacement map. `assets/soils/rock/`
-becomes `art::soils::ROCK`. A `Color` is a soil too. A later soil lies over earlier ones where all this is true:
-
-| Call | Where it lies |
-|---|---|
-| `.steep(24, 34)` | None on slopes under 24 degrees, more and more up to 34, and all above |
-| `.above(220, 260)`, `.below(4, 2)` | By height, in the same way |
-| `.painted(art::MUD_MAP)` | Where a grey picture laid over the whole ground is white |
-| `.patchy(40, 0.3)` | On three tenths of the ground, in patches some 40 m wide |
-| `.repeats(2.5)` | Changes no place: its picture covers 2.5 m, the size unless said |
-
-Half-way up such a slope both soils are there and mix as they do outdoors: by their own height maps, so stones stay
-clear of the mud that fills the gaps. Where more than two would meet, the two with most of it stay. `.steep(ROCK)` and
-`.shore(SAND)` on the terrain itself are short for the usual cliff and waterside. A rule asks `level.soil_at(point)` for
-a footstep's sound or a tyre's grip, and gets the soil there is more of. Save the function, the height picture, a soil
-or a map, and the running game shows it within a second.
 
 ## Cut roads and make room
 
@@ -198,8 +178,7 @@ move past 32 km refuses the tick.
 ## When something goes wrong
 | Code | What happened | What to do |
 |---|---|---|
-| T0631 | A terrain is too large, or a height picture has 8 bits or an odd size | The message names the nearest size |
-| T0632 | A height function gave two answers for one point | Take what changes out of it. The message names the point |
+| T0631 | A height picture has 8 bits or an odd size | The message names the nearest size |
 | T0633 | No way for a road without a cut or a bank of 12 m | Move the point it names, or give a point on the way |
 | T0634 | Two places have one name, or one built outside its radius | Rename it, or take the radius in the message |
 | T0635 | The models near a place need more memory than the device gives | The message lists the largest |
@@ -212,8 +191,7 @@ has run on an iPhone.** Part 1's river, road and sites were worked out on Part 1
 ## What exists, and what becomes of it
 | Part | Becomes |
 |---|---|
-| `Terrain` as one grid and one mesh (`level3d/terrain.rs`, `hosted/level_models.rs`) | Drawn and stood on by tiles |
-| `Heightfield` (`thrum-sim3d/src/fixed/heightfield.rs`) | Reads tiles from a source, walks a ray cell by cell |
+| `Heightfield` (`thrum-sim3d/src/fixed/heightfield.rs`) | Reads a function's tiles already; walks a ray cell by cell |
 | Recipe, `Built`, pins for rewind (`thrum/src/level3d.rs`) | Split by place |
 | `GroundPages`, `GroundReader`, stitches (`thrum-asset-gpu/src/ground/`), `MeshLod`, the forest's soils | Deleted |
 
@@ -227,7 +205,7 @@ Terrain (function or picture) and soils      declared by the scene, so every mac
       -> picture: pages, by distance         strides 1 to 64, may be late
 ```
 
-A new crate without a GPU, `thrum-land`, holds `Land`, its packs and `Noise`. The world owns cuts, which places are
+`thrum-land`, which has no GPU, holds `Land` and `Noise`, and will hold its packs. The world owns cuts, which places are
 awake and since when, their pieces and their folded entities: all of it is saved, rewound and sent to a joiner. Tiles,
 collision trees, courses and ways are derived, in fixed caches. Pages, far shapes and models belong to each screen.
 
@@ -274,8 +252,8 @@ collision trees, courses and ways are derived, in fixed caches. Pages, far shape
     so it already is the coarser patch when that takes over. This is
     [CDLOD](https://aggrobird.com/files/cdlod_latest.pdf) on our diagonal. **`ring × (2 × start − 1)` must be at least
     the diagonal of a patch twice as large,** here 128 × 0.72 against 90.5, or a patch slides beside one that has not
-    finished. Distance is measured through the lens, down to a quarter for a long one. The ring is a quality setting
-    that the governor never moves. 0.49 M triangles take 0.10 to 0.17 ms.
+    finished. Distance is measured through the lens, down to a quarter for a long one or as far as the pages have room.
+    The ring is a quality setting that the governor never moves. 0.49 M triangles take 0.10 to 0.17 ms.
 12. **A late page is a pretended distance.** Selection and sliding read one number: the greater of the distance to the
     eye and, for each late page, `ring × stride` less the distance to that page. It never changes faster than a metre a
     metre, which is all the rule above rests on, so no edge can open. When the page comes, its number sinks over 0.3 s.
@@ -357,18 +335,15 @@ collision trees, courses and ways are derived, in fixed caches. Pages, far shape
   edge (`thrum-water-model/src/map.rs`): it needs an end that goes on in the next map.
 
 ## Measure before building
-**Before slice 1,** the patches in ten Sun maps, 2.5 M triangles, in the real renderer on the Mac and in Chrome: over 2
-ms, maps beyond 256 m take coarser ones. On an iPhone the soils' cost, two texels against four, and the memory it gives
-before the system ends a game. **Before 2,** a wait in Chrome at 20 Mbit/s and 100 ms, which should take 0.2 s. **Before
-4,** `fold` with 500 entities. **Before 5,** a river across the edge of two water maps: no line in its waves.
+On an iPhone the soils' cost, two texels against four, and the memory it gives before the system ends a game. **Before
+2,** a wait in Chrome at 20 Mbit/s and 100 ms, which should take 0.2 s. **Before 4,** `fold` with 500 entities. **Before
+5,** a river across the edge of two water maps: no line in its waves.
 
 ## Slices
-Each lands with its part of the page. Slices 1, 2, 5, 6 and 7 close with a look review in motion, by somebody who did
-not build them, at noon and a low Sun, on the Mac and in Chrome. So far only stills of made-up soils were judged.
-1. **The layered ground of one valley:** `Soil`, `Terrain::shaped`, `Noise`, `soil_at`, tiles, patches, painted pages,
-   for 1 km held whole. *Proof:* a walk through a valley of four soils, one painted, with a page in ten late or
-   arriving, has no hole; no change of level moves a pixel by 10 cm or more than 100 pixels by 12 of 255; a frame costs
-   no more than with today's one mesh; a saved soil and a saved function show within a second.
+Slice 1, the layered ground of one valley, is built: `examples/dale` shows it. Each of the rest lands with its part of
+the page. Slices 2, 5, 6 and 7 close with a look review in motion, by somebody who did not build them, at noon and a low
+Sun, on the Mac and in Chrome.
+
 2. **Kilometres:** the root, pictures, packs, rays, the wait, the ground's name, models on drawn ground, `thrum map`.
    *Proof:* 4 km from a picture and 16 from a function open within 0.2 s of slice 1's valley; a ray of 1.4 km takes
    under 0.1 ms over tiles held and under 1 ms over ground never asked for; in Chrome a car outruns a slow server, the

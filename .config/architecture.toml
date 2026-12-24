@@ -40,7 +40,7 @@ allowed_workspace_dependencies = ["thrum-build-id", "thrum-test-support"]
 
 [packages.thrum-engine]
 manifest = "crates/thrum/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-animation", "thrum-app", "thrum-audio", "thrum-asset", "thrum-asset-gpu", "thrum-cloud-model", "thrum-clouds", "thrum-controls", "thrum-core", "thrum-derive", "thrum-dynamics3d", "thrum-land", "thrum-land-gpu", "thrum-link", "thrum-named", "thrum-nav", "thrum-nav-overlay", "thrum-network", "thrum-npc", "thrum-playtest", "thrum-render", "thrum-sim2d", "thrum-sim3d", "thrum-test-support", "thrum-transport", "thrum-ui"]
 
 [packages.thrum-named]
 manifest = "crates/thrum/named/Cargo.toml"
@@ -61,6 +61,16 @@ manifest = "crates/thrum-sim3d/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
 profile_base = true
 profile_exemptions = { build_script = "build.rs", environment_source = "src/lib.rs", environment_declaration = 'pub const SIMULATION_BUILD: &str = env!("THRUM_SIMULATION_BUILD");', build_dependency = "thrum-build-id", reason = "The build script, env! declaration and build dependency fingerprint the crate for match identity." }
+
+[packages.thrum-land]
+manifest = "crates/thrum-land/Cargo.toml"
+# The ground as numbers: noise, heights and soils by tiles, and what a picture of them is painted from; no GPU.
+allowed_workspace_dependencies = ["thrum-build-id", "thrum-core"]
+
+[packages.thrum-land-gpu]
+manifest = "crates/thrum-land-gpu/Cargo.toml"
+# The picture of thrum-land on the scene contribution seam; thrum-core and thrum-test-support only for tests.
+allowed_workspace_dependencies = ["thrum-asset", "thrum-core", "thrum-land", "thrum-render", "thrum-test-support"]
 
 [packages.thrum-deformables]
 manifest = "crates/thrum-deformables/Cargo.toml"
@@ -194,6 +204,10 @@ allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.lamplight]
 manifest = "examples/lamplight/Cargo.toml"
+allowed_workspace_dependencies = ["thrum-engine"]
+
+[packages.dale]
+manifest = "examples/dale/Cargo.toml"
 allowed_workspace_dependencies = ["thrum-engine"]
 
 [packages.town]
@@ -488,7 +502,7 @@ allowed_workspace_dependencies = ["thrum-transport"]
 
 [packages.thrum-cli]
 manifest = "tools/thrum-cli/Cargo.toml"
-allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
+allowed_workspace_dependencies = ["thrum-asset", "thrum-build-id", "thrum-cook", "thrum-engine", "thrum-land", "thrum-playtest", "thrum-render", "thrum-review", "thrum-test-support"]
 
 [packages.xtask]
 manifest = "tools/xtask/Cargo.toml"

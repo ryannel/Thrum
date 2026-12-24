@@ -13,6 +13,7 @@ use std::{
 
 use glam::Vec3;
 use thrum_app::device_picture;
+use thrum_asset_gpu::CookedSource;
 use thrum_core::sim::PublicationPage;
 use thrum_render::{
     abi::{InstanceRecord, MaterialRecord},
@@ -36,7 +37,11 @@ use crate::{
     frame::model::{Material, Solid},
 };
 
-use super::{level_models::LevelModels, meshes::Mesh};
+use super::{
+    lands::Lands,
+    level_models::{LevelModels, Soils},
+    meshes::Mesh,
+};
 
 /// Rows a world slot owns: one for each mesh, and a second dome for a capsule's other end.
 const POOLS: u32 = FAR_DOME + 1;
@@ -85,6 +90,8 @@ pub(super) struct Solids {
 /// What the renderer holds of the world, kept between pictures.
 struct Retained {
     level: LevelModels,
+    /// The hills the scenes stand on, for a game with some.
+    lands: Option<Lands>,
     /// Each world slot's own material as the last extraction read it, then each level place's.
     materials: Vec<Material>,
     /// World slots and level places whose row of the table must be written in the next picture.
@@ -281,24 +288,51 @@ pub(super) fn parts(model: Model, pose: Pose3d, scale: [f32; 3]) -> impl Iterato
 }
 
 impl Solids {
-    pub(super) fn new(game: &TestGame, capacity: u32, device: &DeviceCapabilities) -> Self {
+    pub(super) fn new(
+        game: &TestGame,
+        capacity: u32,
+        device: &DeviceCapabilities,
+        cooked: Option<CookedSource>,
+    ) -> Self {
         let binding = device.limits().max_storage_buffer_binding_size;
         let reconstruction = game.look.drawn().sampling.reconstruction(device);
-        Self::of(game, capacity, reconstruction, binding)
+        let lands = Lands::of(game, cooked);
+        Self::of(game, capacity, reconstruction, binding, lands)
     }
 
-    /// The game that a reload brings, on the same device.
+    /// The game that a reload brings, on the same device and with its assets where they were.
     #[cfg(feature = "dev")]
     pub(super) fn reloaded(&self, game: &TestGame, capacity: u32) -> Self {
         // How edges are drawn is chosen with the device, so a new choice waits for the next start.
-        let binding = self.retained.borrow().level.binding();
-        Self::of(game, capacity, self.reconstruction, binding)
+        let retained = self.retained.borrow();
+        let lands = Lands::again(retained.lands.as_ref(), game);
+        let binding = retained.level.binding();
+        Self::of(game, capacity, self.reconstruction, binding, lands)
+    }
+
+    /// Read a reload's soils from where its assets are now.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn read_soils(&self, game: &TestGame, cooked: Option<CookedSource>) {
+        if let Some(lands) = &mut self.retained.borrow_mut().lands {
+            lands.read(cooked, &game.authority.state.level3d);
+        }
     }
 
     /// Whether these rows hold everything another build of the game can put in a level.
     #[cfg(all(feature = "dev", target_os = "macos"))]
     pub(super) fn holds_levels_of(&self, game: &TestGame) -> bool {
         self.retained.borrow().level.places() == LevelModels::places_in(game)
+    }
+
+    /// Whether these hills, or none, are what another build of the game needs.
+    #[cfg(all(feature = "dev", target_os = "macos"))]
+    pub(super) fn holds_lands_of(&self, game: &TestGame) -> bool {
+        self.retained.borrow().lands.is_some() == Lands::needed(game)
+    }
+
+    /// What draws the hills it stands on, for a game with some.
+    pub(super) fn hills(&self) -> Option<thrum_land_gpu::Ground> {
+        self.retained.borrow().lands.as_ref().map(Lands::ground)
     }
 
     /// Whether `game` asks for the look this scene was prepared with.
@@ -335,9 +369,20 @@ impl Solids {
         })
     }
 
-    fn of(game: &TestGame, capacity: u32, reconstruction: Reconstruction, binding: u64) -> Self {
+    fn of(
+        game: &TestGame,
+        capacity: u32,
+        reconstruction: Reconstruction,
+        binding: u64,
+        lands: Option<Lands>,
+    ) -> Self {
         let slots = capacity as usize;
-        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding);
+        let soils = if lands.is_some() {
+            Soils::Drawn
+        } else {
+            Soils::OneColour
+        };
+        let mut level = LevelModels::new(game, 1 + capacity * POOLS, capacity, binding, soils);
         let places = level.places() as usize;
         let mut materials = vec![Material::matte(crate::Color::WHITE); slots + places];
         level.follow(&game.authority.state.level3d.recipe, &mut materials, |_| ());
@@ -361,6 +406,7 @@ impl Solids {
             reported_rate: Cell::new(None),
             retained: RefCell::new(Retained {
                 level,
+                lands,
                 materials,
                 changed: Vec::new(),
                 dressed: Vec::new(),
@@ -423,7 +469,7 @@ impl Solids {
         // What the camera or a layer of the Sun's shadows cannot see is not drawn, so a picture costs
         // what it shows and not what the scene holds.
         scene.camera_culling = CullMode::Frustum;
-        scene.materials = std::iter::once(Ground::flat().material)
+        scene.materials = std::iter::once(Ground::plain())
             .chain(retained.materials.iter().copied())
             .map(|material| record(material, 0.0))
             .collect();
@@ -476,8 +522,11 @@ impl Solids {
             .follow(&state.level3d.recipe, &mut retained.materials, |material| {
                 changed.push(material);
             });
+        if let Some(lands) = &mut retained.lands {
+            lands.follow(&state.level3d);
+        }
         into.extract(source, [0.0; 3], |sink| {
-            if game.views[state.scene].ground.is_some() {
+            if level_ground(game).is_some() {
                 sink.push_row(retained.ground[0].row());
             }
             for row in retained.level.standing() {
@@ -540,14 +589,13 @@ impl Solids {
 
     /// Write the table rows whose material or light changed: the world's, then this screen's.
     pub(super) fn materials(&self, game: &TestGame, table: &mut [MaterialRecord]) {
-        let state = &game.authority.state;
         let sky = game.screen.value::<Sky>().unwrap_or_default();
         let light = white_in(sky);
         let mut retained = self.retained.borrow_mut();
         let retained = &mut *retained;
         retained.level.settle();
-        if let (Some(ground), Some(row)) = (game.views[state.scene].ground, table.first_mut()) {
-            *row = record(ground.material, light);
+        if let (Some(ground), Some(row)) = (level_ground(game), table.first_mut()) {
+            *row = record(ground, light);
         }
         let mut write = |slot: u32, material: Material| {
             if let Some(row) = table.get_mut(slot as usize + 1) {
@@ -628,7 +676,7 @@ impl Solids {
         };
         let retained = &*self.retained.borrow();
         let [laid, ground] = retained.ground;
-        if ground != laid && game.views[game.authority.state.scene].ground.is_some() {
+        if ground != laid && level_ground(game).is_some() {
             rows.place(ground.row());
         }
         let cuts = &retained.cuts;
@@ -714,7 +762,10 @@ impl Solids {
             .unwrap_or(start.sky);
         let eye = Vec3::from_array(view.eye);
         let mut far = device_picture::FAR_M;
-        if start.ground.is_some() {
+        if let Some(land) = state.level3d.land() {
+            far = far.max(land.farthest(view.eye));
+        }
+        if level_ground(game).is_some() {
             let mut retained = self.retained.borrow_mut();
             let slab = retained.ground[1].under(view.eye);
             retained.ground[1] = slab;
@@ -746,7 +797,7 @@ impl Solids {
                 .with_celestial_basis(stars(sky))?
                 .with_celestial_epoch(game.screen.view3d_cuts);
         }
-        let mut air = air(sky, start.ground, eye.y)?;
+        let mut air = air(sky, start.ground.as_ref(), eye.y)?;
         if game.has_weather() {
             air = air.with_view_volume().with_overlay_exposure_adaptation();
             seen = seen.with_overcast_adaptation()?;
@@ -758,10 +809,18 @@ impl Solids {
     }
 }
 
+/// What the scene's ground is made of, where it is level to the horizon.
+fn level_ground(game: &TestGame) -> Option<Material> {
+    game.views[game.authority.state.scene]
+        .ground
+        .as_ref()?
+        .level()
+}
+
 /// The light of a sky: the Sun's by day and the Moon's, which stands opposite it, by night.
 fn air(
     sky: Sky,
-    ground: Option<Ground>,
+    ground: Option<&Ground>,
     height: f32,
 ) -> Result<AtmosphereFrame, thrum_render::error::RenderError> {
     let sun = sky.toward_sun();
@@ -782,7 +841,7 @@ fn air(
     } else {
         frame
     };
-    match sky.land.or(ground.map(|ground| ground.material.color)) {
+    match sky.land.or(ground.map(Ground::colour)) {
         Some(land) => {
             let [r, g, b, _] = land.0.map(|channel| channel.float().clamp(0.0, 1.0));
             frame.with_ground_colour([r, g, b])
@@ -942,7 +1001,7 @@ mod tests {
             entities.attach(turret).to(hull).keep_local(mount);
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut row = |game: &TestGame| {
@@ -997,7 +1056,7 @@ mod tests {
             flag
         })?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         for ticks in [1, 1, 2, 3, 1] {
@@ -1085,7 +1144,7 @@ mod tests {
         let load = game.spawn((Transform3d::at(0, 1, -2), cube()))?;
         game.set_resource(Pair(Some(cart), Some(load)))?;
         let capacity = u32::try_from(game.runtime.read().capacity()).unwrap();
-        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27);
+        let solids = Solids::of(&game, capacity, Reconstruction::Off, 1 << 27, None);
         let rows = (capacity * POOLS + 1) as usize;
         let mut rows = RenderExtractor::new(rows, rows);
         let mut last = [None; 2];

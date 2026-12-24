@@ -15,7 +15,7 @@ use crate::material::Model;
 use crate::stat_cache::{ScanCounts, StatCache};
 use crate::texture::Quality;
 use crate::write::ContainerWriter;
-use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, texture};
+use crate::{AudioKind, CookError, audio, cook_audio, font, mesh, sheet, soil, texture};
 
 mod identity;
 use identity::{action_key, action_key_sdk_sheet_group};
@@ -44,7 +44,7 @@ pub struct ProductSpec {
 /// One kind of authoring source file the installed cooker accepts.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SourceSpec {
-    /// Stable source kind identifier (`mesh`, `texture`, `volume`, `sprite_sheet`, `font`,
+    /// Stable source kind identifier (`mesh`, `texture`, `soil`, `volume`, `sprite_sheet`, `font`,
     /// `sound`, `music`, `animation_rig`, `locomotion_set`, `ragdoll_rig`, `face`).
     pub kind: &'static str,
     /// File extensions or filename patterns matched by the cooker.
@@ -107,6 +107,11 @@ pub fn supported_sources() -> Vec<SourceSpec> {
         SourceSpec {
             kind: "texture",
             patterns: &["*.png", "*.jpg", "*.jpeg"],
+            produces: vec![product_spec(ProductKind::Texture)],
+        },
+        SourceSpec {
+            kind: "soil",
+            patterns: &["soils/*/*.png", "soils/*/*.jpg", "soils/*/*.jpeg"],
             produces: vec![product_spec(ProductKind::Texture)],
         },
         SourceSpec {
@@ -187,6 +192,8 @@ pub fn classify_source(path: &Path) -> Option<SourceSpec> {
         Some("font")
     } else if crate::face::is_source(path) {
         Some("face")
+    } else if soil::folder(path).is_some() {
+        Some("soil")
     } else {
         let extension = path.extension()?.to_str()?.to_ascii_lowercase();
         if extension == ANIMATION_EXTENSION {
@@ -319,6 +326,8 @@ struct Job {
     inputs: Vec<(PathBuf, ContentHash)>,
     /// The glTF model behind a mesh, a head or one of a model's maps.
     model: Option<ModelJob>,
+    /// Which picture of a soil, whose source is a folder of them.
+    soil: Option<soil::Part>,
 }
 
 /// What a job takes from a glTF model.
@@ -1004,6 +1013,7 @@ impl Cooker {
         }
         let layers = self.layered_music_sources(&files, &mut plan.retry);
         let mut sources = BTreeMap::<String, Vec<_>>::new();
+        let mut soils = BTreeMap::<&Path, Vec<(PathBuf, ContentHash)>>::new();
         let mut sdk_sheet_sources = BTreeMap::<String, Vec<(&PathBuf, &ContentHash)>>::new();
         for (path, hash) in &files {
             if sheet::is_sdk_description(path) {
@@ -1013,6 +1023,11 @@ impl Cooker {
                         .or_default()
                         .push((path, hash));
                 }
+                continue;
+            }
+            if let Some(folder) = soil::folder(path) {
+                let pictures = soils.entry(folder).or_default();
+                pictures.push((path.clone(), *hash));
                 continue;
             }
             let family = if path
@@ -1230,9 +1245,11 @@ impl Cooker {
                         model,
                         part: ModelPart::Geometry,
                     }),
+                    soil: None,
                 });
             }
         }
+        self.plan_soils(soils, &mut plan.jobs);
         let mut parsed_sdk_sheets = Vec::new();
         for (name, paths) in sdk_sheet_sources {
             let [(path, hash)] = paths.as_slice() else {
@@ -1286,10 +1303,32 @@ impl Cooker {
                     source: self.config.source.join(&group.product),
                     inputs: inputs.clone(),
                     model: None,
+                    soil: None,
                 });
             }
         }
         plan
+    }
+
+    /// Two pictures for each folder of a soil.
+    fn plan_soils(&self, soils: BTreeMap<&Path, Vec<(PathBuf, ContentHash)>>, jobs: &mut Vec<Job>) {
+        for (folder, inputs) in soils {
+            let kind = ProductKind::Texture;
+            jobs.extend(soil::Part::ALL.map(|part| {
+                let inputs = part.sources(&inputs);
+                let quality = self.config.quality;
+                Job {
+                    name: logical_name(folder) + part.suffix(),
+                    kind,
+                    profile: Profile::Portable,
+                    key: part.key(action_key(kind, Profile::Portable, quality, true, &inputs)),
+                    source: self.config.source.join(folder),
+                    inputs,
+                    model: None,
+                    soil: Some(part),
+                }
+            }));
+        }
     }
 
     fn layered_music_sources<'a>(
@@ -1444,6 +1483,20 @@ impl Cooker {
                     import(&|path| mesh::cook(path, model).map(PreparedSource::Mesh))
                 }
             };
+        }
+        if let Some(part) = job.soil {
+            let pictures = job
+                .inputs
+                .iter()
+                .map(|(path, hash)| {
+                    let bytes = std::fs::read(self.config.source.join(path))?;
+                    if ContentHash::of(&bytes) != *hash {
+                        return Err(changed());
+                    }
+                    Ok((path.as_path(), bytes))
+                })
+                .collect::<Result<Vec<_>, CookError>>()?;
+            return soil::cook(part, &pictures).map(PreparedSource::Texture);
         }
         match job.kind {
             ProductKind::NavTile => Err(CookError::Source(
@@ -1674,6 +1727,11 @@ fn classify(path: &Path) -> Option<(String, ProductKind, bool)> {
     };
     if let Some(kind) = folder_kind {
         return Some((logical_name(path.parent()?), kind, false));
+    }
+    let name = path.file_name()?.to_str()?;
+    if name.ends_with(".map.png") {
+        // A map of a ground is compiled into the game.
+        return None;
     }
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     let kind = if MESH_EXTENSIONS.contains(&extension.as_str()) {
