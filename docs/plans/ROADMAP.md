@@ -14,7 +14,8 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   that fails gives the host's own world back.
 - **A 3D game can be written with the public crate.** `thrum new --template 3d` and `--template first-person` each start a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
-  materials, [glTF models](../sdk/models.md) with their materials and clips, a look that turns with the mouse, a stick or a
+  materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
+  feet as a rule moves them, a look that turns with the mouse, a stick or a
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
   ([light a 3D scene](../sdk/light3d.md)).
@@ -39,7 +40,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 |---|---|---|
 | Light | Lamps stop at walls on devices without rays too, and a room is lit in its first picture | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | A scene holds the screen's rate by itself, full screen at 120 Hz included, at two thirds of the screen's size or more | The same scenes and the templates, full screen, with what gave way named by `thrum mcp` |
-| Characters | Skinned models, gaits and held things ([design](next/people.md)) | A walking person in the template, driven by the same move |
+| Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
 | World | Weather, lakes, rivers, rain and woods as SDK calls ([design](next/world.md)) | `examples/starter` and the river valley are ported and lose their engine code |
 
 A fresh agent with only the installed tool makes a small 3D game from an empty folder. River Gun, which patches the engine
