@@ -96,9 +96,10 @@ CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true THRUM_REQUIRE_GPU=1 \
   ./dev cargo test --locked --offline --release -p v1-game --test it -- --ignored --exact exit_scene::<test>   # one long test
 ```
 
-The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves, one heavy run at a time. The
-capture and weather scripts do not: start them, and any script of your own that draws for long, with
-`python3 scripts/device_lock.py gpu -- <command>`. `quiet` also holds off the other devices.
+The `./dev` GPU commands, the exact images and paired timing take the GPU by themselves. The capture and weather scripts
+do not: start them, and any script of your own that draws for long, with `python3 scripts/device_lock.py gpu -- <command>`,
+or `chrome`. A few of those draw at the same time, beside one run of GPU tests. Start whatever you measure under `quiet`
+instead: it waits until nothing draws, and holds everybody else off until it ends. Build before you take either.
 
 ## Files and captures
 

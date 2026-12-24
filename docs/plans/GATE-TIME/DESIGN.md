@@ -75,9 +75,13 @@ its lane beside it, its work in `run_step` in `check.rs`, and when it runs in `s
 - **No empty test programs.** A library or program with no unit test says `test = false`, and a library with no doc
   example `doctest = false`. Cargo otherwise builds a program for each, and macOS scans every new program before it first
   starts, one at a time, at about a second for every 100 MB. The rule `test-flags` keeps the flags true.
-- **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, one each for `gpu`,
-  `chrome` and `simulator`; `quiet` takes them all. They are always taken in one order, so two runs cannot wait for each
-  other for ever. A run waits fifteen minutes and then answers 75. The exact images still build while they hold one.
+- **Only what measures has the GPU to itself.** With twelve builders on one Mac, eleven runs once waited an hour for one
+  lock while the processors idled, and nine of them timed nothing. A run of GPU tests fills the GPU by itself, so there is
+  one of those at a time. A few captures, films and page checks draw beside it. `quiet` waits for them all, lets nobody
+  else begin, and holds Chrome and the simulator too, which draw on the same GPU.
+- **Builds come before a lock.** The locks are files in `~/Library/Application Support/Thrum/locks`, always taken in one
+  order, so two runs cannot wait for each other for ever. A run waits fifteen minutes and then answers 75. The exact
+  images still build while they hold one.
 - **`check` does not compile incrementally; `quick` and `./dev cargo` do.** The compiler can crash on incremental
   state after a checkout changes revision. `scripts/build_folder.py` holds that state under 8 GiB a checkout, and keeps
   the build folder out of Spotlight's sight, which otherwise takes three of an M3 Max's cores while a checkout builds.

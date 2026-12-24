@@ -456,7 +456,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command != 'guard':
-            devices = ('gpu', 'chrome') if args.command == 'verify' else device_lock.DEVICES
+            devices = ('gpu', 'chrome') if args.command == 'verify' else (device_lock.QUIET,)
             if not set(devices) <= device_lock.held():
                 again = [sys.executable, str(Path(__file__).resolve()), args.command]
                 return subprocess.run(device_lock.wrap(devices, again), cwd=ROOT).returncode

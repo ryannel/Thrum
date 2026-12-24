@@ -1,9 +1,10 @@
-//! One heavy GPU run at a time on this Mac.
+//! One run of GPU tests at a time on this Mac, and none while somebody measures.
 //!
-//! Device tests, long tests and exact images each hold a lock file while they use the GPU, and
-//! wait for it while another checkout does. `scripts/device_lock.py` takes the same files, and names
-//! the ones it holds to its command in `THRUM_LOCKS_HELD`, so a command run under it takes nothing
-//! twice. The lock ends with the process that holds it, however that ends.
+//! A run of tests keeps the GPU busy by itself, so a second would only slow both and trip their time
+//! limits. A capture or a film draws little and goes on beside it. A measurement has the GPU to itself.
+//! `scripts/device_lock.py` takes the same lock files for those two, and names what it holds to its
+//! command in `THRUM_LOCKS_HELD`, so a command run under it takes nothing twice. A lock ends with the
+//! process that holds it, however that ends.
 
 use std::{
     env,
@@ -29,9 +30,17 @@ const SHADER_CACHE_PREFIX: &str = "thrum-gpu-tests.";
 /// The largest cache a package keeps. Shaders that have since changed stay in it until then.
 const SHADER_CACHE_BYTES: u64 = 1 << 30;
 
-/// The GPU lock, or leave to run without it. Dropping it gives the GPU back.
+/// The locks that hold the GPU, or leave to run without them. Dropping it gives the GPU back.
 pub(crate) struct Slot {
-    _held: Option<File>,
+    _held: Vec<File>,
+}
+
+/// Whether anybody else may hold a lock at the same time.
+#[derive(Clone, Copy)]
+enum With {
+    Nobody,
+    /// Others who ask for it in this way.
+    Others,
 }
 
 /// The folder of this user's device locks, shared by every checkout.
@@ -53,7 +62,7 @@ fn wait_setting(text: Option<&str>) -> Result<Duration, String> {
 }
 
 /// Waits up to `wait` for the lock at `path`. `None` when it was not granted in that time.
-fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
+fn lock(path: &Path, wait: Duration, with: With) -> Result<Option<File>, Box<dyn Error>> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -67,9 +76,13 @@ fn lock(path: &Path, wait: Duration) -> Result<Option<File>, Box<dyn Error>> {
     let mut file = open(path)?;
     let started = Instant::now();
     let mut told = false;
-    for wanted in [&next, &file] {
+    for (wanted, with) in [(&next, With::Nobody), (&file, with)] {
         loop {
-            match wanted.try_lock() {
+            let granted = match with {
+                With::Nobody => wanted.try_lock(),
+                With::Others => wanted.try_lock_shared(),
+            };
+            match granted {
                 Ok(()) => break,
                 Err(TryLockError::WouldBlock) => {}
                 Err(TryLockError::Error(error)) => return Err(error.into()),
@@ -141,15 +154,20 @@ pub(crate) fn take(what: &str) -> Result<Result<Slot, u8>, Box<dyn Error>> {
     if env::var(SLOT_ENV).is_ok_and(|value| value == "none")
         || held.split(',').any(|resource| resource == "gpu")
     {
-        return Ok(Ok(Slot { _held: None }));
+        return Ok(Ok(Slot { _held: Vec::new() }));
     }
     let wait = wait_setting(env::var(WAIT_ENV).ok().as_deref())?;
-    if let Some(file) = lock(&directory()?.join("gpu.lock"), wait)? {
+    let folder = directory()?;
+    if let Some(tests) = lock(&folder.join("gpu-tests.lock"), wait, With::Nobody)?
+        && let Some(gpu) = lock(&folder.join("gpu.lock"), wait, With::Others)?
+    {
         // macOS keeps a user's caches in `C`, beside their temporary folder `T`.
         if let Some(user) = env::temp_dir().parent() {
             trim_shader_caches(&user.join("C"), SHADER_CACHE_BYTES)?;
         }
-        return Ok(Ok(Slot { _held: Some(file) }));
+        return Ok(Ok(Slot {
+            _held: vec![gpu, tests],
+        }));
     }
     writeln!(
         io::stderr().lock(),
@@ -164,18 +182,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn one_holder_at_a_time_and_the_next_gets_it_when_it_ends() {
+    fn who_shares_draws_beside_others_and_who_does_not_is_alone() {
         let folder = env::temp_dir().join(format!("thrum-gpu-lock-{}", std::process::id()));
         let path = folder.join("gpu.lock");
-        let first = lock(&path, Duration::ZERO).unwrap().unwrap();
-        assert!(lock(&path, Duration::ZERO).unwrap().is_none());
+        let ask = |with| lock(&path, Duration::ZERO, with).unwrap();
+        let drawing = [ask(With::Others).unwrap(), ask(With::Others).unwrap()];
+        assert!(ask(With::Nobody).is_none());
+        drop(drawing);
+        let first = ask(With::Nobody).unwrap();
+        assert!(ask(With::Others).is_none());
+        assert!(ask(With::Nobody).is_none());
         let holder = std::fs::read_to_string(&path).unwrap();
         assert!(
             holder.contains(&std::process::id().to_string()),
             "{holder:?}"
         );
         drop(first);
-        assert!(lock(&path, Duration::ZERO).unwrap().is_some());
+        assert!(ask(With::Nobody).is_some());
         std::fs::remove_dir_all(folder).unwrap();
     }
 
@@ -183,10 +206,11 @@ mod tests {
     fn a_run_that_asks_again_at_once_comes_after_the_one_that_waits() {
         let folder = env::temp_dir().join(format!("thrum-gpu-turn-{}", std::process::id()));
         let path = folder.join("gpu.lock");
-        let first = lock(&path, Duration::ZERO).unwrap().unwrap();
+        let ask = |path: &Path, wait, with| lock(path, wait, with).unwrap();
+        let first = ask(&path, Duration::ZERO, With::Others).unwrap();
         let waiting = thread::spawn({
             let path = path.clone();
-            move || lock(&path, Duration::from_secs(30)).unwrap().unwrap()
+            move || ask(&path, Duration::from_secs(30), With::Nobody).unwrap()
         });
         // It is next once it holds the second lock.
         let next = File::open(path.with_extension("next")).unwrap();
@@ -194,8 +218,9 @@ mod tests {
             next.unlock().unwrap();
             thread::sleep(Duration::from_millis(1));
         }
+        // Whoever draws can share with the first, and would keep out the one that measures.
+        assert!(ask(&path, Duration::ZERO, With::Others).is_none());
         drop(first);
-        assert!(lock(&path, Duration::ZERO).unwrap().is_none());
         drop(waiting.join().unwrap());
         std::fs::remove_dir_all(folder).unwrap();
     }

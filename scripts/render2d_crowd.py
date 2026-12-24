@@ -238,7 +238,7 @@ def run(args):
                         retained_sha256=digest(RETAINED))
         if args.action == "band":
             output = scratch / "band.json"
-            invoke(device_lock.wrap("gpu", [artifact, "band", 10000, 320, 200, "whole", output]))
+            invoke(device_lock.wrap("quiet", [artifact, "band", 10000, 320, 200, "whole", output]))
             receipt = json.loads(output.read_text()) | identity
             record(receipt, evidence_output(args, commit))
             return

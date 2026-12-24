@@ -203,7 +203,7 @@ def run_pairs(driver, plan, folder, locked=False):
     env = {name: value for name, value in os.environ.items() if not name.startswith('THRUM_')}
     command = [str(driver), 'pairs', str(folder / 'plan.json'), str(folder)]
     if locked:
-        command = device_lock.wrap('gpu', command)
+        command = device_lock.wrap('quiet', command)
     done = subprocess.run(command, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if done.returncode:
         dropped = 'command buffer failed' in done.stderr

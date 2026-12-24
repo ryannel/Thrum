@@ -1,4 +1,4 @@
-"""The device lock: one holder at a time, nothing taken twice, and the command's own exit code."""
+"""The device lock: who draws together, who is alone, nothing taken twice, and the command's own exit code."""
 import os
 from pathlib import Path
 import subprocess
@@ -35,13 +35,39 @@ class DeviceLock(unittest.TestCase):
         holder = (Path(self.env["THRUM_LOCK_DIR"]) / "gpu.lock").read_text()
         self.assertIn("held by process", holder)
 
+    def give_back(self, files):
+        for file in files:
+            file.close()
+
+    def test_a_few_draw_together_and_who_measures_is_alone(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            drawing = [device_lock.take("gpu", 0) for _ in range(device_lock.SIDE_BY_SIDE["gpu"])]
+            self.assertTrue(all(drawing))
+            self.assertIsNone(device_lock.take("gpu", 0), "every place is taken")
+            self.give_back(drawing.pop())
+            self.assertIsNone(device_lock.take("gpu", 0, alone=True), "others still draw")
+            for files in drawing:
+                self.give_back(files)
+            measuring = device_lock.take("gpu", 0, alone=True)
+            self.assertIsNone(device_lock.take("gpu", 0), "somebody measures")
+            self.give_back(measuring)
+            screen = device_lock.take("simulator", 0)
+            self.assertIsNone(device_lock.take("simulator", 0), "one screen")
+            self.give_back(screen)
+
+    def test_nothing_measures_inside_a_command_that_shares(self):
+        shared = self.lock("gpu", device_lock.wrap("quiet", ["true"], wait="0"))
+        self.assertEqual(shared.returncode, 2)
+        self.assertIn("start the outer command under quiet", shared.stderr)
+        self.assertEqual(self.lock("quiet", device_lock.wrap("quiet", ["true"], wait="0")).returncode, 0)
+
     def test_a_run_that_asks_again_at_once_comes_after_the_one_that_waits(self):
         with mock.patch.dict(os.environ, self.env, clear=True):
             first = device_lock.take("gpu", 0)
-            waiting = subprocess.Popen(device_lock.wrap("gpu", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
+            waiting = subprocess.Popen(device_lock.wrap("quiet", ["true"], wait="30s"), stderr=subprocess.PIPE, text=True)
             self.assertIn("waiting up to 30 s for gpu", waiting.stderr.readline())
-            first.close()
-            self.assertIsNone(device_lock.take("gpu", 0))
+            self.assertIsNone(device_lock.take("gpu", 0), "it would keep out the one that measures")
+            self.give_back(first)
             self.assertEqual(waiting.wait(), 0)
             waiting.stderr.close()
 

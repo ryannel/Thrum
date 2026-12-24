@@ -330,7 +330,7 @@ def pack(args):
 
 
 def measure(args):
-    if not set(device_lock.DEVICES) <= device_lock.held():
+    if device_lock.QUIET not in device_lock.held():
         raise ValueError('run measure under python3 scripts/device_lock.py quiet --')
     reservation = sorted(device_lock.held())
     began = time.time()
