@@ -22,7 +22,8 @@ use thrum_asset::{AssetStore, HeadWatcher, Manifest};
 use crate::CookedSource;
 use crate::mesh_upload::MeshUpload;
 use crate::skin::resident::Resident as SkinResident;
-use thrum_asset::animation::{Clip, LocomotionSet, Skeleton, Skin, SkinnedProduct};
+use thrum_animation::cloth::Garment;
+use thrum_asset::animation::{Clip, ClothRig, LocomotionSet, Skeleton, Skin, SkinnedProduct};
 
 type SkinHashes = Vec<ContentHash>;
 #[cfg(not(target_arch = "wasm32"))]
@@ -1290,6 +1291,10 @@ impl Loader {
             if let Some(set) = moved.or(placement.gaits.as_ref()) {
                 hashes.push(hash(set, ProductKind::LocomotionSet, portable)?);
             }
+            let cloths = hashes.len();
+            for cloth in &placement.cloths {
+                hashes.push(hash(cloth, ProductKind::ClothRig, portable)?);
+            }
             let resident = if let Some(resident) =
                 skins.get(&hashes).or_else(|| confirmed.skins.get(&hashes))
             {
@@ -1303,22 +1308,29 @@ impl Loader {
                     for clip_hash in &hashes[2..clips_end] {
                         clips.push(Clip::open(product(clip_hash)?)?);
                     }
-                    let locomotion = hashes[clips_end..]
+                    let garments = hashes[cloths..].iter().map(|cloth| {
+                        let rig = ClothRig::open(product(cloth)?)?;
+                        Garment::new(rig, &skeleton, &skin).map(Arc::new)
+                    });
+                    let garments = garments.collect::<Result<Vec<_>, _>>()?;
+                    let locomotion = hashes[clips_end..cloths]
                         .first()
                         .map(|set| {
                             let set = Arc::new(LocomotionSet::open(product(set)?)?);
                             thrum_animation::Locomotion::new(set, &skeleton).map(Arc::new)
                         })
                         .transpose()?;
-                    SkinnedProduct::with_clips(skeleton, skin, clips).map(|p| (p, locomotion))
+                    SkinnedProduct::with_clips(skeleton, skin, clips)
+                        .map(|p| (p, locomotion, garments))
                 })()
                 .map_err(|error| error.to_string())?;
-                let (assembled, locomotion) = assembled;
+                let (assembled, locomotion, garments) = assembled;
                 Arc::new(SkinResident::stage(
                     &self.device,
                     plan,
                     assembled,
                     locomotion,
+                    garments,
                 )?)
             };
             let (products, look) = self.prepare_skin_look(

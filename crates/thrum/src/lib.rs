@@ -67,6 +67,7 @@ pub use error::{Diagnostic, Error, Result};
 pub use frame::SceneRequest;
 pub use frame::camera::Camera2d;
 pub use frame::camera3d::{Camera3d, Ray3d};
+pub use frame::cloth::{ClothLook, ClothPart};
 pub use frame::figure::{Figure, FigureLook, FootLook};
 pub use frame::held::HeldModel;
 pub use frame::input::Key;
@@ -363,7 +364,9 @@ pub mod __derive {
         EventCursor, FrameArgument, FrameCallback, FrameContext, FrameFunction, FrameFunctions,
         FrameShape, FrameTime, MakeValue, Need,
     };
-    pub use crate::game::{FirstScene, GamePart, Measured, Steering, link_figures, link_models};
+    pub use crate::game::{
+        FirstScene, GamePart, Measured, Steering, link_cloths, link_figures, link_models,
+    };
     pub use crate::input::aim::AimLimits;
     pub use crate::input::frame::{Admission as InputAdmission, Cursor as InputCursor};
     pub use crate::input::{

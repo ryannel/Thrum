@@ -157,7 +157,7 @@ pub(crate) fn wants_json(input: &[String]) -> bool {
 }
 
 /// Take `--message-format` out of a finishing command's arguments, so no command reads it itself.
-fn take_format(input: Vec<String>) -> Result<Vec<String>, String> {
+pub(crate) fn take_format(input: Vec<String>) -> Result<Vec<String>, String> {
     let mut rest = Vec::with_capacity(input.len());
     let mut words = input.into_iter();
     while let Some(word) = words.next() {

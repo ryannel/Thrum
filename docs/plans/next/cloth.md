@@ -1,40 +1,26 @@
 # Cloth and soft things
-Part 1 is the book page `docs/sdk/cloth.md` as it reads when the work is done. Part 2 is for the builder.
+A cloak swings: [the book's page](../../sdk/cloth.md) teaches it, and the third-person template's hero wears one. Part 1 is
+what that page says next. Part 2 is for the builder.
 
-# Part 1. Cloaks, flags, nets and things that squash
+# Part 1. Clothes, flags, nets and things that squash
 There are two kinds of cloth, and they take the same words. **`Cloth`** is for the eye: a cloak, a skirt, hair, a strap,
 a flag, a curtain, a sail. It swings, settles and streams in the wind on each screen. No rule can see it, and it costs
 the rules nothing. **`Cloth3d`** is a thing in the world: a net that stops a ball, a tarpaulin to stand on, a sheet that
 a sword cuts. It costs each tick on every machine. **`Soft`** and **`Soft3d`** are the same pair for things that squash:
 a slime that flattens as it lands, and a cushion that sinks under whoever steps on it. Start with the one for the eye.
 
-## Give somebody a cloak
-Name the cloak in the model's file and it swings. There is nothing to write in the game:
-```rust
-use thrum::prelude::*;
-mod art;
-fn hero() -> impl Spawn {
-    (Transform3d::ORIGIN, Model::new(art::PERSON), Figure::new())
-}
-```
-Here `person.glb` has a mesh called `Cloak` beside the body. It hangs from its top edge, lifts when the hero runs, wraps
-round when they turn, and stays outside the legs and arms. Any rigged model will do, [`Figure`](people.md) or not.
-
-The tool reads the names of meshes and joints a word at a time, whatever the capitals and numbers: `cape_01` and
-`LongCape` have the word Cape, and `Clothes` does not have the word Cloth.
+## Name it in the file
+Beside Cloak and Cape the tool finds more, on any rigged model, [`Figure`](../../sdk/figures.md) or not:
 | In the file | It becomes |
 | --- | --- |
-| A mesh called Cloak, Cape, Skirt, Ponytail or Braid | Cloth, held where it is highest |
+| A mesh called Skirt, Ponytail or Braid | Cloth, held where it is highest |
 | Two or more joints in a row with one of those names, or Hair, Robe, Scarf or Strap | The same, swung joint by joint |
 | A mesh called Hair, Robe, Scarf, Strap or Cloth | It follows the bones, and the tool offers the line that frees it |
-| Anything else, and any mesh that lies on the body all over | It follows the bones, as always |
 
-A chain that a clip already moves is left to the clip. Make the cloak a mesh of its own, as detailed as you like, with
-the skin under it left in. Thrum moves a coarse net of points, and the drawn cloak follows that. `thrum cloth person`
-prints what was found, and why:
+A chain that a clip already moves is left to the clip. `thrum cloth person` says why a part is left to the bones:
 ```text
 part    from   held by          points  far   fabric
-CLOAK   mesh   chest, top 5 cm  303     116   WOOL, by its name
+CLOAK   mesh   chest, top 5 cm  227     101   WOOL, by its name
 Left to the bones: Scarf. The clip Walk moves it.
 Left to the bones: Hair. To let it swing, put `"Hair": ()` under parts in person.cloth.ron.
 ```
@@ -140,11 +126,8 @@ A sheet for the rules has 144 points, 12 by 12, and `.points(8, 8)` makes it coa
 pressed and carries what lies on it.
 
 ## Good to know
-- **The same picture twice.** Played again or captured at a tick, a cloak hangs in the same folds, though each player in
-  a match sees folds of their own. It stands still in a pause and in a [hit stop](feel.md#stop-for-a-blow), and goes
-  along when its wearer is put elsewhere. When the camera cuts to people who run, their cloaks already stream.
-- It feels at most 1.2 g of a character's start, stop or turn, for characters in games turn faster than people can. For
-  a whip or a comet's tail, `.lively()` lets it feel everything.
+- Each player in a match sees folds of their own. In a [hit stop](feel.md#stop-for-a-blow) cloth stands still as in a pause.
+- For a whip or a comet's tail, `.lively()` lets it feel all of its wearer's starts, stops and turns.
 - **How many.** The four largest in the picture get every point, the next sixteen a third, and the rest follow the
   bones: 3 to 4 milliseconds a tick with all twenty, and half a millisecond for one hero. The game's lower quality
   setting gives two and ten, for about half of it. `thrum mcp` says who got what.
@@ -152,22 +135,7 @@ pressed and carries what lies on it.
 
 ## When it looks wrong
 In `thrum mcp`, `cloth` with an entity answers for the shown tick: each part, its points, how far it is stretched, and
-the limb it is deepest inside. `picture` with `show` of `["cloth"]` draws the net and limbs. A test:
-```rust
-#[test]
-fn the_cloak_stays_out_of_the_legs() -> Result {
-    let mut game = game().test()?;
-    let hero = game.single::<With<Figure>>()?;
-    for tick in 0..240 {
-        game.steer(Walk::GO, [vec2(0, 1), vec2(1, 0), vec2(-1, -1), vec2(0, 0)][tick / 60]);
-        game.step()?;
-        game.screen().picture(true)?;
-        let cloak = game.screen().cloth(hero, art::person::CLOAK).unwrap();
-        assert!(cloak.inside < 0.01, "{cloak:?}");
-    }
-    Ok(())
-}
-```
+the limb it is deepest inside. `picture` with `show` of `["cloth"]` draws the net and limbs.
 | What you see | What to change |
 | --- | --- |
 | A knee shows through, or it stands off the body | Look with `show`. Change that limb under `limbs:`, or `reach` |
@@ -180,14 +148,14 @@ fn the_cloak_stays_out_of_the_legs() -> Result {
 drawn vertices, uneven as an artist's. For eleven seconds it stands, starts at 25 m/s², runs at 5 m/s, turns back,
 circles, walks and stops. Release builds on an M3 Max, one thread, load 20 to 75, and Node's V8, which is Chrome's.
 
-`thrum-deformables` has a proved kernel of points, without moving pins, limbs or wind. Nothing draws cloth.
-`ModelInstances` draws a skin of up to 255 joints from rows written for each picture, and the figure host
-(`crates/thrum/src/game/figures.rs`, being built) walks each body by ticks.
+**What stands is the first slice:** a cloak of wool on a model that walks as a `Figure`. [DEFORMABLES](../DEFORMABLES/DESIGN.md)
+holds what binds it, the figure host steps it beside each body (`crates/thrum/src/game/figures/cloths.rs`), and
+`ModelInstances` draws it as more joints of the wearer's own skin.
 
 ## Two solvers, one set of words
 | | For the eye | For the rules |
 | --- | --- | --- |
-| Who steps it | The figure host's neighbour, `game/cloths.rs`, in `ScreenState` | `physics3d::step` |
+| Who steps it | The figure host, `game/figures/cloths.rs`, on each screen | `physics3d::step` |
 | How | Points and lengths, one pass a sub-step (XPBD) | All points and what lies on them in one matrix |
 | Touches | Limbs, the floor, eight colliders near it, one way | Bodies and the level, both ways |
 | Kept | Never | World state: saved, sent, rewound |
@@ -198,22 +166,23 @@ refuses `Left`, `Right`, `Corners` and `Edges`. **One solver for both was tried 
 by one](#the-rules-sheet) never come to rest. For a cloak, which carries nothing, they are right and cost a fifth.
 
 ## The eye's kernel
-It goes in `thrum-deformables` in place of the kernel and fixtures there, in the rules' arithmetic (`+ - * / sqrt` on
-`Number`). That costs nothing, and the Mac and V8 end 600 ticks on one digest, for `scripts/deformables_conformance.py`
-to go on proving. Each tick, in order:
+`thrum-deformables` holds it, in the rules' arithmetic (`+ - * / sqrt` on `Number`). That costs nothing, and the Mac, V8
+and the simulator end a recorded run on one digest (`scripts/deformables_conformance.py`). `stiff` and the wind wait for
+their slices. Each tick, in order:
 1. **Carry.** What the wearer did beyond 12 m/s² and one turn a second is not felt: move all free points along by it, or
    a hard turn throws the cloak over the shoulders.
 2. **Gather** the pairs of a point and a limb that can meet in this tick, by both their speeds: 6% of all pairs.
 3. **Sub-steps** of 1/480 s, 8 in a tick of 1/60. In each: gravity; damping 0.4 a second; air; `stiff`; held points
    between their places at the two ticks; each length once, in cooked order; leashes; limbs, moved to this sub-step;
-   then speeds from places.
+   then speeds from places, and the rest of the slow ones.
 - **Air** speeds a point up along its normal `n` by `air × 0.17 / weight × (|b| + 2) × b`, where `b = (wind - v)·n`, and
   by no more than half of `b` in a sub-step. The 2 m/s is the drag of still air. Without it a cotton curtain blown on
   for a second is 32 cm out three seconds later, and with it 1 cm. Plain damping would do that too, and deaden the flag.
 - **`stiff`** speeds a point toward where the bones would have it by `900 stiff²` a second squared for each metre
   between, and damps its speed against that place's by `18 stiff` a second.
 - **Rest.** A point slower than 3 cm/s loses `20 × (1 - speed / 3 cm/s)` of its speed a second. Ten seconds after a run,
-  the wearer frozen, no point of a cooked net goes 1 mm in a second. Without this and the still air some go 1 cm.
+  the wearer frozen, no drawn vertex goes a tenth of a millimetre in a second. It has to come after the lengths: before
+  them, some points crept by 5 mm a second.
 - **Lengths** are the net's edges, rigid when stretched and soft when shortened (3,000 N/m, or the bend if that is
   more), as real cloth buckles where it is squeezed, and one across each pair of faces for the bend. A sheet's are the
   same. A bend between every second point of an even grid is no substitute: it crawls by 12 mm a second for ever.
@@ -235,15 +204,17 @@ First values, seen on that cloak, for slices 2 and 4 to tune by eye. Bend is for
 | Rules: stretch, kN/m; loss, ms | 50; 40 | 200; 40 | 100; 40 | 540; 40 | 540; 40 | 20; 300 | 100; 40 |
 
 ## What it costs, and who gets how many points
-| Nets as the cook makes them, best and median, load 41 to 55 | Mac | V8 |
+| The template's cloak in a tick, best and median, load 36 to 46 | Mac | Chrome |
 | --- | --- | --- |
-| Full: 303 points, 8 sub-steps | 0.20, 0.26 ms | 0.24, 0.32 ms |
-| Coarse: 116 points, 4 sub-steps | 0.04, 0.06 ms | 0.05, 0.07 ms |
-| 4 full and 16 coarse; 2 and 10 | 1.7, 1.9 ms; 1.0, 1.1 | 2.1, 2.3 ms; 1.2, 1.3 |
+| Full: 227 points, 8 sub-steps | 0.19, 0.19 ms | 0.19, 0.19 ms |
+| Coarse: 101 points, 4 sub-steps | 0.05, 0.05 ms | 0.05, 0.05 ms |
+| One more pose of its wearer, at the tick | 0.001 ms | 0.003 ms |
+| The points' frames, a picture | 0.006 ms | 0.010 ms |
 
-**The budget for twenty is 4 ms a tick in Chrome:** 2.3 for the cloth, 0.3 to 1.5 for one more pose of each body, and
-0.2 a picture for the points' frames. If slice 2 measures more, first the coarse go to ten, then the full to two, the
-lower setting. Counts come from the setting and never from a clock, or two runs would differ.
+`scripts/deformables_conformance.py costs` measures them. Today every near wearer has the full net.
+**The budget for twenty is 4 ms a tick in Chrome,** and four full and sixteen coarse should take 1.6. If slice 2 measures
+more, first the coarse go to ten, then the full to two, the lower setting. Counts come from the setting and never from a
+clock, or two runs would differ.
 
 **On the processor.** On the M3 Max's GPU one cloak took 0.23 ms and twenty as much. A crowd gains there and a hero
 nothing, but here the pose is at hand, a windowless test sees the cloak and a rewind can start again.
@@ -272,9 +243,11 @@ place only when it is a fifth larger, and keeps a place for half a second at lea
 - **So a rewind cannot guess.** In a `dev` build the host keeps every near body, its cloths and its rank once in 60
   ticks, for the 480 ticks it keeps samples: 8 KB a cloak each time. A rewind steps from the last one kept, and the same
   bits come out if the level under the feet is the same. Feet are then exact too, not close as [people](people.md) says.
-- **A wearer put elsewhere** (`state.cuts`), a new model and a correction of your own character carry the points along
-  whole. **A capture** at a tick has played the same ticks. In another view, or at another picture rate, a cloth may
-  have come into view at another tick; test only one that stays in view.
+- **A wearer put elsewhere** (`state.cuts`) and a correction of your own character carry the points along whole. The body
+  goes on in its stride too (`Body::put`): one that began again from its idle pulled its legs through the cloak and its
+  collar off the shoulders. A new model starts its own cloth. **A capture** at a tick has played the same ticks. In
+  another view, or at another picture rate, a cloth may have come into view at another tick; test only one that stays in
+  view.
 
 ## What the cook makes
 - **Limbs,** a product of every rigged model that has cloth. For each joint, take the vertices it carries most, the
@@ -348,12 +321,8 @@ more. Two sub-steps came to the same rest for half the time: slice 7 tries them.
 
 ## Slices
 Judged on the Mac and in Chrome, in motion, by somebody who did not build it, the whole look first.
-1. **A cloak on the template's person.** After the people chapter's first slice. `person.py` writes one. The limbs,
-   nets, shapes, kernel, host and drawing, `game.screen().cloth` and `thrum cloth`. *Proof:* the page's test passes; the
-   course above and a figure of eight show no leg through the cloak and no jump when the wearer is put elsewhere; it
-   holds still in a pause and in a hit stop of half a second; ten seconds after the wearer is frozen no drawn vertex
-   moves 1 mm in a second; one digest from one recorded run of poses on the Mac, in Chrome and on the simulator; two
-   runs captured at one tick are the same picture. Time both nets and the pose at the tick in Chrome.
+1. **A cloak on the template's person.** Built, and taught in [the book](../../sdk/cloth.md). It holds still in a pause. A
+   hit stop is the same thing to it, and [feel](feel.md) proves that when it builds one.
 2. **Anybody's clothes, and many of them.** Joint chains, `Cloth` with parts and fabrics, `.cloth.ron`, `_hold`, a
    skirt, hair and a strap; ranks, copies and blends. *Proof:* three models from different tools, one with a skirt and
    one with joints in its cape, need no file beside them, and none loses its hair, strap or clothes; `_hold` painted in
@@ -387,7 +356,7 @@ pose. **A sphere behind each vertex** (Unreal, Jolt) suits tight clothes, and no
 - **No bought character was tried.** Clothes with two layers, millimetres apart, should become one net: join vertices
   that face opposite ways within 1.5 cm. No hair or strap was drawn, and `stiff` only on a cloak.
 - **The net's folds** are a little lumpier than an even grid's, which itself creeps 5 to 8 mm a second at rest.
-- **The pose at the tick** is an estimate, for slice 1 to time. **An iPhone** was not timed: start with two and ten.
+- **An iPhone** was not timed: start with two and ten.
 - **A crate on a sheet** lay alone in the probe and could slide but not turn. Slice 7 finds out about heaps.
 - **The flag** beats 1.5 times a second at 8 m/s and 2.7 at 15, its corner going a metre to and fro. Nobody has seen it
   move. **A sitting person's cloak** passes through the chair until slice 4 brings `meets`.

@@ -20,6 +20,7 @@ pub(super) fn commands() -> Vec<(&'static str, CliEntry)> {
     let mut commands = play_commands();
     commands.extend(make_commands());
     commands.extend(ask_commands());
+    commands.push(crate::cloth::command());
     commands
 }
 

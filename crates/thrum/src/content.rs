@@ -270,6 +270,25 @@ macro_rules! __figures {
     };
 }
 
+/// Link what makes the cloths of a [`Figure`](crate::Figure) swing. The generated asset catalog says
+/// this when a model has one, so a game without cloth carries none of that code.
+///
+/// ```standalone_crate
+/// thrum::__cloths!();
+/// ```
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __cloths {
+    () => {
+        const _: () = {
+            extern "C" fn register() {
+                $crate::__derive::link_cloths();
+            }
+            $crate::__at_startup!(register);
+        };
+    };
+}
+
 /// Declare typed record names that startup checks even in untaken rule branches.
 ///
 /// ```standalone_crate

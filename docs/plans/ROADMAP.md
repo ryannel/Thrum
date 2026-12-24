@@ -15,7 +15,7 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 - **A 3D game can be written with the public crate.** `thrum new --template 3d` and `--template first-person` each start a
   small game to change ([the first 3D game](../sdk/first3d.md)). It has a camera that stays out of walls, built-in shapes and
   materials, [glTF models](../sdk/models.md) with their materials and clips, [people who walk](../sdk/figures.md) with planted
-  feet as a rule moves them, a look that turns with the mouse, a stick or a
+  feet as a rule moves them, [cloaks that swing](../sdk/cloth.md), a look that turns with the mouse, a stick or a
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
   It is drawn with the standard look, with lamps and a sky that can be hazy, dusk or night
@@ -171,7 +171,8 @@ In rough order, by what each does for the vision. Take one when the item before 
   thirds of the panel's size or more.
 - **Water, clouds and wet ground worth travelling for:** breaking waves, falls, storms that arrive. What a look review of River
   Bend and the starter asks for comes first.
-- **Cloth and soft bodies** ([design](next/cloth.md)): cloaks on people first, then flags, nets and things that squash.
+- **More cloth, and soft bodies** ([design](next/cloth.md)): anybody's skirt, hair and straps, many wearers at once, then flags,
+  nets and things that squash.
 - **Split screen** ([design](next/views.md)): two players on one screen, and two variants of a game side by side for a person and
   an agent to compare.
 - **Hosted matches** ([design](MATCH-HOSTING/DESIGN.md)): a match service that keeps itself running, proved on this Mac. A rented

@@ -59,6 +59,7 @@ impl Props {
                 name: model.name.clone(),
                 clips: model.clips.iter().map(|clip| clip.name.clone()).collect(),
                 walks: model.no_figure.is_none(),
+                cloths: model.cloths.clone(),
             })
             .collect();
         Some(Self {
@@ -213,8 +214,12 @@ impl Props {
         let walked = shown.figure.filter(|figure| !figure.joints.is_empty());
         let pose = pose.or_else(|| {
             let first = joints.len();
-            joints.extend_from_slice(walked?.joints);
-            Some(InstancePose::Joints(first))
+            let walked = walked?;
+            joints.extend_from_slice(walked.joints);
+            Some(match walked.reach {
+                Some(reach) => InstancePose::Worn { first, reach },
+                None => InstancePose::Joints(first),
+            })
         });
         into.push(ModelInstance {
             model: index,
@@ -301,7 +306,7 @@ impl Props {
 }
 
 impl Source {
-    /// Give the figures the gaits that the renderer holds.
+    /// Give the figures the gaits and the cloths that the renderer holds.
     pub(super) fn lend_gaits(&self, game: &mut TestGame) {
         let Some(props) = &self.assets.props else {
             return;
@@ -310,7 +315,8 @@ impl Source {
             if model.no_figure.is_none()
                 && let Some(gaits) = props.list.gaits(index)
             {
-                game.screen.figures.take_gaits(model.id, gaits);
+                let garments = props.list.garments(index);
+                game.screen.figures.take_gaits(model.id, gaits, garments);
             }
         }
     }

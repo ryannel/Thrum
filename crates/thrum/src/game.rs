@@ -171,6 +171,16 @@ pub fn link_figures() {
     figures::host::install();
 }
 
+/// Keep the swinging of cloths in this program. `__cloths!` calls it at startup.
+///
+/// ```
+/// thrum::__derive::link_cloths();
+/// ```
+pub fn link_cloths() {
+    #[cfg(feature = "play")]
+    figures::cloths::install();
+}
+
 /// A rules-module declaration or function supplying part of a game description.
 #[doc(hidden)]
 ///
