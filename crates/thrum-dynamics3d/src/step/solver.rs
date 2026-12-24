@@ -6,7 +6,7 @@
 use thrum_core::profile::Number as N;
 use thrum_sim3d::{ContactManifold, Vector3};
 
-use super::{SLOP, Settings, joints::Joints, seams::unit};
+use super::{SLOP, Settings, cars::Cars, joints::Joints, seams::unit};
 use crate::{
     Body, BodyKind, BodyState, Inertia, Turn,
     contacts::{ContactEntry, ContactKey, ContactPoint},
@@ -628,6 +628,7 @@ pub(super) fn solve<'a>(
     motions: &mut [Motion],
     constraints: &mut [Constraint],
     joints: &mut Joints,
+    cars: &mut Cars,
 ) {
     let h = rates.h;
     for substep in 0..settings.substeps {
@@ -644,6 +645,7 @@ pub(super) fn solve<'a>(
         for contact in constraints.iter() {
             contact.warm_start(motions);
         }
+        cars.solve(motions, rates);
         for contact in constraints.iter_mut() {
             contact.solve(motions, rates, true, reverse);
         }

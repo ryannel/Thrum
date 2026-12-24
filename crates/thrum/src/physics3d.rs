@@ -1210,6 +1210,7 @@ impl Scratch {
         let world = Joined {
             bodies: &mut self.entries,
             joints: &mut self.joints.entries,
+            cars: &mut [],
         };
         self.step
             .step_joined(

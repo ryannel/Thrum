@@ -6,7 +6,7 @@ use thrum_core::{
 use thrum_sim3d::Vector3;
 
 use crate::{
-    Body, BodyEntry, BodyKind, Joint, JointEntry, JointId,
+    Body, BodyEntry, BodyKind, Car, CarEntry, Joint, JointEntry, JointId,
     body::{decode_vector, encode_vector, vec_is_finite},
 };
 
@@ -221,6 +221,9 @@ pub struct Contacts {
     /// Each joint that holds no moving body, as the last step left it, in identity order. A joint
     /// that differs from its entry here, or has none, wakes the bodies that it holds.
     pub(crate) joints: Vec<JointEntry>,
+    /// Each car that sleeps, as the last step left it, in identity order. A car that differs from
+    /// its entry here, or has none, wakes.
+    pub(crate) cars: Vec<CarEntry>,
 }
 
 /// The gravity and fixed level a step ran under. A sleeping body wakes when they change.
@@ -357,9 +360,10 @@ impl Contacts {
     }
 }
 
-/// The bits of the one byte that says which of the last two parts follow it.
+/// The bits of the one byte that says which of the last three parts follow it.
 const SURROUNDINGS: u8 = 1;
 const JOINTS: u8 = 2;
+const CARS: u8 = 4;
 
 impl StateEncode for Contacts {
     fn encode(&self, digest: &mut Digest<'_>) {
@@ -412,7 +416,8 @@ impl StateEncode for Contacts {
             entry.body.encode(digest);
         }
         let marks = (u8::from(self.surroundings.is_some()) * SURROUNDINGS)
-            | (u8::from(!self.joints.is_empty()) * JOINTS);
+            | (u8::from(!self.joints.is_empty()) * JOINTS)
+            | (u8::from(!self.cars.is_empty()) * CARS);
         marks.encode(digest);
         if let Some(surroundings) = &self.surroundings {
             surroundings.encode(digest);
@@ -425,6 +430,15 @@ impl StateEncode for Contacts {
                 entry.id.owner.0.encode(digest);
                 entry.id.slot.encode(digest);
                 entry.joint.encode(digest);
+            }
+        }
+        if !self.cars.is_empty() {
+            u64::try_from(self.cars.len())
+                .expect("car count fits")
+                .encode(digest);
+            for entry in &self.cars {
+                entry.id.0.encode(digest);
+                entry.car.encode(digest);
             }
         }
     }
@@ -534,17 +548,19 @@ impl StateDecode for Contacts {
             left.push(BodyEntry { id, body });
         }
         let marks = u8::decode(reader)?;
-        if marks > SURROUNDINGS | JOINTS {
+        if marks > SURROUNDINGS | JOINTS | CARS {
             return Err(StateDecodeError::Invalid);
         }
         let surroundings = (marks & SURROUNDINGS != 0)
             .then(|| Surroundings::decode(reader))
             .transpose()?;
-        let joint_count = if marks & JOINTS == 0 {
-            0
-        } else {
-            usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)?
+        let count_of = |mark: u8, reader: &mut StateReader<'_>| {
+            if marks & mark == 0 {
+                return Ok(0);
+            }
+            usize::try_from(u64::decode(reader)?).map_err(|_| StateDecodeError::Invalid)
         };
+        let joint_count = count_of(JOINTS, reader)?;
         let mut joints: Vec<JointEntry> = Vec::with_capacity(joint_count.min(1024));
         for _ in 0..joint_count {
             let id = JointId {
@@ -557,12 +573,23 @@ impl StateDecode for Contacts {
             }
             joints.push(JointEntry { id, joint });
         }
+        let car_count = count_of(CARS, reader)?;
+        let mut cars: Vec<CarEntry> = Vec::with_capacity(car_count.min(1024));
+        for _ in 0..car_count {
+            let id = StableId(u128::decode(reader)?);
+            let car = Car::decode(reader)?;
+            if cars.last().is_some_and(|prior| prior.id >= id) {
+                return Err(StateDecodeError::Invalid);
+            }
+            cars.push(CarEntry { id, car });
+        }
         Ok(Self {
             entries,
             sensors,
             left,
             surroundings,
             joints,
+            cars,
         })
     }
 }
