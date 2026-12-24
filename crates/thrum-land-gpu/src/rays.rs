@@ -3,12 +3,20 @@
 //! One mesh over the whole land, coarser than what is drawn near by: rays carry soft light and
 //! reflections, and start clear of the surface. The device's hardware builds a structure of it, and
 //! where a shader traces the rays the processor makes the shader's tree.
-use std::sync::{Arc, mpsc};
+use std::{
+    sync::{Arc, mpsc},
+    time::Duration,
+};
 
 use thrum_land::Land;
-use thrum_render::contribution::{RAY_MASK_OPAQUE, RayInstances, RayShape, SceneSurface};
+use thrum_render::contribution::{
+    RAY_MASK_OPAQUE, RayInstances, RayNormals, RayShape, SceneSurface,
+};
 
 use crate::{feed::SoilLook, gpu::Kit, pages::float};
+
+/// How long a still waits for the hardware to build the ground, at most.
+const STILL_WAIT: Duration = Duration::from_secs(10);
 
 /// What traces the scene's rays.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,14 +52,13 @@ struct Mesh {
 /// What can be made of the ground beside the picture.
 enum Made {
     /// The hardware's structure is still to be built of it.
-    Mesh(Mesh),
+    Mesh(Mesh, RayNormals),
     Shape(RayShape),
 }
 
 /// What is offered to the scene's rays.
 enum Shape {
-    /// Built, or being built in the frame that is recorded.
-    Structure(wgpu::Blas),
+    Structure(wgpu::Blas, RayNormals),
     Tree(RayShape),
 }
 
@@ -66,23 +73,31 @@ enum Stage {
 pub(crate) struct Rays {
     pub(crate) tracer: Tracer,
     stage: Stage,
+    /// The hardware is at it. The scene's structure takes it when it is whole: on Metal nothing
+    /// holds back one build for another, and rays would go through the ground for a picture.
+    building: Option<wgpu::SubmissionIndex>,
     bytes: u64,
 }
 
 fn make(land: &Land, tracer: Tracer) -> Made {
     let mesh = mesh(land, tracer.squares());
     match tracer {
-        Tracer::Hardware => Made::Mesh(mesh),
+        Tracer::Hardware => {
+            let normals = RayNormals::from_triangles(&mesh.places, &mesh.corners);
+            Made::Mesh(mesh, normals)
+        }
         Tracer::Shader => Made::Shape(RayShape::from_triangles(&mesh.places, &mesh.corners)),
     }
 }
 
+/// The land as the top of a closed block, so that a place under it is inside of something and takes
+/// no light.
 fn mesh(land: &Land, squares: i32) -> Mesh {
     let [wide, deep] = land.cells();
     let stride = (wide.max(deep) + squares - 1) / squares;
     let along =
         |cells: i32| (0..=(cells + stride - 1) / stride).map(move |at| (at * stride).min(cells));
-    let places: Vec<_> = along(deep)
+    let mut places: Vec<_> = along(deep)
         .flat_map(|z| along(wide).map(move |x| [x, z]))
         .map(|[x, z]| {
             let [across, down] = land.place([x, z]).map(float);
@@ -91,13 +106,34 @@ fn mesh(land: &Land, squares: i32) -> Mesh {
         .collect();
     let row = u32::try_from(along(wide).count()).unwrap_or(1);
     let rows = u32::try_from(along(deep).count()).unwrap_or(1);
-    let corners = (0..rows - 1)
+    let mut corners: Vec<_> = (0..rows - 1)
         .flat_map(|z| (0..row - 1).map(move |x| z * row + x))
         .flat_map(|north| {
             let south = north + row;
             [north, south, south + 1, north, south + 1, north + 1]
         })
         .collect();
+    // Down from its edge, and across to one point under its middle.
+    let edge: Vec<u32> = (0..row - 1)
+        .chain((0..rows - 1).map(|z| z * row + row - 1))
+        .chain((1..row).rev().map(|x| (rows - 1) * row + x))
+        .chain((1..rows).rev().map(|z| z * row))
+        .collect();
+    let floor = places.iter().map(|at| at[1]).fold(f32::INFINITY, f32::min) - 1.0;
+    let below: Vec<_> = edge.iter().map(|&at| places[at as usize]).collect();
+    let under = row * rows;
+    let round = u32::try_from(edge.len()).unwrap_or(1);
+    let [near, far] = [places[0], places[places.len() - 1]];
+    places.extend(below.into_iter().map(|[x, _, z]| [x, floor, z]));
+    let middle = |axis: usize| f32::midpoint(near[axis], far[axis]);
+    places.push([middle(0), floor, middle(2)]);
+    for (at, &a) in (0..).zip(&edge) {
+        let next = (at + 1) % round;
+        let b = edge[next as usize];
+        let (a_below, b_below) = (under + at, under + next);
+        corners.extend([a, b, a_below, b, b_below, a_below]);
+        corners.extend([a_below, b_below, under + round]);
+    }
     Mesh { places, corners }
 }
 
@@ -106,25 +142,20 @@ impl Rays {
         Self {
             tracer,
             stage: Stage::New,
+            building: None,
             bytes: 0,
         }
     }
 
-    /// What the hardware's structure was built from. The scene counts the shader's tree as its own.
+    /// What the hardware's structure was built from.
     pub(crate) const fn bytes(&self) -> u64 {
         self.bytes
     }
 
     /// Bring the shape on by a step, waiting for it where a still needs it.
-    pub(crate) fn build(
-        &mut self,
-        kit: &Kit,
-        land: &Arc<Land>,
-        encoder: &mut wgpu::CommandEncoder,
-        patient: bool,
-    ) {
+    pub(crate) fn build(&mut self, kit: &Kit, land: &Arc<Land>, patient: bool) {
         let made = match &self.stage {
-            Stage::Ready(_) => return,
+            Stage::Ready(_) => None,
             Stage::Making(made) if patient => made.recv().ok(),
             Stage::Making(made) => made.try_recv().ok(),
             Stage::New => {
@@ -147,20 +178,24 @@ impl Rays {
                 }
             }
         };
-        let shape = match made {
-            None => return,
-            Some(Made::Mesh(mesh)) => Shape::Structure(self.structure(kit, encoder, &mesh)),
-            Some(Made::Shape(shape)) => Shape::Tree(shape),
-        };
-        self.stage = Stage::Ready(shape);
+        if let Some(made) = made {
+            self.stage = Stage::Ready(match made {
+                Made::Mesh(mesh, normals) => Shape::Structure(self.structure(kit, &mesh), normals),
+                Made::Shape(shape) => Shape::Tree(shape),
+            });
+        }
+        if let Some(building) = &self.building {
+            let wait = wgpu::PollType::Wait {
+                submission_index: Some(building.clone()),
+                timeout: Some(if patient { STILL_WAIT } else { Duration::ZERO }),
+            };
+            if kit.device.poll(wait).is_ok() {
+                self.building = None;
+            }
+        }
     }
 
-    fn structure(
-        &mut self,
-        kit: &Kit,
-        encoder: &mut wgpu::CommandEncoder,
-        mesh: &Mesh,
-    ) -> wgpu::Blas {
+    fn structure(&mut self, kit: &Kit, mesh: &Mesh) -> wgpu::Blas {
         let count = |len: usize| u32::try_from(len).unwrap_or(0);
         let size = wgpu::BlasTriangleGeometrySizeDescriptor {
             vertex_format: wgpu::VertexFormat::Float32x3,
@@ -193,6 +228,9 @@ impl Rays {
                 descriptors: vec![size.clone()],
             },
         );
+        let label = Some("build the ground for rays");
+        let mut encoder =
+            (kit.device).create_command_encoder(&wgpu::CommandEncoderDescriptor { label });
         encoder.build_acceleration_structures(
             [&wgpu::BlasBuildEntry {
                 blas: &blas,
@@ -211,6 +249,7 @@ impl Rays {
             }],
             [],
         );
+        self.building = Some(kit.queue.submit([encoder.finish()]));
         blas
     }
 
@@ -218,13 +257,52 @@ impl Rays {
         let still = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let colour = soils.first().map(|soil| soil.far_colour);
         match &self.stage {
-            Stage::Ready(Shape::Structure(mesh)) => {
-                instances.offer_reflected(mesh, still, RAY_MASK_OPAQUE, colour, None);
+            Stage::Ready(Shape::Structure(mesh, normals)) if self.building.is_none() => {
+                instances.offer_reflected(mesh, still, RAY_MASK_OPAQUE, colour, Some(normals));
             }
             Stage::Ready(Shape::Tree(shape)) => {
                 instances.offer_shape(shape, still, RAY_MASK_OPAQUE, colour);
             }
-            Stage::New | Stage::Making(_) => {}
+            _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use glam::Vec3;
+    use thrum_land::{Heights, Number, Soil};
+
+    use super::*;
+
+    /// Whoever is under the ground is inside of something only if nothing of its block is missing
+    /// and every face looks out.
+    #[test]
+    fn the_ground_is_the_top_of_a_closed_block() {
+        let quarter = Number::literal(0.25);
+        let rule = Box::new(move |x: Number, z: Number| x * quarter + z);
+        let soils = vec![Soil::default()];
+        let land = Land::new(
+            [64, 32],
+            Number::ONE,
+            [Number::ZERO; 2],
+            Heights::Rule(rule),
+            soils,
+        );
+        let mesh = mesh(&land.expect("land"), 16);
+        assert_eq!(mesh.corners.len(), (16 * 8 * 2 + 2 * (16 + 8) * 3) * 3);
+        let corners = mesh.corners.iter().map(|&at| mesh.places[at as usize]);
+        let corners: Vec<_> = corners.map(Vec3::from_array).collect();
+        let (mut faces, mut volume) = (Vec3::ZERO, 0.0);
+        for &[a, b, c] in corners.as_chunks::<3>().0 {
+            faces += (b - a).cross(c - a) * 0.5;
+            volume += a.dot(b.cross(c)) / 6.0;
+        }
+        // The ground is 24 m high in the mean, and the block goes a metre below its lowest place.
+        assert!(faces.length() < 0.01, "{faces}");
+        assert!(
+            (volume - 64.0 * 32.0 * 25.0).abs() < 1.0,
+            "{volume} cubic metres"
+        );
     }
 }

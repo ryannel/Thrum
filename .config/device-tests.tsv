@@ -110,6 +110,7 @@ thrum-engine	game::play::hosted::lights_tests::lights_on_metal	ignored:feature:t
 thrum-engine	game::play::hosted::particle_effects_tests::particle_effects_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-engine	game::play::hosted::sprite_looks_tests::sprite_looks_on_metal	ignored:feature:thrum-engine:multiplayer,dev, ignored:workspace
 thrum-land-gpu::it	drawn_gpu::a_change_of_level_does_not_show	workspace
+thrum-land-gpu::it	drawn_gpu::a_hut_whose_floor_is_the_hills_is_dark	workspace
 thrum-land-gpu::it	drawn_gpu::ground_that_comes_late_has_no_hole	workspace
 thrum-render	atmosphere::gpu::tests::aerial::aerial_storage_matches_float32_transport_and_consumer_units	feature:thrum-render:creation-counters, workspace
 thrum-render	atmosphere::gpu::tests::aerial::finite_night_radiance_survives_the_aerial_composite	feature:thrum-render:creation-counters, workspace

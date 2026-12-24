@@ -295,8 +295,10 @@ impl SceneContribution for Ground {
         let mut held = MemoryTally::default();
         if let Some(live) = &self.live {
             live.store.memory(&live.soils, &mut held);
-            if let Some(rays) = &live.rays {
-                held.bytes("shape for rays", rays.bytes());
+            // A shader's tree is counted with those of the scene.
+            let rays = live.rays.as_ref().map_or(0, Rays::bytes);
+            if rays > 0 {
+                held.bytes("shape for rays", rays);
             }
         }
         vec![held.finish(OWNER, None)]
@@ -359,7 +361,7 @@ impl SceneContribution for Ground {
         Ok(())
     }
 
-    fn encode_upload(&mut self, encoder: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
+    fn encode_upload(&mut self, _: &mut wgpu::CommandEncoder, frame: &ContributionFrame) {
         let now = Instant::now();
         let passed = self.clock.map_or(0.0, |before| {
             now.duration_since(before).as_secs_f32().min(0.1)
@@ -381,7 +383,7 @@ impl SceneContribution for Ground {
         maker.ask(&live.shown.land, &live.pages.wants);
         live.list(kit, frame, eye);
         if let Some(rays) = &mut live.rays {
-            rays.build(kit, &live.shown.land, encoder, patient);
+            rays.build(kit, &live.shown.land, patient);
         }
     }
 

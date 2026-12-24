@@ -888,7 +888,9 @@ pub trait SceneContribution: wgpu::WasmNotSend + std::any::Any {
     /// before the scene structure is built. Offer the same mesh and transform the frame
     /// draws, including a tentative publication switch, in stable placement order.
     /// The mesh must belong to this device generation and have a build recorded
-    /// by this point. The default offers no instances.
+    /// by this point. Metal does not hold the scene structure back for a build of the same
+    /// submission, so a mesh that must count in its first picture is offered when its build
+    /// is done. The default offers no instances.
     fn ray_instances(&self, _instances: &mut RayInstances<'_>) {}
 
     /// Whether this contribution needs replacement resources before rendering at this capacity.
