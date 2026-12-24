@@ -208,9 +208,75 @@ pub(super) fn check(device: &OpenedDevice, output: &std::path::Path, log: &mut S
         assert_eq!(hue(at_post(&after)), "blue", "{:?}", at_post(&after));
         assert_eq!(pictures(), 10);
     }
+    check_level_model(device, output)?;
     writeln!(
         log,
-        "3D solids: late look, screen looks, one frame pass a picture, a level and a part OK"
+        "3D solids: late look, screen looks, one frame pass a picture, a level, a part and a level's own model OK"
     )?;
+    Ok(())
+}
+
+/// A model file that the level holds is drawn in its own colours, where and as large as it was
+/// placed: one that stands when the scene opens, and one that comes later.
+fn check_level_model(device: &OpenedDevice, output: &std::path::Path) -> Outcome {
+    // A post one metre wide and two high, blue in its lower half and red in its upper.
+    const FILE: ModelAsset = ModelAsset::new("looks/post", [-0.5, 0.0, -0.5], [0.5, 2.0, 0.5]);
+    // A game's generated catalog does this when it lists a model.
+    crate::__derive::link_models();
+    let assets = super::super::sprite_looks_tests::cooked()?;
+    let game = Game::new("Posts")
+        .tick_rate(10)
+        .scene(|scene: &mut Scene| {
+            scene.sky(Sky::clear().sun(50.0, 160.0));
+            scene.ground(Ground::flat().material(Color::GREEN));
+            scene.camera(Camera3d::looking_at([0.0, 1.0, 9.0], [0.0, 1.0, 0.0]).fov(40.0));
+            scene.on_enter(|mut level: LevelMut3d<'_>| {
+                level.place(Model::new(FILE), vec3(-2, 0, 0));
+            });
+        })
+        .test()?;
+    assets.verify(&game)?;
+    let store = assets.store.clone().map(Into::into);
+    let mut host = Offscreen::new(
+        Hosted::new(game, assets, store)?,
+        &device.device,
+        &device.capabilities,
+        &device.queue,
+        EXTENT,
+    )?;
+    // The store hands the file over in the first pictures.
+    for millis in [0, 20, 40, 60] {
+        host.step_at(Duration::from_millis(millis))?;
+        super::super::super::mac::wait_frames(&mut host)?;
+    }
+    host.enable_capture(1)?;
+    // The picture is 6.55 m high at the posts: 27.5 pixels to a metre, and the eye at 1 m.
+    let [left, right] = [105, 215];
+    let halves = |image: &Image, x: u32| [104, 76].map(|y| hue(image.px(x, y)));
+    let stood = picture(&mut host, 100, output, "level_model")?;
+    assert_eq!(
+        halves(&stood, left),
+        ["blue", "red"],
+        "the model's own colours"
+    );
+    assert_ne!(
+        halves(&stood, right),
+        ["blue", "red"],
+        "nothing stands there yet"
+    );
+    host.host()
+        .source()
+        .game
+        .borrow_mut()
+        .run(|mut level: LevelMut3d<'_>| {
+            level.place(Model::new(FILE), Transform3d::at(2, 0, 0).scaled(1.5));
+        })?;
+    let both = picture(&mut host, 200, output, "level_models")?;
+    for x in [left, right] {
+        assert_eq!(halves(&both, x)[0], "blue", "at {x}");
+    }
+    // The larger one is red at 2.5 m, where the other has ended.
+    assert_eq!(hue(both.px(right, 49)), "red");
+    assert_ne!(hue(both.px(left, 49)), "red");
     Ok(())
 }
