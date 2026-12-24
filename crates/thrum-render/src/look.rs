@@ -82,8 +82,8 @@ pub struct Look {
     pub gives_way: Order,
     /// Darkening where surfaces meet and light cannot reach.
     pub ambient_occlusion: AmbientOcclusionRequest,
-    /// Light bounced from lit surfaces. Probes resolve to the screen-space bounce where the
-    /// device has no hardware rays.
+    /// Light bounced from lit surfaces. A shader traces the probes' rays where the device has no
+    /// hardware rays.
     pub global_illumination: GlobalIlluminationRequest,
     /// Reflections of what the camera sees in smooth surfaces.
     pub reflections: ReflectionsRequest,

@@ -159,8 +159,8 @@ Majercik and others' dynamic diffuse probes, with the 2021 paper's probe relocat
 - **A new place is lit in its first picture, and settles in the next few.** A new volume, a cut, a live mesh or shader
   edit and a jump start a fill (`FILL` in `probe_volume/math.rs`): six sweeps of the probes, each carrying light one
   bounce further. The first picture takes four of them, three that only pass light on with half the rays and one that
-  starts the means, and comes within an eighth of the light that follows. Six more pictures take the rest. All of it in one
-  picture held up a cut in Chrome by 12 ms of an M3 Max, where a step takes 0.4. A resize keeps the light it has.
+  starts the means, and comes within an eighth of the light that follows. Six more pictures take the rest. In Chrome on an
+  M3 Max the first picture's four take 7 ms and all six took 12, where a step takes 0.4. A resize keeps the light it has.
 - **A slower device updates fewer probes for each picture**, a half or a quarter, and spreads a fill over more pictures
   (the `light probe updates` setting, which [the governor](../APPLE-PRESENTATION/DESIGN.md#the-governor) steps). A
   still place looks the same, because each probe's mean holds as many rays. A door's light arrives later.

@@ -128,6 +128,23 @@ throws a shadow. A lamp past those 32 shines through walls, so in a large buildi
 inside its room. All of them may shine on one spot, but each pixel pays for every lamp that reaches it, so
 where many stand together give each a short reach.
 
+## Light that bounces
+
+What the Sun or a lamp lights shines on, in its own colour, on what is round it. Somebody who stands before
+a lamp is lit by the wall behind you, and a red wall warms the floor at its foot. A room takes the daylight
+that comes in at its door and is dark once the door is shut. There is nothing to set.
+
+- **A wall stops the light, however thin, and a gap lets the sky in.** For a dark room, let its walls, floor
+  and ceiling meet.
+- **It follows a change**, such as a door that opens or a lamp that goes out, in a second or two. A camera cut
+  to another place is lit from its first picture.
+- **Solids, levels, terrain and models stop and colour it.** Walking people, plants and water take it, and
+  what is behind them is lit as if they were not there.
+- **It reaches 80 m from the camera to each side, and 40 m up and down.** Past that the sky lights the shade.
+
+It is the same on every device. Where the hardware traces rays it finds what each lights, and elsewhere, as in
+Chrome, a shader does.
+
 ## The look
 
 `Game::look` names how the game is drawn. `Look::standard()` is what a game has with nothing set. Turn
@@ -160,6 +177,8 @@ four. A part's row is what the picture saves without it.
 | `bloom` | 0.5 | 0.5 | 0.5 | A lamp has no glow round it. |
 | `contact` | 0.1 | 0.4 | 0.6 | Things seem to float a little. |
 | `Look::plain()` | 3.1 | 4.0 | 5.1 | What is left with every part off. |
+
+Chrome on the same Mac takes 8.1, 9.8 and 11.8 ms for everything.
 
 What nobody sees costs little: a solid outside the picture is not drawn, and the Sun's shadow maps draw only
 what can throw a shadow into it.

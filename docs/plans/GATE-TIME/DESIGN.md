@@ -169,7 +169,7 @@ has the rulings on when a reference may change.
 |---|---|---|
 | `valley-*`, 7 | the Mac's recipe, the portable recipe, Chrome | the proving ground by day, with a low Sun and at night: walking in, six ticks after a cut, and inside an object |
 | `valley-letterbox` | both recipes, each with another surface format | the picture on a surface of another shape |
-| `yard`, `street`, `room`, `template-3d`, `template-first-person` | both recipes | the standard look, which is what a maker sees |
+| `yard`, `street`, `room`, `doorway`, `template-3d`, `template-first-person` | both recipes | the standard look, which is what a maker sees |
 | `clearing` | the Mac's recipe | skinned animals mid-stride, and trees far off |
 
 - **A picture passes when nobody could tell it from its reference.** Three numbers say so, in `By::limits`. The average

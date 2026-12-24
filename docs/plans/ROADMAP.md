@@ -18,8 +18,9 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
   feet as a rule moves them, a look that turns with the mouse, a stick or a
   finger, levels and terrain, characters that walk, climb steps and ride lifts, and rigid bodies that stack, rest and are
   knocked over as in 2D. A first-person game [shows what the player holds](../sdk/feel.md), with its weight and its kick.
-  It is drawn with the standard look, with lamps that stop at walls on every device and a sky that can be hazy, dusk or
-  night ([light a 3D scene](../sdk/light3d.md)). It holds an even rate by itself, and says which part of the picture gave way.
+  It is drawn with the standard look and a sky that can be hazy, dusk or night ([light a 3D scene](../sdk/light3d.md)). On
+  every device, Chrome too, lamps stop at walls and light bounces: a wall lights who stands before it, and a closed room is
+  dark. It holds an even rate by itself, and says which part of the picture gave way.
 - **Somebody new can make a 3D game in an hour.** On 24 December 2026 an agent that had never seen Thrum, with only the
   installed tool and its book, went from an empty folder to a finished marble course in 36 minutes: rigid bodies, sound,
   checkpoints, a saved best time and seven tests, on a Mac that other builds kept busy.
@@ -46,7 +47,6 @@ under [Where it stands](#where-it-stands). Git keeps the history, so nothing her
 
 | Slice | What a game maker gets | Known by |
 |---|---|---|
-| Light | Bounced light on devices without rays. In Chrome a person in front of a lamp is nearly black, and a sealed room still takes the sky's light | The yard, street and room of `examples/lamplight` pass the same look review in Chrome and on the Mac |
 | Rate | 120 pictures a second over the Mac's whole screen, at two thirds of its size or more. Today a game settles there at an even 60 | A minute of each of those scenes and of the templates at full screen with no late picture |
 | Characters | Feet that hold on anyone's clips, jump clips, waving, holding and looking ([design](next/people.md)) | A person from a public animation set walks the template's course, takes a torch and looks at who passes |
 | World | Lakes, rivers, rain and woods as SDK calls ([design](next/world.md)), beside the [weather](../sdk/outdoors.md) that is there. Things under a closed deck of cloud as bright as that sky lights them, and cloud shaders that compile in seconds, where the first start in Chrome takes a minute | `examples/starter` and the river valley are ported and lose their engine code |
