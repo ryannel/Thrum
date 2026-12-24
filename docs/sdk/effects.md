@@ -302,6 +302,9 @@ fn guides_draw_each_shape() -> Result {
 
 ## Play particle effects from files
 
+In a 3D scene the file says `Effect3d` and `Draw3d` plays it
+([make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light)). This is the 2D kind.
+
 A particle effect is a data file under `assets/effects/<name>.effect.ron`, named in `src/art.rs` as an
 `EffectAsset`. For example, `assets/effects/dust.effect.ron` becomes `art::effects::DUST`.
 

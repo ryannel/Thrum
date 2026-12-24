@@ -132,6 +132,21 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "The folder that keeps the compiled engine for every game. It is .thrum in your home folder otherwise.",
     ),
     (
+        "THRUM_BUILD",
+        true,
+        "source compiles a released engine on this computer, for a compiler or a computer it does not come compiled for.",
+    ),
+    (
+        "THRUM_DOWNLOADS",
+        true,
+        "The address or the folder to fetch a released engine from, in place of the release's own.",
+    ),
+    (
+        "THRUM_LAUNCHER",
+        false,
+        "The thrum that started this one and starts the tool of any version. It sets this itself.",
+    ),
+    (
         "THRUM_BROWSER",
         true,
         "The browser program that opens a page.",
@@ -165,11 +180,6 @@ const ENVIRONMENT: &[(&str, bool, &str)] = &[
         "THRUM_HOST_LONGEST_SECONDS",
         true,
         "With `thrum serve`, how long a match can last.",
-    ),
-    (
-        "THRUM_REGISTRY",
-        false,
-        "The package registry that `thrum new` writes into a manifest.",
     ),
     (
         "THRUM_PROOF_ASSETS",

@@ -162,8 +162,9 @@ target, because a capture reruns draws to transient targets and reuses retained 
 would show the result a frame late.
 
 **After-opaque passes** ask separately for scene depth and for the refraction copy (`contribution/after_opaque.rs`). The
-copy is made once, only if someone asks, because it breaks the tile pass on Apple hardware. List order decides only
-what is drawn first. How two media such as cloud and water combine is
+copy is made once, only if someone asks, because it breaks the tile pass on Apple hardware. A pass of the kind
+`LitRender` also gets the scene's light, so that a mark or smoke is lit as the ground under it is
+(`SceneSurface::late_light_source`). List order decides only what is drawn first. How two media such as cloud and water combine is
 [C08](../../design/CONTRACTS.md#c08-light-materials-and-transport--v3-with-e1-and-v4)'s rule.
 
 ### The tick stage

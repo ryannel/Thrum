@@ -97,6 +97,8 @@ Each game has the same layout:
 - `rust-toolchain.toml` names the exact Rust this version of Thrum is tested
   with, for `thrum`, a plain `cargo` and your editor alike. rustup downloads it
   if you do not have it, and a newer Rust on your Mac changes nothing.
+- `rust-project.json` tells [your editor](manifest.md#your-editor-knows-the-engine)
+  about the engine. `thrum` writes it, once the engine has been compiled here.
 - `AGENTS.md` tells an agent working on the game where to start: `thrum docs`
   for this book, `thrum check` and `thrum mcp`.
 
@@ -162,9 +164,21 @@ There is one exception. A page has room for one copy of `wasm-bindgen`, which ti
 a program to its browser, and the engine brings it. `thrum run --web` refuses a
 game with a crate that brings another, such as `js-sys`, and names that crate.
 
-An editor does not know Thrum's items yet, because it reads a crate's source and
-this crate holds none. `thrum docs Query` prints what an item is for, its
-signature and an example.
+## Your editor knows the engine
+
+Open the game's folder in an editor with [rust-analyzer](https://rust-analyzer.github.io).
+It completes, explains and opens Thrum's items as it does those of any crate, and
+shows the compiler's findings at each save. A button beside a test runs it.
+
+rust-analyzer reads the engine from `rust-project.json`, which `thrum` writes in
+the game's folder. Every `thrum check` and `thrum run`, and every save in the
+editor, keeps the file right, also after `cargo add`. A game you have just cloned
+has none: run `thrum get` there once. The file names folders on your Mac, so keep
+it out of Git. A new game's `.gitignore` lists it.
+
+A game made before this needs two things: `/rust-project.json` in its
+`.gitignore`, and `"rust-src"` among the `components` of its
+`rust-toolchain.toml`, which gives the editor the source of Rust's own library.
 
 ## End on a panic
 
@@ -7395,6 +7409,9 @@ fn guides_draw_each_shape() -> Result {
 
 ## Play particle effects from files
 
+In a 3D scene the file says `Effect3d` and `Draw3d` plays it
+([make a 3D game feel good](feel.md#show-a-burst-a-stream-and-a-flash-of-light)). This is the 2D kind.
+
 A particle effect is a data file under `assets/effects/<name>.effect.ron`, named in `src/art.rs` as an
 `EffectAsset`. For example, `assets/effects/dust.effect.ron` becomes `art::effects::DUST`.
 
@@ -8201,7 +8218,8 @@ fn flicker(torches: Query<Entity, With<Torch>>, mut shown: Shown<Light3d>, frame
 
 `of` returns a `ShownLight3d`: `strength` multiplies the light, `reach` replaces the reach and `hide` puts
 the lamp out. In a test, `game.screen().lights3d()` returns the lamps the last picture showed, each a
-`LightLook3d` with its place `at`, its `lumens` and its `reach`.
+`LightLook3d` with its place `at`, its `lumens`, its `reach` and its `entity`, which is `None` for a flash
+from [`Draw3d::light`](feel.md#show-a-burst-a-stream-and-a-flash-of-light).
 
 One picture shows at most 64 lit lamps; one that is out does not count. When a scene holds more, the
 ones that matter least from the camera are left out, and the screen's diagnostics and the game's
@@ -8265,6 +8283,7 @@ and come back when there is room.
 | `Air` | The light of the sky and the haze follow a moving Sun in small steps. |
 | `LampShadows` | The shadow of something quick beside a lamp lags. |
 | `Contact` | Shade in corners is coarser. |
+| `Particles` | New bursts and streams throw 60 and then 30 parts of a hundred of their particles. |
 | `Reflections` | A dull floor loses its reflections, then a smooth one too. |
 
 That is the order with nothing set. `Look::gives_way` sets another. What it leaves out never gives way,
@@ -8481,9 +8500,9 @@ fn a_storm_takes_forty_seconds() -> Result {
 
 # Make a 3D game feel good
 
-A rule says what happened with an event. A frame function makes it felt: it kicks the camera and holds
-the gun. All of that belongs to one screen and never changes play, so a match, a replay and a save know
-nothing of it.
+A rule says what happened with an event. A frame function makes it felt: it kicks the camera, holds the
+gun and draws the flash, the smoke and the hole in the wall. All of that belongs to one screen and never
+changes play, so a match, a replay and a save know nothing of it.
 
 `thrum new cloister --template first-person` starts with a thing in the hand and a kick for each throw.
 
@@ -8696,13 +8715,173 @@ fn swap(
 ## Name a point of a model
 
 `Spot3d::on(gun, [0.0, 0.02, -0.32])` is a point of the gun, in metres to its right, up and back from its
-middle, wherever the picture has it: in the world or in the hand. A `Vec3` or three numbers are a
-`Spot3d` too, a place in the world.
+middle, wherever the picture has it: in the world or in the hand. A `Vec3` or three numbers, such as
+`pose.position`, are a `Spot3d` too, a place in the world. If the entity is gone, as a rocket is in the
+tick it bursts, the spot is where it last stood, for as long as a frame function can read that tick's
+events.
+
+What `Draw3d` draws takes a `Spot3d`, and so does [a sound's `at`](sound.md#hear-a-3d-scene).
+
+## Show a burst, a stream and a flash of light
+
+`Draw3d` is [`Draw2d`](effects.md) with a depth to it. `burst` throws particles once, `emit` keeps a
+stream going while you ask in each picture, and `light` draws a light that is no entity:
+
+```rust
+use thrum::prelude::*;
+
+const SMOKE: EffectAsset = EffectAsset::new("effects/smoke");
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+const EXHAUST: EffectAsset = EffectAsset::new("effects/exhaust");
+const MUZZLE: [f32; 3] = [0.0, 0.02, -0.32];
+
+#[derive(Component)]
+struct Engine;
+
+#[derive(Event)]
+struct Shot {
+    gun: Entity,
+    to: Vec3,
+    /// The way out of the wall it hit, from the ray's hit.
+    wall: Option<Vec3>,
+}
+
+fn flash(shots: Events<Shot>, mut draw: Draw3d) {
+    for shot in shots.read() {
+        let muzzle = Spot3d::on(shot.gun, MUZZLE);
+        draw.burst(SMOKE, muzzle);
+        let warm = Color::rgb(1.0, 0.7, 0.4);
+        draw.light(Light3d::point(warm, 9).lumens(2_500), muzzle).lasting(seconds(0.05));
+        if let Some(wall) = shot.wall {
+            draw.burst(DUST, shot.to).toward(wall);
+        }
+    }
+}
+
+fn engines(engines: Query<(Entity, &Pose3d), With<Engine>>, mut draw: Draw3d) {
+    for (engine, pose) in &engines {
+        let tail = Spot3d::on(engine, [0.0, 0.0, 1.2]);
+        draw.emit(EXHAUST, tail).toward(-pose.rotation.forward());
+    }
+}
+```
+
+Particles and a `Light3d::cone` go ahead from a spot on an entity and up from a plain place, unless
+`.toward(direction)` says another way. `burst` returns a `BurstDraw3d`, `emit` an `EmitDraw3d` and `light` a
+`LightDraw3d`, whose `.color`, `.scale`, `.rate` and `.lasting` mean what they mean in 2D.
+`.drift([1.0, 0.0, 0.2])` blows a burst or a stream along with the wind, in metres a second. When the wind
+of a stream changes, the smoke in the air turns with it from where it is. A stream on an entity's spot
+needs no `.key(..)`, because each entity has its own.
+
+An effect is a file under `assets/effects/`, and saving it changes the running game, the particles that
+already fly included. A 3D one says `Effect3d`:
+
+```ron
+Effect3d(
+    look: Puff, count: 14, from: Sphere(0.03), life: (0.6, 1.4), speed: (1.0, 5.0), cone: 40.0, drag: 4.0,
+    gravity: (0.0, 0.4, 0.0), size: [(0.0, 0.06), (1.0, 0.7)],
+    color: [(0.0, (0.7, 0.7, 0.7, 0.5)), (1.0, (0.7, 0.7, 0.7, 0.0))],
+)
+```
+
+- `look` is `Dot`, a soft dot; `Puff`, a ragged cloud of smoke or dust; or `Flame`. None needs any art.
+  `sprite` draws a frame or a clip of a sheet instead, as in 2D.
+- `from` is `Point`, `Sphere(radius)` or `Disc(radius)`. A wide `Disc` over the camera makes snow.
+- `cone` is how wide they spread, in degrees from side to side. Leave it out for every direction.
+- `size` is in metres. `stretch: 0.01` draws each particle as a streak as long as it flies in 0.01
+  seconds: a spark, a raindrop. `flat: true` lays it across its way in place of facing the camera: a ring
+  on water.
+- `glow: 8.0` makes it shine by itself, eight times as bright as white paper looks in the same picture. A
+  `Flame` glows at 3 unless you say. The sky, the Sun, the lamps and the light that comes back from the
+  walls light everything else, and smoke under a roof of the level does not get the light of the sky.
+- `follows: true` keeps the particles on their spot as it moves. On a held gun the flash should follow
+  and the smoke stay behind.
+- `count`, `rate`, `life`, `speed`, `spin`, `drag`, `gravity` and `color` are as in
+  [a 2D effect](effects.md#play-particle-effects-from-files), with a third number where there is a place.
+
+Particles fade where they meet a surface, so smoke has no hard edge at a wall. A scene holds 4,096 of
+them, or what `scene.max_particles(..)` says, and no more are born past that. What the camera does not
+see is not drawn. The cost is in how much of the picture they cover, one over another: on an M3 Max at
+1920 by 1080, 4,096 snowflakes took 0.4 ms of the GPU, and a column of 1,000 wide puffs 5 ms. Make thick
+smoke from a few big puffs. A picture shows 8 lights from `draw.light` on top of the scene's own lamps, the
+strongest first, and they throw no shadow.
+
+## Draw tracers, trails and bullet holes
+
+```rust
+use thrum::prelude::*;
+
+const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+
+#[derive(Component)]
+struct Rocket;
+
+#[derive(Component)]
+struct Car;
+
+#[derive(Event)]
+struct Shot {
+    gun: Entity,
+    to: Vec3,
+    wall: Option<Vec3>,
+    hit: Option<Entity>,
+}
+
+fn marks(shots: Events<Shot>, rockets: Query<Entity, With<Rocket>>, mut draw: Draw3d) {
+    for shot in shots.read() {
+        draw.tracer(Spot3d::on(shot.gun, [0.0, 0.02, -0.32]), shot.to);
+        if let Some(wall) = shot.wall {
+            draw.decal(HOLE, shot.to, wall).size(0.08).on(shot.hit);
+        }
+    }
+    for rocket in &rockets {
+        let tail = Spot3d::on(rocket, [0.0, 0.0, 0.4]);
+        draw.trail(tail).width(0.12).lasting(seconds(0.6));
+    }
+}
+
+fn skid(cars: Query<Entity, With<Car>>, mut draw: Draw3d) {
+    for car in &cars {
+        for (wheel, side) in [(0, -0.7), (1, 0.7)] {
+            draw.trail(Spot3d::on(car, [side, 0.0, 1.3]))
+                .key(wheel)
+                .flat()
+                .width(0.2)
+                .lasting(seconds(20))
+                .color(Color::rgba(0.03, 0.03, 0.03, 0.8));
+        }
+    }
+}
+```
+
+| Call | Draws | Unless you say |
+|---|---|---|
+| `tracer(from, to)` | A bright streak that flies once | `.speed(300.0)`, `.length(6.0)`, `.width(0.02)`, a warm `.color` |
+| `trail(at)` | A ribbon behind a moving point, while you ask in each picture | `.width(0.05)`, `.lasting(seconds(0.3))`, white |
+| `line(from, to)` | A straight line: a laser, a rope | `.width(0.01)`, white, for this picture |
+| `decal(sprite, at, normal)` | A flat picture on whatever is there: a hole, a scorch, blood | `.size(0.2)`, `.turn(0.0)`, `.lasting(seconds(60))` |
+
+They return a `TracerDraw`, a `TrailDraw`, a `LineDraw3d` and a `DecalDraw`, which a function of your own
+can take to dress them.
+
+- A tracer, a trail and a line glow with their colour. `trail(..).flat()` lies on the ground instead, lit
+  as the ground is: a skid mark, a snail's track. It follows the bumps of the level within half a metre
+  over or under its spot, and does not climb a wall.
+- Two trails from one line of code on one entity each need their own `.key(..)`.
+- A decal's `sprite` is a frame of [a sheet](sprites.md). `.on(entity)` takes an entity, or the `entity` of
+  a ray's hit, which is `None` for the level. The decal then moves with what it hit and goes when that
+  goes. Every decal fades in its last second.
+- A screen keeps 256 decals and 2,048 bends of its trails, and the oldest gives way.
+
+All of this is for show, on this screen alone, and a player who joins later does not see it. What everyone
+must see, or what must push something, is an entity. Going back in time clears the decals and the trails.
 
 ## Check it in a test
 
 `screen().model_pose(gun)`, `spot(..)`, `camera3d()` and `lights3d()` answer as the last picture had
-them, kicks included:
+them, kicks included. `bursts3d()`, `particles3d()`, `lines3d()` and `decals()` list what `Draw3d` drew, each
+as a `DrawnBurst3d`, a `DrawnParticle3d`, a `DrawnLine3d` or a `DrawnDecal`. The `kind` of a line is a
+`DrawnLineKind3d`: a tracer, a trail or a plain line.
 
 ```rust
 use thrum::prelude::*;
@@ -8713,15 +8892,16 @@ struct Shot;
 fn range(scene: &mut Scene) {
     scene.camera(Camera3d::looking_at([0.0, 1.6, 0.0], [0.0, 1.6, -5.0]));
     scene.on_enter(|mut shots: Emit<Shot>| shots.send(Shot));
-    scene.each_frame(|shots: Events<Shot>, mut camera: Screen<Camera3d>| {
+    scene.each_frame(|shots: Events<Shot>, mut camera: Screen<Camera3d>, mut draw: Draw3d| {
         for _ in shots.read() {
             camera.kick(Kick::up(1.5));
+            draw.decal(SpriteAsset::new("marks/hole"), [0.0, 1.6, -5.0], [0.0, 0.0, 1.0]);
         }
     });
 }
 
 #[test]
-fn a_shot_lifts_the_view_and_lets_it_down() -> Result {
+fn a_shot_lifts_the_view_for_a_moment_and_leaves_a_hole() -> Result {
     let mut game = Game::new("Range").scene(range).test()?;
     game.step()?;
     game.screen().advance(seconds(0.02))?;
@@ -8729,12 +8909,14 @@ fn a_shot_lifts_the_view_and_lets_it_down() -> Result {
     assert!(game.screen().camera3d().direction()[1] > 0.02);
     game.screen().advance(seconds(1))?;
     assert_eq!(game.screen().camera3d().direction()[1], 0.0);
+    assert_eq!(game.screen().decals().len(), 1);
     Ok(())
 }
 ```
 
 In `thrum mcp`, [a trace](agent.md) lists a held model with the place it has in the hand and the box it
-has on the screen, marked `held`.
+has on the screen, marked `held`, and `effects`, `lines` and `decals` with what `Draw3d` drew and where it
+is on the screen.
 
 # Save progress and replays
 
@@ -10038,6 +10220,8 @@ margin can make the changed pixels occupy less of the screen than the quad.
 In a 3D scene a `model/<entity>` entry has the place and turn of the model and
 the box it has on the screen, and `held` when
 [the player holds it](feel.md#hold-something-in-first-person) in front of the eye.
+There `effects`, `lines` and `decals` list what
+[`Draw3d` drew](feel.md#show-a-burst-a-stream-and-a-flash-of-light), with the pixel it is at.
 `focus` identifies the selected node. `focus_highlight` records the node and
 pixel rectangle of its visible highlight. A touch on the modal scrim can
 hide the highlight while leaving the selection and world unchanged.
@@ -11405,10 +11589,12 @@ fn noises(
 }
 ```
 
-In a 3D scene `at` takes a `Vec3`, or three numbers for a place only this screen knows, and a `Sound` on an entity
-follows its `Transform3d`. The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without
-a word from you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
-muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D scene has 16.
+In a 3D scene `at` takes a `Vec3`, three numbers for a place only this screen knows, or a
+`Spot3d::on(gun, MUZZLE)` for a point of a model, and a `Sound` on an entity follows its `Transform3d`.
+The camera hears, wherever it is, and a shake or a kick does not move what is heard. Without a word from
+you a sound falls off with distance, comes from its side, loses treble as it gets farther away, and is
+muffled while the level stands in between. The 48 loudest loops within reach sound at once, where a 2D
+scene has 16.
 
 - Every layer of the level muffles. `.walls(ROCK)` names the ones that do, so glass and hedges let sound through.
 - `.muffled(0.7)`, on a play or a `Shown<Sound>`, takes the place of what the level says; 0 is clear. Use it for a
@@ -11514,7 +11700,8 @@ A test needs no device. After a picture, the test screen reports what it said:
   its `sound`, its place `at` or, in a 3D scene, `at3d` (both `None` for a sound heard as it is), `radius`,
   `volume`, `pitch`, `limit`, and `muffle` for what a wall takes.
 - `screen.unheard()` lists each `UnheardSound` since the last read: a play that was not heard, with its `sound` and
-  `why`. A test has no recordings, so it knows of a play that was out of range or past a limit of zero.
+  `why`. A test has no recordings, so it knows of a play that was out of range, past a limit of
+  zero or on an entity with no place.
 - `screen.sounding()` lists each `SoundingEntity`: the `entity`, its `sound`, where it is heard `at` or `at3d`,
   the `volume`, `pitch` and `muffle` this screen hears after `Shown<Sound>`, and whether a pause `held` it.
 - `screen.music()` returns the `PlayingMusic`: the `track` said and each layer's volume in `layers`.
@@ -12170,6 +12357,7 @@ Short answers by task. Each names what to use and the chapter that teaches it.
 | Give the interface a font and colours | `Game::theme` with a `Theme` | [Show a game's interface](interface.md) |
 | Put lamps in a 3D scene | `Light3d` on an entity, and `Shown<Light3d>` for a flicker | [Light a 3D scene](light3d.md) |
 | Set the time of day or the haze in 3D | `scene.sky` with `Sky::dusk()`, `Sky::night()` or `.haze(0.4)` | [Light a 3D scene](light3d.md) |
+| Show smoke, a flash, a tracer or a bullet hole in 3D | `Draw3d` and an `Effect3d` file | [Make a 3D game feel good](feel.md) |
 | Kick the camera for a shot or a landing in 3D | `camera.kick(Kick::up(1.5))` on `Screen<Camera3d>` | [Make a 3D game feel good](feel.md) |
 | Make a person or an animal walk | A `Figure` beside its `Model` | [Make a person walk](figures.md) |
 | Give somebody a cloak that swings | A mesh called Cloak in the model's file | [Give somebody a cloak](cloth.md) |
@@ -12325,7 +12513,7 @@ and `Data` each bring `Clone`, `PartialEq` and `Debug`, and `Component` brings
 | T0218 | A frame function takes a screen value that nothing in the game shows or hears: `Screen<Acoustics>` in a scene that does not say its acoustics, or the camera or sky of the other kind of scene. | Add what the message names, such as `scene.acoustics(Acoustics::open())` ([sound](sound.md)), or take the value of this kind of scene. |
 | T0219 | A rule, a frame function or a move names a phase that its scene never declares, or the scene names a phase and no first one. | Name the first phase with `scene.phases(..)`, and declare a phase with fields with `scene.phase(..)` ([rules](rules.md#split-a-scene-into-phases)). |
 | T0220 | A phase says `.then(..)` or `.then_run(..)` and never how long it lasts. | Say its length first, with `.lasts(seconds(3))`, or leave the phase from a rule with `go_to`. |
-| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader, particle limit or `Draw2d` in a 3D game, a `Look` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
+| T0221 | A game says something that its scenes never use: a background, 2D light, sprite shader or `Draw2d` in a 3D game, a `Look`, `Draw3d` or `Shown<Model>` in a 2D one, or physics settings that no step, rule or frame function reads. | Use what the message names for this kind of scene ([3D scenes](scenes3d.md)), or add the step ([bodies](bodies.md)). |
 | T0222 | A camera follows my character, or a control line steers one, and the scene gives no player a character. | Add `scene.players().spawn(..)` ([input](input.md)), or hand an entity over from a rule with `PlayersMut`. |
 | T0223 | The game seats people at one machine in a way its scenes don't bear out: more than four or none, with no scene that says what a player is, or a scene that shares its picture while the game seats one. | Correct the number in `LocalPlayers::up_to(..)`, add `scene.players()`, or add `.local_players(..)` to the game ([play together](together.md)). |
 | T0224 | A game with `.halves_of_the_keyboard()` has an action that somebody at one half can't do: it has no key there, or it is a look. The message names the action and the half. | Bind a key in each half, or leave the halves out ([two on one keyboard](together.md#two-on-one-keyboard)). |
@@ -14447,6 +14635,100 @@ Keep the effect on the screen for this duration.
 
 ```rust
 fn keep(burst: thrum::BurstDraw) { burst.lasting(thrum::seconds(0.4)); }
+```
+
+## `thrum::BurstDraw3d`
+
+```rust
+pub struct BurstDraw3d<'a> {
+    /* private fields */
+}
+```
+
+A burst just thrown in a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn hit(mut draw: Draw3d, at: Vec3, wall: Vec3) {
+    draw.burst(EffectAsset::new("effects/dust"), at).toward(wall).scale(0.5);
+}
+```
+
+### `BurstDraw3d::toward`
+
+```rust
+pub fn toward(self, direction: impl Into<[f32; 3]>) -> Self
+```
+
+Throw them this way: a wall's normal, for the dust of a hit.
+
+```rust
+use thrum::prelude::*;
+fn sparks(burst: thrum::BurstDraw3d, wall: Vec3) { burst.toward(wall); }
+```
+
+### `BurstDraw3d::drift`
+
+```rust
+pub fn drift(self, wind: impl Into<[f32; 3]>) -> Self
+```
+
+Let air that moves so many metres a second carry them, as far as the effect's `drag` holds
+them to it.
+
+```rust
+fn windy(burst: thrum::BurstDraw3d) { burst.drift([1.0, 0.0, 0.2]); }
+```
+
+### `BurstDraw3d::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Multiply the effect's colours.
+
+```rust
+use thrum::prelude::*;
+fn red_dust(burst: thrum::BurstDraw3d) { burst.color(Color::rgb(0.8, 0.4, 0.3)); }
+```
+
+### `BurstDraw3d::scale`
+
+```rust
+pub fn scale(self, scale: f32) -> Self
+```
+
+Multiply the size of its particles.
+
+```rust
+fn big(burst: thrum::BurstDraw3d) { burst.scale(2.0); }
+```
+
+### `BurstDraw3d::rate`
+
+```rust
+pub fn rate(self, scale: f32) -> Self
+```
+
+Multiply the effect's `count`.
+
+```rust
+fn heavy(burst: thrum::BurstDraw3d) { burst.rate(3.0); }
+```
+
+### `BurstDraw3d::lasting`
+
+```rust
+pub fn lasting(self, time: Seconds) -> Self
+```
+
+How long the soft dot of an effect with no file shows, a quarter of a second unless set. The
+`life` of an effect with a file says it for its particles.
+
+```rust
+use thrum::prelude::*;
+fn mark(burst: thrum::BurstDraw3d) { burst.lasting(seconds(0.5)); }
 ```
 
 ## `thrum::Button`
@@ -16687,6 +16969,74 @@ use thrum::Data;
 assert_eq!(Points(3), Points(3).clone());
 ```
 
+## `thrum::DecalDraw`
+
+```rust
+pub struct DecalDraw<'a> {
+    /* private fields */
+}
+```
+
+A decal just put on a surface of a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn scorch(mut draw: Draw3d, at: Vec3) {
+    draw.decal(SpriteAsset::new("marks/scorch"), at, Vec3::UP).size(1.4).turn(0.8);
+}
+```
+
+### `DecalDraw::size`
+
+```rust
+pub fn size(self, size: f32) -> Self
+```
+
+Its width in metres: 0.2 unless set. A frame that is not square keeps its shape.
+
+```rust
+fn small(decal: thrum::DecalDraw) { decal.size(0.08); }
+```
+
+### `DecalDraw::turn`
+
+```rust
+pub fn turn(self, radians: f32) -> Self
+```
+
+Turn it on the surface, counterclockwise in radians, so that no two look alike.
+
+```rust
+fn turned(decal: thrum::DecalDraw) { decal.turn(1.2); }
+```
+
+### `DecalDraw::lasting`
+
+```rust
+pub fn lasting(self, time: Seconds) -> Self
+```
+
+How long it stays, a minute unless set. It fades in its last second.
+
+```rust
+use thrum::prelude::*;
+fn brief(decal: thrum::DecalDraw) { decal.lasting(seconds(5)); }
+```
+
+### `DecalDraw::on`
+
+```rust
+pub fn on(self, entity: impl Into<Option<Entity>>) -> Self
+```
+
+Let it move with the entity it hit, and go when that goes. It takes an entity or an
+`Option` of one, such as the `entity` of a ray's hit, which is `None` for the level.
+
+```rust
+use thrum::prelude::*;
+fn on_crate(decal: thrum::DecalDraw, hit: Option<Entity>) { decal.on(hit); }
+```
+
 ## `thrum::Delivery`
 
 ```rust
@@ -16979,6 +17329,232 @@ fn marker(mut draw: thrum::Draw2d) {
 }
 ```
 
+## `thrum::Draw3d`
+
+```rust
+pub struct Draw3d<'a> {
+    /* private fields */
+}
+```
+
+Draws effects, lights, lines and marks that are no entity on this 3D screen: smoke, a muzzle
+flash, a tracer, a skid mark, a bullet hole.
+
+All of it is for show, on this screen alone. What everyone must see, or what must push
+something, is an entity. A place is a [`Vec3`](crate::Vec3), a `[f32; 3]` or a [`Spot3d`].
+
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Shot { gun: Entity }
+const SMOKE: EffectAsset = EffectAsset::new("effects/smoke");
+fn flash(shots: Events<Shot>, mut draw: Draw3d) {
+    for shot in shots.read() { draw.burst(SMOKE, Spot3d::on(shot.gun, [0.0, 0.02, -0.32])); }
+}
+```
+
+### `Draw3d::decal`
+
+```rust
+pub fn decal(&mut self, sprite: SpriteAsset, at: impl Into<Spot3d>, normal: impl Into<[f32; 3]>) -> DecalDraw<'_>
+```
+
+Put a flat picture on whatever is at a place, with the surface's normal: a bullet hole, a
+scorch, blood. It is lit as the surface is. A frame the game has no sheet for shows as a
+soft dark spot.
+
+```rust
+use thrum::prelude::*;
+const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+#[derive(Event)] struct Hit { at: Vec3, wall: Vec3, on: Option<Entity> }
+fn holes(hits: Events<Hit>, mut draw: Draw3d) {
+    for hit in hits.read() { draw.decal(HOLE, hit.at, hit.wall).size(0.08).on(hit.on); }
+}
+```
+
+### `Draw3d::tracer`
+
+```rust
+pub fn tracer(&mut self, from: impl Into<Spot3d>, to: impl Into<Spot3d>) -> TracerDraw<'_>
+```
+
+Draw a bright streak that flies once from one place to another, as a tracer round does.
+
+```rust
+use thrum::prelude::*;
+#[derive(Event)] struct Shot { gun: Entity, to: Vec3 }
+fn tracers(shots: Events<Shot>, mut draw: Draw3d) {
+    for shot in shots.read() { draw.tracer(Spot3d::on(shot.gun, [0.0, 0.0, -0.4]), shot.to); }
+}
+```
+
+### `Draw3d::line`
+
+```rust
+pub fn line(&mut self, from: impl Into<Spot3d>, to: impl Into<Spot3d>) -> LineDraw3d<'_>
+```
+
+Draw a straight line that glows, for this picture: a laser, a rope.
+
+```rust
+use thrum::prelude::*;
+fn sight(mut draw: Draw3d, gun: Entity, hit: Vec3) {
+    draw.line(Spot3d::on(gun, [0.0, 0.05, -0.3]), hit).color(Color::RED).width(0.004);
+}
+```
+
+### `Draw3d::trail`
+
+```rust
+pub fn trail(&mut self, at: impl Into<Spot3d>) -> TrailDraw<'_>
+```
+
+Leave a ribbon behind a moving place for as long as this is asked in each picture. It fades
+towards its end and glows with its colour, or lies on the ground with [`TrailDraw::flat`].
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Rocket;
+fn trails(rockets: Query<Entity, With<Rocket>>, mut draw: Draw3d) {
+    for rocket in &rockets {
+        draw.trail(Spot3d::on(rocket, [0.0, 0.0, 0.4])).width(0.12).lasting(seconds(0.6));
+    }
+}
+```
+
+### `Draw3d::burst`
+
+```rust
+pub fn burst(&mut self, effect: EffectAsset, at: impl Into<Spot3d>) -> BurstDraw3d<'_>
+```
+
+Throw the particles of an effect once. They go ahead from a spot on an entity and up from a
+plain place, unless [`BurstDraw3d::toward`] says another way.
+
+An effect with no file under `assets/effects/` shows one soft dot for a moment.
+
+```rust
+use thrum::prelude::*;
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+fn land(mut draw: Draw3d) { draw.burst(DUST, vec3(0, 0, -4)).scale(1.5); }
+```
+
+### `Draw3d::emit`
+
+```rust
+pub fn emit(&mut self, effect: EffectAsset, at: impl Into<Spot3d>) -> EmitDraw3d<'_>
+```
+
+Keep a stream of an effect's particles going for as long as this is asked in each picture.
+Those alive live out their lives when it is no longer asked.
+
+Each entity's spot has a stream of its own. Plain places asked from one line of code need a
+[`EmitDraw3d::key`] each.
+
+```rust
+use thrum::prelude::*;
+#[derive(Component)] struct Chimney;
+const SMOKE: EffectAsset = EffectAsset::new("effects/smoke");
+fn smoke(chimneys: Query<Entity, With<Chimney>>, mut draw: Draw3d) {
+    for chimney in &chimneys {
+        draw.emit(SMOKE, Spot3d::on(chimney, [0.0, 2.0, 0.0])).toward(Vec3::UP);
+    }
+}
+```
+
+### `Draw3d::light`
+
+```rust
+pub fn light(&mut self, light: Light3d, at: impl Into<Spot3d>) -> LightDraw3d<'_>
+```
+
+Draw a light that is no entity, for this picture: a muzzle flash, a spark. It stays on its
+spot as that moves. A picture shows eight of them on top of the scene's own lamps, the
+strongest first.
+
+```rust
+use thrum::prelude::*;
+fn blast(mut draw: Draw3d, at: Vec3) {
+    let flash = Light3d::point(Color::rgb(1.0, 0.7, 0.4), 12).lumens(40_000);
+    draw.light(flash, at).lasting(seconds(0.05));
+}
+```
+
+## `thrum::DrawnBurst3d`
+
+```rust
+pub struct DrawnBurst3d {
+    pub effect: EffectAsset,
+    pub at: [f32; 3],
+}
+```
+
+A 3D burst of the last picture, returned by [`crate::TestScreen::bursts3d`].
+
+```rust
+fn place(burst: &thrum::DrawnBurst3d) -> [f32; 3] { burst.at }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::DrawnDecal`
+
+```rust
+pub struct DrawnDecal {
+    pub sprite: SpriteAsset,
+    pub at: [f32; 3],
+    pub normal: [f32; 3],
+    pub size: f32,
+    pub alpha: f32,
+    pub on: Option<Entity>,
+}
+```
+
+A decal of the last 3D picture, returned by [`crate::TestScreen::decals`].
+
+```rust
+fn place(decal: &thrum::DrawnDecal) -> [f32; 3] { decal.at }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
+## `thrum::DrawnLine3d`
+
+```rust
+pub struct DrawnLine3d {
+    pub kind: DrawnLineKind3d,
+    pub points: Vec<[f32; 3]>,
+    pub width: f32,
+    pub color: Color,
+}
+```
+
+A tracer, a trail or a line of the last 3D picture, returned by
+[`crate::TestScreen::lines3d`].
+
+```rust
+fn front(line: &thrum::DrawnLine3d) -> Option<&[f32; 3]> { line.points.last() }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::DrawnLineKind3d`
+
+```rust
+pub enum DrawnLineKind3d {
+    Tracer,
+    Trail,
+    Line,
+}
+```
+
+What a line of a 3D picture was drawn with.
+
+```rust
+fn flies(line: &thrum::DrawnLine3d) -> bool { line.kind == thrum::DrawnLineKind3d::Tracer }
+```
+
+Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+
 ## `thrum::DrawnParticle`
 
 ```rust
@@ -17000,6 +17576,30 @@ One live particle as evaluated for the current picture, returned by [`crate::Tes
 
 ```rust
 fn place(particle: &thrum::DrawnParticle) -> [f32; 2] { particle.at }
+```
+
+Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
+
+## `thrum::DrawnParticle3d`
+
+```rust
+pub struct DrawnParticle3d {
+    pub effect: EffectAsset,
+    pub at: [f32; 3],
+    pub tail: [f32; 3],
+    pub size: f32,
+    pub turn: f32,
+    pub color: [f32; 4],
+    pub glow: f32,
+    pub age: f32,
+    pub life: f32,
+}
+```
+
+One live particle of a 3D picture, returned by [`crate::TestScreen::particles3d`].
+
+```rust
+fn height(particle: &thrum::DrawnParticle3d) -> f32 { particle.at[1] }
 ```
 
 Implements `Clone`, `Debug`, `PartialEq`, `StructuralPartialEq`.
@@ -17216,6 +17816,104 @@ Distinguish streams played from the same call site (for example inside a loop ov
 
 ```rust
 fn trail(draw: thrum::EmitDraw<'_>, id: u64) { let _ = draw.key(id); }
+```
+
+## `thrum::EmitDraw3d`
+
+```rust
+pub struct EmitDraw3d<'a> {
+    /* private fields */
+}
+```
+
+A stream of particles asked for in this picture of a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn steam(mut draw: Draw3d, throttle: Res<Throttle>) {
+    draw.emit(EffectAsset::new("effects/steam"), [0.0, 1.0, 0.0]).rate(throttle.0.f32());
+}
+#[derive(Resource, Default)] struct Throttle(Num);
+```
+
+### `EmitDraw3d::toward`
+
+```rust
+pub fn toward(self, direction: impl Into<[f32; 3]>) -> Self
+```
+
+Send them this way.
+
+```rust
+use thrum::prelude::*;
+fn up(stream: thrum::EmitDraw3d) { stream.toward(Vec3::UP); }
+```
+
+### `EmitDraw3d::drift`
+
+```rust
+pub fn drift(self, wind: impl Into<[f32; 3]>) -> Self
+```
+
+Let air that moves so many metres a second carry them, as far as the effect's `drag` holds
+them to it.
+
+```rust
+fn windy(stream: thrum::EmitDraw3d) { stream.drift([1.0, 0.0, 0.2]); }
+```
+
+### `EmitDraw3d::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Multiply the effect's colours.
+
+```rust
+use thrum::prelude::*;
+fn soot(stream: thrum::EmitDraw3d) { stream.color(Color::rgb(0.1, 0.1, 0.1)); }
+```
+
+### `EmitDraw3d::scale`
+
+```rust
+pub fn scale(self, scale: f32) -> Self
+```
+
+Multiply the size of its particles.
+
+```rust
+fn thin(stream: thrum::EmitDraw3d) { stream.scale(0.4); }
+```
+
+### `EmitDraw3d::rate`
+
+```rust
+pub fn rate(self, scale: f32) -> Self
+```
+
+Multiply the effect's `rate` in this picture.
+
+```rust
+fn idling(stream: thrum::EmitDraw3d) { stream.rate(0.2); }
+```
+
+### `EmitDraw3d::key`
+
+```rust
+pub fn key(self, key: u64) -> Self
+```
+
+Tell apart streams asked from one line of code. One on an entity's spot needs none.
+
+```rust
+use thrum::prelude::*;
+fn vents(mut draw: Draw3d) {
+    for (key, x) in [(0, -2.0), (1, 2.0)] {
+        draw.emit(EffectAsset::new("effects/steam"), [x, 0.0, 0.0]).key(key);
+    }
+}
 ```
 
 ## `thrum::Entities`
@@ -18652,6 +19350,7 @@ pub enum GivesWay {
     Air,
     LampShadows,
     Contact,
+    Particles,
     Reflections,
 }
 ```
@@ -18669,7 +19368,7 @@ Implements `Clone`, `Copy`, `Debug`, `Eq`, `PartialEq`, `StructuralPartialEq`, `
 ### `GivesWay::STANDARD`
 
 ```rust
-pub const STANDARD: [Self; 6]
+pub const STANDARD: [Self; 7]
 ```
 
 The order of a look that names none. What a player notices least goes first.
@@ -20739,6 +21438,48 @@ that shows it. It runs through a pause.
 fn linger(draw: thrum::LightDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
 ```
 
+## `thrum::LightDraw3d`
+
+```rust
+pub struct LightDraw3d<'a> {
+    /* private fields */
+}
+```
+
+A light just drawn in a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn torch(mut draw: Draw3d, hand: Entity) {
+    draw.light(Light3d::cone(Color::WHITE, 20, Angle::degrees(35)), Spot3d::on(hand, [0.0; 3]));
+}
+```
+
+### `LightDraw3d::toward`
+
+```rust
+pub fn toward(self, direction: impl Into<[f32; 3]>) -> Self
+```
+
+The way a [`Light3d::cone`] shines: ahead of an entity and up from a plain place unless set.
+
+```rust
+fn down(light: thrum::LightDraw3d) { light.toward([0.0, -1.0, 0.0]); }
+```
+
+### `LightDraw3d::lasting`
+
+```rust
+pub fn lasting(self, time: Seconds) -> Self
+```
+
+Keep it for this long on the screen's clock. It shows in at least one picture.
+
+```rust
+use thrum::prelude::*;
+fn flash(light: thrum::LightDraw3d) { light.lasting(seconds(0.05)); }
+```
+
 ## `thrum::LightLook`
 
 ```rust
@@ -20765,7 +21506,7 @@ Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `Trivia
 
 ```rust
 pub struct LightLook3d {
-    pub entity: Entity,
+    pub entity: Option<Entity>,
     pub at: [f32; 3],
     pub color: Color,
     pub lumens: f32,
@@ -20968,6 +21709,61 @@ Keep the line on the screen for a duration on the screen's clock.
 
 ```rust
 fn linger(draw: thrum::LineDraw<'_>) { draw.lasting(thrum::seconds(0.4)); }
+```
+
+## `thrum::LineDraw3d`
+
+```rust
+pub struct LineDraw3d<'a> {
+    /* private fields */
+}
+```
+
+A line drawn in this picture of a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn rope(mut draw: Draw3d, hook: Entity, load: Entity) {
+    draw.line(Spot3d::on(hook, [0.0; 3]), Spot3d::on(load, [0.0, 0.5, 0.0])).width(0.03);
+}
+```
+
+### `LineDraw3d::width`
+
+```rust
+pub fn width(self, width: f32) -> Self
+```
+
+Its width in metres: 0.01 unless set.
+
+```rust
+fn thick(line: thrum::LineDraw3d) { line.width(0.05); }
+```
+
+### `LineDraw3d::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Its colour, white unless set. It glows with it.
+
+```rust
+use thrum::prelude::*;
+fn laser(line: thrum::LineDraw3d) { line.color(Color::RED); }
+```
+
+### `LineDraw3d::lasting`
+
+```rust
+pub fn lasting(self, time: Seconds) -> Self
+```
+
+Keep it for this long on the screen's clock, between its two spots as they move.
+
+```rust
+use thrum::prelude::*;
+fn lightning(line: thrum::LineDraw3d) { line.lasting(seconds(0.1)); }
 ```
 
 ## `thrum::Link`
@@ -25655,6 +26451,7 @@ use thrum::prelude::*;
 const HIT: SoundAsset = SoundAsset::new("sounds/hit");
 fn flat(mut audio: Audio) { audio.play(HIT).at(vec2(3, 0)); }
 fn deep(mut audio: Audio) { audio.play(HIT).at(vec3(3, 1, -8)); audio.play(HIT).at([3.0, 1.0, -8.0]); }
+fn muzzle(mut audio: Audio, gun: Entity) { audio.play(HIT).at(Spot3d::on(gun, [0.0, 0.0, -0.4])); }
 ```
 
 ### `PlaySound::muffled`
@@ -31078,7 +31875,8 @@ const ITEM: thrum::SoundAsset = thrum::SoundAsset::new("hero/idle");
 pub struct SoundSpot(_);
 ```
 
-A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`] or `[f32; 3]` in a 3D one.
+A place a sound comes from: a [`Vec2`] in a 2D scene, a [`Vec3`], `[f32; 3]` or [`Spot3d`] in a
+3D one. A sound on a [`Spot3d`] starts where the picture has the spot, and stays there.
 
 ```rust
 use thrum::prelude::*;
@@ -31088,7 +31886,7 @@ fn bang(audio: &mut Audio, place: impl Into<thrum::SoundSpot>) {
 fn both(mut audio: Audio) { bang(&mut audio, vec2(3, 0)); bang(&mut audio, vec3(0, 1, -4)); }
 ```
 
-Implements `Clone`, `Copy`, `Debug`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+Implements `Clone`, `Copy`, `Debug`, `From<Spot3d>`, `From<Vec2>`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ## `thrum::SoundingEntity`
 
@@ -31438,7 +32236,7 @@ const MUZZLE: [f32; 3] = [0.0, 0.02, -0.32];
 fn both(gun: Entity, hit: Vec3) -> [Spot3d; 2] { [Spot3d::on(gun, MUZZLE), hit.into()] }
 ```
 
-Implements `Clone`, `Copy`, `Debug`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
+Implements `Clone`, `Copy`, `Debug`, `From<Spot3d>`, `From<Vec3>`, `From<[f32; 3]>`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
 ### `Spot3d::on`
 
@@ -34707,7 +35505,8 @@ pub fn unheard(&mut self) -> Vec<UnheardSound>
 ```
 
 Read the sounds this screen's pictures played that were not heard since the last read, and
-why. A test without a mix knows which were out of range or past a limit of zero.
+why. A test without a mix knows which were out of range, past a limit of zero or on
+an entity with no place.
 
 ```rust
 use thrum::prelude::*;
@@ -34866,6 +35665,82 @@ game.screen().picture(true).unwrap();
 assert!(game.screen().particles().is_empty());
 ```
 
+### `TestScreen::particles3d`
+
+```rust
+pub fn particles3d(&self) -> Vec<DrawnParticle3d>
+```
+
+Read the live particles of the last 3D picture, all of them, whether the camera sees them or
+not.
+
+```rust
+use thrum::prelude::*;
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    scene.camera(Camera3d::default());
+    scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+}).test().unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().particles3d()[0].at, [0.0, 1.0, 0.0]);
+```
+
+### `TestScreen::bursts3d`
+
+```rust
+pub fn bursts3d(&self) -> Vec<DrawnBurst3d>
+```
+
+Read the bursts of the last 3D picture that still have a particle alive.
+
+```rust
+use thrum::prelude::*;
+const DUST: EffectAsset = EffectAsset::new("effects/dust");
+let mut game = Game::new("Yard").scene(|scene: &mut Scene| {
+    scene.camera(Camera3d::default());
+    scene.each_frame(|mut draw: Draw3d| { draw.burst(DUST, vec3(0, 1, 0)); });
+}).test().unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().bursts3d()[0].effect, DUST);
+```
+
+### `TestScreen::lines3d`
+
+```rust
+pub fn lines3d(&self) -> Vec<DrawnLine3d>
+```
+
+Read the tracers, trails and lines of the last 3D picture.
+
+```rust
+use thrum::prelude::*;
+let mut game = Game::new("Lab").scene(|scene: &mut Scene| {
+    scene.camera(Camera3d::default());
+    scene.each_frame(|mut draw: Draw3d| { draw.line([0.0; 3], [0.0, 2.0, 0.0]); });
+}).test().unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().lines3d()[0].points, [[0.0; 3], [0.0, 2.0, 0.0]]);
+```
+
+### `TestScreen::decals`
+
+```rust
+pub fn decals(&self) -> Vec<DrawnDecal>
+```
+
+Read the decals of the last 3D picture, the oldest first.
+
+```rust
+use thrum::prelude::*;
+const HOLE: SpriteAsset = SpriteAsset::new("marks/hole");
+let mut game = Game::new("Range").scene(|scene: &mut Scene| {
+    scene.camera(Camera3d::default());
+    scene.each_frame(|mut draw: Draw3d| { draw.decal(HOLE, [0.0; 3], Vec3::UP); });
+}).test().unwrap();
+game.screen().picture(true).unwrap();
+assert_eq!(game.screen().decals()[0].normal, [0.0, 1.0, 0.0]);
+```
+
 ### `TestScreen::skipped_particles`
 
 ```rust
@@ -34977,7 +35852,8 @@ pub fn lights3d(&self) -> Vec<LightLook3d>
 
 Read every lamp the last 3D picture shows, where it shows it: each entity's
 [`Light3d`](crate::Light3d) at its pose between ticks, as a frame function dressed it, up to
-the count of the game's [`Look`](crate::Look).
+the count of the game's [`Look`](crate::Look), and the lights that
+[`Draw3d::light`](crate::Draw3d::light) drew.
 
 ```rust
 use thrum::prelude::*;
@@ -34990,7 +35866,7 @@ let lamp = game
     .unwrap();
 game.screen().picture(true).unwrap();
 let lamps = game.screen().lights3d();
-assert_eq!((lamps[0].entity, lamps[0].at), (lamp, [2.0, 4.0, 0.0]));
+assert_eq!((lamps[0].entity, lamps[0].at), (Some(lamp), [2.0, 4.0, 0.0]));
 ```
 
 ### `TestScreen::advance`
@@ -36591,6 +37467,157 @@ fn is_lava(found: thrum::Touched3d) -> bool { found.layer == LAVA }
 
 Implements `Clone`, `Copy`, `Debug`, `PartialEq`, `StructuralPartialEq`, `TrivialClone`.
 
+## `thrum::TracerDraw`
+
+```rust
+pub struct TracerDraw<'a> {
+    /* private fields */
+}
+```
+
+A tracer just fired in a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn bolt(mut draw: Draw3d, from: Vec3, to: Vec3) {
+    draw.tracer(from, to).speed(60.0).length(1.5).color(Color::GREEN);
+}
+```
+
+### `TracerDraw::speed`
+
+```rust
+pub fn speed(self, speed: f32) -> Self
+```
+
+How fast it flies, in metres a second: 300 unless set.
+
+```rust
+fn slow(tracer: thrum::TracerDraw) { tracer.speed(80.0); }
+```
+
+### `TracerDraw::length`
+
+```rust
+pub fn length(self, length: f32) -> Self
+```
+
+How long the streak is, in metres: 6 unless set.
+
+```rust
+fn short(tracer: thrum::TracerDraw) { tracer.length(1.0); }
+```
+
+### `TracerDraw::width`
+
+```rust
+pub fn width(self, width: f32) -> Self
+```
+
+Its width in metres: 0.02 unless set.
+
+```rust
+fn thick(tracer: thrum::TracerDraw) { tracer.width(0.05); }
+```
+
+### `TracerDraw::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Its colour, a warm white unless set.
+
+```rust
+use thrum::prelude::*;
+fn green(tracer: thrum::TracerDraw) { tracer.color(Color::GREEN); }
+```
+
+## `thrum::TrailDraw`
+
+```rust
+pub struct TrailDraw<'a> {
+    /* private fields */
+}
+```
+
+A trail asked for in this picture of a 3D scene.
+
+```rust
+use thrum::prelude::*;
+fn skid(mut draw: Draw3d, car: Entity) {
+    for (key, x) in [(0, -0.7), (1, 0.7)] {
+        draw.trail(Spot3d::on(car, [x, 0.0, 1.2])).flat().key(key).width(0.2)
+            .color(Color::rgba(0.02, 0.02, 0.02, 0.8)).lasting(seconds(20));
+    }
+}
+```
+
+### `TrailDraw::width`
+
+```rust
+pub fn width(self, width: f32) -> Self
+```
+
+Its width in metres: 0.05 unless set.
+
+```rust
+fn wide(trail: thrum::TrailDraw) { trail.width(0.3); }
+```
+
+### `TrailDraw::lasting`
+
+```rust
+pub fn lasting(self, time: Seconds) -> Self
+```
+
+How long each part of it shows after the place has passed, 0.3 seconds unless set.
+
+```rust
+use thrum::prelude::*;
+fn long(trail: thrum::TrailDraw) { trail.lasting(seconds(2)); }
+```
+
+### `TrailDraw::color`
+
+```rust
+pub fn color(self, color: Color) -> Self
+```
+
+Its colour, white unless set. How opaque the colour is counts too.
+
+```rust
+use thrum::prelude::*;
+fn fiery(trail: thrum::TrailDraw) { trail.color(Color::rgb(1.0, 0.5, 0.1)); }
+```
+
+### `TrailDraw::flat`
+
+```rust
+pub fn flat(self) -> Self
+```
+
+Lay it on the ground, lit as the ground is, in place of a glow that faces the camera: a skid
+mark, a snail's track. Give it a spot at the foot of a wheel, and it follows the level within
+half a metre over or under that.
+
+```rust
+use thrum::prelude::*;
+fn slime(trail: thrum::TrailDraw) { trail.flat().lasting(seconds(30)); }
+```
+
+### `TrailDraw::key`
+
+```rust
+pub fn key(self, key: u64) -> Self
+```
+
+Tell apart trails asked from one line of code on one entity, or on plain places.
+
+```rust
+fn wheel(trail: thrum::TrailDraw, wheel: u64) { trail.key(wheel); }
+```
+
 ## `thrum::Transform2d`
 
 ```rust
@@ -37215,6 +38242,7 @@ pub enum Unheard {
     TooMany,
     OutOfRange,
     NoDevice,
+    Nowhere,
 }
 ```
 

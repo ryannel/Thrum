@@ -2555,5 +2555,5 @@ fn surface_mesh(
 // Water receivers share the view at 0, pass inputs at 1 and the bound
 // atmosphere products at 2.
 pub(super) fn receiver_environment(environment: &EnvironmentProducts) -> String {
-    environment.shader_source.replace("@group(0)", "@group(2)")
+    environment.shader_source_in(2)
 }

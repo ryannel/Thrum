@@ -226,6 +226,9 @@ fn in_container(
             // The engine compiled for Linux stays in the volume too.
             "--env",
             "THRUM_HOME=/target/thrum",
+            // A release brings none for it.
+            "--env",
+            "THRUM_BUILD=source",
             "--env",
             "CARGO_TERM_COLOR=never",
             &image,

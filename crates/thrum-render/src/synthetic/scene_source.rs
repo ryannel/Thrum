@@ -673,10 +673,70 @@ pub(crate) fn main_source(variant: crate::shaders::SceneVariant) -> String {
     }
 }
 
+/// A forward source with the scene's light as operations for a draw over the finished picture, by what
+/// the scene has: Sun shadows, clouds that shade the ground, and light that bounces.
+pub(crate) fn late(forward: &str, shadowed: bool, cloud: bool) -> String {
+    let probes = forward.contains("fn probe_irradiance(");
+    let point_sun = if shadowed && !forward.contains("fn point_sun_visibility(") {
+        wgsl!("synthetic/forward/point_sun.wgsl")
+    } else {
+        ""
+    };
+    let given =
+        |has: bool, value: &'static str, without: &'static str| if has { value } else { without };
+    format!(
+        "{forward}\n{point_sun}
+fn late_sun_seen(input: VertexOutput, receiver: ShadowReceiver) -> f32 {{ return {}; }}
+fn late_point_seen(at: vec3<f32>) -> f32 {{ return {}; }}
+fn late_cloud(at: vec3<f32>) -> f32 {{ return {}; }}
+fn late_far_light(at: vec3<f32>, normal: vec3<f32>, sky: vec3<f32>) -> vec3<f32> {{ return {}; }}
+{}",
+        given(shadowed, "sun_visibility(input, receiver)", "1.0"),
+        given(shadowed, "point_sun_visibility(at)", "1.0"),
+        given(cloud, "cloud_factor(at)", "1.0"),
+        given(probes, "probe_irradiance(at, normal, sky)", "sky"),
+        wgsl!("synthetic/forward/late_light.wgsl"),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SunShadows, apply_providers, compose};
     use crate::contribution::{HookPointError, material_hook_point};
+
+    #[test]
+    fn a_late_draw_reads_the_light_of_every_scene() {
+        use crate::shaders::{AtmosphereVariant, CloudVariant, Shader, light_variants};
+        use wgpu::naga;
+
+        let mut scenes = light_variants().to_vec();
+        for (shadows, bounce, reflections, translucent) in [
+            (SunShadows::Enabled, true, false, false),
+            (SunShadows::Enabled, true, true, true),
+            (SunShadows::Disabled, false, false, false),
+        ] {
+            let mut scene = light_variants()[0];
+            (scene.shadows, scene.reflections) = (shadows, reflections);
+            (scene.bounce, scene.probes, scene.translucent) = (bounce, bounce, translucent);
+            if shadows == SunShadows::Disabled {
+                (scene.atmosphere, scene.cloud) = (AtmosphereVariant::Clear, CloudVariant::Absent);
+            }
+            scenes.push(scene);
+        }
+        for (at, scene) in scenes.into_iter().enumerate() {
+            let shadowed = scene.shadows == SunShadows::Enabled;
+            let cloud = !matches!(scene.cloud, CloudVariant::Absent);
+            let late = super::late(&Shader::Scene(scene).source(), shadowed, cloud);
+            let module = naga::front::wgsl::parse_str(&late)
+                .unwrap_or_else(|error| panic!("{at}: {}", error.emit_to_string(&late)));
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&module)
+            .unwrap_or_else(|error| panic!("{at}: {error:?}"));
+        }
+    }
 
     #[test]
     fn terrain_aperture_is_a_prepared_distant_filter_on_both_recipes() {
