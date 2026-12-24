@@ -3,7 +3,8 @@
 
 It is built as `thrum serve` builds a game: without the SDK's default features, with
 `multiplayer`. Its final artifacts get a folder of their own, so a workspace build that unifies
-other features into the SDK never replaces the executable under a running case.
+other features into the SDK never replaces the executable under a running case. It is started once
+here, because macOS scans a new program before its first start and holds it for seconds on a busy Mac.
 """
 
 import json
@@ -39,6 +40,8 @@ def main():
     result.check_returncode()
     if len(executables) != 1:
         raise RuntimeError(f"expected exactly one windowless host, found {executables}")
+    # A player's game with no commands to read ends at once.
+    subprocess.run([executables[0], "peer"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True)
     if nextest_env := os.environ.get("NEXTEST_ENV"):
         with open(nextest_env, "a", encoding="utf-8") as output:
             print(f"THRUM_SDK_SERVE_FIXTURE={executables[0]}", file=output)
